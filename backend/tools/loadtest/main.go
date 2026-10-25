@@ -86,12 +86,12 @@ func parseFlags(args []string) (config, error) {
 	fs.IntVar(&c.membersMax, "members", 15, "most members per team")
 	fs.IntVar(&c.accountOffset, "account-offset", 0, "skip this many accounts of the file")
 	fs.Uint64Var(&c.seed, "seed", 1, "random seed: same seed, same team sizes and behaviour")
-	fs.StringVar(&c.stage, "stage", "all", "prepare (sign in, join, teams), register (sign in and join only, write --csv for the organizers' import), run (the event itself) or all")
+	fs.StringVar(&c.stage, "stage", "all", "prepare (sign in, join, teams), csv (write --csv, the participants the organizers import; no requests), accept (sign in and accept the imported team's invitation), run (the event itself) or all")
 	fs.BoolVar(&c.formTeams, "form-teams", true, "captains close the roster when everyone joined")
 	fs.StringVar(&c.teamFieldsJSON, "team-fields", "", "JSON object of extra team fields the event requires")
 	fs.StringVar(&c.flagsPath, "flags", "", "JSON {\"<task name or challenge id>\": \"<flag>\"} of flags to submit as correct")
 	fs.StringVar(&c.teamFlagsPath, "team-flags", "", "JSON {\"<team name>\": {\"<challenge id>\": \"<flag>\"}} of each team's own flags (a test event's)")
-	fs.StringVar(&c.csvPath, "csv", "", "register stage: write the teams as the CSV of «Команди» → «З CSV-файлу» here")
+	fs.StringVar(&c.csvPath, "csv", "", "csv stage: write the teams as the CSV of «Команди» → «З CSV-файлу» here")
 	fs.BoolVar(&c.strength, "strength", true, "teams get a strength (seeded, strongest to weakest): the chance to submit a known flag follows it and the task's points")
 	fs.StringVar(&c.liveToken, "live-token", "", "live-screen link token (enables --live-viewers)")
 	fs.IntVar(&c.liveViewers, "live-viewers", 3, "anonymous live-screen viewers (needs --live-token)")
@@ -123,14 +123,14 @@ func (c *config) validate() error {
 	switch {
 	case c.domain == "" || c.eventSlug == "":
 		return errors.New("--domain and --event-slug are required")
-	case c.confirmDomain != c.domain && !c.dryRun:
+	case c.confirmDomain != c.domain && !c.dryRun && c.stage != "csv":
 		return errors.New("--confirm-domain must repeat --domain exactly: this tool loads the stand it is pointed at")
 	case c.credsPath == "":
 		return errors.New("--creds is required")
-	case c.stage != "all" && c.stage != "prepare" && c.stage != "register" && c.stage != "run":
-		return errors.New("--stage must be prepare, register, run or all")
-	case c.stage == "register" && c.csvPath == "":
-		return errors.New("--stage register needs --csv")
+	case c.stage != "all" && c.stage != "prepare" && c.stage != "csv" && c.stage != "accept" && c.stage != "run":
+		return errors.New("--stage must be prepare, csv, accept, run or all")
+	case c.stage == "csv" && c.csvPath == "":
+		return errors.New("--stage csv needs --csv")
 	case c.teams < 1 || c.membersMax < 1 || c.membersMin < 1 || c.membersMin > c.membersMax:
 		return errors.New("--teams and --members must be positive, --members-min not above --members")
 	case c.thinkMin <= 0 || c.thinkMax < c.thinkMin:
@@ -343,6 +343,13 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 		_, _ = fmt.Fprintf(logw, time.Now().Format("15:04:05 ")+format+"\n", args...)
 	}
 	logf("stand %s, event %s, stage %s: %d teams, %d participants, seed %d", cfg.domain, cfg.eventOrigin(), cfg.stage, len(teams), users, cfg.seed)
+	if cfg.stage == "csv" {
+		if err = writeTeamsCSV(cfg.csvPath, teams); err != nil {
+			return err
+		}
+		logf("teams CSV written to %s: import it in «Команди» → «З CSV-файлу» (without letters), then «Сформувати всі команди»", cfg.csvPath)
+		return nil
+	}
 	if cfg.dryRun {
 		for _, t := range teams {
 			logf("  %s: %d members, captain %s, strength %.2f", t.name, len(t.members), t.members[0].acct.Email, t.skill)
@@ -358,13 +365,7 @@ func execute(ctx context.Context, cfg config, out, logw io.Writer) error {
 	if cfg.stage != "run" {
 		r.prepareAll(ctx, teams, logf)
 	}
-	if cfg.stage == "register" {
-		if err = writeTeamsCSV(cfg.csvPath, teams); err != nil {
-			return err
-		}
-		logf("teams CSV written to %s: import it in «Команди» → «З CSV-файлу», then «Сформувати всі команди»", cfg.csvPath)
-	}
-	if cfg.stage != "prepare" && cfg.stage != "register" && ctx.Err() == nil {
+	if cfg.stage != "prepare" && cfg.stage != "accept" && ctx.Err() == nil {
 		if cfg.stage == "run" {
 			r.attachAll(ctx, teams, logf)
 		}

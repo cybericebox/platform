@@ -164,13 +164,18 @@ func (p *participant) prepare(ctx context.Context) error {
 		p.fail("event info")
 		return err
 	}
+	// The organizers imported the teams (accept stage): the person only accepts the invitation into the team.
+	if p.r.cfg.stage == "accept" {
+		res := p.r.api.do(ctx, p.eventCall("POST", "/api/events/self/invitation/accept", "/api/events/self/invitation/accept", nil, 400, 403, 409, 422))
+		if !res.ok() {
+			p.r.m.note("invitation accept refused")
+		}
+		p.r.api.do(ctx, p.eventCall("GET", "/api/events/self/join/info", "/api/events/self/join/info", nil))
+		return nil
+	}
 	// 409-style answers mean «already joined» on a re-run.
 	p.r.api.do(ctx, p.eventCall("POST", "/api/events/self/join", "/api/events/self/join", nil, 400, 409, 422))
 	p.r.api.do(ctx, p.eventCall("GET", "/api/events/self/join/info", "/api/events/self/join/info", nil))
-	// The organizers import the teams themselves (register stage): nobody creates or joins one here.
-	if p.r.cfg.stage == "register" {
-		return nil
-	}
 
 	t := p.team
 	if p.captain {
