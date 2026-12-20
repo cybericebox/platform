@@ -25,14 +25,17 @@ type Distribution struct {
 }
 
 // MinTeamsForPercentiles is the fewest teams a percentile may be told over: a figure over fewer is left out (SuppressedBelowMinN), because with
-// two or three teams a percentile is nearly a team's own value.
-const MinTeamsForPercentiles = 5
+// two or three teams a percentile is nearly a team's own value. 0 switches the suppression OFF, which is what it is until the owner decides on a
+// minimum group size (an earlier decision says there is none): then every figure with at least one contributing team is told. The mechanism
+// is built and tested with a minimum given by the test (BuildAggregatesWithMinN).
+const MinTeamsForPercentiles = 0
 
 // SuppressedBelowMinN is the marker of a percentile object that is left out because fewer than MinTeamsForPercentiles teams contribute.
 const SuppressedBelowMinN = "below_min_n"
 
 // Percentiles is the p50, p90 and p95 of a figure over the teams that contribute to it (linear between the two nearest values). With fewer than
-// MinTeamsForPercentiles contributing teams there are no figures and Suppressed says why; "no figure" is never a zero.
+// the minimum of teams (MinTeamsForPercentiles, when it is on) there are no figures and Suppressed says why. With no contributing team there are
+// none either and the object is empty: "no figure" is never a zero.
 type Percentiles struct {
 	P50        *float64 `json:"p50,omitempty"`
 	P90        *float64 `json:"p90,omitempty"`
@@ -40,7 +43,7 @@ type Percentiles struct {
 	Suppressed string   `json:"suppressed,omitempty"`
 }
 
-// TaskPercentiles are the percentiles of a task over teams, for the brain that pulls them. MinN is the fewest contributing teams of any of them.
+// TaskPercentiles are the percentiles of a task over teams, for the brain that pulls them. MinN is the fewest contributing teams of any of them (0: no minimum).
 // Each figure says over which teams it is: TimeToSolveS over the teams that solved (with a solve time), AttemptsPerTeam, WrongSubmissionsPerTeam and
 // HintsUsedPerTeam over every team that engaged. The attempts and wrong submissions are left out (nil) for a task that is only state-checked: it has none.
 type TaskPercentiles struct {

@@ -550,14 +550,21 @@ func TestThePercentilesAreLinearBetweenTheNearestValues(t *testing.T) {
 	near(p.WrongSubmissionsPerTeam.P50, 1.0)
 	near(p.HintsUsedPerTeam.P50, 0.5)
 	near(p.HintsUsedPerTeam.P90, 1.0)
-	if p.MinN != 5 || assistantModel.MinTeamsForPercentiles != 5 {
-		t.Fatalf("the default minimum is 5: %d", p.MinN)
+	if p.MinN != 0 || assistantModel.MinTeamsForPercentiles != 0 {
+		t.Fatalf("no minimum is on by default: %d", p.MinN)
 	}
 }
 
+// The suppression is built but off in the default build (assistantModel.MinTeamsForPercentiles is 0): the tests give a minimum of their own.
 func TestAPercentileIsLeftOutBelowTheMinimumOfTeamsAndShownAtIt(t *testing.T) {
-	n := assistantModel.MinTeamsForPercentiles
-	below := assistant.BuildAggregates(tenSolvers()[:n-1], nil, asOf)[0].Percentiles
+	const n = 5
+	build := func(teams int) assistantModel.TaskPercentiles {
+		return assistant.BuildAggregatesWithMinN(tenSolvers()[:teams], nil, asOf, n)[0].Percentiles
+	}
+	below := build(n - 1)
+	if below.MinN != n {
+		t.Fatalf("min_n says the minimum: %d", below.MinN)
+	}
 	for name, p := range map[string]*assistantModel.Percentiles{
 		"time": &below.TimeToSolveS, "hints": &below.HintsUsedPerTeam, "attempts": below.AttemptsPerTeam, "wrong": below.WrongSubmissionsPerTeam,
 	} {
@@ -565,20 +572,38 @@ func TestAPercentileIsLeftOutBelowTheMinimumOfTeamsAndShownAtIt(t *testing.T) {
 			t.Fatalf("%s with %d teams is left out with the marker: %+v", name, n-1, p)
 		}
 	}
-	at := assistant.BuildAggregates(tenSolvers()[:n], nil, asOf)[0].Percentiles
+	at := build(n)
 	if at.TimeToSolveS.Suppressed != "" || at.TimeToSolveS.P50 == nil || at.HintsUsedPerTeam.P95 == nil || at.AttemptsPerTeam.Suppressed != "" {
 		t.Fatalf("with %d teams the figures are there: %+v", n, at)
 	}
 	// the teams that contribute are counted per figure: five teams engaged, but only four solved
 	facts := tenSolvers()[:n]
 	facts[0].SolvedSubtasks, facts[0].HasSolveSeconds = 0, false
-	mixed := assistant.BuildAggregates(facts, nil, asOf)[0].Percentiles
+	mixed := assistant.BuildAggregatesWithMinN(facts, nil, asOf, n)[0].Percentiles
 	if mixed.TimeToSolveS.Suppressed != assistantModel.SuppressedBelowMinN || mixed.AttemptsPerTeam.Suppressed != "" {
 		t.Fatalf("the time is over the four that solved, the attempts over the five: %+v", mixed)
 	}
 	raw, _ := json.Marshal(below)
 	if !strings.Contains(string(raw), `"suppressed":"below_min_n"`) || strings.Contains(string(raw), "p50") {
 		t.Fatalf("%s", raw)
+	}
+}
+
+// With no minimum (the default) nothing is left out, however few teams there are; no team at all is no figure, not a zero.
+func TestWithNoMinimumNothingIsSuppressed(t *testing.T) {
+	one := assistant.BuildAggregates(tenSolvers()[:1], nil, asOf)[0].Percentiles
+	if one.TimeToSolveS.Suppressed != "" || one.TimeToSolveS.P50 == nil || *one.TimeToSolveS.P50 != 1 || one.HintsUsedPerTeam.Suppressed != "" || one.AttemptsPerTeam.Suppressed != "" {
+		t.Fatalf("a single team still has its figures when no minimum is on: %+v", one)
+	}
+	f := tenSolvers()[:2]
+	f[0].SolvedSubtasks, f[1].SolvedSubtasks, f[0].HasSolveSeconds, f[1].HasSolveSeconds = 0, 0, false, false
+	none := assistant.BuildAggregates(f, nil, asOf)[0].Percentiles
+	if none.TimeToSolveS != (assistantModel.Percentiles{}) {
+		t.Fatalf("nobody solved: no figure, no marker, no zero: %+v", none.TimeToSolveS)
+	}
+	raw, _ := json.Marshal(assistant.BuildAggregates(tenSolvers()[:3], nil, asOf)[0])
+	if strings.Contains(string(raw), "suppressed") {
+		t.Fatalf("nothing is suppressed by default: %s", raw)
 	}
 }
 
@@ -590,7 +615,7 @@ func TestTheTimeToPassOfASubtaskHasPercentilesAndTheSameMinimum(t *testing.T) {
 			f.StateChecks = []assistantStatsRepo.StateCheckFact{{SubtaskRef: "s1", Passed: true, PassSeconds: float64(i * 10)}}
 			facts = append(facts, f)
 		}
-		return assistant.BuildAggregates(facts, nil, asOf)[0].StateChecks[0]
+		return assistant.BuildAggregatesWithMinN(facts, nil, asOf, 5)[0].StateChecks[0]
 	}
 	five := build(5)
 	if five.TeamsPassed != 5 || five.TimeToPassPercentiles.P50 == nil || *five.TimeToPassPercentiles.P50 != 30 || *five.TimeToPassPercentiles.P90 != 46 {
