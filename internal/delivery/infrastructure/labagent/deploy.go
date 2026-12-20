@@ -991,6 +991,10 @@ func mapLabStatus(l *labpb.Lab) exerciseModel.LabDeployStatus {
 		}
 		device.Scheduling = mapPodScheduling(d.GetScheduling())
 		device.Bootstrap = mapBootstrap(d.GetBootstrap())
+		device.Stopped = d.GetStopped()
+		if g := d.GetGuest(); g != nil {
+			device.Guest = &exerciseModel.DeviceGuestAgents{ClipboardAgent: g.GetClipboardAgent(), GuestAgent: g.GetGuestAgent(), ObservedAt: unixMilli(g.GetObservedUnixMs())}
+		}
 		out.Devices = append(out.Devices, device)
 	}
 	for _, a := range st.GetAccess() {

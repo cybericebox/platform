@@ -444,6 +444,10 @@ type PersistenceFeature struct {
 	WriteQuotaBytes  int64    `json:"write_quota_bytes"`
 	MaxFileSizeBytes int64    `json:"max_file_size_bytes"`
 	ExcludedPaths    []string `json:"excluded_paths,omitempty"`
+	// VMWriteQuotaBytes and VMMaxFileSizeBytes are the same two limits for a device of the vm profile (contract 3.5): a disk layer is
+	// large, so the cluster has values of its own. 0: the agent reports none (it is older than the fields).
+	VMWriteQuotaBytes  int64 `json:"vm_write_quota_bytes,omitempty"`
+	VMMaxFileSizeBytes int64 `json:"vm_max_file_size_bytes,omitempty"`
 }
 
 // ImageCacheFeature is the agent's platform image cache.

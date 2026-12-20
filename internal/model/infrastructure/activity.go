@@ -46,6 +46,9 @@ type ConsoleSession struct {
 type DeviceTouch struct {
 	Client, DstAddress string
 	BytesOut, BytesIn  int64
+	// ConnectionsOut and ConnectionsIn are the TCP connections of the minute (contract 3.4): the ones the client started and the ones a
+	// device started towards the client. Counted only with vpn.firewall nft: 0 when the cluster reports none.
+	ConnectionsOut, ConnectionsIn int64
 }
 
 // ClientAddress is where a participant was seen from on a laboratory entry (contract 3.3). Client is the LabGroupClient name,
