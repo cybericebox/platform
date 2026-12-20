@@ -41,29 +41,6 @@ type LabHealth struct {
 	BrokenShare     float64       `json:"broken_share"`
 }
 
-// TeamStateCheck is one state-checked subtask of one team: the seconds from the lab being ready to the pass, absent while
-// the check did not pass.
-type TeamStateCheck struct {
-	SubtaskRef  string   `json:"subtask_ref"`
-	TimeToPassS *float64 `json:"time_to_pass_s,omitempty"`
-}
-
-// TeamRecord is the anonymous row of one engaged team. It carries no team, user or address. TeamRef is a random id that is
-// the same for the team across the tasks of ONE event and different in every other event (never derived from the team id);
-// the records of a task are shuffled. The effort facts and EgressUsed are present when the laboratory reports them.
-type TeamRecord struct {
-	TeamRef          string           `json:"team_ref,omitempty"`
-	Solved           bool             `json:"solved"`
-	SolveTimeS       *float64         `json:"solve_time_s,omitempty"`
-	WrongSubmissions int64            `json:"wrong_submissions"`
-	HintsUsed        int64            `json:"hints_used"`
-	StateChecks      []TeamStateCheck `json:"state_checks"`
-	VPNBytes         *float64         `json:"vpn_bytes,omitempty"`
-	DevicesTouched   *float64         `json:"devices_touched,omitempty"`
-	ConsoleMinutes   *float64         `json:"console_minutes,omitempty"`
-	EgressUsed       *bool            `json:"egress_used,omitempty"`
-}
-
 // HintBucket says how many teams opened this many hints of the task.
 type HintBucket struct {
 	Hints int   `json:"hints"`
@@ -103,8 +80,6 @@ type Aggregate struct {
 	VPNBytesPerTeam       *Distribution `json:"vpn_bytes_per_team"`
 	DevicesTouchedPerTeam *Distribution `json:"devices_touched_per_team"`
 	ConsoleMinutesPerTeam *Distribution `json:"console_minutes_per_team"`
-	// TeamRecords is one anonymous record per engaged team, shuffled.
-	TeamRecords []TeamRecord `json:"team_records"`
 }
 
 // Unavailable stands in the answer of a pull request for a task whose statistics are not collected: the code says so, so

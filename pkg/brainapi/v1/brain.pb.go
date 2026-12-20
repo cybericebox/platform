@@ -1510,7 +1510,7 @@ func (x *PushDataRequest) GetAggregates() []*TaskAggregate {
 	return nil
 }
 
-// TaskAggregate mirrors the per-task aggregate (percentiles + full team_records with per-event team_ref).
+// TaskAggregate mirrors the per-task aggregate (figures and percentiles over all teams; no per-team rows).
 // Kept opaque JSON in v1 to avoid duplicating the large, still-evolving shape; promoted to typed fields
 // once it is frozen. The JSON bytes follow the backend's internal/model/assistant aggregate structs.
 type TaskAggregate struct {
