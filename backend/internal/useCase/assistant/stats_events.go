@@ -368,6 +368,7 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		a.WrongSubmissionsPerTeam = distribution(wrongSolvers)
 		a.WrongSubmissionsPerNonsolver = distribution(wrongOthers)
 	}
+	a.Percentiles = taskPercentiles(facts, stateOnly)
 	slices.Sort(stateOrder)
 	for _, ref := range stateOrder {
 		s := states[ref]
@@ -375,6 +376,7 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		if d := distribution(s.times); d != nil {
 			sc.TimeToPassS = *d
 		}
+		sc.TimeToPassPercentiles = percentilesOf(s.times)
 		a.StateChecks = append(a.StateChecks, sc)
 	}
 	if labTeams > 0 {
@@ -387,6 +389,34 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		a.EgressShare = &share
 	}
 	a.VPNBytesPerTeam, a.DevicesTouchedPerTeam, a.ConsoleMinutesPerTeam = distribution(vpn), distribution(devices), distribution(console)
+}
+
+// percentilesOf is the p50, p90 and p95 of values, or the marker that there are too few (fewer than MinTeamsForPercentiles).
+func percentilesOf(values []float64) assistantModel.Percentiles {
+	if len(values) < assistantModel.MinTeamsForPercentiles {
+		return assistantModel.Percentiles{Suppressed: assistantModel.SuppressedBelowMinN}
+	}
+	p50, p90, p95 := percentile(values, 0.5), percentile(values, 0.9), percentile(values, 0.95)
+	return assistantModel.Percentiles{P50: &p50, P90: &p90, P95: &p95}
+}
+
+// taskPercentiles are the percentiles of one task over its teams' facts (see assistantModel.TaskPercentiles).
+func taskPercentiles(facts []assistantStatsRepo.Fact, stateOnly bool) assistantModel.TaskPercentiles {
+	var solveTimes, attempts, wrong, hints []float64
+	for _, f := range facts {
+		if solvedAll(f) && f.HasSolveSeconds {
+			solveTimes = append(solveTimes, f.SolveSeconds)
+		}
+		attempts = append(attempts, float64(f.Attempts))
+		wrong = append(wrong, float64(f.WrongSubmissions))
+		hints = append(hints, float64(f.Hints))
+	}
+	out := assistantModel.TaskPercentiles{MinN: assistantModel.MinTeamsForPercentiles, TimeToSolveS: percentilesOf(solveTimes), HintsUsedPerTeam: percentilesOf(hints)}
+	if !stateOnly {
+		at, wr := percentilesOf(attempts), percentilesOf(wrong)
+		out.AttemptsPerTeam, out.WrongSubmissionsPerTeam = &at, &wr
+	}
+	return out
 }
 
 // percentile is the continuous percentile (linear between the two nearest values, like percentile_cont); 0 for no data.

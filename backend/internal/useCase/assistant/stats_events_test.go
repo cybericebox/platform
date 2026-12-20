@@ -3,6 +3,7 @@ package assistant_test
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -516,5 +517,117 @@ func TestTheAggregateNamesNoUserTeamOrAddress(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "9f3c2b7a1d4e4c0a8b6d5e7f01234567") {
 		t.Fatalf("the random team_ref of the team is in the payload: %s", raw)
+	}
+}
+
+// ten teams, the seconds to solve 1 to 10: the percentiles are linear between the two nearest values (like percentile_cont)
+func tenSolvers() []assistantStatsRepo.Fact {
+	var facts []assistantStatsRepo.Fact
+	for i := 1; i <= 10; i++ {
+		facts = append(facts, team(exA, verA1, "r", 1, 1, int64(i%3), int64(i%2), secs(float64(i))))
+	}
+	return facts
+}
+
+func TestThePercentilesAreLinearBetweenTheNearestValues(t *testing.T) {
+	a := assistant.BuildAggregates(tenSolvers(), nil, asOf)[0]
+	p := a.Percentiles
+	near := func(got *float64, want float64) {
+		t.Helper()
+		if got == nil || math.Abs(*got-want) > 1e-9 {
+			t.Fatalf("got %v, want %v (%+v)", got, want, p)
+		}
+	}
+	near(p.TimeToSolveS.P50, 5.5)
+	near(p.TimeToSolveS.P90, 9.1)
+	near(p.TimeToSolveS.P95, 9.55)
+	// the attempts are the wrong ones (i%3) plus the solve: sorted 1 1 1 2 2 2 2 3 3 3, so p50 is 2 and p90 is 3
+	if p.AttemptsPerTeam == nil || p.WrongSubmissionsPerTeam == nil {
+		t.Fatalf("a task with answers has the attempts and the wrong submissions: %+v", p)
+	}
+	near(p.AttemptsPerTeam.P50, 2.0)
+	near(p.AttemptsPerTeam.P90, 3.0)
+	near(p.WrongSubmissionsPerTeam.P50, 1.0)
+	near(p.HintsUsedPerTeam.P50, 0.5)
+	near(p.HintsUsedPerTeam.P90, 1.0)
+	if p.MinN != 5 || assistantModel.MinTeamsForPercentiles != 5 {
+		t.Fatalf("the default minimum is 5: %d", p.MinN)
+	}
+}
+
+func TestAPercentileIsLeftOutBelowTheMinimumOfTeamsAndShownAtIt(t *testing.T) {
+	n := assistantModel.MinTeamsForPercentiles
+	below := assistant.BuildAggregates(tenSolvers()[:n-1], nil, asOf)[0].Percentiles
+	for name, p := range map[string]*assistantModel.Percentiles{
+		"time": &below.TimeToSolveS, "hints": &below.HintsUsedPerTeam, "attempts": below.AttemptsPerTeam, "wrong": below.WrongSubmissionsPerTeam,
+	} {
+		if p == nil || p.Suppressed != assistantModel.SuppressedBelowMinN || p.P50 != nil || p.P90 != nil || p.P95 != nil {
+			t.Fatalf("%s with %d teams is left out with the marker: %+v", name, n-1, p)
+		}
+	}
+	at := assistant.BuildAggregates(tenSolvers()[:n], nil, asOf)[0].Percentiles
+	if at.TimeToSolveS.Suppressed != "" || at.TimeToSolveS.P50 == nil || at.HintsUsedPerTeam.P95 == nil || at.AttemptsPerTeam.Suppressed != "" {
+		t.Fatalf("with %d teams the figures are there: %+v", n, at)
+	}
+	// the teams that contribute are counted per figure: five teams engaged, but only four solved
+	facts := tenSolvers()[:n]
+	facts[0].SolvedSubtasks, facts[0].HasSolveSeconds = 0, false
+	mixed := assistant.BuildAggregates(facts, nil, asOf)[0].Percentiles
+	if mixed.TimeToSolveS.Suppressed != assistantModel.SuppressedBelowMinN || mixed.AttemptsPerTeam.Suppressed != "" {
+		t.Fatalf("the time is over the four that solved, the attempts over the five: %+v", mixed)
+	}
+	raw, _ := json.Marshal(below)
+	if !strings.Contains(string(raw), `"suppressed":"below_min_n"`) || strings.Contains(string(raw), "p50") {
+		t.Fatalf("%s", raw)
+	}
+}
+
+func TestTheTimeToPassOfASubtaskHasPercentilesAndTheSameMinimum(t *testing.T) {
+	build := func(n int) assistantModel.StateCheck {
+		var facts []assistantStatsRepo.Fact
+		for i := 1; i <= n; i++ {
+			f := team(exA, verA1, "r", 1, 1, 0, 0, secs(float64(i)))
+			f.StateChecks = []assistantStatsRepo.StateCheckFact{{SubtaskRef: "s1", Passed: true, PassSeconds: float64(i * 10)}}
+			facts = append(facts, f)
+		}
+		return assistant.BuildAggregates(facts, nil, asOf)[0].StateChecks[0]
+	}
+	five := build(5)
+	if five.TeamsPassed != 5 || five.TimeToPassPercentiles.P50 == nil || *five.TimeToPassPercentiles.P50 != 30 || *five.TimeToPassPercentiles.P90 != 46 {
+		t.Fatalf("%+v", five)
+	}
+	if four := build(4); four.TimeToPassPercentiles.Suppressed != assistantModel.SuppressedBelowMinN || four.TeamsPassed != 4 || four.TimeToPassS.Median == 0 {
+		t.Fatalf("the existing figures stay; the percentiles are left out: %+v", four)
+	}
+}
+
+func TestThePercentilesNameNoTeamAndAStateOnlyTaskHasNoAnswerFigures(t *testing.T) {
+	var facts []assistantStatsRepo.Fact
+	for i := 0; i < 6; i++ {
+		f := team(exA, verA1, "ref-secret-"+string(rune('a'+i)), 1, 1, 0, 0, secs(float64(10+i)))
+		f.StateChecks = []assistantStatsRepo.StateCheckFact{{SubtaskRef: "s1", Passed: true, PassSeconds: float64(i)}}
+		facts = append(facts, f)
+	}
+	a := assistant.BuildAggregates(facts, nil, asOf)[0]
+	if a.Percentiles.AttemptsPerTeam != nil || a.Percentiles.WrongSubmissionsPerTeam != nil {
+		t.Fatalf("a state-only task has no answers to count: %+v", a.Percentiles)
+	}
+	raw, _ := json.Marshal(a)
+	checkKeys(t, "the aggregate with percentiles", raw)
+	if strings.Contains(string(raw), "ref-secret") || strings.Contains(string(raw), "team_ref") || strings.Contains(string(raw), "team_records") {
+		t.Fatalf("a per-team row or a team reference is in the aggregate: %s", raw)
+	}
+}
+
+// Nothing is collected until an organizer switches it on: with no platform default row for the source (the state of a fresh platform) and no
+// setting of an event, the source reports no task and no aggregate, so nothing is pushed or answered.
+func TestWithoutADefaultNothingIsCollected(t *testing.T) {
+	store := &fakeEventStore{facts: []assistantStatsRepo.Fact{fact(exA, verA1, 1, 2, 1, secs(10), 0)}}
+	src := assistant.EventsSource{Store: store}
+	if _, err := src.Aggregates(context.Background(), nil, asOf); err != nil {
+		t.Fatal(err)
+	}
+	if store.gotDefault != assistantModel.StatsModeOff {
+		t.Fatalf("a platform with no default row is off for the events: %q", store.gotDefault)
 	}
 }

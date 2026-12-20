@@ -74,9 +74,9 @@ service Brain {
   // harness; the client owns the lab, so each fills only what it knows. ---
   rpc GetOpponent(GetOpponentRequest) returns (OpponentSpec);
 
-  // --- Statistics ingest: per-task aggregates (+ full per-team records) the brain calibrates on. A hard
-  // dependency — the brain cannot learn without it. Upsert by (task_ref, version, as_of); the ack lists
-  // per-item rejections. ---
+  // --- Statistics ingest: per-task aggregates (figures and percentiles over all teams, no per-team rows).
+  // Upsert by (task_ref, version, as_of); the ack lists per-item rejections. ---
+  // deprecated: Brain pulls through ProvideData over Requests; removed in the next major. The wire and the field numbers are unchanged.
   rpc PushData(PushDataRequest) returns (PushDataAck);
 
   // --- Task archive for editing (resolves a provide_task outbox request). Client-streamed: first chunk
