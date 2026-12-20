@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
-	"math/rand/v2"
 	"slices"
 	"sort"
 	"strings"
@@ -19,6 +18,9 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
+// TODO(consent): a consent filter is coming. NoExclusion (nobody excluded) is what runs until then; the filter must be real before any
+// per-participant consent is promised to anyone.
+//
 // ParticipantFilter says which participants refused that their data is used. Consent comes later; today nobody is
 // excluded. An excluded participant drops out of every count: the team they are in is left out of the aggregates
 // entirely, the solve_rate denominator included.
@@ -59,8 +61,6 @@ type EventsSource struct {
 	Exclusion ParticipantFilter
 	// Activity is the laboratory's activity reports; nil: none are reported.
 	Activity LabActivitySource
-	// Shuffle orders the team records of a task (rand.Shuffle when nil); tests set it to a fixed permutation.
-	Shuffle func(n int, swap func(i, j int))
 }
 
 // Name is the source's key in the platform defaults.
@@ -168,7 +168,7 @@ func (s EventsSource) Aggregates(ctx context.Context, refs []assistantModel.Task
 			}
 		}
 	}
-	all := BuildAggregatesWith(facts, variants, asOf, s.Shuffle)
+	all := BuildAggregates(facts, variants, asOf)
 	for i := range all {
 		all[i].Source = assistantModel.SourceEvents
 	}
@@ -188,22 +188,14 @@ func (s EventsSource) Aggregates(ctx context.Context, refs []assistantModel.Task
 	return out, nil
 }
 
-// BuildAggregates turns the per-team facts into one aggregate per (task, version, image), shuffling the team records.
-func BuildAggregates(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]byte, asOf time.Time) []assistantModel.Aggregate {
-	return BuildAggregatesWith(facts, variants, asOf, nil)
-}
-
-// BuildAggregatesWith is BuildAggregates with the shuffle of the team records given (nil: a random one). solves are the
+// BuildAggregates turns the per-team facts into one aggregate per (task, version, image). solves are the
 // teams that solved every subtask; solve_rate is solves over the teams that engaged with the task (teams_engaged); the time
 // figures are over the solving teams; hints_used is how many teams used how many hints. The wrong submissions are over the
 // solving teams (before their solve) and, apart, over the teams that did not solve. The lab figures are over the teams whose
 // task has a lab; the state checks over the teams that have the subtask. The effort figures and egress_share are over the
-// teams the laboratory reported, and stay null when none were. Nothing of a team stays in the result except its record: no
-// id, no key, only the random team_ref of the team in its event; the records are shuffled.
-func BuildAggregatesWith(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]byte, asOf time.Time, shuffle func(n int, swap func(i, j int))) []assistantModel.Aggregate {
-	if shuffle == nil {
-		shuffle = rand.Shuffle
-	}
+// teams the laboratory reported, and stay null when none were. Nothing of a team stays in the result: the aggregate is figures over
+// all teams, never a row of one team (no id, no key, no per-team record, not even an anonymous one).
+func BuildAggregates(facts []assistantStatsRepo.Fact, variants map[uuid.UUID][]byte, asOf time.Time) []assistantModel.Aggregate {
 	type acc struct {
 		ref      assistantModel.TaskRef
 		kind     string
@@ -255,7 +247,6 @@ func BuildAggregatesWith(facts []assistantStatsRepo.Fact, variants map[uuid.UUID
 			a.HintsUsed = append(a.HintsUsed, assistantModel.HintBucket{Hints: int(n), Teams: g.hints[n]})
 		}
 		fillLabSignals(&a, g.facts)
-		a.TeamRecords = teamRecords(g.facts, shuffle)
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -368,35 +359,6 @@ func fillLabSignals(a *assistantModel.Aggregate, facts []assistantStatsRepo.Fact
 		a.EgressShare = &share
 	}
 	a.VPNBytesPerTeam, a.DevicesTouchedPerTeam, a.ConsoleMinutesPerTeam = distribution(vpn), distribution(devices), distribution(console)
-}
-
-// teamRecords are the anonymous per-team rows of a task, in a shuffled order.
-func teamRecords(facts []assistantStatsRepo.Fact, shuffle func(n int, swap func(i, j int))) []assistantModel.TeamRecord {
-	records := make([]assistantModel.TeamRecord, 0, len(facts))
-	for _, f := range facts {
-		r := assistantModel.TeamRecord{
-			TeamRef: f.TeamRef, Solved: solvedAll(f), WrongSubmissions: f.WrongSubmissions, HintsUsed: f.Hints,
-			StateChecks: []assistantModel.TeamStateCheck{},
-		}
-		if r.Solved && f.HasSolveSeconds {
-			t := f.SolveSeconds
-			r.SolveTimeS = &t
-		}
-		for _, c := range f.StateChecks {
-			sc := assistantModel.TeamStateCheck{SubtaskRef: c.SubtaskRef}
-			if c.Passed {
-				t := c.PassSeconds
-				sc.TimeToPassS = &t
-			}
-			r.StateChecks = append(r.StateChecks, sc)
-		}
-		if act := f.Activity; act != nil {
-			r.VPNBytes, r.DevicesTouched, r.ConsoleMinutes, r.EgressUsed = act.VPNBytes, act.DevicesTouched, act.ConsoleMinutes, act.EgressUsed
-		}
-		records = append(records, r)
-	}
-	shuffle(len(records), func(i, j int) { records[i], records[j] = records[j], records[i] })
-	return records
 }
 
 // percentile is the continuous percentile (linear between the two nearest values, like percentile_cont); 0 for no data.

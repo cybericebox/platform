@@ -3,6 +3,7 @@ package assistant_test
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -434,56 +435,58 @@ func TestTheActivityFiguresAreNullWithoutASourceAndFilledFromTheSeam(t *testing.
 	if a.ConsoleMinutesPerTeam == nil || a.ConsoleMinutesPerTeam.Median != 10 {
 		t.Fatalf("%+v", a.ConsoleMinutesPerTeam)
 	}
-	reported := 0
-	for _, r := range a.TeamRecords {
-		if r.VPNBytes != nil {
-			reported++
-		}
-	}
-	if reported != 2 {
-		t.Fatalf("the effort facts are on the records of the reported teams only: %d", reported)
-	}
 }
 
-func TestTeamRecordsAreOnePerTeamShuffledAndCarryOnlyTheirOwnFacts(t *testing.T) {
+// The aggregate sent to the brain is the pure aggregate: figures over all teams, no row of one team, not even an anonymous one. The figures
+// of the tasks are what they were when the records were still in it (they never came from the records).
+func TestTheAggregateHasNoPerTeamRowsAndItsFiguresAreUnchanged(t *testing.T) {
 	facts := []assistantStatsRepo.Fact{
 		team(exA, verA1, "ref-1", 1, 1, 2, 1, secs(10)),
 		team(exA, verA1, "ref-2", 1, 0, 5, 0, nil),
 		team(exA, verA1, "ref-3", 1, 1, 0, 2, secs(30)),
 	}
-	reverse := func(n int, swap func(i, j int)) {
-		for i, j := 0, n-1; i < j; i, j = i+1, j-1 {
-			swap(i, j)
+	a := assistant.BuildAggregates(facts, nil, asOf)[0]
+	if a.Solves != 2 || a.TeamsEngaged != 3 || a.Attempts != 9 {
+		t.Fatalf("solves %d, engaged %d, attempts %d", a.Solves, a.TeamsEngaged, a.Attempts)
+	}
+	if a.Time != (assistantModel.TimeStats{Median: 20, P25: 15, P75: 25}) {
+		t.Fatalf("the time percentiles are over the solving teams: %+v", a.Time)
+	}
+	if want := []assistantModel.HintBucket{{Hints: 0, Teams: 1}, {Hints: 1, Teams: 1}, {Hints: 2, Teams: 1}}; !reflect.DeepEqual(a.HintsUsed, want) {
+		t.Fatalf("hints: %+v", a.HintsUsed)
+	}
+	if d := a.WrongSubmissionsPerTeam; d == nil || *d != (assistantModel.Distribution{P25: 0.5, Median: 1, P75: 1.5}) {
+		t.Fatalf("wrong answers of the solving teams: %+v", d)
+	}
+	if d := a.WrongSubmissionsPerNonsolver; d == nil || d.Median != 5 {
+		t.Fatalf("wrong answers of the teams that did not solve: %+v", d)
+	}
+	raw, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, banned := range []string{"team_records", "team_ref", "ref-1", "ref-2", "ref-3", "solve_time_s", "wrong_submissions\""} {
+		if strings.Contains(string(raw), banned) {
+			t.Fatalf("a per-team row is in the aggregate (%s): %s", banned, raw)
 		}
 	}
-	a := assistant.BuildAggregatesWith(facts, nil, asOf, reverse)[0]
-	if len(a.TeamRecords) != 3 || a.TeamRecords[0].TeamRef != "ref-3" || a.TeamRecords[2].TeamRef != "ref-1" {
-		t.Fatalf("the records are put through the shuffle: %+v", a.TeamRecords)
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &keys); err != nil {
+		t.Fatal(err)
 	}
-	r := a.TeamRecords[2]
-	if !r.Solved || r.SolveTimeS == nil || *r.SolveTimeS != 10 || r.WrongSubmissions != 2 || r.HintsUsed != 1 || r.StateChecks == nil {
-		t.Fatalf("%+v", r)
-	}
-	if lost := a.TeamRecords[1]; lost.Solved || lost.SolveTimeS != nil || lost.WrongSubmissions != 5 {
-		t.Fatalf("%+v", lost)
-	}
-	// without the injected shuffle the order is random, but every record is still there
-	for range 3 {
-		seen := map[string]bool{}
-		for _, rec := range assistant.BuildAggregates(facts, nil, asOf)[0].TeamRecords {
-			seen[rec.TeamRef] = true
-		}
-		if len(seen) != 3 {
-			t.Fatalf("%v", seen)
+	for k, v := range keys {
+		var arr []map[string]any
+		if json.Unmarshal(v, &arr) == nil && len(arr) > 0 && k != "hints_used" && k != "state_checks" {
+			t.Fatalf("%s is a list of rows: %s", k, v)
 		}
 	}
 }
 
 var uuidShape = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
 
-// Nothing that names a user, a team or an address leaves in the aggregate: the keys are the aggregate figures and the record
-// fields, the only identifier is the random team_ref, and no id of the platform (the keys of the instance) is anywhere.
-func TestTheAggregateWithTeamRecordsNamesNoUserTeamOrAddress(t *testing.T) {
+// Nothing that names a user, a team or an address leaves in the aggregate: the keys are the aggregate figures, there is no team identifier of any kind
+// (the random team_ref included), and no id of the platform (the keys of the instance) is anywhere.
+func TestTheAggregateNamesNoUserTeamOrAddress(t *testing.T) {
 	teamID := uuid.FromStringOrNil("77777777-0000-4000-8000-000000000042")
 	event := uuid.FromStringOrNil("eeeeeeee-0000-4000-8000-000000000042")
 	exEvent := uuid.FromStringOrNil("dddddddd-0000-4000-8000-000000000042")
@@ -495,24 +498,19 @@ func TestTheAggregateWithTeamRecordsNamesNoUserTeamOrAddress(t *testing.T) {
 		t.Fatalf("%v %+v", err, got)
 	}
 	raw, _ := json.Marshal(got)
-	checkKeys(t, "the aggregate with its team records", raw)
+	checkKeys(t, "the aggregate", raw)
 	for _, id := range []uuid.UUID{teamID, event, exEvent} {
 		if strings.Contains(string(raw), id.String()) {
 			t.Fatalf("the platform id %s is in the payload: %s", id, raw)
 		}
 	}
-	// the only uuids are the task, its version (the brain's own keys); the record has none besides the random ref
+	// the only uuids are the task and its version (the brain's own keys)
 	for _, found := range uuidShape.FindAllString(string(raw), -1) {
 		if found != exA.String() && found != verA1.String() {
 			t.Fatalf("an unexpected id %s: %s", found, raw)
 		}
 	}
-	var out []struct {
-		TeamRecords []struct {
-			TeamRef string `json:"team_ref"`
-		} `json:"team_records"`
-	}
-	if err = json.Unmarshal(raw, &out); err != nil || len(out[0].TeamRecords) != 1 || out[0].TeamRecords[0].TeamRef != "9f3c2b7a1d4e4c0a8b6d5e7f01234567" {
-		t.Fatalf("%v %s", err, raw)
+	if strings.Contains(string(raw), "9f3c2b7a1d4e4c0a8b6d5e7f01234567") {
+		t.Fatalf("the random team_ref of the team is in the payload: %s", raw)
 	}
 }

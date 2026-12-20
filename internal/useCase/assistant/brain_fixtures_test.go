@@ -113,13 +113,6 @@ func fxLab(f assistantStatsRepo.Fact, ready float64, hasReady bool, restarts int
 	return f
 }
 
-// rotate is a fixed shuffle (the daemon shuffles at random; a sample must not move).
-func rotate(n int, swap func(i, j int)) {
-	for i := 1; i < n; i++ {
-		swap(0, i)
-	}
-}
-
 func pushBody(t *testing.T, aggregates []assistantModel.Aggregate) []byte {
 	t.Helper()
 	r, b := newPushRig(t, &fakeStats{all: aggregates})
@@ -134,7 +127,7 @@ func buildAggregates(t *testing.T, facts []assistantStatsRepo.Fact, variants map
 	store := &fakeEventStore{
 		defaults: map[string]assistantModel.StatsMode{"events": assistantModel.StatsModeContinuous}, facts: facts, variants: variants,
 	}
-	got, err := assistant.EventsSource{Store: store, Activity: activity, Shuffle: rotate}.Aggregates(context.Background(), nil, fxAsOf)
+	got, err := assistant.EventsSource{Store: store, Activity: activity}.Aggregates(context.Background(), nil, fxAsOf)
 	require.NoError(t, err)
 	return got
 }
@@ -165,11 +158,6 @@ func TestBrainFixturesPushDataWebDynamic(t *testing.T) {
 	assert.InDelta(t, 2.0/3.0, *a.EgressShare, 1e-9)
 	require.NotNil(t, a.LabHealth)
 	assert.Equal(t, 0.4, a.LabHealth.BrokenShare)
-	refs := map[string]bool{}
-	for _, r := range a.TeamRecords {
-		refs[r.TeamRef] = true
-	}
-	assert.Len(t, refs, 5, "five distinct opaque refs, none a platform id")
 	checkGolden(t, "wire/push_data_web_dynamic.json", pushBody(t, aggregates))
 }
 

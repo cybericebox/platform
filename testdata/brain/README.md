@@ -14,7 +14,7 @@ go test ./internal/useCase/exercise  -run TestBrainFixtures -update-brain-fixtur
 ```
 
 Generated ids (run, task, version) are replaced by fixed ones (`00000000-0000-4000-8000-0000000000NN`, in order of appearance);
-`team_ref` values are random hex in the daemon and fixed here. Nothing here is a secret: the WireGuard config in the StartRun samples is a
+The aggregates of `PushData` carry figures over all teams and no per-team row (no `team_records`, no `team_ref`). Nothing here is a secret: the WireGuard config in the StartRun samples is a
 stub, and no sample carries a pull credential.
 
 | File | Message |
