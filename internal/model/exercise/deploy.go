@@ -179,6 +179,18 @@ type LabDeployedDevice struct {
 	Scheduling *PodScheduling
 	// Bootstrap is where the device's bootstrap is; nil for a device without one. For staff and the task author only.
 	Bootstrap *DeviceBootstrapStatus
+	// Stopped: the device was switched off by StopDevices and keeps no pod (contract 3.6). It is not ready then, and the lab does not wait for it.
+	Stopped bool
+	// Guest is which agents run in the guest of a vm device (contract 3.6); nil for a device that is not a vm and until the launcher has said.
+	// It is for people to read, not a decision.
+	Guest *DeviceGuestAgents
+}
+
+// DeviceGuestAgents is what the launcher sees of the agents in a vm guest.
+type DeviceGuestAgents struct {
+	// ClipboardAgent: the SPICE guest agent (spice-vdagent), which shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.
+	ClipboardAgent, GuestAgent bool
+	ObservedAt                 time.Time
 }
 
 // TaskCheckState is the state of one task checked by the lab. Solved follows its mode: once: every check has passed once and
