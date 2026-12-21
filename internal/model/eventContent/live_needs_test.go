@@ -51,3 +51,27 @@ func TestLiveDataNeedsCoverEveryScene(t *testing.T) {
 		t.Fatal("Any must report whether anything is read")
 	}
 }
+
+// A widget type the needs filter does not know gets no data. Every type the
+// layout accepts must be classified here, so a new type fails this test until
+// someone decides what results it reads.
+func TestEveryWidgetTypeHasADataRule(t *testing.T) {
+	reads := map[string]bool{"table": true, "chart": true, "ad_table": true, "solves": true, "podium": true, "facts": true}
+	silent := map[string]bool{"title": true, "timer": true, "logos": true, "announcement": true, "qr": true, "stages": true, "clock": true}
+	for kind := range liveMinimums {
+		if !reads[kind] && !silent[kind] {
+			t.Errorf("widget type %q has no data rule: add it to DataNeeds and to this test", kind)
+			continue
+		}
+		got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", kind, nil)}}).DataNeeds().Any()
+		if silent[kind] && got {
+			t.Errorf("widget type %q reads data but is classified as silent", kind)
+		}
+		if reads[kind] && !got {
+			t.Errorf("widget type %q is classified as reading data but its needs are empty", kind)
+		}
+	}
+	if got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", "brand-new", nil)}}).DataNeeds(); got != (LiveDataNeeds{}) {
+		t.Errorf("an unknown widget type must get no data, got %+v", got)
+	}
+}
