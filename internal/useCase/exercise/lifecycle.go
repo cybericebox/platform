@@ -18,6 +18,9 @@ import (
 type SaveDraftInput struct {
 	AdminNote string
 	Variants  []exerciseModel.Variant
+	// Narrative is the cover, the story and the solution of the version; nil keeps what the working copy (or, without
+	// one, the published version) has, so a client that does not know them never erases them.
+	Narrative *exerciseModel.Narrative
 	// CopyOf[i] (aligned with Variants by index, request only, never stored): the variant that Variants[i]
 	// was copied from, so a secret kept blank in the copy takes that variant's value.
 	CopyOf  []uuid.NullUUID
@@ -72,7 +75,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	}
 	// The client names the attached files by id: it may attach only what it uploaded or what the exercise
 	// already holds, never another user's file (the table of files is shared by every event).
-	if err = u.requireFilesClaimable(ctx, exerciseID, in.SavedBy, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = u.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
@@ -99,6 +102,15 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	}
 	// A draft save never fails because of a registry: what cannot be resolved stays as typed, and publishing refuses it.
 	u.pinDraftImages(ctx, exerciseID, version.Variants, storedVariants)
+	switch {
+	case in.Narrative != nil:
+		version.Narrative = in.Narrative.Normalize()
+	case mergeSource != nil:
+		version.Narrative = mergeSource.Narrative
+	}
+	if err = u.requireNarrative(ctx, exerciseID, in.SavedBy, version.Narrative); err != nil {
+		return VersionView{}, err
+	}
 	copyOf := in.CopyOf
 	if mergeSource != nil {
 		mergeKeptSecrets(version.Variants, mergeSource.Variants)
@@ -142,7 +154,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = session.requireInfrastructureAllowed(ctx, latest, version.Variants); err != nil {
 		return VersionView{}, err
 	}
-	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	if err = session.requireBootstrapSizes(ctx, version.Variants); err != nil {
@@ -161,7 +173,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save draft").Err()
 	}
-	if err = session.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, exerciseModel.CollectFileIDs(saved.Variants)); err != nil {
+	if err = session.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, saved.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	view := session.versionView(ctx, saved)
@@ -377,7 +389,7 @@ func (u *ExerciseUseCase) rollbackToVersion(ctx context.Context, exerciseID, ver
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to rollback to version").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, draft.ID, exerciseModel.CollectFileIDs(draft.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, draft.ID, draft.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, draft), nil
@@ -400,7 +412,7 @@ func (u *ExerciseUseCase) CreateCheckpoint(ctx context.Context, exerciseID, by u
 		}
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create exercise checkpoint").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpoint.ID, exerciseModel.CollectFileIDs(checkpoint.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpoint.ID, checkpoint.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, checkpoint), nil
@@ -465,7 +477,7 @@ func (u *ExerciseUseCase) restoreToVersion(ctx context.Context, exerciseID, vers
 		if createErr != nil {
 			return VersionView{}, model.ErrPlatform.WithError(createErr).WithMessage("Failed to restore exercise version").Err()
 		}
-		if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, exerciseModel.CollectFileIDs(restored.Variants)); err != nil {
+		if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, restored.FileIDs()); err != nil {
 			return VersionView{}, err
 		}
 		return u.versionView(ctx, restored), nil
@@ -481,10 +493,10 @@ func (u *ExerciseUseCase) restoreToVersion(ctx context.Context, exerciseID, vers
 	if err != nil {
 		return VersionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to load preserved checkpoint").Err()
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpointID, exerciseModel.CollectFileIDs(checkpoint.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, checkpointID, checkpoint.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, exerciseModel.CollectFileIDs(restored.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, restored.ID, restored.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
 	return u.versionView(ctx, restored), nil

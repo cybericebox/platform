@@ -32,7 +32,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 		}
 		cursorAt, cursorID = at, id
 	}
-	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, ReviewPending: f.ReviewPending, FromAt: f.FromAt, ToAt: f.ToAt, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
 	rows, err := u.attempts.List(ctx, filter)
 	if err != nil {
 		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list solution attempts").Err()
@@ -43,7 +43,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	}
 	items := make([]SolutionAttemptView, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed})
+		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending})
 	}
 	total, err := u.attempts.Count(ctx, filter)
 	if err != nil {

@@ -178,6 +178,7 @@ func (u *ExerciseUseCase) RedactFlags(ctx context.Context, actor Actor, v Versio
 		variants[i].Tasks = tasks
 	}
 	v.Variants = variants
+	v.Narrative.Solution = nil // the write-up gives the answers away
 	return v, nil
 }
 
@@ -195,6 +196,7 @@ func WithoutFlags(v VersionView) VersionView {
 		variants[i].Tasks = tasks
 	}
 	v.Variants = variants
+	v.Narrative.Solution = nil // the write-up gives the answers away
 	return v
 }
 

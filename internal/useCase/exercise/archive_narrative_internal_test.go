@@ -1,0 +1,166 @@
+package exercise
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"image/png"
+	"testing"
+
+	"github.com/gofrs/uuid"
+
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+)
+
+func pngBytes(t *testing.T) []byte {
+	t.Helper()
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
+const reviewedDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Incident day"},"versions":[{"status":"draft",
+ "narrative":{"cover":"cover.png","story":{"root":{"type":"root","children":[]}},"solution":{"root":{"type":"root","children":[]}}},
+ "variants":[{"tasks":[
+   {"name":"Report","difficulty":"easy","check":{"reviewed":{"accept_automatically":true,"input_hint":"the hash of the recording"}}},
+   {"name":"Findings","difficulty":"easy","check":{"reviewed":{}}},
+   {"name":"Flag","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}}}
+ ]}]}]}`
+
+func TestImportReadsReviewedChecksAndTheNarrative(t *testing.T) {
+	cover := pngBytes(t)
+	doc := mustDecodeV2(t, reviewedDocument)
+	parsed, err := doc.toParsed(map[string][]byte{"cover.png": cover})
+	if err != nil {
+		t.Fatalf("toParsed: %v", err)
+	}
+	version := parsed.Versions[0]
+	tasks := version.Variants[0].Tasks
+	if r := tasks[0].Check.Reviewed; r == nil || !r.AcceptAutomatically || r.InputHint != "the hash of the recording" {
+		t.Fatalf("task 1 check = %+v", tasks[0].Check)
+	}
+	if r := tasks[1].Check.Reviewed; r == nil || r.AcceptAutomatically {
+		t.Fatalf("task 2 check = %+v, want reviewed by a person", tasks[1].Check)
+	}
+	if tasks[2].Check.Kind() != "answer" {
+		t.Fatalf("task 3 check = %+v", tasks[2].Check)
+	}
+	n := version.Narrative
+	if n.CoverFileID == nil || len(n.Story) == 0 || len(n.Solution) == 0 {
+		t.Fatalf("narrative = %+v", n)
+	}
+	meta, ok := parsed.FileMeta[*n.CoverFileID]
+	if !ok || meta.ContentType != "image/png" {
+		t.Fatalf("cover file meta = %+v, want the type read from the bytes", meta)
+	}
+	if err = version.ValidateStructure(); err != nil {
+		t.Fatalf("a document with reviewed tasks is valid: %v", err)
+	}
+}
+
+func TestExportWritesWhatImportReadsOfReviewedAndTheNarrative(t *testing.T) {
+	cover := pngBytes(t)
+	parsed, err := mustDecodeV2(t, reviewedDocument).toParsed(map[string][]byte{"cover.png": cover})
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := parsed.Versions[0]
+	paths := map[uuid.UUID]string{*version.Narrative.CoverFileID: "files/v1/cover/cover.png"}
+	out, err := buildV2DocumentWithImages(parsed.Exercise, parsed.Versions, paths, nil)
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	again, err := decodeArchiveV2(out)
+	if err != nil {
+		t.Fatalf("decode the export: %v", err)
+	}
+	if again.Versions[0].Narrative == nil || again.Versions[0].Narrative.Cover != "files/v1/cover/cover.png" {
+		t.Fatalf("the export lost the cover: %+v", again.Versions[0].Narrative)
+	}
+	reparsed, err := again.toParsed(map[string][]byte{"files/v1/cover/cover.png": cover})
+	if err != nil {
+		t.Fatalf("import the export: %v", err)
+	}
+	got := reparsed.Versions[0]
+	if string(got.Narrative.Story) != string(version.Narrative.Story) || string(got.Narrative.Solution) != string(version.Narrative.Solution) {
+		t.Fatalf("narrative changed on the way: %+v vs %+v", got.Narrative, version.Narrative)
+	}
+	for i := range version.Variants[0].Tasks {
+		want, have := version.Variants[0].Tasks[i].Check, got.Variants[0].Tasks[i].Check
+		if want.Kind() != have.Kind() || (want.Reviewed != nil && *want.Reviewed != *have.Reviewed) {
+			t.Fatalf("task %d check changed: %+v vs %+v", i+1, have, want)
+		}
+	}
+}
+
+func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		doc   string
+		files map[string][]byte
+	}{
+		{"cover is not a picture", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"cover":"cover.png"},"variants":[]}]}`,
+			map[string][]byte{"cover.png": []byte("not a picture")}},
+		{"cover file is missing", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"cover":"missing.png"},"variants":[]}]}`, nil},
+		{"substitution in the story", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":{"root":{"text":"{{task.a}}"}}},"variants":[]}]}`, nil},
+		{"story is a number", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":42},"variants":[]}]}`, nil},
+		{"story with an unknown placeholder", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":"look at {{nothing}}"},"variants":[]}]}`, nil},
+		{"two kinds of check", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","check":{"reviewed":{},"answer":{"type":"text"}}}]}]}]}`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc, err := decodeArchiveV2([]byte(tc.doc))
+			if err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if _, err = doc.toParsed(tc.files); err == nil {
+				t.Fatal("the import must refuse it")
+			}
+		})
+	}
+	// A key the format does not know in the narrative is an error, like everywhere in the document.
+	if _, err := decodeArchiveV2([]byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"banner":"x"},"variants":[]}]}`)); err == nil {
+		t.Fatal("an unknown key of the narrative must be refused")
+	}
+}
+
+func TestImportMapsATextStoryToADocument(t *testing.T) {
+	doc := mustDecodeV2(t, `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":"One.\n\nTwo."},"variants":[]}]}`)
+	parsed, err := doc.toParsed(nil)
+	if err != nil {
+		t.Fatalf("toParsed: %v", err)
+	}
+	story := parsed.Versions[0].Narrative.Story
+	if len(story) == 0 || story[0] != '{' {
+		t.Fatalf("a text story must become an editor document, got %s", story)
+	}
+	if parsed.Versions[0].Narrative.CoverFileID != nil || len(parsed.Versions[0].Narrative.Solution) != 0 {
+		t.Fatalf("only the story was given: %+v", parsed.Versions[0].Narrative)
+	}
+}
+
+func TestNarrativeChangedComparesTheStoryTheSolutionAndTheCoverBytes(t *testing.T) {
+	coverA, coverB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	story := json.RawMessage(`{"root":{"a":1}}`)
+	base := exerciseModel.Narrative{CoverFileID: &coverA, Story: story}
+	sameBytes := map[uuid.UUID]string{coverA: "h1", coverB: "h1"}
+	for _, tc := range []struct {
+		name          string
+		source, other exerciseModel.Narrative
+		want          bool
+	}{
+		{"equal", base, exerciseModel.Narrative{CoverFileID: &coverB, Story: json.RawMessage(`{ "root": {"a": 1} }`)}, false},
+		{"none and none", exerciseModel.Narrative{}, exerciseModel.Narrative{}, false},
+		{"a story added", exerciseModel.Narrative{}, exerciseModel.Narrative{Story: story}, true},
+		{"a solution changed", exerciseModel.Narrative{Solution: story}, exerciseModel.Narrative{Solution: json.RawMessage(`{"root":{"a":2}}`)}, true},
+		{"a cover removed", base, exerciseModel.Narrative{Story: story}, true},
+	} {
+		if got := narrativeChanged(tc.source, tc.other, sameBytes, sameBytes); got != tc.want {
+			t.Errorf("%s: narrativeChanged = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if !narrativeChanged(base, exerciseModel.Narrative{CoverFileID: &coverB, Story: story}, map[uuid.UUID]string{coverA: "h1"}, map[uuid.UUID]string{coverB: "h2"}) {
+		t.Error("another picture is a change")
+	}
+}

@@ -234,6 +234,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | keys: event.tasks.update @ event(:id) | data: - | A.3 #220
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | keys: event.tasks.update @ event(:id) | data: - | A.3 #221
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | keys: event.tasks.update @ event(:id) | data: - | A.3 #222
+PUT    /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | keys: event.tasks.update @ event(:id) | data: - | A.3 #223
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | keys: event.tasks.update @ event(:id) | data: - | A.3 #224
 PUT    /api/events/:id/manage/exercises/:exerciseID/stage | keys: event.tasks.update @ event(:id) | data: - | A.3 #225

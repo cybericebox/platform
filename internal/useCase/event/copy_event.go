@@ -96,7 +96,7 @@ func (u *EventUseCase) copyEventContent(
 	if err := copyEventManagers(ctx, repo, source.ID, created.ID, by, now); err != nil {
 		return nil, err
 	}
-	return u.copyTaskSets(ctx, repo, source.ID, created.ID, by, now)
+	return u.copyTaskSets(ctx, repo, source.ID, created.ID, by, now, created.AvailableFrom.Sub(source.AvailableFrom))
 }
 
 // copyEventSchedule gives the copy the schedule of the source moved by the distance between the two availability
@@ -191,6 +191,7 @@ func (u *EventUseCase) copyTaskSets(
 	repo IRepository,
 	sourceID, newID, by uuid.UUID,
 	now time.Time,
+	shift time.Duration,
 ) ([]exerciseModel.ExerciseVersion, error) {
 	groups, err := copyChallengeGroups(ctx, repo, sourceID, newID, now)
 	if err != nil {
@@ -203,18 +204,22 @@ func (u *EventUseCase) copyTaskSets(
 			WithMessage("Failed to list event exercises").
 			Err()
 	}
-	copied := map[uuid.UUID]uuid.UUID{} // source challenge -> copied challenge
+	copied := map[uuid.UUID]uuid.UUID{}     // source challenge -> copied challenge
+	copiedSets := map[uuid.UUID]uuid.UUID{} // source set -> copied set
 	for _, set := range sets {
 		if set.Status != eventExerciseModel.StatusActive {
 			continue
 		}
-		own, copyErr := u.copySet(ctx, repo, set, newID, by, groups, copied, now)
+		own, copyErr := u.copySet(ctx, repo, set, newID, by, groups, copied, copiedSets, now, shift)
 		if copyErr != nil {
 			return nil, copyErr
 		}
 		if own != nil {
 			ownVersions = append(ownVersions, *own)
 		}
+	}
+	if err = copySetOrder(ctx, repo, sourceID, newID, copiedSets); err != nil {
+		return nil, err
 	}
 	pairs, err := repo.ListEventChallengePrerequisitePairs(ctx, sourceID)
 	if err != nil {
@@ -250,8 +255,9 @@ func (u *EventUseCase) copySet(
 	repo IRepository,
 	set eventExerciseModel.EventExercise,
 	newID, by uuid.UUID,
-	groups, copied map[uuid.UUID]uuid.UUID,
+	groups, copied, copiedSets map[uuid.UUID]uuid.UUID,
 	now time.Time,
+	shift time.Duration,
 ) (*exerciseModel.ExerciseVersion, error) {
 	exerciseID, versionID, own, err := u.copiedExercise(ctx, repo, set, newID, by, now)
 	if err != nil {
@@ -278,7 +284,52 @@ func (u *EventUseCase) copySet(
 	if err = copyChallenges(ctx, repo, set.ID, stored.ID, groups, copied, now); err != nil {
 		return nil, err
 	}
+	copiedSets[set.ID] = stored.ID
+	// The place of the big task: its order and the way it opens come along, an opening or closing time moves with the
+	// schedule.
+	if set.SortOrder != 0 || set.OpenMode != eventExerciseModel.OpenWithPart || set.CloseAt != nil {
+		placement := eventExerciseModel.Placement{SortOrder: set.SortOrder, OpenMode: set.OpenMode, OpenAt: shifted(set.OpenAt, shift), CloseAt: shifted(set.CloseAt, shift)}
+		if _, err = eventExerciseRepo.New(repo).SetPlacement(ctx, newID, stored.ID, placement); err != nil {
+			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the place of a big task").Err()
+		}
+	}
 	return own, nil
+}
+
+func shifted(at *time.Time, shift time.Duration) *time.Time {
+	if at == nil {
+		return nil
+	}
+	moved := at.Add(shift)
+	return &moved
+}
+
+// copySetOrder copies which big task comes after which, between the sets that were copied.
+func copySetOrder(ctx context.Context, repo IRepository, sourceID, newID uuid.UUID, copiedSets map[uuid.UUID]uuid.UUID) error {
+	sets := eventExerciseRepo.New(repo)
+	edges, err := sets.After(ctx, sourceID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the order of the big tasks").Err()
+	}
+	for source, afters := range edges {
+		target, copiedSet := copiedSets[source]
+		if !copiedSet {
+			continue
+		}
+		var mapped []uuid.UUID
+		for _, other := range afters {
+			if copiedOther, ok := copiedSets[other]; ok {
+				mapped = append(mapped, copiedOther)
+			}
+		}
+		if len(mapped) == 0 {
+			continue
+		}
+		if err = sets.ReplaceAfter(ctx, newID, target, mapped); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to copy the order of the big tasks").Err()
+		}
+	}
+	return nil
 }
 
 // copyChallenges copies the board challenges of one set into the copied set, unpublished and in the copied groups;
@@ -400,6 +451,7 @@ func (u *EventUseCase) copiedExercise(
 		Description: created.Description,
 		Tags:        created.Tags,
 		AdminNote:   pinned.AdminNote,
+		Narrative:   pinned.Narrative,
 		Variants:    pinned.Variants,
 		CreatedAt:   now,
 		CreatedBy:   uuid.NullUUID{UUID: by, Valid: by != uuid.Nil},
@@ -456,7 +508,7 @@ func (u *EventUseCase) copyEventMedia(
 			ctx,
 			mediaModel.RefTypeExerciseVersion,
 			version.ID,
-			exerciseModel.CollectFileIDs(version.Variants),
+			version.FileIDs(),
 		); err != nil {
 			log.Warn().
 				Err(err).

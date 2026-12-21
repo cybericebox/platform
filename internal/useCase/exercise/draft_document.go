@@ -40,7 +40,7 @@ func (u *ExerciseUseCase) DraftDocument(ctx context.Context, exerciseID uuid.UUI
 	version := exerciseModel.ExerciseVersion{
 		ID: view.ID, ExerciseID: view.ExerciseID, Status: exerciseModel.VersionStatus(view.Status),
 		Name: view.Name, Description: view.Description, Tags: view.Tags, AdminNote: view.AdminNote, Label: view.Label,
-		Variants: maskSecrets(view.Variants),
+		Narrative: view.Narrative, Variants: maskSecrets(view.Variants),
 	}
 	document, err := buildV2DocumentWithImages(e, []exerciseModel.ExerciseVersion{version}, draftFilePaths(version, view.FileHashes), nil)
 	if err != nil {
@@ -64,6 +64,10 @@ func draftFilePaths(version exerciseModel.ExerciseVersion, hashes map[uuid.UUID]
 	}
 	var uses []fileUse
 	files := map[uuid.UUID]string{}
+	if cover := version.Narrative.CoverFileID; cover != nil {
+		files[*cover] = hashOf(*cover)
+		uses = append(uses, fileUse{Hash: hashOf(*cover), Name: "cover", Version: 1})
+	}
 	for xi, variant := range version.Variants {
 		for ti, task := range variant.Tasks {
 			for ai, ref := range task.Attachments {

@@ -4,6 +4,7 @@
 # spec: f9690b57175cccafc612b57e33cccb290c06d5ba
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
++PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 +POST /api/auth/second-factor/confirm | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/auth/second-factor/resend | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write

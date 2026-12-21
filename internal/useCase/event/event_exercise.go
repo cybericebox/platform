@@ -139,7 +139,8 @@ func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versio
 }
 
 func toEventExerciseView(value eventExerciseModel.EventExercise) EventExerciseView {
-	return EventExerciseView{ID: value.ID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID, VariantMode: value.VariantMode, FixedVariantIndex: value.FixedVariantIndex, Revision: value.Revision, Status: value.Status, ReplacesID: value.ReplacesID, SupersededAt: value.SupersededAt, DetachedAt: value.DetachedAt, CreatedAt: value.CreatedAt, StageID: value.StageID}
+	return EventExerciseView{ID: value.ID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID, VariantMode: value.VariantMode, FixedVariantIndex: value.FixedVariantIndex, Revision: value.Revision, Status: value.Status, ReplacesID: value.ReplacesID, SupersededAt: value.SupersededAt, DetachedAt: value.DetachedAt, CreatedAt: value.CreatedAt, StageID: value.StageID,
+		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, After: []uuid.UUID{}}
 }
 
 // ListEventExercises returns every attachment with names, catalog version
@@ -191,6 +192,14 @@ func toEventExerciseDetailView(row eventExerciseRepo.Detail) EventExerciseView {
 	view.ChallengeCount, view.PublishedCount, view.HasAttempts = row.ChallengeCount, row.PublishedCount, row.HasAttempts
 	view.AvgDifficulty, view.TaskCount, view.TaskNames = row.AvgDifficulty, row.TaskCount, row.TaskNames
 	view.Tags = row.ExerciseTags
+	if row.AfterIDs != nil {
+		view.After = row.AfterIDs
+	}
+	if narrative, err := exerciseModel.UnmarshalNarrative(row.NarrativeJSON); err == nil {
+		// The solution text is for the author and the organizer after the event, not for the list.
+		narrative.Solution = nil
+		view.Narrative = narrative
+	}
 	return view
 }
 
@@ -418,7 +427,7 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 	}
 	version := exerciseModel.ExerciseVersion{ID: uuid.Must(uuid.NewV7()), ExerciseID: fork.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: fork.Name, Description: fork.Description, Tags: fork.Tags,
-		AdminNote: pinned.AdminNote, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
+		AdminNote: pinned.AdminNote, Narrative: pinned.Narrative, Variants: pinned.Variants, CreatedAt: now, CreatedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, PublishedAt: &now}
 	// The copy carries the pinned topology, so it asks for what the task asks for now; the gate still looks.
 	if err = u.requireReservedForChange(ctx, eventID, link, version, now); err != nil {
 		return EventExerciseView{}, err
@@ -450,7 +459,7 @@ func (u *EventUseCase) ForkEventExercise(ctx context.Context, eventID, eventExer
 	}
 	view.ExerciseName = fork.Name
 	if u.brandMedia != nil {
-		if refErr := u.brandMedia.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, exerciseModel.CollectFileIDs(version.Variants)); refErr != nil {
+		if refErr := u.brandMedia.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, version.FileIDs()); refErr != nil {
 			log.Error().Err(refErr).Str("version_id", version.ID.String()).Msg("Failed to reference fork attachments")
 		}
 	}

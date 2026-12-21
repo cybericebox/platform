@@ -175,7 +175,7 @@ SET stage_id = $1
 WHERE id = $2
   AND event_id = $3
   AND status = 0
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
 `
 
 type SetEventExerciseStageParams struct {
@@ -203,6 +203,10 @@ func (q *Queries) SetEventExerciseStage(ctx context.Context, arg SetEventExercis
 		&i.DetachedAt,
 		&i.DetachedBy,
 		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
 	)
 	return i, err
 }

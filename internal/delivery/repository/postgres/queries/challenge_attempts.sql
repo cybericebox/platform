@@ -1,8 +1,9 @@
 -- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip)
+                                practice, ip, reviewed)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(team_challenge_id), sqlc.arg(user_id),
-        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.arg(practice), sqlc.narg(ip))
+        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.arg(practice), sqlc.narg(ip),
+        sqlc.arg(reviewed)::boolean)
 RETURNING *;
 
 -- name: GetEventSolutionAttemptCursor :one
@@ -53,11 +54,14 @@ SELECT ca.id,
        ca.decided_by,
        ca.decided_at,
        ca.received_at,
+       raw.reviewed AS reviewed,
+       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0)::bool AS review_pending,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN event_teams t ON t.id = ca.event_team_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -79,6 +83,7 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(participant_id)::uuid IS NULL OR ca.user_id = sqlc.narg(participant_id)::uuid)
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
+  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = sqlc.narg(review_pending)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
   AND (ca.received_at, ca.id) < (sqlc.arg(cursor_received_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
@@ -88,6 +93,7 @@ LIMIT sqlc.arg(limit_val);
 -- name: CountEventSolutionAttempts :one
 SELECT count(*)
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)::uuid
@@ -95,6 +101,7 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(participant_id)::uuid IS NULL OR ca.user_id = sqlc.narg(participant_id)::uuid)
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
+  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = sqlc.narg(review_pending)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz);
 
@@ -309,3 +316,13 @@ ON CONFLICT (team_challenge_id) DO NOTHING;
 SELECT ca.event_team_id,tc.event_challenge_id
 FROM challenge_attempts ca JOIN team_challenges tc ON tc.id=ca.team_challenge_id
 WHERE ca.id=sqlc.arg(id) AND ca.event_id=sqlc.arg(event_id);
+
+-- name: HasPendingReviewedAttempt :one
+-- An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
+SELECT EXISTS (SELECT 1
+               FROM challenge_attempts a
+               JOIN effective_challenge_attempts e ON e.id = a.id
+               WHERE a.team_challenge_id = sqlc.arg(team_challenge_id)
+                 AND a.reviewed
+                 AND NOT e.effective_correct
+                 AND e.decision = 0)::boolean;

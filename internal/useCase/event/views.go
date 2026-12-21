@@ -14,6 +14,7 @@ import (
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
@@ -505,6 +506,15 @@ type EventExerciseView struct {
 	CreatedAt         time.Time
 	// StageID is the stage the set belongs to; nil lives for the whole event.
 	StageID *uuid.UUID
+	// SortOrder, OpenMode, OpenAt, CloseAt and After are the place of the big task in the event (see
+	// eventExerciseModel.Placement); After lists the big tasks it comes after.
+	SortOrder int32
+	OpenMode  eventExerciseModel.OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
+	After     []uuid.UUID
+	// Narrative is the cover and the story of the pinned version (never its solution text); empty outside the manage list.
+	Narrative exerciseModel.Narrative
 
 	// W4: catalog versions and ownership (manage list).
 	Scope string // catalog | event
@@ -687,6 +697,8 @@ type SubmitChallengeResult struct {
 	FirstSolve bool
 	// Practice: the answer came after a returnable stage closed; it was verified but is not rated.
 	Practice bool
+	// Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.
+	Pending bool
 }
 
 type OwnChallengeView struct {
@@ -1086,6 +1098,8 @@ type SolutionAttemptView struct {
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
 	AttemptsUsed    int64
+	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
+	Reviewed, ReviewPending bool
 }
 
 type SolutionAttemptsListResult struct {

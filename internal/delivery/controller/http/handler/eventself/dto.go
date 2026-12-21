@@ -740,6 +740,8 @@ type submitChallengeResponse struct {
 	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
 	// Practice: the answer came after a returnable stage closed; verified, not rated.
 	Practice bool `json:"Practice"`
+	// Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).
+	Pending bool `json:"Pending"`
 }
 
 // ownTeamResponse carries no account ids: Role says whether the caller is the captain.

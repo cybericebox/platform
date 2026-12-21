@@ -249,6 +249,7 @@ type Querier interface {
 	// Timestamps come from the domain factory. participation is null at creation.
 	CreateEventConfig(ctx context.Context, arg CreateEventConfigParams) (EventConfig, error)
 	CreateEventExercise(ctx context.Context, arg CreateEventExerciseParams) (EventExercise, error)
+	CreateEventExerciseAfter(ctx context.Context, arg CreateEventExerciseAfterParams) error
 	CreateEventFormAssignment(ctx context.Context, arg CreateEventFormAssignmentParams) (EventFormAssignment, error)
 	CreateEventFormDelivery(ctx context.Context, arg CreateEventFormDeliveryParams) (int64, error)
 	CreateEventFormVersion(ctx context.Context, arg CreateEventFormVersionParams) (EventFormVersion, error)
@@ -376,6 +377,7 @@ type Querier interface {
 	// file reference cleanup.
 	DeleteEventEmailTemplatesOfType(ctx context.Context, arg DeleteEventEmailTemplatesOfTypeParams) ([]uuid.UUID, error)
 	DeleteEventExercise(ctx context.Context, arg DeleteEventExerciseParams) (int64, error)
+	DeleteEventExerciseAfter(ctx context.Context, arg DeleteEventExerciseAfterParams) error
 	// Resets an Event override: every Event row (any status) of the type goes, so
 	// the Event falls back to the platform template.
 	DeleteEventInAppTemplatesOfType(ctx context.Context, arg DeleteEventInAppTemplatesOfTypeParams) (int64, error)
@@ -908,6 +910,8 @@ type Querier interface {
 	HasActiveEventLabRuntimeSelection(ctx context.Context, arg HasActiveEventLabRuntimeSelectionParams) (bool, error)
 	HasEventLabRetentionPin(ctx context.Context, arg HasEventLabRetentionPinParams) (bool, error)
 	HasIncompleteRequiredEventFormDelivery(ctx context.Context, arg HasIncompleteRequiredEventFormDeliveryParams) (bool, error)
+	// An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
+	HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error)
 	// Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 	InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error)
 	// The judgement of one answer event; an answer seen again is ignored (the judgement stays).
@@ -1150,6 +1154,7 @@ type Querier interface {
 	// Approved participants who never submitted an attempt, with how many tasks
 	// they opened. total is the full count; the list is cut at row_limit.
 	ListEventDropOffParticipants(ctx context.Context, arg ListEventDropOffParticipantsParams) ([]ListEventDropOffParticipantsRow, error)
+	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error)
 	// The event's attachments with everything the manage list shows, in one
 	// query: names, scope, catalog version numbers (ordinal among published
 	// versions), newer versions, fork source, infrastructure, counts.
@@ -1478,6 +1483,8 @@ type Querier interface {
 	// tell a new network from a known one.
 	ListFairplayPriorAddresses(ctx context.Context, arg ListFairplayPriorAddressesParams) ([]ListFairplayPriorAddressesRow, error)
 	ListFairplayVenueNetworks(ctx context.Context, eventID uuid.UUID) ([]string, error)
+	// The stored type of each of the files: the cover of a version must be a raster picture.
+	ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]ListFileContentTypesRow, error)
 	// Exercises whose versions reference a file (attachment download policy).
 	ListFileExerciseIDs(ctx context.Context, arg ListFileExerciseIDsParams) ([]uuid.UUID, error)
 	// The content hash of each of the files; a file that does not exist is absent.
@@ -1948,6 +1955,8 @@ type Querier interface {
 	// Serializes the variant pick of one event exercise: concurrent preparations
 	// count the teams per variant one after another, never from the same snapshot.
 	LockEventExerciseVariantPick(ctx context.Context, eventExerciseID uuid.UUID) error
+	// Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
+	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// Serialize roster creation/change without blocking the KEY SHARE locks of
 	// concurrent answer inserts while we wait for their team admission locks.
 	LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -2524,6 +2533,8 @@ type Querier interface {
 	// lock on updated_at (a fresh config from CreateEventConfig has updated_at set
 	// to created_at, so the lock has a non-null baseline from the first write).
 	UpdateEventConfig(ctx context.Context, arg UpdateEventConfigParams) (int64, error)
+	// The place of an active big task in the event: its order and how it opens and closes.
+	UpdateEventExercisePlacement(ctx context.Context, arg UpdateEventExercisePlacementParams) (EventExercise, error)
 	// In-place switch of the pinned source (update / fork / revert): the row and
 	// its board challenges stay, the revision counts the switches.
 	UpdateEventExerciseSource(ctx context.Context, arg UpdateEventExerciseSourceParams) (EventExercise, error)

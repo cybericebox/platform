@@ -1751,6 +1751,10 @@ definitions:
         type: boolean
       lab:
         $ref: '#/definitions/event.ParticipantLabView'
+      pending:
+        description: 'Pending: the question is reviewed by a person and has no verdict
+          yet; the answer is kept, not wrong.'
+        type: boolean
       practice:
         description: 'Practice: the answer came after a returnable stage closed; it
           was verified but is not rated.'
@@ -2406,6 +2410,10 @@ definitions:
     type: object
   event.eventExerciseResponse:
     properties:
+      After:
+        items:
+          type: string
+        type: array
       AvgDifficulty:
         description: |-
           The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:
@@ -2414,6 +2422,8 @@ definitions:
         type: number
       ChallengeCount:
         type: integer
+      CloseAt:
+        type: string
       CreatedAt:
         type: string
       DetachedAt:
@@ -2443,8 +2453,17 @@ definitions:
         type: string
       LatestVersionNumber:
         type: integer
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/event.eventNarrativeResponse'
+        description: Narrative is the cover and the story of the pinned version (the
+          solution text is never in this list).
       NoAgentFits:
         type: boolean
+      OpenAt:
+        type: string
+      OpenMode:
+        type: integer
       PublishedCount:
         type: integer
       ReplacesID:
@@ -2464,6 +2483,11 @@ definitions:
         description: 'W4: version N is the catalog version ordinal, not the event
           revision.'
         type: string
+      SortOrder:
+        description: |-
+          SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
+          comes after) are the place of the big task in the event.
+        type: integer
       StageID:
         description: StageID is the stage the set belongs to; null lives for the whole
           event.
@@ -2639,6 +2663,13 @@ definitions:
         type: integer
       UserID:
         type: string
+    type: object
+  event.eventNarrativeResponse:
+    properties:
+      CoverFileID:
+        type: string
+      Story:
+        type: object
     type: object
   event.eventPageSwaggerRequest:
     properties:
@@ -4055,6 +4086,32 @@ definitions:
       UpdatedAt:
         type: string
     type: object
+  event.setEventExercisePlacementRequest:
+    properties:
+      After:
+        description: After lists the big tasks (attachment ids of this event) this
+          one comes after; at most 20, no cycle.
+        items:
+          type: string
+        type: array
+      CloseAt:
+        description: CloseAt is optional and follows OpenAt when both are set.
+        type: string
+      OpenAt:
+        description: OpenAt is required for OpenMode 1 and refused otherwise.
+        type: string
+      OpenMode:
+        description: 'OpenMode: 0 opens with its part (or the event), 1 at OpenAt,
+          2 by the button.'
+        enum:
+        - 0
+        - 1
+        - 2
+        type: integer
+      SortOrder:
+        description: SortOrder is the order among the big tasks (0..10000, lower first).
+        type: integer
+    type: object
   event.setEventExerciseStageRequest:
     properties:
       StageID:
@@ -4149,6 +4206,13 @@ definitions:
         type: integer
       ReceivedAt:
         type: string
+      ReviewPending:
+        type: boolean
+      Reviewed:
+        description: |-
+          Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the
+          reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
+        type: boolean
       TeamChallengeID:
         type: string
       TeamName:
@@ -7558,6 +7622,10 @@ definitions:
         - $ref: '#/definitions/eventself.lastAnswerResponse'
         description: LastAnswer is the own team's newest answer to the task (the one
           just given); null when the event hides it.
+      Pending:
+        description: 'Pending: the question is reviewed by a person and the answer
+          waits for the verdict (not wrong, not accepted yet).'
+        type: boolean
       Practice:
         description: 'Practice: the answer came after a returnable stage closed; verified,
           not rated.'
@@ -7700,8 +7768,8 @@ definitions:
       Images:
         $ref: '#/definitions/exercise.ImportImageChange'
       MetadataChanged:
-        description: MetadataChanged includes Name/Description/Tags and the version
-          AdminNote.
+        description: MetadataChanged includes Name/Description/Tags, the version AdminNote
+          and the narrative (cover, story, solution).
         type: boolean
       Subtasks:
         $ref: '#/definitions/exercise.ImportSubtaskCount'
@@ -8045,6 +8113,11 @@ definitions:
     properties:
       Answer:
         $ref: '#/definitions/exercise.answerDTO'
+      Reviewed:
+        allOf:
+        - $ref: '#/definitions/exercise.reviewedDTO'
+        description: 'Reviewed: the answer is a free text that a person accepts or
+          rejects (AcceptAutomatically credits it at once).'
       State:
         $ref: '#/definitions/exercise.stateDTO'
     type: object
@@ -9534,6 +9607,15 @@ definitions:
       Variant:
         type: integer
     type: object
+  exercise.narrativeDTO:
+    properties:
+      CoverFileID:
+        type: string
+      Solution:
+        type: object
+      Story:
+        type: object
+    type: object
   exercise.nativeSourceDTO:
     properties:
       Kind:
@@ -9747,6 +9829,12 @@ definitions:
         type: array
       Name:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: |-
+          Narrative is the cover, the story and the solution text of the version (the solution only for a reader who
+          may see flags).
       PublishedAt:
         type: string
       Resources:
@@ -9871,6 +9959,13 @@ definitions:
       MemoryRequest:
         type: string
     type: object
+  exercise.reviewedDTO:
+    properties:
+      AcceptAutomatically:
+        type: boolean
+      InputHint:
+        type: string
+    type: object
   exercise.routeDTO:
     properties:
       Dst:
@@ -9914,6 +10009,11 @@ definitions:
     properties:
       AdminNote:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: 'Narrative is optional: absent keeps the cover, the story and
+          the solution of the working copy.'
       Revision:
         description: |-
           Revision is the Revision of the working copy the editor started from, sent back unchanged ("" when it had none).
@@ -10280,6 +10380,12 @@ definitions:
         type: array
       Name:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: |-
+          Narrative is the cover, the story and the solution text of the version (the solution only for a reader who
+          may see flags).
       PublishedAt:
         type: string
       Resources:
@@ -21302,6 +21408,46 @@ paths:
               type: object
       summary: 'Customize for the event: switch to the event''s own copy of the catalog
         exercise'
+      tags:
+      - events
+  /events/{id}/manage/exercises/{exerciseID}/placement:
+    put:
+      consumes:
+      - application/json
+      description: 'The data of the place only: nothing opens or closes by it yet.
+        The tasks it comes after must be active attachments of this event and must
+        not come after it, directly or through others (409).'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      - description: placement
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setEventExercisePlacementRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.eventExerciseResponse'
+              type: object
+      summary: 'Set the place of a big task: order, how it opens, when it closes and
+        which big tasks it comes after'
       tags:
       - events
   /events/{id}/manage/exercises/{exerciseID}/replace:

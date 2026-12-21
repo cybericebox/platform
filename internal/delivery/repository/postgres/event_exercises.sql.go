@@ -37,7 +37,7 @@ INSERT INTO event_exercises (id, event_id, exercise_id, exercise_version_id, var
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
         $10, $11)
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
 `
 
 type CreateEventExerciseParams struct {
@@ -85,8 +85,28 @@ func (q *Queries) CreateEventExercise(ctx context.Context, arg CreateEventExerci
 		&i.DetachedAt,
 		&i.DetachedBy,
 		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
 	)
 	return i, err
+}
+
+const createEventExerciseAfter = `-- name: CreateEventExerciseAfter :exec
+INSERT INTO event_exercise_after (event_id, event_exercise_id, after_id)
+VALUES ($1, $2, $3)
+`
+
+type CreateEventExerciseAfterParams struct {
+	EventID         uuid.UUID `json:"event_id"`
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	AfterID         uuid.UUID `json:"after_id"`
+}
+
+func (q *Queries) CreateEventExerciseAfter(ctx context.Context, arg CreateEventExerciseAfterParams) error {
+	_, err := q.db.Exec(ctx, createEventExerciseAfter, arg.EventID, arg.EventExerciseID, arg.AfterID)
+	return err
 }
 
 const deleteEventExercise = `-- name: DeleteEventExercise :execrows
@@ -107,6 +127,23 @@ func (q *Queries) DeleteEventExercise(ctx context.Context, arg DeleteEventExerci
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteEventExerciseAfter = `-- name: DeleteEventExerciseAfter :exec
+DELETE
+FROM event_exercise_after
+WHERE event_id = $1
+  AND event_exercise_id = $2
+`
+
+type DeleteEventExerciseAfterParams struct {
+	EventID         uuid.UUID `json:"event_id"`
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+}
+
+func (q *Queries) DeleteEventExerciseAfter(ctx context.Context, arg DeleteEventExerciseAfterParams) error {
+	_, err := q.db.Exec(ctx, deleteEventExerciseAfter, arg.EventID, arg.EventExerciseID)
+	return err
 }
 
 const detachEventExercise = `-- name: DetachEventExercise :execrows
@@ -224,7 +261,7 @@ func (q *Queries) FindEventFork(ctx context.Context, arg FindEventForkParams) (E
 }
 
 const getEventExerciseByID = `-- name: GetEventExerciseByID :one
-SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id
+SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
 FROM event_exercises
 WHERE id = $1
   AND event_id = $2
@@ -254,6 +291,10 @@ func (q *Queries) GetEventExerciseByID(ctx context.Context, arg GetEventExercise
 		&i.DetachedAt,
 		&i.DetachedBy,
 		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
 	)
 	return i, err
 }
@@ -433,9 +474,44 @@ func (q *Queries) ListEventCatalogTags(ctx context.Context, arg ListEventCatalog
 	return items, nil
 }
 
+const listEventExerciseAfter = `-- name: ListEventExerciseAfter :many
+SELECT event_exercise_id, after_id
+FROM event_exercise_after
+WHERE event_id = $1
+ORDER BY event_exercise_id, after_id
+`
+
+type ListEventExerciseAfterRow struct {
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	AfterID         uuid.UUID `json:"after_id"`
+}
+
+func (q *Queries) ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error) {
+	rows, err := q.db.Query(ctx, listEventExerciseAfter, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventExerciseAfterRow{}
+	for rows.Next() {
+		var i ListEventExerciseAfterRow
+		if err := rows.Scan(&i.EventExerciseID, &i.AfterID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventExerciseDetails = `-- name: ListEventExerciseDetails :many
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
+       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at,
+       COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
+       pinned.narrative AS narrative,
        pinned.name::text AS exercise_name,
        ex.scope,
        -- The pinned version's categories (catalog tags), for the event's task statistics.
@@ -499,6 +575,12 @@ type ListEventExerciseDetailsRow struct {
 	DetachedAt                pgtype.Timestamptz `json:"detached_at"`
 	CreatedAt                 time.Time          `json:"created_at"`
 	StageID                   uuid.NullUUID      `json:"stage_id"`
+	SortOrder                 int32              `json:"sort_order"`
+	OpenMode                  int16              `json:"open_mode"`
+	OpenAt                    pgtype.Timestamptz `json:"open_at"`
+	CloseAt                   pgtype.Timestamptz `json:"close_at"`
+	AfterIds                  []uuid.UUID        `json:"after_ids"`
+	Narrative                 []byte             `json:"narrative"`
 	ExerciseName              string             `json:"exercise_name"`
 	Scope                     int16              `json:"scope"`
 	ExerciseTags              []string           `json:"exercise_tags"`
@@ -548,6 +630,12 @@ func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUI
 			&i.DetachedAt,
 			&i.CreatedAt,
 			&i.StageID,
+			&i.SortOrder,
+			&i.OpenMode,
+			&i.OpenAt,
+			&i.CloseAt,
+			&i.AfterIds,
+			&i.Narrative,
 			&i.ExerciseName,
 			&i.Scope,
 			&i.ExerciseTags,
@@ -581,7 +669,7 @@ func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventExercises = `-- name: ListEventExercises :many
-SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id
+SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
 FROM event_exercises
 WHERE event_id = $1
 ORDER BY created_at ASC, id ASC
@@ -612,10 +700,43 @@ func (q *Queries) ListEventExercises(ctx context.Context, eventID uuid.UUID) ([]
 			&i.DetachedAt,
 			&i.DetachedBy,
 			&i.StageID,
+			&i.SortOrder,
+			&i.OpenMode,
+			&i.OpenAt,
+			&i.CloseAt,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockEventExercisesOfEvent = `-- name: LockEventExercisesOfEvent :many
+SELECT id
+FROM event_exercises
+WHERE event_id = $1
+ORDER BY id
+FOR UPDATE
+`
+
+// Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
+func (q *Queries) LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockEventExercisesOfEvent, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -646,6 +767,62 @@ func (q *Queries) SupersedeEventExercise(ctx context.Context, arg SupersedeEvent
 	return result.RowsAffected(), nil
 }
 
+const updateEventExercisePlacement = `-- name: UpdateEventExercisePlacement :one
+UPDATE event_exercises
+SET sort_order = $1,
+    open_mode  = $2,
+    open_at    = $3,
+    close_at   = $4
+WHERE id = $5
+  AND event_id = $6
+  AND status = 0
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+`
+
+type UpdateEventExercisePlacementParams struct {
+	SortOrder int32              `json:"sort_order"`
+	OpenMode  int16              `json:"open_mode"`
+	OpenAt    pgtype.Timestamptz `json:"open_at"`
+	CloseAt   pgtype.Timestamptz `json:"close_at"`
+	ID        uuid.UUID          `json:"id"`
+	EventID   uuid.UUID          `json:"event_id"`
+}
+
+// The place of an active big task in the event: its order and how it opens and closes.
+func (q *Queries) UpdateEventExercisePlacement(ctx context.Context, arg UpdateEventExercisePlacementParams) (EventExercise, error) {
+	row := q.db.QueryRow(ctx, updateEventExercisePlacement,
+		arg.SortOrder,
+		arg.OpenMode,
+		arg.OpenAt,
+		arg.CloseAt,
+		arg.ID,
+		arg.EventID,
+	)
+	var i EventExercise
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.ExerciseID,
+		&i.ExerciseVersionID,
+		&i.VariantMode,
+		&i.FixedVariantIndex,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.Revision,
+		&i.Status,
+		&i.ReplacesEventExerciseID,
+		&i.SupersededAt,
+		&i.DetachedAt,
+		&i.DetachedBy,
+		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
+	)
+	return i, err
+}
+
 const updateEventExerciseSource = `-- name: UpdateEventExerciseSource :one
 UPDATE event_exercises
 SET exercise_id         = $1,
@@ -654,7 +831,7 @@ SET exercise_id         = $1,
 WHERE id = $3
   AND event_id = $4
   AND status = 0
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
 `
 
 type UpdateEventExerciseSourceParams struct {
@@ -690,6 +867,10 @@ func (q *Queries) UpdateEventExerciseSource(ctx context.Context, arg UpdateEvent
 		&i.DetachedAt,
 		&i.DetachedBy,
 		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
 	)
 	return i, err
 }

@@ -396,7 +396,7 @@ func (u *ExerciseUseCase) storeStagedUpdate(ctx context.Context, id uuid.UUID, s
 	if err = exerciseModel.ValidateConsoleLines(source.Variants); err != nil {
 		return ExerciseView{}, err
 	}
-	if err = u.requireFilesClaimable(ctx, id, by, exerciseModel.CollectFileIDs(source.Variants)); err != nil {
+	if err = u.requireFilesClaimable(ctx, id, by, source.FileIDs()); err != nil {
 		return ExerciseView{}, err
 	}
 	if err = u.adoptFiles(ctx, id, source.Variants); err != nil {
@@ -416,7 +416,7 @@ func (u *ExerciseUseCase) storeStagedUpdate(ctx context.Context, id uuid.UUID, s
 	if err != nil {
 		return ExerciseView{}, classifyExerciseWriteError(err, "import draft metadata")
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, exerciseModel.CollectFileIDs(saved.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, saved.ID, saved.FileIDs()); err != nil {
 		return ExerciseView{}, err
 	}
 	e, err = u.exercises.GetByID(ctx, id)

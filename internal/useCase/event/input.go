@@ -243,6 +243,8 @@ type ListSolutionAttemptsFilter struct {
 	ParticipantID *uuid.UUID
 	ChallengeID   *uuid.UUID
 	Correct       *bool
+	// ReviewPending true: only the answers to reviewed questions that wait for a person (the queue of the reviewer).
+	ReviewPending *bool
 	FromAt, ToAt  *time.Time
 	Cursor        uuid.UUID
 	PageSize      int

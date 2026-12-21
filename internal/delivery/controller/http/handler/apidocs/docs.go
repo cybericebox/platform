@@ -9713,6 +9713,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/exercises/{exerciseID}/placement": {
+            "put": {
+                "description": "The data of the place only: nothing opens or closes by it yet. The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Set the place of a big task: order, how it opens, when it closes and which big tasks it comes after",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "placement",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setEventExercisePlacementRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.eventExerciseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/exercises/{exerciseID}/replace": {
             "post": {
                 "consumes": [
@@ -33115,6 +33175,10 @@ const docTemplate = `{
                 "lab": {
                     "$ref": "#/definitions/event.ParticipantLabView"
                 },
+                "pending": {
+                    "description": "Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.",
+                    "type": "boolean"
+                },
                 "practice": {
                     "description": "Practice: the answer came after a returnable stage closed; it was verified but is not rated.",
                     "type": "boolean"
@@ -34069,12 +34133,21 @@ const docTemplate = `{
         "event.eventExerciseResponse": {
             "type": "object",
             "properties": {
+                "After": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "AvgDifficulty": {
                     "description": "The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:\nnone), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,\nelse of the first.",
                     "type": "number"
                 },
                 "ChallengeCount": {
                     "type": "integer"
+                },
+                "CloseAt": {
+                    "type": "string"
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -34120,8 +34193,22 @@ const docTemplate = `{
                 "LatestVersionNumber": {
                     "type": "integer"
                 },
+                "Narrative": {
+                    "description": "Narrative is the cover and the story of the pinned version (the solution text is never in this list).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.eventNarrativeResponse"
+                        }
+                    ]
+                },
                 "NoAgentFits": {
                     "type": "boolean"
+                },
+                "OpenAt": {
+                    "type": "string"
+                },
+                "OpenMode": {
+                    "type": "integer"
                 },
                 "PublishedCount": {
                     "type": "integer"
@@ -34146,6 +34233,10 @@ const docTemplate = `{
                 "Scope": {
                     "description": "W4: version N is the catalog version ordinal, not the event revision.",
                     "type": "string"
+                },
+                "SortOrder": {
+                    "description": "SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it\ncomes after) are the place of the big task in the event.",
+                    "type": "integer"
                 },
                 "StageID": {
                     "description": "StageID is the stage the set belongs to; null lives for the whole event.",
@@ -34401,6 +34492,17 @@ const docTemplate = `{
                 },
                 "UserID": {
                     "type": "string"
+                }
+            }
+        },
+        "event.eventNarrativeResponse": {
+            "type": "object",
+            "properties": {
+                "CoverFileID": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
                 }
             }
         },
@@ -36431,6 +36533,39 @@ const docTemplate = `{
                 }
             }
         },
+        "event.setEventExercisePlacementRequest": {
+            "type": "object",
+            "properties": {
+                "After": {
+                    "description": "After lists the big tasks (attachment ids of this event) this one comes after; at most 20, no cycle.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "CloseAt": {
+                    "description": "CloseAt is optional and follows OpenAt when both are set.",
+                    "type": "string"
+                },
+                "OpenAt": {
+                    "description": "OpenAt is required for OpenMode 1 and refused otherwise.",
+                    "type": "string"
+                },
+                "OpenMode": {
+                    "description": "OpenMode: 0 opens with its part (or the event), 1 at OpenAt, 2 by the button.",
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2
+                    ]
+                },
+                "SortOrder": {
+                    "description": "SortOrder is the order among the big tasks (0..10000, lower first).",
+                    "type": "integer"
+                }
+            }
+        },
         "event.setEventExerciseStageRequest": {
             "type": "object",
             "properties": {
@@ -36569,6 +36704,13 @@ const docTemplate = `{
                 },
                 "ReceivedAt": {
                     "type": "string"
+                },
+                "ReviewPending": {
+                    "type": "boolean"
+                },
+                "Reviewed": {
+                    "description": "Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the\nreviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.",
+                    "type": "boolean"
                 },
                 "TeamChallengeID": {
                     "type": "string"
@@ -41546,6 +41688,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "Pending": {
+                    "description": "Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).",
+                    "type": "boolean"
+                },
                 "Practice": {
                     "description": "Practice: the answer came after a returnable stage closed; verified, not rated.",
                     "type": "boolean"
@@ -41747,7 +41893,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/exercise.ImportImageChange"
                 },
                 "MetadataChanged": {
-                    "description": "MetadataChanged includes Name/Description/Tags and the version AdminNote.",
+                    "description": "MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story, solution).",
                     "type": "boolean"
                 },
                 "Subtasks": {
@@ -42252,6 +42398,14 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "$ref": "#/definitions/exercise.answerDTO"
+                },
+                "Reviewed": {
+                    "description": "Reviewed: the answer is a free text that a person accepts or rejects (AcceptAutomatically credits it at once).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.reviewedDTO"
+                        }
+                    ]
                 },
                 "State": {
                     "$ref": "#/definitions/exercise.stateDTO"
@@ -44308,6 +44462,20 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.narrativeDTO": {
+            "type": "object",
+            "properties": {
+                "CoverFileID": {
+                    "type": "string"
+                },
+                "Solution": {
+                    "type": "object"
+                },
+                "Story": {
+                    "type": "object"
+                }
+            }
+        },
         "exercise.nativeSourceDTO": {
             "type": "object",
             "properties": {
@@ -44613,6 +44781,14 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Narrative": {
+                    "description": "Narrative is the cover, the story and the solution text of the version (the solution only for a reader who\nmay see flags).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
+                },
                 "PublishedAt": {
                     "type": "string"
                 },
@@ -44791,6 +44967,17 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.reviewedDTO": {
+            "type": "object",
+            "properties": {
+                "AcceptAutomatically": {
+                    "type": "boolean"
+                },
+                "InputHint": {
+                    "type": "string"
+                }
+            }
+        },
         "exercise.routeDTO": {
             "type": "object",
             "properties": {
@@ -44854,6 +45041,14 @@ const docTemplate = `{
             "properties": {
                 "AdminNote": {
                     "type": "string"
+                },
+                "Narrative": {
+                    "description": "Narrative is optional: absent keeps the cover, the story and the solution of the working copy.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
                 },
                 "Revision": {
                     "description": "Revision is the Revision of the working copy the editor started from, sent back unchanged (\"\" when it had none).\nA stale one is refused with 409 and the current revision, who saved it and when.",
@@ -45344,6 +45539,14 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Narrative": {
+                    "description": "Narrative is the cover, the story and the solution text of the version (the solution only for a reader who\nmay see flags).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
                 },
                 "PublishedAt": {
                     "type": "string"

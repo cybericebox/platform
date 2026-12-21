@@ -46,6 +46,12 @@ type EventExercise struct {
 	CreatedBy         uuid.NullUUID
 	// StageID is the stage the set belongs to; nil lives for the whole event.
 	StageID *uuid.UUID
+	// SortOrder, OpenMode, OpenAt and CloseAt are the place of the big task in the event (see Placement); the defaults
+	// keep the behaviour of an event that does not use them.
+	SortOrder int32
+	OpenMode  OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
 }
 
 func New(eventID, exerciseID, versionID uuid.UUID, mode VariantMode, fixedVariantIndex *int32, now time.Time, by uuid.UUID) (EventExercise, error) {
