@@ -379,8 +379,28 @@ func (u *EventUseCase) UpdateEventPublicName(ctx context.Context, id uuid.UUID, 
 	return e.Name, nil
 }
 
-// ArchiveEvent collapses the event's window end to now (early cancel). Route
-// gate: events.write.
+// inEventTx runs fn on the event repository of one transaction when a unit of work is configured, else directly.
+func (u *EventUseCase) inEventTx(ctx context.Context, fn func(ctx context.Context, events *eventRepo.Repository) error) error {
+	if u.uow == nil {
+		return fn(ctx, u.events)
+	}
+	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer unit.Restore()
+	if err = fn(txCtx, eventRepo.New(txRepo)); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the event change").Err()
+	}
+	return nil
+}
+
+// ArchiveEvent collapses the window end to now (early cancel). Route gate: events.write; keys: events.archive.
+// What the archive overwrites (the window end and the lifecycle times) is kept in the same transaction, so
+// RestoreEvent can bring the schedule back.
 func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (EventView, error) {
 	now := time.Now()
 	e, err := u.events.GetByID(ctx, id)
@@ -394,32 +414,110 @@ func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy
 		return toEventView(e, now), nil
 	}
 	expectedUpdatedAt := e.UpdatedAt
+	snapshot := e.SnapshotForArchive(now, updatedBy)
 	e.Archive(now, updatedBy)
-	affected, err := u.events.Archive(ctx, e, expectedUpdatedAt)
-	if err != nil {
-		return EventView{}, classifyEventWriteError(err, "archive")
-	}
-	if affected == 0 {
-		if _, err = u.events.GetByID(ctx, id); err != nil {
-			return EventView{}, eventModel.ErrEventNotFound.Err()
+	err = u.inEventTx(ctx, func(txCtx context.Context, events *eventRepo.Repository) error {
+		affected, archiveErr := events.Archive(txCtx, e, expectedUpdatedAt)
+		if archiveErr != nil {
+			return classifyEventWriteError(archiveErr, "archive")
 		}
-		return EventView{}, eventModel.ErrEventModified.Err()
+		if affected == 0 {
+			if _, getErr := events.GetByID(txCtx, id); getErr != nil {
+				return eventModel.ErrEventNotFound.Err()
+			}
+			return eventModel.ErrEventModified.Err()
+		}
+		if saveErr := events.SaveArchiveSnapshot(txCtx, snapshot); saveErr != nil {
+			return model.ErrPlatform.WithError(saveErr).WithMessage("Failed to keep the event schedule before archiving").Err()
+		}
+		return nil
+	})
+	if err != nil {
+		return EventView{}, err
 	}
 	return toEventView(e, now), nil
 }
 
-// DeleteEvent removes the platform event. The exercises it owns are archived
-// in the same transaction (never deleted); the owner pointer is then nulled by
-// the foreign key. Route gate: events.write.
-func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID) error {
-	// Data key that gates (A.3 #94): an archived event is deleted only by a holder of events.archived.read. Today
-	// events.write is enough; under AUTHZ_MODE keys the event is absent for the others.
-	if authz.Active(ctx) {
-		if e, getErr := u.events.GetByID(ctx, id); getErr == nil && e.Status(time.Now()) == eventModel.EventArchivedStatus {
-			if !authz.PlatformKey(ctx, "events.delete.archived", true, authz.EventsArchivedRead) {
+// RestoreResult is what RestoreEvent did: the event and what could not come back.
+type RestoreResult struct {
+	Event   EventView
+	Outcome eventModel.RestoreOutcome
+}
+
+// RestoreEvent reopens an archived event with the times it had before the archive. An event archived before the
+// snapshots were kept comes back without them (Outcome.TimesLost). Stands and reservations are not brought back.
+// Route gate: events.write; keys: events.archived.update with events.archived.read.
+func (u *EventUseCase) RestoreEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (RestoreResult, error) {
+	now := time.Now()
+	e, err := u.events.GetByID(ctx, id)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return RestoreResult{}, eventModel.ErrEventNotFound.Err()
+		}
+		return RestoreResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	}
+	if e.Status(now) != eventModel.EventArchivedStatus {
+		return RestoreResult{}, eventModel.ErrEventNotArchived.Err()
+	}
+	expectedUpdatedAt := e.UpdatedAt
+	var outcome eventModel.RestoreOutcome
+	err = u.inEventTx(ctx, func(txCtx context.Context, events *eventRepo.Repository) error {
+		snapshot, snapErr := events.GetArchiveSnapshot(txCtx, id)
+		if snapErr != nil {
+			return model.ErrPlatform.WithError(snapErr).WithMessage("Failed to read the event schedule kept before archiving").Err()
+		}
+		outcome = e.Restore(snapshot, now, updatedBy)
+		affected, restoreErr := events.Restore(txCtx, e, expectedUpdatedAt)
+		if restoreErr != nil {
+			return classifyEventWriteError(restoreErr, "restore")
+		}
+		if affected == 0 {
+			if _, getErr := events.GetByID(txCtx, id); getErr != nil {
 				return eventModel.ErrEventNotFound.Err()
 			}
+			return eventModel.ErrEventModified.Err()
 		}
+		if snapshot != nil {
+			if delErr := events.DeleteArchiveSnapshot(txCtx, id); delErr != nil {
+				return model.ErrPlatform.WithError(delErr).WithMessage("Failed to drop the kept event schedule").Err()
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return RestoreResult{}, err
+	}
+	return RestoreResult{Event: toEventView(e, now), Outcome: outcome}, nil
+}
+
+// DeleteEvent removes the platform event. The exercises it owns are archived
+// in the same transaction (never deleted); the owner pointer is then nulled by
+// the foreign key. Route gate: events.write; keys: events.delete.
+//
+// Two guards come first. An event that is published and has not finished (it is open to participants or running)
+// is not deleted: it is finished or archived first (ErrEventDeleteWhilePublished). And confirmName must be the
+// event's name as the admin panel shows it (ErrEventDeleteNameMismatch); the server compares, the form only asks.
+func (u *EventUseCase) DeleteEvent(ctx context.Context, id uuid.UUID, confirmName string) error {
+	e, getErr := u.events.GetByID(ctx, id)
+	if getErr != nil {
+		if repositoryTools.IsObjectNotFoundError(getErr) {
+			return eventModel.ErrEventNotFound.Err()
+		}
+		return model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event").Err()
+	}
+	// Data key that gates (A.3 #94): an archived event is deleted only by a holder of events.archived.read. Today
+	// events.write is enough; under AUTHZ_MODE keys the event is absent for the others. It comes first, so a person
+	// without the key learns nothing else about the event.
+	if authz.Active(ctx) && e.Status(time.Now()) == eventModel.EventArchivedStatus {
+		if !authz.PlatformKey(ctx, "events.delete.archived", true, authz.EventsArchivedRead) {
+			return eventModel.ErrEventNotFound.Err()
+		}
+	}
+	if !e.Deletable(time.Now()) {
+		return eventModel.ErrEventDeleteWhilePublished.Err()
+	}
+	if strings.TrimSpace(confirmName) != e.DeleteConfirmationName() {
+		return eventModel.ErrEventDeleteNameMismatch.Err()
 	}
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()

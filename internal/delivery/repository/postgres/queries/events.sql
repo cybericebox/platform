@@ -60,6 +60,23 @@ SET archive_at        = sqlc.arg(archive_at)::timestamptz,
 WHERE id = sqlc.arg(id)
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
 
+-- name: RestoreEvent :execrows
+-- Brings an archived event back: the window end and the canonical lifecycle come from the archive snapshot (or, without
+-- one, the window end is cleared and the lifecycle stays as the archive left it).
+UPDATE events
+SET archive_at           = sqlc.arg(archive_at),
+    lifecycle_configured = sqlc.arg(lifecycle_configured),
+    join_policy          = sqlc.arg(join_policy),
+    publish_at           = sqlc.arg(publish_at),
+    start_at             = sqlc.arg(start_at),
+    finish_at            = sqlc.arg(finish_at),
+    withdraw_at          = sqlc.arg(withdraw_at),
+    manual_finished_at   = sqlc.arg(manual_finished_at),
+    updated_at           = sqlc.arg(updated_at),
+    updated_by           = sqlc.arg(updated_by)
+WHERE id = sqlc.arg(id)
+  AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
+
 -- name: UpdateEventScoringProfile :execrows
 UPDATE events
 SET scoring_mode             = sqlc.arg(scoring_mode),

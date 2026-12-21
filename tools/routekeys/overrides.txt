@@ -6,6 +6,7 @@
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
 +POST /api/auth/second-factor/confirm | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/auth/second-factor/resend | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
++POST /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write
 +GET /api/admin/client-addresses | keys: platform.addresses.read @ platform | admin API for the stored client addresses (no UI yet); owner decision 2026-11-28 Q7: platform.addresses.read
 GET /api/admin/audit-log | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
 GET /api/admin/audit-log/export | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key

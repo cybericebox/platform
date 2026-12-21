@@ -8,7 +8,7 @@ import (
 
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by
 // `mise run lint:errors`. Each var has exactly one non-test call site.
-// EventObjectCode: next free detail code: 60 (55-59: live screens, eventContentModel).
+// EventObjectCode: next free detail code: 65 (55-59: live screens, eventContentModel; 60-61: answer files).
 //
 // EventObjectCode — detail codes 10–13 are reserved by eventContent.
 var (
@@ -128,6 +128,15 @@ var (
 				WithMessage("Only an open stage can be closed now").WithDetailCode(52)
 	ErrEventStageBoundFinishMissing = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("Schedule the event finish before binding a stage closing to it").WithDetailCode(54)
+	// ErrEventDeleteWhilePublished: a published event that has not finished is finished or archived before deletion.
+	ErrEventDeleteWhilePublished = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("A published event that has not finished cannot be deleted: finish or archive it first").WithDetailCode(62)
+	// ErrEventDeleteNameMismatch: the name sent to confirm a deletion is not the event's name.
+	ErrEventDeleteNameMismatch = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The name sent to confirm the deletion does not match the event").WithDetailCode(63)
+	// ErrEventNotArchived: only an archived event is restored.
+	ErrEventNotArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("Only an archived event can be restored").WithDetailCode(64)
 	// ErrEventArchived: an archived event is read-only for every manage write.
 	ErrEventArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event is archived and read-only").WithDetailCode(53)

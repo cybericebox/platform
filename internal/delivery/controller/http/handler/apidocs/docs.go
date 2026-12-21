@@ -4754,6 +4754,10 @@ const docTemplate = `{
                 }
             },
             "delete": {
+                "description": "The body carries the event's name (the name the admin panel shows, or the tag when it has none); the server compares it. A published event that has not finished is not deleted: finish or archive it first. Audited with the name and the tag of the deleted event.",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -4768,6 +4772,15 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "the event's name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.deleteEventRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -4782,12 +4795,19 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
                     }
                 }
             }
         },
         "/events/{id}/archive": {
             "post": {
+                "description": "The schedule the event had is kept, so restoring brings it back. Audited with the fields that changed.",
                 "produces": [
                     "application/json"
                 ],
@@ -18775,6 +18795,53 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/unarchive": {
+            "post": {
+                "description": "Brings back the window end and the schedule the event had before it was archived. An event archived before the schedule was kept comes back without its times (TimesLost). Stands and reservations are not brought back (NotRestored). Audited with the fields that changed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Restore an archived event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.restoreResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -33718,6 +33785,15 @@ const docTemplate = `{
                 }
             }
         },
+        "event.deleteEventRequest": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "description": "Name is the event's name as the admin panel shows it (its tag when the event has no platform name).",
+                    "type": "string"
+                }
+            }
+        },
         "event.duplicateLiveScreenRequest": {
             "type": "object",
             "properties": {
@@ -36053,6 +36129,33 @@ const docTemplate = `{
                 },
                 "MemoryBytes": {
                     "type": "integer"
+                }
+            }
+        },
+        "event.restoreResponse": {
+            "type": "object",
+            "properties": {
+                "ArchiveAtRestored": {
+                    "description": "ArchiveAtRestored: the window end is the one from before the archive (it is cleared when it has passed meanwhile).",
+                    "type": "boolean"
+                },
+                "Event": {
+                    "$ref": "#/definitions/event.eventResponse"
+                },
+                "NotRestored": {
+                    "description": "NotRestored names what a restore never brings back: stands and reservations are made again by hand.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "TimesLost": {
+                    "description": "TimesLost: the event was archived before the schedule was kept; its former times are gone and have to be set again.",
+                    "type": "boolean"
+                },
+                "TimesRestored": {
+                    "description": "TimesRestored: the schedule and the window end are the ones from before the archive.",
+                    "type": "boolean"
                 }
             }
         },

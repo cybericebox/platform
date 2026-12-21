@@ -448,6 +448,7 @@ POST   /api/events/:id/teams/mine/form | keys: (captain) @ own-team(:id) | data:
 POST   /api/events/:id/teams/mine/leave | keys: self @ own-team(:id) | data: - | A.3 #425
 GET    /api/events/:id/teams/mine/members | keys: (team-member) @ own-team(:id) | data: - | A.3 #426
 PUT    /api/events/:id/theme | keys: events.settings.update @ event(:id) | data: - | A.3 #115
+POST   /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | data: - | not in A.3; override: restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write
 POST   /api/events/bulk/archive | keys: events.archive @ platform | data: - | A.3 #116
 GET    /api/events/facets | keys: events.list @ platform | data: - | A.3 #117
 GET    /api/events/organizers | keys: events.list @ platform | data: - | A.3 #118

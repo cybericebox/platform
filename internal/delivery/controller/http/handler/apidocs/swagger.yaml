@@ -2209,6 +2209,13 @@ definitions:
       Reason:
         type: string
     type: object
+  event.deleteEventRequest:
+    properties:
+      Name:
+        description: Name is the event's name as the admin panel shows it (its tag
+          when the event has no platform name).
+        type: string
+    type: object
   event.duplicateLiveScreenRequest:
     properties:
       Name:
@@ -3823,6 +3830,29 @@ definitions:
         type: integer
       MemoryBytes:
         type: integer
+    type: object
+  event.restoreResponse:
+    properties:
+      ArchiveAtRestored:
+        description: 'ArchiveAtRestored: the window end is the one from before the
+          archive (it is cleared when it has passed meanwhile).'
+        type: boolean
+      Event:
+        $ref: '#/definitions/event.eventResponse'
+      NotRestored:
+        description: 'NotRestored names what a restore never brings back: stands and
+          reservations are made again by hand.'
+        items:
+          type: string
+        type: array
+      TimesLost:
+        description: 'TimesLost: the event was archived before the schedule was kept;
+          its former times are gone and have to be set again.'
+        type: boolean
+      TimesRestored:
+        description: 'TimesRestored: the schedule and the window end are the ones
+          from before the archive.'
+        type: boolean
     type: object
   event.resultsFreezeStateResponse:
     properties:
@@ -18162,12 +18192,24 @@ paths:
       - events
   /events/{id}:
     delete:
+      consumes:
+      - application/json
+      description: 'The body carries the event''s name (the name the admin panel shows,
+        or the tag when it has none); the server compares it. A published event that
+        has not finished is not deleted: finish or archive it first. Audited with
+        the name and the tag of the deleted event.'
       parameters:
       - description: event ID
         in: path
         name: id
         required: true
         type: string
+      - description: the event's name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.deleteEventRequest'
       produces:
       - application/json
       responses:
@@ -18177,6 +18219,10 @@ paths:
             $ref: '#/definitions/response.Response'
         "400":
           description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "409":
+          description: Conflict
           schema:
             $ref: '#/definitions/response.Response'
       summary: Delete a platform event
@@ -18244,6 +18290,8 @@ paths:
       - events
   /events/{id}/archive:
     post:
+      description: The schedule the event had is kept, so restoring brings it back.
+        Audited with the fields that changed.
       parameters:
       - description: event ID
         in: path
@@ -27094,6 +27142,37 @@ paths:
                   $ref: '#/definitions/event.configResponse'
               type: object
       summary: Update an event's brand and optional accent
+      tags:
+      - events
+  /events/{id}/unarchive:
+    post:
+      description: Brings back the window end and the schedule the event had before
+        it was archived. An event archived before the schedule was kept comes back
+        without its times (TimesLost). Stands and reservations are not brought back
+        (NotRestored). Audited with the fields that changed.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.restoreResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Restore an archived event
       tags:
       - events
   /events/bulk/archive:

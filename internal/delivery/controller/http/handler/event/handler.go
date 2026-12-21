@@ -81,6 +81,7 @@ type (
 		SetEventInfrastructure(ctx context.Context, id uuid.UUID, allowed bool, by uuid.UUID) (eventUseCase.EventView, error)
 		UpdateEventScoringProfile(ctx context.Context, id uuid.UUID, in eventUseCase.UpdateEventScoringProfileInput, updatedBy uuid.UUID) (eventUseCase.EventScoringProfileView, error)
 		ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (eventUseCase.EventView, error)
+		RestoreEvent(ctx context.Context, id uuid.UUID, updatedBy uuid.UUID) (eventUseCase.RestoreResult, error)
 		RecordAdminAction(ctx context.Context, entry adminAuditUseCase.Entry) error
 		EventFacets(
 			ctx context.Context,
@@ -88,7 +89,7 @@ type (
 			f eventUseCase.ListEventsFilter,
 		) (map[string]int64, error)
 		ListEventOrganizers(ctx context.Context) ([]eventRepo.Organizer, error)
-		DeleteEvent(ctx context.Context, id uuid.UUID) error
+		DeleteEvent(ctx context.Context, id uuid.UUID, confirmName string) error
 
 		GetEventConfig(ctx context.Context, eventID uuid.UUID) (eventUseCase.EventConfigView, error)
 		GetEventContent(ctx context.Context, eventID uuid.UUID) (eventUseCase.EventContentView, error)
@@ -303,6 +304,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ev.GET(":id", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventsRead).WithData(authz.EventsArchivedRead), h.prot.RequirePermission(rbac.PermEventsRead)), h.get)
 		ev.PUT(":id", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventsSettingsUpdate), h.prot.RequirePermission(rbac.PermEventsWrite)), h.update)
 		ev.POST(":id/archive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventsArchive), h.prot.RequirePermission(rbac.PermEventsWrite)), h.archive)
+		ev.POST(":id/unarchive", h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventsArchivedUpdate, authz.EventsArchivedRead), h.prot.RequirePermission(rbac.PermEventsWrite)), h.restore)
 		ev.DELETE(":id", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventsDelete).WithData(authz.EventsArchivedRead), h.prot.RequirePermission(rbac.PermEventsWrite)), h.delete)
 
 		// The platform-side event routes: only a platform grant admits (the platform key, or an event key at platform scope).
@@ -1884,6 +1886,7 @@ func (h *Handler) setInfrastructure(ctx *gin.Context) {
 
 // archive godoc
 // @Summary  Archive a platform event (collapse the window end to now)
+// @Description The schedule the event had is kept, so restoring brings it back. Audited with the fields that changed.
 // @Tags     events
 // @Produce  json
 // @Param    id  path  string  true  "event ID"
@@ -1900,31 +1903,83 @@ func (h *Handler) archive(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	audit.SetTarget(ctx, "event:"+id.String())
+	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
 	v, err := h.useCase.ArchiveEvent(ctx, id, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventStateFields(before), eventStateFields(v), "Archived", "ArchiveAt", "StartAt", "FinishAt"))
 	response.AbortWithData(ctx, toResponse(v))
+}
+
+// restore godoc
+// @Summary  Restore an archived event
+// @Description Brings back the window end and the schedule the event had before it was archived. An event archived before the schedule was kept comes back without its times (TimesLost). Stands and reservations are not brought back (NotRestored). Audited with the fields that changed.
+// @Tags     events
+// @Produce  json
+// @Param    id  path  string  true  "event ID"
+// @Success  200  {object}  response.Response{data=restoreResponse}
+// @Failure  409  {object}  response.Response
+// @Router   /events/{id}/unarchive [post]
+func (h *Handler) restore(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	audit.SetTarget(ctx, "event:"+id.String())
+	before, _ := h.useCase.GetEvent(ctx, id)
+	result, err := h.useCase.RestoreEvent(ctx, id, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventStateFields(before), eventStateFields(result.Event), "Archived", "ArchiveAt", "StartAt", "FinishAt"))
+	response.AbortWithData(ctx, restoreResponse{
+		Event:             toResponse(result.Event),
+		TimesRestored:     result.Outcome.TimesRestored,
+		TimesLost:         result.Outcome.TimesLost,
+		ArchiveAtRestored: result.Outcome.ArchiveAtRestored,
+		NotRestored:       []string{"stands", "reservations"},
+	})
 }
 
 // delete godoc
 // @Summary  Delete a platform event
+// @Description The body carries the event's name (the name the admin panel shows, or the tag when it has none); the server compares it. A published event that has not finished is not deleted: finish or archive it first. Audited with the name and the tag of the deleted event.
 // @Tags     events
+// @Accept   json
 // @Produce  json
-// @Param    id  path  string  true  "event ID"
+// @Param    id    path  string              true  "event ID"
+// @Param    body  body  deleteEventRequest  true  "the event's name"
 // @Success  200  {object}  response.Response
 // @Failure  400  {object}  response.Response
+// @Failure  409  {object}  response.Response
 // @Router   /events/{id} [delete]
 func (h *Handler) delete(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
 	if !ok {
 		return
 	}
-	if err := h.useCase.DeleteEvent(ctx, id); err != nil {
+	var req deleteEventRequest
+	// An empty body is a missing name, which the use case refuses with its own code.
+	if bindErr := ctx.ShouldBindJSON(&req); bindErr != nil && !errors.Is(bindErr, io.EOF) {
+		response.AbortWithBadRequest(ctx, bindErr)
+		return
+	}
+	audit.SetTarget(ctx, "event:"+id.String())
+	before, _ := h.useCase.GetEvent(ctx, id) // the name and the tag are gone after the delete
+	if err := h.useCase.DeleteEvent(ctx, id, req.Name); err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventIdentityFields(before), map[string]any(nil), "Tag", "Name"))
 	response.AbortWithSuccess(ctx)
 }
 
@@ -2437,6 +2492,37 @@ func nonNilStrings(values []string) []string {
 		return []string{}
 	}
 	return values
+}
+
+// eventStateFields are the fields an archive or a restore changes, for the audit "before and after".
+func eventStateFields(v eventUseCase.EventView) map[string]any {
+	if v.ID == uuid.Nil {
+		return nil
+	}
+	at := func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		return t.UTC().Format(time.RFC3339)
+	}
+	archiveAt := ""
+	if !v.ArchiveAt.IsZero() {
+		archiveAt = v.ArchiveAt.UTC().Format(time.RFC3339)
+	}
+	return map[string]any{
+		"Archived":  v.Status == eventModel.EventArchivedStatus,
+		"ArchiveAt": archiveAt,
+		"StartAt":   at(v.StartAt),
+		"FinishAt":  at(v.FinishAt),
+	}
+}
+
+// eventIdentityFields are the name and the tag, recorded when an event is deleted.
+func eventIdentityFields(v eventUseCase.EventView) map[string]any {
+	if v.ID == uuid.Nil {
+		return nil
+	}
+	return map[string]any{"Tag": v.Tag, "Name": v.Name}
 }
 
 // eventEditableFields are the fields the event update changes, for the audit "before and after".

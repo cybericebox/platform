@@ -256,6 +256,20 @@ type EventAnswerFile struct {
 	CreatedAt   time.Time          `json:"created_at"`
 }
 
+type EventArchiveSnapshot struct {
+	EventID             uuid.UUID          `json:"event_id"`
+	ArchivedAt          time.Time          `json:"archived_at"`
+	ArchivedBy          uuid.NullUUID      `json:"archived_by"`
+	ArchiveAt           pgtype.Timestamptz `json:"archive_at"`
+	LifecycleConfigured bool               `json:"lifecycle_configured"`
+	JoinPolicy          int16              `json:"join_policy"`
+	PublishAt           time.Time          `json:"publish_at"`
+	StartAt             time.Time          `json:"start_at"`
+	FinishAt            pgtype.Timestamptz `json:"finish_at"`
+	WithdrawAt          pgtype.Timestamptz `json:"withdraw_at"`
+	ManualFinishedAt    pgtype.Timestamptz `json:"manual_finished_at"`
+}
+
 type EventChallenge struct {
 	ID                    uuid.UUID     `json:"id"`
 	EventExerciseID       uuid.UUID     `json:"event_exercise_id"`
