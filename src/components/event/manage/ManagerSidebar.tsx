@@ -76,6 +76,7 @@ const groups: Group[] = [
     ]},
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},
+        {href: "/manage/people", label: t("manage.nav.people"), icon: UsersRound},
         {href: "/manage/participants", label: t("manage.nav.participants"), icon: UserRound},
         {href: "/manage/teams", label: t("manage.nav.teams"), icon: Users, teamsOnly: true},
     ]},

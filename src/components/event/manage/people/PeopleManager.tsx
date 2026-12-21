@@ -1,0 +1,355 @@
+"use client";
+
+import {useMemo, useRef, useState} from "react";
+import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import {AlertCircle, Check, Clock, Lock, Plus, Search, X} from "lucide-react";
+import {toast} from "react-hot-toast";
+import {apiErrorText} from "@/api/apiErrors";
+import {acceptInvitationFor, loadPeople, moveParticipantToTeam, type PeopleData} from "@/api/managePeople";
+import {resendManageInvitation, revokeManageInvitation} from "@/api/manageParticipants";
+import {changeManageTeamMember, setManageTeamAdmission, transferManageTeamCaptain} from "@/api/manageTeams";
+import {EventLoadError} from "@/components/event/EventLoadError";
+import {EventLoading} from "@/components/event/EventLoading";
+import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
+import {EmptyState} from "@/components/ui/EmptyState";
+import {EventSelect} from "@/components/ui/EventSelect";
+import {toastApiError} from "@/components/ui/toastApiError";
+import {t, tPlural} from "@/i18n/t";
+import {formatDateTime} from "@/utils/dateTime";
+import {InviteParticipantsDialog} from "../InviteParticipantsDialog";
+import {useManager} from "../ManagerShell";
+import {PeopleJournal} from "./PeopleJournal";
+import {ChangeEmailDialog, ReplaceMemberDialog} from "./PeopleDialogs";
+import {
+    attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission,
+    type Attention, type PeopleFilter, type Person, type Team,
+} from "./peopleModel";
+import "./people.css";
+
+type View = "people" | "teams" | "log";
+const views: View[] = ["people", "teams", "log"];
+const filters: PeopleFilter[] = ["all", "attention", "noTeam", "notAdmitted"];
+
+type Dialog = {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
+type Confirm = {kind: "accept" | "revoke" | "remove"; person: Person; team?: Team} | null;
+
+function Status({tone, icon, children}: {tone: "ok" | "warn" | "bad" | "dim"; icon?: "check" | "clock" | "alert" | "lock"; children: string}) {
+    const Icon = icon === "check" ? Check : icon === "clock" ? Clock : icon === "alert" ? AlertCircle : icon === "lock" ? Lock : null;
+    return <span className={`people-st people-st--${tone}`}>{Icon && <Icon size={14} aria-hidden="true" />}{children}</span>;
+}
+
+const label = (person: Person) => person.name || person.email;
+
+function MailStatus({person}: {person: Person}) {
+    if (person.state !== "invited") return null;
+    const tone = person.mail === "failed" || person.mail === "deferred" ? "bad" : person.mail === "accepted" ? "ok" : "dim";
+    const icon = person.mail === "failed" || person.mail === "deferred" ? "alert" : person.mail === "accepted" ? "check" : "clock";
+    return <><Status tone={tone} icon={icon}>{t(`manage.people.mail.${person.mail || "none"}`)}</Status>{person.invitedAt && <small>{formatDateTime(person.invitedAt)}</small>}</>;
+}
+
+function StateStatus({person}: {person: Person}) {
+    if (person.state === "member") return <Status tone="ok" icon="check">{t("manage.people.state.member")}</Status>;
+    if (person.state === "invited") return <Status tone="warn" icon="clock">{t("manage.people.state.invited")}</Status>;
+    return <Status tone="dim" icon="clock">{t("manage.people.state.application")}</Status>;
+}
+
+function AdmissionStatus({team}: {team: Team}) {
+    const admission = teamAdmission(team);
+    const need = missingPeople(team);
+    if (admission === "not") return <><Status tone="warn" icon="lock">{t("manage.people.admission.not")}</Status>{need > 0 && <small>{tPlural("manage.people.admission.needMore", need)}</small>}</>;
+    return <Status tone="ok" icon="check">{t(admission === "manual" ? "manage.people.admission.manual" : "manage.people.admission.yes")}</Status>;
+}
+
+export function PeopleManager() {
+    const {event} = useManager();
+    const eventID = event.EventID;
+    const teamMode = event.Participation === 1;
+    const queryClient = useQueryClient();
+    const key = useMemo(() => ["event-people", eventID], [eventID]);
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const viewParam = searchParams?.get("view");
+    const view: View = views.includes(viewParam as View) && (teamMode || viewParam !== "teams") ? viewParam as View : "people";
+    const openedPerson = searchParams?.get("person") || null;
+    const openedTeam = searchParams?.get("team") || null;
+    const [text, setText] = useState("");
+    const [filter, setFilter] = useState<PeopleFilter>("all");
+    const [showAllAttention, setShowAllAttention] = useState(false);
+    const [dialog, setDialog] = useState<Dialog>(null);
+    const [confirm, setConfirm] = useState<Confirm>(null);
+    const [confirmBusy, setConfirmBusy] = useState(false);
+    const [confirmError, setConfirmError] = useState("");
+    const [busy, setBusy] = useState<string[]>([]);
+    const queued = useRef(0);
+    const chain = useRef<Promise<void>>(Promise.resolve());
+
+    const query = useQuery({queryKey: key, queryFn: () => loadPeople(eventID, teamMode), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
+    const people = useMemo(() => buildPeople(query.data?.participants ?? [], query.data?.teams ?? []), [query.data]);
+    const teams = useMemo(() => buildTeams(query.data?.teams ?? [], people), [query.data, people]);
+    const issues = useMemo(() => attention(people, teams), [people, teams]);
+    const personByID = useMemo(() => new Map(people.map(person => [person.id, person])), [people]);
+    const teamByID = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams]);
+    const query_ = text.trim();
+
+    function go(patch: Record<string, string | null>) {
+        const params = new URLSearchParams(window.location.search);
+        for (const [name, value] of Object.entries(patch)) {if (value) params.set(name, value); else params.delete(name);}
+        const qs = params.toString();
+        router.replace(qs ? `${pathname}?${qs}` : pathname, {scroll: false});
+    }
+    const refresh = () => queryClient.invalidateQueries({queryKey: key});
+
+    // An instant action: the list changes before the server answers, the calls go one after another, and only when the last
+    // one is done is the list read again (so a quick second click is never overwritten by the answer to the first).
+    function act(ids: string[], change: ((data: PeopleData) => PeopleData) | null, call: () => Promise<unknown>, done?: string) {
+        setBusy(list => [...list, ...ids]);
+        if (change) queryClient.setQueryData<PeopleData>(key, data => data ? change(data) : data);
+        queued.current++;
+        chain.current = chain.current.then(async () => {
+            try {
+                await call();
+                if (done) toast.success(done);
+            } catch (failure) {
+                toastApiError(failure, t("manage.people.failed"));
+            } finally {
+                queued.current--;
+                setBusy(list => {const rest = [...list]; for (const id of ids) {const at = rest.indexOf(id); if (at >= 0) rest.splice(at, 1);} return rest;});
+                if (queued.current === 0) await refresh();
+            }
+        });
+    }
+    const patchPerson = (id: string, patch: Partial<PeopleData["participants"][number]>) => (data: PeopleData): PeopleData =>
+        ({...data, participants: data.participants.map(p => p.UserID === id ? {...p, ...patch} : p)});
+
+    function resend(person: Person) {
+        act([person.id], patchPerson(person.id, {InvitationSentAt: new Date().toISOString(), InvitationMail: "waiting"}), () => resendManageInvitation(eventID, person.id), t("manage.people.done.resent", {email: person.email}));
+    }
+    function move(person: Person, teamID: string) {
+        const target = teamByID.get(teamID);
+        if (!target) return;
+        const sizes = (data: PeopleData): PeopleData => ({...data, teams: data.teams.map(team => team.ID === teamID ? {...team, MemberCount: team.MemberCount + 1} : team.ID === person.teamID ? {...team, MemberCount: Math.max(0, team.MemberCount - 1)} : team)});
+        act([person.id], data => sizes(patchPerson(person.id, {TeamID: teamID, TeamName: target.name})(data)), () => moveParticipantToTeam(eventID, person.id, teamID), t("manage.people.done.moved", {name: label(person), team: target.name}));
+    }
+    function makeCaptain(person: Person, team: Team) {
+        act([person.id, team.id], data => ({...data, teams: data.teams.map(item => item.ID === team.id ? {...item, CaptainID: person.id} : item)}), () => transferManageTeamCaptain(eventID, team.id, person.id), t("manage.people.done.captain", {name: label(person)}));
+    }
+    function admit(team: Team, manually: boolean) {
+        act([team.id], data => ({...data, teams: data.teams.map(item => item.ID === team.id ? {...item, AdmittedManually: manually, Admitted: manually || item.Admitted} : item)}), () => setManageTeamAdmission(eventID, team.id, manually), t(manually ? "manage.people.done.admitted" : "manage.people.done.admissionRemoved", {team: team.name}));
+    }
+
+    async function confirmed() {
+        if (!confirm) return;
+        setConfirmBusy(true); setConfirmError("");
+        try {
+            if (confirm.kind === "accept") await acceptInvitationFor(eventID, confirm.person.id);
+            else if (confirm.kind === "revoke") await revokeManageInvitation(eventID, confirm.person.id);
+            else if (confirm.team) await changeManageTeamMember(eventID, confirm.team.id, confirm.person.id, "remove");
+            toast.success(t(`manage.people.done.${confirm.kind}`, {name: label(confirm.person)}));
+            setConfirm(null);
+            await refresh();
+        } catch (failure) {
+            setConfirmError(apiErrorText(failure, t("manage.people.failed")));
+        } finally {setConfirmBusy(false);}
+    }
+
+    const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : "ready";
+    const listed = useMemo(() => sortAndFilter(people, teams, filter, teamMode), [people, teams, filter, teamMode]);
+    const foundPeople = useMemo(() => people.filter(person => matchPerson(person, query_)), [people, query_]);
+    const foundTeams = useMemo(() => teams.filter(team => matchTeam(team, query_)), [teams, query_]);
+    const countAtt = (f: PeopleFilter) => sortAndFilter(people, teams, f, teamMode).length;
+    const admittedTeams = teams.filter(team => teamAdmission(team) !== "not").length;
+    const person = openedPerson ? personByID.get(openedPerson) ?? null : null;
+    const team = openedTeam ? teamByID.get(openedTeam) ?? null : null;
+    const panelOpen = view !== "log" && (!!person || !!team);
+
+    function quickAction(p: Person) {
+        if (p.state === "invited" && (p.mail === "failed" || p.mail === "deferred")) return <button className="ib-btn" type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>;
+        if (p.state === "invited") return <button className="ib-btn" type="button" disabled={busy.includes(p.id)} onClick={() => resend(p)}>{t("manage.people.action.resend")}</button>;
+        if (teamMode && p.state === "member" && !p.teamID) return <button className="ib-btn" type="button" onClick={() => go({person: p.id, team: null})}>{t("manage.people.action.toTeam")}</button>;
+        return null;
+    }
+
+    function peopleTable(list: Person[]) {
+        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.people")} compact /></div></div>;
+        return <div className="people-box"><table className="people-table">
+            <thead><tr>
+                <th scope="col">{t("manage.people.col.person")}</th>
+                {teamMode && <th scope="col">{t("manage.people.col.team")}</th>}
+                <th scope="col">{t("manage.people.col.state")}</th>
+                <th scope="col" className="people-hide-narrow">{t("manage.people.col.mail")}</th>
+                <th scope="col"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
+            </tr></thead>
+            <tbody>{list.map(p => <tr key={p.id} className={p.id === openedPerson ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({person: p.id, team: null});}}>
+                <td><button className="people-name" type="button" onClick={() => go({person: p.id, team: null})}>{label(p)}</button>{p.name && <small>{p.email}</small>}</td>
+                {teamMode && <td>{p.teamName ? <>{p.teamName}{p.captain && <span className="ib-tag ib-tag--sm ib-tag--role">{t("manage.people.captain")}</span>}</> : <Status tone="dim">{t("manage.people.noTeam")}</Status>}</td>}
+                <td><StateStatus person={p} /></td>
+                <td className="people-hide-narrow"><MailStatus person={p} /></td>
+                <td className="people-end">{quickAction(p)}</td>
+            </tr>)}</tbody>
+        </table></div>;
+    }
+
+    function teamsTable(list: Team[]) {
+        if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.teams")} compact /></div></div>;
+        return <div className="people-box"><table className="people-table">
+            <thead><tr>
+                <th scope="col">{t("manage.people.col.team")}</th>
+                <th scope="col">{t("manage.people.col.members")}</th>
+                <th scope="col">{t("manage.people.col.admission")}</th>
+                <th scope="col"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
+            </tr></thead>
+            <tbody>{list.map(item => <tr key={item.id} className={item.id === openedTeam ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({team: item.id, person: null});}}>
+                <td><button className="people-name" type="button" onClick={() => go({team: item.id, person: null})}>{item.name}</button><small>{tPlural("manage.people.seats", item.seats)}{item.min !== null ? ` · ${t("manage.people.min", {count: item.min})}` : ""}</small></td>
+                <td>{item.members.length + item.pending.length === 0 ? <Status tone="dim">{t("manage.people.team.empty")}</Status> : [...item.members, ...item.pending].map(member => <div key={member.id} className="people-line">{label(member)}{member.state === "invited" && <Status tone={member.mail === "failed" || member.mail === "deferred" ? "bad" : "warn"} icon={member.mail === "failed" || member.mail === "deferred" ? "alert" : "clock"}>{t(member.mail === "failed" || member.mail === "deferred" ? "manage.people.mail.failedShort" : "manage.people.state.invited")}</Status>}</div>)}</td>
+                <td><AdmissionStatus team={item} /></td>
+                <td className="people-end">{missingPeople(item) > 0 ? <button className="ib-btn" type="button" onClick={() => setDialog({kind: "add", team: item})}>{t("manage.people.action.addToTeam")}</button> : teamAdmission(item) === "not" ? <button className="ib-btn" type="button" disabled={busy.includes(item.id)} onClick={() => admit(item, true)}>{t("manage.people.action.admit")}</button> : null}</td>
+            </tr>)}</tbody>
+        </table></div>;
+    }
+
+    function attentionRow(item: Attention) {
+        const p = item.personID ? personByID.get(item.personID) : undefined;
+        const tm = item.teamID ? teamByID.get(item.teamID) : undefined;
+        if (p) {
+            const failed = item.kind === "mailFailed";
+            return <div className="people-att__row" key={item.key}>
+                <div className="people-att__text"><b>{label(p)}</b>{p.name && <span>, {p.email}</span>}<small>{t(`manage.people.att.${item.kind}`)}{p.teamName ? ` · ${p.teamName}` : ""}</small></div>
+                <div className="people-att__actions">
+                    <button className={`ib-btn${failed ? " ib-btn--primary" : ""}`} type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>
+                    <button className="ib-btn" type="button" disabled={busy.includes(p.id)} onClick={() => resend(p)}>{t("manage.people.action.resend")}</button>
+                </div>
+            </div>;
+        }
+        if (tm) return <div className="people-att__row" key={item.key}>
+            <div className="people-att__text"><b>{tm.name}</b><small>{t("manage.people.att.teamSmall", {have: tm.seats, min: tm.min ?? 0})}</small></div>
+            <div className="people-att__actions">
+                <button className="ib-btn ib-btn--primary" type="button" onClick={() => setDialog({kind: "add", team: tm})}>{t("manage.people.action.addToTeam")}</button>
+                <button className="ib-btn" type="button" disabled={busy.includes(tm.id)} onClick={() => admit(tm, true)}>{t("manage.people.action.admit")}</button>
+            </div>
+        </div>;
+        return null;
+    }
+
+    const shownAttention = showAllAttention ? issues : issues.slice(0, 4);
+    const panel = !panelOpen ? null : <aside className="people-panel" aria-label={t("manage.people.panel")}>
+        {person ? <PersonPanel person={person} team={person.teamID ? teamByID.get(person.teamID) ?? null : null} teams={teams} busy={busy.includes(person.id)}
+            onClose={() => go({person: null})} onResend={() => resend(person)} onEmail={() => setDialog({kind: "email", person})} onMove={teamID => move(person, teamID)}
+            onAccept={() => {setConfirmError(""); setConfirm({kind: "accept", person});}} onRevoke={() => {setConfirmError(""); setConfirm({kind: "revoke", person});}}
+            onCaptain={team => makeCaptain(person, team)} onRemove={team => {setConfirmError(""); setConfirm({kind: "remove", person, team});}}
+            onReplace={team => setDialog({kind: "replace", team, person})} teamMode={teamMode} />
+            : team ? <TeamPanel team={team} busy={busy} onClose={() => go({team: null})} onOpenPerson={id => go({person: id, team: null})} onAdd={() => setDialog({kind: "add", team})}
+                onAdmit={manually => admit(team, manually)} onCaptain={member => makeCaptain(member, team)} onReplace={member => setDialog({kind: "replace", team, person: member})} /> : null}
+    </aside>;
+
+    const confirmTexts = confirm ? {
+        title: t(`manage.people.confirm.${confirm.kind}.title`, {name: label(confirm.person), team: confirm.team?.name ?? ""}),
+        description: t(`manage.people.confirm.${confirm.kind}.description`),
+        confirmLabel: t(`manage.people.confirm.${confirm.kind}.confirm`), busyLabel: t(`manage.people.confirm.${confirm.kind}.busy`),
+    } : null;
+
+    return <div className="event-manage-settings people">
+        <header className="event-manage-heading">
+            <div>
+                <h1>{t("manage.people.title")}</h1>
+                <p>{teamMode ? t("manage.people.subtitleTeams", {admitted: admittedTeams, teams: teams.length, people: people.length}) : t("manage.people.subtitle", {people: people.length})}</p>
+            </div>
+            <div className="people-head-actions">
+                <button className="ib-btn" type="button" aria-pressed={view === "log"} onClick={() => go({view: view === "log" ? null : "log", person: null, team: null})}>{t("manage.people.log.open")}</button>
+                <button className="ib-btn ib-btn--primary" type="button" onClick={() => setDialog({kind: "add", team: null})}><Plus size={16} aria-hidden="true" />{t("manage.people.add")}</button>
+            </div>
+        </header>
+        {view === "log" ? <PeopleJournal teamMode={teamMode} /> : state === "loading" ? <div className="people-box people-box--tall"><div className="people-fill"><EventLoading event={event} compact label={t("manage.people.loading")} /></div></div>
+            : state === "error" ? <div className="people-box people-box--tall"><div className="people-fill"><EventLoadError message={t("manage.people.loadError")} onRetry={() => void query.refetch()} error={query.error} compact /></div></div>
+                : <div className={`people-work${panel ? " has-panel" : ""}`}>
+                    <div className="people-list">
+                        <section className="people-att" aria-label={t("manage.people.att.title")}>
+                            <div className="people-att__head"><span>{t("manage.people.att.title")}</span>{issues.length > 0 && <span className="ib-counter ib-counter--quiet">{issues.length}</span>}
+                                {issues.length > 4 && <button className="ib-btn ib-btn--sm ib-btn--ghost" type="button" onClick={() => setShowAllAttention(value => !value)}>{t(showAllAttention ? "manage.people.att.less" : "manage.people.att.all")}</button>}</div>
+                            {issues.length === 0 ? <p className="people-att__ok">{t("manage.people.att.none")}</p> : shownAttention.map(attentionRow)}
+                        </section>
+                        <div className="people-tools">
+                            <div className="ib-input-wrap ib-input-wrap--search people-search"><Search size={16} aria-hidden="true" />
+                                <input className="ib-input" type="search" value={text} onChange={event => setText(event.target.value)} placeholder={t("manage.people.search.placeholder")} aria-label={t("manage.people.search.label")} autoComplete="off" /></div>
+                            {!query_ && teamMode && <div className="ib-seg" role="group" aria-label={t("manage.people.view")}>
+                                {(["people", "teams"] as const).map(name => <button key={name} type="button" aria-pressed={view === name} onClick={() => go({view: name === "people" ? null : name, person: null, team: null})}>{t(`manage.people.view.${name}`)}</button>)}
+                            </div>}
+                            {!query_ && view === "people" && <div className="ib-seg" role="group" aria-label={t("manage.people.filter")}>
+                                {filters.filter(name => teamMode || name === "all" || name === "attention").map(name => <button key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>{t(`manage.people.filter.${name}`)}{name !== "all" && <> <span className="people-n">{countAtt(name)}</span></>}</button>)}
+                            </div>}
+                        </div>
+                        {query_ ? <>
+                            <h2 className="people-sub">{t("manage.people.found.people")} <span className="people-n">{foundPeople.length}</span></h2>{peopleTable(foundPeople)}
+                            {teamMode && <><h2 className="people-sub">{t("manage.people.found.teams")} <span className="people-n">{foundTeams.length}</span></h2>{teamsTable(foundTeams)}</>}
+                        </> : view === "teams" ? teamsTable(teams) : peopleTable(listed)}
+                    </div>
+                    {panel}
+                </div>}
+        {dialog?.kind === "add" && <InviteParticipantsDialog eventID={eventID} open onOpenChange={open => {if (!open) setDialog(null);}} team={dialog.team ? {ID: dialog.team.id, Name: dialog.team.name} : null} onSent={async () => {await refresh();}} />}
+        {dialog?.kind === "email" && <ChangeEmailDialog eventID={eventID} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.emailChanged")); await refresh();}} />}
+        {dialog?.kind === "replace" && <ReplaceMemberDialog eventID={eventID} team={dialog.team} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.replaced")); await refresh();}} />}
+        <ConfirmDialog open={!!confirm} onCancel={() => setConfirm(null)} tone={confirm?.kind === "accept" ? "default" : "danger"} busy={confirmBusy} error={confirmError || undefined}
+            title={confirmTexts?.title ?? ""} description={confirmTexts?.description} confirmLabel={confirmTexts?.confirmLabel ?? ""} busyLabel={confirmTexts?.busyLabel ?? ""} onConfirm={() => void confirmed()} />
+    </div>;
+}
+
+function PersonPanel({person, team, teams, busy, teamMode, onClose, onResend, onEmail, onMove, onAccept, onRevoke, onCaptain, onRemove, onReplace}: {
+    person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
+    onAccept: () => void; onRevoke: () => void; onCaptain: (team: Team) => void; onRemove: (team: Team) => void; onReplace: (team: Team) => void;
+}) {
+    const invited = person.state === "invited";
+    const options = teams.filter(item => item.id !== person.teamID).map(item => ({value: item.id, label: item.name}));
+    return <>
+        <div className="people-panel__head"><div><h2>{label(person)}</h2>{person.name && <small>{person.email}</small>}</div>
+            <button className="ib-icon-btn ib-icon-btn--sm" type="button" onClick={onClose} aria-label={t("common.close")}><X size={16} aria-hidden="true" /></button></div>
+        <div className="people-panel__block"><h3>{t("manage.people.panel.state")}</h3>
+            <dl className="people-kv"><dt>{t("manage.people.col.state")}</dt><dd><StateStatus person={person} /></dd>
+                {person.fieldsMissing > 0 && <><dt>{t("manage.people.panel.form")}</dt><dd><Status tone="warn" icon="alert">{tPlural("manage.people.panel.formMissing", person.fieldsMissing)}</Status></dd></>}</dl>
+            {invited && <div className="people-acts"><button className="ib-btn" type="button" onClick={onAccept}>{t("manage.people.action.accept")}</button></div>}
+        </div>
+        {invited && <div className="people-panel__block"><h3>{t("manage.people.panel.mail")}</h3>
+            <p><MailStatus person={person} /></p>
+            <p className="people-note">{t(`manage.people.mailNote.${person.mail || "none"}`, {email: person.email})}</p>
+            <div className="people-acts">
+                <button className="ib-btn" type="button" onClick={onEmail}>{t("manage.people.action.changeEmail")}</button>
+                <button className="ib-btn" type="button" disabled={busy} onClick={onResend}>{t("manage.people.action.resend")}</button>
+                <button className="ib-btn" type="button" onClick={onRevoke}>{t("manage.people.action.revoke")}</button>
+            </div></div>}
+        {teamMode && <div className="people-panel__block"><h3>{t("manage.people.col.team")}</h3>
+            <p className="people-strong">{team ? team.name : t("manage.people.noTeam")}{person.captain && <span className="ib-tag ib-tag--sm ib-tag--role">{t("manage.people.captain")}</span>}</p>
+            <div className="ib-field"><label className="ib-field__label">{t(team ? "manage.people.moveTo" : "manage.people.addTo")}</label>
+                <EventSelect ariaLabel={t(team ? "manage.people.moveTo" : "manage.people.addTo")} value="" options={options} placeholder={t("manage.people.chooseTeam")} disabled={busy || options.length === 0} onValueChange={value => value && onMove(value)} /></div>
+            {team && person.state === "member" && <div className="people-acts">
+                {!person.captain && <button className="ib-btn" type="button" disabled={busy} onClick={() => onCaptain(team)}>{t("manage.people.action.makeCaptain")}</button>}
+                <button className="ib-btn" type="button" onClick={() => onReplace(team)}>{t("manage.people.action.replace")}</button>
+                {!person.captain && <button className="ib-btn" type="button" onClick={() => onRemove(team)}>{t("manage.people.action.removeFromTeam")}</button>}
+            </div>}</div>}
+    </>;
+}
+
+function TeamPanel({team, busy, onClose, onOpenPerson, onAdd, onAdmit, onCaptain, onReplace}: {
+    team: Team; busy: string[]; onClose: () => void; onOpenPerson: (id: string) => void; onAdd: () => void; onAdmit: (manually: boolean) => void; onCaptain: (person: Person) => void; onReplace: (person: Person) => void;
+}) {
+    const admission = teamAdmission(team);
+    return <>
+        <div className="people-panel__head"><div><h2>{team.name}</h2><small>{tPlural("manage.people.seats", team.seats)}{team.min !== null ? ` · ${t("manage.people.min", {count: team.min})}` : ""}</small></div>
+            <button className="ib-icon-btn ib-icon-btn--sm" type="button" onClick={onClose} aria-label={t("common.close")}><X size={16} aria-hidden="true" /></button></div>
+        <div className="people-panel__block"><h3>{t("manage.people.col.admission")}</h3><p><AdmissionStatus team={team} /></p>
+            <div className="people-acts">
+                {admission === "not" && <button className="ib-btn" type="button" disabled={busy.includes(team.id)} onClick={() => onAdmit(true)}>{t("manage.people.action.admit")}</button>}
+                {admission === "manual" && <button className="ib-btn" type="button" disabled={busy.includes(team.id)} onClick={() => onAdmit(false)}>{t("manage.people.action.unadmit")}</button>}
+                <button className="ib-btn" type="button" onClick={onAdd}>{t("manage.people.action.addToTeam")}</button>
+            </div></div>
+        <div className="people-panel__block"><h3>{t("manage.people.col.members")}</h3>
+            {team.members.length + team.pending.length === 0 && <p className="people-note">{t("manage.people.team.empty")}</p>}
+            {[...team.members, ...team.pending].map(member => <div className="people-member" key={member.id}>
+                <div><button className="people-name" type="button" onClick={() => onOpenPerson(member.id)}>{label(member)}</button>
+                    <small>{member.id === team.captainID ? t("manage.people.captain") : member.state === "invited" ? t("manage.people.state.invited") : member.name ? member.email : ""}</small></div>
+                {member.state === "member" && <div className="people-acts">
+                    {member.id !== team.captainID && <button className="ib-btn ib-btn--sm" type="button" disabled={busy.includes(member.id)} onClick={() => onCaptain(member)}>{t("manage.people.action.makeCaptain")}</button>}
+                    <button className="ib-btn ib-btn--sm" type="button" onClick={() => onReplace(member)}>{t("manage.people.action.replace")}</button>
+                </div>}
+            </div>)}</div>
+    </>;
+}
