@@ -98,6 +98,19 @@ export const challengeSchema = z.object({
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().default(false),
     Practice: z.boolean().default(false),
+    // The big task (the exercise attachment) this question belongs to, as the organizer's place for it. Every field is
+    // optional until the participant board carries them: the board then falls back to the legacy groups.
+    ExerciseName: z.string().nullish().transform(value => value ?? null),
+    SortOrder: z.number().int().nullish().transform(value => value ?? null),
+    OpenMode: z.number().int().nullish().transform(value => value ?? null),
+    OpenAt: z.string().nullish().transform(value => value ?? null),
+    CloseAt: z.string().nullish().transform(value => value ?? null),
+    After: z.array(id).nullish().transform(value => value ?? []),
+    Narrative: z.object({
+        Story: z.unknown().optional(),
+        CoverFileID: id.nullish().transform(value => value ?? null),
+        CoverURL: z.string().nullish().transform(value => value ?? null),
+    }).nullish().transform(value => value ?? null),
 });
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({

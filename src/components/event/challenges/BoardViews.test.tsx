@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+
+vi.mock("@/components/event/vpn/EventVpn", () => ({useEventVpn: () => ({available: false, openVpn: () => {}}), EventVpnProvider: ({children}: {children: React.ReactNode}) => children}));
+vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
+vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
+
+const {Board} = await import("./ChallengesBoard");
+
+beforeEach(() => { window.history.replaceState(null, "", "/challenges"); });
+afterEach(cleanup);
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const question = (n: number, exercise: number, extra: Partial<OwnChallenge> = {}): OwnChallenge => challengeSchema.parse({
+    ID: uuid(900 + n), EventChallengeID: uuid(n), EventExerciseID: uuid(700 + exercise), ExerciseName: `Big ${exercise}`, SortOrder: exercise,
+    Snapshot: {name: `Question ${n}`, difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: n, GroupID: uuid(500), GroupName: "Old group", GroupOrder: 1, ...extra,
+});
+const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2, 1), question(3, 2)]) => render(<QueryClientProvider client={new QueryClient()}>
+    <Board view={view} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+</QueryClientProvider>);
+
+describe("the two views of the board", () => {
+    it("shows the big tasks as the default view, with no visible title, points or place", () => {
+        board();
+        expect(screen.getAllByRole("heading", {level: 2}).map(heading => heading.textContent)).toEqual(["Big 1", "Big 2"]);
+        expect(screen.getByRole("heading", {level: 1}).className).toContain("ib-sr");
+        expect(document.querySelector(".event-board-stats")).toBeNull();
+        expect(document.querySelector(".ib-board")).toBeNull();
+    });
+    it("shows the tiles when the organizer chose them", () => {
+        board("tiles");
+        expect(document.querySelector(".ib-board")).not.toBeNull();
+        expect(document.querySelector(".event-bigtasks")).toBeNull();
+    });
+    it("opens a big task into its questions, keeps it in the address and goes back", () => {
+        board();
+        fireEvent.click(screen.getByRole("link", {name: /Big 1/}));
+        expect(window.location.search).toBe(`?task=${uuid(701)}`);
+        expect(screen.getAllByRole("button").map(button => button.querySelector(".ib-tile__name")?.textContent).filter(Boolean)).toEqual(["Question 1", "Question 2"]);
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(window.location.search).toBe("");
+        expect(document.querySelector(".event-bigtasks")).not.toBeNull();
+    });
+    it("opens the task named in the address on arrival", () => {
+        window.history.replaceState(null, "", `/challenges?task=${uuid(702)}`);
+        board();
+        expect(screen.getAllByRole("button").map(button => button.querySelector(".ib-tile__name")?.textContent).filter(Boolean)).toEqual(["Question 3"]);
+    });
+});

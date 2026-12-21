@@ -30,7 +30,7 @@ function task(n: number, group: number, extra: Partial<OwnChallenge> = {}): OwnC
 
 function renderBoard(challenges: OwnChallenge[], stages: BoardStage[], nextOpensAt: string | null = null) {
     return render(<QueryClientProvider client={new QueryClient()}>
-        <Board eventID="e" mode="participant" challenges={challenges} stages={stages} nextOpensAt={nextOpensAt} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+        <Board view="tiles" eventID="e" mode="participant" challenges={challenges} stages={stages} nextOpensAt={nextOpensAt} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
     </QueryClientProvider>);
 }
 const names = () => screen.queryAllByRole("button").map(button => button.getAttribute("data-challenge-id") ? button.querySelector(".ib-tile__name")?.textContent : null).filter(Boolean);

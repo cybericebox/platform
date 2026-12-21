@@ -15,7 +15,7 @@ vi.mock("@/api/clientAuth", () => ({getCurrentUser: async () => ({ID: "u1"}), ge
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => ({
     event: {EventID: "e", Name: "Захід", Participation: 1, StartTime: "2026-01-01T00:00:00Z", FinishTime: null},
-    participantInfo: {}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2},
+    participantInfo: {BoardView: "tiles"}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2},
 })}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => null}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));
@@ -228,7 +228,7 @@ describe("a correct answer turns the card solved at once", () => {
     function Harness({mode}: {mode: "participant" | "moderators"}) {
         const [items, setItems] = useState([group(1), group(2)]);
         return <QueryClientProvider client={new QueryClient()}>
-            <Board eventID="e" mode={mode} challenges={items} teamMode finished={false} showDifficulty showHints onRefresh={noop}
+            <Board view="tiles" eventID="e" mode={mode} challenges={items} teamMode finished={false} showDifficulty showHints onRefresh={noop}
                 onSolved={id => setItems(current => markSolved(current, id, "2026-10-01T11:52:00Z"))} />
         </QueryClientProvider>;
     }

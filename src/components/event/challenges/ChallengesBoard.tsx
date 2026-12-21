@@ -26,11 +26,14 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {EventBanner} from "@/components/event/EventBanner";
 import {EventVpnProvider} from "@/components/event/vpn/EventVpn";
 import {TilesBoard} from "./ChallengeBoards";
+import {BigTaskList} from "./BigTaskList";
+import {buildBigTasks} from "./bigTaskModel";
+import {ChevronLeft} from "lucide-react";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
 import {
-    applyBoardFilters, awardedPoints, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, formatClock, formatPoints, missingMembers,
+    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
     parseBoardFilters, type BoardFilters,
 } from "./challengeBoardModel";
 
@@ -60,6 +63,25 @@ function useBoardFilters(): [BoardFilters, (next: BoardFilters) => void] {
     return [filters, update];
 }
 
+// The open big task lives in the URL (?task=…), so a reload or a link keeps it; the back button closes it.
+function useOpenTask(): [string | null, (key: string | null) => void] {
+    const read = () => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("task");
+    const [key, setKey] = useState<string | null>(read);
+    useEffect(() => {
+        const onPop = () => setKey(read());
+        window.addEventListener("popstate", onPop);
+        return () => window.removeEventListener("popstate", onPop);
+    }, []);
+    const open = useCallback((next: string | null) => {
+        setKey(next);
+        const params = new URLSearchParams(window.location.search);
+        if (next) params.set("task", next); else params.delete("task");
+        const query = params.toString();
+        window.history.pushState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    }, []);
+    return [key, open];
+}
+
 // A failed background poll with data on screen is a toast; the board and an open modal stay (only the first load shows LoadError).
 function useRefreshFailedToast(failed: boolean, at: number) {
     useEffect(() => {
@@ -67,22 +89,20 @@ function useRefreshFailedToast(failed: boolean, at: number) {
     }, [failed, at]);
 }
 
-function Page({banners, sub, countdown, children}: {banners?: ReactNode; sub?: ReactNode; countdown?: ReactNode; children?: ReactNode}) {
+// The page has no visible title (the menu already says where we are) and no points or place: those are on the result screens.
+function Page({banners, countdown, children}: {banners?: ReactNode; countdown?: ReactNode; children?: ReactNode}) {
     return <div className="event-challenges">
         {banners && <div className="ib-banner-stack event-challenges__banners">{banners}</div>}
-        <header className="ib-page-header">
-            <div className="ib-page-header__top">
-                <div className="ib-page-header__heading"><h1 className="ib-page-header__title">{t("challenges.title")}</h1></div>{sub && <div className="ib-page-header__sub event-board-summary">{sub}</div>}
-
-            </div>
-        </header>
+        <h1 className="ib-sr">{t("challenges.title")}</h1>
         {countdown}
         {children}
     </div>;
 }
 
-export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown}: {
+export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null}: {
     eventID: string; mode: BoardMode; challenges: OwnChallenge[]; stages?: BoardStage[]; nextOpensAt?: string | null; teamMode: boolean; finished: boolean;
+    // «list»: the big tasks with their progress; «tiles»: every question as a tile (the organizer's choice). eventFinish: the event's closing time, to show a task's own only when it differs.
+    view?: "list" | "tiles"; eventFinish?: string | null;
     showDifficulty: boolean; showHints: boolean; hintChargeMode?: HintChargeMode; onRefresh: () => void; onSolved?: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => void; banners?: ReactNode; countdown?: ReactNode;
 }) {
     const [selectedID, setSelectedID] = useState<string | null>(null);
@@ -105,12 +125,9 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const emptyMessage = nextOpensAt && (filters.status === "" || filters.status === "open") && !filters.stage
         ? t("challenges.stage.emptyBreak", {time: formatClock(nextOpensAt)})
         : t("challenges.filter.empty");
-    const solved = challenges.filter(item => item.SolvedAt || item.Practice);
-    const points = solved.reduce((sum, item) => sum + (item.Practice ? 0 : awardedPoints(item)), 0);
-    const preview = useParticipantPreview(eventID);
-    const sub = mode === "moderators" && !preview.active
-        ? tPlural("challenges.sub.moderators", challenges.length)
-        : <dl className="event-board-stats"><div><dt>{t("challenges.stats.points")}</dt><dd>{formatPoints(points)}</dd></div><div><dt>{t("challenges.stats.solved")}</dt><dd>{solved.length}<small> / {challenges.length}</small></dd></div></dl>;
+    const [taskKey, openTask] = useOpenTask();
+    const tasks = useMemo(() => buildBigTasks(challenges), [challenges]);
+    const current = taskKey ? tasks.find(task => task.key === taskKey && !task.lock) ?? null : null;
     const open = (challenge: OwnChallenge) => {
         // Reserve the existing tile loader in the activation render, before the
         // modal observer reports readiness. Only this selected task polls.
@@ -120,8 +137,9 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const tileGroups = shownGroups.map(group => ({...group, visible: group.visible.map(task => task.EventChallengeID === preparingID && task.EventChallengeID === selectedID
         ? {...task, Locked: true, LockedBusy: true, LockedNote: t("challenges.lab.starting")} : task)}));
     const board = {groups: tileGroups, showDifficulty, acceptedID, onOpen: open, toolbar, emptyMessage, onResetFilters: () => setFilters(DEFAULT_BOARD_FILTERS)};
-    return <Page banners={banners} countdown={countdown} sub={challenges.length ? sub : undefined}>
-        {!challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : <TilesBoard {...board} />}
+    const detail = current && {...board, toolbar: <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost event-bigtask__back" onClick={() => openTask(null)}><ChevronLeft aria-hidden="true" />{t("challenges.big.back")}</button>, groups: [{key: current.key, name: current.title, order: 0, challenges: current.challenges, visible: current.challenges}]};
+    return <Page banners={banners} countdown={countdown}>
+        {!challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : detail ? <TilesBoard {...detail} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
         <ChallengeModal challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
             showDifficulty={showDifficulty} showHints={showHints} hintChargeMode={hintChargeMode}
             onOpeningChange={openingChanged}
@@ -144,7 +162,8 @@ function PreviewBoard({event}: {event: PublicEventInfo}) {
     const challenges = board.data.Challenges.map(task => launching && task.PreviewDynamic && !task.PreviewRunID && task.PreviewCanStart === true
         ? {...task, Locked: true, LockedNote: t("challenges.preview.startingInfra"), LockedBusy: true}
         : task);
-    return <Board eventID={event.EventID} mode="preview" challenges={challenges} teamMode={event.Participation === 1} finished={false}
+    // The separate test list of the organizers keeps the tiles: its tasks are single questions without a big task around them.
+    return <Board view="tiles" eventID={event.EventID} mode="preview" challenges={challenges} teamMode={event.Participation === 1} finished={false}
             showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={preview.config?.HintsDisabled === false} hintChargeMode={preview.config?.HintChargeMode}
             banners={<EventBanner title={t("challenges.preview.note")} />} onRefresh={() => void board.refetch()}
             onSolved={(id, result) => {
@@ -261,6 +280,7 @@ export function ChallengesBoard() {
 
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
         showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
+        view={info?.BoardView ?? "list"} eventFinish={event.FinishTime}
         onRefresh={() => void challenges.refetch()} banners={finishedBanner || undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, {...result, Practice: "Practice" in result && result.Practice}, new Date().toISOString())} />;
 }

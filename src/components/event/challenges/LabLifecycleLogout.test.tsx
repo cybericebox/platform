@@ -24,7 +24,7 @@ vi.mock("@/api/moderatorsBoard", async original => ({...await original<typeof im
 vi.mock("@/api/manageLabs", async original => ({...await original<typeof import("@/api/manageLabs")>(), getModeratorChallengeLab: () => api.runtime()}));
 vi.mock("@/api/taskOpenedBeacon", () => ({reportTaskOpened: () => {}}));
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null}));
-vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => api.moderators ? null : ({event, participantInfo: {}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2}})}));
+vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => api.moderators ? null : ({event, participantInfo: {BoardView: "tiles"}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2}})}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => api.moderators ? event : null}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));
 vi.mock("@/components/event/vpn/EventVpn", () => ({useEventVpn: () => ({available: false, openVpn: () => {}}), EventVpnProvider: ({children}: {children: React.ReactNode}) => children, VpnHeaderButton: () => null}));
@@ -58,7 +58,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.close = function() {this.removeAttribute("open"); this.dispatchEvent(new Event("close"));};
 });
 afterAll(() => {vi.unstubAllGlobals();});
-afterEach(() => {cleanup(); vi.clearAllMocks(); api.board.mockReset(); api.runtime.mockReset(); api.submit.mockReset(); api.moderators = false;});
+afterEach(() => {window.history.replaceState(null, "", "/"); cleanup(); vi.clearAllMocks(); api.board.mockReset(); api.runtime.mockReset(); api.submit.mockReset(); api.moderators = false;});
 
 describe("pending lifecycle work across actual account-menu logout", () => {
     it.each([{moderators: false, failedSubmission: false}, {moderators: true, failedSubmission: false}, {moderators: false, failedSubmission: true}])("does not recreate board/runtime/submission authority after clear ($moderators, failed=$failedSubmission)", async ({moderators, failedSubmission}) => {
@@ -71,6 +71,8 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         api.runtime.mockReturnValue(runtimeReply.promise);
         api.submit.mockReturnValue(submissionReply.promise);
         client.setQueryData(["event-challenge-lab", moderators ? "moderators" : "participant", event.EventID, question.EventChallengeID], runtimeFixture);
+        // The moderators board is the list of big tasks: open the task that holds the question first.
+        if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.GroupID ?? question.EventChallengeID)}`);
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
         fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
         fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
