@@ -1136,7 +1136,6 @@
   "manage.editor.links.homeAnchor": "Home · {label}",
   "manage.editor.links.participation": "My participation",
   "manage.editor.links.profile": "Profile",
-  "manage.editor.links.results": "Results",
   "manage.editor.pagesFailed": "Could not load extra pages. You can enter a custom address manually.",
   "manage.editor.placeholder": "Write some text…",
   "manage.editor.preview.after": "After end",
@@ -3278,10 +3277,8 @@
   "manage.blocks.action.warning.registrationClosed": "Registration is closed. The button will not show on the site until registration is opened.",
   "manage.blocks.action.warning.finished": "The event has finished. The join button will not show on the site.",
   "manage.blocks.action.warning.windowPassed": "Joining closed at the start. The button will not show on the site unless joining during the event is allowed.",
-  "manage.blocks.action.warning.scoreboardHidden": "The scoreboard is hidden. The link will open an unavailable page.",
   "manage.blocks.action.warning.registrationLink": "Registration settings",
   "manage.blocks.action.warning.scheduleLink": "Publishing and time",
-  "manage.blocks.action.warning.resultsLink": "Results settings",
   "manage.blocks.toggle.expand": "Expand block",
   "manage.blocks.toggle.collapse": "Collapse block",
   "manage.nav.challengeSettings": "Settings",
@@ -6250,5 +6247,11 @@
   "manage.live.brand.applyError": "The look could not be saved on screens: {count}",
   "manage.live.brand.warnText": "The text is hard to read on this background.",
   "manage.live.brand.warnAccent": "The accent is hard to see on this background.",
-  "manage.live.brand.contrastTitle": "Publish the screen with low contrast?"
+  "manage.live.brand.contrastTitle": "Publish the screen with low contrast?",
+  "manage.blocks.type.results": "Results",
+  "manage.blocks.results.screen": "Screen",
+  "manage.blocks.results.screenHelp": "A screen from the screen constructor. The block shows it at the full width of the page, to everyone who sees the page.",
+  "manage.blocks.results.screensError": "The screens could not be loaded.",
+  "manage.validation.resultsScreen": "results: choose a screen.",
+  "content.results.preview": "The results screen will be here."
 }

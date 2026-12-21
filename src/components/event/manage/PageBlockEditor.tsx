@@ -12,6 +12,8 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {useSortableItem} from "@/components/ui/Sortable";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
+import {useQuery} from "@tanstack/react-query";
+import {getLiveScreens} from "@/api/manageLive";
 import {blockPalette} from "./blockPalette";
 import {uploadManageBannerImage} from "@/api/manage";
 import {imageUploadMessage} from "@/api/apiErrors";
@@ -205,6 +207,19 @@ function EditorTextField({label, value, placeholder, multiline, compact, require
             </Popover.Root>
         </div>
         {error && <p className="event-content-editor__field-error" id={`${id}-error`} role="alert">{error}</p>}
+    </div>;
+}
+
+// The screen a results block shows: one of the event's live screens.
+function ResultsScreenField({eventID, value, disabled, error, onChange}: {eventID: string; value: string; disabled: boolean; error?: string; onChange: (screenId: string) => void}) {
+    const screens = useQuery({queryKey: ["event-live-screens", eventID], queryFn: () => getLiveScreens(eventID), retry: false});
+    const options = (screens.data?.Screens ?? []).map(screen => ({value: screen.ID, label: screen.Name}));
+    const label = t("manage.blocks.results.screen");
+    return <div className="event-manage-field">
+        <FieldLabel label={label} required help={t("manage.blocks.results.screenHelp")} />
+        <EventSelect ariaLabel={label} value={value} options={options} disabled={disabled || screens.isPending} onValueChange={onChange} />
+        {error && <p className="event-content-editor__field-error" role="alert">{error}</p>}
+        {screens.isError && <small className="event-content-editor__hint">{t("manage.blocks.results.screensError")}</small>}
     </div>;
 }
 
@@ -482,7 +497,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
             {block.type === "section" && <div className="event-manage-field"><FieldLabel label={t("manage.blocks.section.align")} required help={t("manage.blocks.section.alignHelp")} /><EventSelect ariaLabel={t("manage.blocks.section.align")} value={block.variant ?? "left"} options={[{value: "left", label: t("manage.blocks.align.left")}, {value: "center", label: t("manage.blocks.align.center")}, {value: "right", label: t("manage.blocks.align.right")}, {value: "justify", label: t("manage.blocks.align.justify")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, variant: value})} /></div>}
             {block.type === "text" && richField("richText", t("manage.blocks.text.content"))}
             {block.type === "text" && <div className="event-manage-field"><FieldLabel label={t("manage.blocks.text.width")} required help={t("manage.blocks.text.widthHelp")} /><EventSelect ariaLabel={t("manage.blocks.text.width")} value={block.variant ?? "narrow"} options={[{value: "narrow", label: t("manage.blocks.text.narrow")}, {value: "wide", label: t("manage.blocks.text.wide")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, variant: value})} /></div>}
-            {["hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "partners"].includes(block.type) && inputField("title", block.type === "hero" ? t("manage.blocks.field.title") : block.type === "banner" ? t("manage.blocks.field.bannerCaption") : t("manage.blocks.field.heading"), block.type === "banner" || block.type === "cta" ? t("manage.blocks.field.optional") : t("manage.blocks.field.blockTitle"), false, block.type === "hero", block.type === "faq" ? t("manage.blocks.faq.titleHelp") : block.type === "cta" ? t("manage.blocks.cta.titleHelp") : block.type === "countdown" ? t("manage.blocks.countdown.titleHelp") : undefined)}
+            {["hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "partners", "results"].includes(block.type) && inputField("title", block.type === "hero" ? t("manage.blocks.field.title") : block.type === "banner" ? t("manage.blocks.field.bannerCaption") : t("manage.blocks.field.heading"), block.type === "banner" || block.type === "cta" ? t("manage.blocks.field.optional") : t("manage.blocks.field.blockTitle"), false, block.type === "hero", block.type === "faq" ? t("manage.blocks.faq.titleHelp") : block.type === "cta" ? t("manage.blocks.cta.titleHelp") : block.type === "countdown" ? t("manage.blocks.countdown.titleHelp") : undefined)}
             {block.type === "banner" && <>
                 <div role="group" aria-label={t("manage.blocks.banner.image")} {...fieldProps("imageSource")} className={`event-manage-field${fieldProblem("imageSource") ? " is-invalid" : ""}`}><FieldLabel label={t("manage.blocks.banner.image")} required help={t("manage.blocks.banner.imageHelp")} /><EventSelect ariaLabel={t("manage.blocks.banner.imageAria")} value={block.imageSource ?? "preview"} options={[{value: "preview", label: coverImage ? t("manage.blocks.banner.cover") : t("manage.blocks.banner.coverMissing"), disabled: !coverImage}, {value: "custom", label: t("manage.blocks.banner.custom")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, imageSource: value})} />{fieldIssue("imageSource")}</div>
                 {block.imageSource === "custom" && <div role="group" aria-label={t("manage.blocks.banner.custom")} {...fieldProps("imageURL")} aria-invalid={!!(imageError || fieldErrors.imageURL) || undefined} className={`event-manage-field${imageError || fieldProblem("imageURL") ? " is-invalid" : ""}`}><FieldLabel label={t("manage.blocks.banner.custom")} required help={`${t("manage.blocks.banner.customHelp")}\n\n${t("manage.images.autoShrink", {side: fitImageMaxSide})}`} /><label className={`event-brand-drop event-content-editor__upload${imageDragOver ? " is-over" : ""}`} onDragOver={event => {event.preventDefault(); setImageDragOver(true);}} onDragLeave={() => setImageDragOver(false)} onDrop={event => {event.preventDefault(); setImageDragOver(false); if (canEdit && !uploadingImage) void uploadBanner(event.dataTransfer.files[0]);}}>{uploadingImage ? <BusyMark /> : <ImagePlus size={22} />}<span className="event-brand-drop__action"><strong>{block.imageURL ? t("manage.blocks.banner.replace") : t("manage.blocks.banner.attach")}</strong><small>{t("manage.blocks.upload.dropHint")}</small></span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={!canEdit || uploadingImage} onChange={event => void uploadBanner(event.target.files?.[0])} /></label>{block.imageURL && <p className="event-content-editor__hint">{t("manage.blocks.banner.attached")}</p>}{imageError ? <p id={`block-${block.id}-imageURL-error`} className="event-manage-validation" role="alert">{imageError}</p> : fieldIssue("imageURL")}</div>}
@@ -546,6 +561,7 @@ export function PageBlockEditor({eventID, coverImage, block, index, count, ancho
                 <div className="event-manage-field"><FieldLabel label={t("manage.blocks.style.label")} required help={t("manage.blocks.countdown.surfaceHelp")} /><EventSelect ariaLabel={t("manage.blocks.countdown.surfaceAria")} value={block.surface ?? "plain"} options={[{value: "plain", label: t("manage.blocks.countdown.plain")}, {value: "frame", label: t("manage.blocks.countdown.frame")}]} disabled={!canEdit} onValueChange={value => onUpdate({...block, surface: value})} /></div>
                 {showFromControls()}
             </>}
+            {block.type === "results" && <ResultsScreenField eventID={eventID} value={block.screenId ?? ""} disabled={!canEdit} error={fieldProblem("screenId")} onChange={screenId => onUpdate({...block, screenId})} />}
             {block.type === "partners" && <>
                 {inputField("sub", t("manage.blocks.field.sub"), t("manage.blocks.field.optional"))}
                 {inputField("text", t("manage.blocks.partners.about"), t("manage.blocks.field.optional"), true, false, t("manage.blocks.partners.aboutHelp"))}

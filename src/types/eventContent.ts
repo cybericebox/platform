@@ -5,7 +5,7 @@ export const ContentVariableSchema = z.object({name: z.string(), format: z.enum(
 export const ContentDateDisplaySchema = z.object({format: z.enum(["date-time", "date", "time", "short", "custom"]), pattern: z.string().optional()});
 export const ContentVisibilitySchema = z.object({variable: z.string(), operator: z.string(), value: ContentValueSchema});
 export const ContentRichTextSchema = z.object({root: z.object({type: z.literal("root"), children: z.array(z.unknown())}).passthrough()}).passthrough();
-export const PageBlockTypes = ["section", "text", "hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "divider", "partners"] as const;
+export const PageBlockTypes = ["section", "text", "hero", "banner", "facts", "timeline", "doc", "faq", "cta", "countdown", "divider", "partners", "results"] as const;
 export const PartnerLogoSchema = z.object({name: z.string(), imageURL: z.string(), href: z.string().optional()});
 export const PartnerGroupSchema = z.object({title: z.string().optional(), items: z.array(PartnerLogoSchema)});
 export type PartnerGroup = z.infer<typeof PartnerGroupSchema>;
@@ -55,6 +55,8 @@ export const ContentBlockSchema = z.object({
     action: z.object({label: z.string(), kind: z.enum(["link", "join_event"]).optional(), href: z.string().optional()}).optional(),
     secondaryAction: z.object({label: z.string(), kind: z.enum(["link", "join_event"]).optional(), href: z.string().optional()}).optional(),
     variant: z.string().optional(),
+    // A results block: the live screen of the event it shows.
+    screenId: z.string().optional(),
     widthPercent: z.number().int().min(50).max(100).multipleOf(5).optional(),
     spacing: BlockSpacingSchema.optional(),
     maxWidth: z.number().int().min(320).max(1920).optional(),

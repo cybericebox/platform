@@ -21,7 +21,6 @@ import {InboxButton} from "./InboxButton";
 import {navigationRight} from "./navigationRight";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {beforeChallenges, comparePageOrder} from "./content/pageNavigationOrder";
-import {resultsAvailability, resultsLinkVisible} from "@/types/resultsAvailability";
 import {withManageOrigin} from "@/utils/returnOrigin";
 import {adminOrigin, eventOrigin, exercisesOrigin, idOrigin} from "@/utils/origins";
 import {ACCOUNT_MENU_ICON_PROPS, ACCOUNT_MENU_ICONS, ACCOUNT_MENU_LABELS, accountMenu} from "@/utils/accountMenu";
@@ -35,7 +34,6 @@ type Props = {
     event: PublicEventInfo;
     authenticated: boolean;
     approved?: boolean;
-    canViewResults?: boolean;
     // Account and participation are still loading: show a neutral bar
     // instead of guest navigation that would flash for signed-in users.
     pending?: boolean;
@@ -162,7 +160,7 @@ export function EventHeaderActions({event, authenticated, approved = false, pinn
     </>;
 }
 
-export function EventNavbar({event, authenticated, approved = false, canViewResults = false, pending = false}: Props) {
+export function EventNavbar({event, authenticated, approved = false, pending = false}: Props) {
     const path = usePathname();
     const preview = useParticipantPreview(event.EventID);
     const [open, setOpen] = useState(false);
@@ -198,10 +196,8 @@ export function EventNavbar({event, authenticated, approved = false, canViewResu
         // Managers check tasks on the same board as the hidden moderators team.
         ...(approved || !preview.active && managementAccess.data?.CanManage ? [{href: "/challenges", label: t("nav.challenges")}] : []),
         ...navigationPages.filter(page => page.NavigationOrder < 0 && !beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-        // Staff read the results in every phase; the public info is the guest view.
-        ...((approved ? canViewResults : resultsLinkVisible(resultsAvailability(event))) || !preview.active && !!managementAccess.data ? [{href: "/scoreboard", label: t("nav.results")}] : []),
         ...navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-    ], [pending, approved, canViewResults, event, navigationPages, managementAccess.data, preview.active]);
+    ], [pending, approved, navigationPages, managementAccess.data, preview.active]);
 
     useLayoutEffect(() => {
         const nav = navRef.current;

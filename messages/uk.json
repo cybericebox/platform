@@ -1136,7 +1136,6 @@
   "manage.editor.links.homeAnchor": "Головна · {label}",
   "manage.editor.links.participation": "Моя участь",
   "manage.editor.links.profile": "Профіль",
-  "manage.editor.links.results": "Результати",
   "manage.editor.pagesFailed": "Не вдалося завантажити додаткові сторінки. Власну адресу можна ввести вручну.",
   "manage.editor.placeholder": "Напишіть текст…",
   "manage.editor.preview.after": "Після завершення",
@@ -3278,10 +3277,8 @@
   "manage.blocks.action.warning.registrationClosed": "Реєстрацію закрито — на сайті кнопка не показуватиметься, доки реєстрацію не відкрито.",
   "manage.blocks.action.warning.finished": "Захід завершено — на сайті кнопка приєднання не показуватиметься.",
   "manage.blocks.action.warning.windowPassed": "Приєднання закрилося на старті — на сайті кнопка не показуватиметься, доки не дозволено приєднання протягом заходу.",
-  "manage.blocks.action.warning.scoreboardHidden": "Таблицю результатів приховано — посилання відкриє недоступну сторінку.",
   "manage.blocks.action.warning.registrationLink": "Налаштування реєстрації",
   "manage.blocks.action.warning.scheduleLink": "Публікація і час",
-  "manage.blocks.action.warning.resultsLink": "Налаштування результатів",
   "manage.blocks.toggle.expand": "Розгорнути блок",
   "manage.blocks.toggle.collapse": "Згорнути блок",
   "manage.nav.challengeSettings": "Налаштування",
@@ -6250,5 +6247,11 @@
   "manage.live.brand.applyError": "Не вдалося записати вигляд на екрани: {count}",
   "manage.live.brand.warnText": "Текст погано видно на цьому фоні.",
   "manage.live.brand.warnAccent": "Акцент погано видно на цьому фоні.",
-  "manage.live.brand.contrastTitle": "Опублікувати екран із низьким контрастом?"
+  "manage.live.brand.contrastTitle": "Опублікувати екран із низьким контрастом?",
+  "manage.blocks.type.results": "Результати",
+  "manage.blocks.results.screen": "Екран",
+  "manage.blocks.results.screenHelp": "Екран із конструктора екранів. Блок показує його на всю ширину сторінки, а бачать його ті, хто бачить сторінку.",
+  "manage.blocks.results.screensError": "Не вдалося завантажити екрани.",
+  "manage.validation.resultsScreen": "результати: оберіть екран.",
+  "content.results.preview": "Тут буде екран результатів."
 }

@@ -141,7 +141,5 @@ export function actionWarning(action: {kind?: "link" | "join_event"; href?: stri
         if ((phase === "started" || values["event.isStarted"] === true) && values["event.joinPolicy"] === "locked_at_start") return {message: t("manage.blocks.action.warning.windowPassed"), ...registration};
         return null;
     }
-    const path = (action.href ?? "").split(/[?#]/)[0];
-    if (path === "/scoreboard" && values["event.scoreboardVisibility"] === "hidden") return {message: t("manage.blocks.action.warning.scoreboardHidden"), href: "/manage/results-settings", link: t("manage.blocks.action.warning.resultsLink")};
     return null;
 }

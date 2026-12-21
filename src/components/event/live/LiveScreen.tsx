@@ -124,7 +124,7 @@ function useBurnInShift(enabled: boolean): readonly [number, number] {
 // the state re-renders the screen (the canvas keeps its own clock); null
 // until the first check, so no scene is picked before the time is known.
 // `serverNow`: a server-rendered first paint already shows the state's screen.
-function useLiveSceneState(event: PublicEventInfo, freeze: Parameters<typeof liveSceneState>[1], serverNow?: number): LiveSceneKey | null {
+export function useLiveSceneState(event: PublicEventInfo, freeze: Parameters<typeof liveSceneState>[1], serverNow?: number): LiveSceneKey | null {
     const [state, setState] = useState<LiveSceneKey | null>(() => serverNow ? liveSceneState(event, freeze, serverNow) : null);
     useEffect(() => {
         const update = () => setState(liveSceneState(event, freeze, Date.now()));

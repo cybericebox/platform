@@ -17,7 +17,7 @@ type ValidationKey = keyof typeof validationFields | "badId" | "sectionAlign" | 
 const validationFields = {
     anchorInvalid: "anchor", anchorTaken: "anchor",
     partnersGroups: "groups", partnersLogos: "groups", partnersVariables: "groups", partnersName: "groups", partnersFile: "groups", partnersHref: "groups",
-    sectionLabel: "label", textEmpty: "richText", heroTitle: "title",
+    resultsScreen: "screenId", sectionLabel: "label", textEmpty: "richText", heroTitle: "title",
     ctaLabel: "action:label", ctaHref: "action:href", ctaHrefUnsafe: "action:href",
     secondaryLabel: "secondaryAction:label", secondaryHref: "secondaryAction:href", secondaryHrefUnsafe: "secondaryAction:href",
     bannerImage: "imageURL", bannerCover: "imageSource",
@@ -130,6 +130,7 @@ export function landingProblems(document: ContentDocument, catalog: ContentVaria
                 }
             }
         }
+        if (block.type === "results" && !block.screenId) add(index, "resultsScreen");
         const text = block.type === "section" ? block.label ?? "" : "";
         if (block.type === "section" && !text.trim()) add(index, "sectionLabel");
         if (block.type === "text" && !richTextHasContent(block.richText)) add(index, "textEmpty");
