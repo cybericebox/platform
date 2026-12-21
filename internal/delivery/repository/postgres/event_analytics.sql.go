@@ -48,26 +48,35 @@ func (q *Queries) FinishEventLabUsageRollup(ctx context.Context, arg FinishEvent
 
 const getEventAnalyticsOverview = `-- name: GetEventAnalyticsOverview :one
 WITH teams AS (
+    -- registered teams (not hidden, not the moderators team), admitted or not
     SELECT t.id,
            event_team_admitted(t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count) AS admitted
     FROM event_teams t
     WHERE t.event_id = $2
       AND NOT t.moderators
+      AND NOT t.hidden
+), competing AS (
+    SELECT t.id
+    FROM event_teams t
+    WHERE t.event_id = $2
+      AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), participants AS (
     SELECT p.user_id, p.status, p.invited
     FROM event_participants p
     LEFT JOIN event_teams t ON t.id = p.team_id
     WHERE p.event_id = $2
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
 ), attempts AS (
     SELECT a.user_id, a.effective_correct, a.received_at
     FROM effective_challenge_attempts a
-    JOIN teams ON teams.id = a.event_team_id
+    JOIN competing ON competing.id = a.event_team_id
     WHERE a.event_id = $2
 ), stands AS (
+    -- operational: the stand of a hidden test team is still a stand to fix
     SELECT s.status
     FROM event_team_stands s
-    JOIN teams ON teams.id = s.event_team_id
+    JOIN event_teams t ON t.id = s.event_team_id AND NOT t.moderators
     WHERE s.event_id = $2
 )
 SELECT (SELECT count(*) FROM participants WHERE NOT (invited AND status = 1))::bigint   AS participants_registered,
@@ -79,7 +88,7 @@ SELECT (SELECT count(*) FROM participants WHERE NOT (invited AND status = 1))::b
               UNION ALL
               SELECT o.user_id
               FROM event_activity o
-              JOIN teams ON teams.id = o.team_id
+              JOIN competing ON competing.id = o.team_id
               WHERE o.event_id = $2
                 AND o.kind IN ('task_opened', 'attachment_downloaded')
                 AND o.at >= $1::timestamptz
@@ -91,15 +100,15 @@ SELECT (SELECT count(*) FROM participants WHERE NOT (invited AND status = 1))::b
        (SELECT count(*)
         FROM team_challenge_solves s
         JOIN team_challenges tc ON tc.id = s.team_challenge_id
-        JOIN teams ON teams.id = tc.event_team_id
+        JOIN competing ON competing.id = tc.event_team_id
         WHERE tc.event_id = $2)::bigint                                 AS solves,
        (SELECT count(*)
         FROM team_challenge_hint_unlocks h
-        JOIN teams ON teams.id = h.event_team_id
+        JOIN competing ON competing.id = h.event_team_id
         WHERE h.event_id = $2)::bigint                                  AS hints_opened,
        (SELECT COALESCE(sum(h.cost), 0)
         FROM team_challenge_hint_unlocks h
-        JOIN teams ON teams.id = h.event_team_id
+        JOIN competing ON competing.id = h.event_team_id
         WHERE h.event_id = $2)::bigint                                  AS hint_points,
        (SELECT count(*) FROM stands WHERE status = 1)::bigint                           AS stands_creating,
        (SELECT count(*) FROM stands WHERE status = 2)::bigint                           AS stands_ready,
@@ -174,17 +183,18 @@ func (q *Queries) GetEventAnalyticsRollupState(ctx context.Context, eventID uuid
 }
 
 const listEventActivitySeries = `-- name: ListEventActivitySeries :many
-SELECT bucket_at,
-       sum(attempts)::bigint AS attempts,
-       sum(correct)::bigint  AS correct,
-       sum(solves)::bigint   AS solves,
-       sum(opens)::bigint    AS opens
-FROM event_activity_buckets
-WHERE event_id = $1
-  AND bucket_at >= $2::timestamptz
-  AND bucket_at < $3::timestamptz
-GROUP BY bucket_at
-ORDER BY bucket_at
+SELECT b.bucket_at,
+       sum(b.attempts)::bigint AS attempts,
+       sum(b.correct)::bigint  AS correct,
+       sum(b.solves)::bigint   AS solves,
+       sum(b.opens)::bigint    AS opens
+FROM event_activity_buckets b
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+WHERE b.event_id = $1
+  AND b.bucket_at >= $2::timestamptz
+  AND b.bucket_at < $3::timestamptz
+GROUP BY b.bucket_at
+ORDER BY b.bucket_at
 `
 
 type ListEventActivitySeriesParams struct {
@@ -201,7 +211,7 @@ type ListEventActivitySeriesRow struct {
 	Opens    int64     `json:"opens"`
 }
 
-// The event-wide 5-minute series in [from_at, to_at).
+// The event-wide 5-minute series in [from_at, to_at), of the competing teams.
 func (q *Queries) ListEventActivitySeries(ctx context.Context, arg ListEventActivitySeriesParams) ([]ListEventActivitySeriesRow, error) {
 	rows, err := q.db.Query(ctx, listEventActivitySeries, arg.EventID, arg.FromAt, arg.ToAt)
 	if err != nil {
@@ -263,6 +273,7 @@ WITH first_bloods AS (
     FROM event_teams t
     WHERE t.event_id = $2
       AND NOT t.moderators
+      AND NOT t.hidden
       AND NOT t.individual
 )
 SELECT f.kind, f.occurred_at, f.team_id, f.team_name, f.challenge_id, f.challenge_name, f.detail
@@ -412,7 +423,22 @@ type ListEventAnalyticsRollupCandidatesRow struct {
 }
 
 // Event analytics (docs/EVENT-ANALYTICS.md): the rollup job's statements and
-// the reads of the analytics API. The moderators team is never counted.
+// the reads of the analytics API.
+//
+// Which teams count (one rule for the scoreboard and every analytics read):
+//
+//	competing  = event_team_visible(...): not hidden, not the moderators team, admitted.
+//	             Every number about results and activity (attempts, solves, hints, opens,
+//	             score, who is active) counts these teams only.
+//	registered = NOT hidden AND NOT moderators. Registration numbers (the participation
+//	             funnel, team fill, registrations per day, drop-off) also count teams that
+//	             are not admitted yet: that is what they measure.
+//
+// Operational reads (stands, VPN, lab usage, mail) are not about the ranking and keep
+// every team but the moderators team; they are listed in
+// internal/delivery/repository/postgres/counted_teams_test.go.
+// The 5-minute buckets store every team but the moderators team; visibility is applied
+// when they are read, so a team hidden or admitted later changes the numbers at once.
 // Events the rollup job still has work for: started, and without finalized
 // buckets (or with results changed since), or with a VPN or lab usage rollup
 // still open (infrastructure events), or with raw observations not archived

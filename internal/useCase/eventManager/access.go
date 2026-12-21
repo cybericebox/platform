@@ -70,6 +70,23 @@ func (u *AccessUseCase) decide(ctx context.Context, site string, eventID, userID
 	return eventManagerModel.ErrEventManagementForbidden.Err()
 }
 
+// EventKeys lists the event keys the caller holds in one event, in catalogue order (GET /manage/access): by the key
+// check under AUTHZ_MODE keys, by today's roles and the Legacy map otherwise (compare logs the difference). The key check
+// applies to the caller of the request only.
+func (u *AccessUseCase) EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
+	return authz.DecideKeys(ctx, "eventManager.EventKeys", func() ([]authz.Key, error) {
+		var membership *eventManagerModel.Role
+		member, err := u.memberships.Get(ctx, eventID, claims.UserID)
+		switch {
+		case err == nil:
+			membership = &member.Role
+		case !errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()):
+			return nil, err
+		}
+		return authz.LegacyEventKeys(claims.Role, membership), nil
+	}, func(h authz.Holds) ([]authz.Key, error) { return authz.HeldEventKeys(h, eventID) })
+}
+
 func (u *AccessUseCase) legacyManage(ctx context.Context, eventID, userID uuid.UUID) error {
 	membership, err := u.memberships.Get(ctx, eventID, userID)
 	if err != nil {

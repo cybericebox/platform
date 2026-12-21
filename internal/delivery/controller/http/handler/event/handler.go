@@ -278,6 +278,7 @@ type (
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+		EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error)
 	}
 )
 
@@ -1655,7 +1656,7 @@ func (h *Handler) requireRead(ctx *gin.Context) {
 	}
 }
 
-// getManagementAccess reports write capability for this event only. The read
+// getManagementAccess reports write capability for this event only, and the event keys of the caller. The read
 // middleware has already hidden missing memberships behind a 403 response.
 func (h *Handler) getManagementAccess(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1686,7 +1687,17 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 		response.AbortWithError(ctx, exportErr)
 		return
 	}
-	response.AbortWithData(ctx, gin.H{"CanManage": err == nil, "CanExport": exportErr == nil, "InfrastructureAllowed": event.InfrastructureAllowed})
+	// Keys: the expanded event keys the caller holds in this event, so the frontend asks can(key) instead of deriving it
+	// from CanManage and a role. The same list in every AUTHZ_MODE; a caller with no event key gets an empty list.
+	keys, keysErr := h.useCase.EventKeys(ctx.Request.Context(), id, claims)
+	if keysErr != nil {
+		response.AbortWithError(ctx, keysErr)
+		return
+	}
+	if keys == nil {
+		keys = []authz.Key{}
+	}
+	response.AbortWithData(ctx, gin.H{"CanManage": err == nil, "CanExport": exportErr == nil, "InfrastructureAllowed": event.InfrastructureAllowed, "Keys": keys})
 }
 
 // list godoc

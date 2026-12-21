@@ -663,7 +663,9 @@ type Querier interface {
 	GetEventParticipantDetail(ctx context.Context, arg GetEventParticipantDetailParams) (GetEventParticipantDetailRow, error)
 	GetEventParticipantFieldsMissing(ctx context.Context, arg GetEventParticipantFieldsMissingParams) (int32, error)
 	// Event analytics, "Participants" and "Communications" sections
-	// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team is never counted.
+	// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team and hidden teams are never counted;
+	// registration numbers keep teams that are not admitted yet, attempts and solves count only
+	// the competing teams (see the head of event_analytics.sql).
 	// The participation funnel: invited → registered → approved → in a team →
 	// first attempt → first solve. Registered excludes invitations not accepted
 	// yet; a solve is an effectively correct attempt of the participant.
@@ -818,9 +820,9 @@ type Querier interface {
 	GetPlatformLabCapacityObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabCapacityObservationCursorRow, error)
 	GetPlatformLabObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabObservationCursorRow, error)
 	GetPlatformMailIdentity(ctx context.Context) (MailIdentity, error)
-	// Attempts and effective solves from the 5-minute buckets (the moderators
-	// team is never in them). The join on events makes each event read its own
-	// (event_id, bucket_at) primary key range.
+	// Attempts and effective solves from the 5-minute buckets of the competing teams
+	// (visibility is applied here, the buckets hold every team but the moderators team).
+	// The join on events makes each event read its own (event_id, bucket_at) primary key range.
 	GetPlatformOverviewActivity(ctx context.Context, arg GetPlatformOverviewActivityParams) (GetPlatformOverviewActivityRow, error)
 	// Events by lifecycle status at now (the same derivation as ListEventsPage):
 	// draft = not_available + not_published, running = started, finished also
@@ -839,7 +841,8 @@ type Querier interface {
 	// Platform analytics, "Overview" (docs/EVENT-ANALYTICS.md §8). Aggregates across
 	// the whole platform. Every window is a half-open [from, to) of UTC days; the
 	// previous window is passed as prev_from/prev_to (an empty window for "all
-	// time"). The moderators team is never counted.
+	// time"). The moderators team and hidden teams are never counted; attempts and solves
+	// count the competing teams only (see the head of event_analytics.sql).
 	// Accounts: total now, registered in the window and in the previous one.
 	GetPlatformOverviewUsers(ctx context.Context, arg GetPlatformOverviewUsersParams) (GetPlatformOverviewUsersRow, error)
 	GetPlatformSMTPProvider(ctx context.Context, id uuid.UUID) (MailSmtpConfig, error)
@@ -851,7 +854,7 @@ type Querier interface {
 	// both, and none (neither, e.g. an invited account that has not finished
 	// registration). *_new count the accounts registered in the window.
 	GetPlatformUsersMethods(ctx context.Context, arg GetPlatformUsersMethodsParams) (GetPlatformUsersMethodsRow, error)
-	// How many events each account took part in (approved, moderators team
+	// How many events each account took part in (approved, moderators team and hidden teams
 	// excluded) up to the end of the window: 1, 2, 3 or more, and never.
 	GetPlatformUsersRetention(ctx context.Context, toAt time.Time) (GetPlatformUsersRetentionRow, error)
 	GetPublishedEmailTemplate(ctx context.Context, arg GetPublishedEmailTemplateParams) (NotificationEmailTemplate, error)
@@ -1044,10 +1047,11 @@ type Querier interface {
 	ListErrorSamples(ctx context.Context, arg ListErrorSamplesParams) ([]ErrorSample, error)
 	ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTelegramChat, error)
 	ListEventAccessGrants(ctx context.Context, arg ListEventAccessGrantsParams) ([]ListEventAccessGrantsRow, error)
-	// The event-wide 5-minute series in [from_at, to_at).
+	// The event-wide 5-minute series in [from_at, to_at), of the competing teams.
 	ListEventActivitySeries(ctx context.Context, arg ListEventActivitySeriesParams) ([]ListEventActivitySeriesRow, error)
 	// Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
-	// The moderators team is never counted. Period bounds are [from_at, to_at).
+	// Only the competing teams count (event_team_visible: not hidden, not the moderators
+	// team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
 	// The published challenges of the event in board order, with the declared
 	// difficulty from the snapshot. A NULL challenge_id lists them all.
 	ListEventAnalyticsChallenges(ctx context.Context, arg ListEventAnalyticsChallengesParams) ([]ListEventAnalyticsChallengesRow, error)
@@ -1056,13 +1060,26 @@ type Querier interface {
 	// teams (individual teams are one per participant and are not news). The
 	// moderators team is never listed.
 	ListEventAnalyticsFeed(ctx context.Context, arg ListEventAnalyticsFeedParams) ([]ListEventAnalyticsFeedRow, error)
-	// Team activity per hour over the period, from the 5-minute rollup.
+	// Team activity per hour over the period, from the 5-minute rollup, of the competing teams.
 	ListEventAnalyticsHeatmap(ctx context.Context, arg ListEventAnalyticsHeatmapParams) ([]ListEventAnalyticsHeatmapRow, error)
 	// The team × task cells that were touched in the period: attempts, and the
 	// solve time when solved. Untouched cells are not returned.
 	ListEventAnalyticsMatrix(ctx context.Context, arg ListEventAnalyticsMatrixParams) ([]ListEventAnalyticsMatrixRow, error)
 	// Event analytics (docs/EVENT-ANALYTICS.md): the rollup job's statements and
-	// the reads of the analytics API. The moderators team is never counted.
+	// the reads of the analytics API.
+	//
+	// Which teams count (one rule for the scoreboard and every analytics read):
+	//   competing  = event_team_visible(...): not hidden, not the moderators team, admitted.
+	//                Every number about results and activity (attempts, solves, hints, opens,
+	//                score, who is active) counts these teams only.
+	//   registered = NOT hidden AND NOT moderators. Registration numbers (the participation
+	//                funnel, team fill, registrations per day, drop-off) also count teams that
+	//                are not admitted yet: that is what they measure.
+	// Operational reads (stands, VPN, lab usage, mail) are not about the ranking and keep
+	// every team but the moderators team; they are listed in
+	// internal/delivery/repository/postgres/counted_teams_test.go.
+	// The 5-minute buckets store every team but the moderators team; visibility is applied
+	// when they are read, so a team hidden or admitted later changes the numbers at once.
 	// Events the rollup job still has work for: started, and without finalized
 	// buckets (or with results changed since), or with a VPN or lab usage rollup
 	// still open (infrastructure events), or with raw observations not archived
@@ -1085,11 +1102,11 @@ type Querier interface {
 	// the solve time after the first unlock (hinted teams); since_start_secs is
 	// the solve time after the team's first open or attempt (others). -1: none.
 	ListEventAnalyticsTaskHintEffect(ctx context.Context, arg ListEventAnalyticsTaskHintEffectParams) ([]ListEventAnalyticsTaskHintEffectRow, error)
-	// One challenge's 5-minute activity over the period, from the rollup.
+	// One challenge's 5-minute activity over the period, from the rollup, of the competing teams.
 	ListEventAnalyticsTaskSeries(ctx context.Context, arg ListEventAnalyticsTaskSeriesParams) ([]ListEventAnalyticsTaskSeriesRow, error)
 	// Per-task figures over the period. Times are seconds; -1 means "no solves".
 	// since_open counts only solves after the team's first recorded task open.
-	// First blood is the first solve of a ranked team (not hidden, admitted).
+	// First blood is the first solve of a competing team.
 	ListEventAnalyticsTaskStats(ctx context.Context, arg ListEventAnalyticsTaskStatsParams) ([]ListEventAnalyticsTaskStatsRow, error)
 	// The most common wrong answers of a challenge in the period (sensitive:
 	// answer texts). The text is cut to 200 characters.
@@ -1269,7 +1286,7 @@ type Querier interface {
 	// activity series come from the overview statements.
 	// The final table of the ranked teams (admitted, not hidden), live scores.
 	ListEventReportRanking(ctx context.Context, eventID uuid.UUID) ([]ListEventReportRankingRow, error)
-	// Per-task statistics over all teams but the moderators team, in board order.
+	// Per-task statistics over the competing teams, in board order.
 	ListEventReportTasks(ctx context.Context, eventID uuid.UUID) ([]ListEventReportTasksRow, error)
 	ListEventResultChangesAfter(ctx context.Context, arg ListEventResultChangesAfterParams) ([]EventResultChange, error)
 	// The latest changes of the event's schedule (who, when, from what to what), newest first.
@@ -1601,7 +1618,8 @@ type Querier interface {
 	// viewers cannot act on requests).
 	ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
-	// across events; the moderators team is never counted. Period bounds are
+	// across events; the moderators team and hidden teams are never counted, and the competing
+	// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
 	// [from_at, to_at), aligned to UTC days. Lifecycle status codes match
 	// eventModel.LifecycleStatus: 0 not published, 1 published, 2 started,
 	// 3 finished, 4 withdrawn.
@@ -1615,15 +1633,15 @@ type Querier interface {
 	ListPlatformAnalyticsEventStatuses(ctx context.Context, arg ListPlatformAnalyticsEventStatusesParams) ([]ListPlatformAnalyticsEventStatusesRow, error)
 	// The events of the period (same scope as the status counts), newest start
 	// first, at most row_limit. total is the size of the whole scope. The figures
-	// are aggregates per event: registered participants, teams (the moderators
-	// team excluded), solves and the teams with at least one solve. The
+	// are aggregates per event: registered participants, competing teams (not hidden,
+	// not the moderators team, admitted), solves and the teams with at least one solve. The
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEvents(ctx context.Context, arg ListPlatformAnalyticsEventsParams) ([]ListPlatformAnalyticsEventsRow, error)
 	// The events of the period (same scope as the status counts), filtered by a search over the tag and the name,
 	// sorted by a column of the table and cut to one page. total is the size of the filtered scope. The figures
-	// are aggregates per event: registered participants, teams (the moderators
-	// team excluded), solves and the teams with at least one solve. The
+	// are aggregates per event: registered participants, competing teams (not hidden,
+	// not the moderators team, admitted), solves and the teams with at least one solve. The
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error)
@@ -1632,7 +1650,7 @@ type Querier interface {
 	// [from_at, to_at). The catalog is the exercises table (scope 0); a task is
 	// one (exercise, task) pair, an event challenge is its use in one event. The
 	// category is an exercise tag, the level is the task difficulty. The
-	// moderators team is never counted.
+	// competing teams only are counted (not hidden, not the moderators team, admitted).
 	// One row per catalog task used in the period, most used first (at most
 	// row_limit; total is the size of the whole result). Definitions, as in the
 	// event calibration: attempts are the effective ones; teams_tried are the
@@ -1765,12 +1783,12 @@ type Querier interface {
 	// moment the account was seen (session or account last_seen); expired
 	// sessions are purged, so older days are thinner than recent ones.
 	ListPlatformUsersDailyActive(ctx context.Context, arg ListPlatformUsersDailyActiveParams) ([]ListPlatformUsersDailyActiveRow, error)
-	// The most active accounts: events joined (approved, moderators team
+	// The most active accounts: events joined (approved, moderators team and hidden teams
 	// excluded), then most recently seen; at most `limit_val` rows. Solves are
 	// counted for these rows only (distinct team tasks with an effectively
 	// correct attempt of the account). Per-user data: super_admin only.
 	ListPlatformUsersPeople(ctx context.Context, limitVal int32) ([]ListPlatformUsersPeopleRow, error)
-	// Every account that joined an event (approved, the moderators team excluded), filtered by a search over the name and
+	// Every account that joined an event (approved, the moderators team and hidden teams excluded), filtered by a search over the name and
 	// the email, sorted by a column and cut to one page; total is the size of the filtered list. Solves are the distinct
 	// team tasks with an effectively correct attempt of the account. Per-user data: super_admin only.
 	ListPlatformUsersPeoplePage(ctx context.Context, arg ListPlatformUsersPeoplePageParams) ([]ListPlatformUsersPeoplePageRow, error)
