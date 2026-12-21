@@ -70,6 +70,7 @@ import (
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
@@ -170,6 +171,11 @@ func (u *EventUseCase) RequireEventWritable(ctx context.Context, eventID uuid.UU
 		return eventModel.ErrEventArchived.Err()
 	}
 	return nil
+}
+
+// EventKeys lists the event keys the caller holds in one event (see eventManager.AccessUseCase.EventKeys).
+func (u *EventUseCase) EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
+	return eventManagerUseCase.NewAccessUseCase(u.managers).EventKeys(ctx, eventID, claims)
 }
 
 func (u *EventUseCase) RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error {
