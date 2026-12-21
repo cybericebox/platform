@@ -52,6 +52,9 @@ type EventExercise struct {
 	OpenMode  OpenMode
 	OpenAt    *time.Time
 	CloseAt   *time.Time
+	// OpenedAt is when the organizer pressed the button (OpenByButton only); nil = not pressed. The press is written by
+	// the part of the event that owns the button; a copy of an event never carries it.
+	OpenedAt *time.Time
 }
 
 func New(eventID, exerciseID, versionID uuid.UUID, mode VariantMode, fixedVariantIndex *int32, now time.Time, by uuid.UUID) (EventExercise, error) {

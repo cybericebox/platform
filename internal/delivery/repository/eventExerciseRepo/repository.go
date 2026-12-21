@@ -116,7 +116,7 @@ func ToDomain(row postgres.EventExercise) eventExerciseModel.EventExercise {
 		detachedAt = &value
 	}
 	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID),
-		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt)}
+		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt)}
 }
 
 func stageIDFromDB(value uuid.NullUUID) *uuid.UUID {
@@ -205,7 +205,7 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 		link := ToDomain(postgres.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: row.VariantMode,
 			FixedVariantIndex: row.FixedVariantIndex, Revision: row.Revision, Status: row.Status, ReplacesEventExerciseID: row.ReplacesEventExerciseID,
 			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID,
-			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt})
+			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt})
 		out = append(out, Detail{AfterIDs: row.AfterIds, NarrativeJSON: row.Narrative, EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
 			VersionNumber: row.VersionNumber, LatestVersionNumber: row.LatestVersionNumber, ForkedFromExerciseID: row.ForkedFromExerciseID,
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,

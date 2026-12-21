@@ -79,7 +79,7 @@ type ArchiveImportSummary struct {
 	FlagsChanged int                `json:"FlagsChanged"`
 	Files        ImportFileChange   `json:"Files"`
 	Images       ImportImageChange  `json:"Images"`
-	// MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story, solution).
+	// MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story).
 	MetadataChanged bool `json:"MetadataChanged"`
 }
 

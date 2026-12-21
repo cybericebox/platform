@@ -22,7 +22,7 @@ func pngBytes(t *testing.T) []byte {
 }
 
 const reviewedDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Incident day"},"versions":[{"status":"draft",
- "narrative":{"cover":"cover.png","story":{"root":{"type":"root","children":[]}},"solution":{"root":{"type":"root","children":[]}}},
+ "narrative":{"cover":"cover.png","story":{"root":{"type":"root","children":[]}}},
  "variants":[{"tasks":[
    {"name":"Report","difficulty":"easy","check":{"reviewed":{"accept_automatically":true,"input_hint":"the hash of the recording"}}},
    {"name":"Findings","difficulty":"easy","check":{"reviewed":{}}},
@@ -48,7 +48,7 @@ func TestImportReadsReviewedChecksAndTheNarrative(t *testing.T) {
 		t.Fatalf("task 3 check = %+v", tasks[2].Check)
 	}
 	n := version.Narrative
-	if n.CoverFileID == nil || len(n.Story) == 0 || len(n.Solution) == 0 {
+	if n.CoverFileID == nil || len(n.Story) == 0 {
 		t.Fatalf("narrative = %+v", n)
 	}
 	meta, ok := parsed.FileMeta[*n.CoverFileID]
@@ -84,7 +84,7 @@ func TestExportWritesWhatImportReadsOfReviewedAndTheNarrative(t *testing.T) {
 		t.Fatalf("import the export: %v", err)
 	}
 	got := reparsed.Versions[0]
-	if string(got.Narrative.Story) != string(version.Narrative.Story) || string(got.Narrative.Solution) != string(version.Narrative.Solution) {
+	if string(got.Narrative.Story) != string(version.Narrative.Story) {
 		t.Fatalf("narrative changed on the way: %+v vs %+v", got.Narrative, version.Narrative)
 	}
 	for i := range version.Variants[0].Tasks {
@@ -123,6 +123,10 @@ func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
 	if _, err := decodeArchiveV2([]byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"banner":"x"},"variants":[]}]}`)); err == nil {
 		t.Fatal("an unknown key of the narrative must be refused")
 	}
+	// The platform keeps no solution texts: the key of an older draft of the format is an unknown key.
+	if _, err := decodeArchiveV2([]byte(`{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"solution":"x"},"variants":[]}]}`)); err == nil {
+		t.Fatal("a solution key of the narrative must be refused as an unknown key")
+	}
 }
 
 func TestImportMapsATextStoryToADocument(t *testing.T) {
@@ -135,12 +139,12 @@ func TestImportMapsATextStoryToADocument(t *testing.T) {
 	if len(story) == 0 || story[0] != '{' {
 		t.Fatalf("a text story must become an editor document, got %s", story)
 	}
-	if parsed.Versions[0].Narrative.CoverFileID != nil || len(parsed.Versions[0].Narrative.Solution) != 0 {
+	if parsed.Versions[0].Narrative.CoverFileID != nil {
 		t.Fatalf("only the story was given: %+v", parsed.Versions[0].Narrative)
 	}
 }
 
-func TestNarrativeChangedComparesTheStoryTheSolutionAndTheCoverBytes(t *testing.T) {
+func TestNarrativeChangedComparesTheStoryAndTheCoverBytes(t *testing.T) {
 	coverA, coverB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	story := json.RawMessage(`{"root":{"a":1}}`)
 	base := exerciseModel.Narrative{CoverFileID: &coverA, Story: story}
@@ -153,7 +157,7 @@ func TestNarrativeChangedComparesTheStoryTheSolutionAndTheCoverBytes(t *testing.
 		{"equal", base, exerciseModel.Narrative{CoverFileID: &coverB, Story: json.RawMessage(`{ "root": {"a": 1} }`)}, false},
 		{"none and none", exerciseModel.Narrative{}, exerciseModel.Narrative{}, false},
 		{"a story added", exerciseModel.Narrative{}, exerciseModel.Narrative{Story: story}, true},
-		{"a solution changed", exerciseModel.Narrative{Solution: story}, exerciseModel.Narrative{Solution: json.RawMessage(`{"root":{"a":2}}`)}, true},
+		{"a story changed", exerciseModel.Narrative{Story: story}, exerciseModel.Narrative{Story: json.RawMessage(`{"root":{"a":2}}`)}, true},
 		{"a cover removed", base, exerciseModel.Narrative{Story: story}, true},
 	} {
 		if got := narrativeChanged(tc.source, tc.other, sameBytes, sameBytes); got != tc.want {

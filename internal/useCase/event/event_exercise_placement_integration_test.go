@@ -159,3 +159,38 @@ func TestPlacement_AnEventCopyKeepsTheOrderTheOpeningAndTheLinks(t *testing.T) {
 		JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.sort_order = 1
 		WHERE a.event_id = $1`, view.ID), "the copied big task comes after the copy of the other one, not the source's")
 }
+
+func TestPlacement_OpenedAtBelongsToTheButtonAndAnEventCopyNeverCarriesIt(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	sets := f.setIDs(t)
+	first := sets[0]
+	_, err := f.uc.SetEventExercisePlacement(ctx, f.eventID, first, event.SetEventExercisePlacementInput{OpenMode: eventExerciseModel.OpenByButton})
+	require.NoError(t, err)
+
+	// The press is written by another part of the platform; here it is the column.
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET opened_at = now() - interval '1 minute' WHERE id = $1`, first)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET opened_at = now() WHERE id = $1`, sets[1])
+	require.Error(t, err, "only the mode by the button may have a press")
+
+	// The press stays while the mode stays; it is gone with the mode.
+	_, err = f.uc.SetEventExercisePlacement(ctx, f.eventID, first, event.SetEventExercisePlacementInput{SortOrder: 5, OpenMode: eventExerciseModel.OpenByButton})
+	require.NoError(t, err)
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_exercises WHERE id = $1 AND opened_at IS NOT NULL`, first))
+
+	_, err = f.db.Pool.Exec(ctx, `UPDATE events SET available_from = publish_at - interval '1 hour' WHERE id = $1`, f.eventID)
+	require.NoError(t, err)
+	admin := uuid.Must(uuid.NewV7())
+	_, err = userRepo.New(f.db.Queries).Create(ctx, userModel.NewIncompleteUser(admin, "admin@opened.test", time.Now()))
+	require.NoError(t, err)
+	infra := true
+	view, err := f.uc.CreateEvent(ctx, event.CreateEventInput{Tag: "opened-copy", Name: "Opened copy", AvailableFrom: time.Now(), CreatedBy: admin, InfrastructureAllowed: &infra, CopyFromEventID: f.eventID})
+	require.NoError(t, err)
+	require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_exercises WHERE event_id = $1 AND open_mode = 2`, view.ID), "the mode is copied")
+	require.Zero(t, f.count(t, `SELECT count(*) FROM event_exercises WHERE event_id = $1 AND opened_at IS NOT NULL`, view.ID), "the press is not")
+
+	_, err = f.uc.SetEventExercisePlacement(ctx, f.eventID, first, event.SetEventExercisePlacementInput{OpenMode: eventExerciseModel.OpenWithPart})
+	require.NoError(t, err)
+	require.Zero(t, f.count(t, `SELECT count(*) FROM event_exercises WHERE id = $1 AND opened_at IS NOT NULL`, first), "another mode drops the press")
+}

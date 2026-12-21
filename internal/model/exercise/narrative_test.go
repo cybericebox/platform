@@ -11,12 +11,9 @@ import (
 
 func TestNarrativeNormalizeDropsEmptyParts(t *testing.T) {
 	cover := uuid.Must(uuid.NewV7())
-	n := Narrative{CoverFileID: &cover, Story: json.RawMessage(" { \"root\" : {} } "), Solution: json.RawMessage("null")}.Normalize()
+	n := Narrative{CoverFileID: &cover, Story: json.RawMessage(" { \"root\" : {} } ")}.Normalize()
 	if string(n.Story) != `{"root":{}}` {
 		t.Fatalf("story = %s, want it compact", n.Story)
-	}
-	if n.Solution != nil {
-		t.Fatalf("a null solution must be none, got %s", n.Solution)
 	}
 	nilCover := uuid.Nil
 	if got := (Narrative{CoverFileID: &nilCover}).Normalize(); got.CoverFileID != nil || !got.IsZero() {
@@ -26,7 +23,7 @@ func TestNarrativeNormalizeDropsEmptyParts(t *testing.T) {
 
 func TestNarrativeStoredFormRoundTrips(t *testing.T) {
 	cover := uuid.Must(uuid.NewV7())
-	in := Narrative{CoverFileID: &cover, Story: json.RawMessage(`{"root":{"children":[]}}`), Solution: json.RawMessage(`{"root":{}}`)}
+	in := Narrative{CoverFileID: &cover, Story: json.RawMessage(`{"root":{"children":[]}}`)}
 	raw, err := MarshalNarrative(in)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +32,7 @@ func TestNarrativeStoredFormRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.CoverFileID == nil || *out.CoverFileID != cover || string(out.Story) != string(in.Story) || string(out.Solution) != string(in.Solution) {
+	if out.CoverFileID == nil || *out.CoverFileID != cover || string(out.Story) != string(in.Story) {
 		t.Fatalf("round trip = %+v, want %+v", out, in)
 	}
 	empty, err := MarshalNarrative(Narrative{})
@@ -55,9 +52,9 @@ func TestNarrativeValidate(t *testing.T) {
 		bad  string
 	}{
 		{"empty", Narrative{}, ""},
-		{"documents", Narrative{Story: json.RawMessage(`{"root":{}}`), Solution: json.RawMessage(`{"root":{}}`)}, ""},
+		{"documents", Narrative{Story: json.RawMessage(`{"root":{}}`)}, ""},
 		{"story is not an object", Narrative{Story: json.RawMessage(`"text"`)}, "story"},
-		{"solution is not json", Narrative{Solution: json.RawMessage(`{broken`)}, "solution"},
+		{"story is not json", Narrative{Story: json.RawMessage(`{broken`)}, "story"},
 		{"story too big", Narrative{Story: big}, "story"},
 		{"substitution in the story", Narrative{Story: json.RawMessage(`{"root":{"text":"the flag is {{task.one}}"}}`)}, "story"},
 		{"escaped braces are text", Narrative{Story: json.RawMessage(`{"root":{"text":"write \\\\{{ literally"}}`)}, ""},

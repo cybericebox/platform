@@ -1,8 +1,7 @@
 -- Wave 1 of the event redesign: the model of the big task.
 --
--- 1. A version of an exercise carries its narrative: a cover image, a story and a solution text (opened after the
---    event). One JSON object so a copy of a version (draft from published, checkpoint, restore, fork) moves it with one
---    column: {"cover": "<file id>", "story": <rich text>, "solution": <rich text>}; a missing key is "none".
+-- 1. A version of an exercise carries its narrative: a cover image and a story. One JSON object so a copy of a version (draft from published, checkpoint, restore, fork) moves it with one
+--    column: {"cover": "<file id>", "story": <rich text>}; a missing key is "none".
 ALTER TABLE exercise_versions
     ADD COLUMN narrative jsonb NOT NULL DEFAULT '{}'::jsonb,
     ADD CONSTRAINT exercise_versions_narrative_check CHECK (jsonb_typeof(narrative) = 'object');
@@ -21,9 +20,13 @@ ALTER TABLE event_exercises
     ADD COLUMN open_mode  smallint    NOT NULL DEFAULT 0,
     ADD COLUMN open_at    timestamptz,
     ADD COLUMN close_at   timestamptz,
+    -- When the organizer pressed the button: NULL = not pressed. Only the mode "by the button" has it; the press is written
+    -- by the part of the event that owns the button, the placement never sets it.
+    ADD COLUMN opened_at  timestamptz,
     ADD CONSTRAINT event_exercises_open_mode_check CHECK (
         (open_mode = 1 AND open_at IS NOT NULL) OR (open_mode IN (0, 2) AND open_at IS NULL)
     ),
+    ADD CONSTRAINT event_exercises_opened_at_check CHECK (opened_at IS NULL OR open_mode = 2),
     ADD CONSTRAINT event_exercises_close_after_open_check CHECK (open_at IS NULL OR close_at IS NULL OR open_at < close_at),
     -- The target of the composite keys of event_exercise_after: a set can only wait for a set of its own event.
     ADD CONSTRAINT event_exercises_id_event_key UNIQUE (id, event_id);

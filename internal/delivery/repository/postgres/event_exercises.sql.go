@@ -37,7 +37,7 @@ INSERT INTO event_exercises (id, event_id, exercise_id, exercise_version_id, var
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
         $10, $11)
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
 `
 
 type CreateEventExerciseParams struct {
@@ -89,6 +89,7 @@ func (q *Queries) CreateEventExercise(ctx context.Context, arg CreateEventExerci
 		&i.OpenMode,
 		&i.OpenAt,
 		&i.CloseAt,
+		&i.OpenedAt,
 	)
 	return i, err
 }
@@ -261,7 +262,7 @@ func (q *Queries) FindEventFork(ctx context.Context, arg FindEventForkParams) (E
 }
 
 const getEventExerciseByID = `-- name: GetEventExerciseByID :one
-SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
 FROM event_exercises
 WHERE id = $1
   AND event_id = $2
@@ -295,6 +296,7 @@ func (q *Queries) GetEventExerciseByID(ctx context.Context, arg GetEventExercise
 		&i.OpenMode,
 		&i.OpenAt,
 		&i.CloseAt,
+		&i.OpenedAt,
 	)
 	return i, err
 }
@@ -509,7 +511,7 @@ func (q *Queries) ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID)
 const listEventExerciseDetails = `-- name: ListEventExerciseDetails :many
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
-       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at,
+       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at,
        COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
        pinned.narrative AS narrative,
        pinned.name::text AS exercise_name,
@@ -579,6 +581,7 @@ type ListEventExerciseDetailsRow struct {
 	OpenMode                  int16              `json:"open_mode"`
 	OpenAt                    pgtype.Timestamptz `json:"open_at"`
 	CloseAt                   pgtype.Timestamptz `json:"close_at"`
+	OpenedAt                  pgtype.Timestamptz `json:"opened_at"`
 	AfterIds                  []uuid.UUID        `json:"after_ids"`
 	Narrative                 []byte             `json:"narrative"`
 	ExerciseName              string             `json:"exercise_name"`
@@ -634,6 +637,7 @@ func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUI
 			&i.OpenMode,
 			&i.OpenAt,
 			&i.CloseAt,
+			&i.OpenedAt,
 			&i.AfterIds,
 			&i.Narrative,
 			&i.ExerciseName,
@@ -669,7 +673,7 @@ func (q *Queries) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventExercises = `-- name: ListEventExercises :many
-SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+SELECT id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
 FROM event_exercises
 WHERE event_id = $1
 ORDER BY created_at ASC, id ASC
@@ -704,6 +708,7 @@ func (q *Queries) ListEventExercises(ctx context.Context, eventID uuid.UUID) ([]
 			&i.OpenMode,
 			&i.OpenAt,
 			&i.CloseAt,
+			&i.OpenedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -772,11 +777,13 @@ UPDATE event_exercises
 SET sort_order = $1,
     open_mode  = $2,
     open_at    = $3,
-    close_at   = $4
+    close_at   = $4,
+    -- A press of the button stays while the mode stays "by the button"; any other mode has none.
+    opened_at  = CASE WHEN $2::smallint = 2 THEN opened_at END
 WHERE id = $5
   AND event_id = $6
   AND status = 0
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
 `
 
 type UpdateEventExercisePlacementParams struct {
@@ -819,6 +826,7 @@ func (q *Queries) UpdateEventExercisePlacement(ctx context.Context, arg UpdateEv
 		&i.OpenMode,
 		&i.OpenAt,
 		&i.CloseAt,
+		&i.OpenedAt,
 	)
 	return i, err
 }
@@ -831,7 +839,7 @@ SET exercise_id         = $1,
 WHERE id = $3
   AND event_id = $4
   AND status = 0
-RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
 `
 
 type UpdateEventExerciseSourceParams struct {
@@ -871,6 +879,7 @@ func (q *Queries) UpdateEventExerciseSource(ctx context.Context, arg UpdateEvent
 		&i.OpenMode,
 		&i.OpenAt,
 		&i.CloseAt,
+		&i.OpenedAt,
 	)
 	return i, err
 }

@@ -11,7 +11,7 @@ import (
 )
 
 // toDomain maps the narrative of a version of the document: the cover is linked like an attachment and must be a raster
-// picture (its type is read from the bytes, not from the name); the story and the solution are text (paragraphs
+// picture (its type is read from the bytes, not from the name); the story is text (paragraphs
 // separated by an empty line) or an editor document, like the description of a task, and keep the rules of
 // exerciseModel.Narrative. A document without a narrative gives none. where is the 1-based document path.
 func (n *archiveNarrativeV2) toDomain(where string, links *archiveLinks) (exerciseModel.Narrative, error) {
@@ -22,11 +22,7 @@ func (n *archiveNarrativeV2) toDomain(where string, links *archiveLinks) (exerci
 	if err != nil {
 		return exerciseModel.Narrative{}, archiveInvalid(where + ".story must be text or an editor document")
 	}
-	solution, err := descriptionToRaw(n.Solution, nil, "solution")
-	if err != nil {
-		return exerciseModel.Narrative{}, archiveInvalid(where + ".solution must be text or an editor document")
-	}
-	narrative := exerciseModel.Narrative{Story: story, Solution: solution}
+	narrative := exerciseModel.Narrative{Story: story}
 	if n.Cover != "" {
 		ref, linkErr := links.attachment(where+".cover", archiveAttachmentV2{File: n.Cover})
 		if linkErr != nil {
@@ -57,7 +53,7 @@ func exportNarrativeV2(n exerciseModel.Narrative, paths map[uuid.UUID]string) *a
 	if n.IsZero() {
 		return nil
 	}
-	out := &archiveNarrativeV2{Story: n.Story, Solution: n.Solution}
+	out := &archiveNarrativeV2{Story: n.Story}
 	if n.CoverFileID != nil {
 		out.Cover = paths[*n.CoverFileID]
 	}

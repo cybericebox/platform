@@ -286,7 +286,7 @@ type VersionView struct {
 	Tags        []string
 	AdminNote   string
 	Label       string
-	// Narrative is the cover, the story and the solution text of the version.
+	// Narrative is the cover and the story of the version.
 	Narrative exerciseModel.Narrative
 
 	Variants []exerciseModel.Variant // secrets masked

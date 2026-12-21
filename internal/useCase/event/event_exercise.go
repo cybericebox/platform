@@ -196,8 +196,6 @@ func toEventExerciseDetailView(row eventExerciseRepo.Detail) EventExerciseView {
 		view.After = row.AfterIDs
 	}
 	if narrative, err := exerciseModel.UnmarshalNarrative(row.NarrativeJSON); err == nil {
-		// The solution text is for the author and the organizer after the event, not for the list.
-		narrative.Solution = nil
 		view.Narrative = narrative
 	}
 	return view

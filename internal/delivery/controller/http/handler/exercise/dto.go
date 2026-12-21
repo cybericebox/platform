@@ -965,8 +965,7 @@ type versionResponse struct {
 	Tags        []string  `json:"Tags"`
 	AdminNote   string    `json:"AdminNote"`
 	Label       string    `json:"Label"`
-	// Narrative is the cover, the story and the solution text of the version (the solution only for a reader who
-	// may see flags).
+	// Narrative is the cover and the story of the version.
 	Narrative   narrativeDTO `json:"Narrative"`
 	Variants    []variantDTO `json:"Variants"`
 	CreatedAt   time.Time    `json:"CreatedAt"`
@@ -1029,24 +1028,23 @@ type saveDraftRequest struct {
 	AdminNote string `json:"AdminNote"`
 	// Variants is the full snapshot; a variant Weight outside 1..100 (0 included) is refused with 400.
 	Variants []variantDTO `json:"Variants" binding:"dive"`
-	// Narrative is optional: absent keeps the cover, the story and the solution of the working copy.
+	// Narrative is optional: absent keeps the cover and the story of the working copy.
 	Narrative *narrativeDTO `json:"Narrative"`
 }
 
-// narrativeDTO is the cover (the id of a stored picture), the story and the solution text (rich-text documents) of a
+// narrativeDTO is the cover (the id of a stored picture), and the story (a rich-text document) of a
 // version; every part is optional and null or absent means none.
 type narrativeDTO struct {
 	CoverFileID *uuid.UUID      `json:"CoverFileID"`
 	Story       json.RawMessage `json:"Story" swaggertype:"object"`
-	Solution    json.RawMessage `json:"Solution" swaggertype:"object"`
 }
 
 func narrativeToDTO(n exerciseModel.Narrative) narrativeDTO {
-	return narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story, Solution: n.Solution}
+	return narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story}
 }
 
 func (n narrativeDTO) toDomain() exerciseModel.Narrative {
-	return exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story, Solution: n.Solution}
+	return exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story}
 }
 
 // checkpointRequest: the whole body is optional. Note (≤ 500 characters,

@@ -39,15 +39,12 @@ func TestSaveDraftRequestKeepsTheNarrativeAbsentWhenNotSent(t *testing.T) {
 	}
 	cover := uuid.Must(uuid.NewV7())
 	var current saveDraftRequest
-	body := `{"Revision":"","Variants":[],"Narrative":{"CoverFileID":"` + cover.String() + `","Story":{"root":{}},"Solution":null}}`
+	body := `{"Revision":"","Variants":[],"Narrative":{"CoverFileID":"` + cover.String() + `","Story":{"root":{}}}}`
 	if err := json.Unmarshal([]byte(body), &current); err != nil {
 		t.Fatal(err)
 	}
 	n := current.Narrative.toDomain()
-	if n.CoverFileID == nil || *n.CoverFileID != cover || string(n.Story) != `{"root":{}}` || string(n.Solution) != "null" {
+	if n.CoverFileID == nil || *n.CoverFileID != cover || string(n.Story) != `{"root":{}}` {
 		t.Fatalf("narrative = %+v", n)
-	}
-	if got := n.Normalize(); len(got.Solution) != 0 {
-		t.Fatalf("a null solution is none after Normalize, got %s", got.Solution)
 	}
 }

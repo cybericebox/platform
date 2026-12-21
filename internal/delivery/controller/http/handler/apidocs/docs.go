@@ -34194,7 +34194,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "Narrative": {
-                    "description": "Narrative is the cover and the story of the pinned version (the solution text is never in this list).",
+                    "description": "Narrative is the cover and the story of the pinned version.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/event.eventNarrativeResponse"
@@ -41893,7 +41893,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/exercise.ImportImageChange"
                 },
                 "MetadataChanged": {
-                    "description": "MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story, solution).",
+                    "description": "MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story).",
                     "type": "boolean"
                 },
                 "Subtasks": {
@@ -44468,9 +44468,6 @@ const docTemplate = `{
                 "CoverFileID": {
                     "type": "string"
                 },
-                "Solution": {
-                    "type": "object"
-                },
                 "Story": {
                     "type": "object"
                 }
@@ -44782,7 +44779,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Narrative": {
-                    "description": "Narrative is the cover, the story and the solution text of the version (the solution only for a reader who\nmay see flags).",
+                    "description": "Narrative is the cover and the story of the version.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.narrativeDTO"
@@ -45043,7 +45040,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Narrative": {
-                    "description": "Narrative is optional: absent keeps the cover, the story and the solution of the working copy.",
+                    "description": "Narrative is optional: absent keeps the cover and the story of the working copy.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.narrativeDTO"
@@ -45541,7 +45538,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Narrative": {
-                    "description": "Narrative is the cover, the story and the solution text of the version (the solution only for a reader who\nmay see flags).",
+                    "description": "Narrative is the cover and the story of the version.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.narrativeDTO"

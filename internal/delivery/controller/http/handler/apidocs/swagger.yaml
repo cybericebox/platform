@@ -2456,8 +2456,7 @@ definitions:
       Narrative:
         allOf:
         - $ref: '#/definitions/event.eventNarrativeResponse'
-        description: Narrative is the cover and the story of the pinned version (the
-          solution text is never in this list).
+        description: Narrative is the cover and the story of the pinned version.
       NoAgentFits:
         type: boolean
       OpenAt:
@@ -7769,7 +7768,7 @@ definitions:
         $ref: '#/definitions/exercise.ImportImageChange'
       MetadataChanged:
         description: MetadataChanged includes Name/Description/Tags, the version AdminNote
-          and the narrative (cover, story, solution).
+          and the narrative (cover, story).
         type: boolean
       Subtasks:
         $ref: '#/definitions/exercise.ImportSubtaskCount'
@@ -9611,8 +9610,6 @@ definitions:
     properties:
       CoverFileID:
         type: string
-      Solution:
-        type: object
       Story:
         type: object
     type: object
@@ -9832,9 +9829,7 @@ definitions:
       Narrative:
         allOf:
         - $ref: '#/definitions/exercise.narrativeDTO'
-        description: |-
-          Narrative is the cover, the story and the solution text of the version (the solution only for a reader who
-          may see flags).
+        description: Narrative is the cover and the story of the version.
       PublishedAt:
         type: string
       Resources:
@@ -10012,8 +10007,8 @@ definitions:
       Narrative:
         allOf:
         - $ref: '#/definitions/exercise.narrativeDTO'
-        description: 'Narrative is optional: absent keeps the cover, the story and
-          the solution of the working copy.'
+        description: 'Narrative is optional: absent keeps the cover and the story
+          of the working copy.'
       Revision:
         description: |-
           Revision is the Revision of the working copy the editor started from, sent back unchanged ("" when it had none).
@@ -10383,9 +10378,7 @@ definitions:
       Narrative:
         allOf:
         - $ref: '#/definitions/exercise.narrativeDTO'
-        description: |-
-          Narrative is the cover, the story and the solution text of the version (the solution only for a reader who
-          may see flags).
+        description: Narrative is the cover and the story of the version.
       PublishedAt:
         type: string
       Resources:

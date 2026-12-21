@@ -94,3 +94,25 @@ func TestOpenModeValid(t *testing.T) {
 		t.Error("an unknown mode must not be valid")
 	}
 }
+
+func TestEventExerciseIsOpen(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	past, future := now.Add(-time.Minute), now.Add(time.Minute)
+	for _, tc := range []struct {
+		name string
+		e    EventExercise
+		want bool
+	}{
+		{"button not pressed", EventExercise{OpenMode: OpenByButton}, false},
+		{"button pressed", EventExercise{OpenMode: OpenByButton, OpenedAt: &past}, true},
+		{"button pressed at this moment", EventExercise{OpenMode: OpenByButton, OpenedAt: &now}, true},
+		{"button press in the future", EventExercise{OpenMode: OpenByButton, OpenedAt: &future}, false},
+		{"time has come", EventExercise{OpenMode: OpenAtTime, OpenAt: &past}, true},
+		{"time has not come", EventExercise{OpenMode: OpenAtTime, OpenAt: &future}, false},
+		{"with its part", EventExercise{}, true},
+	} {
+		if got := tc.e.IsOpen(now); got != tc.want {
+			t.Errorf("%s: IsOpen = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

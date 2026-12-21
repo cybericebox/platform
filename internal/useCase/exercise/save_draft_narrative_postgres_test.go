@@ -62,7 +62,6 @@ func TestSaveDraft_TheNarrativeIsStoredAndAClientThatDoesNotSendItKeepsIt(t *tes
 	narrative := exerciseModel.Narrative{
 		CoverFileID: &cover,
 		Story:       json.RawMessage(`{"root":{"story":true}}`),
-		Solution:    json.RawMessage(`{"root":{"solution":true}}`),
 	}
 	view, err := uc.SaveDraft(ctx, e.ID, exercise.SaveDraftInput{SavedBy: user.ID, Narrative: &narrative})
 	require.NoError(t, err)

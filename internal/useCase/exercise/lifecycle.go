@@ -18,7 +18,7 @@ import (
 type SaveDraftInput struct {
 	AdminNote string
 	Variants  []exerciseModel.Variant
-	// Narrative is the cover, the story and the solution of the version; nil keeps what the working copy (or, without
+	// Narrative is the cover and the story of the version; nil keeps what the working copy (or, without
 	// one, the published version) has, so a client that does not know them never erases them.
 	Narrative *exerciseModel.Narrative
 	// CopyOf[i] (aligned with Variants by index, request only, never stored): the variant that Variants[i]

@@ -1000,7 +1000,6 @@
         "cover": {
           "type": "string"
         },
-        "solution": {},
         "story": {}
       },
       "type": "object"

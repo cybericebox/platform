@@ -97,3 +97,17 @@ func AfterCycle(edges map[uuid.UUID][]uuid.UUID, id uuid.UUID, after []uuid.UUID
 	}
 	return false
 }
+
+// IsOpen is the read rule: is the big task open for the teams at now. By the button it is open when OpenedAt is set and
+// not in the future; at a time, when OpenAt has come; with its part it is open as far as this task goes (the part
+// decides). The closing time and the "after" links are not part of this rule.
+func (e EventExercise) IsOpen(now time.Time) bool {
+	switch e.OpenMode {
+	case OpenByButton:
+		return e.OpenedAt != nil && !e.OpenedAt.After(now)
+	case OpenAtTime:
+		return e.OpenAt != nil && !e.OpenAt.After(now)
+	default:
+		return true
+	}
+}

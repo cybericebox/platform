@@ -63,17 +63,16 @@ type (
 		Exercise  *archiveExerciseV2 `json:"exercise,omitempty"`
 		AdminNote string             `json:"admin_note,omitempty"`
 		Label     string             `json:"label,omitempty"`
-		// Narrative is what the task tells beside its questions: a cover, a story and a solution text.
+		// Narrative is what the task tells beside its questions: a cover and a story.
 		Narrative *archiveNarrativeV2 `json:"narrative,omitempty"`
 		Variants  []archiveVariantV2  `json:"variants"`
 	}
 
-	// archiveNarrativeV2: cover is a picture file relative to the task folder (png, jpeg, gif or webp); story and
-	// solution are rich-text documents like the description of a task, without substitutions.
+	// archiveNarrativeV2: cover is a picture file relative to the task folder (png, jpeg, gif or webp); story is
+	// a rich-text document like the description of a task, without substitutions.
 	archiveNarrativeV2 struct {
-		Cover    string          `json:"cover,omitempty"`
-		Story    json.RawMessage `json:"story,omitempty"`
-		Solution json.RawMessage `json:"solution,omitempty"`
+		Cover string          `json:"cover,omitempty"`
+		Story json.RawMessage `json:"story,omitempty"`
 	}
 
 	archiveVariantV2 struct {

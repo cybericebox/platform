@@ -378,6 +378,7 @@ type EventExercise struct {
 	OpenMode                int16              `json:"open_mode"`
 	OpenAt                  pgtype.Timestamptz `json:"open_at"`
 	CloseAt                 pgtype.Timestamptz `json:"close_at"`
+	OpenedAt                pgtype.Timestamptz `json:"opened_at"`
 }
 
 type EventFlagFilter struct {

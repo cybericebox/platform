@@ -10,7 +10,7 @@ import (
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 )
 
-// requireNarrative checks the story, the solution and the cover of a version about to be saved: the documents have
+// requireNarrative checks the story and the cover of a version about to be saved: the documents have
 // their shape, and the cover is a stored raster picture the caller may attach (see requireFilesClaimable).
 func (u *ExerciseUseCase) requireNarrative(ctx context.Context, exerciseID, by uuid.UUID, narrative exerciseModel.Narrative) error {
 	if err := narrative.Validate(); err != nil {

@@ -91,7 +91,7 @@ LIMIT 1;
 -- versions), newer versions, fork source, infrastructure, counts.
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
-       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at,
+       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at,
        COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
        pinned.narrative AS narrative,
        pinned.name::text AS exercise_name,
@@ -232,7 +232,9 @@ UPDATE event_exercises
 SET sort_order = sqlc.arg(sort_order),
     open_mode  = sqlc.arg(open_mode),
     open_at    = sqlc.narg(open_at),
-    close_at   = sqlc.narg(close_at)
+    close_at   = sqlc.narg(close_at),
+    -- A press of the button stays while the mode stays "by the button"; any other mode has none.
+    opened_at  = CASE WHEN sqlc.arg(open_mode)::smallint = 2 THEN opened_at END
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
   AND status = 0

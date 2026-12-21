@@ -114,10 +114,10 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 	return summary, nil
 }
 
-// narrativeChanged compares the cover (by the hash of its bytes), the story and the solution of two versions.
+// narrativeChanged compares the cover (by the hash of its bytes), and the story of two versions.
 func narrativeChanged(source, target exerciseModel.Narrative, sourceHashes, targetHashes map[uuid.UUID]string) bool {
 	source, target = source.Normalize(), target.Normalize()
-	if !bytes.Equal(source.Story, target.Story) || !bytes.Equal(source.Solution, target.Solution) {
+	if !bytes.Equal(source.Story, target.Story) {
 		return true
 	}
 	switch {

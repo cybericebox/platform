@@ -645,7 +645,7 @@ type eventExerciseResponse struct {
 	OpenAt    *time.Time  `json:"OpenAt"`
 	CloseAt   *time.Time  `json:"CloseAt"`
 	After     []uuid.UUID `json:"After"`
-	// Narrative is the cover and the story of the pinned version (the solution text is never in this list).
+	// Narrative is the cover and the story of the pinned version.
 	Narrative eventNarrativeResponse `json:"Narrative"`
 	// W4: version N is the catalog version ordinal, not the event revision.
 	Scope               string                     `json:"Scope"`

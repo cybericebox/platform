@@ -19,7 +19,6 @@ func itNarrative(story string) exerciseModel.Narrative {
 	return exerciseModel.Narrative{
 		CoverFileID: &cover,
 		Story:       json.RawMessage(`{"root":{"story":"` + story + `"}}`),
-		Solution:    json.RawMessage(`{"root":{"solution":"` + story + `"}}`),
 	}
 }
 
