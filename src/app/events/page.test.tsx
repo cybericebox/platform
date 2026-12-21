@@ -20,9 +20,12 @@ vi.mock("@/api/events/catalog", async (importOriginal) => ({
   listEventOrganizers: vi.fn().mockResolvedValue([{ UserID: "u1", Name: "Олена", Email: "o@example.test" }]),
   archiveEvent: vi.fn(),
   deleteEvent: vi.fn(),
+  restoreEvent: vi.fn(),
   bulkArchiveEvents: vi.fn(),
 }))
-import { listEventsIndex, archiveEvent, deleteEvent, bulkArchiveEvents } from "@/api/events/catalog"
+import { listEventsIndex, archiveEvent, deleteEvent, restoreEvent, bulkArchiveEvents } from "@/api/events/catalog"
+const toastCalls = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }))
+vi.mock("@/components/ui/toast", () => ({ toast: toastCalls }))
 import Page from "./page"
 const setTestUrl = (q: string) => window.history.replaceState(null, "", q ? `/test/?${q}` : "/test/")
 
@@ -30,6 +33,13 @@ const mockList = vi.mocked(listEventsIndex)
 const base = { AvailableFrom: "2026-03-01T00:00:00Z", ArchiveAt: "2026-03-08T00:00:00Z", Status: "active" as const, LifecycleStatus: "started" as const, CreatedAt: "2026-01-01T00:00:00Z", UpdatedAt: "2026-01-02T00:00:00Z" }
 const spring = { ...base, ID: "e1", Tag: "springctf", Name: "Spring CTF", ParticipantsCount: 40, TeamsCount: 10, StandsReady: 8, StandsTotal: 10 }
 const autumn = { ...base, ID: "e2", Tag: "autumn", Name: "Autumn CTF", Status: "archived" as const }
+// Finished, not archived: the one kind of event, besides an archived one, that may be deleted.
+const winter = { ...base, ID: "e3", Tag: "winter", Name: "Winter CTF", LifecycleStatus: "finished" as const }
+
+/** Opens the menu of a row (Radix opens it on pointer down). */
+function openMenu(name: string) {
+  fireEvent.pointerDown(screen.getByRole("button", { name: `admin.events.action.more:{"name":"${name}"}` }), { button: 0, ctrlKey: false })
+}
 
 describe("events index", () => {
   beforeEach(() => {
@@ -77,28 +87,39 @@ describe("events index", () => {
     expect(await screen.findByRole("checkbox", { name: "Олена" })).toBeInTheDocument()
   })
 
-  it("hides create, archive, delete and the select column without events.write", async () => {
+  it("hides create, the row menu and the select column without events.write", async () => {
     h.canWrite = false
     render(<Page />)
     await screen.findByText("Spring CTF")
     expect(screen.queryByText("admin.events.create.button")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /admin.events.action.archive/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /admin.events.action.delete/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /admin.events.action.more/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("checkbox", { name: "admin.table.selectAll" })).not.toBeInTheDocument()
   })
 
-  it("keeps row actions visible and does not offer Archive for an archived event", async () => {
+  it("puts archive, restore and delete in the menu of the row, not beside each other as buttons", async () => {
     render(<Page />)
     await screen.findByText("Spring CTF")
-    expect(screen.getAllByRole("button", { name: /admin.events.action.archive/ })).toHaveLength(1)
-    expect(screen.getAllByRole("button", { name: /admin.events.action.delete/ })).toHaveLength(2)
+    expect(screen.queryByRole("button", { name: /admin.events.action.delete/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /admin.events.action.archive/ })).not.toBeInTheDocument()
+    openMenu("Spring CTF")
+    expect(await screen.findByRole("menuitem", { name: "admin.events.action.archive" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "admin.events.action.restore" })).not.toBeInTheDocument()
+  })
+
+  it("offers Restore, not Archive, for an archived event", async () => {
+    render(<Page />)
+    await screen.findByText("Autumn CTF")
+    openMenu("Autumn CTF")
+    expect(await screen.findByRole("menuitem", { name: "admin.events.action.restore" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "admin.events.action.archive" })).not.toBeInTheDocument()
   })
 
   it("archives one event after a danger confirmation, with the public warning for a running event", async () => {
     vi.mocked(archiveEvent).mockResolvedValue({ ...spring, Status: "archived" })
     render(<Page />)
     await screen.findByText("Spring CTF")
-    fireEvent.click(screen.getByRole("button", { name: /admin.events.action.archive/ }))
+    openMenu("Spring CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.archive" }))
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText("admin.events.archive.publicTitle")).toBeInTheDocument()
     expect(archiveEvent).not.toHaveBeenCalled()
@@ -106,14 +127,84 @@ describe("events index", () => {
     await waitFor(() => expect(archiveEvent).toHaveBeenCalledWith("e1"))
   })
 
-  it("deletes one event only after a confirmation", async () => {
-    vi.mocked(deleteEvent).mockResolvedValue(undefined)
+  it("cannot delete a published event that has not finished: the item is disabled and says why", async () => {
     render(<Page />)
     await screen.findByText("Spring CTF")
-    fireEvent.click(screen.getAllByRole("button", { name: /admin.events.action.delete/ })[0])
+    openMenu("Spring CTF")
+    expect(await screen.findByRole("menuitem", { name: "admin.events.action.delete" })).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByText("admin.events.action.deleteBlocked")).toBeInTheDocument()
+  })
+
+  it("deletes a finished event only after its name is typed, and sends the name", async () => {
+    mockList.mockResolvedValue({ Items: [winter], Total: 1, Page: 1, PageSize: 50 })
+    vi.mocked(deleteEvent).mockResolvedValue(undefined)
+    render(<Page />)
+    await screen.findByText("Winter CTF")
+    openMenu("Winter CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.delete" }))
+    const dialog = await screen.findByRole("dialog")
+    const confirm = within(dialog).getByRole("button", { name: "admin.events.delete.confirm" })
+    expect(confirm).toBeDisabled()
     expect(deleteEvent).not.toHaveBeenCalled()
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "admin.events.delete.confirm" }))
-    await waitFor(() => expect(deleteEvent).toHaveBeenCalledWith("e1"))
+    const input = within(dialog).getByRole("textbox")
+    fireEvent.change(input, { target: { value: "Winter" } })
+    expect(confirm).toBeDisabled()
+    expect(within(dialog).getByText("admin.events.delete.nameMismatch")).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: "Winter CTF" } })
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(deleteEvent).toHaveBeenCalledWith("e3", "Winter CTF"))
+  })
+
+  it("lets an archived event be deleted, asking for its name too", async () => {
+    vi.mocked(deleteEvent).mockResolvedValue(undefined)
+    render(<Page />)
+    await screen.findByText("Autumn CTF")
+    openMenu("Autumn CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.delete" }))
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Autumn CTF" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "admin.events.delete.confirm" }))
+    await waitFor(() => expect(deleteEvent).toHaveBeenCalledWith("e2", "Autumn CTF"))
+  })
+
+  it("shows the server's refusal inside the delete dialog", async () => {
+    mockList.mockResolvedValue({ Items: [winter], Total: 1, Page: 1, PageSize: 50 })
+    vi.mocked(deleteEvent).mockRejectedValue(new Error("refused"))
+    render(<Page />)
+    await screen.findByText("Winter CTF")
+    openMenu("Winter CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.delete" }))
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Winter CTF" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "admin.events.delete.confirm" }))
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("admin.events.err.generic")
+  })
+
+  it("restores an archived event after a confirmation and says when its times are gone", async () => {
+    vi.mocked(restoreEvent).mockResolvedValue({ Event: { ...autumn, Status: "active" }, TimesRestored: false, TimesLost: true, ArchiveAtRestored: false, NotRestored: ["stands", "reservations"] })
+    render(<Page />)
+    await screen.findByText("Autumn CTF")
+    openMenu("Autumn CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.restore" }))
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByText("admin.events.restore.body")).toBeInTheDocument()
+    expect(restoreEvent).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole("button", { name: "admin.events.restore.confirm" }))
+    await waitFor(() => expect(restoreEvent).toHaveBeenCalledWith("e2"))
+    await waitFor(() => expect(toastCalls.warning).toHaveBeenCalledWith("admin.events.restoredTimesLost"))
+    expect(toastCalls.success).not.toHaveBeenCalled()
+  })
+
+  it("confirms a restore with the schedule back as a plain success", async () => {
+    vi.mocked(restoreEvent).mockResolvedValue({ Event: { ...autumn, Status: "active" }, TimesRestored: true, TimesLost: false, ArchiveAtRestored: true, NotRestored: ["stands", "reservations"] })
+    render(<Page />)
+    await screen.findByText("Autumn CTF")
+    openMenu("Autumn CTF")
+    fireEvent.click(await screen.findByRole("menuitem", { name: "admin.events.action.restore" }))
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "admin.events.restore.confirm" }))
+    await waitFor(() => expect(toastCalls.success).toHaveBeenCalledWith("admin.events.restored"))
+    expect(toastCalls.warning).not.toHaveBeenCalled()
   })
 
   it("archives the selected events in bulk after a confirmation that names the count; archived rows cannot be selected", async () => {

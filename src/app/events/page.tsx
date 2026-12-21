@@ -1,13 +1,13 @@
 "use client"
 import { Suspense, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Archive, LayoutDashboard, Trash2, TriangleAlert } from "lucide-react"
+import { LayoutDashboard, MoreHorizontal, TriangleAlert } from "lucide-react"
 import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
 import { overloadOr } from "@/i18n/apiError"
 import { useRole } from "@/lib/useRole"
 import {
-  archiveEvent, bulkArchiveEvents, deleteEvent, getEventFacets, listEventOrganizers, listEventsIndex, type EventOrganizer, type EventRow,
+  archiveEvent, bulkArchiveEvents, deleteEvent, getEventFacets, restoreEvent, listEventOrganizers, listEventsIndex, type EventOrganizer, type EventRow,
 } from "@/api/events/catalog"
 import { eventErrorMessage } from "@/lib/eventErrors"
 import { EventStatusBadge, type DisplayStatus } from "@/components/events/EventStatusBadge"
@@ -25,12 +25,19 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { LoadingArea } from "@/components/ui/spinner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
 
 const STATUS_FILTERS: DisplayStatus[] = ["not_available", "not_published", "published", "started", "finished", "withdrawn", "archived"]
 const IDENTITY = "name"
 const BULK_LIMIT = 200
 
-type Confirming = { kind: "archive" | "delete"; event: EventRow }
+type Confirming = { kind: "archive" | "delete" | "restore"; event: EventRow }
+
+/** A published event that has not finished cannot be deleted (the server refuses it too): finish or archive it first. */
+function deletable(event: EventRow): boolean {
+  return event.Status === "archived" || (event.LifecycleStatus !== "published" && event.LifecycleStatus !== "started")
+}
 
 function archiveWarning(event: EventRow | undefined): "moderators" | "public" | null {
   if (!event || event.Status !== "active") return null
@@ -93,8 +100,11 @@ function EventsList() {
   const [bulkArchive, setBulkArchive] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmError, setConfirmError] = useState<string | null>(null)
+  // The name typed to confirm a deletion: the server compares it with the event's name, the dialog only asks.
+  const [typedName, setTypedName] = useState("")
 
-  function closeConfirm() { if (!busy) { setConfirming(null); setBulkArchive(false); setConfirmError(null) } }
+  function ask(kind: Confirming["kind"], event: EventRow) { setConfirmError(null); setTypedName(""); setConfirming({ kind, event }) }
+  function closeConfirm() { if (!busy) { setConfirming(null); setBulkArchive(false); setConfirmError(null); setTypedName("") } }
 
   async function runConfirm() {
     if (!confirming) return
@@ -102,9 +112,15 @@ function EventsList() {
     setConfirmError(null)
     try {
       if (confirming.kind === "archive") await archiveEvent(confirming.event.ID)
-      else await deleteEvent(confirming.event.ID)
-      toast.success(t(confirming.kind === "archive" ? "admin.events.archived" : "admin.events.deleted"))
+      else if (confirming.kind === "restore") {
+        const result = await restoreEvent(confirming.event.ID)
+        // An event archived before the schedule was kept comes back without its times: say so, do not let it pass.
+        if (result.TimesLost) toast.warning(t("admin.events.restoredTimesLost"))
+        else toast.success(t("admin.events.restored"))
+      } else await deleteEvent(confirming.event.ID, typedName.trim())
+      if (confirming.kind !== "restore") toast.success(t(confirming.kind === "archive" ? "admin.events.archived" : "admin.events.deleted"))
       setConfirming(null)
+      setTypedName("")
       list.reload()
     } catch (e) {
       setConfirmError(eventErrorMessage(e))
@@ -142,32 +158,41 @@ function EventsList() {
         defs={defs} facets={facets} searchLabel={t("admin.events.search")}
         emptyLabel={t("admin.events.empty")} emptyInitialLabel={t("admin.events.emptyInitial")} errorLabel={t("admin.events.loadError")}
         actions={writable ? <Button className="h-10 shrink-0 text-sm" asChild><Link href="/events/new">{t("admin.events.create.button")}</Link></Button> : undefined}
-        actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 150 : 56}
+        actionsLabel={t("admin.events.col.actions")} actionsWidth={writable ? 100 : 56}
         selectable={(ev) => ev.Status !== "archived"}
         bulk={writable ? <Button type="button" variant="outline" size="sm" onClick={() => { setConfirmError(null); setBulkArchive(true) }}>{t("admin.events.bulk.archive")}</Button> : undefined}
         rowActions={(ev) => <span className="flex justify-end gap-1">
           <PanelLink tag={ev.Tag} />
-          {writable && ev.Status !== "archived" && (
-            <HoverTooltip text={t("admin.events.action.archive")}>
-              <Button type="button" variant="ghost" size="icon" aria-label={`${t("admin.events.action.archive")}: ${eventName(ev)}`} className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => { setConfirmError(null); setConfirming({ kind: "archive", event: ev }) }}>
-                <Archive aria-hidden="true" className="h-4 w-4" />
-              </Button>
-            </HoverTooltip>
-          )}
           {writable && (
-            <HoverTooltip text={t("admin.events.action.delete")}>
-              <Button type="button" variant="ghost" size="icon" aria-label={`${t("admin.events.action.delete")}: ${eventName(ev)}`} className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => { setConfirmError(null); setConfirming({ kind: "delete", event: ev }) }}>
-                <Trash2 aria-hidden="true" className="h-4 w-4" />
-              </Button>
-            </HoverTooltip>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" aria-label={t("admin.events.action.more", { name: eventName(ev) })}>
+                  <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {ev.Status === "archived"
+                  ? <DropdownMenuItem onSelect={() => ask("restore", ev)}>{t("admin.events.action.restore")}</DropdownMenuItem>
+                  : <DropdownMenuItem onSelect={() => ask("archive", ev)}>{t("admin.events.action.archive")}</DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                {deletable(ev)
+                  ? <DropdownMenuItem className="text-destructive" onSelect={() => ask("delete", ev)}>{t("admin.events.action.delete")}</DropdownMenuItem>
+                  : <>
+                    <DropdownMenuItem disabled>{t("admin.events.action.delete")}</DropdownMenuItem>
+                    <p className="max-w-60 px-2 pb-1.5 text-xs text-muted-foreground">{t("admin.events.action.deleteBlocked")}</p>
+                  </>}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </span>}
       />
 
-      <ConfirmDialog open={confirming !== null} onCancel={closeConfirm} tone="danger" busy={busy} busyLabel={t(confirming?.kind === "delete" ? "busy.deleting" : "busy.archiving")} error={confirmError}
-        title={t(confirming?.kind === "delete" ? "admin.events.delete.title" : "admin.events.archive.title", { name: confirming ? eventName(confirming.event) : "" })}
-        description={t(confirming?.kind === "delete" ? "admin.events.delete.body" : "admin.events.archive.body")}
-        confirmLabel={t(confirming?.kind === "delete" ? "admin.events.delete.confirm" : "admin.events.archive.confirm")}
+      <ConfirmDialog open={confirming !== null} onCancel={closeConfirm} tone={confirming?.kind === "restore" ? "default" : "danger"} busy={busy}
+        busyLabel={t(confirming?.kind === "delete" ? "busy.deleting" : confirming?.kind === "restore" ? "busy.restoring" : "busy.archiving")} error={confirmError}
+        title={t(`admin.events.${confirming?.kind ?? "archive"}.title`, { name: confirming ? eventName(confirming.event) : "" })}
+        description={t(`admin.events.${confirming?.kind ?? "archive"}.body`)}
+        confirmLabel={t(`admin.events.${confirming?.kind ?? "archive"}.confirm`)}
+        disabled={confirming?.kind === "delete" && typedName.trim() !== (confirming ? eventName(confirming.event) : "")}
         onConfirm={() => void runConfirm()}>
         {earlyArchiveWarning && (
           <Alert variant={earlyArchiveWarning === "public" ? "destructive" : "warning"}>
@@ -177,6 +202,14 @@ function EventsList() {
               <AlertDescription>{t(`admin.events.archive.${earlyArchiveWarning}Body`)}</AlertDescription>
             </div>
           </Alert>
+        )}
+        {confirming?.kind === "delete" && (
+          <div className="space-y-1.5">
+            <label htmlFor="event-delete-name" className="text-sm font-medium text-foreground">{t("admin.events.delete.nameLabel", { name: eventName(confirming.event) })}</label>
+            <Input id="event-delete-name" value={typedName} onChange={(e) => setTypedName(e.target.value)} autoComplete="off" spellCheck={false}
+              aria-invalid={typedName.trim() !== "" && typedName.trim() !== eventName(confirming.event)} aria-describedby={typedName.trim() !== "" && typedName.trim() !== eventName(confirming.event) ? "event-delete-name-error" : undefined} />
+            {typedName.trim() !== "" && typedName.trim() !== eventName(confirming.event) && <p id="event-delete-name-error" className="text-sm text-destructive">{t("admin.events.delete.nameMismatch")}</p>}
+          </div>
         )}
       </ConfirmDialog>
 

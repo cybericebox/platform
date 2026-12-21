@@ -134,9 +134,28 @@ export async function archiveEvent(id: string): Promise<Event> {
   return normalizeEvent(await apiPost<Event>(`${BASE}/${id}/archive`, {}))
 }
 
-/** DELETE /api/events/:id */
-export function deleteEvent(id: string): Promise<void> {
-  return apiDelete<void>(`${BASE}/${id}`)
+/** What a restore brought back (POST /api/events/:id/unarchive). */
+export type EventRestoreResult = {
+  Event: Event
+  /** The schedule and the window end are the ones from before the archive. */
+  TimesRestored: boolean
+  /** The event was archived before the schedule was kept: its former times are gone and have to be set again. */
+  TimesLost: boolean
+  /** The window end is the one from before the archive (cleared when it has passed meanwhile). */
+  ArchiveAtRestored: boolean
+  /** What a restore never brings back: "stands", "reservations". */
+  NotRestored: string[]
+}
+
+/** POST /api/events/:id/unarchive (empty body) */
+export async function restoreEvent(id: string): Promise<EventRestoreResult> {
+  const res = await apiPost<EventRestoreResult>(`${BASE}/${id}/unarchive`, {})
+  return { ...res, Event: normalizeEvent(res.Event), NotRestored: res.NotRestored ?? [] }
+}
+
+/** DELETE /api/events/:id {Name}: the server compares the name with the event's (the tag when it has no name). */
+export function deleteEvent(id: string, name: string): Promise<void> {
+  return apiDelete<void>(`${BASE}/${id}`, { body: JSON.stringify({ Name: name }) })
 }
 
 /** GET /api/events/:id/managers */
