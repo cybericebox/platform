@@ -261,6 +261,7 @@
   "challenges.big.opensAfter": "Відкриється після {names}",
   "challenges.big.closed": "Закрито",
   "challenges.big.back": "Завдання",
+  "challenges.waiting.start": "Початок {time}",
   "challenges.task.attempts.one": "{count} спроба",
   "challenges.task.attempts.few": "{count} спроби",
   "challenges.task.attempts.many": "{count} спроб",

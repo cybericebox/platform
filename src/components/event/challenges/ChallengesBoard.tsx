@@ -28,6 +28,7 @@ import {EventVpnProvider} from "@/components/event/vpn/EventVpn";
 import {TilesBoard} from "./ChallengeBoards";
 import {BigTaskList} from "./BigTaskList";
 import {TaskPage} from "./TaskPage";
+import {WaitingPage} from "./WaitingPage";
 import {buildBigTasks} from "./bigTaskModel";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
@@ -266,7 +267,7 @@ export function ChallengesBoard() {
         <EventCountdown event={event} hint={t("countdown.start.challenges")} showFinished={false} />
         {board && <StageTimers board={board} offset={offset} onZero={() => void refetchBoard()} />}
     </div>;
-    if (!started) return <Page countdown={countdown}><EmptyState message={t("challenges.beforeStart")} /></Page>;
+    if (!started) return <Page><WaitingPage event={event} /></Page>;
     // A late-join team waits for its captain: the captain is asked to confirm, the members told to wait. Where
     // the start forms every team nothing about confirmation is shown.
     // Until the participation rules are known, the crest loader holds the block: no "preparing" state that swaps.

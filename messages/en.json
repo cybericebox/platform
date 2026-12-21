@@ -261,6 +261,7 @@
   "challenges.big.opensAfter": "Opens after {names}",
   "challenges.big.closed": "Closed",
   "challenges.big.back": "Tasks",
+  "challenges.waiting.start": "Starts {time}",
   "challenges.task.attempts.one": "{count} attempt",
   "challenges.task.attempts.few": "{count} attempts",
   "challenges.task.attempts.many": "{count} attempts",

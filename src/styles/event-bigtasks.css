@@ -29,3 +29,6 @@ a.event-bigtask:hover{background:var(--ib-hover);text-decoration:none}
   .event-bigtask__side{grid-column:2;flex-direction:row;justify-content:flex-start;align-items:center;gap:var(--ib-3);text-align:left}
   .event-bigtask__side:empty{display:none}
 }
+
+.event-waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-5);min-height:max(60dvh,280px);text-align:center}
+.event-waiting__line{margin:0;font-size:var(--ib-fs-20);color:var(--ib-ink)}
