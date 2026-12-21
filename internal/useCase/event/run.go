@@ -68,7 +68,9 @@ type RunPartView struct {
 type RunReadinessView struct {
 	Ready            bool
 	UnpublishedTasks int
-	StandsNotReady   int
+	// UnpublishedTaskNames are the names of those tasks (at most 20).
+	UnpublishedTaskNames []string
+	StandsNotReady       int
 	// Teams are the teams whose stand is not ready (names, at most 20).
 	Teams []string
 }
@@ -172,13 +174,14 @@ func (u *EventUseCase) runReadiness(ctx context.Context, eventID uuid.UUID, part
 	if err != nil {
 		return RunReadinessView{}, err
 	}
-	view := RunReadinessView{Teams: []string{}}
+	view := RunReadinessView{Teams: []string{}, UnpublishedTaskNames: []string{}}
 	for _, task := range r.UnpublishedTasks {
 		switch {
-		case !onlyOwn:
+		case !onlyOwn, partID == nil && task.StageID == nil, partID != nil && task.StageID != nil && *task.StageID == *partID:
 			view.UnpublishedTasks++
-		case partID == nil && task.StageID == nil, partID != nil && task.StageID != nil && *task.StageID == *partID:
-			view.UnpublishedTasks++
+			if len(view.UnpublishedTaskNames) < 20 {
+				view.UnpublishedTaskNames = append(view.UnpublishedTaskNames, task.Name)
+			}
 		}
 	}
 	for _, stand := range r.Stands {

@@ -42,10 +42,12 @@ type runPartResponse struct {
 }
 
 type runReadinessResponse struct {
-	Ready            bool     `json:"Ready"`
-	UnpublishedTasks int      `json:"UnpublishedTasks"`
-	StandsNotReady   int      `json:"StandsNotReady"`
-	Teams            []string `json:"Teams"`
+	Ready            bool `json:"Ready"`
+	UnpublishedTasks int  `json:"UnpublishedTasks"`
+	// UnpublishedTaskNames are the names of those tasks (at most 20).
+	UnpublishedTaskNames []string `json:"UnpublishedTaskNames"`
+	StandsNotReady       int      `json:"StandsNotReady"`
+	Teams                []string `json:"Teams"`
 }
 
 type runStateResponse struct {
@@ -84,7 +86,7 @@ func toRunPartResponse(v eventUseCase.RunPartView) runPartResponse {
 
 func toRunStateResponse(v eventUseCase.RunStateView) runStateResponse {
 	out := runStateResponse{Now: v.Now, Event: toRunPartResponse(v.Event), Parts: make([]runPartResponse, 0, len(v.Parts)),
-		Readiness: runReadinessResponse{Ready: v.Readiness.Ready, UnpublishedTasks: v.Readiness.UnpublishedTasks, StandsNotReady: v.Readiness.StandsNotReady, Teams: v.Readiness.Teams}}
+		Readiness: runReadinessResponse{Ready: v.Readiness.Ready, UnpublishedTasks: v.Readiness.UnpublishedTasks, UnpublishedTaskNames: v.Readiness.UnpublishedTaskNames, StandsNotReady: v.Readiness.StandsNotReady, Teams: v.Readiness.Teams}}
 	for _, p := range v.Parts {
 		out.Parts = append(out.Parts, toRunPartResponse(p))
 	}

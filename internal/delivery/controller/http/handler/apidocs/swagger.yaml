@@ -4402,6 +4402,11 @@ definitions:
         items:
           type: string
         type: array
+      UnpublishedTaskNames:
+        description: UnpublishedTaskNames are the names of those tasks (at most 20).
+        items:
+          type: string
+        type: array
       UnpublishedTasks:
         type: integer
     type: object

@@ -38144,6 +38144,13 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "UnpublishedTaskNames": {
+                    "description": "UnpublishedTaskNames are the names of those tasks (at most 20).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "UnpublishedTasks": {
                     "type": "integer"
                 }
