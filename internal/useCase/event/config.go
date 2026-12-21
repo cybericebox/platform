@@ -94,6 +94,7 @@ func (u *EventUseCase) GetApprovedParticipantInfo(ctx context.Context, eventID, 
 		ShowDifficulty:      config.ShowDifficulty,
 		HintsDisabled:       config.HintsDisabled,
 		HintChargeMode:      config.HintChargeMode,
+		BoardView:           config.BoardView,
 	}
 	if view.HasInfrastructureChallenges, err = u.hasInfrastructureChallenges(ctx, e); err != nil {
 		return ParticipantEventInfoView{}, err
@@ -226,6 +227,17 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 	})
 	if err != nil {
 		return EventConfigView{}, false, err
+	}
+	if in.BoardView != nil {
+		if !in.BoardView.Valid() {
+			return EventConfigView{}, false, eventConfigModel.ErrBoardViewInvalid.Err()
+		}
+		if _, err = u.configs.SetBoardView(ctx, eventID, *in.BoardView); err != nil {
+			return EventConfigView{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to set the board view").Err()
+		}
+	}
+	if in.BoardView != nil {
+		c.BoardView = *in.BoardView
 	}
 	return toEventConfigView(c), teamsChanged, nil
 }

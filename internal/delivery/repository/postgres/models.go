@@ -356,6 +356,7 @@ type EventConfig struct {
 	ShowOwnPoints                bool               `json:"show_own_points"`
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
+	BoardView                    int16              `json:"board_view"`
 }
 
 type EventExercise struct {

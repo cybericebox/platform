@@ -110,6 +110,7 @@ type (
 		OwnStandVPNReady(ctx context.Context, eventID, userID uuid.UUID) (bool, error)
 		GetOwnStandStatus(ctx context.Context, eventID, userID uuid.UUID) (eventStandModel.Status, error)
 		ConfirmEventPage(ctx context.Context, eventID, userID uuid.UUID, slug string) error
+		StreamOwnBigTaskCover(ctx context.Context, eventID, userID, exerciseID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	}
 )
 
@@ -163,6 +164,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		teams.POST("challenges/:challengeID/submit", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), middleware.ReceivedAfterBody, h.submitChallenge)
 		teams.POST("challenges/:challengeID/hints/:hintID/unlock", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.unlockHint)
 		teams.GET("challenges/mine", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnChallenges)
+		teams.GET("exercises/:exerciseID/cover", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskCover)
 		teams.GET("challenges/:challengeID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadChallengeAttachment)
 		teams.POST("challenges/:challengeID/open", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.openChallenge)
 		teams.POST("challenges/:challengeID/run-checks", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.runChecks)

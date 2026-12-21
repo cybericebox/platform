@@ -147,6 +147,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/open | event(:id) | :challe
 POST   /api/events/:id/teams/challenges/:challengeID/run-checks | event(:id) | :challengeID
 GET    /api/events/:id/teams/challenges/:challengeID/solves | event(:id) | :challengeID
 POST   /api/events/:id/teams/challenges/:challengeID/submit | event(:id) | :challengeID
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | event(:id) | :exerciseID
 GET    /api/events/:id/teams/labs/:labID | event(:id) | :labID
 POST   /api/events/:id/teams/labs/:labID/restart | event(:id) | :labID
 POST   /api/events/:id/teams/labs/:labID/stop | event(:id) | :labID

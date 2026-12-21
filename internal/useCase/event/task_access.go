@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
@@ -182,7 +183,19 @@ func (a teamAccess) task(ctx context.Context, challengeID uuid.UUID) (taskAccess
 
 func (a teamAccess) decide(facts teamChallengeRepo.AccessFacts) taskAccessModel.Decision {
 	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached,
-		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Gates: a.Gates})
+		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: placementFacts(facts.Place, a.at), Gates: a.Gates})
+}
+
+// placementFacts reads the place of a big task at a moment: not open yet (at a time or by the button), after other big
+// tasks the team has not finished, and closed on its own time. A task without a place says nothing.
+func placementFacts(place teamChallengeRepo.Place, now time.Time) taskAccessModel.Placement {
+	opened := eventExerciseModel.EventExercise{OpenMode: place.OpenMode, OpenAt: place.OpenAt, OpenedAt: place.OpenedAt}.IsOpen(now)
+	return taskAccessModel.Placement{
+		NotOpen:       !opened,
+		ByButton:      place.OpenMode == eventExerciseModel.OpenByButton,
+		WaitsForAfter: !place.AfterDone,
+		Closed:        place.CloseAt != nil && !place.CloseAt.After(now),
+	}
 }
 
 // taskAction is what a path wants to do with a task; it picks the error a refusal is told with.
@@ -221,9 +234,12 @@ func refusal(d taskAccessModel.Decision, action taskAction) error {
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
 	case taskAccessModel.CauseEventNotStarted, taskAccessModel.CauseEventWithdrawn, taskAccessModel.CauseEventFinished:
 		return eventModel.ErrEventRuntimeNotOpen.Err()
-	case taskAccessModel.CauseStageClosed:
+	case taskAccessModel.CauseStageClosed, taskAccessModel.CauseTaskClosed:
 		return eventChallengeModel.ErrEventChallengeStageClosed.Err()
-	case taskAccessModel.CauseDependency:
+	case taskAccessModel.CauseNotOpen:
+		// Not open yet: it says nothing of the task, only that it is not there for the team now.
+		return teamChallengeModel.ErrTeamChallengeTransition.Err()
+	case taskAccessModel.CauseAfter, taskAccessModel.CauseDependency:
 		return teamChallengeModel.ErrTeamChallengePrerequisites.Err()
 	case taskAccessModel.CauseConfirmation:
 		return participantModel.ErrEventFormRequired.Err()

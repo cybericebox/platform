@@ -12723,6 +12723,36 @@ func (mr *MockQuerierMockRecorder) ListTaskVariantIssuedFlags(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTaskVariantIssuedFlags", reflect.TypeOf((*MockQuerier)(nil).ListTaskVariantIssuedFlags), ctx, arg)
 }
 
+// ListTeamBigTaskAfter mocks base method.
+func (m *MockQuerier) ListTeamBigTaskAfter(ctx context.Context, arg postgres.ListTeamBigTaskAfterParams) ([]postgres.ListTeamBigTaskAfterRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamBigTaskAfter", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListTeamBigTaskAfterRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamBigTaskAfter indicates an expected call of ListTeamBigTaskAfter.
+func (mr *MockQuerierMockRecorder) ListTeamBigTaskAfter(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamBigTaskAfter", reflect.TypeOf((*MockQuerier)(nil).ListTeamBigTaskAfter), ctx, arg)
+}
+
+// ListTeamBigTasks mocks base method.
+func (m *MockQuerier) ListTeamBigTasks(ctx context.Context, arg postgres.ListTeamBigTasksParams) ([]postgres.ListTeamBigTasksRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamBigTasks", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListTeamBigTasksRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamBigTasks indicates an expected call of ListTeamBigTasks.
+func (mr *MockQuerierMockRecorder) ListTeamBigTasks(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamBigTasks", reflect.TypeOf((*MockQuerier)(nil).ListTeamBigTasks), ctx, arg)
+}
+
 // ListTeamBoardChallenges mocks base method.
 func (m *MockQuerier) ListTeamBoardChallenges(ctx context.Context, arg postgres.ListTeamBoardChallengesParams) ([]postgres.ListTeamBoardChallengesRow, error) {
 	m.ctrl.T.Helper()
@@ -16242,6 +16272,21 @@ func (m *MockQuerier) SetEventAssistantStatsMode(ctx context.Context, arg postgr
 func (mr *MockQuerierMockRecorder) SetEventAssistantStatsMode(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventAssistantStatsMode", reflect.TypeOf((*MockQuerier)(nil).SetEventAssistantStatsMode), ctx, arg)
+}
+
+// SetEventBoardView mocks base method.
+func (m *MockQuerier) SetEventBoardView(ctx context.Context, arg postgres.SetEventBoardViewParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventBoardView", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetEventBoardView indicates an expected call of SetEventBoardView.
+func (mr *MockQuerierMockRecorder) SetEventBoardView(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventBoardView", reflect.TypeOf((*MockQuerier)(nil).SetEventBoardView), ctx, arg)
 }
 
 // SetEventCapacityEstimate mocks base method.

@@ -31,8 +31,10 @@ const (
 type Reason string
 
 const (
-	ReasonNone         Reason = ""
-	ReasonTime         Reason = "time"
+	ReasonNone Reason = ""
+	ReasonTime Reason = "time"
+	// ReasonButton: the big task opens when the organizer presses the button.
+	ReasonButton       Reason = "button"
 	ReasonDependency   Reason = "dependency"
 	ReasonConfirmation Reason = "confirmation"
 )
@@ -52,8 +54,14 @@ const (
 	CauseEventWithdrawn  Cause = "event_withdrawn"
 	CauseDependency      Cause = "dependency"
 	CauseConfirmation    Cause = "confirmation"
+	// CauseNotOpen: the big task is not open yet (at a time or by the button; Reason tells which).
+	CauseNotOpen Cause = "not_open"
+	// CauseAfter: the big task comes after other big tasks the team has not finished.
+	CauseAfter Cause = "after"
 	// Over.
-	CauseStageClosed   Cause = "stage_closed"
+	CauseStageClosed Cause = "stage_closed"
+	// CauseTaskClosed: the big task has its own closing time and it has passed.
+	CauseTaskClosed    Cause = "task_closed"
 	CauseEventFinished Cause = "event_finished"
 )
 
@@ -84,6 +92,18 @@ func (g Gates) Blocked(c Capability) bool {
 	return false
 }
 
+// Placement is what the place of the big task in the event says about one moment. Its zero value says nothing
+// (the task is open with its part), so a task without a place behaves as before.
+type Placement struct {
+	// NotOpen: the big task has not opened yet; ByButton says it waits for the organizer's button, otherwise for its time.
+	NotOpen  bool
+	ByButton bool
+	// WaitsForAfter: the team has not finished every big task this one comes after.
+	WaitsForAfter bool
+	// Closed: the closing time of the big task has passed.
+	Closed bool
+}
+
 // Facts is everything the rule needs about one task of one team at one moment.
 type Facts struct {
 	// Event is the lifecycle status of the event at the moment.
@@ -98,6 +118,7 @@ type Facts struct {
 	Stage eventModel.StagePhase
 	// PrerequisitesSolved: the team solved every task this one waits for.
 	PrerequisitesSolved bool
+	Placement           Placement
 	Gates               Gates
 }
 
@@ -130,6 +151,10 @@ func Decide(f Facts) Decision {
 	if f.Stage == eventModel.StagePhaseClosed {
 		return d.with(StateOver, ReasonTime, CauseStageClosed)
 	}
+	// A big task that closed on its own time: the text stays readable, nothing else is accepted.
+	if f.Placement.Closed {
+		return d.with(StateOver, ReasonTime, CauseTaskClosed)
+	}
 	switch f.Event {
 	case eventModel.LifecycleStarted:
 	case eventModel.LifecycleFinished:
@@ -142,6 +167,12 @@ func Decide(f Facts) Decision {
 	switch {
 	case f.Gates.View:
 		return d.with(StateClosed, ReasonConfirmation, CauseConfirmation)
+	case f.Placement.NotOpen && f.Placement.ByButton:
+		return d.with(StateClosed, ReasonButton, CauseNotOpen)
+	case f.Placement.NotOpen:
+		return d.with(StateClosed, ReasonTime, CauseNotOpen)
+	case f.Placement.WaitsForAfter:
+		return d.with(StateClosed, ReasonDependency, CauseAfter)
 	case !f.PrerequisitesSolved:
 		return d.with(StateClosed, ReasonDependency, CauseDependency)
 	case f.Stage == eventModel.StagePhaseEndedReturnable:
@@ -157,6 +188,56 @@ func (d Decision) with(state State, reason Reason, cause Cause) Decision {
 
 // Listed says the task is on the board of the team.
 func (d Decision) Listed() bool { return d.State != StateHidden }
+
+// QuestionsListed says the questions of the task may be listed at all. A big task that is not open, waits for another
+// one or waits for a confirmation tells only what opens it: no question, no name of a question, no count.
+func (d Decision) QuestionsListed() bool {
+	if !d.Listed() {
+		return false
+	}
+	if d.State == StateClosed {
+		switch d.Cause {
+		case CauseNotOpen, CauseAfter, CauseConfirmation:
+			return false
+		}
+	}
+	return true
+}
+
+// BigTaskState is the state of a whole big task for the board, in the words of the participant.
+type BigTaskState string
+
+const (
+	BigTaskOpen   BigTaskState = "open"
+	BigTaskClosed BigTaskState = "closed"
+	BigTaskOver   BigTaskState = "over"
+)
+
+// BigTask is the decision for a whole big task: the same rule as for a question, asked without the question's own
+// prerequisites. Listed is false for a task the team does not know exists.
+type BigTask struct {
+	Listed bool
+	State  BigTaskState
+	Reason Reason
+	Cause  Cause
+}
+
+// DecideBigTask answers for a big task. The facts hold what is known of the task as a whole (its publication, its part,
+// its place); the question prerequisites are not part of it.
+func DecideBigTask(f Facts) BigTask {
+	f.PrerequisitesSolved = true
+	d := Decide(f)
+	out := BigTask{Listed: d.Listed(), Reason: d.Reason, Cause: d.Cause}
+	switch d.State {
+	case StateOpen, StatePractice:
+		out.State = BigTaskOpen
+	case StateClosed:
+		out.State = BigTaskClosed
+	case StateOver:
+		out.State = BigTaskOver
+	}
+	return out
+}
 
 // ReadsText says the full text of the task is shown. A locked task shows its name only; a task of a closed window or a
 // gate shows nothing a participant could use.

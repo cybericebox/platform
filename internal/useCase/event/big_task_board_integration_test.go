@@ -1,0 +1,166 @@
+package event_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/stretchr/testify/require"
+
+	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/backend/internal/useCase/event"
+)
+
+// setPlace sets the place of the fixture's big task in the event.
+func (f *flagAttemptFixture) setPlace(t *testing.T, mode int16, openAt, closeAt, openedAt *time.Time) {
+	t.Helper()
+	if _, err := f.db.Pool.Exec(context.Background(), `UPDATE event_exercises SET open_mode = $2, open_at = $3, close_at = $4, opened_at = $5
+		WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge, mode, openAt, closeAt, openedAt); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// otherBigTask adds a second big task: a copy of the first one with its question and the team's copy of it.
+func (f *flagAttemptFixture) otherBigTask(t *testing.T, order int32) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	exercise, challenge, teamChallenge := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_exercises
+		SELECT (jsonb_populate_record(NULL::event_exercises, to_jsonb(e) || jsonb_build_object('id', $2::text, 'sort_order', $3::int, 'revision', e.revision + 1, 'status', 1))).*
+		FROM event_exercises e WHERE e.id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.staticChallenge, exercise.String(), order)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO event_challenges
+		SELECT (jsonb_populate_record(NULL::event_challenges, to_jsonb(c) || jsonb_build_object('id', $2::text, 'event_exercise_id', $3::text))).*
+		FROM event_challenges c WHERE c.id = $1`, f.staticChallenge, challenge.String(), exercise.String())
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO team_challenges
+		SELECT (jsonb_populate_record(NULL::team_challenges, to_jsonb(tc) || jsonb_build_object('id', $3::text, 'event_challenge_id', $2::text))).*
+		FROM team_challenges tc WHERE tc.event_challenge_id = $1 AND tc.event_team_id = $4`, f.staticChallenge, challenge.String(), teamChallenge.String(), f.blueID)
+	require.NoError(t, err)
+	return exercise
+}
+
+func (f *flagAttemptFixture) mainBigTask(t *testing.T) event.BigTaskView {
+	t.Helper()
+	board := f.board(t)
+	require.NotEmpty(t, board.BigTasks)
+	var exerciseID uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT event_exercise_id FROM event_challenges WHERE id = $1`, f.staticChallenge).Scan(&exerciseID))
+	for _, task := range board.BigTasks {
+		if task.ID == exerciseID {
+			return task
+		}
+	}
+	t.Fatal("the big task is not on the board")
+	return event.BigTaskView{}
+}
+
+// requireShut checks a closed big task gives nothing of itself away: no question, no story, no number, no answer.
+func (f *flagAttemptFixture) requireShut(t *testing.T, task event.BigTaskView) {
+	t.Helper()
+	for _, challenge := range f.board(t).Challenges {
+		require.NotEqual(t, task.ID, challenge.EventExerciseID, "a closed big task lists no question")
+	}
+	require.Nil(t, task.Story)
+	require.Nil(t, task.Total, "no count of questions")
+	require.Nil(t, task.Solved)
+	require.Nil(t, task.CoverURL)
+	_, err := f.submit("ICE{x}")
+	require.Error(t, err)
+	require.Error(t, f.hint(t))
+	_, err = f.uc.GetOwnChallengeRuntime(context.Background(), f.eventID, f.captainID, f.staticChallenge)
+	require.Error(t, err)
+}
+
+func TestBigTaskBoard_NotOpenYetByTime(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	opens := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	closes := opens.Add(time.Hour)
+	f.setPlace(t, 1, &opens, &closes, nil)
+	task := f.mainBigTask(t)
+	require.Equal(t, "closed", task.State)
+	require.Equal(t, "time", task.Reason)
+	require.NotNil(t, task.OpensAt)
+	require.True(t, task.OpensAt.Equal(opens))
+	require.NotNil(t, task.ClosesAt)
+	require.Empty(t, task.After)
+	f.requireShut(t, task)
+}
+
+func TestBigTaskBoard_WaitsForTheButton(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	f.setPlace(t, 2, nil, nil, nil)
+	task := f.mainBigTask(t)
+	require.Equal(t, "closed", task.State)
+	require.Equal(t, "button", task.Reason)
+	require.Nil(t, task.OpensAt, "a button has no time")
+	f.requireShut(t, task)
+
+	now := time.Now()
+	f.setPlace(t, 2, nil, nil, &now)
+	task = f.mainBigTask(t)
+	require.Equal(t, "open", task.State)
+	require.Empty(t, task.Reason)
+	require.NotNil(t, task.Total)
+	require.Len(t, f.board(t).Challenges, 1)
+}
+
+func TestBigTaskBoard_WaitsForAnotherBigTask(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	other := f.otherBigTask(t, 0)
+	var exerciseID uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT event_exercise_id FROM event_challenges WHERE id = $1`, f.staticChallenge).Scan(&exerciseID))
+	_, err := f.db.Pool.Exec(context.Background(), `INSERT INTO event_exercise_after (event_id, event_exercise_id, after_id) VALUES ($1, $2, $3)`, f.eventID, exerciseID, other)
+	require.NoError(t, err)
+	task := f.mainBigTask(t)
+	require.Equal(t, "closed", task.State)
+	require.Equal(t, "dependency", task.Reason)
+	require.Len(t, task.After, 1)
+	require.Equal(t, other, task.After[0].ID)
+	f.requireShut(t, task)
+}
+
+func TestBigTaskBoard_OverKeepsTheTextAndClosesTheRest(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	opens := time.Now().Add(-2 * time.Hour).UTC()
+	closes := time.Now().Add(-time.Hour).UTC()
+	f.setPlace(t, 1, &opens, &closes, nil)
+	task := f.mainBigTask(t)
+	require.Equal(t, "over", task.State)
+	require.NotNil(t, task.Total, "what the task was stays readable")
+	require.Len(t, f.board(t).Challenges, 1)
+	_, err := f.submit("ICE{x}")
+	require.Error(t, err, "no answers after the closing")
+	require.Error(t, f.hint(t))
+	_, err = f.uc.GetOwnChallengeRuntime(context.Background(), f.eventID, f.captainID, f.staticChallenge)
+	require.Error(t, err, "no machines after the closing")
+}
+
+func TestBigTaskBoard_FollowsTheOrderOfTheEvent(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	f.setPlace(t, 0, nil, nil, nil)
+	_, err := f.db.Pool.Exec(context.Background(), `UPDATE event_exercises SET sort_order = 5 WHERE event_id = $1`, f.eventID)
+	require.NoError(t, err)
+	first := f.otherBigTask(t, 1)
+	tasks := f.board(t).BigTasks
+	require.Len(t, tasks, 2)
+	require.Equal(t, first, tasks[0].ID)
+	require.Less(t, tasks[0].Order, tasks[1].Order)
+}
+
+func TestBoardView_DefaultsToTheListAndFollowsTheSetting(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	cfg, err := f.uc.GetEventConfig(ctx, f.eventID)
+	require.NoError(t, err)
+	require.Equal(t, eventConfigModel.BoardViewList, cfg.BoardView)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_configs SET board_view = 1 WHERE event_id = $1`, f.eventID)
+	require.NoError(t, err)
+	cfg, err = f.uc.GetEventConfig(ctx, f.eventID)
+	require.NoError(t, err)
+	require.Equal(t, eventConfigModel.BoardViewTiles, cfg.BoardView)
+	info, err := f.uc.GetApprovedParticipantInfo(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Equal(t, eventConfigModel.BoardViewTiles, info.BoardView)
+}

@@ -1869,6 +1869,12 @@ type Querier interface {
 	ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// The stored expected flags of one task variant of an event exercise.
 	ListTaskVariantIssuedFlags(ctx context.Context, arg ListTaskVariantIssuedFlagsParams) ([]string, error)
+	// For every big task of the event, the big tasks it comes after, with their names and whether the team finished them.
+	ListTeamBigTaskAfter(ctx context.Context, arg ListTeamBigTaskAfterParams) ([]ListTeamBigTaskAfterRow, error)
+	// The big tasks the team has on its board (at least one published question prepared for it), with their place, the
+	// narrative of the pinned version and the team's count of questions and solved ones. The one rule of task access
+	// (model/taskAccess) decides their state; this only reads the facts.
+	ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksParams) ([]ListTeamBigTasksRow, error)
 	// The team's board: every assignment with its current presentation metadata.
 	// published_only keeps the participant board to board-published challenges;
 	// the moderators board passes false to also see unpublished ones.
@@ -2439,6 +2445,7 @@ type Querier interface {
 	SetErrorTelegramChatFailing(ctx context.Context, arg SetErrorTelegramChatFailingParams) error
 	// Sets the event's own mode (0 rows: no such event).
 	SetEventAssistantStatsMode(ctx context.Context, arg SetEventAssistantStatsModeParams) (int64, error)
+	SetEventBoardView(ctx context.Context, arg SetEventBoardViewParams) (int64, error)
 	SetEventCapacityEstimate(ctx context.Context, arg SetEventCapacityEstimateParams) (int64, error)
 	SetEventChallengeBoardOrder(ctx context.Context, arg SetEventChallengeBoardOrderParams) (int64, error)
 	// A move to another group places the challenge after that group's ordered

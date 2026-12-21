@@ -35,13 +35,13 @@ func (u *EventUseCase) ListOwnChallenges(ctx context.Context, eventID, userID uu
 }
 
 // listOwnChallenges is ListOwnChallenges with what still blocks the board: the pages and forms to confirm.
-func (u *EventUseCase) listOwnChallenges(ctx context.Context, eventID, userID uuid.UUID) ([]OwnChallengeView, []BlockingItem, error) {
+func (u *EventUseCase) listOwnChallenges(ctx context.Context, eventID, userID uuid.UUID) ([]OwnChallengeView, ownBoardResult, error) {
 	board, err := u.ownBoardAccess(ctx, eventID, userID, true)
 	if err != nil {
-		return nil, nil, err
+		return nil, ownBoardResult{}, err
 	}
 	views, err := u.decorateOwnBoard(ctx, eventID, userID, board)
-	return views, board.Blocking, err
+	return views, board, err
 }
 
 func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uuid.UUID, board ownBoardResult) ([]OwnChallengeView, error) {
@@ -88,7 +88,7 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 // now with its countdown, the break countdown and the next boundary to refetch at.
 func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UUID) (OwnBoardView, error) {
 	now := time.Now()
-	challenges, blocking, err := u.listOwnChallenges(ctx, eventID, userID)
+	challenges, board, err := u.listOwnChallenges(ctx, eventID, userID)
 	if err != nil {
 		return OwnBoardView{}, err
 	}
@@ -101,7 +101,7 @@ func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UU
 		return OwnBoardView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
 	view := buildOwnBoard(challenges, stages, config.Countdown, now)
-	view.Blocking = blocking
+	view.Blocking, view.BigTasks = board.Blocking, board.BigTasks
 	return view, nil
 }
 
@@ -462,6 +462,8 @@ type ownBoardResult struct {
 	TeamID   uuid.UUID
 	Views    []OwnChallengeView
 	Blocking []BlockingItem
+	// BigTasks are the big tasks of the board with the state the one rule gives each.
+	BigTasks []BigTaskView
 }
 
 func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.UUID, withHints bool) (ownBoardResult, error) {
@@ -476,9 +478,21 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	if !taskAccessModel.ReadsBoard(access.Status) {
 		return ownBoardResult{}, eventModel.ErrEventRuntimeNotOpen.Err()
 	}
-	result := ownBoardResult{TeamID: access.TeamID, Views: []OwnChallengeView{}, Blocking: access.Blocking}
+	result := ownBoardResult{TeamID: access.TeamID, Views: []OwnChallengeView{}, Blocking: access.Blocking, BigTasks: []BigTaskView{}}
+	var places map[uuid.UUID]teamChallengeRepo.Place
 	if access.Gates.View {
 		return result, nil
+	}
+	bigTasks, err := u.teamChallenges.BigTasks(ctx, eventID, access.TeamID, now)
+	if err != nil {
+		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the big tasks of the team").Err()
+	}
+	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
+	for i := range result.BigTasks {
+		if result.BigTasks[i].CoverFileID != nil {
+			cover := u.BigTaskCoverURL(eventID, result.BigTasks[i].ID)
+			result.BigTasks[i].CoverURL = &cover
+		}
 	}
 	rows, err := u.teamChallenges.ListPublished(ctx, access.TeamID, now)
 	if err != nil {
@@ -509,7 +523,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	// The rows already carry the facts of the one rule; it decides here what is listed, locked and readable.
 	decide := func(row teamChallengeRepo.PublishedChallenge, prerequisitesSolved bool) taskAccessModel.Decision {
 		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
-			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Gates: access.Gates})
+			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: placementFacts(placeOf(places, row.EventExerciseID), now), Gates: access.Gates})
 	}
 	views := boardViews(rows, prerequisites, unlocks, onBoard, true, decide)
 	if err = u.fillBoardLabs(ctx, rows, views); err != nil {
@@ -568,7 +582,8 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 		view.Locked = lockByPrerequisites && teamChallengeModel.PrerequisitesLock(solved)
 		if decide != nil {
 			decision := decide(row, !teamChallengeModel.PrerequisitesLock(solved))
-			if !decision.Listed() {
+			// A big task that is not open (or waits for another) lists no question at all, not even its name.
+			if !decision.QuestionsListed() {
 				continue
 			}
 			view.Locked = decision.Locked

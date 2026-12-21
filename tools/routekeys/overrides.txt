@@ -72,3 +72,4 @@ PATCH /api/events/:id/solution-attempts/:attemptID/decision | keys: event.attemp
 +PUT /api/events/:id/manage/page-gates/:pageID | keys: event.pages.update @ event(:id) | the organizer sets what a page blocks until it is confirmed; it holds at once and is not part of the page draft; event redesign wave 1
 +POST /api/events/:id/manage/page-gates/:pageID/waive | keys: event.pages.update @ event(:id) | the organizer waives a confirmation for one person with a reason (nobody confirms for another); event redesign wave 1
 +POST /api/events/:id/pages/:slug/confirm | keys: self @ event(:id) | a person confirms a page of the event for themself; event redesign wave 1
++GET /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | a participant downloads the cover of a big task they may see on their board; event redesign wave 1

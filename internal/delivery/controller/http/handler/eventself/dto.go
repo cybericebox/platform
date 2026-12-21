@@ -136,6 +136,31 @@ type ownBoardResponse struct {
 	// Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
 	// left. While one blocks the tasks, Challenges is empty.
 	Blocking []blockingItemResponse `json:"Blocking"`
+	// BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
+	// | dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.
+	BigTasks []bigTaskResponse `json:"BigTasks"`
+}
+
+type bigTaskAfterResponse struct {
+	ID   uuid.UUID `json:"ID"`
+	Name string    `json:"Name"`
+}
+
+type bigTaskResponse struct {
+	ID       uuid.UUID       `json:"ID"`
+	Name     string          `json:"Name"`
+	Story    json.RawMessage `json:"Story" swaggertype:"object"`
+	CoverURL *string         `json:"CoverURL"`
+	Order    int32           `json:"Order"`
+	State    string          `json:"State"`
+	Reason   string          `json:"Reason"`
+	// OpensAt is set only for the reason "time".
+	OpensAt  *time.Time `json:"OpensAt"`
+	ClosesAt *time.Time `json:"ClosesAt"`
+	// After lists the big tasks it comes after that the team has not finished yet.
+	After  []bigTaskAfterResponse `json:"After"`
+	Total  *int32                 `json:"Total"`
+	Solved *int32                 `json:"Solved"`
 }
 
 // blockingItemResponse is a page or a form the person has to confirm. Kind is page or form; Slug is set for a page;
@@ -150,7 +175,15 @@ type blockingItemResponse struct {
 
 func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
-		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Blocking: make([]blockingItemResponse, 0, len(v.Blocking))}
+		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
+	for _, task := range v.BigTasks {
+		after := make([]bigTaskAfterResponse, 0, len(task.After))
+		for _, item := range task.After {
+			after = append(after, bigTaskAfterResponse{ID: item.ID, Name: item.Name})
+		}
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
+	}
 	for _, item := range v.Blocking {
 		out.Blocking = append(out.Blocking, blockingItemResponse{Kind: string(item.Kind), ID: item.ID, Slug: item.Slug, Title: item.Title, Blocks: item.Blocks})
 	}
@@ -525,6 +558,8 @@ type participantEventInfoResponse struct {
 	HasInfrastructureChallenges bool `json:"HasInfrastructureChallenges"`
 	// HintChargeMode: reward (hint costs reduce the solve) | balance.
 	HintChargeMode string `json:"HintChargeMode"`
+	// BoardView: how the board is drawn: list | tiles. A setting of the event.
+	BoardView string `json:"BoardView"`
 }
 
 func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) participantEventInfoResponse {
@@ -540,6 +575,7 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
 		ShowDifficulty: v.ShowDifficulty, HintsDisabled: v.HintsDisabled, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
 		HintChargeMode: hintChargeModeName(v.HintChargeMode),
+		BoardView:      v.BoardView.String(),
 	}
 }
 

@@ -424,6 +424,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | gate: self | l
 GET    /api/events/:id/teams/challenges/:challengeID/solves | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/challenges/:challengeID/submit | gate: self | layers: eventself.touchPresence,middleware.ReceivedAfterBody | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/challenges/mine | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/join | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/labs/:labID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/labs/:labID/restart | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)

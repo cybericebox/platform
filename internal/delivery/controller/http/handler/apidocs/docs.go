@@ -18573,6 +18573,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/exercises/{exerciseID}/cover": {
+            "get": {
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Download the cover picture of a big task on the participant's board",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "big task (event exercise) ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/join": {
             "post": {
                 "consumes": [
@@ -34045,6 +34080,10 @@ const docTemplate = `{
                 "AllowPseudonyms": {
                     "type": "boolean"
                 },
+                "BoardView": {
+                    "description": "BoardView: how the participant board is drawn: list | tiles.",
+                    "type": "string"
+                },
                 "EventID": {
                     "type": "string"
                 },
@@ -37854,6 +37893,10 @@ const docTemplate = `{
                     "description": "AllowPseudonyms omitted keeps the current value.",
                     "type": "boolean"
                 },
+                "BoardView": {
+                    "description": "BoardView omitted keeps the current value: list | tiles.",
+                    "type": "string"
+                },
                 "FinishCountdownMinutes": {
                     "type": "integer"
                 },
@@ -40922,6 +40965,63 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.bigTaskAfterResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventself.bigTaskResponse": {
+            "type": "object",
+            "properties": {
+                "After": {
+                    "description": "After lists the big tasks it comes after that the team has not finished yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskAfterResponse"
+                    }
+                },
+                "ClosesAt": {
+                    "type": "string"
+                },
+                "CoverURL": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpensAt": {
+                    "description": "OpensAt is set only for the reason \"time\".",
+                    "type": "string"
+                },
+                "Order": {
+                    "type": "integer"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "State": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventself.blockingItemResponse": {
             "type": "object",
             "properties": {
@@ -41500,6 +41600,13 @@ const docTemplate = `{
         "eventself.ownBoardResponse": {
             "type": "object",
             "properties": {
+                "BigTasks": {
+                    "description": "BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is \"\" | time | button\n| dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskResponse"
+                    }
+                },
                 "Blocking": {
                     "description": "Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is\nleft. While one blocks the tasks, Challenges is empty.",
                     "type": "array",

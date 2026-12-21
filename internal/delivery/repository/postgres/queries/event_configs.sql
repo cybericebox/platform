@@ -91,3 +91,8 @@ SET capacity_expected_dynamic_tasks  = sqlc.arg(expected_dynamic_tasks),
     capacity_avg_task_cpu_millicores = sqlc.arg(avg_task_cpu_millicores),
     capacity_avg_task_memory_bytes   = sqlc.arg(avg_task_memory_bytes)
 WHERE event_id = sqlc.arg(event_id);
+
+-- name: SetEventBoardView :execrows
+UPDATE event_configs
+SET board_view = sqlc.arg(board_view)
+WHERE event_id = sqlc.arg(event_id);

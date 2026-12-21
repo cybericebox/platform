@@ -24,6 +24,7 @@ type Queries interface {
 	CreateEventConfig(ctx context.Context, arg postgres.CreateEventConfigParams) (postgres.EventConfig, error)
 	GetEventConfig(ctx context.Context, eventID uuid.UUID) (postgres.EventConfig, error)
 	UpdateEventConfig(ctx context.Context, arg postgres.UpdateEventConfigParams) (int64, error)
+	SetEventBoardView(ctx context.Context, arg postgres.SetEventBoardViewParams) (int64, error)
 	GetEventListColumns(ctx context.Context, arg postgres.GetEventListColumnsParams) (postgres.EventListColumn, error)
 	UpsertEventListColumns(ctx context.Context, arg postgres.UpsertEventListColumnsParams) (postgres.EventListColumn, error)
 }
@@ -252,6 +253,7 @@ func ToDomain(row postgres.EventConfig) eventConfigModel.EventConfig {
 		Theme:                  theme,
 		AllowPseudonyms:        row.AllowPseudonyms,
 		ShowDifficulty:         row.ShowDifficulty,
+		BoardView:              eventConfigModel.BoardView(row.BoardView),
 		HintsDisabled:          row.HintsDisabled,
 		HintChargeMode:         eventConfigModel.HintChargeMode(row.HintChargeMode),
 		MaxFlagAttempts:        int32FromDB(row.MaxFlagAttempts),
@@ -349,4 +351,10 @@ func decodeLabPolicy(data []byte, legacyRetention int32) eventLabModel.Policy {
 		_ = json.Unmarshal(data, &policy)
 	}
 	return policy
+}
+
+// SetBoardView stores it; false means the event has no configuration yet.
+func (r *Repository) SetBoardView(ctx context.Context, eventID uuid.UUID, view eventConfigModel.BoardView) (bool, error) {
+	affected, err := r.q.SetEventBoardView(ctx, postgres.SetEventBoardViewParams{EventID: eventID, BoardView: int16(view)})
+	return affected > 0, err
 }

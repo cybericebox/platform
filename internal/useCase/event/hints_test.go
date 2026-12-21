@@ -39,7 +39,7 @@ func TestUnlockHint_BalanceModeChargesOverrideAndRecalculates(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil)
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1,
 			TeamHints: []byte(`[{"id":"` + f.hintID.String() + `","text":"Variant text"}]`), BoardHints: []byte(`[{"id":"` + f.hintID.String() + `","cost":20,"text":"Canonical"}]`),
@@ -73,7 +73,7 @@ func TestUnlockHint_RefusesDisabledHints(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID}, nil)
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1, Published: true}, nil)
 
@@ -96,7 +96,7 @@ func TestUnlockHint_RefusesWhenEventDisablesHints(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintsDisabled: true}, nil)
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: 1, Published: true, HintsEnabled: true}, nil)
 
@@ -125,7 +125,7 @@ func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	// no hint or unlock is read: the gate comes before them
 
 	if _, err := uc.UnlockHint(context.Background(), f.eventID, f.userID, f.challengeID, f.hintID); !errors.Is(err, participantModel.ErrEventFormRequired.Err()) {

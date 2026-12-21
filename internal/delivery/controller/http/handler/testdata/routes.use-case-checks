@@ -104,3 +104,4 @@ POST /api/exercises/deploys/:deployID/tasks/:taskID/run-checks | owner
 POST /api/exercises/files | RequireAuthor
 POST /api/exercises/uploads | RequireAuthor
 PUT /api/exercises/preferences/catalog-columns | owner
+GET /api/events/:id/teams/exercises/:exerciseID/cover | participant

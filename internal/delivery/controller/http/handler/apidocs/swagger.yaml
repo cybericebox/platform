@@ -2028,6 +2028,9 @@ definitions:
     properties:
       AllowPseudonyms:
         type: boolean
+      BoardView:
+        description: 'BoardView: how the participant board is drawn: list | tiles.'
+        type: string
       EventID:
         type: string
       FinishCountdownMinutes:
@@ -4691,6 +4694,9 @@ definitions:
       AllowPseudonyms:
         description: AllowPseudonyms omitted keeps the current value.
         type: boolean
+      BoardView:
+        description: 'BoardView omitted keeps the current value: list | tiles.'
+        type: string
       FinishCountdownMinutes:
         type: integer
       FinishCountdownMode:
@@ -6771,6 +6777,45 @@ definitions:
       size:
         type: integer
     type: object
+  eventself.bigTaskAfterResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
+    type: object
+  eventself.bigTaskResponse:
+    properties:
+      After:
+        description: After lists the big tasks it comes after that the team has not
+          finished yet.
+        items:
+          $ref: '#/definitions/eventself.bigTaskAfterResponse'
+        type: array
+      ClosesAt:
+        type: string
+      CoverURL:
+        type: string
+      ID:
+        type: string
+      Name:
+        type: string
+      OpensAt:
+        description: OpensAt is set only for the reason "time".
+        type: string
+      Order:
+        type: integer
+      Reason:
+        type: string
+      Solved:
+        type: integer
+      State:
+        type: string
+      Story:
+        type: object
+      Total:
+        type: integer
+    type: object
   eventself.blockingItemResponse:
     properties:
       Blocks:
@@ -7164,6 +7209,13 @@ definitions:
     type: object
   eventself.ownBoardResponse:
     properties:
+      BigTasks:
+        description: |-
+          BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
+          | dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.
+        items:
+          $ref: '#/definitions/eventself.bigTaskResponse'
+        type: array
       Blocking:
         description: |-
           Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
@@ -27458,6 +27510,29 @@ paths:
                   $ref: '#/definitions/eventself.ownBoardResponse'
               type: object
       summary: 'The caller''s team board: published challenges and the stage context'
+      tags:
+      - events-self
+  /events/{id}/teams/exercises/{exerciseID}/cover:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: big task (event exercise) ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download the cover picture of a big task on the participant's board
       tags:
       - events-self
   /events/{id}/teams/join:

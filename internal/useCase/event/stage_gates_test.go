@@ -41,7 +41,7 @@ func newSubmitFixture(t *testing.T, phase int16) *submitFixture {
 		if !p.At.Equal(f.now) {
 			t.Errorf("the stage gate must use ReceivedAt, got %v want %v", p.At, f.now)
 		}
-		return postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true}, nil
+		return postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil
 	})
 	return f
 }
@@ -144,7 +144,7 @@ func hintStageFixture(t *testing.T, phase int16) (*event.EventUseCase, *postgres
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil).AnyTimes()
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
-		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true}, nil)
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: phase,
 			TeamHints: []byte(`[{"id":"` + f.hintID.String() + `","text":"Variant text"}]`), BoardHints: []byte(`[{"id":"` + f.hintID.String() + `","cost":20,"text":"Canonical"}]`),

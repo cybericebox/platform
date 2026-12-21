@@ -443,6 +443,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | keys: (partici
 GET    /api/events/:id/teams/challenges/:challengeID/solves | keys: (participant) @ event(:id) | data: - | A.3 #413
 POST   /api/events/:id/teams/challenges/:challengeID/submit | keys: (participant) @ event(:id) | data: - | A.3 #414
 GET    /api/events/:id/teams/challenges/mine | keys: (participant) @ event(:id) | data: - | A.3 #415
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | data: - | not in A.3; override: a participant downloads the cover of a big task they may see on their board; event redesign wave 1
 POST   /api/events/:id/teams/join | keys: (participant) @ event(:id) | data: - | A.3 #416
 GET    /api/events/:id/teams/labs/:labID | keys: (participant) @ event(:id) | data: - | A.3 #417
 POST   /api/events/:id/teams/labs/:labID/restart | keys: (participant) @ event(:id) | data: - | A.3 #418

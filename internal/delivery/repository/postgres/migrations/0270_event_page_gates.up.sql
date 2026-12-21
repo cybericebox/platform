@@ -32,3 +32,23 @@ CREATE TABLE event_page_confirmations
 );
 
 CREATE INDEX event_page_confirmations_user_idx ON event_page_confirmations (event_id, user_id);
+
+-- A big task is finished for a team when every published question of it is solved by the team (no question: nothing to
+-- finish). The "after" links of the big tasks read it.
+CREATE FUNCTION event_exercise_finished(p_team uuid, p_exercise uuid) RETURNS boolean
+    LANGUAGE sql
+    STABLE
+AS
+$$
+SELECT NOT EXISTS (SELECT 1
+                   FROM event_challenges ec
+                            LEFT JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team
+                            LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+                   WHERE ec.event_exercise_id = p_exercise
+                     AND ec.published
+                     AND solved.team_challenge_id IS NULL)
+$$;
+
+-- How the participant board of the event is drawn: 0 a list of big tasks, 1 tiles. A setting of the event.
+ALTER TABLE event_configs
+    ADD COLUMN board_view smallint NOT NULL DEFAULT 0 CHECK (board_view IN (0, 1));
