@@ -11,7 +11,7 @@
 //     is such a participant.
 //
 // The grants themselves reach the members through the evaluator (the grant queries join the memberships), and every
-// change bumps users.access_version of the people it reaches in the same transaction (migration 0264).
+// change bumps users.access_version of the people it reaches in the same transaction (migration 0271).
 package accessGroup
 
 import (
