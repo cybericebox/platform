@@ -27,8 +27,8 @@ import {EventBanner} from "@/components/event/EventBanner";
 import {EventVpnProvider} from "@/components/event/vpn/EventVpn";
 import {TilesBoard} from "./ChallengeBoards";
 import {BigTaskList} from "./BigTaskList";
+import {TaskPage} from "./TaskPage";
 import {buildBigTasks} from "./bigTaskModel";
-import {ChevronLeft} from "lucide-react";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
@@ -137,16 +137,18 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const tileGroups = shownGroups.map(group => ({...group, visible: group.visible.map(task => task.EventChallengeID === preparingID && task.EventChallengeID === selectedID
         ? {...task, Locked: true, LockedBusy: true, LockedNote: t("challenges.lab.starting")} : task)}));
     const board = {groups: tileGroups, showDifficulty, acceptedID, onOpen: open, toolbar, emptyMessage, onResetFilters: () => setFilters(DEFAULT_BOARD_FILTERS)};
-    const detail = current && {...board, toolbar: <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost event-bigtask__back" onClick={() => openTask(null)}><ChevronLeft aria-hidden="true" />{t("challenges.big.back")}</button>, groups: [{key: current.key, name: current.title, order: 0, challenges: current.challenges, visible: current.challenges}]};
+    const taskModal = {eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode,
+        onAccepted: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => { setAcceptedID(challengeID); onSolved?.(challengeID, result); onRefresh(); },
+        onRejected: onRefresh, onHintUnlocked: onRefresh};
     return <Page banners={banners} countdown={countdown}>
-        {!challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : detail ? <TilesBoard {...detail} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
-        <ChallengeModal challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
+        {!challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
+        {!current && <ChallengeModal challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
             showDifficulty={showDifficulty} showHints={showHints} hintChargeMode={hintChargeMode}
             onOpeningChange={openingChanged}
             onClose={() => {setSelectedID(null); setPreparingID(null);}}
             onAccepted={(challengeID, result) => { setAcceptedID(challengeID); onSolved?.(challengeID, result); onRefresh(); }}
             onRejected={onRefresh}
-            onHintUnlocked={onRefresh} />
+            onHintUnlocked={onRefresh} />}
     </Page>;
 }
 

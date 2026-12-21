@@ -3,6 +3,7 @@
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
 import {useEffect, useId, useMemo, useRef, useState, type FormEvent} from "react";
 import {ChallengeSolvesTab} from "./ChallengeSolvesTab";
+import {MachineList, TaskSolves} from "./TaskParts";
 import {labAccessScope} from "./labAccessScope";
 import {LabControls} from "./LabControls";
 import {ChallengeLabStatus} from "./ChallengeLabStatus";
@@ -30,7 +31,7 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {richTextHasContent, richTextVariableNames} from "@/components/event/content/richTextState";
 import {useEventVpn} from "@/components/event/vpn/EventVpn";
 import {attemptsLeft, awardedPoints, difficultyLabel, formatClock, NO_SPEND, spendAttempt, type AttemptSpend} from "./challengeBoardModel";
-import {t} from "@/i18n/t";
+import {t, tPlural} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
 import {richMessage} from "./richMessage";
 import {hintConfirmText, hintCostLabel, hintDocument, hintLevelLabel, hintModeNote, hintNeedsConfirm, hintUnlockError, pointsLabel, type HintChargeMode} from "./hintModel";
@@ -224,7 +225,9 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
 }
 
 // React port of ds-v2 IB.ChallengeModal on a native <dialog>.
-export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange}: {
+export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false}: {
+    // The task page: the question shows in the page itself (no dialog, no close button, no points or tabs of its own).
+    inline?: boolean;
     challenge: OwnChallenge | null;
     // The stage of the task's set, when it has one (only opened stages are known to the board).
     stage?: BoardStage | null;
@@ -482,15 +485,15 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     }, [challengeID, opening, onOpeningChange]);
     useEffect(() => {
         const dialog = ref.current;
-        if (!dialog) return;
+        if (!dialog || inline) return;
         if (dialogOpen && !dialog.open) {
             dialog.showModal();
             titleRef.current?.focus();
         } else if (!dialogOpen && dialog.open) {
             dialog.close();
         }
-    }, [dialogOpen, challengeID]);
-    const releaseDialogLayer = useNativeDialogLayer(ref, dialogOpen);
+    }, [dialogOpen, challengeID, inline]);
+    const releaseDialogLayer = useNativeDialogLayer(ref, dialogOpen && !inline);
     useEffect(() => {
         if (!showTask || isPreview || moderators || !challengeID || challenge?.Locked) return;
         reportTaskOpened(eventID, challengeID);
@@ -520,6 +523,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const practiceSolved = !!challenge?.Practice && !solved;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
     const exhausted = left === 0;
+    // The attempts the team has made on this question, known while the number is limited (MaxAttempts and what is left).
+    const usedAttempts = challenge && !moderators && challenge.MaxAttempts != null && left !== null ? Math.max(0, challenge.MaxAttempts - left) : null;
     const shownHints = showHints && challenge?.HintsEnabled ? challenge.Hints : [];
     // Hints are free once the task is solved, after the finish and as practice (the server charges 0 then).
     const freeHints = practice || solved || (finished && !moderators);
@@ -549,33 +554,20 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         catch (failure) {if (currentSession()) setStartError(failure);}
         finally {if (currentSession()) setStarting(false);}
     };
-    return <dialog key={opening === "preparing" ? "preparing" : "shown"} ref={ref} className="ib-cmodal" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}
-        onClose={event => {
-            // React re-dispatches a nested dialog's close (the hint confirm) here; only our own counts.
-            if (event.target !== ref.current) return;
-            releaseDialogLayer();
-            onClose();
-            if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
-        }}
-        onCancel={event => {if (event.target !== ref.current) return; event.preventDefault(); ref.current?.close();}}
-        onClick={event => {
-            if (event.target !== ref.current) return;
-            const box = ref.current.getBoundingClientRect();
-            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) ref.current.close();
-        }}>
+    const content = <>
         {challenge && opening !== "preparing" && <>
             <header className="ib-cmodal__head">
                 <h2 className="ib-cmodal__title" id={`${id}-t`} tabIndex={-1} ref={titleRef}>{challenge.Snapshot.name}</h2>
                 <p className="ib-cmodal__meta">
-                    <span className="ib-num">{pointsLabel(challenge.Points)}</span>
-                    {challenge.Infrastructure && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
-                    {showDifficulty && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
-                    {solved && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
+                    {!inline && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
+                    {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
+                    {showDifficulty && !inline && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
+                    {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
                     {practiceSolved && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.tile.practice")}</span>}
                     {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
                     {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
                 </p>
-                <button type="button" className="ib-icon-btn ib-cmodal__close" aria-label={t("common.close")} onClick={() => ref.current?.close()}>{ICON.x}</button>
+                {!inline && <button type="button" className="ib-icon-btn ib-cmodal__close" aria-label={t("common.close")} onClick={() => ref.current?.close()}>{ICON.x}</button>}
             </header>
             {!showTask && <div className="ib-cmodal__body">
                 {noPreviewRun && <section className="ib-cmodal__blk">
@@ -594,18 +586,20 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 {!noPreviewRun && <EventLoadError compact error={runtimeFailure} message={t("challenges.lab.unavailable")} onRetry={() => void retryRuntime()} />}
             </div>}
             {showTask && <>
-            <div className="ib-tabs ib-cmodal__tabs" role="tablist" aria-label={t("challenges.modal.sections")} data-pointer={pointer || undefined}
+            {!inline && <div className="ib-tabs ib-cmodal__tabs" role="tablist" aria-label={t("challenges.modal.sections")} data-pointer={pointer || undefined}
                 onPointerDown={() => setPointer(true)} onKeyDownCapture={() => setPointer(false)}>
                 <button type="button" role="tab" id={`${id}-tab1`} ref={taskTabRef} aria-controls={`${id}-p1`} aria-selected={tab === "task"} tabIndex={tab === "task" ? 0 : -1} onClick={() => setTab("task")}
                     onKeyDown={event => { if (solvesVisible && ["ArrowRight", "ArrowLeft", "End"].includes(event.key)) { event.preventDefault(); setTab("solves"); solvesTabRef.current?.focus(); } }}>{t("challenges.modal.taskTab")}</button>
                 {solvesVisible && <button type="button" role="tab" id={`${id}-tab2`} ref={solvesTabRef} aria-controls={`${id}-p2`} aria-selected={tab === "solves"} tabIndex={tab === "solves" ? 0 : -1} onClick={() => setTab("solves")}
                     onKeyDown={event => { if (["ArrowRight", "ArrowLeft", "Home"].includes(event.key)) { event.preventDefault(); setTab("task"); taskTabRef.current?.focus(); } }}>{challenge.SolveCount !== null ? t("challenges.modal.solvesTabCount", {count: challenge.SolveCount}) : t("challenges.modal.solvesTab")}</button>}
-            </div>
+            </div>}
             <div className="ib-cmodal__task-pane" id={`${id}-p1`} role="tabpanel" aria-labelledby={`${id}-tab1`} hidden={tab !== "task"}>
             <div className="ib-cmodal__body">
                 <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>
+                {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} moderators={moderators} isPreview={isPreview} />}
                 {challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
+                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && <MachineList access={runtime.Access} onOpen={(device, port) => labLink.open(device, port)} />}
                 {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && effectiveLifecycle && !runtimeWithdrawn && !preview.active && <LabControls key={effectiveLifecycle.ID} eventID={eventID} lab={effectiveLifecycle} onRefresh={() => void lab.refetch()} />}
                 {moderatorPresentation && <ModeratorsBlock lab={runtime} lifecycle={effectiveLifecycle ?? null} infrastructure={!!challenge.Infrastructure} />}
@@ -624,7 +618,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 {!solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>
                 {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
-                    <label htmlFor={`${id}-flag`}>{t("challenges.modal.flag")}</label>
+                    <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.flag")}</label>
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">
                             <input ref={flagRef} className="ib-input ib-input--mono" id={`${id}-flag`} name="flag" placeholder="ICE{…}" autoComplete="off" spellCheck={false}
@@ -639,13 +633,30 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     </div>
                     {!waiting && !exhausted && message?.retry && <EventButton className="ib-btn ib-btn--sm" onClick={() => void send()}>{t("error.overloaded.retry")}</EventButton>}
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
-                    {left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
+                    {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
                 </form>}
             </div>
-            {solvesVisible && <div className="ib-cmodal__body ib-cmodal__body--solves" id={`${id}-p2`} role="tabpanel" aria-labelledby={`${id}-tab2`} hidden={tab !== "solves"}>
+            {solvesVisible && !inline && <div className="ib-cmodal__body ib-cmodal__body--solves" id={`${id}-p2`} role="tabpanel" aria-labelledby={`${id}-tab2`} hidden={tab !== "solves"}>
                 {tab === "solves" && <ChallengeSolvesTab key={challenge.EventChallengeID} eventID={eventID} challengeID={challenge.EventChallengeID} moderators={moderators} previewTask={isPreview ? challenge : undefined} enabled />}
             </div>}
             </>}
         </>}
+    </>;
+    if (inline) return <section className="ib-cmodal event-task__pane" aria-labelledby={`${id}-t`}>{opening === "preparing" ? <EventLoading label={t("challenges.lab.starting")} /> : content}</section>;
+    return <dialog key={opening === "preparing" ? "preparing" : "shown"} ref={ref} className="ib-cmodal" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}
+        onClose={event => {
+            // React re-dispatches a nested dialog's close (the hint confirm) here; only our own counts.
+            if (event.target !== ref.current) return;
+            releaseDialogLayer();
+            onClose();
+            if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
+        }}
+        onCancel={event => {if (event.target !== ref.current) return; event.preventDefault(); ref.current?.close();}}
+        onClick={event => {
+            if (event.target !== ref.current) return;
+            const box = ref.current.getBoundingClientRect();
+            if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) ref.current.close();
+        }}>
+        {content}
     </dialog>;
 }

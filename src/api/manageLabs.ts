@@ -119,7 +119,8 @@ export const labGatewaySchema = z.object({
 });
 export type LabGateway = z.infer<typeof labGatewaySchema>;
 
-const labAccessSchema = z.object({Device: optionalText, Port: z.number().int(), Protocol: optionalText, URL: optionalText});
+// Address and Login are read when the server names them (the stand list under a question); the entry works without them.
+const labAccessSchema = z.object({Device: optionalText, Port: z.number().int(), Protocol: optionalText, URL: optionalText, Address: z.string().nullish(), Login: z.string().nullish()});
 export const LabRuntimeSchema = z.object({
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
     Phase: optionalText, Ready: z.boolean(), Queue: LabQueueSchema.nullish().transform(value => value ?? null), Gateways: z.array(labGatewaySchema),

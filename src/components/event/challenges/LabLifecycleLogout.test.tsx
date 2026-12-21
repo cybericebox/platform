@@ -74,13 +74,16 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         // The moderators board is the list of big tasks: open the task that holds the question first.
         if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.GroupID ?? question.EventChallengeID)}`);
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
-        fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
+        // Participants open the tile's dialog; the moderators board opens the question in the page itself.
+        if (!moderators) fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
+        else await screen.findByLabelText("Прапор");
         fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));
         api.board.mockReturnValue(boardReply.promise);
         void client.refetchQueries({queryKey: [moderators ? "event-moderators-board" : "event-own-challenges", event.EventID], exact: true});
         // The modal blocks the account menu: close its UI while the request is still pending.
-        fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
+        // The moderators board shows the question in the page: there is no dialog to close.
+        if (!moderators) fireEvent.click(screen.getByRole("button", {name: t("common.close")}));
         fireEvent.click(screen.getByRole("button", {name: t("account.menu")}));
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Вийти"}));});
         expect(screen.getByText("Signed out")).toBeTruthy();

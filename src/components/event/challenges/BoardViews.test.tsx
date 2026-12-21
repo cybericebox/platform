@@ -22,6 +22,8 @@ const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2
     <Board view={view} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
 </QueryClientProvider>);
 
+const names = () => [...document.querySelectorAll(".event-task__name")].map(node => node.textContent);
+
 describe("the two views of the board", () => {
     it("shows the big tasks as the default view, with no visible title, points or place", () => {
         board();
@@ -39,14 +41,14 @@ describe("the two views of the board", () => {
         board();
         fireEvent.click(screen.getByRole("link", {name: /Big 1/}));
         expect(window.location.search).toBe(`?task=${uuid(701)}`);
-        expect(screen.getAllByRole("button").map(button => button.querySelector(".ib-tile__name")?.textContent).filter(Boolean)).toEqual(["Question 1", "Question 2"]);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(names()).toEqual(["Question 1", "Question 2"]);
+        fireEvent.click(document.querySelector(".event-task__back")!);
         expect(window.location.search).toBe("");
         expect(document.querySelector(".event-bigtasks")).not.toBeNull();
     });
     it("opens the task named in the address on arrival", () => {
         window.history.replaceState(null, "", `/challenges?task=${uuid(702)}`);
         board();
-        expect(screen.getAllByRole("button").map(button => button.querySelector(".ib-tile__name")?.textContent).filter(Boolean)).toEqual(["Question 3"]);
+        expect(names()).toEqual(["Question 3"]);
     });
 });
