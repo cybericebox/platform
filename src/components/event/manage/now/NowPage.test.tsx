@@ -2,14 +2,14 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import type {RunState} from "@/api/manageRun";
+import {RunStateSchema, type RunState} from "@/api/manageRun";
 
-const api = vi.hoisted(() => ({get: vi.fn(), start: vi.fn(), cancel: vi.fn(), extend: vi.fn(), team: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn()}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(),
-    getRunState: () => api.get(), startRun: (...args: unknown[]) => api.start(...args), cancelRunStart: () => api.cancel(),
-    extendRun: (...args: unknown[]) => api.extend(...args), setTeamExtension: (...args: unknown[]) => api.team(...args)}));
-vi.mock("@/api/manageTeams", () => ({getManageTeams: async () => ({Items: [{ID: "t1", Name: "Night Shift"}, {ID: "t2", Name: "Byte Me"}], Total: 2})}));
+    getRunState: () => api.get(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args)}));
+vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
+vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>}));
 
 const {NowPage} = await import("./NowPage");
 
@@ -20,103 +20,117 @@ beforeAll(() => {
 beforeEach(() => { vi.useFakeTimers({toFake: ["Date"]}); vi.setSystemTime(new Date("2026-10-01T10:00:00Z")); });
 afterEach(() => { cleanup(); vi.useRealTimers(); Object.values(api).forEach(mock => mock.mockReset()); });
 
-const state = (over: Partial<Record<keyof RunState, unknown>>) => ({ServerNow: "2026-10-01T10:00:00Z", Phase: "before", StartMode: "button", PlannedStartAt: "2026-10-01T11:00:00Z", StartsAt: null, EndsAt: "2026-10-01T18:00:00Z", CountdownSeconds: 10, ReadyBy: null, HasFollowingParts: false, Part: null, Readiness: {Issues: []}, Opens: [], ...over});
-const mount = (value: unknown) => {
+const part = (over: Record<string, unknown> = {}) => ({PartID: null, Name: "Cup", Kind: 0, StartMode: 1, Phase: "waiting", StartAt: "2026-10-01T11:00:00Z", EndAt: "2026-10-01T18:00:00Z", CountdownSeconds: 10, CanCancel: false,
+    Press: {T0: "2026-10-01T10:00:10Z", EndKeepDuration: "2026-10-01T17:00:10Z", EndKeepEnd: "2026-10-01T18:00:00Z", ShiftSeconds: -3590}, ...over});
+const ready = {Ready: true, UnpublishedTasks: 0, UnpublishedTaskNames: [], StandsNotReady: 0, Teams: []};
+const state = (event: Record<string, unknown> = {}, over: Partial<Record<keyof RunState, unknown>> = {}) => RunStateSchema.parse({Now: "2026-10-01T10:00:00Z", Event: part(event), Parts: [], Readiness: ready, ...over});
+const mount = (value: RunState) => {
     api.get.mockResolvedValue(value);
-    // The API module is mocked, so the real schema defaults are applied here.
-    return import("@/api/manageRun").then(({RunStateSchema}) => { api.get.mockResolvedValue(RunStateSchema.parse(value)); return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><NowPage /></QueryClientProvider>); });
+    return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><NowPage /></QueryClientProvider>);
 };
 
 describe("before the start", () => {
-    it("lists what is not ready and offers the button", async () => {
-        await mount(state({Readiness: {Issues: [{Kind: "stands", Count: 2, Items: ["Root Cause", "Byte Me"]}, {Kind: "tasks", Count: 0}]}, Opens: [{Name: "Night shift", Detail: "12 questions", Window: "until 17:00"}]}));
-        expect(await screen.findByText("Стенди не готові: 2")).toBeTruthy();
-        expect(screen.getByText("Root Cause, Byte Me")).toBeTruthy();
-        expect(screen.queryByText(/Не опубліковано завдань/)).toBeNull();
-        expect(screen.getByText("Є що виправити: 1")).toBeTruthy();
-        expect(screen.getByText("Night shift")).toBeTruthy();
-        expect(screen.getByRole("button", {name: "Почати"})).toBeTruthy();
-        expect(screen.getByText("Можна почати й так: що не готове, лишиться як є.")).toBeTruthy();
+    it("is only the start panel when everything is ready, with no problems block and no chips", async () => {
+        mount(state());
+        expect(await screen.findByRole("button", {name: "Почати"})).toBeTruthy();
+        expect(document.querySelector(".event-now__problems")).toBeNull();
+        expect(document.querySelector(".event-now__grid")?.classList.contains("is-single")).toBe(true);
+        expect(screen.queryByText(/Є що виправити/)).toBeNull();
+        expect(screen.queryByText(/натиснете/)).toBeNull();
+        expect(screen.getByText(/близько/).textContent).toMatch(/^близько /);
     });
-    it("is silent when everything is ready", async () => {
-        await mount(state({}));
-        expect(await screen.findByText("Усе готове.")).toBeTruthy();
-        expect(screen.getByText("Готово до старту")).toBeTruthy();
-        expect(screen.queryByText(/Можна почати й так/)).toBeNull();
+    it("shows the end each choice would give and sends the one chosen", async () => {
+        mount(state());
+        fireEvent.click(await screen.findByRole("button", {name: /^Завершити о/}));
+        api.press.mockResolvedValue(state({Phase: "countdown", StartAt: "2026-10-01T10:00:10Z", Press: null, CanCancel: true}));
+        fireEvent.click(screen.getByRole("button", {name: "Почати"}));
+        await waitFor(() => expect(api.press).toHaveBeenCalledWith("e1", {PartID: null, KeepEnd: true, StartAnyway: false}));
+        expect((await screen.findByRole("timer")).textContent).toBe("10");
     });
-    it("has no button for an event that starts on its schedule", async () => {
-        await mount(state({StartMode: "schedule"}));
-        await screen.findByText("Усе готове.");
+    it("lists what is not ready and asks once more before starting anyway", async () => {
+        mount(state({}, {Readiness: {Ready: false, UnpublishedTasks: 2, UnpublishedTaskNames: ["Deep", "Dump"], StandsNotReady: 1, Teams: ["Root Cause"]}}));
+        expect(await screen.findByText("Не опубліковано завдань: 2")).toBeTruthy();
+        expect(screen.getByText("Root Cause")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", {name: "Почати"}));
+        expect(api.press).not.toHaveBeenCalled();
+        expect(await screen.findByText("Почати, хоча не все готове?")).toBeTruthy();
+        api.press.mockResolvedValue(state({Phase: "countdown", StartAt: "2026-10-01T10:00:10Z", Press: null, CanCancel: true}));
+        const confirm = screen.getAllByRole("button", {name: "Почати"}).find(button => button.closest("dialog"))!;
+        fireEvent.click(confirm);
+        await waitFor(() => expect(api.press).toHaveBeenCalledWith("e1", {PartID: null, KeepEnd: false, StartAnyway: true}));
+    });
+    it("has no button for a part that starts on its schedule", async () => {
+        mount(state({Phase: "upcoming", Press: null}));
+        await screen.findByText("Початок");
         expect(screen.queryByRole("button", {name: "Почати"})).toBeNull();
-        expect(screen.getByText("Захід почнеться за розкладом.")).toBeTruthy();
-    });
-    it("presses start and shows the countdown at once", async () => {
-        await mount(state({}));
-        api.start.mockResolvedValue({StartedAt: "2026-10-01T10:00:10Z", ServerNow: "2026-10-01T10:00:00Z"});
-        const {RunStateSchema} = await import("@/api/manageRun");
-        api.get.mockResolvedValue(RunStateSchema.parse(state({Phase: "countdown", StartsAt: "2026-10-01T10:00:10Z"})));
-        fireEvent.click(await screen.findByRole("button", {name: "Почати"}));
-        await waitFor(() => expect(screen.getByRole("timer").textContent).toBe("10"));
-        expect(api.start).toHaveBeenCalledWith("e1", {});
-        expect(screen.getByRole("button", {name: "Зупинити відлік"})).toBeTruthy();
     });
 });
 
-describe("the countdown and the running event", () => {
-    it("shows the seconds to T0 and stops the countdown", async () => {
-        await mount(state({Phase: "countdown", StartsAt: "2026-10-01T10:00:07Z"}));
-        expect((await screen.findByRole("timer")).textContent).toBe("7");
-        api.cancel.mockResolvedValue(undefined);
-        fireEvent.click(screen.getByRole("button", {name: "Зупинити відлік"}));
-        await waitFor(() => expect(api.cancel).toHaveBeenCalled());
+describe("parts", () => {
+    it("shows the current part large and the next as one line, with one start button", async () => {
+        const day1 = part({PartID: "00000000-0000-4000-8000-000000000001", Name: "Day 1"});
+        const day2 = part({PartID: "00000000-0000-4000-8000-000000000002", Name: "Final", StartAt: "2026-10-02T09:00:00Z", Press: null});
+        mount(state({}, {Parts: [day1, day2]}));
+        expect(await screen.findByRole("heading", {name: "Day 1"})).toBeTruthy();
+        expect(screen.getAllByRole("button", {name: "Почати"})).toHaveLength(1);
+        expect(screen.getByText(/^Далі: Final,/)).toBeTruthy();
+        api.press.mockResolvedValue(state());
+        fireEvent.click(screen.getByRole("button", {name: "Почати"}));
+        await waitFor(() => expect(api.press).toHaveBeenCalledWith("e1", expect.objectContaining({PartID: "00000000-0000-4000-8000-000000000001"})));
     });
-    it("shows the time to the end and when it started", async () => {
-        await mount(state({Phase: "running", StartsAt: "2026-10-01T09:00:00Z", EndsAt: "2026-10-01T15:34:00Z"}));
+    it("moves on to the next part when the first is closed", async () => {
+        const day1 = part({PartID: "00000000-0000-4000-8000-000000000001", Name: "Day 1", Phase: "closed", Press: null});
+        const day2 = part({PartID: "00000000-0000-4000-8000-000000000002", Name: "Final"});
+        mount(state({}, {Parts: [day1, day2]}));
+        expect(await screen.findByRole("heading", {name: "Final"})).toBeTruthy();
+        expect(screen.queryByText(/^Далі:/)).toBeNull();
+    });
+});
+
+describe("the countdown, the running event and the end", () => {
+    it("shows the seconds to T0 and stops the countdown while that is possible", async () => {
+        mount(state({Phase: "countdown", StartAt: "2026-10-01T10:00:07Z", Press: null, CanCancel: true}));
+        expect((await screen.findByRole("timer")).textContent).toBe("7");
+        api.cancel.mockResolvedValue(state());
+        fireEvent.click(screen.getByRole("button", {name: "Зупинити відлік"}));
+        await waitFor(() => expect(api.cancel).toHaveBeenCalledWith("e1", {PartID: null}));
+    });
+    it("cannot stop the last second", async () => {
+        mount(state({Phase: "countdown", StartAt: "2026-10-01T10:00:01Z", Press: null, CanCancel: false}));
+        expect(((await screen.findByRole("button", {name: "Зупинити відлік"})) as HTMLButtonElement).disabled).toBe(true);
+    });
+    it("shows the time to the end, the actions and the blocks, and no word «running»", async () => {
+        mount(state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", StartedAt: "2026-10-01T09:00:00Z", EndAt: "2026-10-01T15:34:00Z", Press: null}));
         expect((await screen.findAllByRole("timer"))[0].textContent).toBe("05:34:00");
-        expect(screen.getByText("Триває")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Продовжити на…"})).toBeTruthy();
-        expect(screen.queryByRole("button", {name: "Почати"})).toBeNull();
+        expect(screen.getByRole("button", {name: "Оголосити"})).toBeTruthy();
+        expect(screen.getByText("blocks")).toBeTruthy();
+        expect(screen.queryByText("Триває")).toBeNull();
     });
     it("says the event is over, once", async () => {
-        await mount(state({Phase: "over", EndsAt: "2026-10-01T09:30:00Z"}));
+        mount(state({Phase: "closed", EndAt: "2026-10-01T09:30:00Z", Press: null}));
         expect(await screen.findByText(/Захід завершено о/)).toBeTruthy();
     });
 });
 
-describe("the extension", () => {
-    async function open() {
-        await mount(state({Phase: "running", StartsAt: "2026-10-01T09:00:00Z", EndsAt: "2026-10-01T18:00:00Z"}));
+describe("the extension and the announcement", () => {
+    const running = () => state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", EndAt: "2026-10-01T18:00:00Z", Press: null});
+    it("extends the part by the chosen time and shows the new end first", async () => {
+        mount(running());
         fireEvent.click(await screen.findByRole("button", {name: "Продовжити на…"}));
-    }
-    it("extends everybody by the chosen time and shows the new end first", async () => {
-        await open();
         fireEvent.click(screen.getByRole("button", {name: "1 год"}));
         expect(document.querySelector(".event-now__newend")?.textContent).toMatch(/→/);
-        api.extend.mockResolvedValue(undefined);
+        api.extend.mockResolvedValue(running());
         fireEvent.click(screen.getByRole("button", {name: "Продовжити"}));
-        await waitFor(() => expect(api.extend).toHaveBeenCalledWith("e1", {Minutes: 60}));
+        await waitFor(() => expect(api.extend).toHaveBeenCalledWith("e1", {PartID: null, Minutes: 60}));
     });
-    it("needs a team and a reason for one team", async () => {
-        await open();
-        fireEvent.pointerDown(screen.getByRole("button", {name: "Кому"}), {button: 0, ctrlKey: false});
-        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Одній команді"}));
-        const submit = screen.getByRole("button", {name: "Продовжити"}) as HTMLButtonElement;
-        expect(submit.disabled).toBe(true);
-        fireEvent.pointerDown(screen.getByRole("button", {name: "Команда"}), {button: 0, ctrlKey: false});
-        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Byte Me"}));
-        fireEvent.change(screen.getByPlaceholderText("Причина"), {target: {value: "network"}});
-        expect(submit.disabled).toBe(false);
-        api.team.mockResolvedValue(undefined);
-        fireEvent.click(submit);
-        await waitFor(() => expect(api.team).toHaveBeenCalledWith("e1", "t2", expect.objectContaining({Reason: "network", Until: expect.any(String)})));
-    });
-    it("offers to shift the following parts only when there are some", async () => {
-        await mount(state({Phase: "running", StartsAt: "2026-10-01T09:00:00Z", EndsAt: "2026-10-01T18:00:00Z", HasFollowingParts: true}));
-        fireEvent.click(await screen.findByRole("button", {name: "Продовжити на…"}));
-        fireEvent.click(screen.getByLabelText("Зсунути наступні частини"));
-        api.extend.mockResolvedValue(undefined);
-        fireEvent.click(screen.getByRole("button", {name: "Продовжити"}));
-        await waitFor(() => expect(api.extend).toHaveBeenCalledWith("e1", {Minutes: 30, ShiftFollowing: true}));
+    it("announces to the participants through a banner", async () => {
+        mount(running());
+        fireEvent.click(await screen.findByRole("button", {name: "Оголосити"}));
+        fireEvent.change(screen.getByPlaceholderText("Текст оголошення"), {target: {value: "Lunch at 13:00"}});
+        api.banner.mockResolvedValue({});
+        fireEvent.click(screen.getAllByRole("button", {name: "Оголосити"}).find(button => button.closest("dialog"))!);
+        await waitFor(() => expect(api.banner).toHaveBeenCalledWith("e1", expect.objectContaining({Text: "Lunch at 13:00", Audience: "participants", Level: "info", IsActive: true})));
     });
 });
 
