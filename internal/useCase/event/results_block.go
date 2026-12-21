@@ -51,6 +51,17 @@ func (u *EventUseCase) blockDisplay(ctx context.Context, eventID uuid.UUID, ref 
 		if block.ID != ref.BlockID || block.Type != eventContentModel.BlockResults {
 			continue
 		}
+		// The "show when" rules of the block are the server's to check: the page
+		// document is sent whole and the site only hides the block.
+		if len(block.Visibility) > 0 {
+			content, contentErr := u.GetEventContent(ctx, eventID)
+			if contentErr != nil {
+				return eventContentModel.LiveDisplay{}, contentErr
+			}
+			if !blockConditionsHold(block, content.Variables) {
+				return eventContentModel.LiveDisplay{}, notFound
+			}
+		}
 		screenID, parseErr := uuid.FromString(block.ScreenID)
 		if parseErr != nil {
 			return eventContentModel.LiveDisplay{}, notFound
