@@ -435,10 +435,11 @@ func percentile(values []float64, p float64) float64 {
 	}
 	sorted := slices.Clone(values)
 	slices.Sort(sorted)
-	pos := p * float64(len(sorted)-1)
+	// The conversions round each product, so no architecture fuses it with the next sum (FMA): the figure is the same everywhere.
+	pos := float64(p * float64(len(sorted)-1))
 	lower := int(math.Floor(pos))
 	upper := int(math.Ceil(pos))
-	return sorted[lower] + (sorted[upper]-sorted[lower])*(pos-float64(lower))
+	return sorted[lower] + float64((sorted[upper]-sorted[lower])*(pos-float64(lower)))
 }
 
 // imageAndKind reads the variants of a version: the fingerprint of its device images (sha256 over the sorted,
