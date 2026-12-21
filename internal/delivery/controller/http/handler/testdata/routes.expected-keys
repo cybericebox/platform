@@ -400,6 +400,7 @@ PUT    /api/events/:id/manage/teams/:teamID/hidden | keys: event.teams.update @ 
 POST   /api/events/:id/manage/teams/:teamID/invitations | keys: event.teams.update @ event(:id) | data: - | A.3 #384
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | keys: event.teams.delete @ event(:id) | data: - | A.3 #385
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | keys: event.teams.update @ event(:id) | data: - | A.3 #386
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | keys: event.participants.update @ event(:id) | data: - | not in A.3; override: replace a person in a team in one step (people on the event day, backend); the legacy gate is event.requireManage
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | keys: event.teams.read @ event(:id) | data: - | A.3 #387
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | keys: event.teams.update @ event(:id) | data: - | A.3 #388
 POST   /api/events/:id/manage/teams/batch | keys: event.teams.update @ event(:id) | data: - | A.3 #389

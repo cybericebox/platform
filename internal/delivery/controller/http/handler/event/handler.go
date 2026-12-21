@@ -145,6 +145,7 @@ type (
 		InviteParticipants(ctx context.Context, eventID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		InviteTeamMembers(ctx context.Context, eventID, teamID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		ResendParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) (eventUseCase.ParticipantInvitationResult, error)
+		ReplaceTeamMember(ctx context.Context, eventID, teamID, oldUserID, by uuid.UUID, in eventUseCase.ReplaceMemberInput) (eventUseCase.ReplaceMemberResult, error)
 		RevokeParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) error
 		AcceptParticipantInvitationFor(
 			ctx context.Context,
@@ -417,6 +418,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 			h.requireManage,
 			h.changeInvitationEmail,
 		)
+		manage.PUT("teams/:teamID/members/:userID/replace", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.replaceMember)
 		manage.PUT("participants/:userID/team/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.moveParticipantToTeam)
 		manage.GET("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getListColumns)
 		manage.PUT("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.putListColumns)
