@@ -92,6 +92,7 @@ super_admin (platform) | event.tasks.list | event | P
 super_admin (platform) | event.tasks.read | event | P
 super_admin (platform) | event.tasks.update | event | -
 super_admin (platform) | event.tasks.delete | event | -
+super_admin (platform) | event.run.control | event | -
 super_admin (platform) | event.tasks.export | event | -
 super_admin (platform) | event.exercises.list | event | P
 super_admin (platform) | event.exercises.read | event | P
@@ -287,6 +288,7 @@ event_owner (event) | event.tasks.list | event | P
 event_owner (event) | event.tasks.read | event | P
 event_owner (event) | event.tasks.update | event | -
 event_owner (event) | event.tasks.delete | event | -
+event_owner (event) | event.run.control | event | -
 event_owner (event) | event.tasks.export | event | -
 event_owner (event) | event.exercises.list | event | P
 event_owner (event) | event.exercises.read | event | P
@@ -345,6 +347,7 @@ event_manager (event) | event.tasks.list | event | P
 event_manager (event) | event.tasks.read | event | P
 event_manager (event) | event.tasks.update | event | -
 event_manager (event) | event.tasks.delete | event | -
+event_manager (event) | event.run.control | event | -
 event_manager (event) | event.tasks.export | event | -
 event_manager (event) | event.exercises.list | event | P
 event_manager (event) | event.exercises.read | event | P
@@ -402,6 +405,7 @@ event_moderator (event) | event.tasks.list | event | P
 event_moderator (event) | event.tasks.read | event | P
 event_moderator (event) | event.tasks.update | event | -
 event_moderator (event) | event.tasks.delete | event | -
+event_moderator (event) | event.run.control | event | -
 event_moderator (event) | event.tasks.export | event | -
 event_moderator (event) | event.exercises.list | event | P
 event_moderator (event) | event.exercises.read | event | P

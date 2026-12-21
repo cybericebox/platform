@@ -20,6 +20,12 @@ type reservationShortener interface {
 	ShortenEventReservation(ctx context.Context, eventID uuid.UUID, newEnd time.Time, by uuid.UUID) (oldEnd time.Time, err error)
 }
 
+// reservationFitter is the optional part of the resource gate that moves the reservation window to the schedule the event
+// has now (a start pressed earlier, an end extended).
+type reservationFitter interface {
+	FitEventReservation(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (changed bool, err error)
+}
+
 // shortenReservationToWithdrawal ends the event's reservation window at the new withdrawal when it ends later (owner,
 // 2026-10-31): saving the schedule is one action, with no second request. The labs under the reservation are stopped
 // and deleted at the new end like at any end. It reports the new end and how many labs run now (zero and nil when the

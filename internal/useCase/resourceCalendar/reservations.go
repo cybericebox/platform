@@ -50,7 +50,7 @@ type EventReservationInput struct {
 func (u *ResourceCalendarUseCase) eventWindow(e eventModel.Event, in EventReservationInput, lead, tail time.Duration) (calModel.Window, time.Duration, error) {
 	var start, end, eventEnd time.Time
 	if e.Lifecycle.Configured {
-		start = e.Lifecycle.StartAt.Add(-lead)
+		start = e.Lifecycle.DeployAnchor().Add(-lead)
 		if finish := e.Lifecycle.EffectiveFinishAt(); finish != nil {
 			eventEnd = *finish
 			// The tail is only the default end; the end may be as early as the event end.
@@ -94,7 +94,7 @@ func startLead(e eventModel.Event, r *calModel.Reservation) time.Duration {
 	if !e.Lifecycle.Configured {
 		return 0
 	}
-	return max(e.Lifecycle.StartAt.Sub(r.Window.Start), 0)
+	return max(e.Lifecycle.DeployAnchor().Sub(r.Window.Start), 0)
 }
 
 // SetEventReservation creates or updates the reservation of an event (a platform admin only). Size = the plan

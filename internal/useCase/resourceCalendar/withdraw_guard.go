@@ -36,7 +36,7 @@ func (u *ResourceCalendarUseCase) requireWindowBounds(e eventModel.Event, w calM
 	if !e.Lifecycle.Configured {
 		return nil
 	}
-	if latest := e.Lifecycle.StartAt.Add(-u.minLead()); w.Start.After(latest) {
+	if latest := e.Lifecycle.DeployAnchor().Add(-u.minLead()); w.Start.After(latest) {
 		return calModel.ErrReservationStartTooLate.
 			WithPublicContext("bound", rfc3339(latest)).WithPublicContext("requested", rfc3339(w.Start)).Err()
 	}
@@ -89,4 +89,46 @@ func (u *ResourceCalendarUseCase) ShortenEventReservation(ctx context.Context, e
 		return time.Time{}, err
 	}
 	return current, nil
+}
+
+// FitEventReservation moves the window of the event's reservation just far enough for the schedule the event has now:
+// earlier when the start was pressed earlier than planned (the start never later than the lead before it), later when
+// the end was extended (the end never before the finish, plus the tail the reservation has, and never after the
+// withdrawal). Nothing moves when the window already fits; the size is not touched. It reports whether the window changed.
+// A window that does not fit the agents is refused (ErrReservationConflict).
+func (u *ResourceCalendarUseCase) FitEventReservation(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (bool, error) {
+	r, err := u.store.GetEventReservation(ctx, eventID)
+	if err != nil {
+		if notFound(err) {
+			return false, nil
+		}
+		return false, platformErr(err, "Failed to read the event reservation")
+	}
+	e, err := u.events.GetByID(ctx, eventID)
+	if err != nil {
+		if notFound(err) {
+			return false, eventModel.ErrEventNotFound.Err()
+		}
+		return false, platformErr(err, "Failed to get the event for its reservation")
+	}
+	if !e.Lifecycle.Configured {
+		return false, nil
+	}
+	start, end := r.Window.Start, r.Window.End
+	if latest := e.Lifecycle.DeployAnchor().Add(-u.minLead()); start.After(latest) {
+		start = latest
+	}
+	if finish := e.Lifecycle.EffectiveFinishAt(); finish != nil && end.Before(*finish) {
+		end = finish.Add(r.TailGap)
+		if withdraw := withdrawAt(e); withdraw != nil && end.After(*withdraw) {
+			end = *withdraw
+		}
+	}
+	if start.Equal(r.Window.Start) && end.Equal(r.Window.End) {
+		return false, nil
+	}
+	if _, err = u.SetEventResourceReservation(ctx, eventID, EventReservationInput{WindowStart: &start, WindowEnd: &end}, by); err != nil {
+		return false, err
+	}
+	return true, nil
 }

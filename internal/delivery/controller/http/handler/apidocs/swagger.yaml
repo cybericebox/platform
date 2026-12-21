@@ -839,6 +839,7 @@ definitions:
     - event.tasks.update
     - event.tasks.delete
     - event.tasks.export
+    - event.run.control
     - event.exercises.list
     - event.exercises.read
     - event.exercises.create
@@ -972,6 +973,7 @@ definitions:
     - EventTasksUpdate
     - EventTasksDelete
     - EventTasksExport
+    - EventRunControl
     - EventExercisesList
     - EventExercisesRead
     - EventExercisesCreate
@@ -2978,6 +2980,13 @@ definitions:
         description: 'State is computed from time: upcoming | open | closed.'
         type: string
     type: object
+  event.extendRunRequest:
+    properties:
+      Minutes:
+        type: integer
+      PartID:
+        type: string
+    type: object
   event.facetResponse:
     properties:
       Counts:
@@ -3766,6 +3775,17 @@ definitions:
       UserID:
         type: string
     type: object
+  event.pressRunRequest:
+    properties:
+      KeepEnd:
+        description: KeepEnd keeps the end time; the default keeps the duration.
+        type: boolean
+      PartID:
+        type: string
+      StartAnyway:
+        description: StartAnyway starts although machines are not ready (logged).
+        type: boolean
+    type: object
   event.previewAvailabilityResponse:
     properties:
       Available:
@@ -4306,6 +4326,99 @@ definitions:
         - normal
         - full
         type: string
+    type: object
+  event.runPartRequest:
+    properties:
+      PartID:
+        type: string
+    type: object
+  event.runPartResponse:
+    properties:
+      CanCancel:
+        description: 'CanCancel: pressed, and more than a second is left before T0
+          by the database clock.'
+        type: boolean
+      CountdownSeconds:
+        type: integer
+      EndAt:
+        type: string
+        x-nullable: true
+      Kind:
+        type: integer
+      Name:
+        type: string
+      PartID:
+        description: PartID is null for the event itself.
+        type: string
+        x-nullable: true
+      Phase:
+        description: 'Phase: waiting (by the button, not pressed) | upcoming | countdown
+          | open | closed.'
+        type: string
+      PlannedEndAt:
+        type: string
+        x-nullable: true
+      PlannedStartAt:
+        type: string
+        x-nullable: true
+      Press:
+        allOf:
+        - $ref: '#/definitions/event.runPressPreviewResponse'
+        description: Press is set while the button can be pressed.
+        x-nullable: true
+      StartAt:
+        type: string
+      StartMode:
+        type: integer
+      StartedAt:
+        type: string
+        x-nullable: true
+    type: object
+  event.runPressPreviewResponse:
+    properties:
+      EndKeepDuration:
+        description: EndKeepDuration is the end when the duration is kept (the default);
+          EndKeepEnd when the end time is kept.
+        type: string
+        x-nullable: true
+      EndKeepEnd:
+        type: string
+        x-nullable: true
+      ShiftSeconds:
+        description: 'ShiftSeconds is how far the start moves against the plan (negative:
+          earlier).'
+        type: integer
+      T0:
+        description: T0 is when everything would open if the button were pressed now.
+        type: string
+    type: object
+  event.runReadinessResponse:
+    properties:
+      Ready:
+        type: boolean
+      StandsNotReady:
+        type: integer
+      Teams:
+        items:
+          type: string
+        type: array
+      UnpublishedTasks:
+        type: integer
+    type: object
+  event.runStateResponse:
+    properties:
+      Event:
+        $ref: '#/definitions/event.runPartResponse'
+      Now:
+        description: Now is the clock of the database; the page counts the countdown
+          by it.
+        type: string
+      Parts:
+        items:
+          $ref: '#/definitions/event.runPartResponse'
+        type: array
+      Readiness:
+        $ref: '#/definitions/event.runReadinessResponse'
     type: object
   event.scheduleChangeResponse:
     properties:
@@ -26132,6 +26245,133 @@ paths:
                   $ref: '#/definitions/event.resultsSettingsResponse'
               type: object
       summary: Open the results (Open results) or restore the freeze
+      tags:
+      - events
+  /events/{id}/manage/run:
+    get:
+      description: The event and each part with their phase, the clock of the database,
+        the readiness of machines and tasks, and, while the button can be pressed,
+        both ends the press would give (keeping the duration or keeping the end time).
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: 'Run state of the event: the start by the button and the parts'
+      tags:
+      - events
+  /events/{id}/manage/run/extend:
+    post:
+      consumes:
+      - application/json
+      description: Minutes 1..720. A longer window the laboratory cannot hold is refused
+        (run_no_capacity) and nothing changes.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: extension
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.extendRunRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Move the end of the event or of a part later
+      tags:
+      - events
+  /events/{id}/manage/run/start:
+    post:
+      consumes:
+      - application/json
+      description: T0 is the database clock plus the countdown; it overwrites the
+        planned start, which is kept. The end keeps the duration unless KeepEnd. A
+        second press while T0 is set returns the same T0. Machines or tasks that are
+        not ready refuse the press with the list (run_not_ready) unless StartAnyway.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: press
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.pressRunRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Press the start button of the event or of a part
+      tags:
+      - events
+  /events/{id}/manage/run/start/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Allowed only while more than a second is left before T0 by the
+        database clock; the planned start and end come back.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event or part
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.runPartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Take the press back
       tags:
       - events
   /events/{id}/manage/scoring:

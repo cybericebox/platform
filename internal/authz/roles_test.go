@@ -168,6 +168,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"cyberbrain.runs.read",
 	},
 	"event_owner": {
+		"event.run.control",
 		"exercises.testlab.start",
 		"event.read",
 		"event.settings.read",
@@ -228,6 +229,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.archived.read",
 	},
 	"event_manager": {
+		"event.run.control",
 		"exercises.testlab.start",
 		"event.read",
 		"event.settings.read",
@@ -287,6 +289,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.archived.read",
 	},
 	"event_moderator": {
+		"event.run.control",
 		"exercises.testlab.start",
 		"event.read",
 		"event.settings.read",

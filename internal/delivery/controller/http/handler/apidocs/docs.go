@@ -16367,6 +16367,206 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/run": {
+            "get": {
+                "description": "The event and each part with their phase, the clock of the database, the readiness of machines and tasks, and, while the button can be pressed, both ends the press would give (keeping the duration or keeping the end time).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Run state of the event: the start by the button and the parts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/run/extend": {
+            "post": {
+                "description": "Minutes 1..720. A longer window the laboratory cannot hold is refused (run_no_capacity) and nothing changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Move the end of the event or of a part later",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "extension",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.extendRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/run/start": {
+            "post": {
+                "description": "T0 is the database clock plus the countdown; it overwrites the planned start, which is kept. The end keeps the duration unless KeepEnd. A second press while T0 is set returns the same T0. Machines or tasks that are not ready refuse the press with the list (run_not_ready) unless StartAnyway.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Press the start button of the event or of a part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "press",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.pressRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/run/start/cancel": {
+            "post": {
+                "description": "Allowed only while more than a second is left before T0 by the database clock; the planned start and end come back.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Take the press back",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "event or part",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.runPartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/scoring": {
             "get": {
                 "produces": [
@@ -32874,6 +33074,7 @@ const docTemplate = `{
                 "event.tasks.update",
                 "event.tasks.delete",
                 "event.tasks.export",
+                "event.run.control",
                 "event.exercises.list",
                 "event.exercises.read",
                 "event.exercises.create",
@@ -33007,6 +33208,7 @@ const docTemplate = `{
                 "EventTasksUpdate",
                 "EventTasksDelete",
                 "EventTasksExport",
+                "EventRunControl",
                 "EventExercisesList",
                 "EventExercisesRead",
                 "EventExercisesCreate",
@@ -35928,6 +36130,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.extendRunRequest": {
+            "type": "object",
+            "properties": {
+                "Minutes": {
+                    "type": "integer"
+                },
+                "PartID": {
+                    "type": "string"
+                }
+            }
+        },
         "event.facetResponse": {
             "type": "object",
             "properties": {
@@ -37063,6 +37276,22 @@ const docTemplate = `{
                 }
             }
         },
+        "event.pressRunRequest": {
+            "type": "object",
+            "properties": {
+                "KeepEnd": {
+                    "description": "KeepEnd keeps the end time; the default keeps the duration.",
+                    "type": "boolean"
+                },
+                "PartID": {
+                    "type": "string"
+                },
+                "StartAnyway": {
+                    "description": "StartAnyway starts although machines are not ready (logged).",
+                    "type": "boolean"
+                }
+            }
+        },
         "event.previewAvailabilityResponse": {
             "type": "object",
             "properties": {
@@ -37809,6 +38038,135 @@ const docTemplate = `{
                         "normal",
                         "full"
                     ]
+                }
+            }
+        },
+        "event.runPartRequest": {
+            "type": "object",
+            "properties": {
+                "PartID": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.runPartResponse": {
+            "type": "object",
+            "properties": {
+                "CanCancel": {
+                    "description": "CanCancel: pressed, and more than a second is left before T0 by the database clock.",
+                    "type": "boolean"
+                },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
+                "EndAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Kind": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "PartID": {
+                    "description": "PartID is null for the event itself.",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Phase": {
+                    "description": "Phase: waiting (by the button, not pressed) | upcoming | countdown | open | closed.",
+                    "type": "string"
+                },
+                "PlannedEndAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "PlannedStartAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Press": {
+                    "description": "Press is set while the button can be pressed.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.runPressPreviewResponse"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "StartAt": {
+                    "type": "string"
+                },
+                "StartMode": {
+                    "type": "integer"
+                },
+                "StartedAt": {
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
+        "event.runPressPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "EndKeepDuration": {
+                    "description": "EndKeepDuration is the end when the duration is kept (the default); EndKeepEnd when the end time is kept.",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "EndKeepEnd": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "ShiftSeconds": {
+                    "description": "ShiftSeconds is how far the start moves against the plan (negative: earlier).",
+                    "type": "integer"
+                },
+                "T0": {
+                    "description": "T0 is when everything would open if the button were pressed now.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.runReadinessResponse": {
+            "type": "object",
+            "properties": {
+                "Ready": {
+                    "type": "boolean"
+                },
+                "StandsNotReady": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "UnpublishedTasks": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runStateResponse": {
+            "type": "object",
+            "properties": {
+                "Event": {
+                    "$ref": "#/definitions/event.runPartResponse"
+                },
+                "Now": {
+                    "description": "Now is the clock of the database; the page counts the countdown by it.",
+                    "type": "string"
+                },
+                "Parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPartResponse"
+                    }
+                },
+                "Readiness": {
+                    "$ref": "#/definitions/event.runReadinessResponse"
                 }
             }
         },

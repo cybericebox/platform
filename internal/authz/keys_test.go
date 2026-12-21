@@ -11,8 +11,8 @@ import (
 
 func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 	keys := Catalogue()
-	if len(keys) != 130 {
-		t.Fatalf("catalogue has %d keys, Appendix A.2 has 130", len(keys))
+	if len(keys) != 131 {
+		t.Fatalf("catalogue has %d keys, Appendix A.2 has 130 plus event.run.control (wave 2; the spec lists it with the next edit)", len(keys))
 	}
 	seen := map[Key]bool{}
 	counts := map[string]int{}
@@ -35,7 +35,7 @@ func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 			counts["implicit"]++
 		}
 	}
-	want := map[string]int{"platform": 69, "event": 58, "public": 1, "implicit": 2}
+	want := map[string]int{"platform": 69, "event": 59, "public": 1, "implicit": 2}
 	for kind, n := range want {
 		if counts[kind] != n {
 			t.Errorf("%s keys: got %d, want %d (A.1)", kind, counts[kind], n)
