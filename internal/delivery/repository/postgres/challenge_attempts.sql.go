@@ -929,39 +929,53 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 	return items, nil
 }
 
-const listTeamReviewPending = `-- name: ListTeamReviewPending :many
-SELECT DISTINCT tc.event_challenge_id
-FROM challenge_attempts a
-JOIN effective_challenge_attempts e ON e.id = a.id
-JOIN team_challenges tc ON tc.id = a.team_challenge_id
-WHERE a.event_id = $1
-  AND a.event_team_id = $2
-  AND a.reviewed
-  AND NOT e.effective_correct
-  AND e.decision = 0
-  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id))
+const listTeamReviewState = `-- name: ListTeamReviewState :many
+SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason, s.decided_at
+FROM (SELECT DISTINCT ON (tc.event_challenge_id)
+             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, e.decided_at
+      FROM challenge_attempts a
+      JOIN effective_challenge_attempts e ON e.id = a.id
+      JOIN team_challenges tc ON tc.id = a.team_challenge_id
+      WHERE a.event_id = $1
+        AND a.event_team_id = $2
+        AND a.reviewed
+      ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
+WHERE NOT s.effective_correct
 `
 
-type ListTeamReviewPendingParams struct {
+type ListTeamReviewStateParams struct {
 	EventID     uuid.UUID `json:"event_id"`
 	EventTeamID uuid.UUID `json:"event_team_id"`
 }
 
-// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
-// answer the team replaced with a new one waits for nobody.
-func (q *Queries) ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listTeamReviewPending, arg.EventID, arg.EventTeamID)
+type ListTeamReviewStateRow struct {
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	Pending          bool      `json:"pending"`
+	Reason           string    `json:"reason"`
+	DecidedAt        time.Time `json:"decided_at"`
+}
+
+// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
+// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one
+// counts for nothing: only the newest answer of a task says where it stands.
+func (q *Queries) ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error) {
+	rows, err := q.db.Query(ctx, listTeamReviewState, arg.EventID, arg.EventTeamID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ListTeamReviewStateRow{}
 	for rows.Next() {
-		var event_challenge_id uuid.UUID
-		if err := rows.Scan(&event_challenge_id); err != nil {
+		var i ListTeamReviewStateRow
+		if err := rows.Scan(
+			&i.EventChallengeID,
+			&i.Pending,
+			&i.Reason,
+			&i.DecidedAt,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, event_challenge_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

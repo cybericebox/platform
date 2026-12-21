@@ -7268,10 +7268,11 @@ definitions:
         type: integer
       Closed:
         type: boolean
-      CoverFileID:
+      CoverURL:
         description: |-
-          CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded
-          from the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.
+          CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected
+          route as the files of the task, so it is served only for a task that is on the board, a locked or closed one
+          too); null when the big task has no cover.
         type: string
       EventChallengeID:
         type: string
@@ -7338,6 +7339,11 @@ definitions:
         description: 'ReviewPending: an answer of the own team waits for a person
           to check it (it is not wrong).'
         type: boolean
+      ReviewReturnReason:
+        description: |-
+          ReviewReturnReason: the newest answer was returned by the reviewer, with these words; null otherwise. A new
+          answer can be sent at once and clears it.
+        type: string
       Snapshot:
         type: object
       SolveCount:

@@ -1903,9 +1903,10 @@ type Querier interface {
 	// The newest answer of one team to each of its tasks (all attempts, practice ones included).
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
-	// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
-	// answer the team replaced with a new one waits for nobody.
-	ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error)
+	// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
+	// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one
+	// counts for nothing: only the newest answer of a task says where it stands.
+	ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.
 	ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamScoreTimelineRow, error)

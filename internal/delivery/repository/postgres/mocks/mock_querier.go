@@ -12918,19 +12918,19 @@ func (mr *MockQuerierMockRecorder) ListTeamResultAttempts(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamResultAttempts", reflect.TypeOf((*MockQuerier)(nil).ListTeamResultAttempts), ctx, arg)
 }
 
-// ListTeamReviewPending mocks base method.
-func (m *MockQuerier) ListTeamReviewPending(ctx context.Context, arg postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error) {
+// ListTeamReviewState mocks base method.
+func (m *MockQuerier) ListTeamReviewState(ctx context.Context, arg postgres.ListTeamReviewStateParams) ([]postgres.ListTeamReviewStateRow, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTeamReviewPending", ctx, arg)
-	ret0, _ := ret[0].([]uuid.UUID)
+	ret := m.ctrl.Call(m, "ListTeamReviewState", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListTeamReviewStateRow)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// ListTeamReviewPending indicates an expected call of ListTeamReviewPending.
-func (mr *MockQuerierMockRecorder) ListTeamReviewPending(ctx, arg any) *gomock.Call {
+// ListTeamReviewState indicates an expected call of ListTeamReviewState.
+func (mr *MockQuerierMockRecorder) ListTeamReviewState(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamReviewPending", reflect.TypeOf((*MockQuerier)(nil).ListTeamReviewPending), ctx, arg)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamReviewState", reflect.TypeOf((*MockQuerier)(nil).ListTeamReviewState), ctx, arg)
 }
 
 // ListTeamScoreTimeline mocks base method.

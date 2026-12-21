@@ -741,6 +741,9 @@ type OwnChallengeView struct {
 	CoverFileID *uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
 	ReviewPending bool
+	// ReviewReturnReason is set when the newest answer of the team to a reviewed question was returned: the words of the
+	// reviewer. Sending a new answer clears it.
+	ReviewReturnReason *string
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.

@@ -25,7 +25,7 @@ type Queries interface {
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
-	ListTeamReviewPending(context.Context, postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error)
+	ListTeamReviewState(context.Context, postgres.ListTeamReviewStateParams) ([]postgres.ListTeamReviewStateRow, error)
 	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
@@ -210,15 +210,23 @@ func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, tea
 	return out, nil
 }
 
-// ListTeamReviewPending returns the tasks (event challenges) on which the team has an answer waiting for a person.
-func (r *Repository) ListTeamReviewPending(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]bool, error) {
-	ids, err := r.q.ListTeamReviewPending(ctx, postgres.ListTeamReviewPendingParams{EventID: eventID, EventTeamID: teamID})
+// ReviewState is where the newest reviewed answer of a task of a team stands: it waits for a person (Pending) or was
+// returned with Reason.
+type ReviewState struct {
+	Pending bool
+	Reason  string
+}
+
+// ListTeamReviewState returns, by event challenge, the tasks on which the team has a reviewed answer that nobody
+// accepted: waiting or returned. A task with no such answer is absent.
+func (r *Repository) ListTeamReviewState(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]ReviewState, error) {
+	rows, err := r.q.ListTeamReviewState(ctx, postgres.ListTeamReviewStateParams{EventID: eventID, EventTeamID: teamID})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	out := make(map[uuid.UUID]ReviewState, len(rows))
+	for _, row := range rows {
+		out[row.EventChallengeID] = ReviewState{Pending: row.Pending, Reason: row.Reason}
 	}
 	return out, nil
 }

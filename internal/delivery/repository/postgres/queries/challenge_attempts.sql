@@ -146,19 +146,21 @@ WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
 ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC;
 
--- name: ListTeamReviewPending :many
--- The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
--- answer the team replaced with a new one waits for nobody.
-SELECT DISTINCT tc.event_challenge_id
-FROM challenge_attempts a
-JOIN effective_challenge_attempts e ON e.id = a.id
-JOIN team_challenges tc ON tc.id = a.team_challenge_id
-WHERE a.event_id = sqlc.arg(event_id)
-  AND a.event_team_id = sqlc.arg(event_team_id)
-  AND a.reviewed
-  AND NOT e.effective_correct
-  AND e.decision = 0
-  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id));
+-- name: ListTeamReviewState :many
+-- Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
+-- verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one
+-- counts for nothing: only the newest answer of a task says where it stands.
+SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason, s.decided_at
+FROM (SELECT DISTINCT ON (tc.event_challenge_id)
+             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, e.decided_at
+      FROM challenge_attempts a
+      JOIN effective_challenge_attempts e ON e.id = a.id
+      JOIN team_challenges tc ON tc.id = a.team_challenge_id
+      WHERE a.event_id = sqlc.arg(event_id)
+        AND a.event_team_id = sqlc.arg(event_team_id)
+        AND a.reviewed
+      ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
+WHERE NOT s.effective_correct;
 
 -- name: ListTeamChallengeAttempts :many
 -- The answers of one team to one task, newest first (the caller asks for one row more than it shows).

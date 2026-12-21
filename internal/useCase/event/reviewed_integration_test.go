@@ -162,6 +162,11 @@ func TestReviewed_AnAnswerWaitsForAPersonAndHisDecisionCounts(t *testing.T) {
 	if !f.solved(t) {
 		t.Fatal("the accepted answer must solve the question")
 	}
+	// The solve counts from the moment the answer was sent, not from the moment it was checked.
+	if n := f.count(t, `SELECT count(*) FROM team_challenge_solves s, challenge_attempts a
+		WHERE a.id = $1 AND s.team_challenge_id = a.team_challenge_id AND s.solved_at = a.received_at AND s.solved_at < now() - interval '10 milliseconds'`, queue[0].ID); n != 1 {
+		t.Fatalf("the solve must carry the time the answer was sent (count %d)", n)
+	}
 	if left := f.queue(t); len(left) != 0 {
 		t.Fatalf("the queue after the decision = %+v, want empty", left)
 	}
@@ -181,6 +186,9 @@ func TestReviewed_ARejectedAnswerCanBeSentAgainAndTheAttemptLimitDoesNotApply(t 
 		if err != nil || !result.Pending {
 			t.Fatalf("round %d: submit = %+v, %v; a reviewed answer is not limited by the wrong-answer limit", round, result, err)
 		}
+		if view := f.boardView(t); !view.ReviewPending || view.ReviewReturnReason != nil {
+			t.Fatalf("round %d: a new answer waits and clears the reason, got %v / %v", round, view.ReviewPending, view.ReviewReturnReason)
+		}
 		queue := f.queue(t)
 		if len(queue) != 1 {
 			t.Fatalf("round %d: the queue = %+v", round, queue)
@@ -188,6 +196,10 @@ func TestReviewed_ARejectedAnswerCanBeSentAgainAndTheAttemptLimitDoesNotApply(t 
 		f.decide(t, queue[0].ID, challengeAttempt.DecisionRejected)
 		if len(f.queue(t)) != 0 {
 			t.Fatalf("round %d: a rejected answer leaves the queue", round)
+		}
+		// The team reads why it was returned, and sending a new answer clears the words (checked in the next round).
+		if view := f.boardView(t); view.ReviewPending || view.ReviewReturnReason == nil || *view.ReviewReturnReason != "read it" {
+			t.Fatalf("round %d: board = pending %v, reason %v; want the answer returned with its reason", round, view.ReviewPending, view.ReviewReturnReason)
 		}
 	}
 	if f.solved(t) {
