@@ -25,21 +25,25 @@ const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2
 
 const names = () => [...document.querySelectorAll(".event-task__name")].map(node => node.textContent);
 
-describe("a page that blocks the tasks", () => {
-    it("leaves one centred line with the way to it, and nothing else", () => {
-        render(<QueryClientProvider client={new QueryClient()}>
-            <Board blocking={blockingSchema.parse({Kind: "form", Title: "Pledge", Blocks: ["tasks"]})} eventID="e" mode="participant" challenges={[]} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
-        </QueryClientProvider>);
-        const link = screen.getByRole("link", {name: "Pledge"});
-        expect(link.getAttribute("href")).toBe("/forms");
-        expect(link.parentElement?.textContent).toBe("Спершу підтвердьте: Pledge");
+describe("pages that block", () => {
+    const board2 = (blocking: unknown[], challenges: OwnChallenge[] = []) => render(<QueryClientProvider client={new QueryClient()}>
+        <Board blocking={blocking.map(item => blockingSchema.parse(item))} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+    </QueryClientProvider>);
+    it("leaves one centred line for each item that holds the tasks, with the way to it", () => {
+        board2([{Kind: "form", Title: "Pledge", Blocks: ["challenge.view"]}, {Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.view", "challenge.submit"]}]);
+        expect(screen.getByRole("link", {name: "Pledge"}).getAttribute("href")).toBe("/forms");
+        expect(screen.getByRole("link", {name: "Rules"}).getAttribute("href")).toBe("/rules");
         expect(document.querySelector(".event-bigtasks, .ib-board, .ib-empty")).toBeNull();
     });
-    it("keeps the usual empty board when the block does not hold the tasks", () => {
-        render(<QueryClientProvider client={new QueryClient()}>
-            <Board blocking={blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["answers"]})} eventID="e" mode="participant" challenges={[]} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
-        </QueryClientProvider>);
+    it("keeps the usual empty board when nothing holds the tasks", () => {
+        board2([{Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.submit"]}]);
         expect(screen.queryByRole("link", {name: "Rules"})).toBeNull();
+    });
+    it("puts the line in place of the answer field when only the answers are held", () => {
+        window.history.replaceState(null, "", `/challenges?task=${uuid(701)}`);
+        board2([{Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.submit"]}], [question(1, 1)]);
+        expect(screen.getByRole("link", {name: "Rules"})).toBeTruthy();
+        expect(screen.queryByRole("textbox", {name: "Прапор"})).toBeNull();
     });
 });
 

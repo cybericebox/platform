@@ -6,7 +6,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {GuestShell} from "./GuestShell";
 
 const route = vi.hoisted(() => ({pathname: "/p/rules"}));
-vi.mock("next/navigation", () => ({usePathname: () => route.pathname}));
+vi.mock("next/navigation", () => ({usePathname: () => route.pathname, useRouter: () => ({push: vi.fn()})}));
 vi.mock("./EventNavigation", () => ({EventNavbar: () => <nav aria-label="Event navigation" />, AccountMenu: () => <button type="button">Account</button>}));
 vi.mock("./InboxButton", () => ({InboxButton: () => <button type="button">Inbox</button>}));
 

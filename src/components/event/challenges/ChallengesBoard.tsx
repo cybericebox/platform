@@ -7,7 +7,7 @@ import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {getPreviewBoard, previewBoardKey} from "@/api/participantPreview";
-import {getOwnBoard, blocksTasks, type BoardBlocking, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
+import {getOwnBoard, blockingOf, BLOCKS_VIEW, type BoardBlocking, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
 import {getModeratorsBoard, type ModeratorSubmission} from "@/api/moderatorsBoard";
 import {applySubmission, applyModeratorSubmission, reconcileBoard, reconcileChallenges} from "./labLifecycleCache";
 import {getManageAccess} from "@/api/manage";
@@ -101,10 +101,10 @@ function Page({banners, countdown, children}: {banners?: ReactNode; countdown?: 
     </div>;
 }
 
-export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null, bigTasks = [], blocking = null}: {
+export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null, bigTasks = [], blocking = []}: {
     eventID: string; mode: BoardMode; challenges: OwnChallenge[]; stages?: BoardStage[]; nextOpensAt?: string | null; teamMode: boolean; finished: boolean;
     // «list»: the big tasks with their progress; «tiles»: every question as a tile (the organizer's choice). eventFinish: the event's closing time, to show a task's own only when it differs.
-    view?: "list" | "tiles"; eventFinish?: string | null; bigTasks?: BigTaskInfo[]; blocking?: BoardBlocking | null;
+    view?: "list" | "tiles"; eventFinish?: string | null; bigTasks?: BigTaskInfo[]; blocking?: BoardBlocking[];
     showDifficulty: boolean; showHints: boolean; hintChargeMode?: HintChargeMode; onRefresh: () => void; onSolved?: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => void; banners?: ReactNode; countdown?: ReactNode;
 }) {
     const [selectedID, setSelectedID] = useState<string | null>(null);
@@ -140,12 +140,12 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const tileGroups = shownGroups.map(group => ({...group, visible: group.visible.map(task => task.EventChallengeID === preparingID && task.EventChallengeID === selectedID
         ? {...task, Locked: true, LockedBusy: true, LockedNote: t("challenges.lab.starting")} : task)}));
     const board = {groups: tileGroups, showDifficulty, acceptedID, onOpen: open, toolbar, emptyMessage, onResetFilters: () => setFilters(DEFAULT_BOARD_FILTERS)};
-    const taskModal = {eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode,
+    const taskModal = {blocking, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode,
         onAccepted: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => { setAcceptedID(challengeID); onSolved?.(challengeID, result); onRefresh(); },
         onRejected: onRefresh, onHintUnlocked: onRefresh};
     return <Page banners={banners} countdown={countdown}>
-        {!challenges.length && blocking && blocksTasks(blocking) ? <BlockedPage blocking={blocking} /> : !challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} blocking={blocking} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
-        {!current && <ChallengeModal challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
+        {!challenges.length && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedPage items={blockingOf(blocking, BLOCKS_VIEW)} /> : !challenges.length ? <EmptyState message={t("challenges.emptyMessage")} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} blocking={blocking} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
+        {!current && <ChallengeModal blocking={blocking} challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
             showDifficulty={showDifficulty} showHints={showHints} hintChargeMode={hintChargeMode}
             onOpeningChange={openingChanged}
             onClose={() => {setSelectedID(null); setPreparingID(null);}}

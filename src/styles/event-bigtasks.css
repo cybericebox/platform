@@ -40,3 +40,7 @@ a.event-bigtask:hover{background:var(--ib-hover);text-decoration:none}
 .event-waiting__line--small{font-size:var(--ib-fs-20)}
 .event-waiting__clock{margin:0;font-size:32px;line-height:1;color:var(--ib-ink);letter-spacing:-.02em}
 .event-waiting__clock.is-last{font-size:96px}
+
+.event-confirm{display:flex;justify-content:center;padding:var(--ib-8) 0 var(--ib-4)}
+.event-blocked{margin:var(--ib-2) 0;font-size:var(--ib-fs-14);color:var(--ib-body)}
+.event-bigtask__blocked{margin:0}

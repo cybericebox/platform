@@ -117,15 +117,19 @@ export const bigTaskSchema = z.object({
     Solved: z.number().int().default(0),
 });
 export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
-// The page or the form the organizer marked «blocks until done»: what it blocks and the way to it.
+// A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
+// tasks), challenge.submit (answers and hints), lab.access (machines and VPN).
+export const BLOCKS_VIEW = "challenge.view";
+export const BLOCKS_SUBMIT = "challenge.submit";
+export const BLOCKS_LAB = "lab.access";
 export const blockingSchema = z.object({
-    Kind: z.enum(["page", "form"]).catch("page"), Slug: z.string().default(""), Title: z.string().default(""),
+    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().default(""), Slug: z.string().default(""), Title: z.string().default(""),
     Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
 });
 export type BoardBlocking = z.infer<typeof blockingSchema>;
 export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? "/forms" : `/${blocking.Slug}`;
-// The tasks as a whole wait for it: the board then comes without tasks.
-export const blocksTasks = (blocking: BoardBlocking | null | undefined) => !!blocking && blocking.Blocks.includes("tasks");
+// The items that hold one capability back.
+export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({
     ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean().default(false),
@@ -144,7 +148,7 @@ export const ownBoardSchema = z.object({
     Stages: z.array(boardStageSchema).nullish().transform(value => value ?? []),
     ServerNow: z.string(),
     BigTasks: z.array(bigTaskSchema).nullish().transform(value => value ?? []),
-    Blocking: blockingSchema.nullish().transform(value => value ?? null),
+    Blocking: z.array(blockingSchema).nullish().transform(value => value ?? []),
     CurrentStage: currentStageSchema.nullish().transform(value => value ?? null),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,

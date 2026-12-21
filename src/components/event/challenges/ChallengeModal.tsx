@@ -21,6 +21,8 @@ import {
     type BoardStage, type ChallengeHint, type OwnChallenge, type ChallengeSubmission,
 } from "@/api/participantChallenges";
 import {reportTaskOpened} from "@/api/taskOpenedBeacon";
+import {blockingOf, BLOCKS_LAB, BLOCKS_SUBMIT, type BoardBlocking} from "@/api/participantChallenges";
+import {BlockedLines} from "./BlockedPage";
 import {useParticipantPreview} from "../ParticipantPreview";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {getTestRunLengths, initialLength, testRunLengthsKey} from "@/api/testRunLengths";
@@ -225,7 +227,9 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
 }
 
 // React port of ds-v2 IB.ChallengeModal on a native <dialog>.
-export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false}: {
+export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false, blocking = []}: {
+    // Pages and forms that hold back answers (challenge.submit) or machines (lab.access): their line stands in place.
+    blocking?: BoardBlocking[];
     // The task page: the question shows in the page itself (no dialog, no close button, no points or tabs of its own).
     inline?: boolean;
     challenge: OwnChallenge | null;
@@ -523,6 +527,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const practiceSolved = !!challenge?.Practice && !solved;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
     const exhausted = left === 0;
+    const submitBlocked = blockingOf(blocking, BLOCKS_SUBMIT);
+    const labBlocked = blockingOf(blocking, BLOCKS_LAB);
     // The attempts the team has made on this question, known while the number is limited (MaxAttempts and what is left).
     const usedAttempts = challenge && !moderators && challenge.MaxAttempts != null && left !== null ? Math.max(0, challenge.MaxAttempts - left) : null;
     const shownHints = showHints && challenge?.HintsEnabled ? challenge.Hints : [];
@@ -616,7 +622,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 {(solved || practiceSolved || accepted) && <SolvedPanel challenge={challenge} practice={practiceSolved || (accepted && practiceAnswer)} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
                 {!solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>
-                {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
+                {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
+                {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
                     <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.flag")}</label>
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">
@@ -634,7 +641,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
                 </form>}
-                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
+                {inline && challenge.Infrastructure && labBlocked.length > 0 && !moderators && <section className="event-machines"><BlockedLines items={labBlocked} /></section>}
+                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
             </div>
             {solvesVisible && !inline && <div className="ib-cmodal__body ib-cmodal__body--solves" id={`${id}-p2`} role="tabpanel" aria-labelledby={`${id}-tab2`} hidden={tab !== "solves"}>
                 {tab === "solves" && <ChallengeSolvesTab key={challenge.EventChallengeID} eventID={eventID} challengeID={challenge.EventChallengeID} moderators={moderators} previewTask={isPreview ? challenge : undefined} enabled />}

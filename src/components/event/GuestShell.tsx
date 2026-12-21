@@ -13,6 +13,7 @@ import {SiteBannerBar} from "./SiteBanners";
 import {EventFooter} from "./EventFooter";
 import {SkipLink} from "@/components/ui/SkipLink";
 import {ParticipantFrame} from "./ParticipantTower";
+import {BlockingPageConfirm} from "./BlockingPageConfirm";
 
 const GuestEventContext = createContext<PublicEventInfo | null>(null);
 export const useGuestEvent = () => useContext(GuestEventContext);
@@ -39,7 +40,7 @@ export function GuestShell({event, authenticated, pending = false, notice, child
         <SkipLink />
         <SiteBannerBar eventID={event.EventID} />
         <ParticipantFrame event={event} participant={participant}>
-            {notice}<div className="event-page-content"><MissingFieldsNotice eventID={event.EventID} ownTeam={participant.ownTeam} />{children}</div>
+            {notice}<div className="event-page-content"><MissingFieldsNotice eventID={event.EventID} ownTeam={participant.ownTeam} />{children}<BlockingPageConfirm eventID={event.EventID} /></div>
         </ParticipantFrame>
     </div></EventVpnProvider></ParticipantContext.Provider></GuestEventContext.Provider>;
     return <GuestEventContext.Provider value={event}><ParticipantContext.Provider value={participant}><EventVpnProvider eventID={event.EventID} eventTag={event.Tag} moderators={preview.active} enabled={vpnEnabled}><div className="event-guest-shell">

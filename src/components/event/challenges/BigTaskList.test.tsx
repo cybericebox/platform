@@ -53,7 +53,7 @@ describe("buildBigTasks", () => {
 
 describe("BigTaskList", () => {
     it("names the page that has to be confirmed first, as a link", () => {
-        const blocking = blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Правила заходу", Blocks: ["tasks"]});
+        const blocking = [blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Правила заходу", Blocks: ["challenge.view"]})];
         render(<BigTaskList blocking={blocking} tasks={buildBigTasks([], [info({ID: A, Name: "Locked", State: "closed", Reason: "confirmation"})])} eventFinish={null} onOpen={vi.fn()} />);
         const link = screen.getByRole("link", {name: "Правила заходу"});
         expect(link.getAttribute("href")).toBe("/rules");
