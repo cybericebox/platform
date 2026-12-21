@@ -728,6 +728,11 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
+	// CoverFileID is the cover of the big task the task belongs to (served through the file route of the board); nil
+	// when it has none. A task whose name is shown shows its cover.
+	CoverFileID *uuid.UUID
+	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
+	ReviewPending bool
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.

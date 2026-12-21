@@ -7062,6 +7062,11 @@ definitions:
         type: integer
       Closed:
         type: boolean
+      CoverFileID:
+        description: |-
+          CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded
+          from the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.
+        type: string
       EventChallengeID:
         type: string
       EventExerciseID:
@@ -7123,6 +7128,10 @@ definitions:
         type: array
       Readiness:
         type: integer
+      ReviewPending:
+        description: 'ReviewPending: an answer of the own team waits for a person
+          to check it (it is not wrong).'
+        type: boolean
       Snapshot:
         type: object
       SolveCount:

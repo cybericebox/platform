@@ -41,6 +41,11 @@ type ownChallengeResponse struct {
 	Locked        bool                            `json:"Locked"`
 	Prerequisites []challengePrerequisiteResponse `json:"Prerequisites"`
 	Files         []challengeFileResponse         `json:"Files"`
+	// CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded
+	// from the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.
+	CoverFileID *uuid.UUID `json:"CoverFileID"`
+	// ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).
+	ReviewPending bool `json:"ReviewPending"`
 	// SolveCount is null when the event's solves setting hides the number from participants.
 	SolveCount *int64 `json:"SolveCount"`
 	// LastAnswer is the own team's newest answer to the task; null when the event hides it or there is none.
@@ -397,7 +402,7 @@ type labAccessResponse struct {
 
 func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Practice: v.Practice,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Practice: v.Practice, CoverFileID: v.CoverFileID, ReviewPending: v.ReviewPending,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
 	if v.SolvedBy != nil {

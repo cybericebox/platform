@@ -25,6 +25,7 @@ type Queries interface {
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
+	ListTeamReviewPending(context.Context, postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error)
 	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
@@ -35,7 +36,6 @@ type Queries interface {
 	GetTeamAttemptWindow(context.Context, postgres.GetTeamAttemptWindowParams) (postgres.GetTeamAttemptWindowRow, error)
 	GetTeamChallengeAttemptLimit(context.Context, uuid.UUID) (postgres.GetTeamChallengeAttemptLimitRow, error)
 	ListTeamChallengeAttemptLimits(context.Context, uuid.UUID) ([]postgres.ListTeamChallengeAttemptLimitsRow, error)
-	HasPendingReviewedAttempt(context.Context, uuid.UUID) (bool, error)
 }
 
 // LimitState is where a team stands against the flag attempt limit of one task: Max is the effective limit (the
@@ -206,6 +206,19 @@ func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, tea
 	out := make([]TeamChallengeAnswer, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, TeamChallengeAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Practice: row.Practice, ParticipantName: row.ParticipantName})
+	}
+	return out, nil
+}
+
+// ListTeamReviewPending returns the tasks (event challenges) on which the team has an answer waiting for a person.
+func (r *Repository) ListTeamReviewPending(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]bool, error) {
+	ids, err := r.q.ListTeamReviewPending(ctx, postgres.ListTeamReviewPendingParams{EventID: eventID, EventTeamID: teamID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
 	}
 	return out, nil
 }
@@ -389,9 +402,4 @@ type Identity struct{ TeamID, ChallengeID uuid.UUID }
 func (r *Repository) Identity(ctx context.Context, eventID, attemptID uuid.UUID) (Identity, error) {
 	row, err := r.q.GetEventSolutionAttemptIdentity(ctx, postgres.GetEventSolutionAttemptIdentityParams{ID: attemptID, EventID: eventID})
 	return Identity{TeamID: row.EventTeamID, ChallengeID: row.EventChallengeID}, err
-}
-
-// HasPendingReviewedAttempt reports an answer of the team challenge to a reviewed question that waits for a person.
-func (r *Repository) HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error) {
-	return r.q.HasPendingReviewedAttempt(ctx, teamChallengeID)
 }

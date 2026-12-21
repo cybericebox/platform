@@ -53,11 +53,6 @@ var ErrTooManyAttempts = err.ErrConflict.WithObjectCode(model.EventChallengeObje
 var ErrAttemptLimitInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("The maximum number of flag attempts is invalid").WithDetailCode(38)
 
-// ErrAnswerUnderReview: the team's previous answer to a reviewed question has no verdict yet (HTTP 409); the next one
-// waits for it.
-var ErrAnswerUnderReview = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("The previous answer to this task is still being reviewed").WithDetailCode(60)
-
 // ErrAttemptLimitReached: the team used all its wrong attempts on the task (HTTP 409). It is returned before any
 // flag check, so the answer is neither compared nor stored.
 var ErrAttemptLimitReached = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).

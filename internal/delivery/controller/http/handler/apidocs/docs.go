@@ -40900,6 +40900,10 @@ const docTemplate = `{
                 "Closed": {
                     "type": "boolean"
                 },
+                "CoverFileID": {
+                    "description": "CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded\nfrom the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.",
+                    "type": "string"
+                },
                 "EventChallengeID": {
                     "type": "string"
                 },
@@ -40984,6 +40988,10 @@ const docTemplate = `{
                 },
                 "Readiness": {
                     "type": "integer"
+                },
+                "ReviewPending": {
+                    "description": "ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).",
+                    "type": "boolean"
                 },
                 "Snapshot": {
                     "type": "object"

@@ -28,6 +28,7 @@ type Queries interface {
 	ListTeamSolveAwards(context.Context, uuid.UUID) ([]postgres.ListTeamSolveAwardsRow, error)
 	ListEventChallengeSolves(context.Context, postgres.ListEventChallengeSolvesParams) ([]postgres.ListEventChallengeSolvesRow, error)
 	ListFileSizes(context.Context, []uuid.UUID) ([]postgres.ListFileSizesRow, error)
+	ListEventExerciseCovers(context.Context, []uuid.UUID) ([]postgres.ListEventExerciseCoversRow, error)
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
 	UpdateTeamChallengeReadiness(context.Context, postgres.UpdateTeamChallengeReadinessParams) (int64, error)
 	PublishAvailableTeamChallenges(context.Context, postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error)
@@ -262,6 +263,23 @@ func (r *Repository) FileSizes(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 	}
 	for _, row := range rows {
 		out[row.ID] = row.SizeBytes
+	}
+	return out, nil
+}
+
+// EventExerciseCovers maps each given big task of an event to the cover of its pinned version; a task without one is
+// absent.
+func (r *Repository) EventExerciseCovers(ctx context.Context, eventExerciseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID, len(eventExerciseIDs))
+	if len(eventExerciseIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.q.ListEventExerciseCovers(ctx, eventExerciseIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.EventExerciseID] = row.CoverFileID
 	}
 	return out, nil
 }
