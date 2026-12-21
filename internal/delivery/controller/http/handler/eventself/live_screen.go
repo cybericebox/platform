@@ -192,7 +192,10 @@ type (
 // for this very event, or the optional session.
 func resultsAccess(ctx *gin.Context, eventID uuid.UUID) eventUseCase.ResultsAccess {
 	if screenEvent, ok := ctx.Request.Context().Value(liveScreenEventKey{}).(uuid.UUID); ok && screenEvent == eventID {
-		return eventUseCase.LiveScreenResultsAccess
+		access := eventUseCase.LiveScreenResultsAccess
+		// The results a screen link reads are cut to the blocks of its own layout.
+		access.ScreenToken, _ = ctx.Request.Context().Value(liveScreenTokenKey{}).(string)
+		return access
 	}
 	access := eventUseCase.ResultsAccess{Role: rbac.RolePublic}
 	if claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context()); found {

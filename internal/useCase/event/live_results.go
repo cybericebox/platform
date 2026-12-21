@@ -10,6 +10,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/backend/internal/model"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
 const liveResultsReplayLimit int32 = 500
@@ -50,6 +51,9 @@ type LiveResultsStream struct {
 	liveScreen bool
 	viewer     resultsViewer
 	viewerAt   time.Time
+	// needs are what a screen link's layout reads, taken with the viewer.
+	needs      eventContentModel.LiveDataNeeds
+	needsKnown bool
 }
 
 // LiveResultsSubscription replays the changes after a cursor, once per tick.
@@ -81,6 +85,18 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	}
 	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= liveViewerRefresh {
 		s.viewer, s.viewerAt = s.u.loadResultsViewer(ctx, s.eventID, s.access), now
+		if s.access.Screen {
+			// The organizer may publish another layout under an open stream: the screen then needs other data.
+			needs, needsErr := s.u.screenNeeds(ctx, s.eventID, s.access.ScreenToken)
+			if needsErr != nil {
+				return LiveResultsReplay{}, needsErr
+			}
+			changed := s.needsKnown && needs != s.needs
+			s.needs, s.needsKnown = needs, true
+			if changed {
+				return LiveResultsReplay{SnapshotRequired: true}, nil
+			}
+		}
 	}
 	policy := shared.policy(s.viewer)
 	if err = policy.readErr(now, s.liveScreen); err != nil {
@@ -143,6 +159,9 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		replay.Changes = append(replay.Changes, LiveResultChangeView{
 			Revision: replay.LastRevision, Kind: string(eventResultRepo.ChangeScoreboardRecalculated), Payload: json.RawMessage(`{}`), CreatedAt: now.UTC(),
 		})
+	}
+	if s.access.Screen {
+		replay.Changes = cutChangesForScreen(replay.Changes, s.needs)
 	}
 	return replay, nil
 }
