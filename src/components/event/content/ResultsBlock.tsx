@@ -34,11 +34,11 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
     if (screen.isError) {
         const closed = screen.error instanceof ManageApiError && [403, 404].includes(screen.error.status);
         return <div className="ib-block-results">{closed
-            ? <EmptyState compact message={t("scoreboard.hidden")} />
-            : <EventLoadError compact message={t("scoreboard.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />}</div>;
+            ? <EmptyState compact message={t("content.results.closed")} />
+            : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />}</div>;
     }
     if (!screen.data || !event || !state) return <div className="ib-block-results ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
-    if (results.isError && !results.data) return <div className="ib-block-results"><EventLoadError compact message={t("scoreboard.loadFailed")} error={results.error} onRetry={() => void results.refetch()} /></div>;
+    if (results.isError && !results.data) return <div className="ib-block-results"><EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} /></div>;
     const layout = liveSceneLayout(screen.data.Layout, state);
     // A narrow page (a phone) stacks the blocks; a wide one keeps the screen's own shape.
     const stack = box.width > 0 && box.width <= livePhoneWidth;

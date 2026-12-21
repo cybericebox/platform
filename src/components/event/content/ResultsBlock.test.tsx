@@ -43,7 +43,7 @@ describe("ResultsBlock", () => {
         api.screen.mockRejectedValue(new ManageApiError(404));
         api.useResults.mockReturnValue({results: {data: undefined, isError: false}, stream: "connecting"});
         mount();
-        await waitFor(() => expect(screen.getByText(t("scoreboard.hidden"))).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(t("content.results.closed"))).toBeTruthy());
         expect(screen.queryByTestId("canvas")).toBeNull();
     });
 

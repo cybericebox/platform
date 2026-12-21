@@ -26,6 +26,8 @@ export type LiveFact = {key: LiveFactKey; value: string; label: string; text: bo
 
 export function liveFacts(keys: LiveFactKey[], event: PublicEventInfo, results: ManageResultsSnapshot | undefined): LiveFact[] {
     const timeline = results?.Timeline ?? [];
+    // A cut reader (a screen link, a results block) gets ready numbers instead of the solve list.
+    const facts = results?.Facts ?? null;
     const out: LiveFact[] = [];
     for (const key of keys) {
         if (key === "teams") {
@@ -36,12 +38,13 @@ export function liveFacts(keys: LiveFactKey[], event: PublicEventInfo, results: 
             if (results?.Tasks === undefined) continue;
             out.push({key, value: livePoints(results.Tasks), label: tPlural("live.facts.tasks", results.Tasks), text: false});
         } else if (key === "solves") {
-            out.push({key, value: livePoints(timeline.length), label: tPlural("live.facts.solves", timeline.length), text: false});
+            const solves = facts ? facts.Solves : timeline.length;
+            out.push({key, value: livePoints(solves), label: tPlural("live.facts.solves", solves), text: false});
         } else if (key === "solvedTasks") {
-            const solved = new Set(timeline.map(item => item.EventChallengeID)).size;
+            const solved = facts ? facts.SolvedTasks : new Set(timeline.map(item => item.EventChallengeID)).size;
             out.push({key, value: livePoints(solved), label: tPlural("live.facts.solvedTasks", solved), text: false});
         } else if (key === "firstBlood") {
-            const first = timeline.reduce<typeof timeline[number] | null>((best, item) => !best || item.SolvedAt < best.SolvedAt ? item : best, null);
+            const first = facts ? facts.FirstSolve ?? null : timeline.reduce<typeof timeline[number] | null>((best, item) => !best || item.SolvedAt < best.SolvedAt ? item : best, null);
             const team = first ? results?.Scoreboard.find(row => row.TeamID === first.EventTeamID)?.TeamName : undefined;
             out.push(first
                 ? {key, value: team ?? t(event.Participation === 1 ? "live.table.team" : "live.table.participant"), label: t("live.facts.firstBlood", {task: first.ChallengeName, time: clockLabel(first.SolvedAt)}), text: true}

@@ -26,6 +26,8 @@ export const resultsSnapshotSchema = z.object({
     Tasks: z.number().int().optional(),
     // The full value of the published tasks, for the rings and bars of the live screen (view=live only).
     MaxPoints: z.number().int().optional(),
+    // Ready numbers about the solves for a reader who gets no solve list (a screen or a results block).
+    Facts: z.object({Solves: z.number().int(), SolvedTasks: z.number().int(), FirstSolve: timelineEntrySchema.nullish()}).nullish(),
     Freeze: freezeSchema.default(noFreeze),
     Display: displaySchema.default({ChartEnabled: true, ChartTeams: 10, RowsLimit: null}),
 }).transform(value => ({...value, TotalTeams: value.TotalTeams ?? value.Scoreboard.length}));

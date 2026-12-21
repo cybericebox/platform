@@ -11,7 +11,7 @@ import {EventTooltip} from "@/components/ui/EventTooltip";
 // its (?) help and the required mark, the control, then an optional note
 // (a recommendation) or warning under it.
 export function LiveField({label, help, required = false, note, warning, error, children}: {
-    label: string; help: string; required?: boolean; note?: ReactNode; warning?: ReactNode; error?: string | null;
+    label: string; help?: string; required?: boolean; note?: ReactNode; warning?: ReactNode; error?: string | null;
     children: (id: string) => ReactNode;
 }) {
     const id = useId();
@@ -44,7 +44,7 @@ const hexPattern = /^#[0-9a-fA-F]{6}$/;
 // a typed value. Typing keeps a draft; only a whole colour is applied, and an
 // unfinished one shows its error under the field until it is fixed.
 export function LiveColorField({label, help, value, disabled, warning, onChange}: {
-    label: string; help: string; value: string; disabled: boolean; warning?: ReactNode; onChange: (value: string) => void;
+    label: string; help?: string; value: string; disabled: boolean; warning?: ReactNode; onChange: (value: string) => void;
 }) {
     const [draft, setDraft] = useState<string | null>(null);
     const shown = draft ?? value;
