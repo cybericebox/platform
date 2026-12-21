@@ -597,9 +597,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             <div className="ib-cmodal__body">
                 <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>
                 {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} moderators={moderators} isPreview={isPreview} />}
-                {challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
+                {!inline && challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
-                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && <MachineList access={runtime.Access} onOpen={(device, port) => labLink.open(device, port)} />}
                 {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && effectiveLifecycle && !runtimeWithdrawn && !preview.active && <LabControls key={effectiveLifecycle.ID} eventID={eventID} lab={effectiveLifecycle} onRefresh={() => void lab.refetch()} />}
                 {moderatorPresentation && <ModeratorsBlock lab={runtime} lifecycle={effectiveLifecycle ?? null} infrastructure={!!challenge.Infrastructure} />}
@@ -635,6 +634,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
                 </form>}
+                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
             </div>
             {solvesVisible && !inline && <div className="ib-cmodal__body ib-cmodal__body--solves" id={`${id}-p2`} role="tabpanel" aria-labelledby={`${id}-tab2`} hidden={tab !== "solves"}>
                 {tab === "solves" && <ChallengeSolvesTab key={challenge.EventChallengeID} eventID={eventID} challengeID={challenge.EventChallengeID} moderators={moderators} previewTask={isPreview ? challenge : undefined} enabled />}

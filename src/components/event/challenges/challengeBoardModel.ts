@@ -42,11 +42,16 @@ export function solvesLabel(n: number): string {
 }
 
 // Groups keep the organizer's group order; tasks keep the organizer's order.
-export function buildGroups(challenges: OwnChallenge[]): BoardGroup[] {
+// The group of a question on the board is its big task (the exercise); a board that does not name it falls back to the old group.
+export const groupKeyOf = (challenge: OwnChallenge) => challenge.EventExerciseID ?? challenge.GroupID ?? "ungrouped";
+
+// Groups keep the order of the big tasks (names: key → name and place); tasks keep the organizer's order.
+export function buildGroups(challenges: OwnChallenge[], names?: Map<string, {name: string; order: number}>): BoardGroup[] {
     const groups = new Map<string, BoardGroup>();
     for (const challenge of challenges) {
-        const key = challenge.GroupID ?? "ungrouped";
-        if (!groups.has(key)) groups.set(key, {key, name: challenge.GroupName || t("challenges.otherGroup"), order: challenge.GroupOrder, challenges: []});
+        const key = groupKeyOf(challenge);
+        const named = names?.get(key);
+        if (!groups.has(key)) groups.set(key, {key, name: named?.name || challenge.GroupName || t("challenges.otherGroup"), order: named?.order ?? challenge.GroupOrder, challenges: []});
         groups.get(key)!.challenges.push(challenge);
     }
     return Array.from(groups.values())
@@ -73,7 +78,7 @@ export function isSolvableNow(challenge: OwnChallenge, stages: BoardStage[]): bo
 // Apply URL-owned group, stage and status filters.
 export function applyBoardFilters(challenges: OwnChallenge[], filters: BoardFilters, stages: BoardStage[] = []): OwnChallenge[] {
     return challenges.filter(challenge => {
-        if (filters.group.length && !filters.group.includes(challenge.GroupID ?? "ungrouped")) return false;
+        if (filters.group.length && !filters.group.includes(groupKeyOf(challenge))) return false;
         if (filters.stage && (filters.stage === UNSTAGED ? challenge.StageID !== null : challenge.StageID !== filters.stage)) return false;
         if (filters.status === "open") return isSolvableNow(challenge, stages);
         return !filters.status || boardStatus(challenge, stages) === filters.status;

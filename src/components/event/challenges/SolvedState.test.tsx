@@ -237,7 +237,7 @@ describe("a correct answer turns the card solved at once", () => {
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
     };
 
-    it("participant: the card is solved and the counters move without a refresh", async () => {
+    it("participant: the card is solved without a refresh", async () => {
         api.submit.mockResolvedValue({Correct: true, FirstSolve: false, Practice: false});
         render(<Harness mode="participant" />);
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
@@ -246,7 +246,6 @@ describe("a correct answer turns the card solved at once", () => {
         const card = document.querySelector(`[data-challenge-id="${uuid(1)}"]`)!;
         expect(card.classList.contains("is-solved")).toBe(true);
         expect(document.querySelector(`[data-challenge-id="${uuid(2)}"]`)!.classList.contains("is-solved")).toBe(false);
-        expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0);
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
 
@@ -256,7 +255,6 @@ describe("a correct answer turns the card solved at once", () => {
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 2/}));
         await send();
         expect(document.querySelector(`[data-challenge-id="${uuid(2)}"]`)!.classList.contains("is-solved")).toBe(true);
-        expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0);
     });
     it("participant test mode keeps the participant task UI and submits only to its isolated run", async () => {
         api.preview = true;

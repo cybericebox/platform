@@ -34,7 +34,7 @@ import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
 import {
-    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
+    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, groupKeyOf, formatClock, missingMembers,
     parseBoardFilters, type BoardFilters,
 } from "./challengeBoardModel";
 
@@ -116,10 +116,12 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         return () => window.clearTimeout(timer);
     }, [acceptedID]);
     const [filters, setFilters] = useBoardFilters();
-    const groups = useMemo(() => buildGroups(challenges), [challenges]);
-    const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages)), [challenges, filters, stages]);
+    const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
+    const names = useMemo(() => new Map(tasks.map((task, order) => [task.key, {name: task.title, order}])), [tasks]);
+    const groups = useMemo(() => buildGroups(challenges, names), [challenges, names]);
+    const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages), names), [challenges, filters, stages, names]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
-    const shownGroups = stageGroups.map(group => ({...group, visible: visible.filter(task => (task.GroupID ?? "ungrouped") === group.key)}))
+    const shownGroups = stageGroups.map(group => ({...group, visible: visible.filter(task => groupKeyOf(task) === group.key)}))
         .filter(group => group.visible.length > 0 || filters.status === "open" && group.challenges.every(task => boardStatus(task, stages) === "solved"));
     const selected = challenges.find(item => item.EventChallengeID === selectedID) ?? null;
     const toolbar = <BoardFilterBar filters={filters} stages={stages} groups={groups} hasClosed={challenges.some(item => boardStatus(item, stages) === "closed")} hasUnstaged={challenges.some(item => !item.StageID)} onChange={setFilters} />;
@@ -127,7 +129,6 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         ? t("challenges.stage.emptyBreak", {time: formatClock(nextOpensAt)})
         : t("challenges.filter.empty");
     const [taskKey, openTask] = useOpenTask();
-    const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
     const current = taskKey ? tasks.find(task => task.key === taskKey && !task.lock) ?? null : null;
     const open = (challenge: OwnChallenge) => {
         // Reserve the existing tile loader in the activation render, before the

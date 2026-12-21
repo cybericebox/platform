@@ -10,6 +10,8 @@
 .event-task__row:hover:not(:disabled){background:var(--ib-hover)}
 .event-task__row[aria-current="true"]{background:var(--ib-soft);color:var(--ib-ink);font-weight:var(--ib-w-semibold)}
 .event-task__row:disabled{color:var(--ib-dim);cursor:default}
+.event-task__row .ib-sr{position:absolute}
+.event-task__row{position:relative}
 .event-task__idx{color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-task__ok{width:16px;height:16px;align-self:center;color:var(--ib-ok)}
 .event-task__pts{justify-self:end;color:var(--ib-dim);font-size:var(--ib-fs-13)}
@@ -26,8 +28,11 @@
 .event-task__solves>summary{cursor:pointer;list-style:none}
 .event-task__solves>summary::-webkit-details-marker{display:none}
 .event-task__solves>summary:hover{color:var(--ib-ink)}
-.event-machines{margin:var(--ib-4) 0;padding:0;list-style:none;border-top:1px solid var(--ib-line)}
-.event-machine{display:grid;grid-template-columns:minmax(96px,160px) minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:var(--ib-3);min-height:44px;border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-14)}
+.event-machines{margin:var(--ib-6) 0 0}
+.event-machines>ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--ib-line)}
+.event-machines__head{display:flex;justify-content:flex-end;margin-bottom:var(--ib-2)}
+.event-machine{display:grid;grid-template-columns:120px minmax(0,1.2fr) minmax(0,1fr) 112px;align-items:center;gap:var(--ib-3);min-height:44px;border-bottom:1px solid var(--ib-line);font-size:var(--ib-fs-14)}
+.event-machine>:last-child{justify-self:end}
 .event-machine__name{font-family:var(--ib-mono);font-weight:var(--ib-w-medium);color:var(--ib-ink)}
 .event-machine__value{display:inline-flex;align-items:center;gap:var(--ib-1);min-width:0;overflow-wrap:anywhere}
 .event-machine__value .ib-icon-btn svg{width:14px;height:14px}
@@ -37,6 +42,7 @@
   .event-task[data-pane="list"] .event-task__body{display:none}
   .event-task__list{position:static}
   .event-task__list-btn{display:inline-flex}
-  .event-machine{grid-template-columns:minmax(0,1fr) auto;row-gap:0;padding:var(--ib-2) 0}
+  .event-machine{grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:0;padding:var(--ib-2) 0}
   .event-machine__name{grid-column:1/-1}
+  .event-machine>:last-child:not(:empty){grid-column:1/-1;justify-self:stretch}
 }

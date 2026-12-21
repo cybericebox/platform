@@ -1,6 +1,6 @@
 "use client";
 
-import {useState, type ComponentProps} from "react";
+import {useRef, useState, type ComponentProps} from "react";
 import {Check, ChevronLeft} from "lucide-react";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
 import {t} from "@/i18n/t";
@@ -19,13 +19,22 @@ export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: 
         return wanted && task.challenges.some(item => item.EventChallengeID === wanted) ? wanted : null;
     });
     const [pane, setPane] = useState<"list" | "question">("question");
+    const bodyRef = useRef<HTMLDivElement>(null);
+    const rowRefs = useRef(new Map<string, HTMLButtonElement>());
     const current: OwnChallenge | undefined = task.challenges.find(item => item.EventChallengeID === chosen) ?? first;
     const choose = (item: OwnChallenge) => {
         setChosen(item.EventChallengeID);
         setPane("question");
+        // The question took the page: the screen reader starts at its heading.
+        requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLElement>(".ib-cmodal__title")?.focus());
         const params = new URLSearchParams(window.location.search);
         params.set("q", item.EventChallengeID);
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params}${window.location.hash}`);
+    };
+    // Back from the question to the list (on a phone): focus stands on the question we came from.
+    const showList = () => {
+        setPane("list");
+        requestAnimationFrame(() => current && rowRefs.current.get(current.EventChallengeID)?.focus());
     };
     return <div className="event-task" data-pane={pane}>
         <nav className="event-task__list" aria-label={task.title}>
@@ -33,17 +42,18 @@ export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: 
             <ol>{task.challenges.map((item, index) => {
                 const solved = !!item.SolvedAt || item.Practice;
                 return <li key={item.EventChallengeID}>
-                    <button type="button" className="event-task__row" aria-current={item.EventChallengeID === current?.EventChallengeID ? "true" : undefined} disabled={item.Locked} onClick={() => choose(item)}>
+                    <button type="button" className="event-task__row" ref={node => {if (node) rowRefs.current.set(item.EventChallengeID, node); else rowRefs.current.delete(item.EventChallengeID);}} aria-current={item.EventChallengeID === current?.EventChallengeID ? "true" : undefined} disabled={item.Locked} onClick={() => choose(item)}>
                         <span className="event-task__idx ib-num">{index + 1}</span>
                         <span className="event-task__name">{item.Snapshot.name}</span>
-                        {solved ? <Check className="event-task__ok" aria-label={t("challenges.modal.solved")} /> : <span aria-hidden="true" />}
+                        {solved ? <Check className="event-task__ok" aria-hidden="true" /> : <span aria-hidden="true" />}
+                        <span className="ib-sr">{solved ? t("challenges.modal.solved") : item.Locked ? t("challenges.big.closed") : ""}</span>
                         <span className="event-task__pts ib-num">{item.Points}</span>
                     </button>
                 </li>;
             })}</ol>
         </nav>
-        <div className="event-task__body">
-            <button type="button" className="event-task__list-btn" onClick={() => setPane("list")}><ChevronLeft aria-hidden="true" /><span>{task.title}</span></button>
+        <div className="event-task__body" ref={bodyRef}>
+            <button type="button" className="event-task__list-btn" onClick={showList}><ChevronLeft aria-hidden="true" /><span>{task.title}</span></button>
             {current && <ChallengeModal {...modal} inline challenge={current} stage={stages.find(item => item.ID === current.StageID) ?? null} onClose={() => undefined} />}
         </div>
     </div>;

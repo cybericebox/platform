@@ -128,7 +128,7 @@ it("keeps fully solved groups as one quiet line under Open, counting practice as
     renderBoard([task(1, 1, {SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 75}), task(2, 1, {Practice: true}), task(3, 2)], []);
     fireEvent.click(status("Відкриті"));
     const done=screen.getByRole("region",{name:"Група 1"});
-    expect(done.textContent).toContain("2 / 2"); expect(done.querySelector(".ib-tiles")).toBeNull();
+    expect(done.textContent).toBe("Група 1"); expect(done.querySelector(".ib-tiles")).toBeNull();
     expect(names()).toEqual(["Завдання 3"]);
 });
 it("the multi-group menu keeps choices open, searches above its scrolling options and shares repeated URL parameters", async () => {

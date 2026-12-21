@@ -26,6 +26,18 @@ describe("MachineList", () => {
         fireEvent.click(screen.getByRole("button", {name: "Відкрити"}));
         expect(onOpen).toHaveBeenCalledWith("portal", 443);
     });
+    it("offers the VPN in the header only while it is not connected, and keeps the columns when a cell is empty", () => {
+        const connect = vi.fn();
+        const {container, rerender} = render(<MachineList onOpen={vi.fn()} connectVpn={connect} access={[
+            {Device: "dc01", Port: 445, Protocol: "smb", URL: "", Address: "10.20.1.10", Login: "analyst"},
+            {Device: "ws01", Port: 3389, Protocol: "rdp", URL: ""},
+        ]} />);
+        fireEvent.click(screen.getByRole("button", {name: "Підключити VPN"}));
+        expect(connect).toHaveBeenCalled();
+        expect([...container.querySelectorAll("li")].map(row => row.children.length)).toEqual([4, 4]);
+        rerender(<MachineList onOpen={vi.fn()} access={[{Device: "dc01", Port: 445, Protocol: "smb", URL: ""}]} />);
+        expect(screen.queryByRole("button", {name: "Підключити VPN"})).toBeNull();
+    });
     it("draws nothing for a task without machines", () => {
         const {container} = render(<MachineList onOpen={vi.fn()} access={[]} />);
         expect(container.firstChild).toBeNull();

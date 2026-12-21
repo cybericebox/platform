@@ -21,7 +21,7 @@ function BigTaskRow({task, eventFinish, onOpen}: {task: BigTask; eventFinish: st
         <span className="event-bigtask__main">
             <span className="event-bigtask__head"><h2>{task.title}</h2></span>
             {story && <span className="event-bigtask__story">{story}</span>}
-            {!task.lock && <span className="event-bigtask__prog"><span className="event-bigtask__bar" role="progressbar" aria-label={task.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.percent}><span style={{width: `${task.percent}%`}} /></span>{!task.finished && task.percent > 0 && <span className="event-bigtask__pct">{task.percent}%</span>}</span>}
+            {!task.lock && <span className="event-bigtask__prog"><span className="event-bigtask__bar" role="progressbar" aria-label={task.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.percent} aria-valuetext={`${task.percent}%`}><span style={{width: `${task.percent}%`}} /></span>{!task.finished && task.percent > 0 && <span className="event-bigtask__pct">{task.percent}%</span>}</span>}
         </span>
         <span className="event-bigtask__side">
             {task.lock && <span className="event-bigtask__lock"><Lock className="ib-icon" aria-hidden="true" />{lockLabel(task.lock) || <span className="ib-sr">{t("challenges.big.closed")}</span>}</span>}

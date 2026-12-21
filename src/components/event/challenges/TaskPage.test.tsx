@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {bigTaskSchema, challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 
@@ -48,6 +48,23 @@ describe("the page of a big task", () => {
         expect(screen.getByRole("heading", {level: 2, name: "Question 2"})).toBeTruthy();
         expect(window.location.search).toContain(`q=${uuid(2)}`);
         expect(document.querySelector(".event-task")?.getAttribute("data-pane")).toBe("question");
+    });
+    it("moves focus to the question heading when a question is chosen, and says the state in words", async () => {
+        open([question(1, {SolvedAt: "2026-10-01T10:00:00Z"}), question(2)]);
+        const rows = [...document.querySelectorAll<HTMLButtonElement>(".event-task__row")];
+        expect(rows[0].textContent).toContain("Розвʼязано");
+        expect(rows[1].textContent).not.toContain("Розвʼязано");
+        fireEvent.click(rows[0]);
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Question 1"));
+    });
+    it("returns from the list to the question it came from, with focus on its row", async () => {
+        open([question(1), question(2)]);
+        fireEvent.click(screen.getAllByRole("button", {name: /Question 2/})[0]);
+        fireEvent.click(document.querySelector(".event-task__list-btn")!);
+        expect(document.querySelector(".event-task")?.getAttribute("data-pane")).toBe("list");
+        await waitFor(() => expect(document.activeElement?.className).toContain("event-task__row"));
+        expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
+        expect(document.activeElement?.textContent).toContain("Question 2");
     });
     it("says only how many attempts were made, under the answer field", () => {
         open([question(1, {MaxAttempts: 10, AttemptsLeft: 2})]);

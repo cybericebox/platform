@@ -36,4 +36,6 @@ a.event-bigtask:hover{background:var(--ib-hover);text-decoration:none}
 }
 
 .event-waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-5);min-height:max(60dvh,280px);text-align:center}
-.event-waiting__line{margin:0;font-size:var(--ib-fs-20);color:var(--ib-ink)}
+.event-waiting__line{margin:0;font-size:32px;line-height:1.2;color:var(--ib-ink)}
+.event-waiting__clock{margin:0;font-size:32px;line-height:1;color:var(--ib-ink);letter-spacing:-.02em}
+.event-waiting__clock.is-last{font-size:96px}
