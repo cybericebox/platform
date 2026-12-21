@@ -381,7 +381,7 @@ func (u *EventUseCase) UpdateEventPublicName(ctx context.Context, id uuid.UUID, 
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventRenamed,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
-			Before: eventJournalModel.Facts{"name_changed": false}, After: eventJournalModel.Facts{"name_changed": true}})
+			Before: eventJournalModel.Facts{"title": previousName}, After: eventJournalModel.Facts{"title": e.Name}})
 	}); err != nil {
 		return "", err
 	}
@@ -502,7 +502,9 @@ func (u *EventUseCase) RestoreEvent(ctx context.Context, id uuid.UUID, updatedBy
 				return model.ErrPlatform.WithError(delErr).WithMessage("Failed to drop the kept event schedule").Err()
 			}
 		}
-		return nil
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventRestored,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			After: eventJournalModel.Facts{"times_restored": outcome.TimesRestored, "times_lost": outcome.TimesLost, "archive_at_restored": outcome.ArchiveAtRestored}})
 	})
 	if err != nil {
 		return RestoreResult{}, err

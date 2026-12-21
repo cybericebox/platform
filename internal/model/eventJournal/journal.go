@@ -24,6 +24,8 @@ const (
 	ActionEventUpdated          = "event.updated"
 	ActionEventRenamed          = "event.renamed"
 	ActionEventArchived         = "event.archived"
+	ActionEventRestored         = "event.restored"
+	ActionPlacementUpdated      = "tasks.placement_updated"
 	ActionInfrastructureAllowed = "event.infrastructure_updated"
 	ActionScoringUpdated        = "event.scoring_updated"
 	ActionStageCreated          = "stage.created"

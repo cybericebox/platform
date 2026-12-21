@@ -131,7 +131,8 @@ func TestExpectedVersionRefusesAStaleWrite(t *testing.T) {
 	require.Equal(t, "Fresh name", name)
 	renamed := f.journal(t, event.JournalFilter{Action: "event.renamed"})
 	require.Len(t, renamed, 1)
-	require.NotContains(t, string(renamed[0].After), "Fresh", "a name is never copied into the log")
+	require.JSONEq(t, `{"title":"Fresh name"}`, string(renamed[0].After), "the public name of an event is not personal data: the log keeps the new one")
+	require.NotEmpty(t, renamed[0].Before)
 }
 
 func TestPublishingAFormTwiceAtOnceGivesACleanAnswer(t *testing.T) {
