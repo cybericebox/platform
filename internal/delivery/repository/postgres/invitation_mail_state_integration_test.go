@@ -69,6 +69,21 @@ func TestInvitationMailState_FollowsTheNewestDispatchOfThisEvent(t *testing.T) {
 	if len(rows) != len(want) {
 		t.Fatalf("invitations = %d, want %d", len(rows), len(want))
 	}
+	// The counters of the same states: every invited account here was made incomplete by the seed helper or is active; count what the rows say.
+	counts, err := participants.CountKinds(ctx, event.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if counts.MailFailed != 1 || counts.Invitations != int64(len(want)) {
+		t.Errorf("counts = %+v, want one failed mail among %d invitations", counts, len(want))
+	}
+	var incomplete int64
+	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_participants p JOIN users u ON u.id = p.user_id WHERE p.event_id = $1 AND p.invited AND p.status = 1 AND u.status = 'incomplete'`, event.ID).Scan(&incomplete); err != nil {
+		t.Fatal(err)
+	}
+	if counts.NotRegistered != incomplete {
+		t.Errorf("NotRegistered = %d, want %d", counts.NotRegistered, incomplete)
+	}
 	for name, id := range people {
 		for _, row := range rows {
 			if row.Participant.UserID == id && row.InvitationMail != want[name] {

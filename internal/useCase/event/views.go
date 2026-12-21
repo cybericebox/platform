@@ -1086,6 +1086,8 @@ type ParticipantView struct {
 // undecided requests.
 type ParticipantCountsView struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: invited people whose account was never set up; MailFailed: invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type ParticipantsListResult struct {

@@ -90,6 +90,8 @@ type Listed struct {
 
 type KindCounts struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: pending invitations whose account was never set up; MailFailed: pending invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type TeamMember struct {
@@ -320,7 +322,7 @@ func (r *Repository) CountKinds(ctx context.Context, eventID uuid.UUID) (KindCou
 	if err != nil {
 		return KindCounts{}, err
 	}
-	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations}, nil
+	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations, NotRegistered: row.NotRegistered, MailFailed: row.MailFailed}, nil
 }
 
 // SetPseudonym is a narrow column write: the pseudonym is independent of the

@@ -2206,7 +2206,7 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 	maskParticipantEmails(private, items)
 	response.AbortWithData(ctx, participantsPageResponse{
 		CursorPage: pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total),
-		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations},
+		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},
 	})
 }
 

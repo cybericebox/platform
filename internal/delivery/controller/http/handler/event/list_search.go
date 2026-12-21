@@ -90,7 +90,7 @@ func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, status *
 	maskParticipantEmails(private, items)
 	response.AbortWithData(ctx, participantsTablePageResponse{
 		OffsetPage: pagination.NewOffsetPage(items, res.Total, res.Page, res.PageSize),
-		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations},
+		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},
 	})
 }
 

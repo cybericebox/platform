@@ -525,6 +525,9 @@ type participantCountsResponse struct {
 	Participants int64 `json:"Participants"`
 	Applications int64 `json:"Applications"`
 	Invitations  int64 `json:"Invitations"`
+	// NotRegistered: invited people whose account was never set up; MailFailed: invitations whose mail failed.
+	NotRegistered int64 `json:"NotRegistered"`
+	MailFailed    int64 `json:"MailFailed"`
 }
 
 // participantsPageResponse is the cursor page plus the moderation tab counters.
