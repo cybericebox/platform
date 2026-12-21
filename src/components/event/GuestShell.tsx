@@ -12,6 +12,7 @@ import {EventNavbar} from "./EventNavigation";
 import {SiteBannerBar} from "./SiteBanners";
 import {EventFooter} from "./EventFooter";
 import {SkipLink} from "@/components/ui/SkipLink";
+import {ParticipantFrame} from "./ParticipantTower";
 
 const GuestEventContext = createContext<PublicEventInfo | null>(null);
 export const useGuestEvent = () => useContext(GuestEventContext);
@@ -33,6 +34,15 @@ export function GuestShell({event, authenticated, pending = false, notice, child
     const vpnEnabled = preview.active
         ? !!preview.state?.tasks || approved && (event.Participation !== 1 || !!preview.state?.team?.Formed)
         : !!participant?.participantInfo.HasInfrastructureChallenges && !!participant.ownTeam && participant.ownTeam.Admitted !== false;
+    // An approved participant gets the sidebar frame; guests and organizers trying the pages out keep the navbar.
+    if (participant && !preview.active) return <GuestEventContext.Provider value={event}><ParticipantContext.Provider value={participant}><EventVpnProvider eventID={event.EventID} eventTag={event.Tag} enabled={vpnEnabled}><div className="event-participant-frame">
+        <SkipLink />
+        <SiteBannerBar eventID={event.EventID} />
+        <ParticipantFrame event={event} participant={participant}>
+            {notice}<div className="event-page-content"><MissingFieldsNotice eventID={event.EventID} ownTeam={participant.ownTeam} />{children}</div>
+            <EventFooter signature={event.FooterSignature} eventName={event.Name} showTheme={false} />
+        </ParticipantFrame>
+    </div></EventVpnProvider></ParticipantContext.Provider></GuestEventContext.Provider>;
     return <GuestEventContext.Provider value={event}><ParticipantContext.Provider value={participant}><EventVpnProvider eventID={event.EventID} eventTag={event.Tag} moderators={preview.active} enabled={vpnEnabled}><div className="event-guest-shell">
         <SkipLink />
         <SiteBannerBar eventID={event.EventID} />

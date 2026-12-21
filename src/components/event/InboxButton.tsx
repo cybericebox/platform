@@ -36,6 +36,8 @@ const EMPTY_CURSOR = "1970-01-01T00:00:00Z_00000000-0000-0000-0000-000000000000"
 const held = (cursor: string) => cursor || EMPTY_CURSOR;
 
 export type InboxButtonProps = {
+    /** The participant sidebar: the trigger is a menu item «Notifications N» instead of the bell icon. */
+    tower?: boolean;
     /** Tab shown on every open: landing "all", id "personal", admin/exercises "requestsIfOpen", event "all" (/manage: "requests"). */
     defaultTab?: InboxDefaultTab;
     /** Event-site mode: the list is scoped to this event, event labels are hidden, and other events' unread show as a footer link. */
@@ -52,7 +54,7 @@ function resolvedLine(item: Message): string {
     return t(resolutionKey(item.Resolution, name !== ""), {name, time: formatInboxTime(item.ResolvedAt ?? "")});
 }
 
-export function InboxButton({defaultTab = "all", event}: InboxButtonProps = {}) {
+export function InboxButton({defaultTab = "all", event, tower = false}: InboxButtonProps = {}) {
     const navigate = useDraftNavigation();
     const eventId = event?.id;
     const [open, setOpen] = useState(false);
@@ -364,12 +366,16 @@ export function InboxButton({defaultTab = "all", event}: InboxButtonProps = {}) 
     return <>
         <Popover open={open} onOpenChange={openInbox}>
             <PopoverTrigger asChild>
-                <button type="button" aria-label={label} className="event-navbar__icon event-notifications__trigger">
+                {tower ? <button type="button" aria-label={label} className="ib-tower__item">
+                    <Bell className="ib-icon" aria-hidden="true" />
+                    <span className="ib-tower__label">{t("tower.notifications")}</span>
+                    {badge > 0 && <span className="ib-tower__meta">{badge > 99 ? "99+" : badge}</span>}
+                </button> : <button type="button" aria-label={label} className="event-navbar__icon event-notifications__trigger">
                     <Bell size={18} aria-hidden="true" />
                     {badge > 0 && <span className="event-notifications__count">{badge > 99 ? "99+" : badge}</span>}
-                </button>
+                </button>}
             </PopoverTrigger>
-            <PopoverContent align="end" sideOffset={20} collisionPadding={12} aria-label={t("inbox.title")} className="event-notifications__panel">
+            <PopoverContent align={tower ? "start" : "end"} side={tower ? "right" : "bottom"} sideOffset={tower ? 8 : 20} collisionPadding={12} aria-label={t("inbox.title")} className="event-notifications__panel">
                 <div className="event-notifications__head">
                     <h2><span className="event-notifications__sr-only">{t("inbox.title")}</span><Bell size={20} aria-hidden="true" /></h2>
                     <div>

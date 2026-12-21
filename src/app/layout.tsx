@@ -5,6 +5,7 @@ import "@/styles/base.css";
 import "@/styles/button.css";
 import "@/styles/navbar.css";
 import "@/styles/tower.css";
+import "@/styles/event-participant-shell.css";
 import "@/styles/footer.css";
 import "@/styles/cfg.css";
 import "@/styles/content-blocks.css";
