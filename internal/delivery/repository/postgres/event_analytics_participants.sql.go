@@ -21,10 +21,11 @@ WITH participants AS (
     LEFT JOIN event_teams t ON t.id = p.team_id
     WHERE p.event_id = $1
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
 ), attempters AS (
     SELECT a.user_id, bool_or(a.effective_correct) AS solved
     FROM effective_challenge_attempts a
-    JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE a.event_id = $1
     GROUP BY a.user_id
 )
@@ -46,7 +47,9 @@ type GetEventParticipantFunnelRow struct {
 }
 
 // Event analytics, "Participants" and "Communications" sections
-// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team is never counted.
+// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team and hidden teams are never counted;
+// registration numbers keep teams that are not admitted yet, attempts and solves count only
+// the competing teams (see the head of event_analytics.sql).
 // The participation funnel: invited → registered → approved → in a team →
 // first attempt → first solve. Registered excludes invitations not accepted
 // yet; a solve is an effectively correct attempt of the participant.
@@ -82,6 +85,7 @@ LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE p.event_id = $1
   AND p.status = 2
   AND NOT COALESCE(t.moderators, false)
+  AND NOT COALESCE(t.hidden, false)
   AND NOT EXISTS (SELECT 1 FROM challenge_attempts a WHERE a.event_id = p.event_id AND a.user_id = p.user_id)
 ORDER BY p.created_at, p.user_id
 LIMIT $2
@@ -418,6 +422,7 @@ LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE a.event_id = $1
   AND f.purpose = 'registration'
   AND NOT COALESCE(t.moderators, false)
+  AND NOT COALESCE(t.hidden, false)
 ORDER BY a.user_id, a.submitted_at DESC
 `
 
@@ -458,6 +463,7 @@ FROM event_participants p
 LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE p.event_id = $1
   AND NOT COALESCE(t.moderators, false)
+  AND NOT COALESCE(t.hidden, false)
   AND p.created_at >= COALESCE($2::timestamptz, '-infinity'::timestamptz)
   AND p.created_at < COALESCE($3::timestamptz, 'infinity'::timestamptz)
 GROUP BY 1, 2
@@ -546,6 +552,7 @@ SELECT t.id,
 FROM event_teams t
 WHERE t.event_id = $1
   AND NOT t.moderators
+  AND NOT t.hidden
 ORDER BY t.member_count, t.created_at, t.id
 `
 

@@ -1,7 +1,8 @@
 -- Platform analytics, "Overview" (docs/EVENT-ANALYTICS.md §8). Aggregates across
 -- the whole platform. Every window is a half-open [from, to) of UTC days; the
 -- previous window is passed as prev_from/prev_to (an empty window for "all
--- time"). The moderators team is never counted.
+-- time"). The moderators team and hidden teams are never counted; attempts and solves
+-- count the competing teams only (see the head of event_analytics.sql).
 
 -- name: GetPlatformOverviewUsers :one
 -- Accounts: total now, registered in the window and in the previous one.
@@ -78,13 +79,14 @@ SELECT (count(*) FILTER (WHERE NOT (p.invited AND p.status = 1)
 FROM event_participants p
 LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE NOT COALESCE(t.moderators, false)
+  AND NOT COALESCE(t.hidden, false)
   AND (p.created_at >= LEAST(sqlc.arg(from_at)::timestamptz, sqlc.arg(prev_from)::timestamptz)
        OR COALESCE(p.decided_at, p.created_at) >= LEAST(sqlc.arg(from_at)::timestamptz, sqlc.arg(prev_from)::timestamptz));
 
 -- name: GetPlatformOverviewActivity :one
--- Attempts and effective solves from the 5-minute buckets (the moderators
--- team is never in them). The join on events makes each event read its own
--- (event_id, bucket_at) primary key range.
+-- Attempts and effective solves from the 5-minute buckets of the competing teams
+-- (visibility is applied here, the buckets hold every team but the moderators team).
+-- The join on events makes each event read its own (event_id, bucket_at) primary key range.
 SELECT (COALESCE(sum(b.attempts) FILTER (WHERE b.bucket_at >= sqlc.arg(from_at)::timestamptz
                                            AND b.bucket_at < sqlc.arg(to_at)::timestamptz), 0))::bigint    AS attempts,
        (COALESCE(sum(b.attempts) FILTER (WHERE b.bucket_at >= sqlc.arg(prev_from)::timestamptz
@@ -96,7 +98,8 @@ SELECT (COALESCE(sum(b.attempts) FILTER (WHERE b.bucket_at >= sqlc.arg(from_at):
 FROM events e
 JOIN event_activity_buckets b ON b.event_id = e.id
      AND b.bucket_at >= LEAST(sqlc.arg(from_at)::timestamptz, sqlc.arg(prev_from)::timestamptz)
-     AND b.bucket_at < GREATEST(sqlc.arg(to_at)::timestamptz, sqlc.arg(prev_to)::timestamptz);
+     AND b.bucket_at < GREATEST(sqlc.arg(to_at)::timestamptz, sqlc.arg(prev_to)::timestamptz)
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count);
 
 -- name: GetPlatformOverviewMail :one
 -- Email delivery targets handed to the transport (done) and failed (error)
@@ -157,6 +160,7 @@ LEFT JOIN (SELECT date_trunc('day', b.bucket_at AT TIME ZONE 'UTC') AS day,
            JOIN event_activity_buckets b ON b.event_id = e.id
                 AND b.bucket_at >= sqlc.arg(from_at)::timestamptz
                 AND b.bucket_at < sqlc.arg(to_at)::timestamptz
+           JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
            GROUP BY 1) c ON c.day = d.day
 ORDER BY d.day;
 

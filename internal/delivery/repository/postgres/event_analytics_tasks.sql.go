@@ -44,7 +44,8 @@ type ListEventAnalyticsChallengesRow struct {
 }
 
 // Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
-// The moderators team is never counted. Period bounds are [from_at, to_at).
+// Only the competing teams count (event_team_visible: not hidden, not the moderators
+// team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
 // The published challenges of the event in board order, with the declared
 // difficulty from the snapshot. A NULL challenge_id lists them all.
 func (q *Queries) ListEventAnalyticsChallenges(ctx context.Context, arg ListEventAnalyticsChallengesParams) ([]ListEventAnalyticsChallengesRow, error) {
@@ -75,17 +76,18 @@ func (q *Queries) ListEventAnalyticsChallenges(ctx context.Context, arg ListEven
 }
 
 const listEventAnalyticsHeatmap = `-- name: ListEventAnalyticsHeatmap :many
-SELECT date_bin('1 hour', bucket_at, 'epoch'::timestamptz)::timestamptz AS hour_at,
-       team_id,
-       sum(attempts)::bigint AS attempts,
-       sum(opens)::bigint    AS opens,
-       sum(solves)::bigint   AS solves
-FROM event_activity_buckets
-WHERE event_id = $1
-  AND bucket_at >= $2::timestamptz
-  AND bucket_at < $3::timestamptz
-GROUP BY 1, team_id
-HAVING sum(attempts) + sum(opens) + sum(solves) > 0
+SELECT date_bin('1 hour', b.bucket_at, 'epoch'::timestamptz)::timestamptz AS hour_at,
+       b.team_id,
+       sum(b.attempts)::bigint AS attempts,
+       sum(b.opens)::bigint    AS opens,
+       sum(b.solves)::bigint   AS solves
+FROM event_activity_buckets b
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+WHERE b.event_id = $1
+  AND b.bucket_at >= $2::timestamptz
+  AND b.bucket_at < $3::timestamptz
+GROUP BY 1, b.team_id
+HAVING sum(b.attempts) + sum(b.opens) + sum(b.solves) > 0
 ORDER BY 1, team_id
 `
 
@@ -103,7 +105,7 @@ type ListEventAnalyticsHeatmapRow struct {
 	Solves   int64     `json:"solves"`
 }
 
-// Team activity per hour over the period, from the 5-minute rollup.
+// Team activity per hour over the period, from the 5-minute rollup, of the competing teams.
 func (q *Queries) ListEventAnalyticsHeatmap(ctx context.Context, arg ListEventAnalyticsHeatmapParams) ([]ListEventAnalyticsHeatmapRow, error) {
 	rows, err := q.db.Query(ctx, listEventAnalyticsHeatmap, arg.EventID, arg.FromAt, arg.ToAt)
 	if err != nil {
@@ -132,7 +134,7 @@ func (q *Queries) ListEventAnalyticsHeatmap(ctx context.Context, arg ListEventAn
 
 const listEventAnalyticsMatrix = `-- name: ListEventAnalyticsMatrix :many
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, tc.event_challenge_id AS challenge_id, count(*) AS attempts
     FROM effective_challenge_attempts a
@@ -245,7 +247,7 @@ const listEventAnalyticsTaskFailedTeams = `-- name: ListEventAnalyticsTaskFailed
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = $2 AND NOT t.moderators
+    WHERE t.event_id = $2 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, count(*) AS attempts, max(a.received_at) AS last_attempt_at
     FROM effective_challenge_attempts a
@@ -321,7 +323,7 @@ func (q *Queries) ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg Lis
 
 const listEventAnalyticsTaskHintEffect = `-- name: ListEventAnalyticsTaskHintEffect :many
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, min(a.received_at) AS first_attempt_at
     FROM effective_challenge_attempts a
@@ -411,18 +413,19 @@ func (q *Queries) ListEventAnalyticsTaskHintEffect(ctx context.Context, arg List
 }
 
 const listEventAnalyticsTaskSeries = `-- name: ListEventAnalyticsTaskSeries :many
-SELECT bucket_at,
-       sum(attempts)::bigint AS attempts,
-       sum(correct)::bigint  AS correct,
-       sum(solves)::bigint   AS solves,
-       sum(opens)::bigint    AS opens
-FROM event_activity_buckets
-WHERE event_id = $1
-  AND challenge_id = $2
-  AND bucket_at >= $3::timestamptz
-  AND bucket_at < $4::timestamptz
-GROUP BY bucket_at
-ORDER BY bucket_at
+SELECT b.bucket_at,
+       sum(b.attempts)::bigint AS attempts,
+       sum(b.correct)::bigint  AS correct,
+       sum(b.solves)::bigint   AS solves,
+       sum(b.opens)::bigint    AS opens
+FROM event_activity_buckets b
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+WHERE b.event_id = $1
+  AND b.challenge_id = $2
+  AND b.bucket_at >= $3::timestamptz
+  AND b.bucket_at < $4::timestamptz
+GROUP BY b.bucket_at
+ORDER BY b.bucket_at
 `
 
 type ListEventAnalyticsTaskSeriesParams struct {
@@ -440,7 +443,7 @@ type ListEventAnalyticsTaskSeriesRow struct {
 	Opens    int64     `json:"opens"`
 }
 
-// One challenge's 5-minute activity over the period, from the rollup.
+// One challenge's 5-minute activity over the period, from the rollup, of the competing teams.
 func (q *Queries) ListEventAnalyticsTaskSeries(ctx context.Context, arg ListEventAnalyticsTaskSeriesParams) ([]ListEventAnalyticsTaskSeriesRow, error) {
 	rows, err := q.db.Query(ctx, listEventAnalyticsTaskSeries,
 		arg.EventID,
@@ -475,10 +478,9 @@ func (q *Queries) ListEventAnalyticsTaskSeries(ctx context.Context, arg ListEven
 const listEventAnalyticsTaskStats = `-- name: ListEventAnalyticsTaskStats :many
 WITH teams AS (
     SELECT t.id,
-           event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name,
-           (event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)) AS counted
+           event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = $1 AND NOT t.moderators
+    WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), challenges AS (
     SELECT ec.id
     FROM event_challenges ec
@@ -534,7 +536,6 @@ WITH teams AS (
     SELECT DISTINCT ON (s.challenge_id) s.challenge_id, teams.name AS team_name, s.solved_at
     FROM solves s
     JOIN teams ON teams.id = s.team_id
-    WHERE teams.counted
     ORDER BY s.challenge_id, s.solved_at, s.team_challenge_id
 ), hints AS (
     SELECT h.event_challenge_id AS challenge_id, count(*) AS hints_opened, COALESCE(sum(h.cost), 0) AS hint_points
@@ -588,7 +589,7 @@ type ListEventAnalyticsTaskStatsRow struct {
 
 // Per-task figures over the period. Times are seconds; -1 means "no solves".
 // since_open counts only solves after the team's first recorded task open.
-// First blood is the first solve of a ranked team (not hidden, admitted).
+// First blood is the first solve of a competing team.
 func (q *Queries) ListEventAnalyticsTaskStats(ctx context.Context, arg ListEventAnalyticsTaskStatsParams) ([]ListEventAnalyticsTaskStatsRow, error) {
 	rows, err := q.db.Query(ctx, listEventAnalyticsTaskStats, arg.EventID, arg.FromAt, arg.ToAt)
 	if err != nil {
@@ -628,7 +629,7 @@ SELECT left(a.answer, 200)::text                AS answer,
        count(DISTINCT a.event_team_id)::bigint  AS teams,
        max(a.received_at)::timestamptz          AS last_at
 FROM effective_challenge_attempts a
-JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
 WHERE a.event_id = $1
   AND tc.event_challenge_id = $2

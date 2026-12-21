@@ -63,7 +63,7 @@ WHERE t.status = 'error'
 SELECT e.id, e.name::text AS name, e.tag, e.start_at, e.finish_at,
        (e.start_at <= sqlc.arg(now)::timestamptz)::boolean AS running,
        (SELECT count(*) FROM event_participants p WHERE p.event_id = e.id AND p.status = 2)::bigint AS participants,
-       (SELECT count(*) FROM event_teams t WHERE t.event_id = e.id AND NOT t.moderators AND NOT t.individual)::bigint AS teams,
+       (SELECT count(*) FROM event_teams t WHERE t.event_id = e.id AND NOT t.moderators AND NOT t.hidden AND NOT t.individual)::bigint AS teams,
        (SELECT count(*) FROM event_team_stands s JOIN event_teams t ON t.id = s.event_team_id
         WHERE s.event_id = e.id AND NOT t.moderators AND s.status = 2)::bigint AS stands_ready,
        (SELECT count(*) FROM event_team_stands s JOIN event_teams t ON t.id = s.event_team_id
