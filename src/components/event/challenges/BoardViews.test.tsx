@@ -2,7 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {bigTaskSchema, challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 
 vi.mock("@/components/event/vpn/EventVpn", () => ({useEventVpn: () => ({available: false, openVpn: () => {}}), EventVpnProvider: ({children}: {children: React.ReactNode}) => children}));
 vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
@@ -15,11 +15,12 @@ afterEach(cleanup);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const question = (n: number, exercise: number, extra: Partial<OwnChallenge> = {}): OwnChallenge => challengeSchema.parse({
-    ID: uuid(900 + n), EventChallengeID: uuid(n), EventExerciseID: uuid(700 + exercise), ExerciseName: `Big ${exercise}`, SortOrder: exercise,
+    ID: uuid(900 + n), EventChallengeID: uuid(n), EventExerciseID: uuid(700 + exercise),
     Snapshot: {name: `Question ${n}`, difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 100, Order: n, GroupID: uuid(500), GroupName: "Old group", GroupOrder: 1, ...extra,
 });
+const bigTasks = [1, 2].map(n => bigTaskSchema.parse({ID: uuid(700 + n), Name: `Big ${n}`, Order: n, State: "open", Reason: "", Solved: 0, Total: null}));
 const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2, 1), question(3, 2)]) => render(<QueryClientProvider client={new QueryClient()}>
-    <Board view={view} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+    <Board view={view} bigTasks={bigTasks} eventID="e" mode="participant" challenges={challenges} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
 </QueryClientProvider>);
 
 const names = () => [...document.querySelectorAll(".event-task__name")].map(node => node.textContent);

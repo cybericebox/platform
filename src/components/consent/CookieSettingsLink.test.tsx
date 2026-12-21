@@ -55,13 +55,12 @@ describe("cookie settings entry", () => {
         expect(withGa.container.querySelector('[data-src*="googletagmanager"]')).not.toBeNull();
     });
 
-    it("the shared event footer renders it unconditionally, and both frames (guest and participant) use it", async () => {
+    it("the shared event footer renders it unconditionally, and the guest frame uses it (the participant frame keeps cookies and feedback in the person menu)", async () => {
         const {readFileSync} = await import("node:fs");
         const path = await import("node:path");
         const read = (f: string) => readFileSync(path.join(process.cwd(), "src/components/event", f), "utf8");
         expect(read("EventFooter.tsx")).toContain("<CookieSettingsLink />");
         expect(read("EventFooter.tsx")).not.toMatch(/GOOGLE_ANALYTICS_ID/);
-        // GuestShell draws both frames: the navbar one and the participant sidebar one.
-        expect(read("GuestShell.tsx").match(/<EventFooter\b[^>]*\beventName=\{event\.Name\}[^>]*\/>/g)).toHaveLength(2);
+        expect(read("GuestShell.tsx").match(/<EventFooter\b[^>]*\beventName=\{event\.Name\}[^>]*\/>/g)).toHaveLength(1);
     });
 });

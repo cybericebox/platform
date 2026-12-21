@@ -7,7 +7,7 @@ import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {getPreviewBoard, previewBoardKey} from "@/api/participantPreview";
-import {getOwnBoard, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
+import {getOwnBoard, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
 import {getModeratorsBoard, type ModeratorSubmission} from "@/api/moderatorsBoard";
 import {applySubmission, applyModeratorSubmission, reconcileBoard, reconcileChallenges} from "./labLifecycleCache";
 import {getManageAccess} from "@/api/manage";
@@ -100,10 +100,10 @@ function Page({banners, countdown, children}: {banners?: ReactNode; countdown?: 
     </div>;
 }
 
-export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null}: {
+export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null, bigTasks = []}: {
     eventID: string; mode: BoardMode; challenges: OwnChallenge[]; stages?: BoardStage[]; nextOpensAt?: string | null; teamMode: boolean; finished: boolean;
     // «list»: the big tasks with their progress; «tiles»: every question as a tile (the organizer's choice). eventFinish: the event's closing time, to show a task's own only when it differs.
-    view?: "list" | "tiles"; eventFinish?: string | null;
+    view?: "list" | "tiles"; eventFinish?: string | null; bigTasks?: BigTaskInfo[];
     showDifficulty: boolean; showHints: boolean; hintChargeMode?: HintChargeMode; onRefresh: () => void; onSolved?: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => void; banners?: ReactNode; countdown?: ReactNode;
 }) {
     const [selectedID, setSelectedID] = useState<string | null>(null);
@@ -127,7 +127,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         ? t("challenges.stage.emptyBreak", {time: formatClock(nextOpensAt)})
         : t("challenges.filter.empty");
     const [taskKey, openTask] = useOpenTask();
-    const tasks = useMemo(() => buildBigTasks(challenges), [challenges]);
+    const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
     const current = taskKey ? tasks.find(task => task.key === taskKey && !task.lock) ?? null : null;
     const open = (challenge: OwnChallenge) => {
         // Reserve the existing tile loader in the activation render, before the
@@ -283,7 +283,7 @@ export function ChallengesBoard() {
 
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
         showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
-        view={info?.BoardView ?? "list"} eventFinish={event.FinishTime}
+        view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks}
         onRefresh={() => void challenges.refetch()} banners={finishedBanner || undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, {...result, Practice: "Practice" in result && result.Practice}, new Date().toISOString())} />;
 }

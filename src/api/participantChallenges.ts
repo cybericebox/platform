@@ -98,20 +98,25 @@ export const challengeSchema = z.object({
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().default(false),
     Practice: z.boolean().default(false),
-    // The big task (the exercise attachment) this question belongs to, as the organizer's place for it. Every field is
-    // optional until the participant board carries them: the board then falls back to the legacy groups.
-    ExerciseName: z.string().nullish().transform(value => value ?? null),
-    SortOrder: z.number().int().nullish().transform(value => value ?? null),
-    OpenMode: z.number().int().nullish().transform(value => value ?? null),
-    OpenAt: z.string().nullish().transform(value => value ?? null),
-    CloseAt: z.string().nullish().transform(value => value ?? null),
-    After: z.array(id).nullish().transform(value => value ?? []),
-    Narrative: z.object({
-        Story: z.unknown().optional(),
-        CoverFileID: id.nullish().transform(value => value ?? null),
-        CoverURL: z.string().nullish().transform(value => value ?? null),
-    }).nullish().transform(value => value ?? null),
 });
+// A big task of the board (the exercise of the event): where it stands, what keeps it closed and how far the team is.
+// A closed task sends no story and no questions; Total may be null then, so nothing is given away.
+export const BIG_TASK_STATES = ["open", "closed", "over"] as const;
+export const BIG_TASK_REASONS = ["", "time", "button", "dependency", "confirmation", "part"] as const;
+export const bigTaskSchema = z.object({
+    ID: id, Name: z.string(),
+    Story: z.unknown().nullish().transform(value => value ?? null),
+    CoverURL: z.string().nullish().transform(value => value ?? null),
+    Order: z.number().int().default(0),
+    State: z.enum(BIG_TASK_STATES).catch("open"),
+    Reason: z.enum(BIG_TASK_REASONS).catch(""),
+    OpensAt: z.string().nullish().transform(value => value ?? null),
+    ClosesAt: z.string().nullish().transform(value => value ?? null),
+    After: z.array(z.object({ID: id, Name: z.string()})).nullish().transform(value => value ?? []),
+    Total: z.number().int().nullish().transform(value => value ?? null),
+    Solved: z.number().int().default(0),
+});
+export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({
     ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean().default(false),
@@ -129,6 +134,7 @@ export const ownBoardSchema = z.object({
     Challenges: z.array(challengeSchema).nullish().transform(value => value ?? []),
     Stages: z.array(boardStageSchema).nullish().transform(value => value ?? []),
     ServerNow: z.string(),
+    BigTasks: z.array(bigTaskSchema).nullish().transform(value => value ?? []),
     CurrentStage: currentStageSchema.nullish().transform(value => value ?? null),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,
