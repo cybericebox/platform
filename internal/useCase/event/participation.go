@@ -120,6 +120,19 @@ func (u *EventUseCase) isEventStaff(ctx context.Context, eventID, userID uuid.UU
 	return isEventStaffVia(ctx, u.managers, eventID, userID)
 }
 
+// lockedIsStaff reports whether the person is event staff, after taking the lock that serialises the grant of staff
+// access to them at this event with their becoming a participant (write skew: both checks pass, both writes land).
+// It must run on the repository of the transaction that writes the participation, so the lock is held until it ends.
+// Every path that creates or approves a participation calls it: joining, approving, accepting an invitation (by the
+// person or for them), inviting, moving an invitation, the batch of teams.
+func lockedIsStaff(ctx context.Context, repo IRepository, eventID, userID uuid.UUID) (bool, error) {
+	managers := eventManagerRepo.New(repo)
+	if err := managers.LockUser(ctx, eventID, userID); err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the participant").Err()
+	}
+	return isEventStaffVia(ctx, managers, eventID, userID)
+}
+
 func isEventStaffVia(ctx context.Context, managers *eventManagerRepo.Repository, eventID, userID uuid.UUID) (bool, error) {
 	_, err := managers.Get(ctx, eventID, userID)
 	if err == nil {
@@ -188,6 +201,12 @@ func (u *EventUseCase) joinParticipant(
 		return participantModel.Participant{}, false, err
 	}
 	defer unit.Restore()
+	// Under the lock of the grant of staff access: a person who becomes staff while they register is not let in.
+	if staff, staffErr := lockedIsStaff(txCtx, txRepo, e.ID, participant.UserID); staffErr != nil {
+		return participantModel.Participant{}, false, staffErr
+	} else if staff {
+		return participantModel.Participant{}, false, participantModel.ErrStaffCannotParticipate.Err()
+	}
 	created, ok, err := participantRepo.New(txRepo).Upsert(txCtx, participant)
 	if err != nil {
 		return participantModel.Participant{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to join event").Err()
@@ -448,11 +467,7 @@ func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, 
 	// The check runs in the transaction of the approval, under the lock the grant of staff access takes too, so the two
 	// cannot both pass (write skew).
 	notStaff := func(ctx context.Context, repo IRepository) error {
-		managers := eventManagerRepo.New(repo)
-		if err := managers.LockUser(ctx, eventID, userID); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the participant").Err()
-		}
-		staff, err := isEventStaffVia(ctx, managers, eventID, userID)
+		staff, err := lockedIsStaff(ctx, repo, eventID, userID)
 		if err != nil {
 			return err
 		}

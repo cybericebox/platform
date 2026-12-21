@@ -243,7 +243,7 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 				issues = append(issues, BatchTeamIssue{Team: i, Email: member.Email, Code: BatchIssueAccount})
 				continue
 			}
-			if staff, staffErr := u.isEventStaff(txCtx, eventID, user.ID); staffErr != nil {
+			if staff, staffErr := lockedIsStaff(txCtx, txRepo, eventID, user.ID); staffErr != nil {
 				return BatchTeamsResult{}, staffErr
 			} else if staff {
 				issues = append(issues, BatchTeamIssue{Team: i, Email: member.Email, Code: BatchIssueStaff})
