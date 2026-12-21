@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -140,12 +141,21 @@ func TestReviewed_AnAnswerWaitsForAPersonAndHisDecisionCounts(t *testing.T) {
 	if len(queue) != 1 || !queue[0].Reviewed || !queue[0].ReviewPending || queue[0].Correct || queue[0].Answer != "the report is at the usual place" || queue[0].ExpectedFlag != "" {
 		t.Fatalf("the queue = %+v, want the one answer with no expected value", queue)
 	}
-	// One answer waits for its verdict at a time.
-	if _, err = f.submit("a second one"); !errors.Is(err, challengeAttempt.ErrAnswerUnderReview.Err()) {
-		t.Fatalf("a second answer = %v, want ErrAnswerUnderReview", err)
+	// The board says the answer is being checked, at any detail level.
+	if view := f.boardView(t); !view.ReviewPending || view.AttemptsLeft != nil {
+		t.Fatalf("board = %+v, want ReviewPending and no attempt limit", view)
 	}
-	if n := f.count(t, `SELECT count(*) FROM challenge_attempts WHERE event_team_id = $1 AND reviewed`, f.blueID); n != 1 {
-		t.Fatalf("stored reviewed attempts = %d, want 1", n)
+	// A new answer replaces the one that waits (a wrong upload is mended by sending the right one): both stay in the
+	// history, only the newest waits for a person.
+	first := queue[0].ID
+	if result, err = f.submit("the right file"); err != nil || !result.Pending {
+		t.Fatalf("a second answer = %+v, %v, want it accepted as pending", result, err)
+	}
+	if n := f.count(t, `SELECT count(*) FROM challenge_attempts WHERE event_team_id = $1 AND reviewed`, f.blueID); n != 2 {
+		t.Fatalf("stored reviewed attempts = %d, want 2 (the history is kept)", n)
+	}
+	if queue = f.queue(t); len(queue) != 1 || queue[0].ID == first || queue[0].Answer != "the right file" {
+		t.Fatalf("the queue = %+v, want only the newest answer", queue)
 	}
 
 	f.decide(t, queue[0].ID, challengeAttempt.DecisionAccepted)
@@ -156,7 +166,7 @@ func TestReviewed_AnAnswerWaitsForAPersonAndHisDecisionCounts(t *testing.T) {
 		t.Fatalf("the queue after the decision = %+v, want empty", left)
 	}
 	all, err := f.uc.ListSolutionAttempts(context.Background(), event.ListSolutionAttemptsFilter{EventID: f.eventID, ChallengeID: &f.question})
-	if err != nil || len(all.Items) != 1 || !all.Items[0].Correct || all.Items[0].ReviewPending || !all.Items[0].Reviewed {
+	if err != nil || len(all.Items) != 2 || !all.Items[0].Correct || all.Items[0].ReviewPending || !all.Items[0].Reviewed || all.Items[1].ReviewPending {
 		t.Fatalf("the journal = %+v, %v", all.Items, err)
 	}
 }
@@ -182,6 +192,10 @@ func TestReviewed_ARejectedAnswerCanBeSentAgainAndTheAttemptLimitDoesNotApply(t 
 	}
 	if f.solved(t) {
 		t.Fatal("rejected answers solve nothing")
+	}
+	// Neither the board shows a limit for it: nobody can use up attempts on a question a person decides.
+	if view := f.boardView(t); view.MaxAttempts != nil || view.AttemptsLeft != nil || view.AttemptsUsed != nil {
+		t.Fatalf("board limit = %v/%v/%v, want none for a reviewed question", view.MaxAttempts, view.AttemptsLeft, view.AttemptsUsed)
 	}
 	// A verdict can be taken back: the answer waits again.
 	list, err := f.uc.ListSolutionAttempts(context.Background(), event.ListSolutionAttemptsFilter{EventID: f.eventID})
@@ -227,5 +241,50 @@ func TestReviewed_OrdinaryQuestionsAreUnchanged(t *testing.T) {
 	}
 	if len(f.queue(t)) != 0 {
 		t.Fatal("flag answers are not reviewed")
+	}
+}
+
+func (f *reviewedFixture) boardView(t *testing.T) event.OwnChallengeView {
+	t.Helper()
+	views, err := f.uc.ListOwnChallenges(context.Background(), f.eventID, f.captainID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range views {
+		if view.EventChallengeID == f.question {
+			return view
+		}
+	}
+	t.Fatal("the question is not on the board")
+	return event.OwnChallengeView{}
+}
+
+func TestReviewed_TheCoverOfTheBigTaskIsServedForTheTasksOfTheBoardOnly(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	ctx := context.Background()
+	cover := uuid.Must(uuid.NewV7())
+	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO file_blobs (content_hash, size_bytes, ref_count, created_at) VALUES ('cover-hash', 4, 1, now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO files (id, name, content_type, size_bytes, content_hash, created_at) VALUES ($1, 'cover.png', 'image/png', 4, 'cover-hash', now())`, cover); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
+		WHERE id = (SELECT ee.exercise_version_id FROM event_exercises ee JOIN event_challenges ec ON ec.event_exercise_id = ee.id WHERE ec.id = $1)`, f.question, cover.String()); err != nil {
+		t.Fatal(err)
+	}
+	if view := f.boardView(t); view.CoverFileID == nil || *view.CoverFileID != cover {
+		t.Fatalf("board cover = %v, want %s", view.CoverFileID, cover)
+	}
+	// The cover passes the board check (the test use case has no media storage, which is what it then reports); any
+	// other file, and anybody outside the team, does not pass.
+	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, cover); !errors.Is(err, mediaModel.ErrMediaStorageNotConfigured.Err()) {
+		t.Fatalf("the cover = %v, want it to pass the board check", err)
+	}
+	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, uuid.Must(uuid.NewV7())); !errors.Is(err, mediaModel.ErrFileNotFound.Err()) {
+		t.Fatalf("another file = %v, want not found", err)
+	}
+	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, uuid.Must(uuid.NewV7()), f.question, cover); err == nil {
+		t.Fatal("a stranger must not get the cover")
 	}
 }

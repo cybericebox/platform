@@ -111,3 +111,9 @@ func (e EventExercise) IsOpen(now time.Time) bool {
 		return true
 	}
 }
+
+// IsClosed is the other half of the read rule: the closing time has come (CloseAt set and not in the future). A closed
+// big task is read-only for the teams; the access rule decides what that means.
+func (e EventExercise) IsClosed(now time.Time) bool {
+	return e.CloseAt != nil && !e.CloseAt.After(now)
+}

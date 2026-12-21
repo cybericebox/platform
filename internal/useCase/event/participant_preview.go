@@ -712,7 +712,15 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 		if e != nil {
 			return e
 		}
-		if run.DeployID.Valid {
+		if answer := eventChallengeModel.SnapshotAnswerFor(task); answer.Reviewed {
+			// A reviewed question has no expected value, so neither the run nor the test lab knows one: the answer is
+			// accepted at once or it waits for a person (nobody decides in a preview, so it stays waiting).
+			now := time.Now()
+			if answer.AcceptAutomatically && run.ExpiresAt.After(now) {
+				result.Correct, result.FirstSolve = true, run.MarkSolved(taskID, now)
+			}
+			result.Pending = !answer.AcceptAutomatically
+		} else if run.DeployID.Valid {
 			result.Correct, e = u.previewLabs.CheckTestFlag(ctx, user, run.DeployID.UUID, taskID, flag)
 			if e != nil {
 				return e
@@ -810,12 +818,19 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		}
 		for _, task := range variant.Tasks {
 			// Explicit projection: never serialize the catalog Task, variant topology, flags or hint texts.
+			var answerShape *eventChallengeModel.SnapshotAnswer
+			if task.Check.Reviewed != nil {
+				// How the question is answered (never a value): the board shows a text box with its hint.
+				shape := eventChallengeModel.SnapshotAnswerFor(task)
+				answerShape = &shape
+			}
 			snapshot, e := json.Marshal(struct {
-				Name         string                      `json:"name"`
-				Description  json.RawMessage             `json:"description"`
-				Difficulty   exerciseModel.Difficulty    `json:"difficulty"`
-				Placeholders []exerciseModel.Placeholder `json:"placeholders,omitempty"`
-			}{task.Name, task.Description, task.Difficulty, task.Placeholders})
+				Name         string                              `json:"name"`
+				Description  json.RawMessage                     `json:"description"`
+				Difficulty   exerciseModel.Difficulty            `json:"difficulty"`
+				Placeholders []exerciseModel.Placeholder         `json:"placeholders,omitempty"`
+				Answer       *eventChallengeModel.SnapshotAnswer `json:"answer,omitempty"`
+			}{task.Name, task.Description, task.Difficulty, task.Placeholders, answerShape})
 			if e != nil {
 				return PreviewBoard{}, previewFailure(e)
 			}

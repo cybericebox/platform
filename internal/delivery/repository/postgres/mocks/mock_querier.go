@@ -7603,21 +7603,6 @@ func (mr *MockQuerierMockRecorder) HasIncompleteRequiredEventFormDelivery(ctx, a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasIncompleteRequiredEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).HasIncompleteRequiredEventFormDelivery), ctx, arg)
 }
 
-// HasPendingReviewedAttempt mocks base method.
-func (m *MockQuerier) HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "HasPendingReviewedAttempt", ctx, teamChallengeID)
-	ret0, _ := ret[0].(bool)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// HasPendingReviewedAttempt indicates an expected call of HasPendingReviewedAttempt.
-func (mr *MockQuerierMockRecorder) HasPendingReviewedAttempt(ctx, teamChallengeID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasPendingReviewedAttempt", reflect.TypeOf((*MockQuerier)(nil).HasPendingReviewedAttempt), ctx, teamChallengeID)
-}
-
 // InboxSubjectExists mocks base method.
 func (m *MockQuerier) InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error) {
 	m.ctrl.T.Helper()
@@ -9122,6 +9107,21 @@ func (m *MockQuerier) ListEventExerciseAfter(ctx context.Context, eventID uuid.U
 func (mr *MockQuerierMockRecorder) ListEventExerciseAfter(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventExerciseAfter", reflect.TypeOf((*MockQuerier)(nil).ListEventExerciseAfter), ctx, eventID)
+}
+
+// ListEventExerciseCovers mocks base method.
+func (m *MockQuerier) ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]postgres.ListEventExerciseCoversRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventExerciseCovers", ctx, ids)
+	ret0, _ := ret[0].([]postgres.ListEventExerciseCoversRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventExerciseCovers indicates an expected call of ListEventExerciseCovers.
+func (mr *MockQuerierMockRecorder) ListEventExerciseCovers(ctx, ids any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventExerciseCovers", reflect.TypeOf((*MockQuerier)(nil).ListEventExerciseCovers), ctx, ids)
 }
 
 // ListEventExerciseDetails mocks base method.
@@ -12767,6 +12767,21 @@ func (m *MockQuerier) ListTeamResultAttempts(ctx context.Context, arg postgres.L
 func (mr *MockQuerierMockRecorder) ListTeamResultAttempts(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamResultAttempts", reflect.TypeOf((*MockQuerier)(nil).ListTeamResultAttempts), ctx, arg)
+}
+
+// ListTeamReviewPending mocks base method.
+func (m *MockQuerier) ListTeamReviewPending(ctx context.Context, arg postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamReviewPending", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamReviewPending indicates an expected call of ListTeamReviewPending.
+func (mr *MockQuerierMockRecorder) ListTeamReviewPending(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamReviewPending", reflect.TypeOf((*MockQuerier)(nil).ListTeamReviewPending), ctx, arg)
 }
 
 // ListTeamScoreTimeline mocks base method.

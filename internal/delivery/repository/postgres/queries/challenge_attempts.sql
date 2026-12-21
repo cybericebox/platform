@@ -55,7 +55,8 @@ SELECT ca.id,
        ca.decided_at,
        ca.received_at,
        raw.reviewed AS reviewed,
-       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0)::bool AS review_pending,
+       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
@@ -83,7 +84,8 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(participant_id)::uuid IS NULL OR ca.user_id = sqlc.narg(participant_id)::uuid)
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
-  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = sqlc.narg(review_pending)::bool)
+  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = sqlc.narg(review_pending)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
   AND (ca.received_at, ca.id) < (sqlc.arg(cursor_received_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
@@ -101,7 +103,8 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(participant_id)::uuid IS NULL OR ca.user_id = sqlc.narg(participant_id)::uuid)
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
   AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
-  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = sqlc.narg(review_pending)::bool)
+  AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = sqlc.narg(review_pending)::bool)
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz);
 
@@ -142,6 +145,20 @@ JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
 ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC;
+
+-- name: ListTeamReviewPending :many
+-- The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
+-- answer the team replaced with a new one waits for nobody.
+SELECT DISTINCT tc.event_challenge_id
+FROM challenge_attempts a
+JOIN effective_challenge_attempts e ON e.id = a.id
+JOIN team_challenges tc ON tc.id = a.team_challenge_id
+WHERE a.event_id = sqlc.arg(event_id)
+  AND a.event_team_id = sqlc.arg(event_team_id)
+  AND a.reviewed
+  AND NOT e.effective_correct
+  AND e.decision = 0
+  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id));
 
 -- name: ListTeamChallengeAttempts :many
 -- The answers of one team to one task, newest first (the caller asks for one row more than it shows).
@@ -277,11 +294,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.id = sqlc.arg(team_challenge_id);
@@ -296,11 +314,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
@@ -317,12 +336,3 @@ SELECT ca.event_team_id,tc.event_challenge_id
 FROM challenge_attempts ca JOIN team_challenges tc ON tc.id=ca.team_challenge_id
 WHERE ca.id=sqlc.arg(id) AND ca.event_id=sqlc.arg(event_id);
 
--- name: HasPendingReviewedAttempt :one
--- An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
-SELECT EXISTS (SELECT 1
-               FROM challenge_attempts a
-               JOIN effective_challenge_attempts e ON e.id = a.id
-               WHERE a.team_challenge_id = sqlc.arg(team_challenge_id)
-                 AND a.reviewed
-                 AND NOT e.effective_correct
-                 AND e.decision = 0)::boolean;

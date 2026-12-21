@@ -116,3 +116,14 @@ func TestEventExerciseIsOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestEventExerciseIsClosed(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	past, future := now.Add(-time.Minute), now.Add(time.Minute)
+	if (EventExercise{}).IsClosed(now) || (EventExercise{CloseAt: &future}).IsClosed(now) {
+		t.Error("no closing time or one to come is not closed")
+	}
+	if !(EventExercise{CloseAt: &past}).IsClosed(now) || !(EventExercise{CloseAt: &now}).IsClosed(now) {
+		t.Error("a closing time that has come is closed")
+	}
+}

@@ -910,8 +910,6 @@ type Querier interface {
 	HasActiveEventLabRuntimeSelection(ctx context.Context, arg HasActiveEventLabRuntimeSelectionParams) (bool, error)
 	HasEventLabRetentionPin(ctx context.Context, arg HasEventLabRetentionPinParams) (bool, error)
 	HasIncompleteRequiredEventFormDelivery(ctx context.Context, arg HasIncompleteRequiredEventFormDeliveryParams) (bool, error)
-	// An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
-	HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error)
 	// Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 	InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error)
 	// The judgement of one answer event; an answer seen again is ignored (the judgement stays).
@@ -1155,6 +1153,8 @@ type Querier interface {
 	// they opened. total is the full count; the list is cut at row_limit.
 	ListEventDropOffParticipants(ctx context.Context, arg ListEventDropOffParticipantsParams) ([]ListEventDropOffParticipantsRow, error)
 	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error)
+	// The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
+	ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]ListEventExerciseCoversRow, error)
 	// The event's attachments with everything the manage list shows, in one
 	// query: names, scope, catalog version numbers (ordinal among published
 	// versions), newer versions, fork source, infrastructure, counts.
@@ -1876,6 +1876,9 @@ type Querier interface {
 	// The newest answer of one team to each of its tasks (all attempts, practice ones included).
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
+	// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
+	// answer the team replaced with a new one waits for nobody.
+	ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.
 	ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamScoreTimelineRow, error)

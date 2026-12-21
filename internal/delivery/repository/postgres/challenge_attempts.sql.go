@@ -24,7 +24,8 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = $6::bool)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
   AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
 `
@@ -351,11 +352,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.id = $1
@@ -483,24 +485,6 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 	return i, err
 }
 
-const hasPendingReviewedAttempt = `-- name: HasPendingReviewedAttempt :one
-SELECT EXISTS (SELECT 1
-               FROM challenge_attempts a
-               JOIN effective_challenge_attempts e ON e.id = a.id
-               WHERE a.team_challenge_id = $1
-                 AND a.reviewed
-                 AND NOT e.effective_correct
-                 AND e.decision = 0)::boolean
-`
-
-// An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
-func (q *Queries) HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, hasPendingReviewedAttempt, teamChallengeID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const listEffectiveCorrectAttemptIDs = `-- name: ListEffectiveCorrectAttemptIDs :many
 SELECT a.id
 FROM effective_challenge_attempts a
@@ -551,7 +535,8 @@ SELECT ca.id,
        ca.decided_at,
        ca.received_at,
        raw.reviewed AS reviewed,
-       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0)::bool AS review_pending,
+       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
@@ -579,7 +564,8 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = $6::bool)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
   AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
   AND (ca.received_at, ca.id) < ($9::timestamptz, $10::uuid)
@@ -698,11 +684,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
@@ -935,6 +922,46 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamReviewPending = `-- name: ListTeamReviewPending :many
+SELECT DISTINCT tc.event_challenge_id
+FROM challenge_attempts a
+JOIN effective_challenge_attempts e ON e.id = a.id
+JOIN team_challenges tc ON tc.id = a.team_challenge_id
+WHERE a.event_id = $1
+  AND a.event_team_id = $2
+  AND a.reviewed
+  AND NOT e.effective_correct
+  AND e.decision = 0
+  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id))
+`
+
+type ListTeamReviewPendingParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	EventTeamID uuid.UUID `json:"event_team_id"`
+}
+
+// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
+// answer the team replaced with a new one waits for nobody.
+func (q *Queries) ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTeamReviewPending, arg.EventID, arg.EventTeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var event_challenge_id uuid.UUID
+		if err := rows.Scan(&event_challenge_id); err != nil {
+			return nil, err
+		}
+		items = append(items, event_challenge_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

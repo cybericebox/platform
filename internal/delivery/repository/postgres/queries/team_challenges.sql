@@ -145,6 +145,14 @@ SELECT id, size_bytes
 FROM files
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
+-- name: ListEventExerciseCovers :many
+-- The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
+SELECT ee.id AS event_exercise_id, (ev.narrative ->> 'cover')::uuid AS cover_file_id
+FROM event_exercises ee
+JOIN exercise_versions ev ON ev.id = ee.exercise_version_id
+WHERE ee.id = ANY (sqlc.arg(ids)::uuid[])
+  AND ev.narrative ->> 'cover' IS NOT NULL;
+
 -- name: ListEventChallengeAvailability :many
 -- Board configuration and preparation state are distinct: every configured
 -- challenge is returned, including those with no materialized team rows yet.

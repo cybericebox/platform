@@ -208,16 +208,8 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators && !answerKind.Reviewed); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	if answerKind.Reviewed {
-		// The team challenge is locked by the throttle: one answer waits for its verdict at a time.
-		waiting, waitErr := challengeAttemptRepo.New(txRepo).HasPendingReviewedAttempt(txCtx, tc.ID)
-		if waitErr != nil {
-			return SubmitChallengeResult{}, model.ErrPlatform.WithError(waitErr).WithMessage("Failed to read the answers under review").Err()
-		}
-		if waiting {
-			return SubmitChallengeResult{}, challengeAttempt.ErrAnswerUnderReview.Err()
-		}
-	}
+	// A new answer to a reviewed question replaces the one still waiting for a person (a wrong upload is mended by
+	// sending the right one): both stay in the history, only the newest waits for a verdict.
 	correct := answerKind.Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
 	pending := answerKind.Reviewed && !correct
 	var before *time.Time

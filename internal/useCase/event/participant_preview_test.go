@@ -64,6 +64,11 @@ type previewFixture struct {
 
 func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 	t.Helper()
+	return newPreviewFixtureWith(t, dynamic, exerciseModel.FlagCheck("ICE{secret}"))
+}
+
+func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check) *previewFixture {
+	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	f := &previewFixture{q: q, labs: &previewLabsFake{deploy: uuid.Must(uuid.NewV7()), allocated: true}}
 	ids := []*uuid.UUID{&f.event, &f.user, &f.version, &f.exercise, &f.variant, &f.task, &f.hint, &f.file}
@@ -84,7 +89,7 @@ func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 						ID:          f.task,
 						Name:        "Task",
 						Description: json.RawMessage(`{"root":{"children":[]}}`),
-						Check:       exerciseModel.FlagCheck("ICE{secret}"),
+						Check:       check,
 						Hints: []exerciseModel.Hint{
 							{ID: f.hint, Text: "hidden-hint", Level: exerciseModel.HintLevelSteps},
 						},
@@ -733,5 +738,36 @@ func TestStopOwnTestLabEndsItAndDropsItsPreviewRuns(t *testing.T) {
 	f.q.EXPECT().DeleteEventPreviewRun(gomock.Any(), postgres.DeleteEventPreviewRunParams{EventID: f.event, UserID: f.user, SelectionID: f.selection}).Return(nil)
 	if err := f.uc.StopOwnTestLab(ctx, f.event, f.user, f.labs.deploy); err != nil || f.labs.ends != 1 {
 		t.Fatalf("stop %v, ends %d", err, f.labs.ends)
+	}
+}
+
+func TestPreviewReviewedQuestionWaitsForAPersonOrIsAcceptedAtOnce(t *testing.T) {
+	for _, dynamic := range []bool{false, true} {
+		waiting := newPreviewFixtureWith(t, dynamic, exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{InputHint: "the hash"}})
+		ctx := context.Background()
+		if dynamic {
+			if _, err := waiting.uc.StartPreviewRun(ctx, waiting.event, waiting.user, waiting.selection, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result, err := waiting.uc.SubmitPreviewFlag(ctx, waiting.event, waiting.user, waiting.selection, waiting.task, "anything")
+		if err != nil || result.Correct || result.FirstSolve || !result.Pending {
+			t.Fatalf("dynamic=%v: reviewed answer = %+v, %v; want pending, neither wrong nor accepted", dynamic, result, err)
+		}
+		board, err := waiting.uc.PreviewBoard(ctx, waiting.event, waiting.user)
+		if err != nil || len(board.Challenges) != 1 || !strings.Contains(string(board.Challenges[0].Snapshot), `"reviewed":true`) || !strings.Contains(string(board.Challenges[0].Snapshot), "the hash") {
+			t.Fatalf("dynamic=%v: board snapshot = %+v, %v; want the answer shape of a reviewed question", dynamic, board.Challenges, err)
+		}
+
+		auto := newPreviewFixtureWith(t, dynamic, exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{AcceptAutomatically: true}})
+		if dynamic {
+			if _, err = auto.uc.StartPreviewRun(ctx, auto.event, auto.user, auto.selection, 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result, err = auto.uc.SubmitPreviewFlag(ctx, auto.event, auto.user, auto.selection, auto.task, "anything")
+		if err != nil || !result.Correct || !result.FirstSolve || result.Pending {
+			t.Fatalf("dynamic=%v: accepted at once = %+v, %v", dynamic, result, err)
+		}
 	}
 }
