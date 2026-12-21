@@ -37,6 +37,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | event(:id) | :exerciseID
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | event(:id) | :exerciseID
+PUT    /api/events/:id/manage/exercises/:exerciseID/placement | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | event(:id) | :exerciseID
 PUT    /api/events/:id/manage/exercises/:exerciseID/stage | event(:id) | :exerciseID

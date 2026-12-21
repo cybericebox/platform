@@ -611,7 +611,7 @@ func (h *Handler) submitChallenge(ctx *gin.Context) {
 	}
 	// The settings-bound extras: the last answer and whether "first" may be told. A failed read only drops them.
 	extras, extrasErr := h.useCase.GetSubmitExtras(ctx, eventID, claims.UserID, challengeID)
-	out := submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve && extras.FirstSolveShown, Practice: v.Practice}
+	out := submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve && extras.FirstSolveShown, Practice: v.Practice, Pending: v.Pending}
 	if extrasErr == nil {
 		out.LastAnswer = toLastAnswerResponse(extras.LastAnswer)
 	} else {

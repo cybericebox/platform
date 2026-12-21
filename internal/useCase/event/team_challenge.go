@@ -40,6 +40,7 @@ type storedChallengeSubmissionResult struct {
 	Correct    bool                `json:"correct"`
 	FirstSolve bool                `json:"firstSolve"`
 	Practice   bool                `json:"practice,omitempty"`
+	Pending    bool                `json:"pending,omitempty"`
 }
 
 // SubmitChallenge checks an answer; a refused submission (rate limit,
@@ -137,7 +138,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			view := participantLabView(lab)
 			stored.Lab = &view
 		}
-		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Practice: stored.Practice, Lab: stored.Lab}, nil
+		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Practice: stored.Practice, Pending: stored.Pending, Lab: stored.Lab}, nil
 	}
 	var teamID uuid.UUID
 	// practice: the stage closed but is returnable, so the answer is verified and shown, never rated.
@@ -202,11 +203,23 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, err
 		}
 	}
-	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators); err != nil {
+	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
+	// A reviewed question has no wrong answers to count: a person decides, so the attempt limit does not apply.
+	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators && !answerKind.Reviewed); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	correct := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot).
-		Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	if answerKind.Reviewed {
+		// The team challenge is locked by the throttle: one answer waits for its verdict at a time.
+		waiting, waitErr := challengeAttemptRepo.New(txRepo).HasPendingReviewedAttempt(txCtx, tc.ID)
+		if waitErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(waitErr).WithMessage("Failed to read the answers under review").Err()
+		}
+		if waiting {
+			return SubmitChallengeResult{}, challengeAttempt.ErrAnswerUnderReview.Err()
+		}
+	}
+	correct := answerKind.Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	pending := answerKind.Reviewed && !correct
 	var before *time.Time
 	wasSolved := false
 	if correct && !practice {
@@ -225,6 +238,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, err
 	}
 	a.Practice = practice
+	a.Reviewed = answerKind.Reviewed
 	a.IP = clientip.Public(in.ClientIP)
 	if _, err = challengeAttemptRepo.New(txRepo).Create(txCtx, a); err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()
@@ -287,7 +301,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Practice: practice, Lab: labView})
+	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Practice: practice, Pending: pending, Lab: labView})
 	if marshalErr != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(marshalErr).WithMessage("Failed to encode idempotent response").Err()
 	}
@@ -302,7 +316,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to submit challenge").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Practice: practice, Lab: labView}, nil
+	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Practice: practice, Pending: pending, Lab: labView}, nil
 }
 
 // throttleSubmission enforces the flag rate limits on the attempts already

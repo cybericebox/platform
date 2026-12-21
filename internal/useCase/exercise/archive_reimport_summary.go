@@ -58,11 +58,14 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 		sourceHashes[id] = hex.EncodeToString(sum[:])
 	}
 	targetHashes := map[uuid.UUID]string{}
-	if ids := exerciseModel.CollectFileIDs(targetCopy.Variants); len(ids) > 0 {
+	if ids := targetCopy.FileIDs(); len(ids) > 0 {
 		targetHashes, err = u.exercises.FileHashes(ctx, ids)
 		if err != nil {
 			return summary, model.ErrPlatform.WithError(err).WithMessage("Failed to compare import attachments").Err()
 		}
+	}
+	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) {
+		summary.MetadataChanged = true
 	}
 	oldFiles, newFiles := importFiles(targetCopy.Variants, targetHashes), importFiles(sourceCopy.Variants, sourceHashes)
 	for file := range newFiles {
@@ -109,6 +112,21 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 		}
 	}
 	return summary, nil
+}
+
+// narrativeChanged compares the cover (by the hash of its bytes), and the story of two versions.
+func narrativeChanged(source, target exerciseModel.Narrative, sourceHashes, targetHashes map[uuid.UUID]string) bool {
+	source, target = source.Normalize(), target.Normalize()
+	if !bytes.Equal(source.Story, target.Story) {
+		return true
+	}
+	switch {
+	case source.CoverFileID == nil && target.CoverFileID == nil:
+		return false
+	case source.CoverFileID == nil || target.CoverFileID == nil:
+		return true
+	}
+	return sourceHashes[*source.CoverFileID] != targetHashes[*target.CoverFileID]
 }
 
 // alignUnpinnedImages makes a stored image that was fixed by digest at import (name:tag@sha256) equal to the archive's

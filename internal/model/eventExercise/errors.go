@@ -35,6 +35,18 @@ var (
 					WithMessage("Teams are running this exercise: confirm to recreate their stands").WithDetailCode(13)
 	ErrEventExerciseBulkSize = err.ErrInvalidData.WithObjectCode(model.EventExerciseObjectCode).
 					WithMessage("Select from 1 to 200 exercises").WithDetailCode(14)
+
+	// ErrEventExercisePlacementInvalid: the order, the way a big task opens or its times are wrong (a time is needed for
+	// "at a time" and only for it; the closing time follows the opening time).
+	ErrEventExercisePlacementInvalid = err.ErrInvalidData.WithObjectCode(model.EventExerciseObjectCode).
+						WithMessage("The place of the big task in the event is invalid").WithDetailCode(15)
+	// ErrEventExerciseAfterInvalid: the big tasks a task comes after are not valid: itself, a repeat, too many, or not an
+	// active big task of this event.
+	ErrEventExerciseAfterInvalid = err.ErrInvalidData.WithObjectCode(model.EventExerciseObjectCode).
+					WithMessage("A big task cannot come after itself, a repeated one or one that is not in this event").WithDetailCode(16)
+	// ErrEventExerciseAfterCycle: the big tasks would wait for each other.
+	ErrEventExerciseAfterCycle = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
+					WithMessage("The big tasks would wait for each other").WithDetailCode(17)
 )
 
 // ContextTeams is the public error context listing the teams (ID and name) whose running stands an update would recreate.

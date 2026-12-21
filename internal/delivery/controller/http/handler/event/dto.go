@@ -127,15 +127,22 @@ type solutionAttemptResponse struct {
 	// submissions counted against it.
 	AttemptsAllowed *int32 `json:"AttemptsAllowed"`
 	AttemptsUsed    int64  `json:"AttemptsUsed"`
+	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the
+	// reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
+	Reviewed      bool `json:"Reviewed"`
+	ReviewPending bool `json:"ReviewPending"`
 }
 
 // toSolutionAttemptResponse leaves Answer and ExpectedFlag null for callers
 // who may not see them (event viewers).
 func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers bool) solutionAttemptResponse {
-	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed}
+	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
 	if withAnswers {
 		answer, expected := v.Answer, v.ExpectedFlag
 		out.Answer, out.ExpectedFlag = &answer, &expected
+		if v.Reviewed {
+			out.ExpectedFlag = nil // a reviewed question has no expected value
+		}
 	}
 	return out
 }
@@ -610,6 +617,12 @@ type recreateStandsRequest struct {
 	RecreateStands bool `json:"RecreateStands"`
 }
 
+// eventNarrativeResponse is the cover (a stored picture) and the story (a rich-text document) of a big task.
+type eventNarrativeResponse struct {
+	CoverFileID *uuid.UUID      `json:"CoverFileID"`
+	Story       json.RawMessage `json:"Story" swaggertype:"object"`
+}
+
 type eventExerciseResponse struct {
 	ID                uuid.UUID  `json:"ID"`
 	ExerciseID        uuid.UUID  `json:"ExerciseID"`
@@ -625,6 +638,15 @@ type eventExerciseResponse struct {
 	CreatedAt         time.Time  `json:"CreatedAt"`
 	// StageID is the stage the set belongs to; null lives for the whole event.
 	StageID *uuid.UUID `json:"StageID"`
+	// SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
+	// comes after) are the place of the big task in the event.
+	SortOrder int32       `json:"SortOrder"`
+	OpenMode  int16       `json:"OpenMode"`
+	OpenAt    *time.Time  `json:"OpenAt"`
+	CloseAt   *time.Time  `json:"CloseAt"`
+	After     []uuid.UUID `json:"After"`
+	// Narrative is the cover and the story of the pinned version.
+	Narrative eventNarrativeResponse `json:"Narrative"`
 	// W4: version N is the catalog version ordinal, not the event revision.
 	Scope               string                     `json:"Scope"`
 	VersionNumber       int32                      `json:"VersionNumber"`
@@ -1091,7 +1113,9 @@ func (r updateEventChallengeRelationsRequest) toInput() eventUseCase.UpdateEvent
 
 func toEventExerciseResponse(v eventUseCase.EventExerciseView) eventExerciseResponse {
 	out := eventExerciseResponse{ID: v.ID, ExerciseID: v.ExerciseID, ExerciseName: v.ExerciseName, ExerciseVersionID: v.ExerciseVersionID, VariantMode: int16(v.VariantMode), FixedVariantIndex: v.FixedVariantIndex, Revision: v.Revision, Status: int16(v.Status), ReplacesID: v.ReplacesID, SupersededAt: v.SupersededAt, DetachedAt: v.DetachedAt, CreatedAt: v.CreatedAt, StageID: v.StageID,
-		Scope: v.Scope, VersionNumber: v.VersionNumber, LatestVersionID: v.LatestVersionID, LatestVersionNumber: v.LatestVersionNumber, UpdateAvailable: v.UpdateAvailable,
+		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, After: append([]uuid.UUID{}, v.After...),
+		Narrative: eventNarrativeResponse{CoverFileID: v.Narrative.CoverFileID, Story: v.Narrative.Story},
+		Scope:     v.Scope, VersionNumber: v.VersionNumber, LatestVersionID: v.LatestVersionID, LatestVersionNumber: v.LatestVersionNumber, UpdateAvailable: v.UpdateAvailable,
 		Infrastructure: v.Infrastructure, UsesConsole: v.UsesConsole, VariantCount: v.VariantCount, ChallengeCount: v.ChallengeCount, PublishedCount: v.PublishedCount, HasAttempts: v.HasAttempts,
 		AvgDifficulty: v.AvgDifficulty, TaskCount: v.TaskCount, TaskNames: nonNilStrings(v.TaskNames), Tags: nonNilStrings(v.Tags)}
 	out.Resources, out.ResourceHeavy, out.NoAgentFits = rangeResponse(v.Resources), v.ResourceHeavy, v.NoAgentFits

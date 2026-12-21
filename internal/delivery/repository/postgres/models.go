@@ -87,6 +87,7 @@ type ChallengeAttempt struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
+	Reviewed        bool        `json:"reviewed"`
 }
 
 type ChallengeAttemptDecision struct {
@@ -373,6 +374,11 @@ type EventExercise struct {
 	DetachedAt              pgtype.Timestamptz `json:"detached_at"`
 	DetachedBy              uuid.NullUUID      `json:"detached_by"`
 	StageID                 uuid.NullUUID      `json:"stage_id"`
+	SortOrder               int32              `json:"sort_order"`
+	OpenMode                int16              `json:"open_mode"`
+	OpenAt                  pgtype.Timestamptz `json:"open_at"`
+	CloseAt                 pgtype.Timestamptz `json:"close_at"`
+	OpenedAt                pgtype.Timestamptz `json:"opened_at"`
 }
 
 type EventFlagFilter struct {
@@ -875,6 +881,7 @@ type ExerciseVersion struct {
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
+	Narrative     []byte             `json:"narrative"`
 }
 
 type File struct {

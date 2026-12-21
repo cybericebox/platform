@@ -131,6 +131,11 @@ var (
 	ErrSecretValueMissing = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("Secret variables have no value yet: enter them before publishing").
 				WithDetailCode(26)
+	// ErrNarrativeInvalid: the story of a version is not a rich-text document of the allowed size, or
+	// holds a substitution, or the cover is not a stored raster picture; field names the part (story, cover).
+	ErrNarrativeInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The story or the cover of the task is invalid").
+				WithDetailCode(40)
 	ErrBootstrapTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A bootstrap file is over 256 KiB, or the script and files of a device are over 512 KiB").
 				WithDetailCode(17)

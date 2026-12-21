@@ -28,8 +28,8 @@ FROM exercise_versions
 WHERE exercise_id = $1;
 
 -- name: InsertImportedExerciseVersion :one
-INSERT INTO exercise_versions (id, exercise_id, status, admin_note, label, variants, created_at, created_by, published_at, name, description, tags)
-VALUES (sqlc.arg(id), sqlc.arg(exercise_id), sqlc.arg(status), sqlc.arg(admin_note), sqlc.arg(label), sqlc.arg(variants), sqlc.arg(created_at), sqlc.arg(created_by), sqlc.arg(published_at), sqlc.arg(name), sqlc.arg(description), sqlc.arg(tags))
+INSERT INTO exercise_versions (id, exercise_id, status, admin_note, label, variants, created_at, created_by, published_at, name, description, tags, narrative)
+VALUES (sqlc.arg(id), sqlc.arg(exercise_id), sqlc.arg(status), sqlc.arg(admin_note), sqlc.arg(label), sqlc.arg(variants), sqlc.arg(created_at), sqlc.arg(created_by), sqlc.arg(published_at), sqlc.arg(name), sqlc.arg(description), sqlc.arg(tags), sqlc.arg(narrative))
 RETURNING *;
 
 -- name: SetImportedExercisePointers :exec
@@ -58,15 +58,16 @@ WITH ex AS (SELECT * FROM exercises WHERE exercises.id = sqlc.arg(exercise_id) F
          FOR UPDATE OF d
      ),
      saved AS (
-         INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, updated_by, name, description, tags)
+         INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, updated_by, name, description, tags, narrative)
          SELECT sqlc.arg(new_id), ex.id, 'draft', sqlc.arg(admin_note), sqlc.arg(variants),
                 sqlc.arg(created_at), sqlc.arg(created_by), sqlc.arg(created_by),
-                COALESCE(p.name, ex.name), COALESCE(p.description, ex.description), COALESCE(p.tags, ex.tags)
+                COALESCE(p.name, ex.name), COALESCE(p.description, ex.description), COALESCE(p.tags, ex.tags),
+                sqlc.arg(narrative)
          FROM ex LEFT JOIN exercise_versions p ON p.id = ex.published_version_id
          WHERE sqlc.narg(expected_updated_at)::timestamptz IS NULL OR sqlc.arg(ignore_revision)::boolean
                OR EXISTS (SELECT 1 FROM cur)
          ON CONFLICT (exercise_id) WHERE status = 'draft' DO UPDATE
-             SET variants = EXCLUDED.variants, admin_note = EXCLUDED.admin_note, updated_by = EXCLUDED.updated_by
+             SET variants = EXCLUDED.variants, admin_note = EXCLUDED.admin_note, narrative = EXCLUDED.narrative, updated_by = EXCLUDED.updated_by
              WHERE sqlc.arg(ignore_revision)::boolean OR exercise_versions.updated_at = sqlc.narg(expected_updated_at)::timestamptz
          RETURNING *
      ), pointer AS (
@@ -90,9 +91,10 @@ WITH ex AS (
       AND d.updated_at = sqlc.narg(expected_draft_updated_at)::timestamptz
     FOR UPDATE OF d
 ), saved AS (
-    INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, updated_by, name, description, tags)
+    INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, updated_by, name, description, tags, narrative)
     SELECT sqlc.arg(new_id), ex.id, 'draft', COALESCE(p.admin_note, ''), COALESCE(p.variants, '[]'::jsonb),
-           sqlc.arg(updated_at), sqlc.arg(updated_by), sqlc.arg(updated_by), sqlc.arg(name), sqlc.arg(description), sqlc.arg(tags)
+           sqlc.arg(updated_at), sqlc.arg(updated_by), sqlc.arg(updated_by), sqlc.arg(name), sqlc.arg(description), sqlc.arg(tags),
+           COALESCE(p.narrative, '{}'::jsonb)
     FROM ex LEFT JOIN exercise_versions p ON p.id = ex.published_version_id
     WHERE sqlc.narg(expected_draft_updated_at)::timestamptz IS NULL OR sqlc.arg(ignore_revision)::boolean
           OR EXISTS (SELECT 1 FROM cur)
@@ -175,9 +177,9 @@ WITH ex AS (SELECT exercises.id FROM exercises WHERE exercises.id = sqlc.arg(exe
              WHERE exercise_versions.id = sqlc.arg(source_id)
                AND exercise_versions.exercise_id = (SELECT id FROM ex)),
      inserted AS (
-         INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, name, description, tags)
+         INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, name, description, tags, narrative)
              SELECT sqlc.arg(new_id), src.exercise_id, 'draft', src.admin_note, src.variants,
-                    sqlc.arg(created_at), sqlc.arg(created_by), src.name, src.description, src.tags
+                    sqlc.arg(created_at), sqlc.arg(created_by), src.name, src.description, src.tags, src.narrative
              FROM src
              WHERE NOT EXISTS (SELECT 1
                                FROM exercise_versions dv

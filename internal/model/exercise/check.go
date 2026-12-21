@@ -68,10 +68,23 @@ const (
 func (m StateMode) Valid() bool { return m == "" || m == StateModeOnce || m == StateModeContinuous }
 
 type (
-	// Check is what makes a task done: exactly one of an answer the participant types or a state the lab checks.
+	// Check is what makes a task done: exactly one of an answer the participant types, a state the lab checks, or an
+	// answer a person reviews.
 	Check struct {
-		Answer *AnswerCheck `json:"answer,omitempty"`
-		State  *StateCheck  `json:"state,omitempty"`
+		Answer   *AnswerCheck   `json:"answer,omitempty"`
+		State    *StateCheck    `json:"state,omitempty"`
+		Reviewed *ReviewedCheck `json:"reviewed,omitempty"`
+	}
+
+	// ReviewedCheck is the check of a task whose answer is free text that nobody compares with a value: it is stored and
+	// a person accepts or rejects it (the existing manual decision of an attempt). With AcceptAutomatically the answer
+	// counts at once (a report, a hash of a recording, a survey) and a person may still reject it. There is no value to pin,
+	// so a reviewed task has no variants of its answer and nothing to place in a lab.
+	ReviewedCheck struct {
+		// AcceptAutomatically credits every answer at once.
+		AcceptAutomatically bool `json:"accept_automatically,omitempty"`
+		// InputHint is shown inside the answer field.
+		InputHint string `json:"input_hint,omitempty"`
 	}
 
 	// AnswerCheck is the check of a task answered by a typed value; credit comes only from an exact match with the value pinned to
@@ -156,15 +169,32 @@ func (c Check) IsAnswer() bool { return c.Answer != nil }
 // IsState reports whether the task is checked by the state of the lab.
 func (c Check) IsState() bool { return c.State != nil }
 
-// Kind names the check for messages and comparisons: "answer", "state" or "" (none or both).
+// IsReviewed reports whether the task is answered by a text a person reviews.
+func (c Check) IsReviewed() bool { return c.Reviewed != nil }
+
+// count is how many kinds of check the task names (exactly one is right).
+func (c Check) count() int {
+	n := 0
+	for _, set := range []bool{c.Answer != nil, c.State != nil, c.Reviewed != nil} {
+		if set {
+			n++
+		}
+	}
+	return n
+}
+
+// Kind names the check for messages and comparisons: "answer", "state", "reviewed" or "" (none or several).
 func (c Check) Kind() string {
+	if c.count() != 1 {
+		return ""
+	}
 	switch {
-	case c.Answer != nil && c.State == nil:
+	case c.Answer != nil:
 		return "answer"
-	case c.State != nil && c.Answer == nil:
+	case c.State != nil:
 		return "state"
 	}
-	return ""
+	return "reviewed"
 }
 
 // TrimEffective reports whether a text answer drops the spaces at the edges: it does unless trim is false.

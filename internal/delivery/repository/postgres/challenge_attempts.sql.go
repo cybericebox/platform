@@ -16,6 +16,7 @@ import (
 const countEventSolutionAttempts = `-- name: CountEventSolutionAttempts :one
 SELECT count(*)
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = $1::uuid
@@ -23,8 +24,9 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = $6::bool)
+  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
 `
 
 type CountEventSolutionAttemptsParams struct {
@@ -33,6 +35,7 @@ type CountEventSolutionAttemptsParams struct {
 	ParticipantID uuid.NullUUID      `json:"participant_id"`
 	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
 	Correct       pgtype.Bool        `json:"correct"`
+	ReviewPending pgtype.Bool        `json:"review_pending"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
 }
@@ -44,6 +47,7 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
+		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 	)
@@ -54,10 +58,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip)
+                                practice, ip, reviewed)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, $11)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip
+        $6, $7, $8, $9, $10, $11,
+        $12::boolean)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip, reviewed
 `
 
 type CreateChallengeAttemptParams struct {
@@ -72,6 +77,7 @@ type CreateChallengeAttemptParams struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
+	Reviewed        bool        `json:"reviewed"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -87,6 +93,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.CreatedAt,
 		arg.Practice,
 		arg.Ip,
+		arg.Reviewed,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -101,6 +108,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.CreatedAt,
 		&i.Practice,
 		&i.Ip,
+		&i.Reviewed,
 	)
 	return i, err
 }
@@ -475,6 +483,24 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 	return i, err
 }
 
+const hasPendingReviewedAttempt = `-- name: HasPendingReviewedAttempt :one
+SELECT EXISTS (SELECT 1
+               FROM challenge_attempts a
+               JOIN effective_challenge_attempts e ON e.id = a.id
+               WHERE a.team_challenge_id = $1
+                 AND a.reviewed
+                 AND NOT e.effective_correct
+                 AND e.decision = 0)::boolean
+`
+
+// An answer to a reviewed question that still waits for a person: no decision yet and not accepted by itself.
+func (q *Queries) HasPendingReviewedAttempt(ctx context.Context, teamChallengeID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPendingReviewedAttempt, teamChallengeID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listEffectiveCorrectAttemptIDs = `-- name: ListEffectiveCorrectAttemptIDs :many
 SELECT a.id
 FROM effective_challenge_attempts a
@@ -524,11 +550,14 @@ SELECT ca.id,
        ca.decided_by,
        ca.decided_at,
        ca.received_at,
+       raw.reviewed AS reviewed,
+       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0)::bool AS review_pending,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN event_teams t ON t.id = ca.event_team_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -550,11 +579,12 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
-  AND (ca.received_at, ca.id) < ($8::timestamptz, $9::uuid)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0) = $6::bool)
+  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
+  AND (ca.received_at, ca.id) < ($9::timestamptz, $10::uuid)
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -563,6 +593,7 @@ type ListEventSolutionAttemptsParams struct {
 	ParticipantID    uuid.NullUUID      `json:"participant_id"`
 	ChallengeID      uuid.NullUUID      `json:"challenge_id"`
 	Correct          pgtype.Bool        `json:"correct"`
+	ReviewPending    pgtype.Bool        `json:"review_pending"`
 	FromAt           pgtype.Timestamptz `json:"from_at"`
 	ToAt             pgtype.Timestamptz `json:"to_at"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
@@ -591,6 +622,8 @@ type ListEventSolutionAttemptsRow struct {
 	DecidedBy        uuid.UUID   `json:"decided_by"`
 	DecidedAt        time.Time   `json:"decided_at"`
 	ReceivedAt       time.Time   `json:"received_at"`
+	Reviewed         bool        `json:"reviewed"`
+	ReviewPending    bool        `json:"review_pending"`
 	Scored           bool        `json:"scored"`
 	Points           int32       `json:"points"`
 	AttemptsAllowed  pgtype.Int4 `json:"attempts_allowed"`
@@ -604,6 +637,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
+		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 		arg.CursorReceivedAt,
@@ -638,6 +672,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
+			&i.Reviewed,
+			&i.ReviewPending,
 			&i.Scored,
 			&i.Points,
 			&i.AttemptsAllowed,

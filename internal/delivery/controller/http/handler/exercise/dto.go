@@ -339,6 +339,13 @@ type taskDTO struct {
 type checkDTO struct {
 	Answer *answerDTO `json:"Answer,omitempty"`
 	State  *stateDTO  `json:"State,omitempty"`
+	// Reviewed: the answer is a free text that a person accepts or rejects (AcceptAutomatically credits it at once).
+	Reviewed *reviewedDTO `json:"Reviewed,omitempty"`
+}
+
+type reviewedDTO struct {
+	AcceptAutomatically bool   `json:"AcceptAutomatically,omitempty"`
+	InputHint           string `json:"InputHint,omitempty"`
 }
 
 // answerDTO: the participant types a value. Type is flag or text. Values: none (flag only) → a random flag per
@@ -950,14 +957,16 @@ type decideElevationRequest struct {
 }
 
 type versionResponse struct {
-	ID          uuid.UUID    `json:"ID"`
-	ExerciseID  uuid.UUID    `json:"ExerciseID"`
-	Status      string       `json:"Status"`
-	Name        string       `json:"Name"`
-	Description string       `json:"Description"`
-	Tags        []string     `json:"Tags"`
-	AdminNote   string       `json:"AdminNote"`
-	Label       string       `json:"Label"`
+	ID          uuid.UUID `json:"ID"`
+	ExerciseID  uuid.UUID `json:"ExerciseID"`
+	Status      string    `json:"Status"`
+	Name        string    `json:"Name"`
+	Description string    `json:"Description"`
+	Tags        []string  `json:"Tags"`
+	AdminNote   string    `json:"AdminNote"`
+	Label       string    `json:"Label"`
+	// Narrative is the cover and the story of the version.
+	Narrative   narrativeDTO `json:"Narrative"`
 	Variants    []variantDTO `json:"Variants"`
 	CreatedAt   time.Time    `json:"CreatedAt"`
 	CreatedBy   *uuid.UUID   `json:"CreatedBy"`
@@ -1019,6 +1028,23 @@ type saveDraftRequest struct {
 	AdminNote string `json:"AdminNote"`
 	// Variants is the full snapshot; a variant Weight outside 1..100 (0 included) is refused with 400.
 	Variants []variantDTO `json:"Variants" binding:"dive"`
+	// Narrative is optional: absent keeps the cover and the story of the working copy.
+	Narrative *narrativeDTO `json:"Narrative"`
+}
+
+// narrativeDTO is the cover (the id of a stored picture), and the story (a rich-text document) of a
+// version; every part is optional and null or absent means none.
+type narrativeDTO struct {
+	CoverFileID *uuid.UUID      `json:"CoverFileID"`
+	Story       json.RawMessage `json:"Story" swaggertype:"object"`
+}
+
+func narrativeToDTO(n exerciseModel.Narrative) narrativeDTO {
+	return narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story}
+}
+
+func (n narrativeDTO) toDomain() exerciseModel.Narrative {
+	return exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story}
 }
 
 // checkpointRequest: the whole body is optional. Note (≤ 500 characters,
@@ -1098,6 +1124,9 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 
 func (c checkDTO) toDomain() exerciseModel.Check {
 	var out exerciseModel.Check
+	if r := c.Reviewed; r != nil {
+		out.Reviewed = &exerciseModel.ReviewedCheck{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
+	}
 	if a := c.Answer; a != nil {
 		out.Answer = &exerciseModel.AnswerCheck{
 			Type:       exerciseModel.AnswerType(a.Type),
@@ -1151,6 +1180,9 @@ func (c checkDTO) toDomain() exerciseModel.Check {
 
 func checkToDTO(c exerciseModel.Check) checkDTO {
 	var out checkDTO
+	if r := c.Reviewed; r != nil {
+		out.Reviewed = &reviewedDTO{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
+	}
 	if a := c.Answer; a != nil {
 		out.Answer = &answerDTO{
 			Type:       string(a.Type),
@@ -1533,7 +1565,7 @@ func elevationPtr(e *exerciseUseCase.ElevationView) *elevationResponse {
 
 func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
-		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label,
+		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
 		Variants:  withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,

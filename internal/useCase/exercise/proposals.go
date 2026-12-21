@@ -149,7 +149,7 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 	version := exerciseModel.ExerciseVersion{
 		ID: uuid.Must(uuid.NewV7()), ExerciseID: created.ID, Status: exerciseModel.VersionStatusPublished,
 		Name: created.Name, Description: created.Description, Tags: created.Tags,
-		AdminNote: published.AdminNote, Variants: published.Variants, CreatedAt: now,
+		AdminNote: published.AdminNote, Narrative: published.Narrative, Variants: published.Variants, CreatedAt: now,
 		CreatedBy: uuid.NullUUID{UUID: actor.UserID, Valid: actor.UserID != uuid.Nil}, PublishedAt: &now,
 	}
 	if _, err = u.exercises.InsertImportedVersion(ctx, version); err != nil {
@@ -167,7 +167,7 @@ func (u *ExerciseUseCase) ApproveProposal(ctx context.Context, actor Actor, prop
 	} else if affected == 0 {
 		return rollback(exerciseModel.ErrExerciseProposalDecided.Err())
 	}
-	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+	if err = u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, version.FileIDs()); err != nil {
 		return ProposalView{}, err
 	}
 	proposal.ExerciseName = source.Name

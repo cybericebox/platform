@@ -14,9 +14,9 @@ import (
 )
 
 const createExerciseCheckpoint = `-- name: CreateExerciseCheckpoint :one
-INSERT INTO exercise_versions (id, exercise_id, status, admin_note, label, variants, created_at, created_by, name, description, tags)
+INSERT INTO exercise_versions (id, exercise_id, status, admin_note, label, variants, created_at, created_by, name, description, tags, narrative)
 SELECT $1, src.exercise_id, 'checkpoint', src.admin_note, $2::text,
-       src.variants, $3, $4, src.name, src.description, src.tags
+       src.variants, $3, $4, src.name, src.description, src.tags, src.narrative
 FROM exercise_versions src
 WHERE src.exercise_id = $5
   AND (src.status = 'draft'
@@ -25,7 +25,7 @@ WHERE src.exercise_id = $5
                         FROM exercise_versions dv
                         WHERE dv.exercise_id = $5
                           AND dv.status = 'draft')))
-RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by
+RETURNING id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative
 `
 
 type CreateExerciseCheckpointParams struct {
@@ -66,13 +66,14 @@ func (q *Queries) CreateExerciseCheckpoint(ctx context.Context, arg CreateExerci
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Narrative,
 	)
 	return i, err
 }
 
 const restoreVersionPreservingDraft = `-- name: RestoreVersionPreservingDraft :one
 WITH ex AS (SELECT exercises.id FROM exercises WHERE exercises.id = $1 FOR UPDATE), source AS (
-    SELECT admin_note, variants, name, description, tags
+    SELECT admin_note, variants, name, description, tags, narrative
     FROM exercise_versions src
     WHERE src.id = $2
       AND src.exercise_id = (SELECT id FROM ex)
@@ -81,28 +82,28 @@ WITH ex AS (SELECT exercises.id FROM exercises WHERE exercises.id = $1 FOR UPDAT
     -- A parent lock acquired after waiting does not refresh this statement's
     -- snapshot. Lock the draft too: READ COMMITTED rechecks an updated row and
     -- returns its current full contents, including the just-acknowledged edit.
-    SELECT d.id, d.exercise_id, d.status, d.admin_note, d.variants, d.created_at, d.created_by, d.published_at, d.label, d.avg_difficulty, d.name, d.description, d.tags, d.updated_at, d.updated_by
+    SELECT d.id, d.exercise_id, d.status, d.admin_note, d.variants, d.created_at, d.created_by, d.published_at, d.label, d.avg_difficulty, d.name, d.description, d.tags, d.updated_at, d.updated_by, d.narrative
     FROM exercise_versions d JOIN ex ON ex.id = d.exercise_id
     WHERE d.status = 'draft' AND EXISTS (SELECT 1 FROM source)
     FOR UPDATE OF d
 ), preserved AS (
-    INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, name, description, tags)
+    INSERT INTO exercise_versions (id, exercise_id, status, admin_note, variants, created_at, created_by, name, description, tags, narrative)
     SELECT $3, d.exercise_id, 'checkpoint', d.admin_note, d.variants,
-           $4, $5, d.name, d.description, d.tags
+           $4, $5, d.name, d.description, d.tags, d.narrative
     FROM locked_draft d
     RETURNING id
 ), restored AS (
     UPDATE exercise_versions d
     SET admin_note = source.admin_note,
         variants = source.variants,
-        name = source.name, description = source.description, tags = source.tags
+        name = source.name, description = source.description, tags = source.tags, narrative = source.narrative
     FROM source
     WHERE d.exercise_id = $1
       AND d.status = 'draft'
       AND EXISTS (SELECT 1 FROM preserved)
-    RETURNING d.id, d.exercise_id, d.status, d.admin_note, d.variants, d.created_at, d.created_by, d.published_at, d.label, d.avg_difficulty, d.name, d.description, d.tags, d.updated_at, d.updated_by
+    RETURNING d.id, d.exercise_id, d.status, d.admin_note, d.variants, d.created_at, d.created_by, d.published_at, d.label, d.avg_difficulty, d.name, d.description, d.tags, d.updated_at, d.updated_by, d.narrative
 )
-SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by FROM restored
+SELECT id, exercise_id, status, admin_note, variants, created_at, created_by, published_at, label, avg_difficulty, name, description, tags, updated_at, updated_by, narrative FROM restored
 `
 
 type RestoreVersionPreservingDraftParams struct {
@@ -129,6 +130,7 @@ type RestoreVersionPreservingDraftRow struct {
 	Tags          []string           `json:"tags"`
 	UpdatedAt     time.Time          `json:"updated_at"`
 	UpdatedBy     uuid.NullUUID      `json:"updated_by"`
+	Narrative     []byte             `json:"narrative"`
 }
 
 // Save the current draft as a checkpoint in the same statement before
@@ -159,6 +161,7 @@ func (q *Queries) RestoreVersionPreservingDraft(ctx context.Context, arg Restore
 		&i.Tags,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Narrative,
 	)
 	return i, err
 }

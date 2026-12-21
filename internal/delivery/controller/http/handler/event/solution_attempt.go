@@ -161,6 +161,9 @@ func solutionAttemptsFilter(ctx *gin.Context, eventID uuid.UUID) (eventUseCase.L
 	if filter.Correct, err = optionalBoolQuery(ctx, "correct"); err != nil {
 		return filter, err
 	}
+	if filter.ReviewPending, err = optionalBoolQuery(ctx, "reviewPending"); err != nil {
+		return filter, err
+	}
 	if filter.FromAt, err = optionalTimeQuery(ctx, "from"); err != nil {
 		return filter, err
 	}

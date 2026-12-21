@@ -406,7 +406,7 @@ func variantPath(variants []exerciseModel.Variant, number int, device any) strin
 func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *ParsedExerciseArchive, createdBy uuid.UUID) error {
 	needed := map[uuid.UUID]bool{}
 	for _, version := range parsed.Versions {
-		for _, id := range exerciseModel.CollectFileIDs(version.Variants) {
+		for _, id := range version.FileIDs() {
 			needed[id] = true
 		}
 	}
@@ -452,6 +452,10 @@ func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *P
 		uploadedByHash[hash] = file.ID
 	}
 	for versionIndex := range parsed.Versions {
+		if cover := parsed.Versions[versionIndex].Narrative.CoverFileID; cover != nil {
+			target := mapped[*cover]
+			parsed.Versions[versionIndex].Narrative.CoverFileID = &target
+		}
 		for variantIndex := range parsed.Versions[versionIndex].Variants {
 			parsed.Versions[versionIndex].Variants[variantIndex].EachFileRef(
 				func(ref *exerciseModel.AttachmentRef) {
@@ -521,7 +525,7 @@ func (u *ExerciseUseCase) persistImportedVersions(ctx context.Context, exerciseI
 		if _, err := u.exercises.InsertImportedVersion(ctx, version); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to import exercise version").Err()
 		}
-		if err := u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, exerciseModel.CollectFileIDs(version.Variants)); err != nil {
+		if err := u.media.ReplaceReferences(ctx, mediaModel.RefTypeExerciseVersion, version.ID, version.FileIDs()); err != nil {
 			return err
 		}
 	}
@@ -695,6 +699,23 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 	// Stops at the first file past the archive limits, before the rest is read into memory.
 	budget := newArchiveBudget(lim)
 	for vi := range versions {
+		// The cover of the version lies with the version (Variant 0).
+		if cover := versions[vi].Narrative.CoverFileID; cover != nil {
+			if _, done := hashOf[*cover]; !done {
+				hash, body, name, err := u.streamExportedFile(ctx, *cover)
+				if err != nil {
+					return nil, nil, err
+				}
+				hashOf[*cover], mediaNames[*cover] = hash, name
+				if _, seen := bodies[hash]; !seen {
+					if err = budget.add(len(body)); err != nil {
+						return nil, nil, err
+					}
+				}
+				bodies[hash] = body
+			}
+			uses = append(uses, fileUse{Hash: hashOf[*cover], Name: mediaNames[*cover], Version: vi + 1})
+		}
 		for xi := range versions[vi].Variants {
 			for ti := range versions[vi].Variants[xi].Tasks {
 				attachments := versions[vi].Variants[xi].Tasks[ti].Attachments
