@@ -32,3 +32,12 @@ func TestResultScreenIDsAreListedOnce(t *testing.T) {
 		t.Fatalf("ids = %v", ids)
 	}
 }
+
+func TestDocumentHasResults(t *testing.T) {
+	if (Document{Blocks: []Block{{ID: "a", Type: BlockText}}}).HasResults() {
+		t.Fatal("no results block expected")
+	}
+	if !(Document{Blocks: []Block{{ID: "a", Type: BlockText}, {ID: "b", Type: BlockResults}}}).HasResults() {
+		t.Fatal("a results block expected")
+	}
+}

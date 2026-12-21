@@ -587,6 +587,16 @@ func validatePartners(block Block) error {
 	return nil
 }
 
+// HasResults tells whether the document holds a results block.
+func (d Document) HasResults() bool {
+	for _, block := range d.Blocks {
+		if block.Type == BlockResults {
+			return true
+		}
+	}
+	return false
+}
+
 // ResultScreenIDs lists the result screens the document shows, once each.
 func (d Document) ResultScreenIDs() []uuid.UUID {
 	var ids []uuid.UUID

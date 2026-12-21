@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"sort"
@@ -180,8 +181,9 @@ func (u *EventUseCase) validateLandingDocument(ctx context.Context, eventID uuid
 	if err := validateContentAudience(document, eventContentModel.PageVisibilityPublic); err != nil {
 		return eventContentModel.ErrPageInvalid.WithError(err).Err()
 	}
-	if err := u.validateResultsBlocks(ctx, eventID, document); err != nil {
-		return err
+	// A results block reads through a page of its own: the landing has none.
+	if document.HasResults() {
+		return eventContentModel.ErrPageInvalid.WithError(errors.New("the landing cannot hold a results block")).Err()
 	}
 	return u.validateContentResultsPolicy(ctx, eventID, document, eventContentModel.PageVisibilityPublic)
 }
