@@ -33,6 +33,52 @@ type LiveLayout struct {
 	// layout is the «running» scene; a state without its own scene shows it.
 	// The screen settings (theme, aspect, screen, refresh) are shared.
 	Scenes map[string]LiveScene `json:"scenes,omitempty"`
+	// Brand is the look of the screen: a picture, three colours and a logo.
+	// Without it the screen looks as the theme gives it.
+	Brand *LiveBrand `json:"brand,omitempty"`
+}
+
+// LiveBrand is the organizer's look of one screen. Every colour but the three
+// below is derived from them; there is no free CSS. All parts are optional:
+// what is not set comes from the theme.
+type LiveBrand struct {
+	// Background, Text and Accent are #RRGGBB.
+	Background string `json:"background,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Accent     string `json:"accent,omitempty"`
+	// Image is the background picture: an uploaded file or an HTTPS image,
+	// like a logo. Shade darkens it with the background colour, in per cent.
+	Image string `json:"image,omitempty"`
+	Shade int    `json:"shade,omitempty"`
+	// Logo replaces the event logo on this screen (same kinds of image).
+	Logo string `json:"logo,omitempty"`
+}
+
+// liveBrandShadeMax is the darkest a picture may be made: past it the picture
+// is not seen, and the organizer should drop it.
+const liveBrandShadeMax = 90
+
+func (b *LiveBrand) validate() error {
+	if b == nil {
+		return nil
+	}
+	for _, value := range []string{b.Background, b.Text, b.Accent} {
+		if value != "" && !validLiveHex(value) {
+			return errors.New("live brand colours must be #RRGGBB")
+		}
+	}
+	for _, value := range []string{b.Image, b.Logo} {
+		if value != "" && !validLiveImageURL(value) {
+			return errors.New("live brand images must be uploaded files or HTTPS images")
+		}
+	}
+	if b.Shade < 0 || b.Shade > liveBrandShadeMax {
+		return errors.New("live brand shade must be between 0 and 90 per cent")
+	}
+	if b.Shade > 0 && b.Image == "" {
+		return errors.New("live brand shade needs a picture")
+	}
+	return nil
 }
 
 // LiveScene is the canvas of one event state: its own grid, widgets and
@@ -223,6 +269,9 @@ func (l LiveLayout) validate(minGrid int) error {
 	}
 	if l.Screen.SafeArea != 0 && l.Screen.SafeArea != 2.5 && l.Screen.SafeArea != 5 {
 		return errors.New("live safe area is invalid")
+	}
+	if err := l.Brand.validate(); err != nil {
+		return err
 	}
 	if err := validateLiveCanvas(l.Aspect, l.Grid, l.Widgets, l.Formats, minGrid); err != nil {
 		return err
