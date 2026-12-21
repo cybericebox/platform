@@ -24,6 +24,9 @@ export const CODE_TO_KEY: Record<number, string> = {
   71123: 'admin.events.err.infrastructureUnavailable',
   71140: 'admin.events.err.infrastructureLocked',
   71141: 'admin.events.err.infrastructureInUse',
+  71162: 'admin.events.err.deleteWhilePublished',
+  21163: 'admin.events.err.deleteNameMismatch',
+  71164: 'admin.events.err.notArchived',
 }
 
 type EnvelopeBody = { Status?: { Code?: number; Message?: string } }
