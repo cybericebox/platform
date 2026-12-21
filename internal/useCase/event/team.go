@@ -1624,28 +1624,6 @@ func openRosterEvent(ctx context.Context, repo IRepository, eventID uuid.UUID, n
 	return event, nil
 }
 
-// createIndividualTeam provides the universal competing unit for an approved
-// individual participant. It deliberately runs as one transaction for the
-// team and membership rows, and is only called after the participant record
-// itself has been created or approved.
-func (u *EventUseCase) createIndividualTeam(ctx context.Context, eventID, userID uuid.UUID) error {
-	if u.uow == nil {
-		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
-	}
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer unit.Restore()
-	if err = u.createIndividualTeamInTransaction(txCtx, txRepo, eventID, userID); err != nil {
-		return err
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to create individual event team").Err()
-	}
-	return nil
-}
-
 func (u *EventUseCase) createIndividualTeamInTransaction(txCtx context.Context, txRepo IRepository, eventID, userID uuid.UUID) error {
 	if _, err := txRepo.LockEventForTeamChange(txCtx, eventID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock event for individual team").Err()

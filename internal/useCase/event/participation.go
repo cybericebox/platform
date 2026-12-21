@@ -79,11 +79,6 @@ func (u *EventUseCase) JoinEvent(ctx context.Context, eventID, userID uuid.UUID)
 		return JoinInfoView{}, err
 	}
 	if ok {
-		if createSolo && u.signalPublishers == nil {
-			if err = u.createIndividualTeam(ctx, eventID, userID); err != nil {
-				return JoinInfoView{}, err
-			}
-		}
 		return JoinInfoView{Status: created.Status}, nil
 	}
 	// A row already existed for (eventID, userID) — re-read it to decide
@@ -186,13 +181,6 @@ func (u *EventUseCase) joinParticipant(
 	registration eventConfigModel.Registration,
 	createSolo bool,
 ) (participantModel.Participant, bool, error) {
-	if u.signalPublishers == nil {
-		created, ok, err := u.participants.Upsert(ctx, participant)
-		if err != nil {
-			return participantModel.Participant{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to join event").Err()
-		}
-		return created, ok, nil
-	}
 	if u.uow == nil {
 		return participantModel.Participant{}, false, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -217,8 +205,10 @@ func (u *EventUseCase) joinParticipant(
 				return participantModel.Participant{}, false, err
 			}
 		}
-		if err := u.publishParticipantJoinSignals(txCtx, txRepo, e, created, registration); err != nil {
-			return participantModel.Participant{}, false, err
+		if u.signalPublishers != nil {
+			if err := u.publishParticipantJoinSignals(txCtx, txRepo, e, created, registration); err != nil {
+				return participantModel.Participant{}, false, err
+			}
 		}
 	}
 	if err := unit.Save(); err != nil {
@@ -484,19 +474,7 @@ func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, 
 	}); err != nil {
 		return err
 	}
-	// With signals configured, the solo team is created in the same transaction
-	// as the approval. The direct path is retained for signal-free use cases.
-	if u.signalPublishers != nil {
-		return nil
-	}
-	cfg, err := u.GetEventConfig(ctx, eventID)
-	if err != nil {
-		return err
-	}
-	if cfg.Participation == nil || *cfg.Participation != eventConfigModel.ParticipationIndividual {
-		return nil
-	}
-	return u.createIndividualTeam(ctx, eventID, userID)
+	return nil
 }
 
 // RejectParticipant transitions a pending request to rejected. Route gate:
@@ -515,9 +493,6 @@ func (u *EventUseCase) decideParticipantWithSignal(
 	guard func(context.Context, IRepository) error,
 	decide func(*participantModel.Participant, time.Time) error,
 ) error {
-	if u.signalPublishers == nil {
-		return u.decideParticipant(ctx, eventID, userID, guard, decide)
-	}
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -560,6 +535,12 @@ func (u *EventUseCase) decideParticipantWithSignal(
 			}
 		}
 	}
+	if u.signalPublishers == nil {
+		if err = unit.Save(); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
+		}
+		return nil
+	}
 	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for participant signal").Err()
@@ -583,57 +564,6 @@ func (u *EventUseCase) decideParticipantWithSignal(
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
-	}
-	return nil
-}
-
-// decideParticipant is the shared fetch -> domain decision -> write path for
-// Approve/Reject: no optimistic lock is needed (the write is a single
-// primary-keyed UPDATE, not a whole-aggregate write competing on updated_at),
-// but a zero-rows write still means the row vanished between Get and Update.
-func (u *EventUseCase) decideParticipant(ctx context.Context, eventID, userID uuid.UUID, guard func(context.Context, IRepository) error, decide func(*participantModel.Participant, time.Time) error) error {
-	if guard != nil && u.uow != nil {
-		txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-		if err != nil {
-			return err
-		}
-		defer unit.Restore()
-		if err = guard(txCtx, txRepo); err != nil {
-			return err
-		}
-		if err = u.decideParticipantVia(txCtx, participantRepo.New(txRepo), eventID, userID, decide); err != nil {
-			return err
-		}
-		if err = unit.Save(); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
-		}
-		return nil
-	}
-	if guard != nil {
-		if err := guard(ctx, u.repo); err != nil {
-			return err
-		}
-	}
-	return u.decideParticipantVia(ctx, u.participants, eventID, userID, decide)
-}
-
-func (u *EventUseCase) decideParticipantVia(ctx context.Context, participants *participantRepo.Repository, eventID, userID uuid.UUID, decide func(*participantModel.Participant, time.Time) error) error {
-	p, err := participants.Get(ctx, eventID, userID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return participantModel.ErrParticipantNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
-	}
-	if err = decide(&p, time.Now()); err != nil {
-		return err
-	}
-	affected, err := participants.Update(ctx, p)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
-	}
-	if affected == 0 {
-		return participantModel.ErrParticipantNotFound.Err()
 	}
 	return nil
 }
