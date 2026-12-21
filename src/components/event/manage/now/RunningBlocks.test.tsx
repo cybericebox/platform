@@ -36,10 +36,11 @@ describe("RunningBlocks", () => {
         expect(document.querySelector(".event-now__blocks")).toBeNull();
     });
     it("lists the failed stands and rebuilds one", async () => {
-        setup({stands: [{TeamID: "a", TeamName: "Root Cause", Status: "failed", Reason: "no memory"}, {TeamID: "b", TeamName: "Fine", Status: "ready", Reason: ""}]});
+        setup({stands: [{TeamID: "a", TeamName: "Root Cause", Status: "failed", Reason: "no memory", Labs: [{ChallengeName: "Night shift", Status: "failed"}, {ChallengeName: "Portal", Status: "ready"}]}, {TeamID: "b", TeamName: "Fine", Status: "ready", Reason: "", Labs: []}]});
         mount();
         expect(await screen.findByText("Root Cause")).toBeTruthy();
         expect(screen.queryByText("Fine")).toBeNull();
+        expect(screen.getByText("Night shift · no memory")).toBeTruthy();
         api.recreate.mockResolvedValue({});
         fireEvent.click(screen.getByRole("button", {name: "Перебудувати"}));
         await waitFor(() => expect(api.recreate).toHaveBeenCalledWith("e1", "a"));

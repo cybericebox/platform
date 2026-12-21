@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useState} from "react";
+import Link from "next/link";
 import {Clock, Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -22,8 +23,8 @@ export const runKey = (eventID: string) => ["event-management-run", eventID];
 
 function Problems({readiness}: {readiness: RunReadiness}) {
     return <>
-        {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
-        {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
+        {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
+        {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/labs"><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b></Link>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
     </>;
 }
 
@@ -86,10 +87,9 @@ export function NowPage() {
     const before = phase === "waiting" || phase === "upcoming";
     const endChoices = part.Press && part.Press.EndKeepEnd ? [false, true] : [false];
     const endShown = part.Press ? (keepEnd && part.Press.EndKeepEnd ? part.Press.EndKeepEnd : part.Press.EndKeepDuration) : part.EndAt;
-    const subtitle = phase === "open" ? t("manage.now.subtitle.started", {time: timeLabel(part.StartedAt ?? part.StartAt, serverNow)}) : "";
 
     return <div className="event-manage-settings event-now">
-        <header className="event-manage-heading"><div><h1>{part.Name || t("manage.now.title")}</h1>{subtitle && <p>{subtitle}</p>}</div></header>
+        <header className="event-manage-heading"><div><h1>{run.Parts.length > 1 ? part.Name : t("manage.now.title")}</h1></div></header>
         {before && <div className={`event-now__grid${ready ? " is-single" : ""}`}>
             {!ready && <section className="event-manage-section event-now__problems"><div className="event-manage-section__head"><h2>{t("manage.now.notReady")}</h2></div><Problems readiness={run.Readiness} /></section>}
             <aside className="event-manage-section event-now__side" aria-label={t("manage.now.start")}>
@@ -114,7 +114,7 @@ export function NowPage() {
         </section>}
         {phase === "open" && <>
             <section className="event-now__strip" aria-label={t("manage.now.untilEnd")}>
-                <div><small>{t("manage.now.untilEnd")}</small><b className="ib-num" role="timer" aria-live="off">{clockText(secondsUntil(part.EndAt, serverNow))}</b>{part.EndAt && <small>{t("manage.now.until", {time: timeLabel(part.EndAt, serverNow)})}</small>}</div>
+                <div><small>{t("manage.now.untilEnd")}</small><b className="ib-num" role="timer" aria-live="off">{clockText(secondsUntil(part.EndAt, serverNow))}</b>{part.EndAt && <small className="ib-num">{timeLabel(part.StartedAt ?? part.StartAt, serverNow)} – {timeLabel(part.EndAt, serverNow)}</small>}</div>
             </section>
             <div className="event-now__bar">
                 <EventButton className="ib-btn" disabled={!canManage || !part.EndAt} onClick={() => setExtending(true)}><Clock aria-hidden="true" />{t("manage.now.extend")}</EventButton>

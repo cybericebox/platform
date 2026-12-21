@@ -33,6 +33,7 @@ describe("before the start", () => {
     it("is only the start panel when everything is ready, with no problems block and no chips", async () => {
         mount(state());
         expect(await screen.findByRole("button", {name: "Почати"})).toBeTruthy();
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("Зараз");
         expect(document.querySelector(".event-now__problems")).toBeNull();
         expect(document.querySelector(".event-now__grid")?.classList.contains("is-single")).toBe(true);
         expect(screen.queryByText(/Є що виправити/)).toBeNull();
@@ -49,7 +50,8 @@ describe("before the start", () => {
     });
     it("lists what is not ready and asks once more before starting anyway", async () => {
         mount(state({}, {Readiness: {Ready: false, UnpublishedTasks: 2, UnpublishedTaskNames: ["Deep", "Dump"], StandsNotReady: 1, Teams: ["Root Cause"]}}));
-        expect(await screen.findByText("Не опубліковано завдань: 2")).toBeTruthy();
+        expect((await screen.findByText("Не опубліковано завдань: 2")).closest("a")?.getAttribute("href")).toBe("/manage/exercises");
+        expect(screen.getByText("Стенди не готові: 1").closest("a")?.getAttribute("href")).toBe("/manage/labs");
         expect(screen.getByText("Root Cause")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Почати"}));
         expect(api.press).not.toHaveBeenCalled();
@@ -106,6 +108,7 @@ describe("the countdown, the running event and the end", () => {
         expect(screen.getByRole("button", {name: "Оголосити"})).toBeTruthy();
         expect(screen.getByText("blocks")).toBeTruthy();
         expect(screen.queryByText("Триває")).toBeNull();
+        expect(screen.getByText(/–/).textContent).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
     });
     it("says the event is over, once", async () => {
         mount(state({Phase: "closed", EndAt: "2026-10-01T09:30:00Z", Press: null}));

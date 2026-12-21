@@ -49,7 +49,7 @@ export function RunningBlocks({eventID, onAnnounce}: {eventID: string; onAnnounc
     if (!failed.length && !unopened.length && !idle.length && !same.length) return null;
     return <div className="event-now__blocks">
         {failed.length > 0 && <Block title={t("manage.now.block.stands")} count={failed.length}>
-            {failed.slice(0, SHOWN).map(stand => <Row key={stand.TeamID} title={stand.TeamName} detail={stand.Reason || undefined} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === stand.TeamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(stand.TeamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
+            {failed.slice(0, SHOWN).map(stand => <Row key={stand.TeamID} title={stand.TeamName} detail={[...new Set(stand.Labs.filter(lab => lab.Status === "failed").map(lab => lab.ChallengeName).filter(Boolean))].join(", ") + (stand.Reason ? `${stand.Labs.length ? " · " : ""}${stand.Reason}` : "") || undefined} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === stand.TeamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(stand.TeamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
         </Block>}
         {same.length > 0 && <Block title={t("manage.now.block.same")} count={same.length} action={<Link className="ib-btn ib-btn--sm" href="/manage/submissions">{t("manage.now.check")}</Link>}>
             {same.map(item => <Row key={item.task + item.answer} title={item.task} detail={`${item.answer} · ${tPlural("manage.now.teamsCount", item.teams)}`} />)}
