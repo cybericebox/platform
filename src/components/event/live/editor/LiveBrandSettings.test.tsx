@@ -11,7 +11,7 @@ afterEach(cleanup);
 const event = {EventID: "e", Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1}} as unknown as PublicEventInfo;
 
 function mount(layout = defaultLiveLayout, props: {canApplyAll?: boolean; onApplyAll?: () => Promise<void>} = {}) {
-    const onChange = vi.fn((_layout: LiveLayout) => undefined), onApplyAll = vi.fn(props.onApplyAll ?? (async () => undefined));
+    const onChange = vi.fn<(layout: LiveLayout) => void>(), onApplyAll = vi.fn(props.onApplyAll ?? (async () => undefined));
     render(<LiveBrandSettings eventID="e" event={event} layout={layout} disabled={false} canApplyAll={props.canApplyAll ?? true} onChange={onChange} onApplyAll={onApplyAll} />);
     return {onChange, onApplyAll};
 }

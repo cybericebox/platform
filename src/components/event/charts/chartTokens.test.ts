@@ -10,7 +10,7 @@ describe("chart colours come from DS tokens", () => {
         const option = JSON.stringify([
             pointsChartOption([{name: "A", color: "#000", points: []}], {from: 0, to: 1}),
         ]);
-        expect(option).toContain("var(--ib-dim)");
+        expect(option).toContain("var(--ib-chart-axis)");
         expect(option).not.toMatch(/#64748b|#cbd5e1|#e2e8f0/i);
     });
 
