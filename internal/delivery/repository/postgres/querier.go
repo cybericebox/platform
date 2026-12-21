@@ -584,6 +584,9 @@ type Querier interface {
 	GetAssistantSubject(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
 	// The user a pseudonym belongs to (the brain's requests name the pseudonym only).
 	GetAssistantSubjectUser(ctx context.Context, subject uuid.UUID) (uuid.UUID, error)
+	// The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
+	// reviewed question.
+	GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error)
 	// The stored connection to one brain endpoint.
 	GetBrainConnection(ctx context.Context, endpoint string) (BrainConnection, error)
 	GetClusterReservation(ctx context.Context, id uuid.UUID) (ClusterReservation, error)

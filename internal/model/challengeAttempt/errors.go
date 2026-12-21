@@ -53,6 +53,11 @@ var ErrTooManyAttempts = err.ErrConflict.WithObjectCode(model.EventChallengeObje
 var ErrAttemptLimitInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("The maximum number of flag attempts is invalid").WithDetailCode(38)
 
+// ErrAttemptAlreadyDecided: somebody else gave a verdict on the answer since the person looked at it (HTTP 409). The
+// verdict is not overwritten; the public context names who gave it and when, and the person decides again after reading it.
+var ErrAttemptAlreadyDecided = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
+	WithMessage("The answer has already been decided").WithDetailCode(60)
+
 // ErrAttemptLimitReached: the team used all its wrong attempts on the task (HTTP 409). It is returned before any
 // flag check, so the answer is neither compared nor stored.
 var ErrAttemptLimitReached = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).

@@ -33,7 +33,7 @@ import (
 func TestOwnChallengeResponseIncludesBoardMetadataWithoutFlag(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
 	groupID := uuid.Must(uuid.NewV7())
-	body, err := json.Marshal(toOwnChallengeResponse(uuid.Nil, eventUseCase.OwnChallengeView{
+	body, err := json.Marshal(toOwnChallengeResponse(eventUseCase.OwnChallengeView{
 		ID: id, EventChallengeID: uuid.Must(uuid.NewV7()),
 		Snapshot: json.RawMessage(`{"name":"Assigned task"}`),
 		Points:   250, GroupID: &groupID, GroupName: "Web", GroupOrder: 2,

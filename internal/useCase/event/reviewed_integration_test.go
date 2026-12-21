@@ -115,9 +115,19 @@ func (f *reviewedFixture) queue(t *testing.T) []event.SolutionAttemptView {
 	return list.Items
 }
 
+// seen is the verdict the reviewer looks at now: what a client sends back as the one it saw.
+func (f *reviewedFixture) seen(t *testing.T, attempt uuid.UUID) *uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := f.db.Pool.QueryRow(context.Background(), `SELECT decision_id FROM effective_challenge_attempts_all WHERE id = $1`, attempt).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return &id
+}
+
 func (f *reviewedFixture) decide(t *testing.T, attempt uuid.UUID, decision challengeAttempt.Decision) {
 	t.Helper()
-	if _, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: decision, Reason: "read it", DecidedBy: f.ownerID}); err != nil {
+	if _, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: decision, Reason: "read it", DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt)}); err != nil {
 		t.Fatalf("decide: %v", err)
 	}
 }
@@ -298,5 +308,31 @@ func TestReviewed_TheCoverOfTheBigTaskIsServedForTheTasksOfTheBoardOnly(t *testi
 	}
 	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, uuid.Must(uuid.NewV7()), f.question, cover); err == nil {
 		t.Fatal("a stranger must not get the cover")
+	}
+}
+
+func TestReviewed_TwoReviewersCannotDecideTheSameAnswerAtOnce(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := f.queue(t)[0].ID
+	second := f.captainID // any other account
+	// Both looked at the answer with no verdict; the first one rejects it.
+	f.decide(t, attempt, challengeAttempt.DecisionRejected)
+	_, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: second})
+	if !errors.Is(err, challengeAttempt.ErrAttemptAlreadyDecided.Err()) {
+		t.Fatalf("the second verdict = %v, want ErrAttemptAlreadyDecided", err)
+	}
+	var withContext interface{ PublicContext() map[string]any }
+	if !errors.As(err, &withContext) || withContext.PublicContext()["decided_by"] != f.ownerID {
+		t.Fatalf("the refusal must name who decided: %v", err)
+	}
+	if f.solved(t) {
+		t.Fatal("a refused verdict changes nothing")
+	}
+	// Having read the verdict, he can decide again, saying which one he saw.
+	if _, err = f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: second, SeenDecisionID: f.seen(t, attempt)}); err != nil || !f.solved(t) {
+		t.Fatalf("a decision that saw the latest verdict = %v, solved %v", err, f.solved(t))
 	}
 }

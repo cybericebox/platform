@@ -256,6 +256,10 @@ type DecideSolutionAttemptInput struct {
 	Decision  challengeAttemptModel.Decision
 	Reason    string
 	DecidedBy uuid.UUID
+	// SeenDecisionID is the latest verdict the person saw when he decided (uuid.Nil: he saw none). When another verdict
+	// stands now, the decision is refused with ErrAttemptAlreadyDecided. Left out (nil), a reviewed answer is expected to
+	// have no verdict yet and any other answer is not checked.
+	SeenDecisionID *uuid.UUID
 }
 
 type AttachExerciseInput struct {

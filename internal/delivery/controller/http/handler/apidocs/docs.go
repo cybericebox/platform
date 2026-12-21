@@ -34340,6 +34340,10 @@ const docTemplate = `{
                 },
                 "Reason": {
                     "type": "string"
+                },
+                "SeenDecisionID": {
+                    "description": "SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict\nnow makes the request fail with 409 (\"already decided\"; the error says by whom and when). Left out, a reviewed\nanswer must still have no verdict and any other answer is not checked.",
+                    "type": "string"
                 }
             }
         },
@@ -37297,6 +37301,10 @@ const docTemplate = `{
                 "Decision": {
                     "type": "string"
                 },
+                "DecisionID": {
+                    "description": "DecisionID is the verdict just given: the next decision of the answer says it saw this one.",
+                    "type": "string"
+                },
                 "Reason": {
                     "type": "string"
                 }
@@ -37331,6 +37339,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Decision": {
+                    "type": "string"
+                },
+                "DecisionID": {
+                    "description": "DecisionID is the latest verdict (null while there is none): send it back as SeenDecisionID when deciding.",
                     "type": "string"
                 },
                 "DecisionReason": {
@@ -41666,8 +41678,8 @@ const docTemplate = `{
                 "Closed": {
                     "type": "boolean"
                 },
-                "CoverURL": {
-                    "description": "CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected\nroute as the files of the task, so it is served only for a task that is on the board, a locked or closed one\ntoo); null when the big task has no cover.",
+                "CoverFileID": {
+                    "description": "CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded\nfrom the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.",
                     "type": "string"
                 },
                 "EventChallengeID": {

@@ -4857,6 +4857,21 @@ func (mr *MockQuerierMockRecorder) GetAssistantSubjectUser(ctx, subject any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAssistantSubjectUser", reflect.TypeOf((*MockQuerier)(nil).GetAssistantSubjectUser), ctx, subject)
 }
 
+// GetAttemptCurrentDecision mocks base method.
+func (m *MockQuerier) GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (postgres.GetAttemptCurrentDecisionRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAttemptCurrentDecision", ctx, id)
+	ret0, _ := ret[0].(postgres.GetAttemptCurrentDecisionRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAttemptCurrentDecision indicates an expected call of GetAttemptCurrentDecision.
+func (mr *MockQuerierMockRecorder) GetAttemptCurrentDecision(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAttemptCurrentDecision", reflect.TypeOf((*MockQuerier)(nil).GetAttemptCurrentDecision), ctx, id)
+}
+
 // GetBrainConnection mocks base method.
 func (m *MockQuerier) GetBrainConnection(ctx context.Context, endpoint string) (postgres.BrainConnection, error) {
 	m.ctrl.T.Helper()

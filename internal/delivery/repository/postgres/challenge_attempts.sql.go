@@ -160,6 +160,34 @@ func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID 
 	return err
 }
 
+const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
+SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
+FROM effective_challenge_attempts_all e
+JOIN challenge_attempts a ON a.id = e.id
+WHERE e.id = $1
+`
+
+type GetAttemptCurrentDecisionRow struct {
+	DecisionID uuid.UUID `json:"decision_id"`
+	DecidedBy  uuid.UUID `json:"decided_by"`
+	DecidedAt  time.Time `json:"decided_at"`
+	Reviewed   bool      `json:"reviewed"`
+}
+
+// The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
+// reviewed question.
+func (q *Queries) GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error) {
+	row := q.db.QueryRow(ctx, getAttemptCurrentDecision, id)
+	var i GetAttemptCurrentDecisionRow
+	err := row.Scan(
+		&i.DecisionID,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.Reviewed,
+	)
+	return i, err
+}
+
 const getEffectiveTeamChallengeSolvedAt = `-- name: GetEffectiveTeamChallengeSolvedAt :one
 SELECT EXISTS(
            SELECT 1

@@ -12,6 +12,14 @@ FROM challenge_attempts
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id);
 
+-- name: GetAttemptCurrentDecision :one
+-- The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
+-- reviewed question.
+SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
+FROM effective_challenge_attempts_all e
+JOIN challenge_attempts a ON a.id = e.id
+WHERE e.id = sqlc.arg(id);
+
 -- name: GetEventSolutionAttemptForDecision :one
 -- Locking the team challenge serializes a manual verdict with submission-time
 -- scoring, so the derived solved_at remains a faithful projection.

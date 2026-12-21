@@ -568,6 +568,7 @@
   "71934": "Too many flag submissions, try again later",
   "71939": "No flag attempts left for this task",
   "71940": "The stage of this task is closed",
+  "71960": "The answer has already been decided",
   "72001": "Infrastructure challenges are not allowed for this event",
   "72004": "The team laboratory is not deployed",
   "72005": "Laboratories cannot be recreated after the event finish",

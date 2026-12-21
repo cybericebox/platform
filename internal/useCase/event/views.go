@@ -1121,9 +1121,11 @@ type SolutionAttemptView struct {
 	DecisionReason                                                              *string
 	DecidedBy                                                                   *uuid.UUID
 	DecidedAt                                                                   *time.Time
-	Correct                                                                     bool
-	ReceivedAt                                                                  time.Time
-	Points                                                                      *int32
+	// DecisionID is the latest verdict (nil while there is none): what the next decision says it saw.
+	DecisionID *uuid.UUID
+	Correct    bool
+	ReceivedAt time.Time
+	Points     *int32
 	// AttemptsAllowed is the task's effective flag attempt limit (nil = unlimited); AttemptsUsed the team's
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
@@ -1141,11 +1143,13 @@ type SolutionAttemptsListResult struct {
 
 type SolutionAttemptDecisionView struct {
 	AttemptID uuid.UUID
-	Decision  challengeAttemptModel.Decision
-	Reason    string
-	DecidedBy uuid.UUID
-	DecidedAt time.Time
-	Correct   bool
+	// DecisionID is the verdict just given.
+	DecisionID uuid.UUID
+	Decision   challengeAttemptModel.Decision
+	Reason     string
+	DecidedBy  uuid.UUID
+	DecidedAt  time.Time
+	Correct    bool
 }
 
 func toParticipantView(p participantModel.Participant) ParticipantView {

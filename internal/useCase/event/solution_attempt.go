@@ -44,7 +44,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	}
 	items := make([]SolutionAttemptView, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending})
+		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending})
 	}
 	total, err := u.attempts.Count(ctx, filter)
 	if err != nil {
@@ -91,6 +91,23 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 			return SolutionAttemptDecisionView{}, challengeAttemptModel.ErrAttemptNotFound.Err()
 		}
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get challenge attempt").Err()
+	}
+	// The attempt is locked: what stands now is what this verdict would overwrite. Somebody else got there first when it
+	// is not the one the person looked at.
+	current, err := attempts.GetCurrentDecision(txCtx, attemptID)
+	if err != nil {
+		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the current verdict").Err()
+	}
+	seen, checked := uuid.Nil, current.Reviewed
+	if in.SeenDecisionID != nil {
+		seen, checked = *in.SeenDecisionID, true
+	}
+	if checked && current.ID != seen {
+		refused := challengeAttemptModel.ErrAttemptAlreadyDecided
+		if current.ID != uuid.Nil {
+			return SolutionAttemptDecisionView{}, refused.WithPublicContext("decided_by", current.DecidedBy).WithPublicContext("decided_at", current.DecidedAt).Err()
+		}
+		return SolutionAttemptDecisionView{}, refused.Err()
 	}
 	beforeChallenge, err := teamChallengeRepo.New(txRepo).Get(txCtx, target.EventTeamID, target.EventChallengeID)
 	if err != nil {
@@ -145,5 +162,5 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decide challenge attempt").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SolutionAttemptDecisionView{AttemptID: attemptID, Decision: decision.Decision, Reason: decision.Reason, DecidedBy: decision.DecidedBy, DecidedAt: decision.DecidedAt, Correct: decision.Decision.EffectiveCorrect(target.AutomaticCorrect)}, nil
+	return SolutionAttemptDecisionView{AttemptID: attemptID, DecisionID: decision.ID, Decision: decision.Decision, Reason: decision.Reason, DecidedBy: decision.DecidedBy, DecidedAt: decision.DecidedAt, Correct: decision.Decision.EffectiveCorrect(target.AutomaticCorrect)}, nil
 }
