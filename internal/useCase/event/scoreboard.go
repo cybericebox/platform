@@ -12,7 +12,6 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
-	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -29,6 +28,9 @@ type ResultsAccess struct {
 	// ScreenToken is that link's token: the results a screen gets are cut to
 	// the blocks of its own layout.
 	ScreenToken string
+	// Block is the results block a page reader reads through; without it a
+	// reader who is not staff reads no results.
+	Block *ResultsBlockRef
 }
 
 // GetResultsSnapshot is the public results read. liveScreen marks the live
@@ -38,13 +40,6 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	now := time.Now()
 	// The event-wide part is shared by all viewers; only the viewer is read
 	// per request.
-	var needs eventContentModel.LiveDataNeeds
-	if access.Screen {
-		var err error
-		if needs, err = u.screenNeeds(ctx, eventID, access.ScreenToken); err != nil {
-			return ResultsSnapshotView{}, err
-		}
-	}
 	shared, err := u.sharedResults(ctx, eventID)
 	if err != nil {
 		return ResultsSnapshotView{}, err
@@ -53,11 +48,19 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err = policy.readErr(now, liveScreen); err != nil {
 		return ResultsSnapshotView{}, err
 	}
+	needs, cut, err := u.resultsScope(ctx, eventID, access, policy)
+	if err != nil {
+		return ResultsSnapshotView{}, err
+	}
 	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
-	if err != nil || !access.Screen {
+	if err != nil || !cut {
 		return view, err
 	}
-	return cutResultsForScreen(view, needs), nil
+	view = cutResultsForScreen(view, needs)
+	if needs.Tasks && view.Tasks == nil {
+		u.attachTaskFacts(ctx, eventID, &view)
+	}
+	return view, nil
 }
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and

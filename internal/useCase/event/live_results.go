@@ -53,6 +53,7 @@ type LiveResultsStream struct {
 	viewerAt   time.Time
 	// needs are what a screen link's layout reads, taken with the viewer.
 	needs      eventContentModel.LiveDataNeeds
+	cut        bool
 	needsKnown bool
 }
 
@@ -83,24 +84,27 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	if err != nil {
 		return LiveResultsReplay{}, err
 	}
+	refreshed := false
 	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= liveViewerRefresh {
 		s.viewer, s.viewerAt = s.u.loadResultsViewer(ctx, s.eventID, s.access), now
-		if s.access.Screen {
-			// The organizer may publish another layout under an open stream: the screen then needs other data.
-			needs, needsErr := s.u.screenNeeds(ctx, s.eventID, s.access.ScreenToken)
-			if needsErr != nil {
-				return LiveResultsReplay{}, needsErr
-			}
-			changed := s.needsKnown && needs != s.needs
-			s.needs, s.needsKnown = needs, true
-			if changed {
-				return LiveResultsReplay{SnapshotRequired: true}, nil
-			}
-		}
+		refreshed = true
 	}
 	policy := shared.policy(s.viewer)
 	if err = policy.readErr(now, s.liveScreen); err != nil {
 		return LiveResultsReplay{}, err
+	}
+	if refreshed {
+		// What the reader may read depends on a screen or a page the organizer may change under an open
+		// stream: it is read again with the viewer, and a change makes the client load its snapshot again.
+		needs, cut, scopeErr := s.u.resultsScope(ctx, s.eventID, s.access, policy)
+		if scopeErr != nil {
+			return LiveResultsReplay{}, scopeErr
+		}
+		changed := s.needsKnown && (cut != s.cut || needs != s.needs)
+		s.needs, s.cut, s.needsKnown = needs, cut, true
+		if changed {
+			return LiveResultsReplay{SnapshotRequired: true}, nil
+		}
 	}
 	freeze := policy.freeze(now, s.liveScreen)
 	if afterRevision < 0 {
@@ -160,7 +164,7 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 			Revision: replay.LastRevision, Kind: string(eventResultRepo.ChangeScoreboardRecalculated), Payload: json.RawMessage(`{}`), CreatedAt: now.UTC(),
 		})
 	}
-	if s.access.Screen {
+	if s.cut {
 		replay.Changes = cutChangesForScreen(replay.Changes, s.needs)
 	}
 	return replay, nil

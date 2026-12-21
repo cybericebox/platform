@@ -99,6 +99,7 @@ type (
 		ResolveLiveScreenToken(ctx context.Context, eventID uuid.UUID, token string) error
 		IsActiveLiveScreenToken(ctx context.Context, token string, now time.Time) bool
 		GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) (eventUseCase.ResultsSnapshotView, error)
+		ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 		OpenLiveResults(eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) eventUseCase.LiveResultsSubscription
 		GetOwnTeamResults(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.OwnTeamResultsView, error)
 		GetParticipationStats(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipationStatsView, error)
@@ -200,6 +201,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	{
 		content.GET("pages", h.visiblePages)
 		content.GET("pages/:slug", h.publicPage)
+		content.GET("pages/:slug/results/:blockID", h.resultsBlock)
 	}
 	teamResults := router.Group("events/:id/results", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
 	{

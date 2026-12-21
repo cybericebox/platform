@@ -86,6 +86,7 @@ type fakeUseCase struct {
 	members      func(context.Context, uuid.UUID, uuid.UUID) ([]eventUseCase.TeamRosterMemberView, error)
 	answers      func(context.Context, uuid.UUID, uuid.UUID, map[string]any) (eventUseCase.OwnParticipantAnswersView, error)
 	answerFile   func() (io.ReadCloser, eventUseCase.AnswerFileView, error)
+	block        func(context.Context, uuid.UUID, eventUseCase.ResultsBlockRef, eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 }
 
 func (f fakeUseCase) UploadOwnAnswerFile(context.Context, uuid.UUID, uuid.UUID, eventFormModel.AnswerScope, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
@@ -393,6 +394,12 @@ func (f fakeUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, 
 		return f.results(ctx, eventID, access)
 	}
 	return eventUseCase.ResultsSnapshotView{}, nil
+}
+func (f fakeUseCase) ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error) {
+	if f.block != nil {
+		return f.block(ctx, eventID, ref, access)
+	}
+	return eventUseCase.LiveScreenView{}, nil
 }
 func (f fakeUseCase) OpenLiveResults(eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) eventUseCase.LiveResultsSubscription {
 	return fakeLiveSubscription{f: f, eventID: eventID, access: access}

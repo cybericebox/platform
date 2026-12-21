@@ -115,16 +115,25 @@ func (h *Handler) liveScreen(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	layout, err := json.Marshal(v.Layout)
+	out, err := toLiveScreenResponse(v)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	response.AbortWithData(ctx, out)
+}
+
+// toLiveScreenResponse is the answer that draws a screen: its identity, layout and stages.
+func toLiveScreenResponse(v eventUseCase.LiveScreenView) (liveScreenResponse, error) {
+	layout, err := json.Marshal(v.Layout)
+	if err != nil {
+		return liveScreenResponse{}, err
 	}
 	stages := make([]liveScreenStageResponse, 0, len(v.Stages))
 	for _, stage := range v.Stages {
 		stages = append(stages, liveScreenStageResponse{Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})
 	}
-	response.AbortWithData(ctx, liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages})
+	return liveScreenResponse{Event: toPublicEventInfoResponse(v.Event), Screen: liveScreenIdentityResponse{ID: v.ScreenID, Name: v.ScreenName}, Layout: layout, Stages: stages}, nil
 }
 
 // liveScreenVersion godoc
@@ -200,6 +209,10 @@ func resultsAccess(ctx *gin.Context, eventID uuid.UUID) eventUseCase.ResultsAcce
 	access := eventUseCase.ResultsAccess{Role: rbac.RolePublic}
 	if claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context()); found {
 		access.UserID, access.Role = &claims.UserID, claims.Role
+	}
+	// A reader who is not staff reads results only through a results block of a page they may see.
+	if slug, blockID := ctx.Query("page"), ctx.Query("block"); slug != "" && blockID != "" {
+		access.Block = &eventUseCase.ResultsBlockRef{Slug: slug, BlockID: blockID}
 	}
 	return access
 }

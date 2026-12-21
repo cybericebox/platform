@@ -180,6 +180,9 @@ func (u *EventUseCase) validateLandingDocument(ctx context.Context, eventID uuid
 	if err := validateContentAudience(document, eventContentModel.PageVisibilityPublic); err != nil {
 		return eventContentModel.ErrPageInvalid.WithError(err).Err()
 	}
+	if err := u.validateResultsBlocks(ctx, eventID, document); err != nil {
+		return err
+	}
 	return u.validateContentResultsPolicy(ctx, eventID, document, eventContentModel.PageVisibilityPublic)
 }
 
@@ -501,6 +504,9 @@ func (u *EventUseCase) validatePageForPublic(ctx context.Context, eventID uuid.U
 	}
 	if err := validateContentAudience(page.Document, page.Visibility); err != nil {
 		return eventContentModel.ErrPageInvalid.WithError(err).Err()
+	}
+	if err := u.validateResultsBlocks(ctx, eventID, page.Document); err != nil {
+		return err
 	}
 	return u.validateContentResultsPolicy(ctx, eventID, page.Document, page.Visibility)
 }
