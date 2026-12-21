@@ -21,6 +21,8 @@ type Querier interface {
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
 	AddErrorNotificationTarget(ctx context.Context, arg AddErrorNotificationTargetParams) (int64, error)
+	// Only teams of the event, never the moderators' own team.
+	AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) error
 	// A venue network found once stays a venue of the event.
 	AddFairplayVenueNetworks(ctx context.Context, arg AddFairplayVenueNetworksParams) error
 	// An email image is owned by its draft as soon as it is uploaded. Inserting
@@ -410,6 +412,7 @@ type Querier interface {
 	DeleteEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) error
 	DeleteEventSignalNotificationSubscription(ctx context.Context, arg DeleteEventSignalNotificationSubscriptionParams) (int64, error)
 	DeleteEventStage(ctx context.Context, arg DeleteEventStageParams) (int64, error)
+	DeleteEventStageTeams(ctx context.Context, arg DeleteEventStageTeamsParams) error
 	// participant.team_id is ON DELETE SET NULL, so deleting a disbanded team
 	// atomically detaches every remaining member at the database level.
 	DeleteEventTeam(ctx context.Context, arg DeleteEventTeamParams) (int64, error)
@@ -719,6 +722,9 @@ type Querier interface {
 	GetEventReportFunnel(ctx context.Context, eventID uuid.UUID) (GetEventReportFunnelRow, error)
 	GetEventResourceReservation(ctx context.Context, eventID uuid.NullUUID) (ResourceReservation, error)
 	GetEventResultRevision(ctx context.Context, eventID uuid.UUID) (GetEventResultRevisionRow, error)
+	// One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+	// stream of the run polls it once per event and process, never per client.
+	GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEventRunRevisionRow, error)
 	GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (MailSmtpConfig, error)
 	GetEventScoringPopulation(ctx context.Context, eventID uuid.UUID) (EventScoringPopulation, error)
 	GetEventSolutionAttemptCursor(ctx context.Context, arg GetEventSolutionAttemptCursorParams) (GetEventSolutionAttemptCursorRow, error)
@@ -1353,8 +1359,12 @@ type Querier interface {
 	ListEventScoreboard(ctx context.Context, arg ListEventScoreboardParams) ([]ListEventScoreboardRow, error)
 	ListEventSolutionAttempts(ctx context.Context, arg ListEventSolutionAttemptsParams) ([]ListEventSolutionAttemptsRow, error)
 	ListEventStageRuntimeMemberships(ctx context.Context, eventID uuid.UUID) ([]ListEventStageRuntimeMembershipsRow, error)
+	// The chosen teams of a part, with their names, the moderators' own team left out.
+	ListEventStageTeams(ctx context.Context, arg ListEventStageTeamsParams) ([]ListEventStageTeamsRow, error)
 	// Order is time: stages never overlap.
 	ListEventStages(ctx context.Context, eventID uuid.UUID) ([]EventStage, error)
+	// The parts of the event the team is not in (a part with chosen teams that does not list it).
+	ListEventStagesExcludingTeam(ctx context.Context, arg ListEventStagesExcludingTeamParams) ([]uuid.UUID, error)
 	ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]ListEventStandLabsRow, error)
 	// Every event manager (read or write access) and every active platform
 	// administrator receives stand failures, once each.
@@ -1402,6 +1412,8 @@ type Querier interface {
 	// 1 only admitted teams and 0 only teams that are not admitted; field_filters
 	// is a JSON array of answer filters on extra_fields (event_answer_matches).
 	ListEventTeams(ctx context.Context, arg ListEventTeamsParams) ([]ListEventTeamsRow, error)
+	// Every team of the event that the part includes now (all teams of a part for everybody, the chosen ones otherwise).
+	ListEventTeamsInStage(ctx context.Context, arg ListEventTeamsInStageParams) ([]ListEventTeamsInStageRow, error)
 	// Manage table (offset mode): every column can filter and sort. A team is
 	// matched as a document of its standard columns ("@name", "@captain",
 	// "@members", "@status", …) over its extra field answers.
@@ -1952,6 +1964,8 @@ type Querier interface {
 	// Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
 	// balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 	ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamSolveAwardsRow, error)
+	// The teams that sent at least one answer to a task of the part (the moderators' own team left out).
+	ListTeamsThatTookPartInStage(ctx context.Context, arg ListTeamsThatTookPartInStageParams) ([]ListTeamsThatTookPartInStageRow, error)
 	// Which of the given LabGroup names still hold at least one test deploy row, expired or not
 	// (an expired row is cleaned up by the test deploy job, not by the sweep). A static test has no lab and
 	// an empty group name, which never protects a group.
@@ -2519,6 +2533,7 @@ type Querier interface {
 	SetEventParticipantPseudonym(ctx context.Context, arg SetEventParticipantPseudonymParams) (int64, error)
 	SetEventParticipantTeamRole(ctx context.Context, arg SetEventParticipantTeamRoleParams) (int64, error)
 	SetEventParticipantsFieldsMissing(ctx context.Context, arg SetEventParticipantsFieldsMissingParams) error
+	SetEventStageParticipantsMode(ctx context.Context, arg SetEventStageParticipantsModeParams) (int64, error)
 	SetEventStageRetentionPreparationDue(ctx context.Context, arg SetEventStageRetentionPreparationDueParams) error
 	// Presentation-only toggle of the results visibility. The moderators team is
 	// always hidden and never toggles. expected_updated_at guards a concurrent edit.

@@ -818,6 +818,14 @@ type OwnBoardView struct {
 	// BigTasks are the big tasks in the order of the screen, each with the state and the reason the one rule of task
 	// access gives it; a closed one lists no question and gives nothing of its text away.
 	BigTasks []BigTaskView
+	// Countdown is set between the press of a part's button and T0; Waiting: a part is open and the team is not in it.
+	Countdown *BoardCountdownView
+	Waiting   bool
+}
+
+// BoardCountdownView is the countdown to the start of a part: the moment and nothing else.
+type BoardCountdownView struct {
+	StartsAt time.Time
 }
 
 type ChallengePrerequisiteView struct {

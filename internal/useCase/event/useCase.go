@@ -206,6 +206,8 @@ type EventUseCase struct {
 	cancelNotices func(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// resourceGate checks a new task of a running event against the event's resource reservation; nil: unchecked.
 	resourceGate ResourceGate
+	// runHub is the one poller per event of the stream of the run (see run_hub.go).
+	runHub *runHubHolder
 	// reservationWait replaces the reservation check in tests; nil: the real one.
 	reservationWait   func(ctx context.Context, eventID uuid.UUID) bool
 	observations      *eventLabObservationRepo.Repository
@@ -500,6 +502,7 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		exercises:                exerciseRepo.New(deps.Repo),
 		flagRandomBytes:          flagRandomBytes,
 		resultsCache:             newResultsCache(),
+		runHub:                   &runHubHolder{},
 		uow:                      withJournalUnit(deps.UoW),
 		signalPublishers:         deps.SignalPublishers,
 		mail:                     mailRepo.New(deps.Repo),

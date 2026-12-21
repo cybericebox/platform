@@ -154,7 +154,7 @@ SELECT lb.lab_group_name,
                     OR (ec.published
                         AND ee.status <> 2
                         -- A staged set is reachable only while its stage is open.
-                        AND event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) IN (1, 2)
+                        AND event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) IN (1, 2)
                         AND NOT EXISTS (SELECT 1
                                         FROM event_challenge_prerequisites prerequisite
                                         WHERE prerequisite.challenge_id = tc.event_challenge_id

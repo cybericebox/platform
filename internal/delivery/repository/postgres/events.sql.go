@@ -415,6 +415,36 @@ func (q *Queries) GetEventClock(ctx context.Context) (time.Time, error) {
 	return now, err
 }
 
+const getEventRunRevision = `-- name: GetEventRunRevision :one
+SELECT clock_timestamp()::timestamptz AS now,
+       e.updated_at                   AS event_updated_at,
+       COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages
+FROM events e
+WHERE e.id = $1
+`
+
+type GetEventRunRevisionRow struct {
+	Now             time.Time          `json:"now"`
+	EventUpdatedAt  pgtype.Timestamptz `json:"event_updated_at"`
+	StagesUpdatedAt time.Time          `json:"stages_updated_at"`
+	Stages          int64              `json:"stages"`
+}
+
+// One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+// stream of the run polls it once per event and process, never per client.
+func (q *Queries) GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEventRunRevisionRow, error) {
+	row := q.db.QueryRow(ctx, getEventRunRevision, id)
+	var i GetEventRunRevisionRow
+	err := row.Scan(
+		&i.Now,
+		&i.EventUpdatedAt,
+		&i.StagesUpdatedAt,
+		&i.Stages,
+	)
+	return i, err
+}
+
 const getEventScoringPopulation = `-- name: GetEventScoringPopulation :one
 SELECT event_id, units_count, captured_at
 FROM event_scoring_populations

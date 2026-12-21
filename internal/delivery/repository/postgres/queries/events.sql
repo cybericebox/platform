@@ -144,6 +144,16 @@ WHERE id = sqlc.arg(id)
   AND (NOT sqlc.arg(require_open)::boolean
        OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()));
 
+-- name: GetEventRunRevision :one
+-- One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+-- stream of the run polls it once per event and process, never per client.
+SELECT clock_timestamp()::timestamptz AS now,
+       e.updated_at                   AS event_updated_at,
+       COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages
+FROM events e
+WHERE e.id = sqlc.arg(id);
+
 -- name: GetEventClock :one
 -- The clock of the database: the start by the button counts by it, never by the clock of a process.
 SELECT clock_timestamp()::timestamptz AS now;

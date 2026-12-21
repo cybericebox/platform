@@ -263,7 +263,7 @@ const getTeamChallengeHints = `-- name: GetTeamChallengeHints :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.readiness, tc.hints AS team_hints,
        ec.hints AS board_hints, ec.hint_costs, ec.hints_enabled, ec.published,
        (solved.solved_at IS NOT NULL)::boolean AS solved,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
@@ -359,7 +359,7 @@ SELECT tc.id,
                             FROM event_exercise_after a
                             WHERE a.event_exercise_id = ee.id
                               AND NOT event_exercise_finished(tc.event_team_id, a.after_id)), true)::boolean AS after_done,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                    FROM event_challenge_prerequisites prerequisite
                             LEFT JOIN team_challenges own ON own.event_team_id = tc.event_team_id
@@ -754,18 +754,18 @@ SELECT ee.id,
        ee.opened_at,
        pinned.name::text AS name,
        pinned.narrative AS narrative,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, $1::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $2::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                             FROM event_exercise_after a
                             WHERE a.event_exercise_id = ee.id
-                              AND NOT event_exercise_finished($2::uuid, a.after_id)), true)::boolean AS after_done,
+                              AND NOT event_exercise_finished($1::uuid, a.after_id)), true)::boolean AS after_done,
        (SELECT count(*)
         FROM event_challenges ec
-                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $2::uuid AND tc.readiness = 2
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
         WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS total,
        (SELECT count(*)
         FROM event_challenges ec
-                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $2::uuid AND tc.readiness = 2
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
                  JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
         WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS solved
 FROM event_exercises ee
@@ -775,14 +775,14 @@ WHERE ee.event_id = $3
   AND ee.status <> 2
   AND EXISTS (SELECT 1
               FROM event_challenges ec
-                       JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $2::uuid AND tc.readiness = 2
+                       JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = $1::uuid AND tc.readiness = 2
               WHERE ec.event_exercise_id = ee.id AND ec.published)
 ORDER BY ee.sort_order, ee.created_at, ee.id
 `
 
 type ListTeamBigTasksParams struct {
-	At          time.Time `json:"at"`
 	EventTeamID uuid.UUID `json:"event_team_id"`
+	At          time.Time `json:"at"`
 	EventID     uuid.UUID `json:"event_id"`
 }
 
@@ -805,7 +805,7 @@ type ListTeamBigTasksRow struct {
 // narrative of the pinned version and the team's count of questions and solved ones. The one rule of task access
 // (model/taskAccess) decides their state; this only reads the facts.
 func (q *Queries) ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksParams) ([]ListTeamBigTasksRow, error) {
-	rows, err := q.db.Query(ctx, listTeamBigTasks, arg.At, arg.EventTeamID, arg.EventID)
+	rows, err := q.db.Query(ctx, listTeamBigTasks, arg.EventTeamID, arg.At, arg.EventID)
 	if err != nil {
 		return nil, err
 	}
@@ -842,7 +842,7 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
        (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                   AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
              THEN e.static_points ELSE ec.points END)::integer AS points,
@@ -868,7 +868,7 @@ WHERE tc.event_team_id = $3
   AND (ec.published OR NOT $4::boolean)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
   AND (NOT $4::boolean
-    OR event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) <> 0)
+    OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) <> 0)
 ORDER BY group_order ASC, board_position ASC
 `
 

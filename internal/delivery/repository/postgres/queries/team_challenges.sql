@@ -35,7 +35,7 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                   AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
              THEN e.static_points ELSE ec.points END)::integer AS points,
@@ -61,7 +61,7 @@ WHERE tc.event_team_id = sqlc.arg(event_team_id)
   AND (ec.published OR NOT sqlc.arg(published_only)::boolean)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
   AND (NOT sqlc.arg(published_only)::boolean
-    OR event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) <> 0)
+    OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) <> 0)
 ORDER BY group_order ASC, board_position ASC;
 
 -- name: ListTeamChallengePrerequisites :many
@@ -240,7 +240,7 @@ WHERE id = sqlc.arg(id);
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.readiness, tc.hints AS team_hints,
        ec.hints AS board_hints, ec.hint_costs, ec.hints_enabled, ec.published,
        (solved.solved_at IS NOT NULL)::boolean AS solved,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
@@ -387,7 +387,7 @@ SELECT tc.id,
                             FROM event_exercise_after a
                             WHERE a.event_exercise_id = ee.id
                               AND NOT event_exercise_finished(tc.event_team_id, a.after_id)), true)::boolean AS after_done,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                    FROM event_challenge_prerequisites prerequisite
                             LEFT JOIN team_challenges own ON own.event_team_id = tc.event_team_id
@@ -414,7 +414,7 @@ SELECT ee.id,
        ee.opened_at,
        pinned.name::text AS name,
        pinned.narrative AS narrative,
-       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
+       event_team_part_phase(stage.id, sqlc.arg(event_team_id)::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        COALESCE(NOT EXISTS (SELECT 1
                             FROM event_exercise_after a
                             WHERE a.event_exercise_id = ee.id

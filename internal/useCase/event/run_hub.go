@@ -1,0 +1,150 @@
+package event
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
+
+	participantModel "github.com/cybericebox/backend/internal/model/participant"
+)
+
+// The stream of the run (the button, the countdown, the parts) is a signal only: "the run of the event changed, read it
+// again". One poller per event and process reads one cheap revision; every connected client gets the signal from it.
+// A client never polls the database. The poller exists while somebody listens.
+
+// RunSignal says the run of an event changed; ServerNow is the clock of the database when it was read.
+type RunSignal struct {
+	Revision  string
+	ServerNow time.Time
+}
+
+// runPollInterval is how often the poller of an event reads the revision.
+const runPollInterval = time.Second
+
+type runHub struct {
+	mu     sync.Mutex
+	topics map[uuid.UUID]*runTopic
+	// read is the one cheap read of the revision of an event; replaced by a test.
+	read func(ctx context.Context, eventID uuid.UUID) (RunSignal, error)
+	// interval is the poll period of one poller.
+	interval time.Duration
+}
+
+// runHubHolder is the lazily made hub of the use case; a pointer, so the copies of the use case in a transaction share it.
+type runHubHolder struct {
+	once sync.Once
+	hub  *runHub
+}
+
+type runTopic struct {
+	subs   map[chan RunSignal]struct{}
+	last   RunSignal
+	cancel context.CancelFunc
+}
+
+func newRunHub(read func(ctx context.Context, eventID uuid.UUID) (RunSignal, error)) *runHub {
+	return &runHub{topics: map[uuid.UUID]*runTopic{}, read: read, interval: runPollInterval}
+}
+
+// Subscribe joins the stream of an event: the current signal, a channel of the next ones (a slow client gets the newest and
+// misses none that matters, a signal only says "read again"), and the leave function.
+func (h *runHub) Subscribe(ctx context.Context, eventID uuid.UUID) (RunSignal, <-chan RunSignal, func(), error) {
+	h.mu.Lock()
+	topic := h.topics[eventID]
+	if topic == nil {
+		first, err := h.read(ctx, eventID)
+		if err != nil {
+			h.mu.Unlock()
+			return RunSignal{}, nil, nil, err
+		}
+		pollCtx, cancel := context.WithCancel(context.Background())
+		topic = &runTopic{subs: map[chan RunSignal]struct{}{}, last: first, cancel: cancel}
+		h.topics[eventID] = topic
+		go h.poll(pollCtx, eventID, topic)
+	}
+	ch := make(chan RunSignal, 1)
+	topic.subs[ch] = struct{}{}
+	current := topic.last
+	h.mu.Unlock()
+	leave := func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if _, ok := topic.subs[ch]; !ok {
+			return
+		}
+		delete(topic.subs, ch)
+		if len(topic.subs) == 0 {
+			topic.cancel()
+			if h.topics[eventID] == topic {
+				delete(h.topics, eventID)
+			}
+		}
+	}
+	return current, ch, leave, nil
+}
+
+func (h *runHub) poll(ctx context.Context, eventID uuid.UUID, topic *runTopic) {
+	ticker := time.NewTicker(h.interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		next, err := h.read(ctx, eventID)
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Warn().Err(err).Str("event_id", eventID.String()).Msg("Run stream: cannot read the revision")
+			}
+			continue
+		}
+		h.mu.Lock()
+		changed := next.Revision != topic.last.Revision
+		topic.last = next
+		if changed {
+			for ch := range topic.subs {
+				select {
+				case ch <- next:
+				default:
+					// the client has an unread signal: replace it with the newest
+					select {
+					case <-ch:
+					default:
+					}
+					select {
+					case ch <- next:
+					default:
+					}
+				}
+			}
+		}
+		h.mu.Unlock()
+	}
+}
+
+// requireRunViewer lets in staff who may read the event and approved participants; nobody else watches the run.
+func (u *EventUseCase) requireRunViewer(ctx context.Context, eventID, userID uuid.UUID) error {
+	if p, err := u.participants.Get(ctx, eventID, userID); err == nil && p.Status == participantModel.StatusApproved {
+		return nil
+	}
+	return u.RequireReadEvent(ctx, eventID, userID)
+}
+
+// WatchRun joins the stream of the run of an event (see runHub): the current signal, the channel of the next ones and the
+// function that leaves. Many clients of one event share one poller of this process.
+func (u *EventUseCase) WatchRun(ctx context.Context, eventID, userID uuid.UUID) (RunSignal, <-chan RunSignal, func(), error) {
+	if err := u.requireRunViewer(ctx, eventID, userID); err != nil {
+		return RunSignal{}, nil, nil, err
+	}
+	u.runHub.once.Do(func() {
+		u.runHub.hub = newRunHub(func(ctx context.Context, id uuid.UUID) (RunSignal, error) {
+			revision, now, err := u.events.RunRevision(ctx, id)
+			return RunSignal{Revision: revision, ServerNow: now}, err
+		})
+	})
+	return u.runHub.hub.Subscribe(ctx, eventID)
+}

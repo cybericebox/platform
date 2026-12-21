@@ -12,6 +12,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
@@ -422,5 +423,93 @@ func TestRun_AfterTheCommitNothingTurnsTheStartIntoAnError(t *testing.T) {
 	again, err := f.uc.GetRunState(context.Background(), f.eventID)
 	if err != nil || !again.Event.StartedAt.Equal(*v.Event.StartedAt) {
 		t.Fatalf("the same T0: %+v err=%v", again.Event, err)
+	}
+}
+
+func (f *standFixture) boardRows(t *testing.T, team uuid.UUID) int {
+	t.Helper()
+	rows, err := f.db.Queries.ListTeamBoardChallenges(context.Background(), postgres.ListTeamBoardChallengesParams{EventTeamID: team, PublishedOnly: true, At: time.Now(), OtherGroupName: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, row := range rows {
+		if row.EventChallengeID == f.staticChallenge {
+			n++
+		}
+	}
+	return n
+}
+
+// A part with chosen teams opens only for them: the others see nothing of it on the board and cannot answer; "everybody"
+// opens it for all again; the list is filled from the teams that took part in another part.
+func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	part := f.partFixture(t)
+	f.pass(t)
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, f.setOf(t, f.staticChallenge), part.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f.boardRows(t, f.blueID) != 0 {
+		t.Fatal("before the press the part is hidden")
+	}
+	if _, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{PartID: &part.ID, StartAnyway: true}, f.ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if f.boardRows(t, f.blueID) != 0 || f.boardRows(t, f.redID) != 0 {
+		t.Fatal("during the countdown nothing of the part is on any board")
+	}
+	// T0 has come
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_stages SET opens_at = (SELECT start_at FROM events WHERE id = event_id), started_at = (SELECT start_at FROM events WHERE id = event_id) WHERE id = $1`, part.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f.boardRows(t, f.blueID) != 1 || f.boardRows(t, f.redID) != 1 {
+		t.Fatal("a part for everybody is on every board")
+	}
+	view, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsChosen, TeamIDs: []uuid.UUID{f.redID}, Reason: "finalists"}, f.ownerID)
+	if err != nil || view.Mode != eventModel.ParticipantsChosen || len(view.Teams) != 1 || view.Teams[0].TeamID != f.redID || view.Count != 1 {
+		t.Fatalf("chosen: %+v err=%v", view, err)
+	}
+	if f.boardRows(t, f.redID) != 1 || f.boardRows(t, f.blueID) != 0 {
+		t.Fatal("a team that is not on the list sees nothing of the part")
+	}
+	// the submission gate judges the part for the team too
+	acc, err := f.db.Queries.GetTeamTaskAccessFacts(ctx, postgres.GetTeamTaskAccessFactsParams{EventTeamID: f.blueID, EventChallengeID: f.staticChallenge, At: time.Now()})
+	if err != nil || acc.StagePhase != int16(eventModel.StagePhaseUpcoming) {
+		t.Fatalf("the gate for an excluded team: %+v err=%v", acc, err)
+	}
+	acc, err = f.db.Queries.GetTeamTaskAccessFacts(ctx, postgres.GetTeamTaskAccessFactsParams{EventTeamID: f.redID, EventChallengeID: f.staticChallenge, At: time.Now()})
+	if err != nil || acc.StagePhase != int16(eventModel.StagePhaseOpen) {
+		t.Fatalf("the gate for a chosen team: %+v err=%v", acc, err)
+	}
+	// who took part: red answers a task of the part; the next part takes the teams that did
+	var teamChallenge uuid.UUID
+	if err = f.db.Pool.QueryRow(ctx, `SELECT id FROM team_challenges WHERE event_team_id = $1 AND event_challenge_id = $2`, f.redID, f.staticChallenge).Scan(&teamChallenge); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if _, err = f.db.Queries.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: uuid.Must(uuid.NewV7()), EventID: f.eventID, EventTeamID: f.redID,
+		TeamChallengeID: teamChallenge, UserID: f.ownerID, Answer: "ICE{no}", ReceivedAt: now, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	e, err := f.uc.GetEventLifecycle(ctx, f.eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Final", OpensAt: e.StartAt.Add(150 * time.Minute), ClosesAt: e.StartAt.Add(170 * time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied, err := f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: part.ID, TookPartOnly: true}, f.ownerID)
+	if err != nil || len(copied.Teams) != 1 || copied.Teams[0].TeamID != f.redID || copied.Mode != eventModel.ParticipantsChosen {
+		t.Fatalf("copied: %+v err=%v", copied, err)
+	}
+	if _, err = f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: next.ID}, f.ownerID); !f.is(err, eventModel.ErrEventStageInvalid.Err()) {
+		t.Fatalf("a part cannot be copied from itself: %v", err)
+	}
+	all, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsEverybody}, f.ownerID)
+	if err != nil || len(all.Teams) != 0 || f.boardRows(t, f.blueID) != 1 {
+		t.Fatalf("everybody again: %+v err=%v", all, err)
 	}
 }

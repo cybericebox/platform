@@ -315,6 +315,7 @@ var selfWithoutLayerPrefixes = map[string]string{
 	"/api/events/:id/pages":                 "participant routes: a confirmation is always the caller's own, keyed (event, caller) in the event use case",
 	"/api/events/:id/results/team":          "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/results/participation": "participant routes: every query is keyed (event, caller) in the event use case",
+	"/api/events/:id/run/live":              "participant route: WatchRun checks the caller against the event before it joins the stream",
 }
 
 // notAuthzLayers are middlewares that are in front of a handler but decide

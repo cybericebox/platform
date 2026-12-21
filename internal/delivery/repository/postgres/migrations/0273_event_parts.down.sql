@@ -1,3 +1,4 @@
+DROP FUNCTION event_team_part_phase(uuid, uuid, timestamptz, timestamptz, smallint, timestamptz, timestamptz);
 DROP FUNCTION event_stage_includes(uuid, uuid);
 DROP TABLE event_stage_teams;
 

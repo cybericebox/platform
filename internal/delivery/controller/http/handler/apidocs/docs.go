@@ -16461,6 +16461,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/run/live": {
+            "get": {
+                "description": "A signal only: \"run-changed\" with a revision and the clock of the database, at once and then each time the run changes. Read the run state again when it comes. One poller per event reads the revision; a client never polls the database.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Stream the changes of the run of the event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SSE run-changed events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/run/start": {
             "post": {
                 "description": "T0 is the database clock plus the countdown; it overwrites the planned start, which is kept. The end keeps the duration unless KeepEnd. A second press while T0 is set returns the same T0. Machines or tasks that are not ready refuse the press with the list (run_not_ready) unless StartAnyway.",
@@ -17090,6 +17119,171 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/stages/{stageID}/teams": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Who takes part in a part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "part ID",
+                        "name": "stageID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.stageTeamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Mode 0 is everybody (the list is cleared), mode 1 the given teams only: the others never see the part open and have no machines of it. A closed part keeps its list.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Choose who takes part in a part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "part ID",
+                        "name": "stageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "teams",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setStageTeamsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.stageTeamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/stages/{stageID}/teams/copy": {
+            "post": {
+                "description": "The list becomes the teams that took part in the source part (or every team it includes) and the part takes the chosen teams mode.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Fill the teams of a part from another part",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "part ID",
+                        "name": "stageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "source",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.copyStageTeamsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.stageTeamsResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -18562,6 +18756,26 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/run/live": {
+            "get": {
+                "description": "A signal only: \"run-changed\" with a revision and the clock of the database, at once and then each time the run changes. Read the board or the run state again when it comes. One poller per event reads the revision; a client never polls the database.",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Stream the changes of the run of the event (the button, the countdown, the parts)",
+                "responses": {
+                    "200": {
+                        "description": "SSE run-changed events",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -35036,6 +35250,18 @@ const docTemplate = `{
                 }
             }
         },
+        "event.copyStageTeamsRequest": {
+            "type": "object",
+            "properties": {
+                "FromPartID": {
+                    "type": "string"
+                },
+                "TookPartOnly": {
+                    "description": "TookPartOnly: only the teams that sent an answer in the source part; otherwise every team it includes.",
+                    "type": "boolean"
+                }
+            }
+        },
         "event.createChallengeGroupRequest": {
             "type": "object",
             "properties": {
@@ -38331,6 +38557,23 @@ const docTemplate = `{
                 }
             }
         },
+        "event.setStageTeamsRequest": {
+            "type": "object",
+            "properties": {
+                "Mode": {
+                    "type": "integer"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "TeamIDs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "event.setTeamAdmissionRequest": {
             "type": "object",
             "properties": {
@@ -38495,6 +38738,46 @@ const docTemplate = `{
                 "Values": {
                     "type": "object",
                     "additionalProperties": {}
+                }
+            }
+        },
+        "event.stageTeamResponse": {
+            "type": "object",
+            "properties": {
+                "AddedAt": {
+                    "type": "string"
+                },
+                "AddedBy": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.stageTeamsResponse": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "description": "Count is how many teams the part includes now.",
+                    "type": "integer"
+                },
+                "Mode": {
+                    "description": "Mode: 0 everybody, 1 the chosen teams.",
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.stageTeamResponse"
+                    }
                 }
             }
         },
@@ -42165,6 +42448,14 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.boardCountdownResponse": {
+            "type": "object",
+            "properties": {
+                "StartsAt": {
+                    "type": "string"
+                }
+            }
+        },
         "eventself.boardStageResponse": {
             "type": "object",
             "properties": {
@@ -42737,6 +43028,15 @@ const docTemplate = `{
                         "$ref": "#/definitions/eventself.ownChallengeResponse"
                     }
                 },
+                "Countdown": {
+                    "description": "Countdown is set between the press of the button of a part and T0, and carries the moment only: no name, no task, no\nnumber of tasks is sent before T0. Waiting: a part is open and the team is not in it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.boardCountdownResponse"
+                        }
+                    ],
+                    "x-nullable": true
+                },
                 "CurrentStage": {
                     "$ref": "#/definitions/eventself.currentStageResponse"
                 },
@@ -42755,6 +43055,9 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/eventself.boardStageResponse"
                     }
+                },
+                "Waiting": {
+                    "type": "boolean"
                 }
             }
         },

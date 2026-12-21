@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/runstream"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
@@ -207,6 +208,10 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	{
 		teamResults.GET("team", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.ownResults)
 		teamResults.GET("participation", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse).Or(authz.RelParticipant), nil), h.participationStats)
+	}
+	runStream := router.Group("events/:id/run", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
+	{
+		runStream.GET("live", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.liveRun)
 	}
 	// A page of the event that blocks something until the person confirms it: the confirmation is always the person's own.
 	pages := router.Group("events/:id/pages", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
@@ -455,6 +460,31 @@ func (h *Handler) liveResults(ctx *gin.Context) {
 			sse.Heartbeat(ctx.Writer, flusher)
 		}
 	}
+}
+
+// liveRun godoc
+// @Summary Stream the changes of the run of the event (the button, the countdown, the parts)
+// @Description A signal only: "run-changed" with a revision and the clock of the database, at once and then each time the run changes. Read the board or the run state again when it comes. One poller per event reads the revision; a client never polls the database.
+// @Tags events-self
+// @Produce text/event-stream
+// @Success 200 {string} string "SSE run-changed events"
+// @Router /events/{id}/run/live [get]
+func (h *Handler) liveRun(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	watcher, ok := h.useCase.(runstream.Watcher)
+	if !ok {
+		response.AbortWithNotFound(ctx)
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	runstream.Serve(ctx, watcher, eventID, claims.UserID)
 }
 
 // resultsView parses the view query: empty = the results page, live = the

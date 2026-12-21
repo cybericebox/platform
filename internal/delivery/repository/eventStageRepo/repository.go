@@ -20,6 +20,13 @@ type Queries interface {
 	UpdateEventStage(ctx context.Context, arg postgres.UpdateEventStageParams) (postgres.EventStage, error)
 	DeleteEventStage(ctx context.Context, arg postgres.DeleteEventStageParams) (int64, error)
 	CountEventStageSets(ctx context.Context, stageID uuid.NullUUID) (int32, error)
+	ListEventStageTeams(ctx context.Context, arg postgres.ListEventStageTeamsParams) ([]postgres.ListEventStageTeamsRow, error)
+	DeleteEventStageTeams(ctx context.Context, arg postgres.DeleteEventStageTeamsParams) error
+	AddEventStageTeams(ctx context.Context, arg postgres.AddEventStageTeamsParams) error
+	ListEventTeamsInStage(ctx context.Context, arg postgres.ListEventTeamsInStageParams) ([]postgres.ListEventTeamsInStageRow, error)
+	ListTeamsThatTookPartInStage(ctx context.Context, arg postgres.ListTeamsThatTookPartInStageParams) ([]postgres.ListTeamsThatTookPartInStageRow, error)
+	ListEventStagesExcludingTeam(ctx context.Context, arg postgres.ListEventStagesExcludingTeamParams) ([]uuid.UUID, error)
+	SetEventStageParticipantsMode(ctx context.Context, arg postgres.SetEventStageParticipantsModeParams) (int64, error)
 }
 
 type Repository struct{ q Queries }
@@ -163,4 +170,83 @@ func minutes(v *int32) pgtype.Int4 {
 		return pgtype.Int4{}
 	}
 	return pgtype.Int4{Int32: *v, Valid: true}
+}
+
+// TeamRef is a team with its name.
+type TeamRef struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// ChosenTeam is a team of the list of a part, with who added it and why.
+type ChosenTeam struct {
+	TeamRef
+	AddedAt time.Time
+	AddedBy *uuid.UUID
+	Reason  string
+}
+
+// Teams is the list of chosen teams of a part.
+func (r *Repository) Teams(ctx context.Context, eventID, stageID uuid.UUID) ([]ChosenTeam, error) {
+	rows, err := r.q.ListEventStageTeams(ctx, postgres.ListEventStageTeamsParams{StageID: stageID, EventID: eventID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ChosenTeam, 0, len(rows))
+	for _, row := range rows {
+		c := ChosenTeam{TeamRef: TeamRef{ID: row.TeamID, Name: row.Name}, AddedAt: row.AddedAt, Reason: row.Reason}
+		if row.AddedBy.Valid {
+			id := row.AddedBy.UUID
+			c.AddedBy = &id
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// ReplaceTeams makes the list of the part exactly the given teams (moderators' teams and teams of other events are
+// ignored by the statement) and sets the mode of the part.
+func (r *Repository) ReplaceTeams(ctx context.Context, eventID, stageID uuid.UUID, mode eventModel.ParticipantsMode, teams []uuid.UUID, by uuid.UUID, reason string, now time.Time) error {
+	if err := r.q.DeleteEventStageTeams(ctx, postgres.DeleteEventStageTeamsParams{StageID: stageID, EventID: eventID}); err != nil {
+		return err
+	}
+	if len(teams) > 0 {
+		if err := r.q.AddEventStageTeams(ctx, postgres.AddEventStageTeamsParams{StageID: stageID, EventID: eventID,
+			AddedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, AddedAt: now, Reason: reason, TeamIds: teams}); err != nil {
+			return err
+		}
+	}
+	_, err := r.q.SetEventStageParticipantsMode(ctx, postgres.SetEventStageParticipantsModeParams{ParticipantsMode: int16(mode), UpdatedAt: now, ID: stageID, EventID: eventID})
+	return err
+}
+
+// TeamsIn is every team the part includes now.
+func (r *Repository) TeamsIn(ctx context.Context, eventID, stageID uuid.UUID) ([]TeamRef, error) {
+	rows, err := r.q.ListEventTeamsInStage(ctx, postgres.ListEventTeamsInStageParams{EventID: eventID, StageID: stageID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TeamRef, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, TeamRef{ID: row.TeamID, Name: row.Name})
+	}
+	return out, nil
+}
+
+// TookPart is the teams that sent an answer to a task of the part.
+func (r *Repository) TookPart(ctx context.Context, eventID, stageID uuid.UUID) ([]TeamRef, error) {
+	rows, err := r.q.ListTeamsThatTookPartInStage(ctx, postgres.ListTeamsThatTookPartInStageParams{EventID: eventID, StageID: uuid.NullUUID{UUID: stageID, Valid: true}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TeamRef, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, TeamRef{ID: row.TeamID, Name: row.Name})
+	}
+	return out, nil
+}
+
+// Excluding is the parts of the event the team is not in.
+func (r *Repository) Excluding(ctx context.Context, eventID, teamID uuid.UUID) ([]uuid.UUID, error) {
+	return r.q.ListEventStagesExcludingTeam(ctx, postgres.ListEventStagesExcludingTeamParams{EventID: eventID, TeamID: teamID})
 }

@@ -141,4 +141,18 @@ SELECT stage IS NULL
        OR EXISTS (SELECT 1 FROM event_stage_teams t WHERE t.stage_id = stage AND t.team_id = team)
 $$;
 
+-- The phase of a part for one team: a team that is not in a part with chosen teams never sees it open (upcoming = hidden,
+-- unreachable). A NULL team (a read that is not about a team) and a NULL part judge the part alone.
+CREATE FUNCTION event_team_part_phase(stage uuid, team uuid, opens_at timestamptz, closes_at timestamptz, start_mode smallint,
+                                      started_at timestamptz, at timestamptz)
+    RETURNS smallint
+    LANGUAGE sql STABLE
+AS
+$$
+SELECT CASE
+           WHEN team IS NOT NULL AND NOT event_stage_includes(stage, team) THEN 0::smallint
+           ELSE event_part_phase(opens_at, closes_at, start_mode, started_at, at)
+           END
+$$;
+
 DROP FUNCTION event_stage_phase(timestamptz, timestamptz, boolean, timestamptz);

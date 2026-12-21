@@ -2210,6 +2210,15 @@ definitions:
       Required:
         type: boolean
     type: object
+  event.copyStageTeamsRequest:
+    properties:
+      FromPartID:
+        type: string
+      TookPartOnly:
+        description: 'TookPartOnly: only the teams that sent an answer in the source
+          part; otherwise every team it includes.'
+        type: boolean
+    type: object
   event.createChallengeGroupRequest:
     properties:
       Name:
@@ -4532,6 +4541,17 @@ definitions:
       InfrastructureAllowed:
         type: boolean
     type: object
+  event.setStageTeamsRequest:
+    properties:
+      Mode:
+        type: integer
+      Reason:
+        type: string
+      TeamIDs:
+        items:
+          type: string
+        type: array
+    type: object
   event.setTeamAdmissionRequest:
     properties:
       AdmittedManually:
@@ -4653,6 +4673,33 @@ definitions:
       Values:
         additionalProperties: {}
         type: object
+    type: object
+  event.stageTeamResponse:
+    properties:
+      AddedAt:
+        type: string
+      AddedBy:
+        type: string
+        x-nullable: true
+      Name:
+        type: string
+      Reason:
+        type: string
+      TeamID:
+        type: string
+    type: object
+  event.stageTeamsResponse:
+    properties:
+      Count:
+        description: Count is how many teams the part includes now.
+        type: integer
+      Mode:
+        description: 'Mode: 0 everybody, 1 the chosen teams.'
+        type: integer
+      Teams:
+        items:
+          $ref: '#/definitions/event.stageTeamResponse'
+        type: array
     type: object
   event.standLabAccessResponse:
     properties:
@@ -7147,6 +7194,11 @@ definitions:
       Title:
         type: string
     type: object
+  eventself.boardCountdownResponse:
+    properties:
+      StartsAt:
+        type: string
+    type: object
   eventself.boardStageResponse:
     properties:
       ClosesAt:
@@ -7541,6 +7593,13 @@ definitions:
         items:
           $ref: '#/definitions/eventself.ownChallengeResponse'
         type: array
+      Countdown:
+        allOf:
+        - $ref: '#/definitions/eventself.boardCountdownResponse'
+        description: |-
+          Countdown is set between the press of the button of a part and T0, and carries the moment only: no name, no task, no
+          number of tasks is sent before T0. Waiting: a part is open and the team is not in it.
+        x-nullable: true
       CurrentStage:
         $ref: '#/definitions/eventself.currentStageResponse'
       NextChangeAt:
@@ -7554,6 +7613,8 @@ definitions:
         items:
           $ref: '#/definitions/eventself.boardStageResponse'
         type: array
+      Waiting:
+        type: boolean
     type: object
   eventself.ownChallengeResponse:
     properties:
@@ -26311,6 +26372,28 @@ paths:
       summary: Move the end of the event or of a part later
       tags:
       - events
+  /events/{id}/manage/run/live:
+    get:
+      description: 'A signal only: "run-changed" with a revision and the clock of
+        the database, at once and then each time the run changes. Read the run state
+        again when it comes. One poller per event reads the revision; a client never
+        polls the database.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE run-changed events
+          schema:
+            type: string
+      summary: Stream the changes of the run of the event
+      tags:
+      - events
   /events/{id}/manage/run/start:
     post:
       consumes:
@@ -26714,6 +26797,110 @@ paths:
                   $ref: '#/definitions/event.eventStageResponse'
               type: object
       summary: Update a stage by what its state allows
+      tags:
+      - events
+  /events/{id}/manage/stages/{stageID}/teams:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Who takes part in a part
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: 'Mode 0 is everybody (the list is cleared), mode 1 the given teams
+        only: the others never see the part open and have no machines of it. A closed
+        part keeps its list.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      - description: teams
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setStageTeamsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Choose who takes part in a part
+      tags:
+      - events
+  /events/{id}/manage/stages/{stageID}/teams/copy:
+    post:
+      consumes:
+      - application/json
+      description: The list becomes the teams that took part in the source part (or
+        every team it includes) and the part takes the chosen teams mode.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      - description: source
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.copyStageTeamsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Fill the teams of a part from another part
       tags:
       - events
   /events/{id}/manage/team-fields:
@@ -27665,6 +27852,23 @@ paths:
                   $ref: '#/definitions/eventself.ownResultsResponse'
               type: object
       summary: Get the caller's current team results
+      tags:
+      - events-self
+  /events/{id}/run/live:
+    get:
+      description: 'A signal only: "run-changed" with a revision and the clock of
+        the database, at once and then each time the run changes. Read the board or
+        the run state again when it comes. One poller per event reads the revision;
+        a client never polls the database.'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE run-changed events
+          schema:
+            type: string
+      summary: Stream the changes of the run of the event (the button, the countdown,
+        the parts)
       tags:
       - events-self
   /events/{id}/solution-attempts:

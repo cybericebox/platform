@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/runstream"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
@@ -211,4 +212,30 @@ func (h *Handler) extendRun(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, toRunStateResponse(v))
+}
+
+// liveRun godoc
+// @Summary Stream the changes of the run of the event
+// @Description A signal only: "run-changed" with a revision and the clock of the database, at once and then each time the run changes. Read the run state again when it comes. One poller per event reads the revision; a client never polls the database.
+// @Tags events
+// @Produce text/event-stream
+// @Param id path string true "event ID"
+// @Success 200 {string} string "SSE run-changed events"
+// @Router /events/{id}/manage/run/live [get]
+func (h *Handler) liveRun(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	watcher, ok := h.useCase.(runstream.Watcher)
+	if !ok {
+		response.AbortWithNotFound(ctx)
+		return
+	}
+	runstream.Serve(ctx, watcher, eventID, claims.UserID)
 }

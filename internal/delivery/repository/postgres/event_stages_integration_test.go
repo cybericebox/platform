@@ -535,3 +535,70 @@ func TestEventPartsMigrationDownThenUp(t *testing.T) {
 		t.Fatal("practice is gone")
 	}
 }
+
+// Between parts and after the end the VPN stays connected: a boundary of a part only changes the reach (the stage epoch of
+// the policy); the sync keeps its revision, so no profile or group is recreated, and vpn_enabled does not move.
+func TestVPNStaysConnectedAcrossPartBoundariesAndTheEnd(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	ctx := context.Background()
+	f := ltSeed(t, db, "stagevpn")
+	rtExec(t, db, `UPDATE event_challenges SET published = true`)
+	now := time.Now()
+	rtExec(t, db, `UPDATE events SET lifecycle_configured = true, publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5 WHERE id = $1`,
+		f.event, now.Add(-48*time.Hour), now.Add(-24*time.Hour), now.Add(48*time.Hour), now.Add(72*time.Hour))
+	rtExec(t, db, `UPDATE events SET infrastructure_allowed = true, available_from = publish_at - interval '1 hour', archive_at = NULL WHERE id = $1`, f.event)
+	if _, err := db.Queries.RequestEventLabAccessSync(ctx, postgres.RequestEventLabAccessSyncParams{EventTeamID: f.team, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	apply := func() {
+		t.Helper()
+		dirty, err := db.Queries.ListDirtyEventLabAccessSyncs(ctx, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range dirty {
+			operation := uuid.Must(uuid.NewV7())
+			target, materializeErr := db.Queries.MaterializeEventLabAccessPolicy(ctx, postgres.MaterializeEventLabAccessPolicyParams{EventTeamID: row.EventTeamID, ExpectedRevision: row.DesiredRevision, OperationID: uuid.NullUUID{UUID: operation, Valid: true}, PolicyFingerprint: fmt.Sprintf("%t/%t/%d", row.RuntimeOpen, row.VpnEnabled, row.StageEpoch), ExpectedGroupUid: "group-uid", UpdatedAt: now})
+			if materializeErr != nil {
+				t.Fatal(materializeErr)
+			}
+			seedACLMonitoringCertificate(t, db, f.event, row.EventTeamID, "group", operation, target.DesiredRevision, now)
+			if _, err = db.Queries.MarkEventLabAccessSyncApplied(ctx, postgres.MarkEventLabAccessSyncAppliedParams{LabGroupName: "group", EventTeamID: row.EventTeamID, DesiredRevision: target.DesiredRevision, OperationID: operation, PolicyFingerprint: target.PolicyFingerprint, ExpectedGroupUid: "group-uid", AccessFenceVpnBootID: "boot",
+				RuntimeOpen: row.RuntimeOpen, VpnEnabled: row.VpnEnabled, StageEpoch: row.StageEpoch, UpdatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	apply()
+	dirty := func() []postgres.ListDirtyEventLabAccessSyncsRow {
+		rows, err := db.Queries.ListDirtyEventLabAccessSyncs(ctx, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if len(dirty()) != 0 {
+		t.Fatal("an applied sync is clean")
+	}
+	// part one opens (a boundary), then closes (a boundary) and a break follows: every boundary wakes the sync, none
+	// disconnects the VPN or asks for a new revision
+	stage := stMustStageAt(t, db, f.event, "One", now.Add(-time.Hour), now.Add(time.Hour))
+	for _, step := range []string{"part open", "part closed, break"} {
+		rows := dirty()
+		if len(rows) != 1 || !rows[0].VpnEnabled || rows[0].DesiredRevision != rows[0].AppliedRevision {
+			t.Fatalf("%s: the VPN stays on and the revision stays: %+v", step, rows)
+		}
+		apply()
+		if step == "part open" {
+			rtExec(t, db, `UPDATE event_stages SET closes_at = $2 WHERE id = $1`, stage, now.Add(-time.Minute))
+		}
+	}
+	// the event ends: the runtime closes, the VPN is still connected (teardown is the only thing that ends it)
+	rtExec(t, db, `UPDATE events SET finish_at = $2 WHERE id = $1`, f.event, now.Add(-30*time.Second))
+	var applied bool
+	_ = db.Pool.QueryRow(ctx, `SELECT runtime_open FROM event_lab_access_syncs WHERE event_team_id = $1`, f.team).Scan(&applied)
+	rows := dirty()
+	if len(rows) != 1 || rows[0].RuntimeOpen || !rows[0].VpnEnabled || rows[0].DesiredRevision != rows[0].AppliedRevision {
+		t.Fatalf("after the end the reach closes and the VPN stays on, no new revision: %+v (applied runtime_open=%v)", rows, applied)
+	}
+}

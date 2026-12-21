@@ -8,6 +8,7 @@ package eventRepo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -33,6 +34,7 @@ type Queries interface {
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
 	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
 	GetEventClock(ctx context.Context) (time.Time, error)
+	GetEventRunRevision(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionRow, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg postgres.UpdateEventScoringProfileParams) (int64, error)
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
@@ -364,6 +366,15 @@ func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expected
 		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel, RequireOpen: requireOpen,
 		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
+}
+
+// RunRevision is what changes whenever the run of the event changes, with the clock of the database.
+func (r *Repository) RunRevision(ctx context.Context, id uuid.UUID) (string, time.Time, error) {
+	row, err := r.q.GetEventRunRevision(ctx, id)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return fmt.Sprintf("%d.%d.%d", row.EventUpdatedAt.Time.UnixMicro(), row.StagesUpdatedAt.UnixMicro(), row.Stages), row.Now, nil
 }
 
 // DatabaseNow is the clock of the database.

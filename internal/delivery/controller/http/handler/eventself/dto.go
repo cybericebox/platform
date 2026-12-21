@@ -139,6 +139,14 @@ type ownBoardResponse struct {
 	// BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
 	// | dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.
 	BigTasks []bigTaskResponse `json:"BigTasks"`
+	// Countdown is set between the press of the button of a part and T0, and carries the moment only: no name, no task, no
+	// number of tasks is sent before T0. Waiting: a part is open and the team is not in it.
+	Countdown *boardCountdownResponse `json:"Countdown" extensions:"x-nullable"`
+	Waiting   bool                    `json:"Waiting"`
+}
+
+type boardCountdownResponse struct {
+	StartsAt time.Time `json:"StartsAt"`
 }
 
 type bigTaskAfterResponse struct {
@@ -175,7 +183,10 @@ type blockingItemResponse struct {
 
 func toOwnBoardResponse(eventID uuid.UUID, v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
-		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
+		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Waiting: v.Waiting, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
+	if v.Countdown != nil {
+		out.Countdown = &boardCountdownResponse{StartsAt: v.Countdown.StartsAt}
+	}
 	for _, task := range v.BigTasks {
 		after := make([]bigTaskAfterResponse, 0, len(task.After))
 		for _, item := range task.After {
