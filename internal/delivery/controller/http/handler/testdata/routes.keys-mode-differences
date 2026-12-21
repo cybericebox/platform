@@ -33,3 +33,4 @@ PUT /api/events/:id/manage/participants/:userID/visibility | admin @event | gain
 use-case exercise.AuthorizeExercise | event_observer/event task/Read | lost | spec §7.2, decision 12: the event audience of a task is event.exercises.read, which the observer role does not hold (it keeps the attached tasks through event.tasks.read)
 use-case exercise.AuthorizeExercise | event_observer/event task/ReadPublished | lost | spec §7.2, decision 12: as Read
 use-case eventManager.RequireManage | super_admin | gained | super_admin holds "*": the key check passes in every event, the membership check asks for a membership (same row as the class of routes above)
+PUT /api/events/:id/manage/teams/:teamID/members/:userID/replace | admin @event | gained | the people-on-the-day operation sits under /manage like the other participant work; admin holds event.participants.update (adminEventKeys, same reason as the invitation row), so admin keeps it

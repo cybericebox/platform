@@ -16774,6 +16774,79 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/teams/{teamID}/members/{userID}/replace": {
+            "put": {
+                "description": "The old person leaves the team (in a formed team: the event) and loses at once the stand access, the VPN profile and the lab client of the event; their account is not touched. The new person is found or made by the address, gets an invitation to the same team (the captain's place stays the captain's) and the answer is the same whether the address had an account or not. A person who is already in the event is moved, not replaced in. Audited with ids only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Replace a team member with another person, in one step",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the member who leaves",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the new person",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.replaceMemberRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.replaceMemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/teams/{teamID}/staff-fields": {
             "get": {
                 "produces": [
@@ -36150,6 +36223,53 @@ const docTemplate = `{
                 "RecreateStands": {
                     "description": "RecreateStands confirms recreating running stand Labs (the preview says whether the update does).",
                     "type": "boolean"
+                }
+            }
+        },
+        "event.replaceMemberRequest": {
+            "type": "object",
+            "required": [
+                "Email"
+            ],
+            "properties": {
+                "AcceptNow": {
+                    "description": "AcceptNow accepts the invitation for the new person at once.",
+                    "type": "boolean"
+                },
+                "Email": {
+                    "type": "string"
+                },
+                "Fields": {
+                    "description": "Fields are the answers of the registration form the organiser fills in for the new person.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "SendEmail": {
+                    "description": "SendEmail false sends no mail (omitted: send): the organiser tells the person to come in.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "event.replaceMemberResponse": {
+            "type": "object",
+            "properties": {
+                "Accepted": {
+                    "description": "Accepted: the invitation was accepted for the person.",
+                    "type": "boolean"
+                },
+                "Captain": {
+                    "description": "Captain: the place was the captain's and is now the new person's.",
+                    "type": "boolean"
+                },
+                "UserID": {
+                    "description": "UserID is the new person: the same whether their address had an account or not.",
+                    "type": "string"
                 }
             }
         },

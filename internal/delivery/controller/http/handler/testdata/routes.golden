@@ -382,6 +382,7 @@ PUT    /api/events/:id/manage/teams/:teamID/hidden | gate: self | layers: event.
 POST   /api/events/:id/manage/teams/:teamID/invitations | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage | keys: event.teams.delete @ event(:id)
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | gate: self | layers: event.requireManage | keys: event.participants.update @ event(:id)
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireRead | keys: event.teams.read @ event(:id)
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
 POST   /api/events/:id/manage/teams/batch | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)

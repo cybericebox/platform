@@ -125,6 +125,7 @@ PUT    /api/events/:id/manage/teams/:teamID/hidden | event(:id) | :teamID
 POST   /api/events/:id/manage/teams/:teamID/invitations | event(:id) | :teamID
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | event(:id) | :teamID,:userID
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | event(:id) | :teamID,:userID
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | event(:id) | :teamID,:userID
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
 DELETE /api/events/:id/teams/:teamID | object(team) | :teamID,object(team)

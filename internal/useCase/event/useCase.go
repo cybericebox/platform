@@ -219,7 +219,9 @@ type EventUseCase struct {
 	userProfiles      interface {
 		GetUserByID(context.Context, uuid.UUID) (postgres.User, error)
 	}
-	users                    *userRepo.Repository
+	users *userRepo.Repository
+	// peopleLog writes the organiser's actions about people to the log of actions (SetPeopleLog); nil: only the audit entry.
+	peopleLog                func(ctx context.Context, eventID uuid.UUID, entry PeopleLogEntry) error
 	managers                 *eventManagerRepo.Repository
 	teams                    *eventTeamRepo.Repository
 	eventExercises           *eventExerciseRepo.Repository
