@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
-import {bigTaskSchema, type BigTaskInfo, type OwnChallenge} from "@/api/participantChallenges";
+import {bigTaskSchema, blockingSchema, type BigTaskInfo, type OwnChallenge} from "@/api/participantChallenges";
 import {fixtureChallenge} from "./fixtures/challengeFixture";
 import {buildBigTasks, closingLabel} from "./bigTaskModel";
 import {BigTaskList} from "./BigTaskList";
@@ -52,6 +52,13 @@ describe("buildBigTasks", () => {
 });
 
 describe("BigTaskList", () => {
+    it("names the page that has to be confirmed first, as a link", () => {
+        const blocking = blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Правила заходу", Blocks: ["tasks"]});
+        render(<BigTaskList blocking={blocking} tasks={buildBigTasks([], [info({ID: A, Name: "Locked", State: "closed", Reason: "confirmation"})])} eventFinish={null} onOpen={vi.fn()} />);
+        const link = screen.getByRole("link", {name: "Правила заходу"});
+        expect(link.getAttribute("href")).toBe("/rules");
+        expect(link.parentElement?.textContent).toBe("Спершу підтвердьте: Правила заходу");
+    });
     it("shows the name, the story, a plain bar with the per cent at its end, and opens the task", () => {
         const onOpen = vi.fn();
         const tasks = buildBigTasks([question(A, solved), question(A)], [info({ID: A, Name: "Night shift", Story: story("The switches opened by themselves."), Solved: 1, Total: 2})]);

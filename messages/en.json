@@ -261,6 +261,7 @@
   "challenges.big.opensAfter": "Opens after {names}",
   "challenges.big.closed": "Closed",
   "challenges.big.back": "Tasks",
+  "challenges.blocked": "Confirm first: {name}",
   "challenges.big.opens.button": "The organizer opens it",
   "challenges.big.opens.confirmation": "A confirmation comes first",
   "challenges.big.opens.part": "Opens with the next part",

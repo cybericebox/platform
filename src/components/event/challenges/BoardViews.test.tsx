@@ -2,7 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {bigTaskSchema, challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {bigTaskSchema, blockingSchema, challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
 
 vi.mock("@/components/event/vpn/EventVpn", () => ({useEventVpn: () => ({available: false, openVpn: () => {}}), EventVpnProvider: ({children}: {children: React.ReactNode}) => children}));
 vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
@@ -24,6 +24,24 @@ const board = (view?: "list" | "tiles", challenges = [question(1, 1), question(2
 </QueryClientProvider>);
 
 const names = () => [...document.querySelectorAll(".event-task__name")].map(node => node.textContent);
+
+describe("a page that blocks the tasks", () => {
+    it("leaves one centred line with the way to it, and nothing else", () => {
+        render(<QueryClientProvider client={new QueryClient()}>
+            <Board blocking={blockingSchema.parse({Kind: "form", Title: "Pledge", Blocks: ["tasks"]})} eventID="e" mode="participant" challenges={[]} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+        </QueryClientProvider>);
+        const link = screen.getByRole("link", {name: "Pledge"});
+        expect(link.getAttribute("href")).toBe("/forms");
+        expect(link.parentElement?.textContent).toBe("Спершу підтвердьте: Pledge");
+        expect(document.querySelector(".event-bigtasks, .ib-board, .ib-empty")).toBeNull();
+    });
+    it("keeps the usual empty board when the block does not hold the tasks", () => {
+        render(<QueryClientProvider client={new QueryClient()}>
+            <Board blocking={blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["answers"]})} eventID="e" mode="participant" challenges={[]} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+        </QueryClientProvider>);
+        expect(screen.queryByRole("link", {name: "Rules"})).toBeNull();
+    });
+});
 
 describe("the two views of the board", () => {
     it("shows the big tasks as the default view, with no visible title, points or place", () => {

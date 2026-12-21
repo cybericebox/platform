@@ -1,5 +1,5 @@
 /* The page of one big task: the questions with their points on the left, the open question on the right. */
-.event-task{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:var(--ib-8);align-items:start}
+.event-task{padding-top:var(--ib-3);display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:var(--ib-8);align-items:start}
 .event-task__list{position:sticky;top:var(--ib-4);display:flex;flex-direction:column;gap:var(--ib-2);min-width:0}
 .event-task__list ol{margin:0;padding:0;list-style:none}
 .event-task__back,.event-task__list-btn{display:inline-flex;align-items:center;gap:var(--ib-2);margin:0 0 var(--ib-2) calc(var(--ib-2) * -1);padding:var(--ib-2);border:0;border-radius:var(--ib-r);background:none;color:var(--ib-body);font:var(--ib-w-medium) var(--ib-fs-14)/1.3 var(--ib-font);text-align:left;cursor:pointer}

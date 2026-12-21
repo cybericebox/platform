@@ -261,6 +261,7 @@
   "challenges.big.opensAfter": "Відкриється після {names}",
   "challenges.big.closed": "Закрито",
   "challenges.big.back": "Завдання",
+  "challenges.blocked": "Спершу підтвердьте: {name}",
   "challenges.big.opens.button": "Відкриє організатор",
   "challenges.big.opens.confirmation": "Спершу потрібне підтвердження",
   "challenges.big.opens.part": "Відкриється з наступною частиною",
