@@ -81,11 +81,16 @@ describe("page of people", () => {
         expect(screen.getByText("Команди")).toBeTruthy();
     });
 
-    it("marks 'mail server took it' without calling it delivered", async () => {
-        api.load.mockResolvedValue({participants: [person(4, {Status: 1, Invited: true, InvitationSentAt: new Date().toISOString(), InvitationMail: "accepted"})], teams: [team(T1, "Alpha")]});
+    it("says nothing about a letter the mail server took, and names only what is not normal", async () => {
+        api.load.mockResolvedValue({participants: [
+            person(4, {Status: 1, Invited: true, InvitationSentAt: new Date().toISOString(), InvitationMail: "accepted"}),
+            person(5, {Status: 1, Invited: true, Email: "q@example.test", InvitationSentAt: new Date().toISOString(), InvitationMail: "waiting"}),
+            person(6, {Status: 1, Invited: true, Email: "n@example.test", InvitationMail: "none"}),
+        ], teams: [team(T1, "Alpha")]});
         renderPage();
-        const labels = await screen.findAllByText("Пошта прийняла лист");
-        expect(labels.length).toBeGreaterThan(0);
+        await screen.findAllByText("Лист у черзі");
+        expect(screen.getAllByText("Запрошення без листа").length).toBeGreaterThan(0);
+        expect(screen.queryByText(/Пошта прийняла/)).toBeNull();
         expect(screen.queryByText(/Доставлено/)).toBeNull();
     });
 
@@ -94,7 +99,7 @@ describe("page of people", () => {
         api.resend.mockReturnValue(new Promise<void>(resolve => {release = resolve;}));
         api.load.mockResolvedValue({participants: [person(4, {Status: 1, Invited: true, InvitationSentAt: new Date().toISOString(), InvitationMail: "accepted"}), person(5, {Status: 1, Invited: true, Email: "b@example.test", InvitationSentAt: new Date().toISOString(), InvitationMail: "accepted"})], teams: []});
         renderPage();
-        await screen.findAllByText("Пошта прийняла лист");
+        await screen.findAllByRole("button", {name: "Надіслати знову"});
         const buttons = screen.getAllByRole("button", {name: "Надіслати знову"});
         fireEvent.click(buttons[0]);
         await waitFor(() => expect(api.resend).toHaveBeenCalledTimes(1));

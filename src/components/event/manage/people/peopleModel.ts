@@ -5,7 +5,8 @@ import type {ManageTeam} from "@/api/manageTeams";
 // matches the search, which team lacks people. Pure functions, no network.
 
 export type PersonState = "member" | "invited" | "application";
-export type MailState = "" | "none" | "waiting" | "accepted" | "deferred" | "failed";
+// unknown: a mail was queued once but its record is gone (the retention period), so nothing is known.
+export type MailState = "" | "none" | "waiting" | "accepted" | "deferred" | "failed" | "unknown";
 
 export type Person = {
     id: string; name: string; email: string; teamID: string | null; teamName: string; state: PersonState; mail: MailState;
@@ -23,7 +24,7 @@ export type Attention = {key: string; kind: AttentionKind; personID?: string; te
 // An invitation that nobody answered for this long is worth a look.
 export const staleAfterMs = 24 * 60 * 60 * 1000;
 
-const mailStates: MailState[] = ["none", "waiting", "accepted", "deferred", "failed"];
+const mailStates: MailState[] = ["none", "waiting", "accepted", "deferred", "failed", "unknown"];
 
 export function personName(p: Pick<ManageParticipant, "Name" | "DisplayName" | "Email">): string {
     return p.Name || p.DisplayName || p.Email;
@@ -67,7 +68,7 @@ export function attention(people: Person[], teams: Team[]): Attention[] {
     const out: Attention[] = [];
     for (const person of people) {
         if (person.state !== "invited") continue;
-        if (person.mail === "failed" || person.mail === "deferred") out.push({key: `m${person.id}`, kind: "mailFailed", personID: person.id});
+        if (person.mail === "failed") out.push({key: `m${person.id}`, kind: "mailFailed", personID: person.id});
         else if (person.mail === "none") out.push({key: `n${person.id}`, kind: "mailNone", personID: person.id});
         else if (person.stale) out.push({key: `u${person.id}`, kind: "stale", personID: person.id});
     }
@@ -79,7 +80,7 @@ export function attention(people: Person[], teams: Team[]): Attention[] {
 }
 
 export function personHasAttention(person: Person, teams: Map<string, Team>): boolean {
-    if (person.state === "invited" && (person.mail === "failed" || person.mail === "deferred" || person.mail === "none" || person.stale)) return true;
+    if (person.state === "invited" && (person.mail === "failed" || person.mail === "none" || person.stale)) return true;
     const team = person.teamID ? teams.get(person.teamID) : undefined;
     return !!team && missingPeople(team) > 0 && !team.admittedManually;
 }
@@ -103,7 +104,7 @@ export type PeopleFilter = "all" | "attention" | "noTeam" | "notAdmitted";
 // Problems first (a failed letter, an invitation, no team, a team that is not admitted), then the rest in the order given.
 export function sortAndFilter(people: Person[], teams: Team[], filter: PeopleFilter, teamMode: boolean): Person[] {
     const byTeam = new Map(teams.map(team => [team.id, team]));
-    const rank = (person: Person) => person.mail === "failed" || person.mail === "deferred" ? 0 : person.state === "invited" ? 1 : teamMode && !person.teamID ? 2
+    const rank = (person: Person) => person.mail === "failed" ? 0 : person.state === "invited" ? 1 : teamMode && !person.teamID ? 2
         : person.teamID && teamAdmission(byTeam.get(person.teamID) ?? {admitted: true, admittedManually: false} as Team) === "not" ? 3 : 4;
     const keep = (person: Person) => filter === "all" ? true
         : filter === "attention" ? personHasAttention(person, byTeam)

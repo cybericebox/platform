@@ -16,7 +16,6 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {toastApiError} from "@/components/ui/toastApiError";
 import {t, tPlural} from "@/i18n/t";
-import {formatDateTime} from "@/utils/dateTime";
 import {InviteParticipantsDialog} from "../InviteParticipantsDialog";
 import {useManager} from "../ManagerShell";
 import {PeopleJournal} from "./PeopleJournal";
@@ -41,11 +40,14 @@ function Status({tone, icon, children}: {tone: "ok" | "warn" | "bad" | "dim"; ic
 
 const label = (person: Person) => person.name || person.email;
 
+// Only what is not normal is said: a letter that failed, one still in the queue, an invitation without a letter. A letter the
+// mail server took says nothing (and nothing says it was read).
 function MailStatus({person}: {person: Person}) {
     if (person.state !== "invited") return null;
-    const tone = person.mail === "failed" || person.mail === "deferred" ? "bad" : person.mail === "accepted" ? "ok" : "dim";
-    const icon = person.mail === "failed" || person.mail === "deferred" ? "alert" : person.mail === "accepted" ? "check" : "clock";
-    return <><Status tone={tone} icon={icon}>{t(`manage.people.mail.${person.mail || "none"}`)}</Status>{person.invitedAt && <small>{formatDateTime(person.invitedAt)}</small>}</>;
+    if (person.mail === "failed") return <Status tone="bad" icon="alert">{t("manage.people.mail.failed")}</Status>;
+    if (person.mail === "waiting" || person.mail === "deferred") return <Status tone="dim" icon="clock">{t("manage.people.mail.waiting")}</Status>;
+    if (person.mail === "none") return <Status tone="warn" icon="alert">{t("manage.people.mail.none")}</Status>;
+    return null;
 }
 
 function StateStatus({person}: {person: Person}) {
@@ -165,7 +167,7 @@ export function PeopleManager() {
     const panelOpen = view !== "log" && (!!person || !!team);
 
     function quickAction(p: Person) {
-        if (p.state === "invited" && (p.mail === "failed" || p.mail === "deferred")) return <button className="ib-btn" type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>;
+        if (p.state === "invited" && p.mail === "failed") return <button className="ib-btn" type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>;
         if (p.state === "invited") return <button className="ib-btn" type="button" disabled={busy.includes(p.id)} onClick={() => resend(p)}>{t("manage.people.action.resend")}</button>;
         if (teamMode && p.state === "member" && !p.teamID) return <button className="ib-btn" type="button" onClick={() => go({person: p.id, team: null})}>{t("manage.people.action.toTeam")}</button>;
         return null;
@@ -202,7 +204,7 @@ export function PeopleManager() {
             </tr></thead>
             <tbody>{list.map(item => <tr key={item.id} className={item.id === openedTeam ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({team: item.id, person: null});}}>
                 <td><button className="people-name" type="button" onClick={() => go({team: item.id, person: null})}>{item.name}</button><small>{tPlural("manage.people.seats", item.seats)}{item.min !== null ? ` · ${t("manage.people.min", {count: item.min})}` : ""}</small></td>
-                <td>{item.members.length + item.pending.length === 0 ? <Status tone="dim">{t("manage.people.team.empty")}</Status> : [...item.members, ...item.pending].map(member => <div key={member.id} className="people-line">{label(member)}{member.state === "invited" && <Status tone={member.mail === "failed" || member.mail === "deferred" ? "bad" : "warn"} icon={member.mail === "failed" || member.mail === "deferred" ? "alert" : "clock"}>{t(member.mail === "failed" || member.mail === "deferred" ? "manage.people.mail.failedShort" : "manage.people.state.invited")}</Status>}</div>)}</td>
+                <td>{item.members.length + item.pending.length === 0 ? <Status tone="dim">{t("manage.people.team.empty")}</Status> : [...item.members, ...item.pending].map(member => <div key={member.id} className="people-line">{label(member)}{member.state === "invited" && <Status tone={member.mail === "failed" ? "bad" : "warn"} icon={member.mail === "failed" ? "alert" : "clock"}>{t(member.mail === "failed" ? "manage.people.mail.failed" : "manage.people.state.invited")}</Status>}</div>)}</td>
                 <td><AdmissionStatus team={item} /></td>
                 <td className="people-end">{missingPeople(item) > 0 ? <button className="ib-btn" type="button" onClick={() => setDialog({kind: "add", team: item})}>{t("manage.people.action.addToTeam")}</button> : teamAdmission(item) === "not" ? <button className="ib-btn" type="button" disabled={busy.includes(item.id)} onClick={() => admit(item, true)}>{t("manage.people.action.admit")}</button> : null}</td>
             </tr>)}</tbody>
@@ -299,6 +301,7 @@ function PersonPanel({person, team, teams, busy, teamMode, onClose, onResend, on
     onAccept: () => void; onRevoke: () => void; onCaptain: (team: Team) => void; onRemove: (team: Team) => void; onReplace: (team: Team) => void;
 }) {
     const invited = person.state === "invited";
+    const abnormalMail = invited && (person.mail === "failed" || person.mail === "waiting" || person.mail === "deferred" || person.mail === "none");
     const options = teams.filter(item => item.id !== person.teamID).map(item => ({value: item.id, label: item.name}));
     return <>
         <div className="people-panel__head"><div><h2>{label(person)}</h2>{person.name && <small>{person.email}</small>}</div>
@@ -309,8 +312,9 @@ function PersonPanel({person, team, teams, busy, teamMode, onClose, onResend, on
             {invited && <div className="people-acts"><button className="ib-btn" type="button" onClick={onAccept}>{t("manage.people.action.accept")}</button></div>}
         </div>
         {invited && <div className="people-panel__block"><h3>{t("manage.people.panel.mail")}</h3>
-            <p><MailStatus person={person} /></p>
-            <p className="people-note">{t(`manage.people.mailNote.${person.mail || "none"}`, {email: person.email})}</p>
+            {abnormalMail && <><p><MailStatus person={person} /></p>
+                <p className="people-note">{t(`manage.people.mailNote.${person.mail === "deferred" ? "waiting" : person.mail}`, {email: person.email})}</p></>}
+            {!abnormalMail && <p className="people-note">{person.email}</p>}
             <div className="people-acts">
                 <button className="ib-btn" type="button" onClick={onEmail}>{t("manage.people.action.changeEmail")}</button>
                 <button className="ib-btn" type="button" disabled={busy} onClick={onResend}>{t("manage.people.action.resend")}</button>
