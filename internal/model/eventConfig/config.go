@@ -301,6 +301,9 @@ func (c *EventConfig) SetResultsSettings(visibility Visibility, in ResultsSettin
 	in.FreezeEndMode = in.FreezeEndMode.OrDefault()
 	in.FreezeBannerText = strings.TrimSpace(in.FreezeBannerText)
 	in.FreezeBannerLevel = FreezeBannerLevelOrDefault(in.FreezeBannerLevel)
+	in.SolvesVisibility = in.SolvesVisibility.OrDefault()
+	in.ResultsDetail = in.ResultsDetail.OrDefault()
+	in.TeamDetail = in.TeamDetail.OrDefault()
 	c.ScoreboardVisibility = visibility
 	c.Results = in
 	c.touch(now, by)

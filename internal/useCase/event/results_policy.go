@@ -182,16 +182,6 @@ func (v ResultsFreezeView) freezeKey() string {
 	return ""
 }
 
-// ownResultsCutoff is the freeze applied to a participant's own results: the
-// visibility setting does not matter there, the freeze does.
-func (u *EventUseCase) ownResultsCutoff(ctx context.Context, eventID, userID uuid.UUID) (*time.Time, error) {
-	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
-	if err != nil {
-		return nil, err
-	}
-	return policy.freeze(time.Now(), false).cutoff(), nil
-}
-
 // boardResultsCutoff decides what the challenge board may reveal about other
 // teams: nothing when results are not available to the participant, else the
 // solves before the applied freeze (nil = all).

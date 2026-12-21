@@ -28,7 +28,7 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.db.Pool.Exec(
 		ctx,
-		`UPDATE event_configs SET max_team_size = 3, hints_disabled = true WHERE event_id = $1`,
+		`UPDATE event_configs SET max_team_size = 3, hints_disabled = true, solves_visibility = 'count', show_own_points = false, results_detail = 'totals', team_detail = 'minimal' WHERE event_id = $1`,
 		f.eventID,
 	)
 	require.NoError(t, err)
@@ -99,6 +99,16 @@ func TestCreateEventAsACopyBringsTheContentAndNoPeople(t *testing.T) {
 		3,
 		f.count(t, `SELECT max_team_size FROM event_configs WHERE event_id = $1`, copyID),
 		"settings come along",
+	)
+	require.Equal(
+		t,
+		1,
+		f.count(
+			t,
+			`SELECT count(*) FROM event_configs WHERE event_id = $1 AND solves_visibility = 'count' AND NOT show_own_points AND results_detail = 'totals' AND team_detail = 'minimal'`,
+			copyID,
+		),
+		"the participant visibility settings come along",
 	)
 	require.Equal(
 		t,

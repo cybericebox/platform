@@ -448,7 +448,7 @@ func TestStandEngine_StaticOnlyEventNeedsNoLaboratory(t *testing.T) {
 		t.Fatalf("access syncs of the moderators team without infrastructure = %d", n)
 	}
 	board, err := uc.ListModeratorsBoard(ctx, f.eventID)
-	if err != nil || len(board) != 1 || board[0].EventChallengeID != f.staticChallenge || !board[0].BoardPublished || board[0].Locked || board[0].SolveCount != nil {
+	if err != nil || len(board) != 1 || board[0].EventChallengeID != f.staticChallenge || !board[0].BoardPublished || board[0].Locked || board[0].SolveCount == nil || *board[0].SolveCount != 0 {
 		t.Fatalf("moderators board = %+v, %v", board, err)
 	}
 	if !strings.Contains(string(board[0].Snapshot), "description") {

@@ -26,8 +26,8 @@ import (
 
 // ListOwnChallenges returns the caller team's board: published assignments
 // with prerequisites (a locked challenge shows only its name and difficulty),
-// file sizes, and solve counts when event results are available to the caller
-// (every team's solves only before an applied freeze).
+// file sizes, the own team's last answers and the solve counts, each when the event's participant visibility settings
+// allow (every team's solves only before an applied freeze).
 func (u *EventUseCase) ListOwnChallenges(ctx context.Context, eventID, userID uuid.UUID) ([]OwnChallengeView, error) {
 	teamID, views, err := u.ownBoard(ctx, eventID, userID, true)
 	if err != nil {
@@ -42,17 +42,24 @@ func (u *EventUseCase) ListOwnChallenges(ctx context.Context, eventID, userID uu
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
 		return nil, err
 	}
-	accessible, cutoff, err := u.boardResultsCutoff(ctx, eventID, userID)
-	if err != nil || !accessible {
-		return views, err
-	}
-	counts, err := u.teamChallenges.SolveCounts(ctx, eventID, teamID, cutoff)
+	now := time.Now()
+	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
 	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count challenge solves").Err()
+		return nil, err
 	}
-	for i := range views {
-		count := counts[views[i].EventChallengeID]
-		views[i].SolveCount = &count
+	vis := policy.visibility()
+	if vis.team.ShowsLastAnswer() {
+		if err = u.fillLastAnswers(ctx, eventID, teamID, views); err != nil {
+			return nil, err
+		}
+	}
+	vis.applyTeamDetail(views)
+	// The event's solves setting decides (not the results visibility); the freeze cut-off applies in every mode.
+	if !vis.solves.ShowsCount() {
+		return views, nil
+	}
+	if err = u.fillSolveCounts(ctx, eventID, teamID, policy.freeze(now, false).cutoff(), views); err != nil {
+		return nil, err
 	}
 	return views, nil
 }
@@ -130,6 +137,8 @@ func (u *EventUseCase) fillAttemptsLeft(ctx context.Context, teamID uuid.UUID, v
 	for i := range views {
 		if state, limited := limits[views[i].ID]; limited && !state.Solved {
 			views[i].MaxAttempts, views[i].AttemptsLeft = state.Max, challengeAttempt.AttemptsLeft(state.Max, state.Wrong)
+			used := int32(state.Wrong)
+			views[i].AttemptsUsed = &used
 		}
 	}
 	return nil
@@ -166,13 +175,10 @@ func (u *EventUseCase) ListChallengeSolves(ctx context.Context, eventID, userID,
 	if err != nil {
 		return ChallengeSolvesPage{}, err
 	}
-	if err = policy.availability(now).err(); err != nil {
-		return ChallengeSolvesPage{}, err
-	}
 	if _, found := boardChallenge(views, challengeID); !found {
 		return ChallengeSolvesPage{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
 	}
-	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, policy.freeze(now, false).cutoff(), cursor, pageSize, !policy.mayShowRealNames())
+	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, policy.freeze(now, false).cutoff(), cursor, pageSize, !policy.mayShowRealNames(), policy.visibility().solves)
 }
 
 // ListModeratorsChallengeSolves is the solvers list on the moderators board:
@@ -189,15 +195,31 @@ func (u *EventUseCase) ListModeratorsChallengeSolves(ctx context.Context, eventI
 	if _, found := boardChallenge(views, challengeID); !found {
 		return ChallengeSolvesPage{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
 	}
-	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, nil, cursor, pageSize, false)
+	config, err := u.configs.Get(ctx, eventID)
+	if err != nil {
+		return ChallengeSolvesPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+	}
+	// The moderators board is the organizers' preview of the participants' board: it follows the same settings.
+	return u.challengeSolvesPage(ctx, eventID, teamID, challengeID, nil, cursor, pageSize, false, config.Results.SolvesVisibility.OrDefault())
 }
 
-func (u *EventUseCase) challengeSolvesPage(ctx context.Context, eventID, ownTeamID, challengeID uuid.UUID, cutoff *time.Time, cursor uuid.UUID, pageSize int, maskRealNames bool) (ChallengeSolvesPage, error) {
+func (u *EventUseCase) challengeSolvesPage(ctx context.Context, eventID, ownTeamID, challengeID uuid.UUID, cutoff *time.Time, cursor uuid.UUID, pageSize int, maskRealNames bool, solves eventConfigModel.SolvesVisibility) (ChallengeSolvesPage, error) {
+	page := ChallengeSolvesPage{Frozen: cutoff != nil, Visibility: solves.OrDefault(), Items: []ChallengeSolveView{}}
+	if !solves.ShowsCount() {
+		return page, nil
+	}
+	if !solves.ShowsNames() {
+		counts, err := u.teamChallenges.SolveCounts(ctx, eventID, ownTeamID, cutoff)
+		if err != nil {
+			return ChallengeSolvesPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count challenge solves").Err()
+		}
+		page.Total = counts[challengeID]
+		return page, nil
+	}
 	rows, err := u.teamChallenges.Solves(ctx, eventID, challengeID, ownTeamID, cutoff, cursor, int32(pageSize+1))
 	if err != nil {
 		return ChallengeSolvesPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list challenge solves").Err()
 	}
-	page := ChallengeSolvesPage{Frozen: cutoff != nil}
 	if len(rows) > pageSize {
 		rows = rows[:pageSize]
 		page.HasMore = true
@@ -297,6 +319,19 @@ func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUI
 	config, err := u.configs.Get(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
+	}
+	// The preview follows the participant visibility settings (live: no freeze for the moderators team).
+	vis := visibilityOf(config.Results)
+	if vis.team.ShowsLastAnswer() {
+		if err = u.fillLastAnswers(ctx, eventID, teamID, views); err != nil {
+			return nil, err
+		}
+	}
+	vis.applyTeamDetail(views)
+	if vis.solves.ShowsCount() {
+		if err = u.fillSolveCounts(ctx, eventID, teamID, nil, views); err != nil {
+			return nil, err
+		}
 	}
 	return applyBoardPresentation(views, config.ShowDifficulty, config.HintsDisabled), nil
 }

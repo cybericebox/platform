@@ -407,6 +407,7 @@ POST   /api/events/:id/teams/:teamID/captain | gate: self | layers: eventself.to
 PUT    /api/events/:id/teams/:teamID/fields | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
 POST   /api/events/:id/teams/:teamID/join-code | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
 POST   /api/events/:id/teams/:teamID/members/:userID/kick | gate: self | layers: eventself.touchPresence | keys: (captain) @ object(team)
+GET    /api/events/:id/teams/challenges/:challengeID/attempts | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/challenges/:challengeID/lab | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)

@@ -12,6 +12,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -381,6 +382,9 @@ func variableAllowed(name string, audience eventContentModel.PageVisibility, val
 		return false
 	}
 	if name == "event.solveCount" || name == "event.solvedChallengeCount" {
+		if solves, _ := values[solvesVisibilityKey].(string); solves == string(eventConfigModel.SolvesHidden) && audience != eventContentModel.PageVisibilityManager {
+			return false
+		}
 		visibility, _ := values["event.scoreboardVisibility"].(string)
 		return visibility == "public" || (audience >= eventContentModel.PageVisibilityParticipant && visibility == "private") || audience == eventContentModel.PageVisibilityManager
 	}
@@ -418,7 +422,7 @@ func (u *EventUseCase) validateContentResultsPolicy(ctx context.Context, eventID
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get result visibility for page content").Err()
 	}
-	values := map[string]any{"event.scoreboardVisibility": visibilityName(config.ScoreboardVisibility)}
+	values := map[string]any{"event.scoreboardVisibility": visibilityName(config.ScoreboardVisibility), solvesVisibilityKey: string(config.Results.SolvesVisibility.OrDefault())}
 	for _, block := range document.Blocks {
 		for _, binding := range block.Variables {
 			if (binding.Name == "event.solveCount" || binding.Name == "event.solvedChallengeCount") && !variableAllowed(binding.Name, audience, values) {

@@ -132,6 +132,7 @@ POST   /api/events/:id/teams/:teamID/captain | object(team) | :teamID,object(tea
 PUT    /api/events/:id/teams/:teamID/fields | object(team) | :teamID,object(team)
 POST   /api/events/:id/teams/:teamID/join-code | object(team) | :teamID,object(team)
 POST   /api/events/:id/teams/:teamID/members/:userID/kick | object(team) | :teamID,:userID,object(team)
+GET    /api/events/:id/teams/challenges/:challengeID/attempts | event(:id) | :challengeID
 GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | event(:id) | :challengeID,:fileID
 POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | event(:id) | :challengeID,:hintID
 GET    /api/events/:id/teams/challenges/:challengeID/lab | event(:id) | :challengeID

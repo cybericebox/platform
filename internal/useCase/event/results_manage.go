@@ -43,6 +43,8 @@ func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.U
 	if err != nil {
 		return ResultsSettingsView{}, err
 	}
+	// The settings bind participants at once: the shared results read (which holds the config for a moment) is dropped.
+	u.resultsCache.forget(eventID)
 	if err = u.announceScoreboardReload(ctx, eventID, now); err != nil {
 		return ResultsSettingsView{}, err
 	}
@@ -119,7 +121,8 @@ func (u *EventUseCase) resultsSettingsView(ctx context.Context, cfg eventConfigM
 	s := cfg.Results
 	return ResultsSettingsView{ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
 		FreezeBannerText: s.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(s.FreezeBannerLevel),
-		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now())}, nil
+		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
+		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowOwnPoints: s.ShowOwnPoints, ResultsDetail: s.ResultsDetail.OrDefault(), TeamDetail: s.TeamDetail.OrDefault()}, nil
 }
 
 func (u *EventUseCase) eventFinish(ctx context.Context, eventID uuid.UUID) (*time.Time, error) {

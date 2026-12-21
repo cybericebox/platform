@@ -708,6 +708,8 @@ type OwnChallengeView struct {
 	// MaxAttempts is the effective limit of wrong flag submissions for the team and AttemptsLeft what remains of
 	// it; both nil when unlimited or already solved.
 	MaxAttempts, AttemptsLeft *int32
+	// AttemptsUsed is the wrong flag submissions made so far on a limited task; nil below the normal team detail.
+	AttemptsUsed *int32
 	// Locked: some prerequisite is not solved by the team (never on the
 	// moderators board).
 	Locked        bool
@@ -716,6 +718,8 @@ type OwnChallengeView struct {
 	Files []ChallengeFileView
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
+	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.
+	LastAnswer *LastAnswerView
 	// Hints (when hints are enabled for the challenge): texts only once
 	// unlocked; the moderators board shows every text.
 	Hints []OwnHintView
@@ -812,6 +816,16 @@ type ChallengeSolvesPage struct {
 	Total   int64
 	// Frozen applies to the whole list and count, including the caller's team.
 	Frozen bool
+	// Visibility is what this caller may learn about solves: names, count (Items stay empty) or hidden (Items empty, Total 0).
+	Visibility eventConfigModel.SolvesVisibility
+}
+
+// LastAnswerView is the own team's newest answer to a task.
+type LastAnswerView struct {
+	Answer  string
+	Correct bool
+	At      time.Time
+	ByName  string
 }
 
 // TeamRosterMemberView is one member of the caller's team; DisplayName is the
@@ -900,6 +914,10 @@ type ResultsDisplayView struct {
 	ChartEnabled bool
 	ChartTeams   int32
 	RowsLimit    *int32
+	// What this viewer is shown (see participantVisibility): clients hide the columns and the chart they get no data for.
+	SolvesVisibility eventConfigModel.SolvesVisibility
+	ResultsDetail    eventConfigModel.ResultsDetail
+	OwnPointsHidden  bool
 }
 
 // ResultsSettingsView is the moderator "results settings" read model.
@@ -916,6 +934,11 @@ type ResultsSettingsView struct {
 	RowsLimit            *int32
 	OpenedAt             *time.Time
 	Freeze               ResultsFreezeView
+	// The participant visibility settings (applied to participants at once; staff and the live screen see everything).
+	SolvesVisibility eventConfigModel.SolvesVisibility
+	ShowOwnPoints    bool
+	ResultsDetail    eventConfigModel.ResultsDetail
+	TeamDetail       eventConfigModel.TeamDetail
 }
 
 // ManageResultsView is the moderators' own live results: every team except

@@ -22,31 +22,39 @@ import (
 
 // moderatorsBoardItemResponse is the participant board item shape
 // (teams/challenges/mine) plus BoardPublished. On this board Locked is always
-// false and SolveCount always null.
+// false. SolveCount and LastAnswer follow the participant visibility settings of the event (the board is the organizers' preview).
 type moderatorsBoardItemResponse struct {
-	ID               uuid.UUID                   `json:"ID"`
-	EventChallengeID uuid.UUID                   `json:"EventChallengeID"`
-	Snapshot         json.RawMessage             `json:"Snapshot" swaggertype:"object"`
-	Readiness        int16                       `json:"Readiness"`
-	SolvedAt         *time.Time                  `json:"SolvedAt"`
-	Points           int32                       `json:"Points"`
-	Order            int32                       `json:"Order"`
-	GroupID          *uuid.UUID                  `json:"GroupID"`
-	GroupName        string                      `json:"GroupName"`
-	GroupOrder       int32                       `json:"GroupOrder"`
-	Infrastructure   bool                        `json:"Infrastructure"`
-	HintsEnabled     bool                        `json:"HintsEnabled"`
-	Locked           bool                        `json:"Locked"`
-	Prerequisites    []boardPrerequisiteResponse `json:"Prerequisites"`
-	Files            []boardFileResponse         `json:"Files"`
-	SolveCount       *int64                      `json:"SolveCount"`
-	BoardPublished   bool                        `json:"BoardPublished"`
+	ID               uuid.UUID                     `json:"ID"`
+	EventChallengeID uuid.UUID                     `json:"EventChallengeID"`
+	Snapshot         json.RawMessage               `json:"Snapshot" swaggertype:"object"`
+	Readiness        int16                         `json:"Readiness"`
+	SolvedAt         *time.Time                    `json:"SolvedAt"`
+	Points           int32                         `json:"Points"`
+	Order            int32                         `json:"Order"`
+	GroupID          *uuid.UUID                    `json:"GroupID"`
+	GroupName        string                        `json:"GroupName"`
+	GroupOrder       int32                         `json:"GroupOrder"`
+	Infrastructure   bool                          `json:"Infrastructure"`
+	HintsEnabled     bool                          `json:"HintsEnabled"`
+	Locked           bool                          `json:"Locked"`
+	Prerequisites    []boardPrerequisiteResponse   `json:"Prerequisites"`
+	Files            []boardFileResponse           `json:"Files"`
+	SolveCount       *int64                        `json:"SolveCount"`
+	LastAnswer       *moderatorsLastAnswerResponse `json:"LastAnswer"`
+	BoardPublished   bool                          `json:"BoardPublished"`
 	// Hints: every text is revealed on the moderators board.
 	Hints []boardHintResponse `json:"Hints"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).
 	AwardedPoints *int32               `json:"AwardedPoints"`
 	HintPenalty   *int32               `json:"HintPenalty"`
 	SolvedBy      *boardSolverResponse `json:"SolvedBy"`
+}
+
+type moderatorsLastAnswerResponse struct {
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
 }
 
 type boardSolverResponse struct {
@@ -95,6 +103,8 @@ type moderatorsSolveResponse struct {
 type moderatorsSolvesPageResponse struct {
 	pagination.CursorPage[moderatorsSolveResponse]
 	Frozen bool `json:"Frozen"`
+	// Visibility: names | count (Items empty) | hidden (Items empty, Total 0), as the participants get it.
+	Visibility string `json:"Visibility" enums:"names,count,hidden"`
 }
 
 func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBoardItemResponse {
@@ -103,6 +113,9 @@ func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBo
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),
 		Hints: make([]boardHintResponse, 0, len(v.Hints)), AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
+	if v.LastAnswer != nil {
+		out.LastAnswer = &moderatorsLastAnswerResponse{Answer: v.LastAnswer.Answer, Correct: v.LastAnswer.Correct, At: v.LastAnswer.At, ByName: v.LastAnswer.ByName}
+	}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &boardSolverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}
@@ -224,7 +237,7 @@ func (h *Handler) moderatorsSolves(ctx *gin.Context) {
 	for _, item := range page.Items {
 		items = append(items, moderatorsSolveResponse{TeamName: item.TeamName, SolvedAt: item.SolvedAt, Own: item.Own, FirstBlood: item.FirstBlood})
 	}
-	response.AbortWithData(ctx, moderatorsSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen})
+	response.AbortWithData(ctx, moderatorsSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen, Visibility: string(page.Visibility.OrDefault())})
 }
 
 // moderatorsChallengeFile godoc

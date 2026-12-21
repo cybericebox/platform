@@ -1833,6 +1833,8 @@ type Querier interface {
 	ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error)
 	// GetTeamChallengeAttemptLimit for every limited team challenge of one team (the participant board).
 	ListTeamChallengeAttemptLimits(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamChallengeAttemptLimitsRow, error)
+	// The answers of one team to one task, newest first (the caller asks for one row more than it shows).
+	ListTeamChallengeAttempts(ctx context.Context, arg ListTeamChallengeAttemptsParams) ([]ListTeamChallengeAttemptsRow, error)
 	// Every team copy of the tasks of one event set, with the team name, for the organizers' "copies differ" check.
 	ListTeamChallengeCopies(ctx context.Context, eventExerciseID uuid.UUID) ([]ListTeamChallengeCopiesRow, error)
 	// Every prerequisite edge of the team's assigned challenges, named by the
@@ -1844,6 +1846,8 @@ type Querier interface {
 	ListTeamChallengesForRefresh(ctx context.Context, ids []uuid.UUID) ([]ListTeamChallengesForRefreshRow, error)
 	ListTeamHintUnlocks(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamHintUnlocksRow, error)
 	ListTeamInfrastructureLabs(ctx context.Context, eventTeamID uuid.UUID) ([]LabBinding, error)
+	// The newest answer of one team to each of its tasks (all attempts, practice ones included).
+	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.

@@ -17579,6 +17579,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/challenges/{challengeID}/attempts": {
+            "get": {
+                "description": "Only the caller's own team. Empty unless the event's team detail is full; at most 100 answers (Truncated marks more).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "The caller's team answers to one task of its board, newest first (full team detail)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.teamAttemptsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/challenges/{challengeID}/files/{fileID}": {
             "get": {
                 "produces": [
@@ -32566,6 +32614,14 @@ const docTemplate = `{
                 "total": {
                     "type": "integer",
                     "format": "int64"
+                },
+                "visibility": {
+                    "description": "Visibility is what this caller may learn about solves: names, count (Items stay empty) or hidden (Items empty, Total 0).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventConfigModel.SolvesVisibility"
+                        }
+                    ]
                 }
             }
         },
@@ -35057,6 +35113,9 @@ const docTemplate = `{
                 "Infrastructure": {
                     "type": "boolean"
                 },
+                "LastAnswer": {
+                    "$ref": "#/definitions/event.moderatorsLastAnswerResponse"
+                },
                 "Locked": {
                     "type": "boolean"
                 },
@@ -35143,6 +35202,23 @@ const docTemplate = `{
                 }
             }
         },
+        "event.moderatorsLastAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "ByName": {
+                    "type": "string"
+                },
+                "Correct": {
+                    "type": "boolean"
+                }
+            }
+        },
         "event.moderatorsSolveResponse": {
             "type": "object",
             "properties": {
@@ -35180,6 +35256,15 @@ const docTemplate = `{
                 },
                 "Total": {
                     "type": "integer"
+                },
+                "Visibility": {
+                    "description": "Visibility: names | count (Items empty) | hidden (Items empty, Total 0), as the participants get it.",
+                    "type": "string",
+                    "enum": [
+                        "names",
+                        "count",
+                        "hidden"
+                    ]
                 }
             }
         },
@@ -35566,6 +35651,9 @@ const docTemplate = `{
                 },
                 "Lab": {
                     "$ref": "#/definitions/labview.ParticipantLabResponse"
+                },
+                "LastAnswer": {
+                    "$ref": "#/definitions/event.moderatorsLastAnswerResponse"
                 },
                 "Locked": {
                     "type": "boolean"
@@ -36037,11 +36125,44 @@ const docTemplate = `{
                     "description": "LiveFreeze is optional: omitted keeps the current value (W9 owns its UI).",
                     "type": "boolean"
                 },
+                "ResultsDetail": {
+                    "description": "ResultsDetail: full | totals (place, team and sum only: no solves per team, no chart history, no last-solve time).",
+                    "type": "string",
+                    "default": "full",
+                    "enum": [
+                        "full",
+                        "totals"
+                    ]
+                },
                 "RowsLimit": {
                     "type": "integer"
                 },
                 "ScoreboardVisibility": {
                     "$ref": "#/definitions/eventConfigModel.Visibility"
+                },
+                "ShowOwnPoints": {
+                    "description": "ShowOwnPoints false: participants' answers carry neither the own team's total nor its place.",
+                    "type": "boolean"
+                },
+                "SolvesVisibility": {
+                    "description": "What participants see; each is optional (omitted keeps the current value) and takes effect at once.\nSolvesVisibility: names (who solved a task, when, and the number) | count (the number of teams only) | hidden.",
+                    "type": "string",
+                    "default": "names",
+                    "enum": [
+                        "names",
+                        "count",
+                        "hidden"
+                    ]
+                },
+                "TeamDetail": {
+                    "description": "TeamDetail: what a team sees of its own work. minimal: solved or not and the attempts left | normal: plus the last answer, the attempts used and who solved it | full: plus the history of its answers.",
+                    "type": "string",
+                    "default": "normal",
+                    "enum": [
+                        "minimal",
+                        "normal",
+                        "full"
+                    ]
                 }
             }
         },
@@ -36090,11 +36211,40 @@ const docTemplate = `{
                 "OpenedAt": {
                     "type": "string"
                 },
+                "ResultsDetail": {
+                    "type": "string",
+                    "default": "full",
+                    "enum": [
+                        "full",
+                        "totals"
+                    ]
+                },
                 "RowsLimit": {
                     "type": "integer"
                 },
                 "ScoreboardVisibility": {
                     "$ref": "#/definitions/eventConfigModel.Visibility"
+                },
+                "ShowOwnPoints": {
+                    "type": "boolean"
+                },
+                "SolvesVisibility": {
+                    "type": "string",
+                    "default": "names",
+                    "enum": [
+                        "names",
+                        "count",
+                        "hidden"
+                    ]
+                },
+                "TeamDetail": {
+                    "type": "string",
+                    "default": "normal",
+                    "enum": [
+                        "minimal",
+                        "normal",
+                        "full"
+                    ]
                 }
             }
         },
@@ -39397,6 +39547,19 @@ const docTemplate = `{
                 }
             }
         },
+        "eventConfigModel.SolvesVisibility": {
+            "type": "string",
+            "enum": [
+                "names",
+                "count",
+                "hidden"
+            ],
+            "x-enum-varnames": [
+                "SolvesNames",
+                "SolvesCount",
+                "SolvesHidden"
+            ]
+        },
         "eventConfigModel.Theme": {
             "type": "object",
             "properties": {
@@ -39998,6 +40161,15 @@ const docTemplate = `{
                 },
                 "Total": {
                     "type": "integer"
+                },
+                "Visibility": {
+                    "description": "Visibility is what the event shows participants of the solves: names | count (Items empty) | hidden (Items empty, Total 0).",
+                    "type": "string",
+                    "enum": [
+                        "names",
+                        "count",
+                        "hidden"
+                    ]
                 }
             }
         },
@@ -40343,6 +40515,23 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.lastAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "ByName": {
+                    "type": "string"
+                },
+                "Correct": {
+                    "type": "boolean"
+                }
+            }
+        },
         "eventself.liveScreenIdentityResponse": {
             "type": "object",
             "properties": {
@@ -40455,6 +40644,10 @@ const docTemplate = `{
                 "AttemptsLeft": {
                     "type": "integer"
                 },
+                "AttemptsUsed": {
+                    "description": "AttemptsUsed: the wrong submissions made so far on a limited task; null when unlimited, solved, or the event's\nteam detail is minimal.",
+                    "type": "integer"
+                },
                 "AwardedPoints": {
                     "description": "AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for\nit now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint\ncost charged to the solve and the team member who submitted the accepted answer.",
                     "type": "integer"
@@ -40513,6 +40706,14 @@ const docTemplate = `{
                     ],
                     "x-nullable": true
                 },
+                "LastAnswer": {
+                    "description": "LastAnswer is the own team's newest answer to the task; null when the event hides it or there is none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.lastAnswerResponse"
+                        }
+                    ]
+                },
                 "Locked": {
                     "description": "Locked: a prerequisite is unsolved; Snapshot then holds only name and\ndifficulty and Files is empty.",
                     "type": "boolean"
@@ -40543,7 +40744,7 @@ const docTemplate = `{
                     "type": "object"
                 },
                 "SolveCount": {
-                    "description": "SolveCount is null when event results are not available to the caller.",
+                    "description": "SolveCount is null when the event's solves setting hides the number from participants.",
                     "type": "integer"
                 },
                 "SolvedAt": {
@@ -41049,8 +41250,27 @@ const docTemplate = `{
                 "ChartTeams": {
                     "type": "integer"
                 },
+                "OwnPointsHidden": {
+                    "type": "boolean"
+                },
+                "ResultsDetail": {
+                    "type": "string",
+                    "enum": [
+                        "full",
+                        "totals"
+                    ]
+                },
                 "RowsLimit": {
                     "type": "integer"
+                },
+                "SolvesVisibility": {
+                    "description": "What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the\nown total and place are withheld (Rank 0 and Points 0 on the own row).",
+                    "type": "string",
+                    "enum": [
+                        "names",
+                        "count",
+                        "hidden"
+                    ]
                 }
             }
         },
@@ -41204,6 +41424,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "FirstSolve": {
+                    "description": "FirstSolve is false whenever the event does not tell participants who solves what.",
                     "type": "boolean"
                 },
                 "Lab": {
@@ -41213,6 +41434,14 @@ const docTemplate = `{
                         }
                     ],
                     "x-nullable": true
+                },
+                "LastAnswer": {
+                    "description": "LastAnswer is the own team's newest answer to the task (the one just given); null when the event hides it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.lastAnswerResponse"
+                        }
+                    ]
                 },
                 "Practice": {
                     "description": "Practice: the answer came after a returnable stage closed; verified, not rated.",
@@ -41229,6 +41458,50 @@ const docTemplate = `{
                 },
                 "FormVersionID": {
                     "type": "string"
+                }
+            }
+        },
+        "eventself.teamAttemptResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "ByName": {
+                    "type": "string"
+                },
+                "Correct": {
+                    "type": "boolean"
+                },
+                "Practice": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "eventself.teamAttemptsResponse": {
+            "type": "object",
+            "properties": {
+                "Detail": {
+                    "description": "Detail is the event's team detail; the list is empty unless it is full.",
+                    "type": "string",
+                    "enum": [
+                        "minimal",
+                        "normal",
+                        "full"
+                    ]
+                },
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.teamAttemptResponse"
+                    }
+                },
+                "Truncated": {
+                    "description": "Truncated: older answers than the cap exist.",
+                    "type": "boolean"
                 }
             }
         },
@@ -45098,6 +45371,22 @@ const docTemplate = `{
                 }
             }
         },
+        "exerciseModel.DeviceGuestAgents": {
+            "type": "object",
+            "properties": {
+                "clipboardAgent": {
+                    "description": "ClipboardAgent: the SPICE guest agent (spice-vdagent), which shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.",
+                    "type": "boolean"
+                },
+                "guestAgent": {
+                    "description": "ClipboardAgent: the SPICE guest agent (spice-vdagent), which shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.",
+                    "type": "boolean"
+                },
+                "observedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "exerciseModel.DeviceSnapshot": {
             "type": "object",
             "properties": {
@@ -45581,6 +45870,14 @@ const docTemplate = `{
                     "type": "integer",
                     "format": "int32"
                 },
+                "guest": {
+                    "description": "Guest is which agents run in the guest of a vm device (contract 3.6); nil for a device that is not a vm and until the launcher has said.\nIt is for people to read, not a decision.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exerciseModel.DeviceGuestAgents"
+                        }
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
@@ -45605,6 +45902,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/exerciseModel.DeviceSnapshot"
                         }
                     ]
+                },
+                "stopped": {
+                    "description": "Stopped: the device was switched off by StopDevices and keeps no pod (contract 3.6). It is not ready then, and the lab does not wait for it.",
+                    "type": "boolean"
                 }
             }
         },

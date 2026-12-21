@@ -337,6 +337,10 @@ type EventConfig struct {
 	ResultsFreezeEndMode         string             `json:"results_freeze_end_mode"`
 	ResultsFreezeBannerText      string             `json:"results_freeze_banner_text"`
 	ResultsFreezeBannerLevel     string             `json:"results_freeze_banner_level"`
+	SolvesVisibility             string             `json:"solves_visibility"`
+	ShowOwnPoints                bool               `json:"show_own_points"`
+	ResultsDetail                string             `json:"results_detail"`
+	TeamDetail                   string             `json:"team_detail"`
 }
 
 type EventExercise struct {
