@@ -378,6 +378,14 @@ func TestArchiveEvent_PendingEventUsesCanonicalArchiveWrite(t *testing.T) {
 			}
 			return 1, nil
 		})
+	q.EXPECT().SaveEventArchiveSnapshot(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg postgres.SaveEventArchiveSnapshotParams) error {
+			if arg.EventID != id || !arg.ArchiveAt.Valid || !arg.ArchiveAt.Time.Equal(end) || !arg.StartAt.Equal(start) ||
+				!arg.FinishAt.Valid || !arg.FinishAt.Time.Equal(end) || arg.ArchivedBy.UUID != actor {
+				t.Fatalf("the snapshot must hold the schedule from before the archive: %+v", arg)
+			}
+			return nil
+		})
 	v, err := uc.ArchiveEvent(context.Background(), id, actor)
 	if err != nil || v.Status != eventModel.EventArchivedStatus {
 		t.Fatalf("ArchiveEvent: view=%+v err=%v", v, err)
@@ -545,7 +553,9 @@ func TestDeleteEvent_Success(t *testing.T) {
 	})
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 }
@@ -562,7 +572,9 @@ func TestDeleteEvent_WakesTheLabCleanupAfterTheCommit(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(2), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 	if wakes != 1 {
@@ -585,7 +597,9 @@ func TestDeleteEvent_CancelsTheQueuedNoticesAfterTheCommit(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(1), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err != nil {
+	// A finished event, deleted by its name.
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err != nil {
 		t.Fatalf("DeleteEvent: %v", err)
 	}
 	if len(cancelled) != 1 || cancelled[0] != id {
@@ -604,7 +618,8 @@ func TestDeleteEvent_NotFound_DoesNotCancelNotices(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err == nil {
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err == nil {
 		t.Fatal("want not found")
 	}
 }
@@ -620,7 +635,8 @@ func TestDeleteEvent_NotFound_DoesNotWakeTheLabCleanup(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	if err := uc.DeleteEvent(context.Background(), id); err == nil {
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	if err := uc.DeleteEvent(context.Background(), id, "Spring cup"); err == nil {
 		t.Fatal("want not found")
 	}
 }
@@ -635,7 +651,8 @@ func TestDeleteEvent_NotFound_Returns404(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 
-	err := uc.DeleteEvent(context.Background(), id)
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(eventRow(id, time.Now(), -72*time.Hour, -48*time.Hour, -24*time.Hour, -time.Hour), nil)
+	err := uc.DeleteEvent(context.Background(), id, "Spring cup")
 	if !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
 		t.Fatalf("want ErrEventNotFound, got %v", err)
 	}
@@ -745,7 +762,8 @@ func TestDeleteEvent_ArchivedEventNeedsTheArchivedKey(t *testing.T) {
 	id := uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventByID(gomock.Any(), id).Return(archivedRow(id), nil)
 	ctx := authztest.Context(context.Background(), authz.ModeKeys, authztest.Platform(authz.CatalogManager), user, rbac.RoleUser)
-	if err := uc.DeleteEvent(ctx, id); !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
+	// The wrong name does not matter: the event is absent for this caller, whatever else is true of it.
+	if err := uc.DeleteEvent(ctx, id, "not the name"); !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
 		t.Fatalf("want ErrEventNotFound, got %v", err)
 	}
 
@@ -759,5 +777,5 @@ func TestDeleteEvent_ArchivedEventNeedsTheArchivedKey(t *testing.T) {
 	q.EXPECT().QueueEventLabGroupCleanup(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	q.EXPECT().DeleteEvent(gomock.Any(), id).Return(int64(0), nil)
 	ctx = authztest.Context(context.Background(), authz.ModeKeys, authztest.Platform(authz.Admin), user, rbac.RoleAdmin)
-	_ = uc.DeleteEvent(ctx, id)
+	_ = uc.DeleteEvent(ctx, id, "old") // no platform name: the tag is the name
 }

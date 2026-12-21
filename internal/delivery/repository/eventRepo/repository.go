@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
 
@@ -24,6 +25,10 @@ type Queries interface {
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	UpdateEvent(ctx context.Context, arg postgres.UpdateEventParams) (int64, error)
 	ArchiveEvent(ctx context.Context, arg postgres.ArchiveEventParams) (int64, error)
+	RestoreEvent(ctx context.Context, arg postgres.RestoreEventParams) (int64, error)
+	SaveEventArchiveSnapshot(ctx context.Context, arg postgres.SaveEventArchiveSnapshotParams) error
+	GetEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) (postgres.EventArchiveSnapshot, error)
+	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
 	UpdateEventInfrastructure(ctx context.Context, arg postgres.UpdateEventInfrastructureParams) (int64, error)
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
@@ -258,6 +263,55 @@ func (r *Repository) Archive(ctx context.Context, e eventModel.Event, expectedUp
 		ID: e.ID, ArchiveAt: e.ArchiveAt,
 		PublishAt: e.Lifecycle.PublishAt, StartAt: e.Lifecycle.StartAt,
 		FinishAt: *e.Lifecycle.FinishAt, WithdrawAt: *e.Lifecycle.WithdrawAt,
+		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy,
+		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+	})
+}
+
+// SaveArchiveSnapshot keeps what the archive of the event overwrites, so a restore can bring the times back.
+func (r *Repository) SaveArchiveSnapshot(ctx context.Context, s eventModel.ArchiveSnapshot) error {
+	l := s.Lifecycle
+	return r.q.SaveEventArchiveSnapshot(ctx, postgres.SaveEventArchiveSnapshotParams{
+		EventID: s.EventID, ArchivedAt: s.ArchivedAt, ArchivedBy: s.ArchivedBy, ArchiveAt: optionalPGTime(s.ArchiveAt),
+		LifecycleConfigured: l.Configured, JoinPolicy: int16(l.JoinPolicy),
+		PublishAt: l.PublishAt, StartAt: l.StartAt,
+		FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt), ManualFinishedAt: nullablePGTime(l.ManualFinishAt),
+	})
+}
+
+// GetArchiveSnapshot returns the snapshot of an event, or nil when the event was archived before snapshots were kept.
+func (r *Repository) GetArchiveSnapshot(ctx context.Context, eventID uuid.UUID) (*eventModel.ArchiveSnapshot, error) {
+	row, err := r.q.GetEventArchiveSnapshot(ctx, eventID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &eventModel.ArchiveSnapshot{
+		EventID: row.EventID, ArchivedAt: row.ArchivedAt, ArchivedBy: row.ArchivedBy,
+		ArchiveAt: row.ArchiveAt.Time,
+		Lifecycle: eventModel.Lifecycle{
+			Configured: row.LifecycleConfigured, JoinPolicy: eventModel.JoinPolicy(row.JoinPolicy),
+			PublishAt: row.PublishAt, StartAt: row.StartAt,
+			FinishAt: nullableTime(row.FinishAt), WithdrawAt: nullableTime(row.WithdrawAt), ManualFinishAt: nullableTime(row.ManualFinishedAt),
+		},
+	}, nil
+}
+
+// DeleteArchiveSnapshot drops the snapshot after a restore.
+func (r *Repository) DeleteArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error {
+	return r.q.DeleteEventArchiveSnapshot(ctx, eventID)
+}
+
+// Restore writes the window end and the canonical lifecycle of a restored event under the optimistic lock.
+func (r *Repository) Restore(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
+	l := e.Lifecycle
+	return r.q.RestoreEvent(ctx, postgres.RestoreEventParams{
+		ID: e.ID, ArchiveAt: optionalPGTime(e.ArchiveAt),
+		LifecycleConfigured: l.Configured, JoinPolicy: int16(l.JoinPolicy),
+		PublishAt: l.PublishAt, StartAt: l.StartAt,
+		FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt), ManualFinishedAt: nullablePGTime(l.ManualFinishAt),
 		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy,
 		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})

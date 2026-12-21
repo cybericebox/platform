@@ -367,6 +367,7 @@ type Querier interface {
 	DeleteEncryptedBlob(ctx context.Context, arg DeleteEncryptedBlobParams) (string, error)
 	DeleteErrorTelegramChatsNotIn(ctx context.Context, keep []string) error
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
 	DeleteEventChallengeGroup(ctx context.Context, arg DeleteEventChallengeGroupParams) (int64, error)
 	DeleteEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) error
 	DeleteEventChallengesByIDs(ctx context.Context, arg DeleteEventChallengesByIDsParams) error
@@ -601,6 +602,7 @@ type Querier interface {
 	// event. Attached files are not counted: the form bounds them, and an answer
 	// that replaces a file releases the old one.
 	GetEventAnswerFileUsage(ctx context.Context, arg GetEventAnswerFileUsageParams) (GetEventAnswerFileUsageRow, error)
+	GetEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) (EventArchiveSnapshot, error)
 	// The event's own mode; no row: it follows the platform default.
 	GetEventAssistantStatsMode(ctx context.Context, eventID uuid.UUID) (int16, error)
 	// Cheap change marker for the moderators' live journal: attempts, decisions
@@ -2283,6 +2285,9 @@ type Querier interface {
 	// Only the observed failed/stale attempt may be replaced (a queued one is stale much later than a started one). Old queued arguments
 	// normalize generation zero to the migrated generation one in the worker.
 	RestartExerciseImportJob(ctx context.Context, arg RestartExerciseImportJobParams) (ExerciseImportJob, error)
+	// Brings an archived event back: the window end and the canonical lifecycle come from the archive snapshot (or, without
+	// one, the window end is cleared and the lifecycle stays as the archive left it).
+	RestoreEvent(ctx context.Context, arg RestoreEventParams) (int64, error)
 	// Puts archived raw rows (JSON objects as the archive holds them) back into
 	// the raw table; rows that are there already are left alone.
 	RestoreEventLabObservations(ctx context.Context, observations []byte) (int64, error)
@@ -2325,6 +2330,8 @@ type Querier interface {
 	// (SaveClusterReservation); the agent's confirmation (MarkClusterReservationSynced) and the observed status
 	// (ObserveClusterReservation) are narrow writes, so neither can undo a newer desired change.
 	SaveClusterReservation(ctx context.Context, arg SaveClusterReservationParams) error
+	// Written in the transaction of the archive; a second archive of the same event (after a restore) replaces the row.
+	SaveEventArchiveSnapshot(ctx context.Context, arg SaveEventArchiveSnapshotParams) error
 	// Stores the transitions and the changed entity states of one batch of
 	// observations and moves the journal cursor past it, in one statement: a
 	// failure leaves all three untouched. transitions and states are JSON arrays. Nothing is stored while the event

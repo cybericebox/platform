@@ -898,6 +898,60 @@ func (q *Queries) LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uui
 	return id_2, err
 }
 
+const restoreEvent = `-- name: RestoreEvent :execrows
+UPDATE events
+SET archive_at           = $1,
+    lifecycle_configured = $2,
+    join_policy          = $3,
+    publish_at           = $4,
+    start_at             = $5,
+    finish_at            = $6,
+    withdraw_at          = $7,
+    manual_finished_at   = $8,
+    updated_at           = $9,
+    updated_by           = $10
+WHERE id = $11
+  AND updated_at IS NOT DISTINCT FROM $12
+`
+
+type RestoreEventParams struct {
+	ArchiveAt           pgtype.Timestamptz `json:"archive_at"`
+	LifecycleConfigured bool               `json:"lifecycle_configured"`
+	JoinPolicy          int16              `json:"join_policy"`
+	PublishAt           time.Time          `json:"publish_at"`
+	StartAt             time.Time          `json:"start_at"`
+	FinishAt            pgtype.Timestamptz `json:"finish_at"`
+	WithdrawAt          pgtype.Timestamptz `json:"withdraw_at"`
+	ManualFinishedAt    pgtype.Timestamptz `json:"manual_finished_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
+	UpdatedBy           uuid.NullUUID      `json:"updated_by"`
+	ID                  uuid.UUID          `json:"id"`
+	ExpectedUpdatedAt   pgtype.Timestamptz `json:"expected_updated_at"`
+}
+
+// Brings an archived event back: the window end and the canonical lifecycle come from the archive snapshot (or, without
+// one, the window end is cleared and the lifecycle stays as the archive left it).
+func (q *Queries) RestoreEvent(ctx context.Context, arg RestoreEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreEvent,
+		arg.ArchiveAt,
+		arg.LifecycleConfigured,
+		arg.JoinPolicy,
+		arg.PublishAt,
+		arg.StartAt,
+		arg.FinishAt,
+		arg.WithdrawAt,
+		arg.ManualFinishedAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.ID,
+		arg.ExpectedUpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateEvent = `-- name: UpdateEvent :execrows
 UPDATE events
 SET tag            = $1,

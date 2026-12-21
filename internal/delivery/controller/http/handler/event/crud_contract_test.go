@@ -29,6 +29,10 @@ type eventCRUDContractUC struct {
 	archiveCalls int
 	facetField   string
 	deleteCalls  int
+	deleteName   string
+	deleteErr    error
+	restoreCalls int
+	timesLost    bool
 	config       eventUseCase.EventConfigView
 	configInput  eventUseCase.UpdateConfigInput
 }
@@ -69,9 +73,16 @@ func (u *eventCRUDContractUC) ArchiveEvent(_ context.Context, _ uuid.UUID, _ uui
 	return u.view, nil
 }
 
-func (u *eventCRUDContractUC) DeleteEvent(_ context.Context, _ uuid.UUID) error {
+func (u *eventCRUDContractUC) RestoreEvent(_ context.Context, _ uuid.UUID, _ uuid.UUID) (eventUseCase.RestoreResult, error) {
+	u.restoreCalls++
+	u.view.Status = eventModel.EventActiveStatus
+	return eventUseCase.RestoreResult{Event: u.view, Outcome: eventModel.RestoreOutcome{TimesLost: u.timesLost}}, nil
+}
+
+func (u *eventCRUDContractUC) DeleteEvent(_ context.Context, _ uuid.UUID, confirmName string) error {
 	u.deleteCalls++
-	return nil
+	u.deleteName = confirmName
+	return u.deleteErr
 }
 
 type allowEventCRUD struct{}
@@ -164,7 +175,10 @@ func TestEventCRUDHTTPContractForAdmin(t *testing.T) {
 	if u.archiveCalls != 1 || !strings.Contains(string(archived["Data"]), `"Status":"archived"`) {
 		t.Fatalf("archive response mismatch: calls=%d data=%s", u.archiveCalls, archived["Data"])
 	}
-	eventRequest(t, router, http.MethodDelete, item, "")
+	eventRequest(t, router, http.MethodDelete, item, `{"Name":"Internal"}`)
+	if u.deleteName != "Internal" {
+		t.Fatalf("the name sent to confirm the delete reached the use case as %q", u.deleteName)
+	}
 	if u.deleteCalls != 1 {
 		t.Fatalf("delete calls=%d, want 1", u.deleteCalls)
 	}

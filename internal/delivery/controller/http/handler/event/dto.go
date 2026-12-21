@@ -36,6 +36,24 @@ type eventResponse struct {
 	Counts *eventCountsResponse `json:"Counts"`
 }
 
+type deleteEventRequest struct {
+	// Name is the event's name as the admin panel shows it (its tag when the event has no platform name).
+	Name string `json:"Name"`
+}
+
+// restoreResponse is the restored event and what could not come back.
+type restoreResponse struct {
+	Event eventResponse `json:"Event"`
+	// TimesRestored: the schedule and the window end are the ones from before the archive.
+	TimesRestored bool `json:"TimesRestored"`
+	// TimesLost: the event was archived before the schedule was kept; its former times are gone and have to be set again.
+	TimesLost bool `json:"TimesLost"`
+	// ArchiveAtRestored: the window end is the one from before the archive (it is cleared when it has passed meanwhile).
+	ArchiveAtRestored bool `json:"ArchiveAtRestored"`
+	// NotRestored names what a restore never brings back: stands and reservations are made again by hand.
+	NotRestored []string `json:"NotRestored"`
+}
+
 type eventCountsResponse struct {
 	Participants int64 `json:"Participants"`
 	Teams        int64 `json:"Teams"`

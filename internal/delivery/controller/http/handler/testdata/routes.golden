@@ -429,6 +429,7 @@ POST   /api/events/:id/teams/mine/form | gate: self | layers: eventself.touchPre
 POST   /api/events/:id/teams/mine/leave | gate: self | layers: eventself.touchPresence | keys: self @ own-team(:id)
 GET    /api/events/:id/teams/mine/members | gate: self | layers: eventself.touchPresence | keys: (team-member) @ own-team(:id)
 PUT    /api/events/:id/theme | gate: events.write | layers: event.requireWritableEvent | keys: events.settings.update @ event(:id)
+POST   /api/events/:id/unarchive | gate: events.write | layers: - | keys: allOf(events.archived.update,events.archived.read) @ event(:id)
 POST   /api/events/bulk/archive | gate: events.write | layers: - | keys: events.archive @ platform
 GET    /api/events/facets | gate: events.read | layers: - | keys: events.list @ platform
 GET    /api/events/organizers | gate: events.read | layers: - | keys: events.list @ platform
