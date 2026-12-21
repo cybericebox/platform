@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -23,6 +25,38 @@ type visibilityFixture struct {
 	uc        *event.EventUseCase
 	captainID uuid.UUID
 	exec      func(query string, args ...any)
+	block     *event.ResultsBlockRef
+	link      string
+}
+
+// readerBlock is the results block of a public page a reader reads through (made once).
+func (v *visibilityFixture) readerBlock(t *testing.T) *event.ResultsBlockRef {
+	t.Helper()
+	if v.block == nil {
+		screen, err := v.uc.CreateLiveScreen(context.Background(), v.f.eventID, event.CreateLiveScreenInput{Name: "Results"})
+		require.NoError(t, err)
+		document := fmt.Sprintf(`{"blocks":[{"id":"res","type":"results","screenId":%q}]}`, screen.ID.String())
+		v.exec(`INSERT INTO event_pages (id, event_id, slug, title, document, visibility, navigation, navigation_order, created_at, updated_at, published_at)
+			VALUES ($1, $2, 'results', 'Results', $3::jsonb, $4, 0, 0, now(), now(), now())`, uuid.Must(uuid.NewV7()), v.f.eventID, document, int16(eventContentModel.PageVisibilityPublic))
+		v.block = &event.ResultsBlockRef{Slug: "results", BlockID: "res"}
+	}
+	return v.block
+}
+
+// screenLinkAccess is the read of a screen opened with its link (issued once).
+func (v *visibilityFixture) screenLinkAccess(t *testing.T) event.ResultsAccess {
+	t.Helper()
+	if v.link == "" {
+		screens, err := v.uc.ListLiveScreens(context.Background(), v.f.eventID, false)
+		require.NoError(t, err)
+		require.NotEmpty(t, screens)
+		issued, err := v.uc.IssueLiveScreenLink(context.Background(), v.f.eventID, screens[0].ID, v.f.ownerID, eventContentModel.LiveScreenExpiryNone)
+		require.NoError(t, err)
+		v.link = issued.Token
+	}
+	access := event.LiveScreenResultsAccess
+	access.ScreenToken = v.link
+	return access
 }
 
 // newVisibilityFixture: a running event with a public scoreboard, Red and Blue (Blue's captain is the reader), both
@@ -153,9 +187,9 @@ func TestParticipantVisibilityLastAnswerIsOnlyTheOwnTeams(t *testing.T) {
 func TestParticipantVisibilityOnTheResults(t *testing.T) {
 	v := newVisibilityFixture(t)
 	ctx := context.Background()
-	reader := event.ResultsAccess{UserID: &v.captainID}
+	reader := event.ResultsAccess{UserID: &v.captainID, Block: v.readerBlock(t)}
 	ownerAccess := event.ResultsAccess{UserID: &v.f.ownerID}
-	screen := event.ResultsAccess{Screen: true}
+	screen := v.screenLinkAccess(t)
 	ownRow := func(rows []event.ScoreboardEntryView) event.ScoreboardEntryView {
 		for _, row := range rows {
 			if row.TeamID == v.f.blueID {
@@ -276,7 +310,7 @@ func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 		return out
 	}
 	solved, reload := string(eventResultRepo.ChangeTeamChallengeSolved), string(eventResultRepo.ChangeScoreboardRecalculated)
-	reader, staff, screen := event.ResultsAccess{UserID: &v.captainID}, event.ResultsAccess{UserID: &v.f.ownerID}, event.ResultsAccess{Screen: true}
+	reader, staff, screen := event.ResultsAccess{UserID: &v.captainID, Block: v.readerBlock(t)}, event.ResultsAccess{UserID: &v.f.ownerID}, v.screenLinkAccess(t)
 	for _, tc := range []struct {
 		name string
 		c    visibilityCase

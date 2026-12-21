@@ -85,7 +85,7 @@ func TestLiveResultsStreamsShareOneReadPerTick(t *testing.T) {
 
 	streams := make([]event.LiveResultsSubscription, viewers)
 	for i := range streams {
-		streams[i] = uc.OpenLiveResults(eventID, event.ResultsAccess{}, false)
+		streams[i] = uc.OpenLiveResults(eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	}
 	concurrently(t, func(i int) error {
 		replay, err := streams[i].Replay(context.Background(), 6)
@@ -118,7 +118,7 @@ func TestLiveResultsStreamReadsViewerOnce(t *testing.T) {
 	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, pgx.ErrNoRows).Times(1)
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(1)
 
-	stream := uc.OpenLiveResults(eventID, event.ResultsAccess{UserID: &userID}, false)
+	stream := uc.OpenLiveResults(eventID, resultsViaBlock(q, eventID, event.ResultsAccess{UserID: &userID}), false)
 	for range 3 {
 		if replay, err := stream.Replay(context.Background(), 6); err != nil || replay.SnapshotRequired {
 			t.Fatalf("replay = %+v, %v", replay, err)
@@ -153,11 +153,11 @@ func TestLiveResultsUnfreezeRequiresFreshSnapshot(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Blue"}}, nil).Times(2)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return(nil, nil).Times(2)
 	ctx := context.Background()
-	frozen, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	frozen, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream := uc.OpenLiveResults(eventID, event.ResultsAccess{}, false)
+	stream := uc.OpenLiveResults(eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	replay, err := stream.Replay(ctx, frozen.Revision)
 	if err != nil || replay.SnapshotRequired || len(replay.Changes) != 0 {
 		t.Fatalf("frozen replay: %+v, %v", replay, err)
@@ -167,7 +167,7 @@ func TestLiveResultsUnfreezeRequiresFreshSnapshot(t *testing.T) {
 	if err != nil || !replay.SnapshotRequired || len(replay.Changes) != 0 {
 		t.Fatalf("unfreeze: %+v, %v", replay, err)
 	}
-	live, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	live, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil || live.Freeze.Applied || live.Revision != 6 {
 		t.Fatalf("live snapshot: %+v, %v", live, err)
 	}
@@ -189,7 +189,7 @@ func TestResultsSnapshotsShareOneRead(t *testing.T) {
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil).Times(1)
 
 	concurrently(t, func(int) error {
-		got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+		got, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 		if err != nil || got.Revision != 9 || len(got.Scoreboard) != 1 || got.Scoreboard[0].TeamID != team {
 			t.Errorf("snapshot = %+v, %v", got, err)
 		}

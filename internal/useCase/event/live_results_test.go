@@ -28,7 +28,7 @@ func TestReplayLiveResultsReturnsDeltasAfterFreshSnapshot(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventResultChangesAfter(gomock.Any(), postgres.ListEventResultChangesAfterParams{EventID: eventID, AfterRevision: 4, LimitVal: 500}).Return([]postgres.EventResultChange{{EventID: eventID, Revision: 5, Kind: "team_challenge_solved", Payload: []byte(`{"TeamID":"blue"}`), CreatedAt: now}}, nil)
 
-	replay, err := uc.ReplayLiveResults(context.Background(), eventID, event.ResultsAccess{}, 4, false)
+	replay, err := uc.ReplayLiveResults(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), 4, false)
 	if err != nil || replay.SnapshotRequired || len(replay.Changes) != 1 || replay.Changes[0].Revision != 5 {
 		t.Fatalf("ReplayLiveResults = %#v, %v", replay, err)
 	}
@@ -45,7 +45,7 @@ func TestReplayLiveResultsRequestsSnapshotForExpiredCursor(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil)
 	q.EXPECT().GetEarliestEventResultChangeRevision(gomock.Any(), eventID).Return(int64(4), nil)
 
-	replay, err := uc.ReplayLiveResults(context.Background(), eventID, event.ResultsAccess{}, 1, false)
+	replay, err := uc.ReplayLiveResults(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), 1, false)
 	if err != nil || !replay.SnapshotRequired || len(replay.Changes) != 0 {
 		t.Fatalf("ReplayLiveResults = %#v, %v", replay, err)
 	}
@@ -93,7 +93,7 @@ func replayWith(t *testing.T, rows int32, scoreboard []postgres.ListEventScorebo
 		rowsOut = append(rowsOut, postgres.EventResultChange{EventID: eventID, Revision: int64(5 + i), Kind: "team_challenge_solved", Payload: payload, CreatedAt: now})
 	}
 	q.EXPECT().ListEventResultChangesAfter(gomock.Any(), gomock.Any()).Return(rowsOut, nil)
-	replay, err := uc.ReplayLiveResults(context.Background(), eventID, event.ResultsAccess{}, 4, false)
+	replay, err := uc.ReplayLiveResults(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), 4, false)
 	if err != nil {
 		t.Fatal(err)
 	}

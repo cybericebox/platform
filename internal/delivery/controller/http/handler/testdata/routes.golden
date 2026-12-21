@@ -110,6 +110,7 @@ PUT    /api/events/:id/config | gate: events.write | layers: event.requireWritab
 GET    /api/events/:id/content-images/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
 GET    /api/events/:id/content/pages | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
 GET    /api/events/:id/content/pages/:slug | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
+GET    /api/events/:id/content/pages/:slug/results/:blockID | gate: events.content.read(public) | layers: - | keys: - @ public(pages)
 GET    /api/events/:id/favicon/:fileID | gate: events.content.read(public) | layers: middleware.PublicMedia | keys: - @ public(pages)
 GET    /api/events/:id/forms/:formID | gate: self | layers: eventself.touchPresence | keys: self @ event(:id)
 POST   /api/events/:id/forms/:formID/response | gate: self | layers: eventself.touchPresence | keys: self @ event(:id)
