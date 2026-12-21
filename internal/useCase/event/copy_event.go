@@ -139,11 +139,20 @@ func shiftedLifecycle(source, created eventModel.Event) (eventModel.Lifecycle, b
 		moved := t.Add(shift)
 		return &moved
 	}
-	start, publish := source.Lifecycle.StartAt.Add(shift), source.Lifecycle.PublishAt.Add(shift)
+	// A copy starts as the source was planned, never as it was pressed: the press is the source's own.
+	planStart, planFinish := source.Lifecycle.StartAt, source.Lifecycle.FinishAt
+	if source.Lifecycle.Pressed() {
+		planStart, planFinish = *source.Lifecycle.PlannedStartAt, source.Lifecycle.PlannedFinishAt
+	}
+	start, publish := planStart.Add(shift), source.Lifecycle.PublishAt.Add(shift)
 	lifecycle, err := eventModel.NewLifecycle(
 		source.Lifecycle.JoinPolicy, publish, start,
-		move(source.Lifecycle.FinishAt), move(source.Lifecycle.WithdrawAt), nil,
+		move(planFinish), move(source.Lifecycle.WithdrawAt), nil,
 	)
+	lifecycle.StartMode, lifecycle.CountdownSeconds = source.Lifecycle.StartMode, source.Lifecycle.CountdownSeconds
+	if source.Lifecycle.ReadyBy != nil && !source.Lifecycle.Pressed() {
+		lifecycle.ReadyBy = move(source.Lifecycle.ReadyBy)
+	}
 	if err != nil || publish.Before(created.AvailableFrom) {
 		return eventModel.Lifecycle{}, false
 	}

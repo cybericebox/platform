@@ -38,7 +38,7 @@ WITH access_state AS (
            CASE WHEN event.lifecycle_configured
                AND event.available_from <= now()
                AND (event.archive_at IS NULL OR now() < event.archive_at)
-               AND event.start_at <= now()
+               AND event_started(event.start_at, event.start_mode, event.started_at, now())
                AND (event.finish_at IS NULL OR now() < event.finish_at)
                AND (event.manual_finished_at IS NULL OR now() < event.manual_finished_at)
                AND (event.withdraw_at IS NULL OR now() < event.withdraw_at)
@@ -153,8 +153,8 @@ SELECT lb.lab_group_name,
                 AND (team.moderators
                     OR (ec.published
                         AND ee.status <> 2
-                        -- A staged set is reachable only while its stage is open, or ended but returnable.
-                        AND event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, now()) IN (1, 2)
+                        -- A staged set is reachable only while its stage is open.
+                        AND event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) IN (1, 2)
                         AND NOT EXISTS (SELECT 1
                                         FROM event_challenge_prerequisites prerequisite
                                         WHERE prerequisite.challenge_id = tc.event_challenge_id

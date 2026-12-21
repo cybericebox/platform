@@ -125,7 +125,6 @@ func (r *Repository) fillActivity(
 			ChallengeName: v.ChallengeName,
 			Answer:        v.Answer,
 			Correct:       v.Correct,
-			Practice:      v.Practice,
 			ReceivedAt:    v.ReceivedAt,
 			IP:            v.Ip.String,
 		})

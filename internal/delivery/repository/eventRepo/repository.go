@@ -31,6 +31,8 @@ type Queries interface {
 	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
 	UpdateEventInfrastructure(ctx context.Context, arg postgres.UpdateEventInfrastructureParams) (int64, error)
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
+	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
+	GetEventClock(ctx context.Context) (time.Time, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg postgres.UpdateEventScoringProfileParams) (int64, error)
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
@@ -338,11 +340,34 @@ func (r *Repository) UpdateLifecycle(ctx context.Context, e eventModel.Event, ex
 		FinishAt:          nullablePGTime(lifecycle.FinishAt),
 		WithdrawAt:        nullablePGTime(lifecycle.WithdrawAt),
 		ManualFinishedAt:  nullablePGTime(lifecycle.ManualFinishAt),
+		StartMode:         int16(lifecycle.StartMode),
+		StartedAt:         nullablePGTime(lifecycle.StartedAt),
+		PlannedStartAt:    nullablePGTime(lifecycle.PlannedStartAt),
+		PlannedFinishAt:   nullablePGTime(lifecycle.PlannedFinishAt),
+		CountdownSeconds:  int32(lifecycle.CountdownSeconds),
+		ReadyBy:           nullablePGTime(lifecycle.ReadyBy),
 		UpdatedAt:         pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
 		UpdatedBy:         e.UpdatedBy,
 		ID:                e.ID,
 		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
+}
+
+// UpdateRun writes the start, the end and the plan kept by the button (a press, a cancel or an extension) under the
+// optimistic lock. A cancel is refused by the statement itself (zero rows) once less than a second is left before T0.
+func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time, cancel bool) (int64, error) {
+	l := e.Lifecycle
+	return r.q.UpdateEventRun(ctx, postgres.UpdateEventRunParams{
+		StartAt: l.StartAt, FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt),
+		StartedAt: nullablePGTime(l.StartedAt), PlannedStartAt: nullablePGTime(l.PlannedStartAt), PlannedFinishAt: nullablePGTime(l.PlannedFinishAt),
+		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel,
+		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+	})
+}
+
+// DatabaseNow is the clock of the database.
+func (r *Repository) DatabaseNow(ctx context.Context) (time.Time, error) {
+	return r.q.GetEventClock(ctx)
 }
 
 func (r *Repository) UpdateScoringProfile(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
@@ -420,6 +445,9 @@ func ToDomain(row postgres.Event) eventModel.Event {
 			publishAt, row.AvailableFrom, &finishAt, &withdrawAt, nil)
 	}
 	lifecycle.Configured = row.LifecycleConfigured
+	lifecycle.StartMode = eventModel.StartMode(row.StartMode)
+	lifecycle.StartedAt, lifecycle.PlannedStartAt, lifecycle.PlannedFinishAt = nullableTime(row.StartedAt), nullableTime(row.PlannedStartAt), nullableTime(row.PlannedFinishAt)
+	lifecycle.CountdownSeconds, lifecycle.ReadyBy = int(row.CountdownSeconds), nullableTime(row.ReadyBy)
 	return eventModel.Event{
 		ID:                    row.ID,
 		Tag:                   row.Tag,

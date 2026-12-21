@@ -14,12 +14,12 @@ var boardT0 = time.Date(2026, 10, 10, 9, 0, 0, 0, time.UTC)
 
 func boardAt(h float64) time.Time { return boardT0.Add(time.Duration(h * float64(time.Hour))) }
 
-func boardStage(name string, open, close float64, returnable bool) eventModel.Stage {
-	return eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: boardAt(open), ClosesAt: boardAt(close), Returnable: returnable}
+func boardStage(name string, open, close float64) eventModel.Stage {
+	return eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: name, OpensAt: boardAt(open), ClosesAt: boardAt(close)}
 }
 
 func TestBuildOwnBoard_StageContext(t *testing.T) {
-	one, two, three := boardStage("One", 0, 3, true), boardStage("Two", 4, 7, false), boardStage("Three", 8, 10, false)
+	one, two, three := boardStage("One", 0, 3), boardStage("Two", 4, 7), boardStage("Three", 8, 10)
 	stages := []eventModel.Stage{one, two, three}
 	before := eventConfigModel.CountdownSettings{ShowStart: true, ShowFinish: true, FinishMinutes: 30, FinishMode: eventConfigModel.FinishBeforeEnd}
 	fromStart := before
@@ -70,7 +70,7 @@ func TestBuildOwnBoard_StageContext(t *testing.T) {
 		if v.CurrentStage != nil || v.NextOpensAt == nil || !v.NextOpensAt.Equal(boardAt(4)) {
 			t.Fatalf("%+v", v)
 		}
-		if len(v.Stages) != 1 || v.Stages[0].State != eventModel.StageClosed || !v.Stages[0].Returnable {
+		if len(v.Stages) != 1 || v.Stages[0].State != eventModel.StageClosed {
 			t.Fatalf("stages = %+v", v.Stages)
 		}
 		if v.NextChangeAt == nil || !v.NextChangeAt.Equal(boardAt(4)) {

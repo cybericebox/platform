@@ -97,7 +97,6 @@ type ExportFlagSubmission struct {
 	ChallengeName string
 	Answer        string
 	Correct       bool
-	Practice      bool
 	ReceivedAt    time.Time
 	IP            string `json:",omitempty"`
 }

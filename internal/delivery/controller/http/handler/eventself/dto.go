@@ -57,14 +57,12 @@ type ownChallengeResponse struct {
 	// Hints (hints enabled): Content only once the team unlocked the hint.
 	Hints         []ownHintResponse `json:"Hints"`
 	HintCostTotal int32             `json:"HintCostTotal"`
-	// StageID is the stage of the task's set (null: the whole event). Closed: the stage closed and is not
-	// returnable (visible, no submissions or hints). Practice: solved after a returnable stage closed; the rating
-	// does not count it.
-	StageID  *uuid.UUID `json:"StageID"`
-	Closed   bool       `json:"Closed"`
-	Practice bool       `json:"Practice"`
+	// StageID is the stage of the task's set (null: the whole event). Closed: the part closed
+	// (visible, no submissions or hints).
+	StageID *uuid.UUID `json:"StageID"`
+	Closed  bool       `json:"Closed"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
-	// it now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint
+	// it now (after the hint penalty, the current value under dynamic scoring), the hint
 	// cost charged to the solve and the team member who submitted the accepted answer.
 	AwardedPoints *int32          `json:"AwardedPoints"`
 	HintPenalty   *int32          `json:"HintPenalty"`
@@ -87,11 +85,10 @@ func toLastAnswerResponse(v *eventUseCase.LastAnswerView) *lastAnswerResponse {
 }
 
 type teamAttemptResponse struct {
-	Answer   string    `json:"Answer"`
-	Correct  bool      `json:"Correct"`
-	At       time.Time `json:"At"`
-	ByName   string    `json:"ByName"`
-	Practice bool      `json:"Practice"`
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
 }
 
 // teamAttemptsResponse is the history of the own team's answers to a task, newest first.
@@ -109,11 +106,10 @@ type solverResponse struct {
 }
 
 type boardStageResponse struct {
-	ID         uuid.UUID `json:"ID"`
-	Name       string    `json:"Name"`
-	OpensAt    time.Time `json:"OpensAt"`
-	ClosesAt   time.Time `json:"ClosesAt"`
-	Returnable bool      `json:"Returnable"`
+	ID       uuid.UUID `json:"ID"`
+	Name     string    `json:"Name"`
+	OpensAt  time.Time `json:"OpensAt"`
+	ClosesAt time.Time `json:"ClosesAt"`
 	// State: open | closed (upcoming stages are never sent).
 	State string `json:"State"`
 }
@@ -195,7 +191,7 @@ func toOwnBoardResponse(eventID uuid.UUID, v eventUseCase.OwnBoardView) ownBoard
 		out.Challenges = append(out.Challenges, toOwnChallengeResponse(eventID, item))
 	}
 	for _, stage := range v.Stages {
-		out.Stages = append(out.Stages, boardStageResponse{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: stage.Returnable, State: string(stage.State)})
+		out.Stages = append(out.Stages, boardStageResponse{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, State: string(stage.State)})
 	}
 	if c := v.CurrentStage; c != nil {
 		out.CurrentStage = &currentStageResponse{ID: c.ID, Name: c.Name, OpensAt: c.OpensAt, EndsAt: c.EndsAt, Last: c.Last}
@@ -308,8 +304,6 @@ type teamResultAttemptResponse struct {
 	AutomaticCorrect, Correct                                  bool
 	Decision                                                   string
 	ReceivedAt                                                 time.Time
-	// Practice: made after a returnable stage closed; never rated.
-	Practice bool
 }
 type ownTeamResultsResponse struct {
 	Entry    scoreboardEntryResponse
@@ -475,7 +469,7 @@ func coverURL(eventID, eventChallengeID, fileID uuid.UUID) string {
 
 func toOwnChallengeResponse(eventID uuid.UUID, v eventUseCase.OwnChallengeView) ownChallengeResponse {
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Practice: v.Practice, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
 	if v.CoverFileID != nil {
@@ -506,7 +500,7 @@ func toOwnTeamResultsResponse(v eventUseCase.OwnTeamResultsView) ownTeamResultsR
 	}
 	attempts := make([]teamResultAttemptResponse, 0, len(v.Attempts))
 	for _, x := range v.Attempts {
-		attempts = append(attempts, teamResultAttemptResponse{ID: x.ID, EventTeamID: x.EventTeamID, UserID: x.UserID, TeamChallengeID: x.TeamChallengeID, EventChallengeID: x.EventChallengeID, ParticipantName: x.ParticipantName, Answer: x.Answer, AutomaticCorrect: x.AutomaticCorrect, Correct: x.Correct, Decision: x.Decision.String(), ReceivedAt: x.ReceivedAt, Practice: x.Practice})
+		attempts = append(attempts, teamResultAttemptResponse{ID: x.ID, EventTeamID: x.EventTeamID, UserID: x.UserID, TeamChallengeID: x.TeamChallengeID, EventChallengeID: x.EventChallengeID, ParticipantName: x.ParticipantName, Answer: x.Answer, AutomaticCorrect: x.AutomaticCorrect, Correct: x.Correct, Decision: x.Decision.String(), ReceivedAt: x.ReceivedAt})
 	}
 	return ownTeamResultsResponse{Entry: toScoreboardEntryResponse(v.Entry), Timeline: timeline, Attempts: attempts}
 }
@@ -830,8 +824,6 @@ type submitChallengeResponse struct {
 	FirstSolve bool `json:"FirstSolve"`
 	// LastAnswer is the own team's newest answer to the task (the one just given); null when the event hides it.
 	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
-	// Practice: the answer came after a returnable stage closed; verified, not rated.
-	Practice bool `json:"Practice"`
 	// Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).
 	Pending bool `json:"Pending"`
 }

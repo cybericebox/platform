@@ -13,9 +13,6 @@ type Attempt struct {
 	Answer                                            string
 	Correct                                           bool
 	ReceivedAt, CreatedAt                             time.Time
-	// Practice marks a submission made after a returnable stage closed: verified and shown to the team, but kept
-	// out of every rating read.
-	Practice bool
 	// Reviewed marks an answer to a question a person reviews (the verdict is a manual decision, or the answer was accepted
 	// at once); the queue of the reviewer lists these.
 	Reviewed bool

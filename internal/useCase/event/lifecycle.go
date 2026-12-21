@@ -56,6 +56,10 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 			return EventLifecycleView{}, err
 		}
 	}
+	lifecycle, err = u.withRunSettings(e.Lifecycle, lifecycle, in)
+	if err != nil {
+		return EventLifecycleView{}, err
+	}
 	if lifecycle.PublishAt.Before(e.AvailableFrom) ||
 		(!e.ArchiveAt.IsZero() && (!lifecycle.StartAt.Before(e.ArchiveAt) ||
 			(lifecycle.FinishAt != nil && lifecycle.FinishAt.After(e.ArchiveAt)) ||
@@ -95,7 +99,7 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionLifecycleUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
 	}
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, record)
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, false, record)
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
@@ -126,9 +130,37 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 	return view, nil
 }
 
+// withRunSettings carries the start by the button over a schedule edit: the press and its plan stay, the mode, the
+// countdown and ready-by change only when sent. After the press the start cannot be moved by a schedule edit (the end
+// can; the extension has its own call).
+func (u *EventUseCase) withRunSettings(old, next eventModel.Lifecycle, in UpdateLifecycleInput) (eventModel.Lifecycle, error) {
+	next.StartMode, next.CountdownSeconds, next.ReadyBy = old.StartMode, old.CountdownSeconds, old.ReadyBy
+	next.StartedAt, next.PlannedStartAt, next.PlannedFinishAt = old.StartedAt, old.PlannedStartAt, old.PlannedFinishAt
+	if !old.Configured && next.CountdownSeconds == 0 {
+		next.CountdownSeconds = eventModel.DefaultCountdownSeconds
+	}
+	if in.StartMode != nil {
+		if old.Pressed() && *in.StartMode != old.StartMode {
+			return eventModel.Lifecycle{}, eventModel.ErrEventLifecycleInvalid.Err()
+		}
+		next.StartMode = *in.StartMode
+	}
+	if in.CountdownSeconds != nil {
+		next.CountdownSeconds = *in.CountdownSeconds
+	}
+	if in.ReadyBy.Set {
+		next.ReadyBy = in.ReadyBy.Value
+	}
+	if old.Pressed() && !next.StartAt.Equal(old.StartAt) {
+		return eventModel.Lifecycle{}, eventModel.ErrEventLifecycleInvalid.Err()
+	}
+	return eventModel.NewLifecycleWithRun(next)
+}
+
 // saveLifecycleWithStages writes the event schedule after validating the stages within its new bounds.
 // Only explicitly bound, future stage dates follow the event schedule.
-func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, record func(context.Context) error) (int64, error) {
+// cancel takes a press back: the write then also demands, by the clock of the database, that more than a second is left to T0.
+func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, cancel bool, record func(context.Context) error) (int64, error) {
 	stages, err := u.stages.List(ctx, e.ID)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
@@ -137,7 +169,7 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		var affected int64
 		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 			var updateErr error
-			if affected, updateErr = tx.events.UpdateLifecycle(txCtx, e, expected); updateErr != nil {
+			if affected, updateErr = u.writeLifecycle(txCtx, tx.events, e, expected, cancel); updateErr != nil {
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event lifecycle").Err()
 			}
 			if affected == 0 {
@@ -181,7 +213,7 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		}
 	}
 
-	affected, err := u.eventsIn(txRepo).UpdateLifecycle(txCtx, e, expected)
+	affected, err := u.writeLifecycle(txCtx, u.eventsIn(txRepo), e, expected, cancel)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
 	}
@@ -203,6 +235,13 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
 	}
 	return affected, nil
+}
+
+func (u *EventUseCase) writeLifecycle(ctx context.Context, repo *eventRepo.Repository, e eventModel.Event, expected time.Time, cancel bool) (int64, error) {
+	if cancel {
+		return repo.UpdateRun(ctx, e, expected, true)
+	}
+	return repo.UpdateLifecycle(ctx, e, expected)
 }
 
 func (u *EventUseCase) eventsIn(repo IRepository) *eventRepo.Repository { return eventRepo.New(repo) }

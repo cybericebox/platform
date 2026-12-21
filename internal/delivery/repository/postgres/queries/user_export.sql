@@ -38,7 +38,6 @@ SELECT a.id,
        COALESCE(ec.snapshot ->> 'name', '')::text      AS challenge_name,
        a.answer,
        a.correct,
-       a.practice,
        a.received_at,
        a.ip
 FROM challenge_attempts a

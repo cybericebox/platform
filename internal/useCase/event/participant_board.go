@@ -117,7 +117,7 @@ func buildOwnBoard(challenges []OwnChallengeView, stages []eventModel.Stage, cou
 			continue
 		}
 		opened++
-		view.Stages = append(view.Stages, BoardStageView{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: stage.Returnable, State: stage.State(now)})
+		view.Stages = append(view.Stages, BoardStageView{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, State: stage.State(now)})
 		if stage.State(now) != eventModel.StageOpen {
 			continue
 		}
@@ -578,7 +578,7 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 			EventExerciseID: row.EventExerciseID, ID: challenge.ID, EventChallengeID: challenge.EventChallengeID, Snapshot: challenge.Snapshot, Readiness: challenge.Readiness,
 			SolvedAt: challenge.SolvedAt, Points: row.Points, Order: row.Order, GroupID: row.GroupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
 			ContentUpdatedAt: row.ContentUpdatedAt, Infrastructure: row.Infrastructure, HintsEnabled: row.HintsEnabled, BoardPublished: row.Published,
-			StageID: row.StageID, Closed: row.StagePhase == eventModel.StagePhaseClosed, Practice: row.PracticeSolved,
+			StageID: row.StageID, Closed: row.StagePhase == eventModel.StagePhaseClosed,
 			Prerequisites: make([]ChallengePrerequisiteView, 0), Files: make([]ChallengeFileView, 0),
 		}
 		solved := make([]bool, 0, len(prerequisites[challenge.EventChallengeID]))

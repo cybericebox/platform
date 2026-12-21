@@ -62,7 +62,7 @@ func TestFutureStagePinProtectsThirtyMinuteArtifactThroughFourHourNeed(t *testin
 	require.NoError(t, f.uc.AdmitEventLabStart(ctx, f.eventID, f.blueID, labID, eventLabModel.Compute{CPUMillicores: 750, MemoryBytes: 512 << 20}, 1<<30))
 	now := time.Now().UTC()
 	stageID := uuid.Must(uuid.NewV7())
-	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_stages(id,event_id,name,opens_at,closes_at,returnable,lab_retention_minutes,created_at,updated_at) VALUES($1,$2,'Future dependency',$3,$4,false,30,$5,$5)`, stageID, f.eventID, now.Add(4*time.Hour), now.Add(5*time.Hour), now)
+	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_stages(id,event_id,name,opens_at,closes_at,lab_retention_minutes,created_at,updated_at) VALUES($1,$2,'Future dependency',$3,$4,30,$5,$5)`, stageID, f.eventID, now.Add(4*time.Hour), now.Add(5*time.Hour), now)
 	require.NoError(t, err)
 	_, err = f.db.Pool.Exec(ctx, `UPDATE event_team_labs SET retention_minutes=30,retention_until=$2 WHERE id=$1`, labID, now.Add(30*time.Minute))
 	require.NoError(t, err)

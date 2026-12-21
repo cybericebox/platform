@@ -16798,7 +16798,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/stages/{stageID}": {
             "put": {
-                "description": "Upcoming: everything. Open: name, Returnable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.",
+                "description": "Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.",
                 "consumes": [
                     "application/json"
                 ],
@@ -34321,10 +34321,6 @@ const docTemplate = `{
                 "pending": {
                     "description": "Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.",
                     "type": "boolean"
-                },
-                "practice": {
-                    "description": "Practice: the answer came after a returnable stage closed; it was verified but is not rated.",
-                    "type": "boolean"
                 }
             }
         },
@@ -34883,6 +34879,16 @@ const docTemplate = `{
                 "ClosesWithEvent": {
                     "type": "boolean"
                 },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
+                "KeepReadable": {
+                    "type": "boolean"
+                },
+                "Kind": {
+                    "description": "Kind, StartMode, CountdownSeconds and KeepReadable are optional (see the stage response).",
+                    "type": "integer"
+                },
                 "LabRetentionMinutes": {
                     "type": "integer"
                 },
@@ -34895,8 +34901,8 @@ const docTemplate = `{
                 "OpensWithEvent": {
                     "type": "boolean"
                 },
-                "Returnable": {
-                    "type": "boolean"
+                "StartMode": {
+                    "type": "integer"
                 }
             }
         },
@@ -35867,6 +35873,9 @@ const docTemplate = `{
                 "ClosesWithEvent": {
                     "type": "boolean"
                 },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
                 "DeployLeadMinutes": {
                     "description": "DeployLeadMinutes is the lead the platform computes for the labs that open with this stage: their deploy\nstarts that long before OpensAt (0 when unknown).",
                     "type": "integer"
@@ -35877,6 +35886,13 @@ const docTemplate = `{
                 },
                 "ID": {
                     "type": "string"
+                },
+                "KeepReadable": {
+                    "type": "boolean"
+                },
+                "Kind": {
+                    "description": "Kind: 0 tasks, 1 attack-defense (not playable yet). StartMode: 0 by the schedule, 1 by the button.",
+                    "type": "integer"
                 },
                 "LabRetentionMinutes": {
                     "type": "integer",
@@ -35894,8 +35910,17 @@ const docTemplate = `{
                 "OpensWithEvent": {
                     "type": "boolean"
                 },
-                "Returnable": {
-                    "type": "boolean"
+                "PlannedClosesAt": {
+                    "type": "string"
+                },
+                "PlannedOpensAt": {
+                    "type": "string"
+                },
+                "StartMode": {
+                    "type": "integer"
+                },
+                "StartedAt": {
+                    "type": "string"
                 },
                 "State": {
                     "description": "State is computed from time: upcoming | open | closed.",
@@ -36168,6 +36193,9 @@ const docTemplate = `{
                 "Configured": {
                     "type": "boolean"
                 },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
                 "FinishAt": {
                     "type": "string"
                 },
@@ -36177,7 +36205,16 @@ const docTemplate = `{
                 "JoinPolicy": {
                     "type": "integer"
                 },
+                "PlannedFinishAt": {
+                    "type": "string"
+                },
+                "PlannedStartAt": {
+                    "type": "string"
+                },
                 "PublishAt": {
+                    "type": "string"
+                },
+                "ReadyBy": {
                     "type": "string"
                 },
                 "ReservationShortenedTo": {
@@ -36189,6 +36226,13 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "StartAt": {
+                    "type": "string"
+                },
+                "StartMode": {
+                    "description": "StartMode: 0 by the schedule, 1 by the button. StartAt is the real start once StartedAt is set (the press); the\nplan is kept in PlannedStartAt / PlannedFinishAt. ReadyBy is when the machines must be ready (null: the start).",
+                    "type": "integer"
+                },
+                "StartedAt": {
                     "type": "string"
                 },
                 "Status": {
@@ -37115,9 +37159,6 @@ const docTemplate = `{
                 },
                 "Points": {
                     "type": "integer"
-                },
-                "Practice": {
-                    "type": "boolean"
                 },
                 "Prerequisites": {
                     "type": "array",
@@ -38746,6 +38787,15 @@ const docTemplate = `{
                 "ClosesWithEvent": {
                     "type": "boolean"
                 },
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
+                "KeepReadable": {
+                    "type": "boolean"
+                },
+                "Kind": {
+                    "type": "integer"
+                },
                 "LabRetentionMinutes": {
                     "type": "integer"
                 },
@@ -38758,8 +38808,8 @@ const docTemplate = `{
                 "OpensWithEvent": {
                     "type": "boolean"
                 },
-                "Returnable": {
-                    "type": "boolean"
+                "StartMode": {
+                    "type": "integer"
                 }
             }
         },
@@ -38783,6 +38833,9 @@ const docTemplate = `{
         "event.updateLifecycleRequest": {
             "type": "object",
             "properties": {
+                "CountdownSeconds": {
+                    "type": "integer"
+                },
                 "FinishAt": {
                     "type": "string"
                 },
@@ -38792,8 +38845,15 @@ const docTemplate = `{
                 "PublishAt": {
                     "type": "string"
                 },
+                "ReadyBy": {
+                    "type": "string"
+                },
                 "StartAt": {
                     "type": "string"
+                },
+                "StartMode": {
+                    "description": "StartMode, CountdownSeconds and ReadyBy are optional: left out they keep their value; ReadyBy null clears it.",
+                    "type": "integer"
                 },
                 "WithdrawAt": {
                     "type": "string"
@@ -41755,9 +41815,6 @@ const docTemplate = `{
                 "OpensAt": {
                     "type": "string"
                 },
-                "Returnable": {
-                    "type": "boolean"
-                },
                 "State": {
                     "description": "State: open | closed (upcoming stages are never sent).",
                     "type": "string"
@@ -42347,7 +42404,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "AwardedPoints": {
-                    "description": "AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for\nit now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint\ncost charged to the solve and the team member who submitted the accepted answer.",
+                    "description": "AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for\nit now (after the hint penalty, the current value under dynamic scoring), the hint\ncost charged to the solve and the team member who submitted the accepted answer.",
                     "type": "integer"
                 },
                 "Closed": {
@@ -42430,9 +42487,6 @@ const docTemplate = `{
                 "Points": {
                     "type": "integer"
                 },
-                "Practice": {
-                    "type": "boolean"
-                },
                 "Prerequisites": {
                     "type": "array",
                     "items": {
@@ -42464,7 +42518,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/eventself.solverResponse"
                 },
                 "StageID": {
-                    "description": "StageID is the stage of the task's set (null: the whole event). Closed: the stage closed and is not\nreturnable (visible, no submissions or hints). Practice: solved after a returnable stage closed; the rating\ndoes not count it.",
+                    "description": "StageID is the stage of the task's set (null: the whole event). Closed: the part closed\n(visible, no submissions or hints).",
                     "type": "string"
                 }
             }
@@ -43186,10 +43240,6 @@ const docTemplate = `{
                 "Pending": {
                     "description": "Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).",
                     "type": "boolean"
-                },
-                "Practice": {
-                    "description": "Practice: the answer came after a returnable stage closed; verified, not rated.",
-                    "type": "boolean"
                 }
             }
         },
@@ -43218,9 +43268,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Correct": {
-                    "type": "boolean"
-                },
-                "Practice": {
                     "type": "boolean"
                 }
             }
@@ -54502,9 +54549,6 @@ const docTemplate = `{
                 },
                 "ip": {
                     "type": "string"
-                },
-                "practice": {
-                    "type": "boolean"
                 },
                 "receivedAt": {
                     "type": "string"

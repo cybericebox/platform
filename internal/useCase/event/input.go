@@ -45,6 +45,10 @@ type UpdateLifecycleInput struct {
 	StartAt    time.Time
 	FinishAt   *time.Time
 	WithdrawAt *time.Time
+	// StartMode, CountdownSeconds and ReadyBy are the start by the button: left out they keep their value.
+	StartMode        *eventModel.StartMode
+	CountdownSeconds *int
+	ReadyBy          OptionalTime
 }
 
 type ConfigureParticipantFormInput struct {
@@ -300,6 +304,18 @@ func (o OptionalLimit) Or(fallback *int32) *int32 {
 		return fallback
 	}
 	return o.Value
+}
+
+// OptionalTime is a nullable time that tells "not sent" from "sent as null".
+type OptionalTime struct {
+	Set   bool
+	Value *time.Time
+}
+
+// UnmarshalJSON marks the value as sent; null leaves Value nil.
+func (o *OptionalTime) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
 }
 
 // HintCostInput overrides (Cost) or resets (nil) one hint's cost.

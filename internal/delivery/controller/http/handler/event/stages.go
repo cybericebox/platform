@@ -7,8 +7,25 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
+
+func stageKindPtr(v *int16) *eventModel.StageKind {
+	if v == nil {
+		return nil
+	}
+	k := eventModel.StageKind(*v)
+	return &k
+}
+
+func startModePtr(v *int16) *eventModel.StartMode {
+	if v == nil {
+		return nil
+	}
+	m := eventModel.StartMode(*v)
+	return &m
+}
 
 type eventStageResponse struct {
 	LabRetentionMinutes *int32    `json:"LabRetentionMinutes" extensions:"x-nullable"`
@@ -16,9 +33,16 @@ type eventStageResponse struct {
 	Name                string    `json:"Name"`
 	OpensAt             time.Time `json:"OpensAt"`
 	ClosesAt            time.Time `json:"ClosesAt"`
-	Returnable          bool      `json:"Returnable"`
-	OpensWithEvent      bool      `json:"OpensWithEvent"`
-	ClosesWithEvent     bool      `json:"ClosesWithEvent"`
+	// Kind: 0 tasks, 1 attack-defense (not playable yet). StartMode: 0 by the schedule, 1 by the button.
+	Kind             int16      `json:"Kind"`
+	StartMode        int16      `json:"StartMode"`
+	StartedAt        *time.Time `json:"StartedAt"`
+	PlannedOpensAt   *time.Time `json:"PlannedOpensAt"`
+	PlannedClosesAt  *time.Time `json:"PlannedClosesAt"`
+	CountdownSeconds int        `json:"CountdownSeconds"`
+	KeepReadable     bool       `json:"KeepReadable"`
+	OpensWithEvent   bool       `json:"OpensWithEvent"`
+	ClosesWithEvent  bool       `json:"ClosesWithEvent"`
 	// State is computed from time: upcoming | open | closed.
 	State string `json:"State"`
 	// First and Last mark the stage’s place in time order. All stages have independent dates.
@@ -34,9 +58,13 @@ type createEventStageRequest struct {
 	Name                string    `json:"Name"`
 	OpensAt             time.Time `json:"OpensAt"`
 	ClosesAt            time.Time `json:"ClosesAt"`
-	Returnable          bool      `json:"Returnable"`
-	OpensWithEvent      bool      `json:"OpensWithEvent"`
-	ClosesWithEvent     bool      `json:"ClosesWithEvent"`
+	// Kind, StartMode, CountdownSeconds and KeepReadable are optional (see the stage response).
+	Kind             int16 `json:"Kind"`
+	StartMode        int16 `json:"StartMode"`
+	CountdownSeconds *int  `json:"CountdownSeconds"`
+	KeepReadable     *bool `json:"KeepReadable"`
+	OpensWithEvent   bool  `json:"OpensWithEvent"`
+	ClosesWithEvent  bool  `json:"ClosesWithEvent"`
 }
 
 type updateEventStageRequest struct {
@@ -44,7 +72,10 @@ type updateEventStageRequest struct {
 	Name                *string                    `json:"Name"`
 	OpensAt             *time.Time                 `json:"OpensAt"`
 	ClosesAt            *time.Time                 `json:"ClosesAt"`
-	Returnable          *bool                      `json:"Returnable"`
+	Kind                *int16                     `json:"Kind"`
+	StartMode           *int16                     `json:"StartMode"`
+	CountdownSeconds    *int                       `json:"CountdownSeconds"`
+	KeepReadable        *bool                      `json:"KeepReadable"`
 	OpensWithEvent      *bool                      `json:"OpensWithEvent"`
 	ClosesWithEvent     *bool                      `json:"ClosesWithEvent"`
 	// CloseNow ends an open stage now (Close now).
@@ -57,7 +88,7 @@ type setEventExerciseStageRequest struct {
 }
 
 func toEventStageResponse(v eventUseCase.EventStageView) eventStageResponse {
-	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Returnable: v.Returnable, OpensWithEvent: v.OpensWithEvent, ClosesWithEvent: v.ClosesWithEvent, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
+	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Kind: int16(v.Kind), StartMode: int16(v.StartMode), StartedAt: v.StartedAt, PlannedOpensAt: v.PlannedOpensAt, PlannedClosesAt: v.PlannedClosesAt, CountdownSeconds: v.CountdownSeconds, KeepReadable: v.KeepReadable, OpensWithEvent: v.OpensWithEvent, ClosesWithEvent: v.ClosesWithEvent, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
 }
 
 // listEventStages godoc
@@ -104,7 +135,7 @@ func (h *Handler) createEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Returnable: req.Returnable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent})
+	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: eventModel.StageKind(req.Kind), StartMode: eventModel.StartMode(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -127,7 +158,7 @@ func parseStageParams(ctx *gin.Context) (eventID, stageID uuid.UUID, ok bool) {
 
 // updateEventStage godoc
 // @Summary Update a stage by what its state allows
-// @Description Upcoming: everything. Open: name, Returnable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.
+// @Description Upcoming: everything. Open: name, KeepReadable and ClosesAt (in the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked, stage_opened_locked.
 // @Tags events
 // @Accept json
 // @Produce json
@@ -147,7 +178,7 @@ func (h *Handler) updateEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Returnable: req.Returnable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent, CloseNow: req.CloseNow})
+	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: stageKindPtr(req.Kind), StartMode: startModePtr(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent, CloseNow: req.CloseNow})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

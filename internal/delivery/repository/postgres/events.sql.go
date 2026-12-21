@@ -84,7 +84,7 @@ CROSS JOIN LATERAL (
          WHEN available_from > $2::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
-         WHEN start_at > $2::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
          ELSE 'started' END]
@@ -98,7 +98,7 @@ WHERE ($3::text = '' OR tag ILIKE '%' || $3::text || '%'
          WHEN available_from > $2::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $2::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $2::timestamptz THEN 'withdrawn'
-         WHEN start_at > $2::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $2::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $2::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $2::timestamptz) THEN 'finished'
          ELSE 'started' END = $4::text)
@@ -174,7 +174,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          WHEN available_from > $3::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN start_at > $3::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
          ELSE 'started' END = $2::text)
@@ -256,7 +256,7 @@ VALUES ($1, $2, $3, $4,
         false,
         $7, $8, $9, $10,
         $5::timestamptz, $5::timestamptz,
-        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by
 `
 
 type CreateEventParams struct {
@@ -319,6 +319,12 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
 		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
 	)
 	return i, err
 }
@@ -351,7 +357,7 @@ func (q *Queries) EventTagExists(ctx context.Context, tag string) (bool, error) 
 }
 
 const getEventByID = `-- name: GetEventByID :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by
 FROM events
 WHERE id = $1
 `
@@ -387,8 +393,26 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
 		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
 	)
 	return i, err
+}
+
+const getEventClock = `-- name: GetEventClock :one
+SELECT clock_timestamp()::timestamptz AS now
+`
+
+// The clock of the database: the start by the button counts by it, never by the clock of a process.
+func (q *Queries) GetEventClock(ctx context.Context) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getEventClock)
+	var now time.Time
+	err := row.Scan(&now)
+	return now, err
 }
 
 const getEventScoringPopulation = `-- name: GetEventScoringPopulation :one
@@ -405,7 +429,7 @@ func (q *Queries) GetEventScoringPopulation(ctx context.Context, eventID uuid.UU
 }
 
 const getLiveEventByTag = `-- name: GetLiveEventByTag :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by
 FROM events
 WHERE tag = $1
   AND available_from <= $2::timestamptz
@@ -452,6 +476,12 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
 		&i.StaticPoints,
+		&i.StartMode,
+		&i.StartedAt,
+		&i.PlannedStartAt,
+		&i.PlannedFinishAt,
+		&i.CountdownSeconds,
+		&i.ReadyBy,
 	)
 	return i, err
 }
@@ -636,7 +666,7 @@ func (q *Queries) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventsCursor = `-- name: ListEventsCursor :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -694,6 +724,12 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
 			&i.StaticPoints,
+			&i.StartMode,
+			&i.StartedAt,
+			&i.PlannedStartAt,
+			&i.PlannedFinishAt,
+			&i.CountdownSeconds,
+			&i.ReadyBy,
 		); err != nil {
 			return nil, err
 		}
@@ -713,7 +749,7 @@ LEFT JOIN event_scoring_populations p ON p.event_id = e.id
 WHERE p.event_id IS NULL
   AND e.lifecycle_configured
   AND e.join_policy = 0
-  AND e.start_at <= $1
+  AND event_started(e.start_at, e.start_mode, e.started_at, $1)
   AND c.participation IS NOT NULL
 ORDER BY e.start_at ASC
 `
@@ -744,7 +780,7 @@ func (q *Queries) ListEventsDueForScoringPopulation(ctx context.Context, now tim
 }
 
 const listEventsPage = `-- name: ListEventsPage :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -753,7 +789,7 @@ WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
          WHEN available_from > $3::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 'withdrawn'
-         WHEN start_at > $3::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 'finished'
          ELSE 'started' END = $2::text)
@@ -776,7 +812,7 @@ ORDER BY
          WHEN available_from > $3::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN start_at > $3::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
          ELSE 3 END END ASC,
@@ -785,7 +821,7 @@ ORDER BY
          WHEN available_from > $3::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > $3::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= $3::timestamptz THEN 5
-         WHEN start_at > $3::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, $3::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $3::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= $3::timestamptz) THEN 4
          ELSE 3 END END DESC,
@@ -872,6 +908,12 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
 			&i.StaticPoints,
+			&i.StartMode,
+			&i.StartedAt,
+			&i.PlannedStartAt,
+			&i.PlannedFinishAt,
+			&i.CountdownSeconds,
+			&i.ReadyBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1041,10 +1083,16 @@ SET join_policy        = $1,
     finish_at          = $4,
     withdraw_at        = $5,
     manual_finished_at = $6,
-    updated_at         = $7,
-    updated_by         = $8
-WHERE id = $9
-  AND updated_at IS NOT DISTINCT FROM $10
+    start_mode         = $7,
+    started_at         = $8,
+    planned_start_at   = $9,
+    planned_finish_at  = $10,
+    countdown_seconds  = $11,
+    ready_by           = $12,
+    updated_at         = $13,
+    updated_by         = $14
+WHERE id = $15
+  AND updated_at IS NOT DISTINCT FROM $16
 `
 
 type UpdateEventLifecycleParams struct {
@@ -1054,6 +1102,12 @@ type UpdateEventLifecycleParams struct {
 	FinishAt          pgtype.Timestamptz `json:"finish_at"`
 	WithdrawAt        pgtype.Timestamptz `json:"withdraw_at"`
 	ManualFinishedAt  pgtype.Timestamptz `json:"manual_finished_at"`
+	StartMode         int16              `json:"start_mode"`
+	StartedAt         pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt    pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt   pgtype.Timestamptz `json:"planned_finish_at"`
+	CountdownSeconds  int32              `json:"countdown_seconds"`
+	ReadyBy           pgtype.Timestamptz `json:"ready_by"`
 	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy         uuid.NullUUID      `json:"updated_by"`
 	ID                uuid.UUID          `json:"id"`
@@ -1071,6 +1125,12 @@ func (q *Queries) UpdateEventLifecycle(ctx context.Context, arg UpdateEventLifec
 		arg.FinishAt,
 		arg.WithdrawAt,
 		arg.ManualFinishedAt,
+		arg.StartMode,
+		arg.StartedAt,
+		arg.PlannedStartAt,
+		arg.PlannedFinishAt,
+		arg.CountdownSeconds,
+		arg.ReadyBy,
 		arg.UpdatedAt,
 		arg.UpdatedBy,
 		arg.ID,
@@ -1107,6 +1167,59 @@ func (q *Queries) UpdateEventPublicName(ctx context.Context, arg UpdateEventPubl
 		arg.UpdatedBy,
 		arg.ID,
 		arg.ExpectedUpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateEventRun = `-- name: UpdateEventRun :execrows
+UPDATE events
+SET start_at          = $1,
+    finish_at         = $2,
+    withdraw_at       = $3,
+    started_at        = $4,
+    planned_start_at  = $5,
+    planned_finish_at = $6,
+    updated_at        = $7,
+    updated_by        = $8
+WHERE id = $9
+  AND updated_at IS NOT DISTINCT FROM $10
+  AND (NOT $11::boolean
+       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+`
+
+type UpdateEventRunParams struct {
+	StartAt           time.Time          `json:"start_at"`
+	FinishAt          pgtype.Timestamptz `json:"finish_at"`
+	WithdrawAt        pgtype.Timestamptz `json:"withdraw_at"`
+	StartedAt         pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt    pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt   pgtype.Timestamptz `json:"planned_finish_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
+	UpdatedBy         uuid.NullUUID      `json:"updated_by"`
+	ID                uuid.UUID          `json:"id"`
+	ExpectedUpdatedAt pgtype.Timestamptz `json:"expected_updated_at"`
+	Cancel            bool               `json:"cancel"`
+}
+
+// The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
+// (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
+// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
+func (q *Queries) UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateEventRun,
+		arg.StartAt,
+		arg.FinishAt,
+		arg.WithdrawAt,
+		arg.StartedAt,
+		arg.PlannedStartAt,
+		arg.PlannedFinishAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.ID,
+		arg.ExpectedUpdatedAt,
+		arg.Cancel,
 	)
 	if err != nil {
 		return 0, err

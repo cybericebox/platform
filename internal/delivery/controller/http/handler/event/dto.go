@@ -201,6 +201,14 @@ type lifecycleResponse struct {
 	Status         string                     `json:"Status"`
 	UpdatedAt      time.Time                  `json:"UpdatedAt"`
 	Infrastructure infrastructurePlanResponse `json:"Infrastructure"`
+	// StartMode: 0 by the schedule, 1 by the button. StartAt is the real start once StartedAt is set (the press); the
+	// plan is kept in PlannedStartAt / PlannedFinishAt. ReadyBy is when the machines must be ready (null: the start).
+	StartMode        int16      `json:"StartMode"`
+	StartedAt        *time.Time `json:"StartedAt"`
+	PlannedStartAt   *time.Time `json:"PlannedStartAt"`
+	PlannedFinishAt  *time.Time `json:"PlannedFinishAt"`
+	CountdownSeconds int        `json:"CountdownSeconds"`
+	ReadyBy          *time.Time `json:"ReadyBy"`
 	// ReservationShortenedTo is set only in the answer to a schedule change that ended the event's reservation
 	// earlier (the withdrawal is before the old end): the new end of the reservation, where the labs are stopped and
 	// deleted. RunningLabs is how many labs ran at that moment. The UI confirms before saving.
@@ -222,6 +230,10 @@ type updateLifecycleRequest struct {
 	StartAt    time.Time  `json:"StartAt"`
 	FinishAt   *time.Time `json:"FinishAt"`
 	WithdrawAt *time.Time `json:"WithdrawAt"`
+	// StartMode, CountdownSeconds and ReadyBy are optional: left out they keep their value; ReadyBy null clears it.
+	StartMode        *int16                    `json:"StartMode"`
+	CountdownSeconds *int                      `json:"CountdownSeconds"`
+	ReadyBy          eventUseCase.OptionalTime `json:"ReadyBy" swaggertype:"string"`
 }
 
 type participantFormResponse struct {
@@ -361,6 +373,8 @@ func toLifecycleResponse(v eventUseCase.EventLifecycleView) lifecycleResponse {
 
 		ReservationShortenedTo: v.ReservationShortenedTo,
 		RunningLabs:            v.RunningLabs,
+		StartMode:              int16(v.StartMode), StartedAt: v.StartedAt, PlannedStartAt: v.PlannedStartAt, PlannedFinishAt: v.PlannedFinishAt,
+		CountdownSeconds: v.CountdownSeconds, ReadyBy: v.ReadyBy,
 	}
 	if v.Configured {
 		result.PublishAt = &v.PublishAt
@@ -380,6 +394,7 @@ func (r updateLifecycleRequest) toInput() eventUseCase.UpdateLifecycleInput {
 		StartAt:    r.StartAt,
 		FinishAt:   r.FinishAt,
 		WithdrawAt: r.WithdrawAt,
+		StartMode:  startModePtr(r.StartMode), CountdownSeconds: r.CountdownSeconds, ReadyBy: r.ReadyBy,
 	}
 }
 

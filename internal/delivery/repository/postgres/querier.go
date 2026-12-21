@@ -641,6 +641,8 @@ type Querier interface {
 	GetEventChallengeAccess(ctx context.Context, arg GetEventChallengeAccessParams) (GetEventChallengeAccessRow, error)
 	GetEventChallengeByID(ctx context.Context, arg GetEventChallengeByIDParams) (EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg GetEventChallengeForEventParams) (EventChallenge, error)
+	// The clock of the database: the start by the button counts by it, never by the clock of a process.
+	GetEventClock(ctx context.Context) (time.Time, error)
 	GetEventConfig(ctx context.Context, eventID uuid.UUID) (EventConfig, error)
 	// The live layout is the event's first screen (see event_live_screens.sql).
 	GetEventContentSettings(ctx context.Context, eventID uuid.UUID) (GetEventContentSettingsRow, error)
@@ -1459,7 +1461,7 @@ type Querier interface {
 	// fork source name, infrastructure and a pending proposal.
 	ListExerciseCardExtras(ctx context.Context, ids []uuid.UUID) ([]ListExerciseCardExtrasRow, error)
 	// Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
-	// solved it (a correct attempt that is not practice).
+	// solved it (a correct attempt).
 	ListExerciseChallengeAnswerCounts(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseChallengeAnswerCountsRow, error)
 	// Which of the files the task stores as its copy of a content (a co-author's upload found by the hash lookup).
 	ListExerciseHeldFiles(ctx context.Context, arg ListExerciseHeldFilesParams) ([]uuid.UUID, error)
@@ -1936,7 +1938,7 @@ type Querier interface {
 	ListTeamChallengesForRefresh(ctx context.Context, ids []uuid.UUID) ([]ListTeamChallengesForRefreshRow, error)
 	ListTeamHintUnlocks(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamHintUnlocksRow, error)
 	ListTeamInfrastructureLabs(ctx context.Context, eventTeamID uuid.UUID) ([]LabBinding, error)
-	// The newest answer of one team to each of its tasks (all attempts, practice ones included).
+	// The newest answer of one team to each of its tasks.
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
 	// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
@@ -1947,9 +1949,8 @@ type Querier interface {
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.
 	ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamScoreTimelineRow, error)
-	// Per solved task of the team (rated or practice): the points the team holds for it now (the solve reward after
-	// hints, with balance-mode penalties; 0 for a practice solve, which is never rated), the hint cost charged to the
-	// solve and the member who submitted the first accepted answer.
+	// Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
+	// balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 	ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamSolveAwardsRow, error)
 	// Which of the given LabGroup names still hold at least one test deploy row, expired or not
 	// (an expired row is cleaned up by the test deploy job, not by the sweep). A static test has no lab and
@@ -2636,6 +2637,10 @@ type Querier interface {
 	// batched last_seen): only while the secret is still the one that was checked (updated_at), so a result for a
 	// token that was replaced meanwhile is dropped.
 	UpdateEventRegistrySecretCheck(ctx context.Context, arg UpdateEventRegistrySecretCheckParams) (int64, error)
+	// The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
+	// (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
+	// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
+	UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg UpdateEventScoringProfileParams) (int64, error)
 	UpdateEventStage(ctx context.Context, arg UpdateEventStageParams) (EventStage, error)
 	UpdateEventTeam(ctx context.Context, arg UpdateEventTeamParams) (int64, error)
@@ -2747,8 +2752,6 @@ type Querier interface {
 	UpsertPlatformSignalNotificationDefault(ctx context.Context, arg UpsertPlatformSignalNotificationDefaultParams) (PlatformSignalNotificationDefault, error)
 	// Only a team task of the event may be reviewed: no row when it is not.
 	UpsertSolveIntegrityReview(ctx context.Context, arg UpsertSolveIntegrityReviewParams) (uuid.UUID, error)
-	// A correct answer after a returnable stage closed: shown to the team, never rated.
-	UpsertTeamChallengePracticeSolve(ctx context.Context, arg UpsertTeamChallengePracticeSolveParams) error
 	UpsertTeamChallengeSolve(ctx context.Context, arg UpsertTeamChallengeSolveParams) error
 	UpsertUserSetting(ctx context.Context, arg UpsertUserSettingParams) error
 	// Refuses (no row) a new table key once the person holds max_tables of them; changing a known one always works.

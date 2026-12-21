@@ -218,7 +218,7 @@ const listExerciseChallengeAnswerCounts = `-- name: ListExerciseChallengeAnswerC
 SELECT ch.event_exercise_id,
        ch.task_id,
        count(a.id)::int AS attempts,
-       count(DISTINCT tc.id) FILTER (WHERE a.correct AND NOT a.practice)::int AS solves
+       count(DISTINCT tc.id) FILTER (WHERE a.correct)::int AS solves
 FROM event_challenges ch
 JOIN event_exercises ee ON ee.id = ch.event_exercise_id
 LEFT JOIN team_challenges tc ON tc.event_challenge_id = ch.id
@@ -236,7 +236,7 @@ type ListExerciseChallengeAnswerCountsRow struct {
 }
 
 // Recorded answers per board challenge of the active attachments of an exercise: every attempt, and the teams that
-// solved it (a correct attempt that is not practice).
+// solved it (a correct attempt).
 func (q *Queries) ListExerciseChallengeAnswerCounts(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseChallengeAnswerCountsRow, error) {
 	rows, err := q.db.Query(ctx, listExerciseChallengeAnswerCounts, exerciseID)
 	if err != nil {

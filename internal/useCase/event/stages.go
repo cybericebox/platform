@@ -29,7 +29,13 @@ type EventStageView struct {
 	Name                string
 	OpensAt             time.Time
 	ClosesAt            time.Time
-	Returnable          bool
+	Kind                eventModel.StageKind
+	StartMode           eventModel.StartMode
+	StartedAt           *time.Time
+	PlannedOpensAt      *time.Time
+	PlannedClosesAt     *time.Time
+	CountdownSeconds    int
+	KeepReadable        bool
 	OpensWithEvent      bool
 	ClosesWithEvent     bool
 	State               eventModel.StageState
@@ -46,9 +52,14 @@ type CreateStageInput struct {
 	Name                string
 	OpensAt             time.Time
 	ClosesAt            time.Time
-	Returnable          bool
-	OpensWithEvent      bool
-	ClosesWithEvent     bool
+	// Kind, StartMode, CountdownSeconds and KeepReadable are optional: the zero values are a tasks part started by
+	// the schedule that keeps finished tasks readable.
+	Kind             eventModel.StageKind
+	StartMode        eventModel.StartMode
+	CountdownSeconds *int
+	KeepReadable     *bool
+	OpensWithEvent   bool
+	ClosesWithEvent  bool
 }
 
 // UpdateStageInput is a partial update; nil fields keep their value.
@@ -57,7 +68,10 @@ type UpdateStageInput struct {
 	Name                *string
 	OpensAt             *time.Time
 	ClosesAt            *time.Time
-	Returnable          *bool
+	Kind                *eventModel.StageKind
+	StartMode           *eventModel.StartMode
+	CountdownSeconds    *int
+	KeepReadable        *bool
 	OpensWithEvent      *bool
 	ClosesWithEvent     *bool
 	// CloseNow is "close now": an open stage ends now.
@@ -68,7 +82,8 @@ func toStageViews(stages []eventModel.Stage, now time.Time) []EventStageView {
 	out := make([]EventStageView, 0, len(stages))
 	for i, stage := range stages {
 		out = append(out, EventStageView{LabRetentionMinutes: stage.LabRetentionMinutes, ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt,
-			Returnable: stage.Returnable, OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
+			Kind: stage.Kind, StartMode: stage.StartMode, StartedAt: stage.StartedAt, PlannedOpensAt: stage.PlannedOpensAt, PlannedClosesAt: stage.PlannedClosesAt,
+			CountdownSeconds: stage.CountdownSeconds, KeepReadable: stage.KeepReadable, OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
 	}
 	return out
 }
@@ -184,9 +199,22 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	if err != nil {
 		return EventStageView{}, err
 	}
-	candidate, err := eventModel.NewStage(eventID, in.Name, eventModel.StageDates{OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent}, in.Returnable, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, now)
+	candidate, err := eventModel.NewStage(eventID, in.Name, eventModel.StageDates{OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent}, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, now)
 	if err != nil {
 		return EventStageView{}, err
+	}
+	if in.Kind == eventModel.StageKindAttackDefense {
+		return EventStageView{}, eventModel.ErrEventStageKindUnsupported.Err()
+	}
+	countdown := eventModel.DefaultCountdownSeconds
+	if in.CountdownSeconds != nil {
+		countdown = *in.CountdownSeconds
+	}
+	if err = candidate.SetRun(in.Kind, in.StartMode, countdown); err != nil {
+		return EventStageView{}, err
+	}
+	if in.KeepReadable != nil {
+		candidate.KeepReadable = *in.KeepReadable
 	}
 
 	repo := eventStageRepo.New(txRepo)
@@ -275,7 +303,10 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if err = eventModel.CheckExpectedVersion(ctx, stages[index].UpdatedAt); err != nil {
 		return EventStageView{}, err
 	}
-	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Returnable: in.Returnable, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
+	if in.Kind != nil && *in.Kind == eventModel.StageKindAttackDefense {
+		return EventStageView{}, eventModel.ErrEventStageKindUnsupported.Err()
+	}
+	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Kind: in.Kind, StartMode: in.StartMode, CountdownSeconds: in.CountdownSeconds, KeepReadable: in.KeepReadable, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
 		now, e.Lifecycle.StartAt, e.Lifecycle.FinishAt)
 	if err != nil {
 		return EventStageView{}, err
@@ -521,6 +552,6 @@ func (u *EventUseCase) invalidateLeadPlan(eventID uuid.UUID) {
 
 // stageFacts is the short state of a stage as the event journal keeps it.
 func stageFacts(s eventModel.Stage) eventJournalModel.Facts {
-	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "returnable": s.Returnable,
+	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "kind": int(s.Kind), "start_mode": int(s.StartMode), "keep_readable": s.KeepReadable,
 		"opens_with_event": s.OpensWithEvent, "closes_with_event": s.ClosesWithEvent}
 }

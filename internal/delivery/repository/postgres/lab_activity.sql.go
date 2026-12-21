@@ -269,7 +269,7 @@ FROM events e
          LEFT JOIN event_assistant_stats m ON m.event_id = e.id
          JOIN lab_bindings lb ON lb.event_id = e.id
 WHERE COALESCE(m.mode, $1::smallint) >= 2
-  AND e.start_at <= $2::timestamptz
+  AND event_started(e.start_at, e.start_mode, e.started_at, $2::timestamptz)
   AND COALESCE(e.manual_finished_at, e.finish_at, 'infinity'::timestamptz) + interval '1 hour' > $2::timestamptz
 ORDER BY 1
 `
@@ -305,7 +305,7 @@ const listLabAddressGroups = `-- name: ListLabAddressGroups :many
 SELECT DISTINCT lb.lab_group_name
 FROM events e
          JOIN lab_bindings lb ON lb.event_id = e.id
-WHERE e.start_at <= $1::timestamptz
+WHERE event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz)
   AND COALESCE(e.manual_finished_at, e.finish_at, 'infinity'::timestamptz) + interval '1 hour' > $1::timestamptz
 ORDER BY 1
 `

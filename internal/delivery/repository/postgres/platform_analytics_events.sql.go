@@ -105,7 +105,7 @@ WITH scoped AS (
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= $1::timestamptz THEN 4
                 WHEN $1::timestamptz < e.publish_at THEN 0
-                WHEN $1::timestamptz < e.start_at THEN 1
+                WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= $1::timestamptz) THEN 3
                 ELSE 2

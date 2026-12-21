@@ -56,7 +56,7 @@ func (u *EventUseCase) GetEventReadiness(
 	view := ReadinessView{UnpublishedTasks: []ReadinessTaskView{}, Stands: []StandTeamView{}}
 	if e.Lifecycle.Configured {
 		start := e.Lifecycle.StartAt
-		view.StartAt, view.Started = &start, !now.Before(start)
+		view.StartAt, view.Started = &start, e.Lifecycle.HasStarted(now)
 	}
 	tasks, err := u.eventChallenges.UnpublishedForEvent(ctx, eventID)
 	if err != nil {

@@ -69,6 +69,13 @@ type EventLifecycleView struct {
 	Status         eventModel.LifecycleStatus
 	UpdatedAt      time.Time
 	Infrastructure EventInfrastructurePlan
+	// The start by the button: StartAt is the real start once StartedAt is set (the plan is kept in the Planned fields).
+	StartMode        eventModel.StartMode
+	StartedAt        *time.Time
+	PlannedStartAt   *time.Time
+	PlannedFinishAt  *time.Time
+	CountdownSeconds int
+	ReadyBy          *time.Time
 	// ReservationShortenedTo is set when saving the schedule ended the event's reservation earlier (the withdrawal is
 	// before the old end): the new end, when the labs are stopped and deleted. RunningLabs is how many labs ran then.
 	ReservationShortenedTo *time.Time
@@ -94,6 +101,8 @@ func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure Even
 		Status:         lifecycle.Status(now),
 		UpdatedAt:      e.UpdatedAt,
 		Infrastructure: infrastructure,
+		StartMode:      lifecycle.StartMode, StartedAt: lifecycle.StartedAt, PlannedStartAt: lifecycle.PlannedStartAt, PlannedFinishAt: lifecycle.PlannedFinishAt,
+		CountdownSeconds: lifecycle.CountdownSeconds, ReadyBy: lifecycle.ReadyBy,
 	}
 }
 
@@ -703,8 +712,6 @@ type SubmitChallengeResult struct {
 	Lab        *ParticipantLabView
 	Correct    bool
 	FirstSolve bool
-	// Practice: the answer came after a returnable stage closed; it was verified but is not rated.
-	Practice bool
 	// Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.
 	Pending bool
 }
@@ -756,14 +763,12 @@ type OwnChallengeView struct {
 	// BoardPublished is the board publication (meaningful on the moderators
 	// board, always true on the participant board).
 	BoardPublished bool
-	// StageID is the stage of the task's set, nil for a whole-event set. Closed: the stage closed and is not
-	// returnable (visible, no submissions, hints or lab). Practice: solved after a returnable stage closed, which
-	// the rating does not count.
-	StageID  *uuid.UUID
-	Closed   bool
-	Practice bool
+	// StageID is the stage of the task's set, nil for a whole-event set. Closed: the stage closed
+	// (visible, no submissions, hints or lab).
+	StageID *uuid.UUID
+	Closed  bool
 	// AwardedPoints, HintPenalty and SolvedBy are set only on a solved task (nil otherwise): the points the team
-	// holds for it now (after the hint penalty; 0 for a practice solve), the hint cost charged to the solve and the
+	// holds for it now (after the hint penalty), the hint cost charged to the solve and the
 	// member who submitted the accepted answer.
 	AwardedPoints, HintPenalty *int32
 	SolvedBy                   *SolverView
@@ -777,12 +782,11 @@ type SolverView struct {
 
 // BoardStageView is an opened stage on the participant board (an upcoming stage is never sent).
 type BoardStageView struct {
-	ID         uuid.UUID
-	Name       string
-	OpensAt    time.Time
-	ClosesAt   time.Time
-	Returnable bool
-	State      eventModel.StageState
+	ID       uuid.UUID
+	Name     string
+	OpensAt  time.Time
+	ClosesAt time.Time
+	State    eventModel.StageState
 }
 
 // CurrentStageView is the stage that is open now. EndsAt is set while its own closing countdown is visible,
@@ -1058,8 +1062,6 @@ type TeamResultAttemptView struct {
 	AutomaticCorrect, Correct                                  bool
 	Decision                                                   challengeAttemptModel.Decision
 	ReceivedAt                                                 time.Time
-	// Practice: made after a returnable stage closed; shown to the team, never rated.
-	Practice bool
 }
 
 type OwnTeamResultsView struct {

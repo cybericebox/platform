@@ -1862,10 +1862,6 @@ definitions:
         description: 'Pending: the question is reviewed by a person and has no verdict
           yet; the answer is kept, not wrong.'
         type: boolean
-      practice:
-        description: 'Practice: the answer came after a returnable stage closed; it
-          was verified but is not rated.'
-        type: boolean
     type: object
   event.annulSolveRequest:
     properties:
@@ -2244,6 +2240,14 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
+      KeepReadable:
+        type: boolean
+      Kind:
+        description: Kind, StartMode, CountdownSeconds and KeepReadable are optional
+          (see the stage response).
+        type: integer
       LabRetentionMinutes:
         type: integer
       Name:
@@ -2252,8 +2256,8 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      StartMode:
+        type: integer
     type: object
   event.createLiveScreenSwaggerRequest:
     properties:
@@ -2932,6 +2936,8 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
       DeployLeadMinutes:
         description: |-
           DeployLeadMinutes is the lead the platform computes for the labs that open with this stage: their deploy
@@ -2943,6 +2949,12 @@ definitions:
         type: boolean
       ID:
         type: string
+      KeepReadable:
+        type: boolean
+      Kind:
+        description: 'Kind: 0 tasks, 1 attack-defense (not playable yet). StartMode:
+          0 by the schedule, 1 by the button.'
+        type: integer
       LabRetentionMinutes:
         type: integer
         x-nullable: true
@@ -2954,8 +2966,14 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      PlannedClosesAt:
+        type: string
+      PlannedOpensAt:
+        type: string
+      StartMode:
+        type: integer
+      StartedAt:
+        type: string
       State:
         description: 'State is computed from time: upcoming | open | closed.'
         type: string
@@ -3142,13 +3160,21 @@ definitions:
     properties:
       Configured:
         type: boolean
+      CountdownSeconds:
+        type: integer
       FinishAt:
         type: string
       Infrastructure:
         $ref: '#/definitions/event.infrastructurePlanResponse'
       JoinPolicy:
         type: integer
+      PlannedFinishAt:
+        type: string
+      PlannedStartAt:
+        type: string
       PublishAt:
+        type: string
+      ReadyBy:
         type: string
       ReservationShortenedTo:
         description: |-
@@ -3160,6 +3186,13 @@ definitions:
       RunningLabs:
         type: integer
       StartAt:
+        type: string
+      StartMode:
+        description: |-
+          StartMode: 0 by the schedule, 1 by the button. StartAt is the real start once StartedAt is set (the press); the
+          plan is kept in PlannedStartAt / PlannedFinishAt. ReadyBy is when the machines must be ready (null: the start).
+        type: integer
+      StartedAt:
         type: string
       Status:
         type: string
@@ -3799,8 +3832,6 @@ definitions:
         type: integer
       Points:
         type: integer
-      Practice:
-        type: boolean
       Prerequisites:
         items:
           $ref: '#/definitions/event.boardPrerequisiteResponse'
@@ -4959,6 +4990,12 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
+      KeepReadable:
+        type: boolean
+      Kind:
+        type: integer
       LabRetentionMinutes:
         type: integer
       Name:
@@ -4967,8 +5004,8 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      StartMode:
+        type: integer
     type: object
   event.updateHintCostsRequest:
     properties:
@@ -4983,14 +5020,22 @@ definitions:
     type: object
   event.updateLifecycleRequest:
     properties:
+      CountdownSeconds:
+        type: integer
       FinishAt:
         type: string
       JoinPolicy:
         type: integer
       PublishAt:
         type: string
+      ReadyBy:
+        type: string
       StartAt:
         type: string
+      StartMode:
+        description: 'StartMode, CountdownSeconds and ReadyBy are optional: left out
+          they keep their value; ReadyBy null clears it.'
+        type: integer
       WithdrawAt:
         type: string
     type: object
@@ -6994,8 +7039,6 @@ definitions:
         type: string
       OpensAt:
         type: string
-      Returnable:
-        type: boolean
       State:
         description: 'State: open | closed (upcoming stages are never sent).'
         type: string
@@ -7406,7 +7449,7 @@ definitions:
       AwardedPoints:
         description: |-
           AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
-          it now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint
+          it now (after the hint penalty, the current value under dynamic scoring), the hint
           cost charged to the solve and the team member who submitted the accepted answer.
         type: integer
       Closed:
@@ -7470,8 +7513,6 @@ definitions:
         type: integer
       Points:
         type: integer
-      Practice:
-        type: boolean
       Prerequisites:
         items:
           $ref: '#/definitions/eventself.challengePrerequisiteResponse'
@@ -7499,9 +7540,8 @@ definitions:
         $ref: '#/definitions/eventself.solverResponse'
       StageID:
         description: |-
-          StageID is the stage of the task's set (null: the whole event). Closed: the stage closed and is not
-          returnable (visible, no submissions or hints). Practice: solved after a returnable stage closed; the rating
-          does not count it.
+          StageID is the stage of the task's set (null: the whole event). Closed: the part closed
+          (visible, no submissions or hints).
         type: string
     type: object
   eventself.ownHintResponse:
@@ -8012,10 +8052,6 @@ definitions:
         description: 'Pending: the question is reviewed by a person and the answer
           waits for the verdict (not wrong, not accepted yet).'
         type: boolean
-      Practice:
-        description: 'Practice: the answer came after a returnable stage closed; verified,
-          not rated.'
-        type: boolean
     type: object
   eventself.submitEventFormResponseRequest:
     properties:
@@ -8034,8 +8070,6 @@ definitions:
       ByName:
         type: string
       Correct:
-        type: boolean
-      Practice:
         type: boolean
     type: object
   eventself.teamAttemptsResponse:
@@ -15925,8 +15959,6 @@ definitions:
         type: string
       ip:
         type: string
-      practice:
-        type: boolean
       receivedAt:
         type: string
       teamName:
@@ -26399,7 +26431,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Upcoming: everything. Open: name, Returnable and ClosesAt (in
+      description: 'Upcoming: everything. Open: name, KeepReadable and ClosesAt (in
         the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked,
         stage_opened_locked.'
       parameters:
