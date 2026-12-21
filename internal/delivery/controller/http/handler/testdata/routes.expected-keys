@@ -256,6 +256,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.updat
 PUT    /api/events/:id/manage/general | keys: event.settings.update @ event(:id) | data: - | A.3 #241
 GET    /api/events/:id/manage/hint-unlocks | keys: event.attempts.read @ event(:id) | data: - | A.3 #242
 GET    /api/events/:id/manage/images/availability | keys: event.registry.images.read @ event(:id) | data: - | A.3 #243
+GET    /api/events/:id/manage/journal | keys: event.journal.read @ event(:id) | data: - | not in A.3; override: the log of the organizers' actions of an event (migration 0269): owner, write moderators and platform admins like an export; the key is new
 GET    /api/events/:id/manage/labs | keys: event.labs.read @ event(:id) | data: - | A.3 #244
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | keys: event.labs.update @ event(:id) | data: - | A.3 #245
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | keys: event.labs.update @ event(:id) | data: - | A.3 #246

@@ -918,6 +918,7 @@ func TestListOwnTeamMembers_OnlyTheCaptainGetsAccountIDs(t *testing.T) {
 func TestGetTeamProfile_ReturnsRosterStatusAnswersAndResults(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, teamID, captainID, inviteeID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now().UTC()

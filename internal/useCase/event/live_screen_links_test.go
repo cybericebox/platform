@@ -22,6 +22,7 @@ import (
 func liveScreenUseCase(t *testing.T) (*event.EventUseCase, *postgresMocks.MockQuerier) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	return event.NewEventUseCase(event.Dependencies{Repo: q}), q
 }
 

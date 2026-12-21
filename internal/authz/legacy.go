@@ -229,6 +229,7 @@ var legacy = map[Key]Legacy{
 	EventStatsSensitiveUpdate: perm(CheckAnalyticsSensitive, rbac.PermEventsWrite),
 	EventStatsPeopleRead:      perm(CheckAnalyticsPeople, rbac.PermEventsRead),
 	EventExport:               perm(CheckRequireExport, rbac.PermEventsWrite),
+	EventJournalRead:          perm(CheckRequireExport, rbac.PermEventsWrite),
 	EventStaffRead:            perm("", rbac.PermEventsRead).carriedBy(EventsRead),
 	EventStaffUpdate:          perm("", rbac.PermEventsWrite).carriedBy(EventsStaffUpdate),
 	EventStaffDelete:          perm("", rbac.PermEventsWrite).carriedBy(EventsStaffDelete),

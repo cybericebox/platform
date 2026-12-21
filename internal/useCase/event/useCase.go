@@ -28,6 +28,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventJournalRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabObservationRepo"
@@ -63,6 +64,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -123,6 +125,7 @@ type IRepository interface {
 	signalOutboxRepo.CreateQueries
 	mailRepo.Queries
 	eventActivityRepo.Queries
+	eventJournalRepo.Queries
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;
@@ -274,7 +277,9 @@ type EventUseCase struct {
 	resultsCache *resultsCache
 	// activity is the event activity log (analytics); taskOpens dedupes the
 	// task open beacon in process.
-	activity  ActivityLog
+	activity ActivityLog
+	// journal is the log of the organiser's actions (journal.go): written in the transaction of the change.
+	journal   *eventJournalRepo.Repository
 	taskOpens *taskOpenThrottle
 	// tagListener is told when an event is created, deleted or retagged.
 	tagListener TagListener
@@ -493,10 +498,11 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		exercises:                exerciseRepo.New(deps.Repo),
 		flagRandomBytes:          flagRandomBytes,
 		resultsCache:             newResultsCache(),
-		uow:                      deps.UoW,
+		uow:                      withJournalUnit(deps.UoW),
 		signalPublishers:         deps.SignalPublishers,
 		mail:                     mailRepo.New(deps.Repo),
 		activity:                 eventActivityRepo.New(deps.Repo),
+		journal:                  eventJournalRepo.New(deps.Repo),
 		taskOpens:                newTaskOpenThrottle(eventActivityModel.TaskOpenWindow),
 		resources:                deps.Resources,
 		elevations:               deps.Elevations,
@@ -577,21 +583,43 @@ func (u *EventUseCase) mutateEvent(ctx context.Context, id uuid.UUID, mutate fun
 		}
 		return eventModel.Event{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
+	// The client says which version of the event it read (If-Match): another one is a 409.
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return eventModel.Event{}, err
+	}
 	expectedUpdatedAt := e.UpdatedAt
 	previousAvailableFrom, previousArchiveAt := e.AvailableFrom, e.ArchiveAt
+	before := e
 	if err = mutate(&e); err != nil {
 		return eventModel.Event{}, err
 	}
+	record := func(txCtx context.Context) error {
+		b, a := eventFacts(before, e)
+		if len(a) == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, Action: eventJournalModel.ActionEventUpdated,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
+	}
 	var affected int64
 	if e.Lifecycle.Configured && (!e.AvailableFrom.Equal(previousAvailableFrom) || !e.ArchiveAt.Equal(previousArchiveAt)) {
-		affected, err = u.saveEventAvailabilityWithStages(ctx, e, expectedUpdatedAt)
+		affected, err = u.saveEventAvailabilityWithStages(ctx, e, expectedUpdatedAt, record)
 		if err != nil {
 			return eventModel.Event{}, err
 		}
 	} else {
-		affected, err = u.events.Update(ctx, e, expectedUpdatedAt)
+		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+			var updateErr error
+			if affected, updateErr = tx.events.Update(txCtx, e, expectedUpdatedAt); updateErr != nil {
+				return classifyEventWriteError(updateErr, "update")
+			}
+			if affected == 0 {
+				return nil
+			}
+			return record(txCtx)
+		})
 		if err != nil {
-			return eventModel.Event{}, classifyEventWriteError(err, "update")
+			return eventModel.Event{}, err
 		}
 	}
 	if affected == 0 {
@@ -605,7 +633,7 @@ func (u *EventUseCase) mutateEvent(ctx context.Context, id uuid.UUID, mutate fun
 
 // Availability changes span the event and its stage windows. Validate and write under the
 // event-row lock shared by stage mutations; no stage date or source is rewritten here.
-func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e eventModel.Event, expected time.Time) (int64, error) {
+func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e eventModel.Event, expected time.Time, record func(context.Context) error) (int64, error) {
 	if u.uow == nil {
 		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -645,6 +673,9 @@ func (u *EventUseCase) saveEventAvailabilityWithStages(ctx context.Context, e ev
 	if affected == 0 {
 		return 0, nil
 	}
+	if err = record(txCtx); err != nil {
+		return 0, err
+	}
 	if err = unit.Save(); err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event availability").Err()
 	}
@@ -673,28 +704,52 @@ func classifyEventWriteError(err error, action string) error {
 // if UpdateEventConfig is the very first call for an event whose config
 // insert hasn't landed (or raced) yet.
 func (u *EventUseCase) mutateEventConfig(ctx context.Context, eventID uuid.UUID, mutate func(*eventConfigModel.EventConfig) error) (eventConfigModel.EventConfig, error) {
-	c, err := u.configs.Get(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventConfigModel.EventConfig{}, eventConfigModel.ErrEventConfigNotFound.Err()
+	return u.mutateEventConfigAs(ctx, eventID, "", mutate)
+}
+
+// mutateEventConfigAs is mutateEventConfig that also writes an entry of the event journal named by action (empty: none),
+// in the same transaction, with the settings that changed as its before and after. When the client sent the version it
+// read (If-Match, eventModel.ExpectedVersion), a config written by someone else since is a 409.
+func (u *EventUseCase) mutateEventConfigAs(ctx context.Context, eventID uuid.UUID, action string, mutate func(*eventConfigModel.EventConfig) error) (eventConfigModel.EventConfig, error) {
+	var out eventConfigModel.EventConfig
+	err := u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		c, err := tx.configs.Get(ctx, eventID)
+		if err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return eventConfigModel.ErrEventConfigNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 		}
-		return eventConfigModel.EventConfig{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
-	}
-	expected := c.UpdatedAt
-	if err = mutate(&c); err != nil {
-		return eventConfigModel.EventConfig{}, err
-	}
-	affected, err := u.configs.Update(ctx, c, expected)
-	if err != nil {
-		return eventConfigModel.EventConfig{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event config").Err()
-	}
-	if affected == 0 {
-		if _, err = u.configs.Get(ctx, eventID); err != nil {
-			return eventConfigModel.EventConfig{}, eventConfigModel.ErrEventConfigNotFound.Err()
+		if err = eventModel.CheckExpectedVersion(ctx, c.UpdatedAt); err != nil {
+			return err
 		}
-		return eventConfigModel.EventConfig{}, eventModel.ErrEventModified.Err()
-	}
-	return c, nil
+		expected, before := c.UpdatedAt, c
+		if err = mutate(&c); err != nil {
+			return err
+		}
+		affected, err := tx.configs.Update(ctx, c, expected)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to update event config").Err()
+		}
+		if affected == 0 {
+			if _, err = tx.configs.Get(ctx, eventID); err != nil {
+				return eventConfigModel.ErrEventConfigNotFound.Err()
+			}
+			return eventModel.ErrEventModified.Err()
+		}
+		if action != "" {
+			b, a := configFacts(before, c)
+			if len(a) > 0 {
+				if err = tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: action,
+					ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, Before: b, After: a}); err != nil {
+					return err
+				}
+			}
+		}
+		out = c
+		return nil
+	})
+	return out, err
 }
 
 // LabLifecyclePreparationCapability is a Task1 prerequisite for the producer

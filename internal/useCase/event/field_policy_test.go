@@ -39,6 +39,7 @@ type policyFixture struct {
 func newPolicyFixture(t *testing.T, previous postgres.EventFormVersion) policyFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	f := policyFixture{q: q, uc: newUC(q), eventID: uuid.Must(uuid.NewV7()), formID: uuid.Must(uuid.NewV7()), versionID: uuid.Must(uuid.NewV7())}
 	previous.ID, previous.FormID, previous.EventID = f.versionID, f.formID, f.eventID
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), f.eventID).Return(previous, nil).AnyTimes()
@@ -145,6 +146,7 @@ func TestConfigureParticipantFormKeepsThePreviousPolicyUnlessChosen(t *testing.T
 
 func TestGetOwnParticipantAnswersListsWhatIsStillMissing(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved)}, nil)
@@ -169,6 +171,7 @@ func TestOwnParticipantAnswersNeverCarryStaffOnlyFields(t *testing.T) {
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Internal note", StaffOnly: true},
 	}}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved)}, nil).Times(2)
@@ -228,6 +231,7 @@ func TestSubmitParticipantFormKeepsStaffNotesAndIgnoresForgedOnes(t *testing.T) 
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true, Required: true},
 	}}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, nil).AnyTimes() // an unfinished event
@@ -260,6 +264,7 @@ func TestUpdateParticipantStaffFieldsAuditsAndKeepsOtherAnswers(t *testing.T) {
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true},
 	}}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, actorID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	answerVersion := uuid.Must(uuid.NewV7())
@@ -300,6 +305,7 @@ func TestUpdateParticipantStaffFieldsRefusesParticipantQuestions(t *testing.T) {
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true},
 	}}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(postgres.EventFormVersion{EventID: eventID, Version: 1, Enabled: true, Document: documentJSON(t, doc)}, nil)
@@ -400,10 +406,12 @@ func TestUpdateOwnTeamFieldsFillsNewRequiredFieldOnceAndKeepsStaffNotes(t *testi
 
 func TestConfigureTeamFieldsRecountsEveryTeam(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	complete, gap := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventTeamFieldConfig(gomock.Any(), eventID).Return(teamConfigRow(t, eventID, true, true), nil)
+	// Read for the policy it inherits and again for the version the answer carries.
+	q.EXPECT().GetEventTeamFieldConfig(gomock.Any(), eventID).Return(teamConfigRow(t, eventID, true, true), nil).Times(2)
 	q.EXPECT().UpsertEventTeamFieldConfig(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpsertEventTeamFieldConfigParams) (postgres.EventTeamFieldConfig, error) {
 		if !arg.RequireExisting || !arg.BlockSubmissions {
 			t.Fatalf("an unchosen policy must be inherited: %+v", arg)

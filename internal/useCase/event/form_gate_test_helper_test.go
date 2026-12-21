@@ -29,6 +29,13 @@ func userClockMarksOf(q *postgresMocks.MockQuerier) []uuid.UUID {
 // describe a pending form, so their default is the non-blocking case. Gate
 // behavior itself is asserted by the focused internal-package tests.
 func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
+	q := newFormGateMockWithoutJournal(ctrl)
+	allowJournal(q)
+	return q
+}
+
+// newFormGateMockWithoutJournal is newFormGateMock for a test that asserts the journal entry itself.
+func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// Existing unrelated source-change fixtures have no canonical Lab rows;

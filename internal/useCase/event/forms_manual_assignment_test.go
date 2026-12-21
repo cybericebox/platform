@@ -17,6 +17,7 @@ import (
 func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())

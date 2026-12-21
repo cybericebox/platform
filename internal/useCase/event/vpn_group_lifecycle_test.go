@@ -65,6 +65,7 @@ func TestVPNOnlyGroupLifecycleUsesFiniteReservation(t *testing.T) {
 			name, err := labBindingModel.GroupName(eventID, teamID)
 			require.NoError(t, err)
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			g := postgres.EventTeamGroupAllocation{EventID: eventID, EventTeamID: teamID, LabGroupName: name, AgentUid: "vpn-group", AgentGeneration: 1, DesiredRevision: 1, DesiredState: "Running", ActualState: "Running", Ready: true, ObservedAt: pgtype.Timestamptz{Time: now.Add(-time.Second), Valid: true}, Allocation: []byte(`{}`)}
 			e := postgres.Event{ID: eventID, InfrastructureAllowed: true, LifecycleConfigured: true, PublishAt: now.Add(-time.Hour), StartAt: now.Add(time.Hour), FinishAt: pgtype.Timestamptz{Time: now.Add(2 * time.Hour), Valid: true}, WithdrawAt: pgtype.Timestamptz{Time: now.Add(3 * time.Hour), Valid: true}}
 			reservation := postgres.ResourceReservation{Kind: "event", EventID: uuid.NullUUID{UUID: eventID, Valid: true}, StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour)}
@@ -149,6 +150,7 @@ func TestStandEngineInitializesModeratorsBeforeChallengeDeployWindow(t *testing.
 	now := time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	u := NewEventUseCase(Dependencies{Repo: q, UoW: vpnLifecycleWorker{q}, Infra: moderatorsInitInfra{}})
 	u.placement.plans[eventID] = cachedLeadPlan{at: now}
 	e := postgres.Event{ID: eventID, InfrastructureAllowed: true, LifecycleConfigured: true, PublishAt: now.Add(-time.Hour), StartAt: now.Add(2 * time.Hour), FinishAt: pgtype.Timestamptz{Time: now.Add(3 * time.Hour), Valid: true}, WithdrawAt: pgtype.Timestamptz{Time: now.Add(4 * time.Hour), Valid: true}}

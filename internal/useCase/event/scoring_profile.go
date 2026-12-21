@@ -9,6 +9,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 func (u *EventUseCase) GetEventScoringProfile(ctx context.Context, id uuid.UUID) (EventScoringProfileView, error) {
@@ -30,14 +31,29 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		}
 		return EventScoringProfileView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return EventScoringProfileView{}, err
+	}
 	in.Profile = in.Profile.Normalized()
 	expected, now := e.UpdatedAt, time.Now()
+	profileBefore, forcedBefore := e.ScoringProfile, e.ForceEventScoring
 	if err = e.UpdateScoringProfile(in.Profile, in.ForceEventScoring, in.StaticPoints, by, now); err != nil {
 		return EventScoringProfileView{}, err
 	}
-	affected, err := u.events.UpdateScoringProfile(ctx, e, expected)
-	if err != nil {
-		return EventScoringProfileView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event scoring profile").Err()
+	var affected int64
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if affected, updateErr = tx.events.UpdateScoringProfile(txCtx, e, expected); updateErr != nil {
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event scoring profile").Err()
+		}
+		if affected == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: by, Action: eventJournalModel.ActionScoringUpdated,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: scoringFacts(profileBefore, forcedBefore), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring)})
+	}); err != nil {
+		return EventScoringProfileView{}, err
 	}
 	if affected == 0 {
 		if _, err = u.events.GetByID(ctx, id); err != nil {
@@ -46,4 +62,9 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		return EventScoringProfileView{}, eventModel.ErrEventModified.Err()
 	}
 	return EventScoringProfileView{Profile: e.ScoringProfile, ForceEventScoring: e.ForceEventScoring, StaticPoints: e.StaticPoints, UpdatedAt: e.UpdatedAt}, nil
+}
+
+func scoringFacts(p eventModel.ScoringProfile, forced bool) eventJournalModel.Facts {
+	return eventJournalModel.Facts{"mode": int(p.Mode), "min_points": int(p.MinPoints), "max_points": int(p.MaxPoints),
+		"floor_percent": int(p.FloorAtPercent), "forced": forced}
 }

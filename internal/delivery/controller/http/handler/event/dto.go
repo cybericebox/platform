@@ -584,6 +584,8 @@ type teamProfileResponse struct {
 
 type setTeamHiddenRequest struct {
 	Hidden bool `json:"Hidden"`
+	// Reason is optional and kept in the event journal (up to 1000 characters).
+	Reason string `json:"Reason"`
 }
 
 type setTeamAdmissionRequest struct {

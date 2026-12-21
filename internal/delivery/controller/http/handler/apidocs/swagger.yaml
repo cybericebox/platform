@@ -767,6 +767,7 @@ definitions:
     - event.owner.transfer
     - event.preview.participant
     - event.access.audit.read
+    - event.journal.read
     - event.exercises.request
     - event.archive
     - event.archived.read
@@ -899,6 +900,7 @@ definitions:
     - EventOwnerTransfer
     - EventPreviewParticipant
     - EventAccessAuditRead
+    - EventJournalRead
     - EventExercisesRequest
     - EventArchive
     - EventArchivedRead
@@ -2951,6 +2953,42 @@ definitions:
     required:
     - Expiry
     type: object
+  event.journalEntryResponse:
+    properties:
+      Action:
+        type: string
+      ActorID:
+        type: string
+      ActorName:
+        type: string
+      After:
+        type: object
+      At:
+        type: string
+      Before:
+        type: object
+      ID:
+        type: string
+      ObjectID:
+        type: string
+      ObjectLabel:
+        type: string
+      ObjectType:
+        type: string
+      Reason:
+        type: string
+    type: object
+  event.journalResponse:
+    properties:
+      Items:
+        items:
+          $ref: '#/definitions/event.journalEntryResponse'
+        type: array
+      NextCursor:
+        description: NextCursor is the cursor of the next page; absent on the last
+          page.
+        type: string
+    type: object
   event.labPolicyRequest:
     properties:
       MaxActiveLabsPerTeam:
@@ -4182,6 +4220,10 @@ definitions:
     properties:
       Hidden:
         type: boolean
+      Reason:
+        description: Reason is optional and kept in the event journal (up to 1000
+          characters).
+        type: string
     type: object
   event.solutionAttemptDecisionResponse:
     properties:
@@ -18413,6 +18455,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -18441,6 +18488,11 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
         type: string
       produces:
       - application/json
@@ -18503,6 +18555,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateConfigRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -18638,6 +18695,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.setInfrastructureRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -21961,6 +22023,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventFormSwaggerRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -22101,6 +22168,70 @@ paths:
       summary: The event's tasks whose images cannot be pulled now
       tags:
       - event-registry
+  /events/{id}/manage/journal:
+    get:
+      description: 'Who changed what, when, from what to what, and why; newest first,
+        in pages. Written in the transaction of the change. No personal data: people
+        and teams are named by id, the facts are short states. Owner, write moderators
+        and platform admins (key event.journal.read); an archived event is still readable.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: from this moment (RFC 3339), inclusive
+        in: query
+        name: from
+        type: string
+      - description: up to this moment (RFC 3339), exclusive
+        in: query
+        name: to
+        type: string
+      - description: an action (team.hidden_changed) or its group (team)
+        in: query
+        name: action
+        type: string
+      - description: event, stage, team, participant, task, challenge, attempt, page,
+          form, stand or staff
+        in: query
+        name: objectType
+        type: string
+      - description: one object
+        in: query
+        name: objectId
+        type: string
+      - description: one person who acted
+        in: query
+        name: actorId
+        type: string
+      - description: the NextCursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      - description: 1-200, default 50
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.journalResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The log of the organizers' actions of an event
+      tags:
+      - events
   /events/{id}/manage/labs:
     get:
       parameters:
@@ -22588,6 +22719,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.standSettingsRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -22645,6 +22781,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateLifecycleRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -22972,6 +23113,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventPublicNameRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -24024,6 +24170,12 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventPageSwaggerRequest'
+      - description: 'The version of the page read: the ETag of the matching read.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -24071,6 +24223,12 @@ paths:
         in: path
         name: pageID
         required: true
+        type: string
+      - description: 'The version of the page read: the ETag of the matching read.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
         type: string
       produces:
       - application/json
@@ -25157,6 +25315,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.resultsSettingsRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25206,6 +25369,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.resultsOpenedRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25259,6 +25427,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventScoringProfileRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25533,6 +25706,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventStageRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25586,6 +25764,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.configureParticipantFormRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -25869,7 +26052,7 @@ paths:
         name: teamID
         required: true
         type: string
-      - description: hidden flag
+      - description: hidden flag and an optional reason, kept in the event journal
         in: body
         name: body
         required: true
@@ -27365,6 +27548,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateThemeRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:

@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 )
 
@@ -25,6 +26,10 @@ func (u *EventUseCase) ConfigureParticipantForm(ctx context.Context, eventID uui
 	formID := uuid.Nil
 	var previous eventFormModel.Form
 	if latest, err := u.forms.Latest(ctx, eventID); err == nil {
+		// The version a client read is the moment its form was published (If-Match): another one is a 409.
+		if err = eventModel.CheckExpectedVersion(ctx, latest.CreatedAt); err != nil {
+			return ParticipantFormView{}, err
+		}
 		version = latest.Form.Version + 1
 		formID = latest.FormID
 		previous = latest.Form
@@ -33,12 +38,25 @@ func (u *EventUseCase) ConfigureParticipantForm(ctx context.Context, eventID uui
 	}
 	form.Version = version
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
-	created, err := u.forms.Create(ctx, eventFormRepo.Version{ID: uuid.Must(uuid.NewV7()), FormID: formID, EventID: eventID, Form: form, CreatedAt: time.Now().UTC()})
-	if err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create participant form version").Err()
-	}
-	if err = recountParticipantFields(ctx, u.forms, eventID, created.Form); err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recount participant fields").Err()
+	var created eventFormRepo.Version
+	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var createErr error
+		if created, createErr = tx.forms.Create(txCtx, eventFormRepo.Version{ID: uuid.Must(uuid.NewV7()), FormID: formID, EventID: eventID, Form: form, CreatedAt: time.Now().UTC()}); createErr != nil {
+			// Two people publishing the registration form at once both read the same version: the second finds the number taken.
+			if creator, ok := repositoryTools.UniqueViolationError(createErr, eventModel.ErrEventModified); ok {
+				return creator.Err()
+			}
+			return model.ErrPlatform.WithError(createErr).WithMessage("Failed to create participant form version").Err()
+		}
+		if recountErr := recountParticipantFields(txCtx, tx.forms, eventID, created.Form); recountErr != nil {
+			return model.ErrPlatform.WithError(recountErr).WithMessage("Failed to recount participant fields").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormUpdated,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: created.FormID, ObjectLabel: "participant form",
+			Before: eventJournalModel.Facts{"enabled": previous.Enabled, "required": previous.Required, "version": int(previous.Version)},
+			After:  eventJournalModel.Facts{"enabled": form.Enabled, "required": form.Required, "version": int(version)}})
+	}); err != nil {
+		return ParticipantFormView{}, err
 	}
 	return u.participantFormView(ctx, eventID, created)
 }
@@ -149,7 +167,7 @@ func (u *EventUseCase) ListParticipantFormAnswers(ctx context.Context, eventID u
 }
 
 func toParticipantFormView(value eventFormRepo.Version) ParticipantFormView {
-	return ParticipantFormView{Version: value.Form.Version, Enabled: value.Form.Enabled, Required: value.Form.Required, Document: value.Form.Document,
+	return ParticipantFormView{UpdatedAt: value.CreatedAt, Version: value.Form.Version, Enabled: value.Form.Enabled, Required: value.Form.Required, Document: value.Form.Document,
 		RequireExisting: value.Form.RequireExisting, BlockSubmissions: value.Form.BlockSubmissions}
 }
 

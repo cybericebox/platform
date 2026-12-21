@@ -12,6 +12,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -61,12 +62,18 @@ func (u *EventUseCase) SetEventManager(ctx context.Context, eventID uuid.UUID, i
 	}
 	if u.signalPublishers == nil {
 		prev, prevErr := u.managers.Get(ctx, eventID, in.UserID)
-		value, err := u.managers.Upsert(ctx, membership)
-		if err != nil {
-			if repositoryTools.IsObjectNotFoundError(err) {
-				return EventManagerView{}, eventManagerModel.ErrEventManagerOwnerProtected.Err()
+		var value eventManagerModel.EventManager
+		if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+			var upsertErr error
+			if value, upsertErr = tx.managers.Upsert(txCtx, membership); upsertErr != nil {
+				if repositoryTools.IsObjectNotFoundError(upsertErr) {
+					return eventManagerModel.ErrEventManagerOwnerProtected.Err()
+				}
+				return model.ErrPlatform.WithError(upsertErr).WithMessage("Failed to set event manager").Err()
 			}
-			return EventManagerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set event manager").Err()
+			return u.journalStaffSet(txCtx, eventID, in.UserID, prev, prevErr == nil, role)
+		}); err != nil {
+			return EventManagerView{}, err
 		}
 		if prevErr == nil && prev.Role == eventManagerModel.RoleManager && role == eventManagerModel.RoleViewer {
 			u.dropModeratorLabClient(ctx, eventID, in.UserID)
@@ -122,6 +129,9 @@ func (u *EventUseCase) SetEventManager(ctx context.Context, eventID uuid.UUID, i
 		ManagerRole: roleCode, RoleName: roleName,
 	}); err != nil {
 		return EventManagerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to publish event manager signal").Err()
+	}
+	if err = u.journalStaffSet(txCtx, eventID, in.UserID, old, old.UserID != uuid.Nil, role); err != nil {
+		return EventManagerView{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return EventManagerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set event manager").Err()
@@ -190,12 +200,19 @@ func (u *EventUseCase) RemoveEventManager(ctx context.Context, eventID, userID u
 	if membership.Role == eventManagerModel.RoleOwner {
 		return eventManagerModel.ErrEventManagerOwnerProtected.Err()
 	}
-	affected, err := u.managers.DeleteNonOwner(ctx, eventID, userID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove event manager").Err()
-	}
-	if affected == 0 {
-		return eventManagerModel.ErrEventManagerNotFound.Err()
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		affected, deleteErr := tx.managers.DeleteNonOwner(txCtx, eventID, userID)
+		if deleteErr != nil {
+			return model.ErrPlatform.WithError(deleteErr).WithMessage("Failed to remove event manager").Err()
+		}
+		if affected == 0 {
+			return eventManagerModel.ErrEventManagerNotFound.Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStaffRemoved,
+			ObjectType: eventJournalModel.ObjectStaff, ObjectID: userID,
+			Before: eventJournalModel.Facts{"role": staffRoleName(membership.Role)}})
+	}); err != nil {
+		return err
 	}
 	if team, teamErr := u.stands.GetModeratorsTeam(ctx, eventID); teamErr == nil {
 		u.dropMemberLabClient(ctx, eventID, team.ID, userID)
@@ -213,4 +230,28 @@ func (u *EventUseCase) requestModeratorsLabAccess(ctx context.Context, eventID u
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to request moderators laboratory access sync").Err()
 	}
 	return nil
+}
+
+// staffRoleName is the role of a staff member as the log keeps it.
+func staffRoleName(r eventManagerModel.Role) string {
+	switch r {
+	case eventManagerModel.RoleOwner:
+		return "owner"
+	case eventManagerModel.RoleManager:
+		return "moderator"
+	case eventManagerModel.RoleViewer:
+		return "observer"
+	}
+	return "none"
+}
+
+// journalStaffSet logs a grant or a change of a staff role; staff are named by id only.
+func (u *EventUseCase) journalStaffSet(ctx context.Context, eventID, userID uuid.UUID, previous eventManagerModel.EventManager, had bool, role eventManagerModel.Role) error {
+	before := eventJournalModel.Facts{"role": "none"}
+	if had {
+		before["role"] = staffRoleName(previous.Role)
+	}
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStaffSet,
+		ObjectType: eventJournalModel.ObjectStaff, ObjectID: userID, Before: before,
+		After: eventJournalModel.Facts{"role": staffRoleName(role)}})
 }

@@ -19,6 +19,7 @@ import (
 func TestGetOwnEventFormReturnsDeliveredVersionInsteadOfCurrentFormVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())
@@ -49,6 +50,7 @@ func TestGetOwnEventFormReturnsDeliveredVersionInsteadOfCurrentFormVersion(t *te
 func TestSubmitEventFormResponseRejectsVersionOutsideDeliveredVersion(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	formID := uuid.Must(uuid.NewV7())
@@ -66,6 +68,7 @@ func TestSubmitEventFormResponseRejectsVersionOutsideDeliveredVersion(t *testing
 func TestOwnEventFormNotDeliveredIsNotFound(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID, formID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventFormDelivery(gomock.Any(), postgres.GetEventFormDeliveryParams{EventID: eventID, FormID: formID, UserID: userID}).Return(postgres.EventFormDelivery{}, pgx.ErrNoRows).Times(2)

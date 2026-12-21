@@ -11,8 +11,8 @@ import (
 
 func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 	keys := Catalogue()
-	if len(keys) != 129 {
-		t.Fatalf("catalogue has %d keys, Appendix A.2 has 129", len(keys))
+	if len(keys) != 130 {
+		t.Fatalf("catalogue has %d keys, Appendix A.2 has 130", len(keys))
 	}
 	seen := map[Key]bool{}
 	counts := map[string]int{}
@@ -35,7 +35,7 @@ func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 			counts["implicit"]++
 		}
 	}
-	want := map[string]int{"platform": 69, "event": 57, "public": 1, "implicit": 2}
+	want := map[string]int{"platform": 69, "event": 58, "public": 1, "implicit": 2}
 	for kind, n := range want {
 		if counts[kind] != n {
 			t.Errorf("%s keys: got %d, want %d (A.1)", kind, counts[kind], n)
@@ -67,8 +67,8 @@ func TestEveryKeyHasADescriptionAndAScopeType(t *testing.T) {
 }
 
 func TestKeyFlagsFollowAppendixA2(t *testing.T) {
-	platformGrantable := []Key{"event.read", "event.settings.read", "event.pages.read", "event.teams.read", "event.forms.read", "event.labs.read", "event.registry.images.read", "event.comms.read", "event.stats.read", "event.participants.update", "event.participants.delete", "event.attempts.update", "event.export", "event.stats.sensitive.update", "event.participants.list", "event.participants.read", "event.personal-data.read", "event.tasks.list", "event.tasks.read", "event.exercises.list", "event.exercises.read", "event.flags.read", "event.attempts.read", "event.attempts.answers.read", "event.scoreboard.read", "event.stats.sensitive.read", "event.stats.people.read", "event.archive", "event.archived.read"}
-	survivesEventEnd := []Key{"event.read", "event.scoreboard.read", "event.stats.read", "event.export", "event.staff.read", "event.access.audit.read", "event.archived.read"}
+	platformGrantable := []Key{"event.read", "event.settings.read", "event.pages.read", "event.teams.read", "event.forms.read", "event.labs.read", "event.registry.images.read", "event.comms.read", "event.stats.read", "event.participants.update", "event.participants.delete", "event.attempts.update", "event.export", "event.stats.sensitive.update", "event.participants.list", "event.participants.read", "event.personal-data.read", "event.tasks.list", "event.tasks.read", "event.exercises.list", "event.exercises.read", "event.flags.read", "event.attempts.read", "event.attempts.answers.read", "event.scoreboard.read", "event.stats.sensitive.read", "event.stats.people.read", "event.archive", "event.archived.read", "event.journal.read"}
+	survivesEventEnd := []Key{"event.read", "event.scoreboard.read", "event.stats.read", "event.export", "event.staff.read", "event.access.audit.read", "event.archived.read", "event.journal.read"}
 	secondFactor := []Key{"roles.manage", "access.groups.manage", "access.grants.read", "access.grants.create", "access.grants.delete", "access.audit.read", "events.staff.update", "events.staff.delete", "event.staff.update", "event.staff.delete"}
 	for _, spec := range Catalogue() {
 		if got, want := spec.PlatformGrantable, slices.Contains(platformGrantable, spec.Key); got != want {

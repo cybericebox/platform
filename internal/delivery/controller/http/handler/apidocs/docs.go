@@ -4724,6 +4724,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -4822,6 +4828,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -4924,6 +4936,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateConfigRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5139,6 +5157,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.setInfrastructureRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -10346,6 +10370,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventFormSwaggerRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -10555,6 +10585,101 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/journal": {
+            "get": {
+                "description": "Who changed what, when, from what to what, and why; newest first, in pages. Written in the transaction of the change. No personal data: people and teams are named by id, the facts are short states. Owner, write moderators and platform admins (key event.journal.read); an archived event is still readable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The log of the organizers' actions of an event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "from this moment (RFC 3339), inclusive",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "up to this moment (RFC 3339), exclusive",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "an action (team.hidden_changed) or its group (team)",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "event, stage, team, participant, task, challenge, attempt, page, form, stand or staff",
+                        "name": "objectType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one object",
+                        "name": "objectId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one person who acted",
+                        "name": "actorId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the NextCursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-200, default 50",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.journalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11121,6 +11246,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.standSettingsRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -11423,6 +11554,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateLifecycleRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -11961,6 +12098,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventPublicNameRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -13610,6 +13753,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventPageSwaggerRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -13717,6 +13866,12 @@ const docTemplate = `{
                         "name": "pageID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15449,6 +15604,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.resultsSettingsRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15529,6 +15690,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.resultsOpenedRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15619,6 +15786,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventScoringProfileRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16012,6 +16185,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventStageRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16132,6 +16311,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.configureParticipantFormRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16667,7 +16852,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "hidden flag",
+                        "description": "hidden flag and an optional reason, kept in the event journal",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -18909,6 +19094,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateThemeRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -31839,6 +32030,7 @@ const docTemplate = `{
                 "event.owner.transfer",
                 "event.preview.participant",
                 "event.access.audit.read",
+                "event.journal.read",
                 "event.exercises.request",
                 "event.archive",
                 "event.archived.read"
@@ -31971,6 +32163,7 @@ const docTemplate = `{
                 "EventOwnerTransfer",
                 "EventPreviewParticipant",
                 "EventAccessAuditRead",
+                "EventJournalRead",
                 "EventExercisesRequest",
                 "EventArchive",
                 "EventArchivedRead"
@@ -34986,6 +35179,59 @@ const docTemplate = `{
                 }
             }
         },
+        "event.journalEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Action": {
+                    "type": "string"
+                },
+                "ActorID": {
+                    "type": "string"
+                },
+                "ActorName": {
+                    "type": "string"
+                },
+                "After": {
+                    "type": "object"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "Before": {
+                    "type": "object"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "ObjectID": {
+                    "type": "string"
+                },
+                "ObjectLabel": {
+                    "type": "string"
+                },
+                "ObjectType": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.journalResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.journalEntryResponse"
+                    }
+                },
+                "NextCursor": {
+                    "description": "NextCursor is the cursor of the next page; absent on the last page.",
+                    "type": "string"
+                }
+            }
+        },
         "event.labPolicyRequest": {
             "type": "object",
             "properties": {
@@ -36740,6 +36986,10 @@ const docTemplate = `{
             "properties": {
                 "Hidden": {
                     "type": "boolean"
+                },
+                "Reason": {
+                    "description": "Reason is optional and kept in the event journal (up to 1000 characters).",
+                    "type": "string"
                 }
             }
         },

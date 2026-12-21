@@ -148,6 +148,7 @@
   "21160": "Too many files of this question wait to be saved with an answer",
   "21161": "Your files for this event exceed the total size allowed",
   "21163": "The name sent to confirm the deletion does not match the event",
+  "21170": "The reason is too long",
   "21202": "Participation type is invalid",
   "21203": "Registration type is invalid",
   "21204": "Visibility value is invalid",

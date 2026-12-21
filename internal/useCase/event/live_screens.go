@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // An event has 1..10 live screens ("Screen 1", "Screen 2", …), each with its
@@ -335,12 +336,20 @@ func (u *EventUseCase) PublishLiveLayout(ctx context.Context, eventID, screenID 
 			return eventContentModel.LiveLayout{}, eventContentModel.ErrLiveDraftInvalid.WithError(err).Err()
 		}
 	}
-	layout, err := u.liveScreens.PublishDisplay(ctx, eventID, display.ID, time.Now().UTC())
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventContentModel.LiveLayout{}, eventContentModel.ErrLiveDraftNotFound.Err()
+	var layout eventContentModel.LiveLayout
+	err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var publishErr error
+		if layout, publishErr = tx.liveScreens.PublishDisplay(txCtx, eventID, display.ID, time.Now().UTC()); publishErr != nil {
+			if repositoryTools.IsObjectNotFoundError(publishErr) {
+				return eventContentModel.ErrLiveDraftNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(publishErr).WithMessage("Failed to publish event live layout").Err()
 		}
-		return eventContentModel.LiveLayout{}, model.ErrPlatform.WithError(err).WithMessage("Failed to publish event live layout").Err()
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPublishedLiveLayout,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: display.ID, ObjectLabel: "live", After: eventJournalModel.Facts{"published": true}})
+	})
+	if err != nil {
+		return eventContentModel.LiveLayout{}, err
 	}
 	return layout, nil
 }

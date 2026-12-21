@@ -51,6 +51,7 @@ func TestPickTeamVariant_FixedModeNeverCounts(t *testing.T) {
 func TestPickTeamVariant_LocksBeforeCountingAndFillsTheLowestGap(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link, teamID := perTeamLink(), uuid.Must(uuid.NewV7())
 	gomock.InOrder(
 		q.EXPECT().GetTeamEventExerciseVariant(gomock.Any(), postgres.GetTeamEventExerciseVariantParams{EventTeamID: teamID, EventExerciseID: link.ID, VariantCount: 3}).Return(int32(0), pgx.ErrNoRows),
@@ -79,6 +80,7 @@ func TestPickTeamVariant_KeepsTheTeamsExistingVariant(t *testing.T) {
 func TestPickTeamVariant_ReplacesAVariantThatNoLongerExists(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link, teamID := perTeamLink(), uuid.Must(uuid.NewV7())
 	gomock.InOrder(
 		// Only variants the version still has count as the team's: the query
@@ -102,6 +104,7 @@ func TestPickTeamVariant_ReplacesAVariantThatNoLongerExists(t *testing.T) {
 func TestRefreshTeamAssignments_RebalancesRemovedVariants(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link := perTeamLink()
 	taskOne, taskTwo := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	next := exerciseModel.ExerciseVersion{ID: uuid.Must(uuid.NewV7())}
@@ -169,6 +172,7 @@ func TestRefreshTeamAssignments_RebalancesRemovedVariants(t *testing.T) {
 func TestPickTeamVariant_FollowsVariantWeights(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link, teamID := perTeamLink(), uuid.Must(uuid.NewV7())
 	version := variantVersion(2, uuid.Nil)
 	version.Variants[0].Weight = 3

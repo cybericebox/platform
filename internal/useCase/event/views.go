@@ -201,6 +201,8 @@ type ParticipantEventInfoView struct {
 }
 
 type ParticipantFormView struct {
+	// UpdatedAt is the moment this version was published: the version a client sends back in If-Match.
+	UpdatedAt         time.Time
 	Version           int32
 	Enabled, Required bool
 	Document          eventContentModel.Document
@@ -939,6 +941,8 @@ type ResultsDisplayView struct {
 
 // ResultsSettingsView is the moderator "results settings" read model.
 type ResultsSettingsView struct {
+	// UpdatedAt is the version of the event settings these belong to (the ETag of the response).
+	UpdatedAt            time.Time
 	ScoreboardVisibility eventConfigModel.Visibility
 	FreezeEnabled        bool
 	FreezeMinutes        int32

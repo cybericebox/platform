@@ -107,6 +107,7 @@ func (f fakeApprovals) ApprovedFor(_ context.Context, ids []uuid.UUID) (map[uuid
 func TestResourcePlanCountsDevicesPlusGroupOverheadForTheTeams(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	eventID, exerciseID, versionID, linkID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	heavy := container("db", "xlarge")
 	vs := []exerciseModel.Variant{variant(true, container("web", ""), heavy)}
@@ -156,6 +157,7 @@ func TestResourcePlanCountsDevicesPlusGroupOverheadForTheTeams(t *testing.T) {
 func TestResourcePlanFlagsATaskNoAgentCanRunAndNeverNamesOne(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	eventID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	body, err := json.Marshal([]exerciseModel.Variant{variant(false, container("big", "max"))})
 	require.NoError(t, err)
@@ -176,6 +178,7 @@ func TestResourcePlanFlagsATaskNoAgentCanRunAndNeverNamesOne(t *testing.T) {
 func TestPlacementNeedIsTheEventsLargestDeviceAndItsGroupPlan(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	eventID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	body, err := json.Marshal([]exerciseModel.Variant{variant(true, container("a", ""), container("b", "xlarge"))})
 	require.NoError(t, err)
@@ -202,6 +205,7 @@ func TestPlacementNeedIsTheEventsLargestDeviceAndItsGroupPlan(t *testing.T) {
 func TestResourcePlanIsAPlanningErrorWhenTheTeamSizeIsAboveTheVPNMaximum(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	eventID := uuid.Must(uuid.NewV7())
 	team := int16(eventConfigModel.ParticipationTeam)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, Participation: pgtype.Int2{Int16: team, Valid: true}, MaxTeamSize: 30, MaxTeams: pgtype.Int4{Int32: 2, Valid: true}}, nil)
@@ -229,6 +233,7 @@ func TestResourcePlanCountsTheModeratorsTeamOnceWithoutALimit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			allowJournal(q)
 			eventID := uuid.Must(uuid.NewV7())
 			team := int16(eventConfigModel.ParticipationTeam)
 			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{

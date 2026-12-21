@@ -27,6 +27,7 @@ func TestRenderManifestPublicPrivateAndBoundary(t *testing.T) {
 			now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 			id := uuid.Must(uuid.NewV4())
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			publish := now.Add(-time.Hour)
 			if tc.hidden {
 				publish = now.Add(-time.Hour)
@@ -60,6 +61,7 @@ func TestRenderPageRejectsConcurrentPublicationBeforeStatistics(t *testing.T) {
 	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	id := uuid.Must(uuid.NewV4())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	q.EXPECT().GetEventByID(gomock.Any(), id).Return(postgres.Event{ID: id, LifecycleConfigured: true, PublishAt: now.Add(-time.Hour), StartAt: now.Add(time.Hour)}, nil)
 	q.EXPECT().GetEventRenderMetadata(gomock.Any(), postgres.GetEventRenderMetadataParams{EventID: id}).Return(postgres.GetEventRenderMetadataRow{Revision: "r1", Allowed: true}, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), id).Return(postgres.EventConfig{EventID: id}, nil)
