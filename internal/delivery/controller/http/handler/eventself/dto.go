@@ -319,6 +319,12 @@ type eventScoreTimelineEntryResponse struct {
 	Points           int32     `json:"Points"`
 	SolvedAt         time.Time `json:"SolvedAt"`
 }
+type resultsFactsResponse struct {
+	Solves      int                              `json:"Solves"`
+	SolvedTasks int                              `json:"SolvedTasks"`
+	FirstSolve  *eventScoreTimelineEntryResponse `json:"FirstSolve,omitempty"`
+}
+
 type resultsSnapshotResponse struct {
 	Revision   int64                             `json:"Revision"`
 	Scoreboard []scoreboardEntryResponse         `json:"Scoreboard"`
@@ -328,9 +334,12 @@ type resultsSnapshotResponse struct {
 	Tasks *int64 `json:"Tasks,omitempty"`
 	// MaxPoints: the points all published tasks can award at most (static
 	// points or dynamic max), only on the live screen (view=live).
-	MaxPoints *int64                 `json:"MaxPoints,omitempty"`
-	Freeze    resultsFreezeResponse  `json:"Freeze"`
-	Display   resultsDisplayResponse `json:"Display"`
+	MaxPoints *int64 `json:"MaxPoints,omitempty"`
+	// Facts: ready numbers about the solves, only for a reader who gets no
+	// solve list (a screen or a results block).
+	Facts   *resultsFactsResponse  `json:"Facts,omitempty"`
+	Freeze  resultsFreezeResponse  `json:"Freeze"`
+	Display resultsDisplayResponse `json:"Display"`
 }
 
 // resultsFreezeResponse: Applied tells whether this response is the frozen
@@ -503,7 +512,14 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 	for _, item := range v.Timeline {
 		timeline = append(timeline, eventScoreTimelineEntryResponse{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 	}
-	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints,
+	var facts *resultsFactsResponse
+	if v.Facts != nil {
+		facts = &resultsFactsResponse{Solves: v.Facts.Solves, SolvedTasks: v.Facts.SolvedTasks}
+		if first := v.Facts.FirstSolve; first != nil {
+			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt}
+		}
+	}
+	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts,
 		Freeze: toResultsFreezeResponse(v.Freeze),
 		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
 			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}

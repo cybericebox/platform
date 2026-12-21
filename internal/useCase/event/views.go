@@ -910,6 +910,13 @@ type EventScoreTimelineEntryView struct {
 	SolvedAt         time.Time
 }
 
+// ResultsFactsView: how many solves, how many tasks are solved, the first solve.
+type ResultsFactsView struct {
+	Solves      int
+	SolvedTasks int
+	FirstSolve  *EventScoreTimelineEntryView
+}
+
 type ResultsSnapshotView struct {
 	Revision    int64
 	GeneratedAt time.Time
@@ -923,8 +930,11 @@ type ResultsSnapshotView struct {
 	// MaxPoints sums the top value of every published task, alongside Tasks
 	// (view=live only).
 	MaxPoints *int64
-	Freeze    ResultsFreezeView
-	Display   ResultsDisplayView
+	// Facts are ready numbers about the solves for a reader who gets no
+	// solve list (a screen or a results block whose facts show them).
+	Facts   *ResultsFactsView
+	Freeze  ResultsFreezeView
+	Display ResultsDisplayView
 }
 
 // ResultsFreezeView is the scoreboard freeze state. Applied tells whether the
