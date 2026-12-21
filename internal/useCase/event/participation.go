@@ -625,6 +625,7 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 		participant.InvitedTeamName = r.InvitedTeamName
 		participant.Answers = answers[r.Participant.UserID]
 		participant.FieldsMissing = r.FieldsMissing
+		participant.InvitationMail = r.InvitationMail
 		participant.LastSeenAt, participant.LastLabAt = r.LastSeenAt, r.LastLabAt
 		if r.Participant.Invited && r.Participant.Status == participantModel.StatusPending {
 			// Same rule as invitationExpired: before publication an invitation awaits it.

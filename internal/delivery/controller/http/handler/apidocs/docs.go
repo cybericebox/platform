@@ -35927,6 +35927,10 @@ const docTemplate = `{
                 "InvitationExpired": {
                     "type": "boolean"
                 },
+                "InvitationMail": {
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; \"\" when the row is not a pending invitation.",
+                    "type": "string"
+                },
                 "InvitationSentAt": {
                     "type": "string"
                 },
@@ -36031,6 +36035,10 @@ const docTemplate = `{
                 },
                 "InvitationExpired": {
                     "type": "boolean"
+                },
+                "InvitationMail": {
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; \"\" when the row is not a pending invitation.",
+                    "type": "string"
                 },
                 "InvitationSentAt": {
                     "type": "string"

@@ -517,6 +517,8 @@ type participantResponse struct {
 	DecidedAt                     *time.Time     `json:"DecidedAt"`
 	Answers                       map[string]any `json:"Answers"`
 	FieldsMissing                 int32          `json:"FieldsMissing"`
+	// InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; "" when the row is not a pending invitation.
+	InvitationMail string `json:"InvitationMail"`
 }
 
 type participantCountsResponse struct {
@@ -1035,6 +1037,7 @@ func toParticipantResponse(v eventUseCase.ParticipantView) participantResponse {
 		DecidedAt:                     v.DecidedAt,
 		Answers:                       v.Answers,
 		FieldsMissing:                 v.FieldsMissing,
+		InvitationMail:                v.InvitationMail,
 	}
 }
 

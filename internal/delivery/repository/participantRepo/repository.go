@@ -79,6 +79,9 @@ type Listed struct {
 	InvitedTeamName string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred or failed
+	// ("" for a row that is not a pending invitation).
+	InvitationMail string
 	// LastSeenAt is the last request on the event (nil: never online);
 	// LastLabAt the last laboratory access over the VPN or the proxy (nil: never).
 	LastSeenAt *time.Time
@@ -282,8 +285,8 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 		}),
 		FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, DisplayName: row.DisplayName,
 		TeamName: row.TeamName, TeamHidden: row.TeamHidden, InvitedTeamName: row.InvitedTeamName,
-		FieldsMissing: row.FieldsMissing,
-		LastSeenAt:    timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
+		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail,
+		LastSeenAt: timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
 	}
 }
 

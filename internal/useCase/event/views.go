@@ -1072,6 +1072,10 @@ type ParticipantView struct {
 	Answers                       map[string]any
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred or failed
+	// ("" for a row that is not a pending invitation). "accepted" means our mail server took it, not that it was read or
+	// reached the mailbox: no delivery or bounce notice is read.
+	InvitationMail string
 	// LastSeenAt is the last request on the event, LastLabAt the last
 	// laboratory access over the VPN or the proxy; nil when never.
 	LastSeenAt *time.Time
