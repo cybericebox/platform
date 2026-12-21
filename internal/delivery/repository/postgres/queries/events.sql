@@ -139,7 +139,10 @@ SET start_at          = sqlc.arg(start_at),
 WHERE id = sqlc.arg(id)
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at)
   AND (NOT sqlc.arg(cancel)::boolean
-       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'));
+       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
+  AND (NOT sqlc.arg(require_open)::boolean
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()));
 
 -- name: GetEventClock :one
 -- The clock of the database: the start by the button counts by it, never by the clock of a process.

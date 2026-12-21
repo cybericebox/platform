@@ -355,12 +355,13 @@ func (r *Repository) UpdateLifecycle(ctx context.Context, e eventModel.Event, ex
 
 // UpdateRun writes the start, the end and the plan kept by the button (a press, a cancel or an extension) under the
 // optimistic lock. A cancel is refused by the statement itself (zero rows) once less than a second is left before T0.
-func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time, cancel bool) (int64, error) {
+// requireOpen: the write also demands, by the database clock, that the end is still ahead (an extension).
+func (r *Repository) UpdateRun(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time, cancel, requireOpen bool) (int64, error) {
 	l := e.Lifecycle
 	return r.q.UpdateEventRun(ctx, postgres.UpdateEventRunParams{
 		StartAt: l.StartAt, FinishAt: nullablePGTime(l.FinishAt), WithdrawAt: nullablePGTime(l.WithdrawAt),
 		StartedAt: nullablePGTime(l.StartedAt), PlannedStartAt: nullablePGTime(l.PlannedStartAt), PlannedFinishAt: nullablePGTime(l.PlannedFinishAt),
-		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel,
+		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true}, UpdatedBy: e.UpdatedBy, ID: e.ID, Cancel: cancel, RequireOpen: requireOpen,
 		ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
 }

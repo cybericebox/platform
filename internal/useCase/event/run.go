@@ -197,82 +197,133 @@ func (u *EventUseCase) runReadiness(ctx context.Context, eventID uuid.UUID, part
 	return view, nil
 }
 
-// PressRun presses the button of the event or of a part. T0 is the database clock plus the countdown; it overwrites the
-// start, the plan is kept, and the end keeps the duration (or the end time with KeepEnd). A second press while T0 is
-// set changes nothing and returns the same T0. Machines that are not ready refuse the press with the list, unless the
-// organizer starts anyway.
-func (u *EventUseCase) PressRun(ctx context.Context, eventID uuid.UUID, in RunPressInput, by uuid.UUID) (RunStateView, error) {
-	var lastErr error
-	for range 3 {
-		undo, err := u.pressOnce(ctx, eventID, in, by)
-		if errors.Is(err, eventModel.ErrEventModified.Err()) {
-			lastErr = err
-			continue
-		}
-		if err != nil {
-			return RunStateView{}, err
-		}
-		if undo != nil {
-			if err = u.afterRunChange(ctx, eventID); err != nil {
-				if errors.Is(err, eventModel.ErrEventRunNoCapacity.Err()) {
-					_ = undo(ctx)
-					u.invalidateLeadPlan(eventID)
-				}
-				return RunStateView{}, err
-			}
-		}
-		return u.GetRunState(ctx, eventID)
+// runGuard is what the statement of a write of the button demands of the database clock.
+type runGuard int
+
+const (
+	guardNone runGuard = iota
+	// guardCancel: more than a second is left before T0.
+	guardCancel
+	// guardExtend: the end is still ahead.
+	guardExtend
+)
+
+// runMode is what a write of the button does.
+type runMode int
+
+const (
+	modePress runMode = iota
+	modeCancel
+	modeExtend
+)
+
+func (m runMode) guard() runGuard {
+	switch m {
+	case modeCancel:
+		return guardCancel
+	case modeExtend:
+		return guardExtend
 	}
-	return RunStateView{}, lastErr
+	return guardNone
 }
 
-// pressOnce presses once. The undo it returns puts the schedule back (nil: nothing changed).
-func (u *EventUseCase) pressOnce(ctx context.Context, eventID uuid.UUID, in RunPressInput, by uuid.UUID) (func(context.Context) error, error) {
+// target is the event (part nil) or one part, as read for a press, a cancel or an extension.
+type runTarget struct {
+	e      eventModel.Event
+	now    time.Time
+	part   *eventModel.Stage
+	stages []eventModel.Stage
+	window eventModel.RunWindow
+}
+
+func (u *EventUseCase) loadRunTarget(ctx context.Context, eventID uuid.UUID, partID *uuid.UUID) (runTarget, error) {
 	e, err := u.events.GetByID(ctx, eventID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return nil, eventModel.ErrEventNotFound.Err()
+			return runTarget{}, eventModel.ErrEventNotFound.Err()
 		}
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+		return runTarget{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
 	now, err := u.events.DatabaseNow(ctx)
 	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the database clock").Err()
+		return runTarget{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the database clock").Err()
 	}
-	if err = requireStartable(e, now); err != nil {
-		return nil, err
+	t := runTarget{e: e, now: now, window: e.Lifecycle.RunWindow()}
+	if partID == nil {
+		return t, nil
 	}
-	window := e.Lifecycle.RunWindow()
-	var part *eventModel.Stage
-	var stages []eventModel.Stage
-	if in.PartID != nil {
-		if stages, err = u.stages.List(ctx, eventID); err != nil {
-			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	if t.stages, err = u.stages.List(ctx, eventID); err != nil {
+		return runTarget{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+	}
+	index := slices.IndexFunc(t.stages, func(s eventModel.Stage) bool { return s.ID == *partID })
+	if index < 0 {
+		return runTarget{}, eventModel.ErrEventStageNotFound.Err()
+	}
+	t.part = &t.stages[index]
+	t.window = t.part.Window()
+	return t, nil
+}
+
+// retryModified repeats an attempt that lost a race for the row; the next attempt reads again.
+func retryModified(attempt func() (RunStateView, error)) (RunStateView, error) {
+	var last error
+	for range 6 {
+		v, err := attempt()
+		if errors.Is(err, eventModel.ErrEventModified.Err()) {
+			last = err
+			continue
 		}
-		index := slices.IndexFunc(stages, func(s eventModel.Stage) bool { return s.ID == *in.PartID })
-		if index < 0 {
-			return nil, eventModel.ErrEventStageNotFound.Err()
+		return v, err
+	}
+	return RunStateView{}, last
+}
+
+// PressRun presses the button of the event or of a part. T0 is the database clock plus the countdown; it overwrites the
+// start, the plan is kept, and the end keeps the duration (or the end time with KeepEnd). A second press while T0 is
+// set changes nothing and returns the same T0. Machines that are not ready refuse the press with the list, unless the
+// organizer starts anyway. A longer window the laboratory cannot hold is refused BEFORE anything is written. Once
+// written, nothing turns the started run into an error: what follows (the reservation, the lab access) is repeated by
+// the background sync.
+func (u *EventUseCase) PressRun(ctx context.Context, eventID uuid.UUID, in RunPressInput, by uuid.UUID) (RunStateView, error) {
+	return retryModified(func() (RunStateView, error) {
+		changed, err := u.pressOnce(ctx, eventID, in, by)
+		if err != nil {
+			return RunStateView{}, err
 		}
-		part = &stages[index]
-		if part.Kind == eventModel.StageKindAttackDefense {
-			return nil, eventModel.ErrEventStageKindUnsupported.Err()
+		if changed {
+			u.afterRunChange(ctx, eventID)
 		}
-		window = part.Window()
+		return u.GetRunState(context.WithoutCancel(ctx), eventID)
+	})
+}
+
+func (u *EventUseCase) pressOnce(ctx context.Context, eventID uuid.UUID, in RunPressInput, by uuid.UUID) (bool, error) {
+	t, err := u.loadRunTarget(ctx, eventID, in.PartID)
+	if err != nil {
+		return false, err
+	}
+	if err = requireStartable(t.e, t.now); err != nil {
+		return false, err
+	}
+	if t.part != nil {
+		if t.part.Kind == eventModel.StageKindAttackDefense {
+			return false, eventModel.ErrEventStageKindUnsupported.Err()
+		}
 		// A part starts inside a running event, never before it.
-		if e.Lifecycle.StartMode == eventModel.StartByButton && !e.Lifecycle.Pressed() {
-			return nil, eventModel.ErrEventRunNotStartable.Err()
+		if t.e.Lifecycle.StartMode == eventModel.StartByButton && !t.e.Lifecycle.Pressed() {
+			return false, eventModel.ErrEventRunNotStartable.Err()
 		}
 	}
-	if window.Pressed() {
-		return nil, nil // idempotent: the same T0
+	if t.window.Pressed() {
+		return false, nil // idempotent: the same T0
 	}
 	readiness, err := u.runReadiness(ctx, eventID, in.PartID, true)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	if !readiness.Ready {
 		if !in.StartAnyway {
-			return nil, eventModel.ErrEventRunNotReady.
+			return false, eventModel.ErrEventRunNotReady.
 				WithPublicContext("unpublishedTasks", readiness.UnpublishedTasks).
 				WithPublicContext("standsNotReady", readiness.StandsNotReady).
 				WithPublicContext("teams", readiness.Teams).Err()
@@ -280,42 +331,11 @@ func (u *EventUseCase) pressOnce(ctx context.Context, eventID uuid.UUID, in RunP
 		log.Warn().Str("event_id", eventID.String()).Str("by", by.String()).Int("unpublished_tasks", readiness.UnpublishedTasks).
 			Int("stands_not_ready", readiness.StandsNotReady).Msg("Run started although the machines are not ready")
 	}
-	result, err := window.PlanPress(now, eventModel.PressOptions{KeepEnd: in.KeepEnd})
+	result, err := t.window.PlanPress(t.now, eventModel.PressOptions{KeepEnd: in.KeepEnd})
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	if err = u.writeRun(ctx, e, part, stages, result.Window, now, by, false); err != nil {
-		return nil, err
-	}
-	return u.revertRun(e, part, by), nil
-}
-
-// revertRun puts the event (part nil) or the part back as it was before a change.
-func (u *EventUseCase) revertRun(old eventModel.Event, part *eventModel.Stage, by uuid.UUID) func(context.Context) error {
-	return func(ctx context.Context) error {
-		now, err := u.events.DatabaseNow(ctx)
-		if err != nil {
-			return err
-		}
-		now = now.Add(time.Microsecond)
-		if part != nil {
-			back := *part
-			back.UpdatedAt = now
-			_, err = u.stages.Update(ctx, back)
-			return err
-		}
-		fresh, err := u.events.GetByID(ctx, old.ID)
-		if err != nil {
-			return err
-		}
-		expected := fresh.UpdatedAt
-		fresh.UpdateLifecycle(old.Lifecycle, by, now)
-		affected, err := u.saveLifecycleWithStages(ctx, fresh, expected, now, false)
-		if err == nil && affected == 0 {
-			err = eventModel.ErrEventModified.Err()
-		}
-		return err
-	}
+	return true, u.writeRun(ctx, t, result.Window, by, modePress)
 }
 
 // requireStartable refuses a press on an event that is not published, is over or withdrawn.
@@ -327,19 +347,21 @@ func requireStartable(e eventModel.Event, now time.Time) error {
 	return nil
 }
 
-// writeRun stores a window of a press, a cancel or an extension, for the event (part nil) or for a part.
-func (u *EventUseCase) writeRun(ctx context.Context, e eventModel.Event, part *eventModel.Stage, stages []eventModel.Stage, w eventModel.RunWindow, now time.Time, by uuid.UUID, cancel bool) error {
-	if part == nil {
-		return u.writeEventRun(ctx, e, w, now, by, cancel)
+// writeRun stores a window of a press, a cancel or an extension, for the event or for a part. Every write carries its
+// conditions in the statement (the row as it was read, the press still open, the cancel not late, the end still ahead),
+// judged by the database; a lost race is ErrEventModified (read again), a late cancel or an ended run its own error.
+func (u *EventUseCase) writeRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode) error {
+	if t.part == nil {
+		return u.writeEventRun(ctx, t, w, by, mode)
 	}
-	next := part.WithWindow(w, now)
-	all := slices.Clone(stages)
+	next := t.part.WithWindow(w, t.now)
+	all := slices.Clone(t.stages)
 	for i := range all {
 		if all[i].ID == next.ID {
 			all[i] = next
 		}
 	}
-	if err := eventModel.ValidateStages(all, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt); err != nil {
+	if err := eventModel.ValidateStages(all, t.e.Lifecycle.StartAt, t.e.Lifecycle.FinishAt, t.e.ArchiveAt); err != nil {
 		return err
 	}
 	if u.uow == nil {
@@ -351,24 +373,22 @@ func (u *EventUseCase) writeRun(ctx context.Context, e eventModel.Event, part *e
 	}
 	defer unit.Restore()
 	if u.lifecycleControls {
-		if _, err = txRepo.LockEventForLabSourceChange(txCtx, e.ID); err != nil {
+		if _, err = txRepo.LockEventForLabSourceChange(txCtx, t.e.ID); err != nil {
 			return err
 		}
 	}
-	repo := eventStageRepo.New(txRepo)
-	if cancel {
-		_, err = repo.UpdateCancel(txCtx, next)
-	} else {
-		_, err = repo.Update(txCtx, next)
-	}
+	expected := t.part.UpdatedAt
+	_, err = eventStageRepo.New(txRepo).UpdateGuarded(txCtx, next, eventStageRepo.StageGuard{
+		Cancel: mode == modeCancel, ExpectedUpdatedAt: &expected, RequireUnpressed: mode == modePress, RequireOpen: mode == modeExtend,
+	})
 	if err != nil {
-		if cancel && repositoryTools.IsObjectNotFoundError(err) {
-			return eventModel.ErrEventRunCancelTooLate.Err()
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return u.lostRunRace(ctx, t.e.ID, &t.part.ID, expected, mode)
 		}
 		return classifyStageWriteError(err, "update")
 	}
 	if u.lifecycleControls {
-		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, e.ID, now); err != nil {
+		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, t.e.ID, t.now); err != nil {
 			return err
 		}
 	}
@@ -378,7 +398,36 @@ func (u *EventUseCase) writeRun(ctx context.Context, e eventModel.Event, part *e
 	return nil
 }
 
-func (u *EventUseCase) writeEventRun(ctx context.Context, e eventModel.Event, w eventModel.RunWindow, now time.Time, by uuid.UUID, cancel bool) error {
+// lostRunRace tells why a guarded write wrote nothing: the row changed since it was read (read again), or the row is
+// as it was and the clock of the database said no (a cancel too late, an end that has passed).
+func (u *EventUseCase) lostRunRace(ctx context.Context, eventID uuid.UUID, partID *uuid.UUID, expected time.Time, mode runMode) error {
+	var current time.Time
+	if partID == nil {
+		fresh, err := u.events.GetByID(ctx, eventID)
+		if err != nil {
+			return eventModel.ErrEventModified.Err()
+		}
+		current = fresh.UpdatedAt
+	} else {
+		fresh, err := u.stages.Get(ctx, eventID, *partID)
+		if err != nil {
+			return eventModel.ErrEventModified.Err()
+		}
+		current = fresh.UpdatedAt
+	}
+	if current.Equal(expected) {
+		switch mode {
+		case modeCancel:
+			return eventModel.ErrEventRunCancelTooLate.Err()
+		case modeExtend:
+			return eventModel.ErrEventRunEnded.Err()
+		}
+	}
+	return eventModel.ErrEventModified.Err()
+}
+
+func (u *EventUseCase) writeEventRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode) error {
+	e := t.e
 	expected := e.UpdatedAt
 	lifecycle, err := e.Lifecycle.WithRunWindow(w)
 	if err != nil {
@@ -389,133 +438,109 @@ func (u *EventUseCase) writeEventRun(ctx context.Context, e eventModel.Event, w 
 		(lifecycle.WithdrawAt != nil && lifecycle.WithdrawAt.After(e.ArchiveAt))) {
 		return eventModel.ErrEventLifecycleInvalid.Err()
 	}
-	e.UpdateLifecycle(lifecycle, by, now)
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, cancel)
+	if mode != modeCancel {
+		// Room for the new window is settled BEFORE anything is written, so nobody sees a countdown that is taken away.
+		if err = u.requireReservationRoom(ctx, e.ID, lifecycle, by); err != nil {
+			return err
+		}
+	}
+	e.UpdateLifecycle(lifecycle, by, t.now)
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, t.now, mode.guard(), func(context.Context) error { return nil })
 	if err != nil {
 		return err
 	}
 	if affected == 0 {
-		if cancel {
-			// Either the clock of the database is within a second of T0 or the row changed: tell which.
-			if fresh, getErr := u.events.GetByID(ctx, e.ID); getErr == nil && fresh.UpdatedAt.Equal(expected) {
-				return eventModel.ErrEventRunCancelTooLate.Err()
-			}
-		}
-		return eventModel.ErrEventModified.Err()
+		return u.lostRunRace(ctx, e.ID, nil, expected, mode)
 	}
 	return nil
 }
 
-// afterRunChange follows a run change: the reservation window fits the new schedule (refused, with the change taken
-// back, when the laboratory has no room), the lead plan is dropped and the lab access sync wakes up.
-func (u *EventUseCase) afterRunChange(ctx context.Context, eventID uuid.UUID) error {
+// requireReservationRoom refuses a schedule the laboratory cannot hold; nothing is saved by the check.
+func (u *EventUseCase) requireReservationRoom(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID) error {
+	fitter, ok := u.resourceGate.(reservationFitter)
+	if !ok {
+		return nil
+	}
+	if err := fitter.CheckEventReservationFit(ctx, eventID, lifecycle, by); err != nil {
+		if errors.Is(err, calModel.ErrReservationConflict.Err()) {
+			return eventModel.ErrEventRunNoCapacity.Err()
+		}
+		return err
+	}
+	return nil
+}
+
+// afterRunChange follows a run change that is already committed. It never fails the call: the run has started, so an
+// error (the laboratory does not answer, the organizer's connection went away) is logged and the background sync repeats
+// it (see repairRunReservation). It runs without the cancellation of the request.
+func (u *EventUseCase) afterRunChange(ctx context.Context, eventID uuid.UUID) {
+	ctx = context.WithoutCancel(ctx)
 	u.invalidateLeadPlan(eventID)
 	if fitter, ok := u.resourceGate.(reservationFitter); ok {
 		if _, err := fitter.FitEventReservation(ctx, eventID, uuid.Nil); err != nil {
-			if errors.Is(err, calModel.ErrReservationConflict.Err()) {
-				return eventModel.ErrEventRunNoCapacity.Err()
-			}
-			return err
+			log.Error().Err(err).Str("event_id", eventID.String()).Msg("Run changed, the reservation does not follow yet: the sync repeats it")
 		}
 	}
 	if u.supportsLabAccessPolicy() {
-		return u.RequestEventLabAccessSyncs(ctx, eventID)
+		if err := u.RequestEventLabAccessSyncs(ctx, eventID); err != nil {
+			log.Error().Err(err).Str("event_id", eventID.String()).Msg("Run changed, the lab access sync is not requested yet: the sync repeats it")
+		}
 	}
-	return nil
+}
+
+// repairRunReservation is the part of the background sync that brings the reservation window to the schedule of an event
+// started by the button, when the call that changed the schedule could not (the laboratory did not answer). A window that
+// already fits is left alone.
+func (u *EventUseCase) repairRunReservation(ctx context.Context, e eventModel.Event) {
+	if !e.Lifecycle.Configured || e.Lifecycle.StartMode != eventModel.StartByButton {
+		return
+	}
+	if fitter, ok := u.resourceGate.(reservationFitter); ok {
+		if _, err := fitter.FitEventReservation(ctx, e.ID, uuid.Nil); err != nil {
+			log.Warn().Err(err).Str("event_id", e.ID.String()).Msg("The reservation does not follow the run yet")
+		}
+	}
 }
 
 // CancelRun takes a press back while more than a second is left before T0 by the clock of the database; the write
 // itself checks it under the row lock, so a cancel and T0 cannot both happen.
 func (u *EventUseCase) CancelRun(ctx context.Context, eventID uuid.UUID, in RunPartInput, by uuid.UUID) (RunStateView, error) {
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return RunStateView{}, eventModel.ErrEventNotFound.Err()
+	return retryModified(func() (RunStateView, error) {
+		t, err := u.loadRunTarget(ctx, eventID, in.PartID)
+		if err != nil {
+			return RunStateView{}, err
 		}
-		return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
-	now, err := u.events.DatabaseNow(ctx)
-	if err != nil {
-		return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the database clock").Err()
-	}
-	window := e.Lifecycle.RunWindow()
-	var part *eventModel.Stage
-	var stages []eventModel.Stage
-	if in.PartID != nil {
-		if stages, err = u.stages.List(ctx, eventID); err != nil {
-			return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+		next, err := t.window.PlanCancel(t.now)
+		if err != nil {
+			return RunStateView{}, err
 		}
-		index := slices.IndexFunc(stages, func(s eventModel.Stage) bool { return s.ID == *in.PartID })
-		if index < 0 {
-			return RunStateView{}, eventModel.ErrEventStageNotFound.Err()
+		if err = u.writeRun(ctx, t, next, by, modeCancel); err != nil {
+			return RunStateView{}, err
 		}
-		part = &stages[index]
-		window = part.Window()
-	}
-	next, err := window.PlanCancel(now)
-	if err != nil {
-		return RunStateView{}, err
-	}
-	if err = u.writeRun(ctx, e, part, stages, next, now, by, true); err != nil {
-		return RunStateView{}, err
-	}
-	if err = u.afterRunChange(ctx, eventID); err != nil {
-		return RunStateView{}, err
-	}
-	return u.GetRunState(ctx, eventID)
+		u.afterRunChange(ctx, eventID)
+		return u.GetRunState(context.WithoutCancel(ctx), eventID)
+	})
 }
 
-// ExtendRun moves the end of the event or a part later by some minutes. A longer window that the laboratory cannot hold
-// is refused and the extension taken back; the organizer then keeps the end time or asks for less.
+// ExtendRun moves the end of the event or of a part later by some minutes. A longer window the laboratory cannot hold is
+// refused before anything is written; the organizer then keeps the end time or asks for less.
 func (u *EventUseCase) ExtendRun(ctx context.Context, eventID uuid.UUID, in RunExtendInput, by uuid.UUID) (RunStateView, error) {
-	for range 3 {
-		e, err := u.events.GetByID(ctx, eventID)
+	return retryModified(func() (RunStateView, error) {
+		t, err := u.loadRunTarget(ctx, eventID, in.PartID)
 		if err != nil {
-			if repositoryTools.IsObjectNotFoundError(err) {
-				return RunStateView{}, eventModel.ErrEventNotFound.Err()
-			}
-			return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+			return RunStateView{}, err
 		}
-		now, err := u.events.DatabaseNow(ctx)
-		if err != nil {
-			return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the database clock").Err()
-		}
-		if !e.Lifecycle.Configured {
+		if !t.e.Lifecycle.Configured {
 			return RunStateView{}, eventModel.ErrEventRunNotStartable.Err()
 		}
-		window := e.Lifecycle.RunWindow()
-		var part *eventModel.Stage
-		var stages []eventModel.Stage
-		if in.PartID != nil {
-			if stages, err = u.stages.List(ctx, eventID); err != nil {
-				return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
-			}
-			index := slices.IndexFunc(stages, func(s eventModel.Stage) bool { return s.ID == *in.PartID })
-			if index < 0 {
-				return RunStateView{}, eventModel.ErrEventStageNotFound.Err()
-			}
-			part = &stages[index]
-			window = part.Window()
-		}
-		next, err := window.PlanExtend(now, in.Minutes)
+		next, err := t.window.PlanExtend(t.now, in.Minutes)
 		if err != nil {
 			return RunStateView{}, err
 		}
-		if err = u.writeRun(ctx, e, part, stages, next, now, by, false); err != nil {
-			if errors.Is(err, eventModel.ErrEventModified.Err()) {
-				continue
-			}
+		if err = u.writeRun(ctx, t, next, by, modeExtend); err != nil {
 			return RunStateView{}, err
 		}
-		if err = u.afterRunChange(ctx, eventID); err != nil {
-			// No room for the longer window: put the old end back, then refuse.
-			if errors.Is(err, eventModel.ErrEventRunNoCapacity.Err()) {
-				_ = u.revertRun(e, part, by)(ctx)
-				u.invalidateLeadPlan(eventID)
-			}
-			return RunStateView{}, err
-		}
-		return u.GetRunState(ctx, eventID)
-	}
-	return RunStateView{}, eventModel.ErrEventModified.Err()
+		u.afterRunChange(ctx, eventID)
+		return u.GetRunState(context.WithoutCancel(ctx), eventID)
+	})
 }

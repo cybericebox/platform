@@ -99,7 +99,7 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionLifecycleUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
 	}
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, false, record)
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, guardNone, record)
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
@@ -159,8 +159,9 @@ func (u *EventUseCase) withRunSettings(old, next eventModel.Lifecycle, in Update
 
 // saveLifecycleWithStages writes the event schedule after validating the stages within its new bounds.
 // Only explicitly bound, future stage dates follow the event schedule.
-// cancel takes a press back: the write then also demands, by the clock of the database, that more than a second is left to T0.
-func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, cancel bool, record func(context.Context) error) (int64, error) {
+// guard says what the statement of the write demands of the database clock (see runGuard). record writes the journal entry on the
+// same transaction as the schedule.
+func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, guard runGuard, record func(context.Context) error) (int64, error) {
 	stages, err := u.stages.List(ctx, e.ID)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
@@ -169,7 +170,7 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		var affected int64
 		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 			var updateErr error
-			if affected, updateErr = u.writeLifecycle(txCtx, tx.events, e, expected, cancel); updateErr != nil {
+			if affected, updateErr = u.writeLifecycle(txCtx, tx.events, e, expected, guard); updateErr != nil {
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event lifecycle").Err()
 			}
 			if affected == 0 {
@@ -213,7 +214,7 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		}
 	}
 
-	affected, err := u.writeLifecycle(txCtx, u.eventsIn(txRepo), e, expected, cancel)
+	affected, err := u.writeLifecycle(txCtx, u.eventsIn(txRepo), e, expected, guard)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
 	}
@@ -237,9 +238,12 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 	return affected, nil
 }
 
-func (u *EventUseCase) writeLifecycle(ctx context.Context, repo *eventRepo.Repository, e eventModel.Event, expected time.Time, cancel bool) (int64, error) {
-	if cancel {
-		return repo.UpdateRun(ctx, e, expected, true)
+func (u *EventUseCase) writeLifecycle(ctx context.Context, repo *eventRepo.Repository, e eventModel.Event, expected time.Time, guard runGuard) (int64, error) {
+	switch guard {
+	case guardCancel:
+		return repo.UpdateRun(ctx, e, expected, true, false)
+	case guardExtend:
+		return repo.UpdateRun(ctx, e, expected, false, true)
 	}
 	return repo.UpdateLifecycle(ctx, e, expected)
 }

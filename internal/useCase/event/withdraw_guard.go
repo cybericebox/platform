@@ -8,6 +8,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
 
 // reservationEnder is the optional part of the resource gate that tells when the event's reservation window ends.
@@ -24,6 +25,8 @@ type reservationShortener interface {
 // has now (a start pressed earlier, an end extended).
 type reservationFitter interface {
 	FitEventReservation(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (changed bool, err error)
+	// CheckEventReservationFit judges, without saving, the schedule the event is about to have.
+	CheckEventReservationFit(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID) error
 }
 
 // shortenReservationToWithdrawal ends the event's reservation window at the new withdrawal when it ends later (owner,

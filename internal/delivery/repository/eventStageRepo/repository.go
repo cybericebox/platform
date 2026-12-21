@@ -58,21 +58,31 @@ func (r *Repository) List(ctx context.Context, eventID uuid.UUID) ([]eventModel.
 }
 
 func (r *Repository) Update(ctx context.Context, s eventModel.Stage) (eventModel.Stage, error) {
-	return r.update(ctx, s, false)
+	return r.update(ctx, s, StageGuard{})
 }
 
-// UpdateCancel writes a taken-back press; it changes nothing (zero rows, ErrNoRows) once less than a second is left to
-// T0 by the database clock.
-func (r *Repository) UpdateCancel(ctx context.Context, s eventModel.Stage) (eventModel.Stage, error) {
-	return r.update(ctx, s, true)
+// StageGuard are the conditions the statement of a write of the button adds, all judged by the database.
+type StageGuard struct {
+	// Cancel: more than a second is left before T0.
+	Cancel bool
+	// ExpectedUpdatedAt: the row is still the one that was read (nil: not checked).
+	ExpectedUpdatedAt *time.Time
+	// RequireUnpressed: the part has not been pressed (a press); RequireOpen: its end is still ahead (an extension).
+	RequireUnpressed, RequireOpen bool
 }
 
-func (r *Repository) update(ctx context.Context, s eventModel.Stage, cancel bool) (eventModel.Stage, error) {
+// UpdateGuarded writes a part under the guard; no row written is pgx.ErrNoRows (a lost race, a late cancel, an end that
+// has passed): the caller reads again to tell which.
+func (r *Repository) UpdateGuarded(ctx context.Context, s eventModel.Stage, g StageGuard) (eventModel.Stage, error) {
+	return r.update(ctx, s, g)
+}
+
+func (r *Repository) update(ctx context.Context, s eventModel.Stage, g StageGuard) (eventModel.Stage, error) {
 	row, err := r.q.UpdateEventStage(ctx, postgres.UpdateEventStageParams{LabRetentionMinutes: minutes(s.LabRetentionMinutes), ID: s.ID, EventID: s.EventID, Name: s.Name, OpensAt: s.OpensAt,
 		ClosesAt: s.ClosesAt, OpensWithEvent: s.OpensWithEvent, ClosesWithEvent: s.ClosesWithEvent, Kind: int16(s.Kind), StartMode: int16(s.StartMode),
 		StartedAt: ts(s.StartedAt), PlannedOpensAt: ts(s.PlannedOpensAt), PlannedClosesAt: ts(s.PlannedClosesAt), CountdownSeconds: int32(s.CountdownSeconds),
 		KeepReadable: s.KeepReadable, ParticipantsMode: int16(s.ParticipantsMode), SolvesVisibility: text(s.SolvesVisibility), ShowOwnPoints: flag(s.ShowOwnPoints),
-		TeamDetail: text(s.TeamDetail), Cancel: cancel, UpdatedAt: s.UpdatedAt})
+		TeamDetail: text(s.TeamDetail), Cancel: g.Cancel, ExpectedUpdatedAt: ts(g.ExpectedUpdatedAt), RequireUnpressed: g.RequireUnpressed, RequireOpen: g.RequireOpen, UpdatedAt: s.UpdatedAt})
 	if err != nil {
 		return eventModel.Stage{}, err
 	}

@@ -1188,6 +1188,9 @@ WHERE id = $9
   AND updated_at IS NOT DISTINCT FROM $10
   AND (NOT $11::boolean
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
+  AND (NOT $12::boolean
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()))
 `
 
 type UpdateEventRunParams struct {
@@ -1202,6 +1205,7 @@ type UpdateEventRunParams struct {
 	ID                uuid.UUID          `json:"id"`
 	ExpectedUpdatedAt pgtype.Timestamptz `json:"expected_updated_at"`
 	Cancel            bool               `json:"cancel"`
+	RequireOpen       bool               `json:"require_open"`
 }
 
 // The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
@@ -1220,6 +1224,7 @@ func (q *Queries) UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) 
 		arg.ID,
 		arg.ExpectedUpdatedAt,
 		arg.Cancel,
+		arg.RequireOpen,
 	)
 	if err != nil {
 		return 0, err

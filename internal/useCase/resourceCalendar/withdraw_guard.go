@@ -97,6 +97,18 @@ func (u *ResourceCalendarUseCase) ShortenEventReservation(ctx context.Context, e
 // withdrawal). Nothing moves when the window already fits; the size is not touched. It reports whether the window changed.
 // A window that does not fit the agents is refused (ErrReservationConflict).
 func (u *ResourceCalendarUseCase) FitEventReservation(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (bool, error) {
+	return u.fitEventReservation(ctx, eventID, nil, by, false)
+}
+
+// CheckEventReservationFit says, without saving anything, whether the reservation could follow the schedule the event is
+// about to have (lifecycle): the same window and the same packing as FitEventReservation, over the given schedule.
+// ErrReservationConflict when it does not fit.
+func (u *ResourceCalendarUseCase) CheckEventReservationFit(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID) error {
+	_, err := u.fitEventReservation(ctx, eventID, &lifecycle, by, true)
+	return err
+}
+
+func (u *ResourceCalendarUseCase) fitEventReservation(ctx context.Context, eventID uuid.UUID, lifecycle *eventModel.Lifecycle, by uuid.UUID, dryRun bool) (bool, error) {
 	r, err := u.store.GetEventReservation(ctx, eventID)
 	if err != nil {
 		if notFound(err) {
@@ -110,6 +122,9 @@ func (u *ResourceCalendarUseCase) FitEventReservation(ctx context.Context, event
 			return false, eventModel.ErrEventNotFound.Err()
 		}
 		return false, platformErr(err, "Failed to get the event for its reservation")
+	}
+	if lifecycle != nil {
+		e.Lifecycle = *lifecycle
 	}
 	if !e.Lifecycle.Configured {
 		return false, nil
@@ -127,8 +142,12 @@ func (u *ResourceCalendarUseCase) FitEventReservation(ctx context.Context, event
 	if start.Equal(r.Window.Start) && end.Equal(r.Window.End) {
 		return false, nil
 	}
-	if _, err = u.SetEventResourceReservation(ctx, eventID, EventReservationInput{WindowStart: &start, WindowEnd: &end}, by); err != nil {
+	in := EventReservationInput{WindowStart: &start, WindowEnd: &end, DryRun: dryRun}
+	if lifecycle != nil {
+		in.Lifecycle = lifecycle
+	}
+	if _, err = u.SetEventResourceReservation(ctx, eventID, in, by); err != nil {
 		return false, err
 	}
-	return true, nil
+	return !dryRun, nil
 }

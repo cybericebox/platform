@@ -41,6 +41,9 @@ type EventReservationInput struct {
 	ForceShrink bool
 	// DryRun only reports what would happen.
 	DryRun bool
+	// Lifecycle is the schedule the event is about to have; the window and its bounds are judged against it instead of the
+	// stored one (a press or an extension is checked before it is written).
+	Lifecycle *eventModel.Lifecycle
 }
 
 // eventWindow is the window of an event. By default it is relative to the event: StartLead before the start (the
@@ -110,6 +113,9 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 			return ReservationResult{}, eventModel.ErrEventNotFound.Err()
 		}
 		return ReservationResult{}, platformErr(err, "Failed to get the event for its reservation")
+	}
+	if in.Lifecycle != nil {
+		e.Lifecycle = *in.Lifecycle
 	}
 	need, err := u.planner.ReservationNeed(ctx, eventID)
 	if err != nil {

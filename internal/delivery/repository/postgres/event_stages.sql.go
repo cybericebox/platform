@@ -274,6 +274,11 @@ WHERE id = $19
   -- the database, so a cancel and T0 cannot both happen.
   AND (NOT $21::boolean
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- The button of a part is written against what was read: the row must still be the one that was read (optimistic
+  -- lock), a press needs the part still unpressed, an extension needs its end still ahead, all by the database.
+  AND ($22::timestamptz IS NULL OR updated_at = $22::timestamptz)
+  AND (NOT $23::boolean OR started_at IS NULL)
+  AND (NOT $24::boolean OR closes_at > clock_timestamp())
 RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
 `
 
@@ -299,6 +304,9 @@ type UpdateEventStageParams struct {
 	ID                  uuid.UUID          `json:"id"`
 	EventID             uuid.UUID          `json:"event_id"`
 	Cancel              bool               `json:"cancel"`
+	ExpectedUpdatedAt   pgtype.Timestamptz `json:"expected_updated_at"`
+	RequireUnpressed    bool               `json:"require_unpressed"`
+	RequireOpen         bool               `json:"require_open"`
 }
 
 func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStageParams) (EventStage, error) {
@@ -324,6 +332,9 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		arg.ID,
 		arg.EventID,
 		arg.Cancel,
+		arg.ExpectedUpdatedAt,
+		arg.RequireUnpressed,
+		arg.RequireOpen,
 	)
 	var i EventStage
 	err := row.Scan(

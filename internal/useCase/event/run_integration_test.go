@@ -2,12 +2,19 @@ package event_test
 
 import (
 	"context"
+	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gofrs/uuid"
+
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -115,7 +122,7 @@ func TestRun_CancelNeedsMoreThanASecondByTheDatabaseClock(t *testing.T) {
 		}
 		expected := e.UpdatedAt
 		e.UpdateLifecycle(back, f.ownerID, expected.Add(time.Second))
-		n, err := repo.UpdateRun(ctx, e, expected, true)
+		n, err := repo.UpdateRun(ctx, e, expected, true, false)
 		if err != nil || n != c.want {
 			t.Fatalf("left=%v: rows=%d err=%v, want %d", c.left, n, err, c.want)
 		}
@@ -237,5 +244,183 @@ func TestRun_PartButton(t *testing.T) {
 	cancelled, err := f.uc.CancelRun(ctx, f.eventID, event.RunPartInput{PartID: &part.ID}, f.ownerID)
 	if err != nil || cancelled.Parts[0].Phase != event.RunWaiting || !cancelled.Parts[0].StartAt.Equal(part.OpensAt) || !cancelled.Parts[0].EndAt.Equal(part.ClosesAt) {
 		t.Fatalf("the part's plan comes back: %+v err=%v", cancelled.Parts, err)
+	}
+}
+
+// partFixture is a started button event with one part in the button mode (countdown 30 s), ready to be pressed.
+func (f *standFixture) partFixture(t *testing.T) event.EventStageView {
+	t.Helper()
+	ctx := context.Background()
+	f.buttonEvent(t, -time.Minute, 3*time.Hour, 0)
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE events SET available_from = publish_at - interval '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{StartAnyway: true}, f.ownerID); err != nil {
+		t.Fatal(err)
+	}
+	e, err := f.uc.GetEventLifecycle(ctx, f.eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thirty := 30
+	part, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Part", StartMode: eventModel.StartByButton, CountdownSeconds: &thirty,
+		OpensAt: e.StartAt.Add(time.Hour), ClosesAt: e.StartAt.Add(2 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return part
+}
+
+func (f *standFixture) partView(t *testing.T, v event.RunStateView, id uuid.UUID) event.RunPartView {
+	t.Helper()
+	for _, p := range v.Parts {
+		if p.PartID != nil && *p.PartID == id {
+			return p
+		}
+	}
+	t.Fatal("part not in the state")
+	return event.RunPartView{}
+}
+
+// Two organizers pressing the button of one PART at once get one T0: the write carries "still unpressed" in the statement.
+func TestRun_ConcurrentPressesOfAPartGiveOneT0(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	part := f.partFixture(t)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	starts := map[time.Time]int{}
+	for range 6 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			v, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{PartID: &part.ID, StartAnyway: true}, f.ownerID)
+			if err != nil {
+				t.Errorf("press: %v", err)
+				return
+			}
+			mu.Lock()
+			starts[*f.partView(t, v, part.ID).StartedAt]++
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	if len(starts) != 1 {
+		t.Fatalf("one T0 expected, got %v", starts)
+	}
+}
+
+// Two extensions at once both count: the second is written against the row the first left.
+func TestRun_ConcurrentExtensionsOfAPartAreNotLost(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	part := f.partFixture(t)
+	var wg sync.WaitGroup
+	for range 3 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := f.uc.ExtendRun(ctx, f.eventID, event.RunExtendInput{PartID: &part.ID, Minutes: 10}, f.ownerID); err != nil {
+				t.Errorf("extend: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	v, err := f.uc.GetRunState(ctx, f.eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.partView(t, v, part.ID).EndAt; !got.Equal(part.ClosesAt.Add(30 * time.Minute)) {
+		t.Fatalf("end = %v, want %v", got, part.ClosesAt.Add(30*time.Minute))
+	}
+}
+
+// The end is checked in the statement by the database clock: an end that has passed is not moved, however the row was read.
+func TestRun_ExtensionOfWhatEndedWritesNothing(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	part := f.partFixture(t)
+	stages := eventStageRepo.New(f.db.Queries)
+	read, err := stages.Get(ctx, f.eventID, part.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_stages SET closes_at = clock_timestamp() - interval '1 second', opens_at = clock_timestamp() - interval '1 hour' WHERE id = $1`, part.ID); err != nil {
+		t.Fatal(err)
+	}
+	read.ClosesAt = read.ClosesAt.Add(time.Hour)
+	if _, err = stages.UpdateGuarded(ctx, read, eventStageRepo.StageGuard{RequireOpen: true}); err == nil {
+		t.Fatal("a part that has ended must not be extended by the statement")
+	}
+}
+
+// laboratoryGate is the resource calendar as the event use case sees it, with a way to fail.
+type laboratoryGate struct {
+	checkErr error
+	failing  atomic.Bool // the laboratory does not answer
+	fits     atomic.Int32
+	onFit    func()
+}
+
+func (*laboratoryGate) HoldsForAllTeams(context.Context, uuid.UUID, resourcesModel.Amount, int, resourcesModel.Amount) error {
+	return nil
+}
+
+func (g *laboratoryGate) CheckEventReservationFit(context.Context, uuid.UUID, eventModel.Lifecycle, uuid.UUID) error {
+	return g.checkErr
+}
+
+func (g *laboratoryGate) FitEventReservation(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	g.fits.Add(1)
+	if g.onFit != nil {
+		g.onFit()
+	}
+	if g.failing.Load() {
+		return false, errors.New("the laboratory does not answer")
+	}
+	return true, nil
+}
+
+// No room in the laboratory: the press is refused BEFORE anything is written, nobody sees a countdown.
+func TestRun_NoRoomRefusesBeforeTheWrite(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	f.buttonEvent(t, -time.Minute, 2*time.Hour, 30)
+	f.uc.SetResourceGate(&laboratoryGate{checkErr: calModel.ErrReservationConflict.Err()})
+	if _, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{StartAnyway: true}, f.ownerID); !f.is(err, eventModel.ErrEventRunNoCapacity.Err()) {
+		t.Fatalf("no room: %v", err)
+	}
+	var started *time.Time
+	if err := f.db.Pool.QueryRow(ctx, `SELECT started_at FROM events WHERE id = $1`, f.eventID).Scan(&started); err != nil || started != nil {
+		t.Fatalf("nothing is written: started=%v err=%v", started, err)
+	}
+}
+
+// The laboratory fails after the press and the organizer's connection is gone: the answer is the state with the running
+// countdown, the same T0; the background sync brings the reservation to the schedule.
+func TestRun_AfterTheCommitNothingTurnsTheStartIntoAnError(t *testing.T) {
+	f := newStandFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.buttonEvent(t, -time.Minute, 2*time.Hour, 30)
+	gate := &laboratoryGate{onFit: cancel}
+	gate.failing.Store(true)
+	f.uc.SetResourceGate(gate)
+	v, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{StartAnyway: true}, f.ownerID)
+	if err != nil || v.Event.Phase != event.RunCountdown || v.Event.StartedAt == nil {
+		t.Fatalf("the start stands: %+v err=%v", v.Event, err)
+	}
+	if gate.fits.Load() != 1 {
+		t.Fatalf("the reservation was asked once, got %d", gate.fits.Load())
+	}
+	// the laboratory is back: the next pass of the sync repairs the reservation
+	gate.failing.Store(false)
+	f.pass(t)
+	if gate.fits.Load() < 2 {
+		t.Fatal("the background sync must repeat the reservation fit")
+	}
+	again, err := f.uc.GetRunState(context.Background(), f.eventID)
+	if err != nil || !again.Event.StartedAt.Equal(*v.Event.StartedAt) {
+		t.Fatalf("the same T0: %+v err=%v", again.Event, err)
 	}
 }

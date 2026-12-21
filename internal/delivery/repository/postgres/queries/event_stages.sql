@@ -43,6 +43,11 @@ WHERE id = sqlc.arg(id)
   -- the database, so a cancel and T0 cannot both happen.
   AND (NOT sqlc.arg(cancel)::boolean
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- The button of a part is written against what was read: the row must still be the one that was read (optimistic
+  -- lock), a press needs the part still unpressed, an extension needs its end still ahead, all by the database.
+  AND (sqlc.narg(expected_updated_at)::timestamptz IS NULL OR updated_at = sqlc.narg(expected_updated_at)::timestamptz)
+  AND (NOT sqlc.arg(require_unpressed)::boolean OR started_at IS NULL)
+  AND (NOT sqlc.arg(require_open)::boolean OR closes_at > clock_timestamp())
 RETURNING *;
 
 -- name: DeleteEventStage :execrows
