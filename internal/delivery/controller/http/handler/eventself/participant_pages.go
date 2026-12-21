@@ -50,6 +50,42 @@ func (h *Handler) challengeSolves(ctx *gin.Context) {
 	response.AbortWithData(ctx, solvesPageResponse(page))
 }
 
+// challengeAttempts godoc
+// @Summary The caller's team answers to one task of its board, newest first (full team detail)
+// @Description Only the caller's own team. Empty unless the event's team detail is full; at most 100 answers (Truncated marks more).
+// @Tags events-self
+// @Produce json
+// @Param id path string true "event ID"
+// @Param challengeID path string true "event challenge ID"
+// @Success 200 {object} response.Response{data=teamAttemptsResponse}
+// @Router /events/{id}/teams/challenges/{challengeID}/attempts [get]
+func (h *Handler) challengeAttempts(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	challengeID, err := uuid.FromString(ctx.Param("challengeID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	page, err := h.useCase.ListOwnChallengeAttempts(ctx, eventID, claims.UserID, challengeID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := teamAttemptsResponse{Items: make([]teamAttemptResponse, 0, len(page.Items)), Detail: string(page.Detail), Truncated: page.Truncated}
+	for _, item := range page.Items {
+		out.Items = append(out.Items, teamAttemptResponse{Answer: item.Answer, Correct: item.Correct, At: item.At, ByName: item.ByName, Practice: item.Practice})
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, out)
+}
+
 // ownTeamMembers godoc
 // @Summary List the members of the caller's team (captain first)
 // @Description Role: 0 captain, 1 member. DisplayName is the participant public name.
@@ -150,5 +186,5 @@ func solvesPageResponse(page eventUseCase.ChallengeSolvesPage) challengeSolvesPa
 	for _, item := range page.Items {
 		items = append(items, challengeSolveResponse{TeamName: item.TeamName, NameHidden: item.NameHidden, SolvedAt: item.SolvedAt, Own: item.Own, FirstBlood: item.FirstBlood})
 	}
-	return challengeSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen}
+	return challengeSolvesPageResponse{CursorPage: pagination.NewCursorPage(items, page.HasMore, page.Next, page.Total), Frozen: page.Frozen, Visibility: string(page.Visibility.OrDefault())}
 }

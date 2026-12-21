@@ -4,6 +4,7 @@
 DELETE /api/events/:id/teams/:teamID | captain
 GET /api/events/:id/results/participation | requireManage,participant
 GET /api/events/:id/results/team | participant
+GET /api/events/:id/teams/challenges/:challengeID/attempts | participant
 GET /api/events/:id/teams/challenges/:challengeID/files/:fileID | participant
 GET /api/events/:id/teams/challenges/:challengeID/lab | participant
 GET /api/events/:id/teams/challenges/:challengeID/solves | participant

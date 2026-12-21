@@ -24,6 +24,8 @@ type Queries interface {
 	DeleteTeamChallengeSolve(context.Context, uuid.UUID) error
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
+	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
+	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
 	LockEventTeamChallenge(context.Context, postgres.LockEventTeamChallengeParams) (uuid.UUID, error)
@@ -173,6 +175,49 @@ func (r *Repository) ListTeamResults(ctx context.Context, eventID, teamID uuid.U
 	out := make([]TeamResultAttempt, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, TeamResultAttempt{ID: row.ID, EventTeamID: row.EventTeamID, UserID: row.UserID, ParticipantName: row.ParticipantName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, Answer: row.Answer, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Practice: row.Practice})
+	}
+	return out, nil
+}
+
+// LastAnswer is a team's newest answer to one task.
+type LastAnswer struct {
+	Answer          string
+	Correct         bool
+	ReceivedAt      time.Time
+	ParticipantName string
+}
+
+// TeamChallengeAnswer is one answer of a team to a task.
+type TeamChallengeAnswer struct {
+	Answer          string
+	Correct         bool
+	ReceivedAt      time.Time
+	Practice        bool
+	ParticipantName string
+}
+
+// ListTeamChallengeAttempts returns at most limit answers of the team to one task, newest first.
+func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, teamID, eventChallengeID uuid.UUID, limit int32) ([]TeamChallengeAnswer, error) {
+	rows, err := r.q.ListTeamChallengeAttempts(ctx, postgres.ListTeamChallengeAttemptsParams{EventID: eventID, EventTeamID: teamID, EventChallengeID: eventChallengeID, RowLimit: limit})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TeamChallengeAnswer, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, TeamChallengeAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Practice: row.Practice, ParticipantName: row.ParticipantName})
+	}
+	return out, nil
+}
+
+// ListTeamLastAnswers returns the newest answer of the team to each task it answered, keyed by event challenge.
+func (r *Repository) ListTeamLastAnswers(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]LastAnswer, error) {
+	rows, err := r.q.ListTeamLastAnswers(ctx, postgres.ListTeamLastAnswersParams{EventID: eventID, EventTeamID: teamID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]LastAnswer, len(rows))
+	for _, row := range rows {
+		out[row.EventChallengeID] = LastAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, ParticipantName: row.ParticipantName}
 	}
 	return out, nil
 }

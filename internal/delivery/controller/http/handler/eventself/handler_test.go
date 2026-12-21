@@ -106,6 +106,12 @@ func (f fakeUseCase) ListChallengeSolves(ctx context.Context, eventID, userID, c
 	}
 	return eventUseCase.ChallengeSolvesPage{}, nil
 }
+func (f fakeUseCase) ListOwnChallengeAttempts(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.TeamAttemptsPage, error) {
+	return eventUseCase.TeamAttemptsPage{}, nil
+}
+func (f fakeUseCase) GetSubmitExtras(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.SubmitExtras, error) {
+	return eventUseCase.SubmitExtras{FirstSolveShown: true}, nil
+}
 func (f fakeUseCase) ListOwnTeamMembers(ctx context.Context, eventID, userID uuid.UUID) ([]eventUseCase.TeamRosterMemberView, error) {
 	if f.members != nil {
 		return f.members(ctx, eventID, userID)

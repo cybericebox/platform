@@ -8,37 +8,42 @@ import (
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
+// solvesVisibilityKey carries the solves setting next to the values; no page can bind it (it is not a registered variable).
+const solvesVisibilityKey = "event.solvesVisibility"
+
 // resolveContentVariables builds native values for a content renderer. Dates
 // remain time.Time values so JSON serialization and frontend formatting keep
 // timezone information intact; unset optional settings are represented by nil.
 func resolveContentVariables(event eventModel.Event, config eventConfigModel.EventConfig, statistics eventContentModel.Statistics, now time.Time) map[string]any {
 	phase := event.Lifecycle.Status(now)
 	values := map[string]any{
-		"event.name":                     event.Name,
-		"event.tag":                      event.Tag,
-		"event.previewDescription":       config.PreviewDescription,
-		"event.publishAt":                event.Lifecycle.PublishAt,
-		"event.startAt":                  event.Lifecycle.StartAt,
-		"event.finishAt":                 optionalTime(event.Lifecycle.FinishAt),
-		"event.withdrawAt":               optionalTime(event.Lifecycle.WithdrawAt),
-		"event.manualFinishAt":           optionalTime(event.Lifecycle.ManualFinishAt),
-		"event.effectiveFinishAt":        optionalTime(event.Lifecycle.EffectiveFinishAt()),
-		"event.phase":                    lifecyclePhase(phase),
-		"event.isPublished":              phase != eventModel.LifecycleNotPublished,
-		"event.isStarted":                phase == eventModel.LifecycleStarted,
-		"event.isFinished":               phase == eventModel.LifecycleFinished,
-		"event.isWithdrawn":              phase == eventModel.LifecycleWithdrawn,
-		"event.runtimeOpen":              event.Lifecycle.RuntimeOpen(now),
-		"event.registrationOpen":         config.Registration != eventConfigModel.RegistrationClose && event.Lifecycle.RegistrationOpen(now),
-		"event.rosterOpen":               event.Lifecycle.RosterOpen(now),
-		"event.participation":            participationName(config.Participation),
-		"event.registration":             registrationName(config.Registration),
-		"event.joinPolicy":               joinPolicyName(event.Lifecycle.JoinPolicy),
-		"event.maxTeamSize":              int64(config.MaxTeamSize),
-		"event.minTeamSize":              optionalInt32(config.MinTeamSize),
-		"event.maxTeams":                 optionalInt32(config.MaxTeams),
-		"event.scoreboardVisibility":     visibilityName(config.ScoreboardVisibility),
-		"event.participantsVisibility":   visibilityName(config.ParticipantsVisibility),
+		"event.name":                   event.Name,
+		"event.tag":                    event.Tag,
+		"event.previewDescription":     config.PreviewDescription,
+		"event.publishAt":              event.Lifecycle.PublishAt,
+		"event.startAt":                event.Lifecycle.StartAt,
+		"event.finishAt":               optionalTime(event.Lifecycle.FinishAt),
+		"event.withdrawAt":             optionalTime(event.Lifecycle.WithdrawAt),
+		"event.manualFinishAt":         optionalTime(event.Lifecycle.ManualFinishAt),
+		"event.effectiveFinishAt":      optionalTime(event.Lifecycle.EffectiveFinishAt()),
+		"event.phase":                  lifecyclePhase(phase),
+		"event.isPublished":            phase != eventModel.LifecycleNotPublished,
+		"event.isStarted":              phase == eventModel.LifecycleStarted,
+		"event.isFinished":             phase == eventModel.LifecycleFinished,
+		"event.isWithdrawn":            phase == eventModel.LifecycleWithdrawn,
+		"event.runtimeOpen":            event.Lifecycle.RuntimeOpen(now),
+		"event.registrationOpen":       config.Registration != eventConfigModel.RegistrationClose && event.Lifecycle.RegistrationOpen(now),
+		"event.rosterOpen":             event.Lifecycle.RosterOpen(now),
+		"event.participation":          participationName(config.Participation),
+		"event.registration":           registrationName(config.Registration),
+		"event.joinPolicy":             joinPolicyName(event.Lifecycle.JoinPolicy),
+		"event.maxTeamSize":            int64(config.MaxTeamSize),
+		"event.minTeamSize":            optionalInt32(config.MinTeamSize),
+		"event.maxTeams":               optionalInt32(config.MaxTeams),
+		"event.scoreboardVisibility":   visibilityName(config.ScoreboardVisibility),
+		"event.participantsVisibility": visibilityName(config.ParticipantsVisibility),
+		// Not a page variable: the solve counters below follow it (variableAllowed).
+		solvesVisibilityKey:              string(config.Results.SolvesVisibility.OrDefault()),
 		"event.scoringProfile":           scoringProfileName(event.ScoringProfile.Mode),
 		"event.forceEventScoring":        event.ForceEventScoring,
 		"event.teamCount":                statistics.TeamCount,

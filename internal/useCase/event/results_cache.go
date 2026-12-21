@@ -114,6 +114,14 @@ func (c *resultsCache) freshShared(eventID uuid.UUID) (*sharedResults, *sharedRe
 	return nil, prev
 }
 
+// forget drops the held event-wide part, so the next read loads the current config (a settings change is effective at
+// once on this instance; another instance holds its copy for resultsSharedTTL at most).
+func (c *resultsCache) forget(eventID uuid.UUID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.shared, eventID)
+}
+
 func (c *resultsCache) storeShared(eventID uuid.UUID, s *sharedResults) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

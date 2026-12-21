@@ -33,13 +33,18 @@ type ownChallengeResponse struct {
 	// null when unlimited or already solved. At AttemptsLeft 0 submissions are refused.
 	MaxAttempts  *int32 `json:"MaxAttempts"`
 	AttemptsLeft *int32 `json:"AttemptsLeft"`
+	// AttemptsUsed: the wrong submissions made so far on a limited task; null when unlimited, solved, or the event's
+	// team detail is minimal.
+	AttemptsUsed *int32 `json:"AttemptsUsed"`
 	// Locked: a prerequisite is unsolved; Snapshot then holds only name and
 	// difficulty and Files is empty.
 	Locked        bool                            `json:"Locked"`
 	Prerequisites []challengePrerequisiteResponse `json:"Prerequisites"`
 	Files         []challengeFileResponse         `json:"Files"`
-	// SolveCount is null when event results are not available to the caller.
+	// SolveCount is null when the event's solves setting hides the number from participants.
 	SolveCount *int64 `json:"SolveCount"`
+	// LastAnswer is the own team's newest answer to the task; null when the event hides it or there is none.
+	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
 	// Hints (hints enabled): Content only once the team unlocked the hint.
 	Hints         []ownHintResponse `json:"Hints"`
 	HintCostTotal int32             `json:"HintCostTotal"`
@@ -55,6 +60,38 @@ type ownChallengeResponse struct {
 	AwardedPoints *int32          `json:"AwardedPoints"`
 	HintPenalty   *int32          `json:"HintPenalty"`
 	SolvedBy      *solverResponse `json:"SolvedBy"`
+}
+
+// lastAnswerResponse: only ever the caller's own team's answer.
+type lastAnswerResponse struct {
+	Answer  string    `json:"Answer"`
+	Correct bool      `json:"Correct"`
+	At      time.Time `json:"At"`
+	ByName  string    `json:"ByName"`
+}
+
+func toLastAnswerResponse(v *eventUseCase.LastAnswerView) *lastAnswerResponse {
+	if v == nil {
+		return nil
+	}
+	return &lastAnswerResponse{Answer: v.Answer, Correct: v.Correct, At: v.At, ByName: v.ByName}
+}
+
+type teamAttemptResponse struct {
+	Answer   string    `json:"Answer"`
+	Correct  bool      `json:"Correct"`
+	At       time.Time `json:"At"`
+	ByName   string    `json:"ByName"`
+	Practice bool      `json:"Practice"`
+}
+
+// teamAttemptsResponse is the history of the own team's answers to a task, newest first.
+type teamAttemptsResponse struct {
+	Items []teamAttemptResponse `json:"Items"`
+	// Detail is the event's team detail; the list is empty unless it is full.
+	Detail string `json:"Detail" enums:"minimal,normal,full"`
+	// Truncated: older answers than the cap exist.
+	Truncated bool `json:"Truncated"`
 }
 
 type solverResponse struct {
@@ -155,6 +192,8 @@ type challengeSolveResponse struct {
 type challengeSolvesPageResponse struct {
 	pagination.CursorPage[challengeSolveResponse]
 	Frozen bool `json:"Frozen"`
+	// Visibility is what the event shows participants of the solves: names | count (Items empty) | hidden (Items empty, Total 0).
+	Visibility string `json:"Visibility" enums:"names,count,hidden"`
 }
 
 // teamMemberResponse.Role is participantModel.TeamRole: 0 captain, 1 member.
@@ -256,6 +295,11 @@ type resultsDisplayResponse struct {
 	ChartEnabled bool   `json:"ChartEnabled"`
 	ChartTeams   int32  `json:"ChartTeams"`
 	RowsLimit    *int32 `json:"RowsLimit"`
+	// What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the
+	// own total and place are withheld (Rank 0 and Points 0 on the own row).
+	SolvesVisibility string `json:"SolvesVisibility" enums:"names,count,hidden"`
+	ResultsDetail    string `json:"ResultsDetail" enums:"full,totals"`
+	OwnPointsHidden  bool   `json:"OwnPointsHidden"`
 }
 type participantFormResponse struct {
 	Version  int32 `json:"Version"`
@@ -353,7 +397,7 @@ type labAccessResponse struct {
 
 func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, Locked: v.Locked, SolveCount: v.SolveCount, StageID: v.StageID, Closed: v.Closed, Practice: v.Practice,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, Practice: v.Practice,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
 	if v.SolvedBy != nil {
@@ -402,8 +446,9 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 		timeline = append(timeline, eventScoreTimelineEntryResponse{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
 	}
 	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints,
-		Freeze:  toResultsFreezeResponse(v.Freeze),
-		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit}}
+		Freeze: toResultsFreezeResponse(v.Freeze),
+		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
+			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}
 }
 
 // eventInfoResponse is the participant-facing view of an event: the tenancy
@@ -687,9 +732,12 @@ type submitChallengeRequest struct {
 	Answer string `json:"Answer"`
 }
 type submitChallengeResponse struct {
-	Lab        *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
-	Correct    bool                            `json:"Correct"`
-	FirstSolve bool                            `json:"FirstSolve"`
+	Lab     *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
+	Correct bool                            `json:"Correct"`
+	// FirstSolve is false whenever the event does not tell participants who solves what.
+	FirstSolve bool `json:"FirstSolve"`
+	// LastAnswer is the own team's newest answer to the task (the one just given); null when the event hides it.
+	LastAnswer *lastAnswerResponse `json:"LastAnswer"`
 	// Practice: the answer came after a returnable stage closed; verified, not rated.
 	Practice bool `json:"Practice"`
 }

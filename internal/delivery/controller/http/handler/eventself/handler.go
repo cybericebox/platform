@@ -89,6 +89,8 @@ type (
 		StreamOwnChallengeAttachment(ctx context.Context, eventID, userID, challengeID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 		OpenOwnChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID) error
 		ListChallengeSolves(ctx context.Context, eventID, userID, challengeID, cursor uuid.UUID, pageSize int) (eventUseCase.ChallengeSolvesPage, error)
+		ListOwnChallengeAttempts(ctx context.Context, eventID, userID, challengeID uuid.UUID) (eventUseCase.TeamAttemptsPage, error)
+		GetSubmitExtras(ctx context.Context, eventID, userID, eventChallengeID uuid.UUID) (eventUseCase.SubmitExtras, error)
 		ListOwnTeamMembers(ctx context.Context, eventID, userID uuid.UUID) ([]eventUseCase.TeamRosterMemberView, error)
 		GetOwnParticipantAnswers(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.OwnParticipantAnswersView, error)
 		UpdateOwnParticipantAnswers(ctx context.Context, eventID, userID uuid.UUID, answers map[string]any) (eventUseCase.OwnParticipantAnswersView, error)
@@ -164,6 +166,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		teams.POST("challenges/:challengeID/open", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.openChallenge)
 		teams.POST("challenges/:challengeID/run-checks", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.runChecks)
 		teams.GET("challenges/:challengeID/solves", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.challengeSolves)
+		teams.GET("challenges/:challengeID/attempts", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.challengeAttempts)
 		// Stands are managed only by moderators (manage/labs); participants
 		// read the lab status, their team stand status and their VPN config.
 		teams.GET("challenges/:challengeID/lab", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.labStatus)
@@ -606,7 +609,15 @@ func (h *Handler) submitChallenge(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve, Practice: v.Practice})
+	// The settings-bound extras: the last answer and whether "first" may be told. A failed read only drops them.
+	extras, extrasErr := h.useCase.GetSubmitExtras(ctx, eventID, claims.UserID, challengeID)
+	out := submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve && extras.FirstSolveShown, Practice: v.Practice}
+	if extrasErr == nil {
+		out.LastAnswer = toLastAnswerResponse(extras.LastAnswer)
+	} else {
+		out.FirstSolve = false
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // unlockHint godoc

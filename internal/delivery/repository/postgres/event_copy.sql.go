@@ -53,7 +53,11 @@ SET participation                   = src.participation,
     footer_signature                = src.footer_signature,
     results_freeze_end_mode         = src.results_freeze_end_mode,
     results_freeze_banner_text      = src.results_freeze_banner_text,
-    results_freeze_banner_level     = src.results_freeze_banner_level
+    results_freeze_banner_level     = src.results_freeze_banner_level,
+    solves_visibility               = src.solves_visibility,
+    show_own_points                 = src.show_own_points,
+    results_detail                  = src.results_detail,
+    team_detail                = src.team_detail
 FROM event_configs src
 WHERE dst.event_id = $1
   AND src.event_id = $2

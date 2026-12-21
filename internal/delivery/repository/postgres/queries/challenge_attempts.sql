@@ -122,6 +122,35 @@ WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
 ORDER BY ca.received_at DESC, ca.id DESC;
 
+-- name: ListTeamLastAnswers :many
+-- The newest answer of one team to each of its tasks (all attempts, practice ones included).
+SELECT DISTINCT ON (tc.event_challenge_id)
+       tc.event_challenge_id,
+       ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts_all ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = sqlc.arg(event_id)
+  AND ca.event_team_id = sqlc.arg(event_team_id)
+ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC;
+
+-- name: ListTeamChallengeAttempts :many
+-- The answers of one team to one task, newest first (the caller asks for one row more than it shows).
+SELECT ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       ca.practice,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts_all ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = sqlc.arg(event_id)
+  AND ca.event_team_id = sqlc.arg(event_team_id)
+  AND tc.event_challenge_id = sqlc.arg(event_challenge_id)
+ORDER BY ca.received_at DESC, ca.id DESC
+LIMIT sqlc.arg(row_limit);
+
 -- name: GetEffectiveTeamChallengeSolvedAt :one
 SELECT EXISTS(
            SELECT 1

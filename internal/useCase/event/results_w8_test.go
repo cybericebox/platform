@@ -25,7 +25,8 @@ import (
 func frozenConfig(eventID uuid.UUID, now time.Time, rows int32) postgres.EventConfig {
 	return postgres.EventConfig{EventID: eventID, ScoreboardVisibility: int16(eventConfigModel.VisibilityPublic), CreatedAt: now, UpdatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 		ResultsFreezeEnabled: true, ResultsFreezeMinutes: 90, ResultsLiveFreeze: true, ResultsChartEnabled: true, ResultsChartTeams: 1,
-		ResultsRowsLimit: pgtype.Int4{Int32: rows, Valid: true}}
+		ResultsRowsLimit: pgtype.Int4{Int32: rows, Valid: true},
+		SolvesVisibility: "names", ShowOwnPoints: true, ResultsDetail: "full", TeamDetail: "normal"}
 }
 
 func TestGetResultsSnapshotFreezesAllTeamsIncludingOwn(t *testing.T) {

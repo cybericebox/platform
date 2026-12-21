@@ -120,8 +120,14 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		return LiveResultsReplay{}, err
 	}
 	reload := false
+	vis, own := policy.visibility(), policy.ownTeam()
 	for _, change := range changes {
 		replay.LastRevision = change.Revision
+		if vis != everything && restrictedSolveChange(vis, own, change) {
+			// The change names a team and a task (or moves the own total): this reader gets a reload instead.
+			reload = true
+			continue
+		}
 		switch shown.verdict(change) {
 		case changeDropped:
 			continue
@@ -139,6 +145,18 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		})
 	}
 	return replay, nil
+}
+
+// restrictedSolveChange: a solve or an annulled solve this reader may not be told about as a delta.
+func restrictedSolveChange(vis participantVisibility, own *uuid.UUID, change eventResultRepo.Change) bool {
+	if change.Kind != eventResultRepo.ChangeTeamChallengeSolved && change.Kind != eventResultRepo.ChangeTeamChallengeUnsolved {
+		return false
+	}
+	var payload teamChallengeResultChange
+	if err := json.Unmarshal(change.Payload, &payload); err != nil {
+		return true
+	}
+	return vis.restrictsSolveChange(own, &payload.TeamID)
 }
 
 // shownTeams is who a viewer's board shows: the visible teams, the top RowsLimit of them, and the viewer's own

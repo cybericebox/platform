@@ -92,27 +92,41 @@ type resultsSettingsRequest struct {
 	ChartEnabled bool   `json:"ChartEnabled"`
 	ChartTeams   int32  `json:"ChartTeams"`
 	RowsLimit    *int32 `json:"RowsLimit"`
+	// What participants see; each is optional (omitted keeps the current value) and takes effect at once.
+	// SolvesVisibility: names (who solved a task, when, and the number) | count (the number of teams only) | hidden.
+	SolvesVisibility *eventConfigModel.SolvesVisibility `json:"SolvesVisibility" binding:"omitempty,oneof=names count hidden" swaggertype:"string" enums:"names,count,hidden" default:"names"`
+	// ShowOwnPoints false: participants' answers carry neither the own team's total nor its place.
+	ShowOwnPoints *bool `json:"ShowOwnPoints"`
+	// ResultsDetail: full | totals (place, team and sum only: no solves per team, no chart history, no last-solve time).
+	ResultsDetail *eventConfigModel.ResultsDetail `json:"ResultsDetail" binding:"omitempty,oneof=full totals" swaggertype:"string" enums:"full,totals" default:"full"`
+	// TeamDetail: what a team sees of its own work. minimal: solved or not and the attempts left | normal: plus the last answer, the attempts used and who solved it | full: plus the history of its answers.
+	TeamDetail *eventConfigModel.TeamDetail `json:"TeamDetail" binding:"omitempty,oneof=minimal normal full" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
 }
 
 type resultsSettingsResponse struct {
-	ScoreboardVisibility eventConfigModel.Visibility    `json:"ScoreboardVisibility"`
-	FreezeEnabled        bool                           `json:"FreezeEnabled"`
-	FreezeMinutes        int32                          `json:"FreezeMinutes"`
-	FreezeEndMode        eventConfigModel.FreezeEndMode `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
-	FreezeBannerText     string                         `json:"FreezeBannerText" maxLength:"280"`
-	FreezeBannerLevel    siteBannerModel.Level          `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
-	LiveFreeze           bool                           `json:"LiveFreeze"`
-	ChartEnabled         bool                           `json:"ChartEnabled"`
-	ChartTeams           int32                          `json:"ChartTeams"`
-	RowsLimit            *int32                         `json:"RowsLimit"`
-	OpenedAt             *time.Time                     `json:"OpenedAt"`
-	Freeze               resultsFreezeStateResponse     `json:"Freeze"`
+	ScoreboardVisibility eventConfigModel.Visibility       `json:"ScoreboardVisibility"`
+	FreezeEnabled        bool                              `json:"FreezeEnabled"`
+	FreezeMinutes        int32                             `json:"FreezeMinutes"`
+	FreezeEndMode        eventConfigModel.FreezeEndMode    `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
+	FreezeBannerText     string                            `json:"FreezeBannerText" maxLength:"280"`
+	FreezeBannerLevel    siteBannerModel.Level             `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
+	LiveFreeze           bool                              `json:"LiveFreeze"`
+	ChartEnabled         bool                              `json:"ChartEnabled"`
+	ChartTeams           int32                             `json:"ChartTeams"`
+	RowsLimit            *int32                            `json:"RowsLimit"`
+	OpenedAt             *time.Time                        `json:"OpenedAt"`
+	Freeze               resultsFreezeStateResponse        `json:"Freeze"`
+	SolvesVisibility     eventConfigModel.SolvesVisibility `json:"SolvesVisibility" swaggertype:"string" enums:"names,count,hidden" default:"names"`
+	ShowOwnPoints        bool                              `json:"ShowOwnPoints"`
+	ResultsDetail        eventConfigModel.ResultsDetail    `json:"ResultsDetail" swaggertype:"string" enums:"full,totals" default:"full"`
+	TeamDetail           eventConfigModel.TeamDetail       `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
 }
 
 func toResultsSettingsResponse(v eventUseCase.ResultsSettingsView) resultsSettingsResponse {
 	return resultsSettingsResponse{ScoreboardVisibility: v.ScoreboardVisibility, FreezeEnabled: v.FreezeEnabled, FreezeMinutes: v.FreezeMinutes, FreezeEndMode: v.FreezeEndMode.OrDefault(), LiveFreeze: v.LiveFreeze,
 		FreezeBannerText: v.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(v.FreezeBannerLevel),
-		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, Freeze: toResultsFreezeStateResponse(v.Freeze)}
+		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, Freeze: toResultsFreezeStateResponse(v.Freeze),
+		SolvesVisibility: v.SolvesVisibility.OrDefault(), ShowOwnPoints: v.ShowOwnPoints, ResultsDetail: v.ResultsDetail.OrDefault(), TeamDetail: v.TeamDetail.OrDefault()}
 }
 
 type resultsOpenedRequest struct {
@@ -248,7 +262,8 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 	}
 	in := eventConfigModel.ResultsSettings{FreezeEnabled: req.FreezeEnabled, FreezeMinutes: req.FreezeMinutes,
 		ChartEnabled: req.ChartEnabled, ChartTeams: req.ChartTeams, RowsLimit: req.RowsLimit}
-	if req.LiveFreeze == nil || req.FreezeEndMode == nil || req.FreezeBannerText == nil || req.FreezeBannerLevel == nil {
+	if req.LiveFreeze == nil || req.FreezeEndMode == nil || req.FreezeBannerText == nil || req.FreezeBannerLevel == nil ||
+		req.SolvesVisibility == nil || req.ShowOwnPoints == nil || req.ResultsDetail == nil || req.TeamDetail == nil {
 		current, err := h.useCase.GetResultsSettings(ctx, eventID)
 		if err != nil {
 			response.AbortWithError(ctx, err)
@@ -258,6 +273,19 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		in.FreezeEndMode = current.FreezeEndMode
 		in.FreezeBannerText = current.FreezeBannerText
 		in.FreezeBannerLevel = current.FreezeBannerLevel
+		in.SolvesVisibility, in.ShowOwnPoints, in.ResultsDetail, in.TeamDetail = current.SolvesVisibility, current.ShowOwnPoints, current.ResultsDetail, current.TeamDetail
+	}
+	if req.SolvesVisibility != nil {
+		in.SolvesVisibility = *req.SolvesVisibility
+	}
+	if req.ShowOwnPoints != nil {
+		in.ShowOwnPoints = *req.ShowOwnPoints
+	}
+	if req.ResultsDetail != nil {
+		in.ResultsDetail = *req.ResultsDetail
+	}
+	if req.TeamDetail != nil {
+		in.TeamDetail = *req.TeamDetail
 	}
 	if req.LiveFreeze != nil {
 		in.LiveFreeze = *req.LiveFreeze

@@ -94,6 +94,10 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 			view.MaxPoints = &statistics.PublishedMaxPoints
 		}
 	}
+	// The organizer's participant visibility settings (staff and the live screen see everything).
+	vis := policy.visibility()
+	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
+	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)
 	}
@@ -283,18 +287,38 @@ func (u *EventUseCase) ListOwnScoreTimeline(ctx context.Context, eventID, userID
 }
 
 func (u *EventUseCase) GetOwnResults(ctx context.Context, eventID, userID uuid.UUID) (OwnResultsView, error) {
+	view, _, err := u.ownResults(ctx, eventID, userID)
+	return view, err
+}
+
+// ownResults is GetOwnResults with the reader's policy. The place is told only while the results are visible to the
+// reader (not hidden, not participants-only for a guest, started) and the own total is shown; the points follow the
+// own-points setting alone.
+func (u *EventUseCase) ownResults(ctx context.Context, eventID, userID uuid.UUID) (OwnResultsView, resultsPolicy, error) {
 	p, err := u.participants.Get(ctx, eventID, userID)
 	if err != nil {
-		return OwnResultsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
+		return OwnResultsView{}, resultsPolicy{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
 	}
 	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-		return OwnResultsView{}, participantModel.ErrParticipantNotApproved.Err()
+		return OwnResultsView{}, resultsPolicy{}, participantModel.ErrParticipantNotApproved.Err()
 	}
 	// Under an applied freeze the own rank stays frozen (points stay live).
-	cutoff, err := u.ownResultsCutoff(ctx, eventID, userID)
+	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
 	if err != nil {
-		return OwnResultsView{}, err
+		return OwnResultsView{}, policy, err
 	}
+	view, err := u.ownResultsView(ctx, eventID, userID, p, policy)
+	if err != nil {
+		return OwnResultsView{}, policy, err
+	}
+	if policy.availability(time.Now()) != ResultsAvailable {
+		view.Entry.Rank = 0
+	}
+	return view, policy, nil
+}
+
+func (u *EventUseCase) ownResultsView(ctx context.Context, eventID, userID uuid.UUID, p participantModel.Participant, policy resultsPolicy) (OwnResultsView, error) {
+	cutoff := policy.freeze(time.Now(), false).cutoff()
 	entries, err := u.rankedScoreboard(ctx, u.scoreboard, eventID, cutoff, p.TeamID)
 	if err != nil {
 		return OwnResultsView{}, err
@@ -307,11 +331,16 @@ func (u *EventUseCase) GetOwnResults(ctx context.Context, eventID, userID uuid.U
 		if timelineErr != nil {
 			return OwnResultsView{}, timelineErr
 		}
-		return OwnResultsView{Entry: entry, Timeline: timeline}, nil
+		return OwnResultsView{Entry: policy.visibility().maskOwnEntry(entry), Timeline: timeline}, nil
 	}
 	// Hidden or not admitted teams are absent from the public ranking but
 	// still see their own results, without a rank.
-	return u.unrankedOwnResults(ctx, eventID, userID, *p.TeamID)
+	view, err := u.unrankedOwnResults(ctx, eventID, userID, *p.TeamID)
+	if err != nil {
+		return OwnResultsView{}, err
+	}
+	view.Entry = policy.visibility().maskOwnEntry(view.Entry)
+	return view, nil
 }
 
 func (u *EventUseCase) unrankedOwnResults(ctx context.Context, eventID, userID, teamID uuid.UUID) (OwnResultsView, error) {
@@ -358,15 +387,20 @@ func (u *EventUseCase) GetOwnTeamResults(ctx context.Context, eventID, userID uu
 	if err != nil || p.Status != participantModel.StatusApproved || p.TeamID == nil {
 		return OwnTeamResultsView{}, participantModel.ErrParticipantNotApproved.Err()
 	}
-	legacy, err := u.GetOwnResults(ctx, eventID, userID)
+	legacy, policy, err := u.ownResults(ctx, eventID, userID)
 	if err != nil {
 		return OwnTeamResultsView{}, err
+	}
+	view := OwnTeamResultsView{Entry: legacy.Entry, Timeline: legacy.Timeline, Attempts: []TeamResultAttemptView{}}
+	// The log of the team's answers belongs to the full team detail alone.
+	if !policy.visibility().team.ShowsHistory() {
+		return view, nil
 	}
 	attempts, err := u.attempts.ListTeamResults(ctx, eventID, *p.TeamID)
 	if err != nil {
 		return OwnTeamResultsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list team result attempts").Err()
 	}
-	view := OwnTeamResultsView{Entry: legacy.Entry, Timeline: legacy.Timeline, Attempts: make([]TeamResultAttemptView, 0, len(attempts))}
+	view.Attempts = make([]TeamResultAttemptView, 0, len(attempts))
 	for _, a := range attempts {
 		view.Attempts = append(view.Attempts, TeamResultAttemptView{ID: a.ID, EventTeamID: a.EventTeamID, UserID: a.UserID, ParticipantName: a.ParticipantName, TeamChallengeID: a.TeamChallengeID, EventChallengeID: a.EventChallengeID, Answer: a.Answer, AutomaticCorrect: a.AutomaticCorrect, Correct: a.Correct, Decision: a.Decision, ReceivedAt: a.ReceivedAt, Practice: a.Practice})
 	}

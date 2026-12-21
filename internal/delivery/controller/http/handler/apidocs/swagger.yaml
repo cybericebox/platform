@@ -1462,6 +1462,11 @@ definitions:
       total:
         format: int64
         type: integer
+      visibility:
+        allOf:
+        - $ref: '#/definitions/eventConfigModel.SolvesVisibility'
+        description: 'Visibility is what this caller may learn about solves: names,
+          count (Items stay empty) or hidden (Items empty, Total 0).'
     type: object
   event.ComputeView:
     properties:
@@ -3167,6 +3172,8 @@ definitions:
         type: string
       Infrastructure:
         type: boolean
+      LastAnswer:
+        $ref: '#/definitions/event.moderatorsLastAnswerResponse'
       Locked:
         type: boolean
       Order:
@@ -3224,6 +3231,17 @@ definitions:
       Status:
         type: string
     type: object
+  event.moderatorsLastAnswerResponse:
+    properties:
+      Answer:
+        type: string
+      At:
+        type: string
+      ByName:
+        type: string
+      Correct:
+        type: boolean
+    type: object
   event.moderatorsSolveResponse:
     properties:
       FirstBlood:
@@ -3249,6 +3267,14 @@ definitions:
         type: string
       Total:
         type: integer
+      Visibility:
+        description: 'Visibility: names | count (Items empty) | hidden (Items empty,
+          Total 0), as the participants get it.'
+        enum:
+        - names
+        - count
+        - hidden
+        type: string
     type: object
   event.moderatorsSubmitRequest:
     properties:
@@ -3516,6 +3542,8 @@ definitions:
         type: boolean
       Lab:
         $ref: '#/definitions/labview.ParticipantLabResponse'
+      LastAnswer:
+        $ref: '#/definitions/event.moderatorsLastAnswerResponse'
       Locked:
         type: boolean
       MaxAttempts:
@@ -3846,10 +3874,42 @@ definitions:
         description: 'LiveFreeze is optional: omitted keeps the current value (W9
           owns its UI).'
         type: boolean
+      ResultsDetail:
+        default: full
+        description: 'ResultsDetail: full | totals (place, team and sum only: no solves
+          per team, no chart history, no last-solve time).'
+        enum:
+        - full
+        - totals
+        type: string
       RowsLimit:
         type: integer
       ScoreboardVisibility:
         $ref: '#/definitions/eventConfigModel.Visibility'
+      ShowOwnPoints:
+        description: 'ShowOwnPoints false: participants'' answers carry neither the
+          own team''s total nor its place.'
+        type: boolean
+      SolvesVisibility:
+        default: names
+        description: |-
+          What participants see; each is optional (omitted keeps the current value) and takes effect at once.
+          SolvesVisibility: names (who solved a task, when, and the number) | count (the number of teams only) | hidden.
+        enum:
+        - names
+        - count
+        - hidden
+        type: string
+      TeamDetail:
+        default: normal
+        description: 'TeamDetail: what a team sees of its own work. minimal: solved
+          or not and the attempts left | normal: plus the last answer, the attempts
+          used and who solved it | full: plus the history of its answers.'
+        enum:
+        - minimal
+        - normal
+        - full
+        type: string
     type: object
   event.resultsSettingsResponse:
     properties:
@@ -3883,10 +3943,32 @@ definitions:
         type: boolean
       OpenedAt:
         type: string
+      ResultsDetail:
+        default: full
+        enum:
+        - full
+        - totals
+        type: string
       RowsLimit:
         type: integer
       ScoreboardVisibility:
         $ref: '#/definitions/eventConfigModel.Visibility'
+      ShowOwnPoints:
+        type: boolean
+      SolvesVisibility:
+        default: names
+        enum:
+        - names
+        - count
+        - hidden
+        type: string
+      TeamDetail:
+        default: normal
+        enum:
+        - minimal
+        - normal
+        - full
+        type: string
     type: object
   event.scheduleChangeResponse:
     properties:
@@ -6118,6 +6200,16 @@ definitions:
       Period:
         $ref: '#/definitions/eventAnalytics.periodResponse'
     type: object
+  eventConfigModel.SolvesVisibility:
+    enum:
+    - names
+    - count
+    - hidden
+    type: string
+    x-enum-varnames:
+    - SolvesNames
+    - SolvesCount
+    - SolvesHidden
   eventConfigModel.Theme:
     properties:
       accent:
@@ -6535,6 +6627,14 @@ definitions:
         type: string
       Total:
         type: integer
+      Visibility:
+        description: 'Visibility is what the event shows participants of the solves:
+          names | count (Items empty) | hidden (Items empty, Total 0).'
+        enum:
+        - names
+        - count
+        - hidden
+        type: string
     type: object
   eventself.createTeamRequest:
     properties:
@@ -6771,6 +6871,17 @@ definitions:
       Config:
         type: string
     type: object
+  eventself.lastAnswerResponse:
+    properties:
+      Answer:
+        type: string
+      At:
+        type: string
+      ByName:
+        type: string
+      Correct:
+        type: boolean
+    type: object
   eventself.liveScreenIdentityResponse:
     properties:
       ID:
@@ -6845,6 +6956,11 @@ definitions:
     properties:
       AttemptsLeft:
         type: integer
+      AttemptsUsed:
+        description: |-
+          AttemptsUsed: the wrong submissions made so far on a limited task; null when unlimited, solved, or the event's
+          team detail is minimal.
+        type: integer
       AwardedPoints:
         description: |-
           AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
@@ -6887,6 +7003,11 @@ definitions:
         allOf:
         - $ref: '#/definitions/labview.ParticipantLabResponse'
         x-nullable: true
+      LastAnswer:
+        allOf:
+        - $ref: '#/definitions/eventself.lastAnswerResponse'
+        description: LastAnswer is the own team's newest answer to the task; null
+          when the event hides it or there is none.
       Locked:
         description: |-
           Locked: a prerequisite is unsolved; Snapshot then holds only name and
@@ -6912,8 +7033,8 @@ definitions:
       Snapshot:
         type: object
       SolveCount:
-        description: SolveCount is null when event results are not available to the
-          caller.
+        description: SolveCount is null when the event's solves setting hides the
+          number from participants.
         type: integer
       SolvedAt:
         type: string
@@ -7271,8 +7392,24 @@ definitions:
         type: boolean
       ChartTeams:
         type: integer
+      OwnPointsHidden:
+        type: boolean
+      ResultsDetail:
+        enum:
+        - full
+        - totals
+        type: string
       RowsLimit:
         type: integer
+      SolvesVisibility:
+        description: |-
+          What this viewer is shown: the solves setting (names|count|hidden), the detail (full|totals) and whether the
+          own total and place are withheld (Rank 0 and Points 0 on the own row).
+        enum:
+        - names
+        - count
+        - hidden
+        type: string
     type: object
   eventself.resultsFreezeResponse:
     properties:
@@ -7379,11 +7516,18 @@ definitions:
       Correct:
         type: boolean
       FirstSolve:
+        description: FirstSolve is false whenever the event does not tell participants
+          who solves what.
         type: boolean
       Lab:
         allOf:
         - $ref: '#/definitions/labview.ParticipantLabResponse'
         x-nullable: true
+      LastAnswer:
+        allOf:
+        - $ref: '#/definitions/eventself.lastAnswerResponse'
+        description: LastAnswer is the own team's newest answer to the task (the one
+          just given); null when the event hides it.
       Practice:
         description: 'Practice: the answer came after a returnable stage closed; verified,
           not rated.'
@@ -7396,6 +7540,37 @@ definitions:
         type: object
       FormVersionID:
         type: string
+    type: object
+  eventself.teamAttemptResponse:
+    properties:
+      Answer:
+        type: string
+      At:
+        type: string
+      ByName:
+        type: string
+      Correct:
+        type: boolean
+      Practice:
+        type: boolean
+    type: object
+  eventself.teamAttemptsResponse:
+    properties:
+      Detail:
+        description: Detail is the event's team detail; the list is empty unless it
+          is full.
+        enum:
+        - minimal
+        - normal
+        - full
+        type: string
+      Items:
+        items:
+          $ref: '#/definitions/eventself.teamAttemptResponse'
+        type: array
+      Truncated:
+        description: 'Truncated: older answers than the cap exist.'
+        type: boolean
     type: object
   eventself.teamMemberResponse:
     properties:
@@ -10164,6 +10339,19 @@ definitions:
       reason:
         type: string
     type: object
+  exerciseModel.DeviceGuestAgents:
+    properties:
+      clipboardAgent:
+        description: 'ClipboardAgent: the SPICE guest agent (spice-vdagent), which
+          shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.'
+        type: boolean
+      guestAgent:
+        description: 'ClipboardAgent: the SPICE guest agent (spice-vdagent), which
+          shares the clipboard with the VNC viewer. GuestAgent: our own guest agent.'
+        type: boolean
+      observedAt:
+        type: string
+    type: object
   exerciseModel.DeviceSnapshot:
     properties:
       lastSnapshotAt:
@@ -10539,6 +10727,12 @@ definitions:
           throttled in the agent''s window (0: no data).'
         format: int32
         type: integer
+      guest:
+        allOf:
+        - $ref: '#/definitions/exerciseModel.DeviceGuestAgents'
+        description: |-
+          Guest is which agents run in the guest of a vm device (contract 3.6); nil for a device that is not a vm and until the launcher has said.
+          It is for people to read, not a decision.
       name:
         type: string
       ready:
@@ -10554,6 +10748,11 @@ definitions:
         allOf:
         - $ref: '#/definitions/exerciseModel.DeviceSnapshot'
         description: Snapshot is set only for a device with state persistence.
+      stopped:
+        description: 'Stopped: the device was switched off by StopDevices and keeps
+          no pod (contract 3.6). It is not ready then, and the lab does not wait for
+          it.'
+        type: boolean
     type: object
   exerciseModel.LabDeployedGateway:
     properties:
@@ -26272,6 +26471,37 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Remove a member from a captain-owned team
+      tags:
+      - events-self
+  /events/{id}/teams/challenges/{challengeID}/attempts:
+    get:
+      description: Only the caller's own team. Empty unless the event's team detail
+        is full; at most 100 answers (Truncated marks more).
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.teamAttemptsResponse'
+              type: object
+      summary: The caller's team answers to one task of its board, newest first (full
+        team detail)
       tags:
       - events-self
   /events/{id}/teams/challenges/{challengeID}/files/{fileID}:

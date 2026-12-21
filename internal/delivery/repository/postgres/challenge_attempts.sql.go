@@ -706,6 +706,122 @@ func (q *Queries) ListTeamChallengeAttemptLimits(ctx context.Context, eventTeamI
 	return items, nil
 }
 
+const listTeamChallengeAttempts = `-- name: ListTeamChallengeAttempts :many
+SELECT ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       ca.practice,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts_all ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = $1
+  AND ca.event_team_id = $2
+  AND tc.event_challenge_id = $3
+ORDER BY ca.received_at DESC, ca.id DESC
+LIMIT $4
+`
+
+type ListTeamChallengeAttemptsParams struct {
+	EventID          uuid.UUID `json:"event_id"`
+	EventTeamID      uuid.UUID `json:"event_team_id"`
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	RowLimit         int32     `json:"row_limit"`
+}
+
+type ListTeamChallengeAttemptsRow struct {
+	Answer          string    `json:"answer"`
+	Correct         bool      `json:"correct"`
+	ReceivedAt      time.Time `json:"received_at"`
+	Practice        bool      `json:"practice"`
+	ParticipantName string    `json:"participant_name"`
+}
+
+// The answers of one team to one task, newest first (the caller asks for one row more than it shows).
+func (q *Queries) ListTeamChallengeAttempts(ctx context.Context, arg ListTeamChallengeAttemptsParams) ([]ListTeamChallengeAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listTeamChallengeAttempts,
+		arg.EventID,
+		arg.EventTeamID,
+		arg.EventChallengeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamChallengeAttemptsRow{}
+	for rows.Next() {
+		var i ListTeamChallengeAttemptsRow
+		if err := rows.Scan(
+			&i.Answer,
+			&i.Correct,
+			&i.ReceivedAt,
+			&i.Practice,
+			&i.ParticipantName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamLastAnswers = `-- name: ListTeamLastAnswers :many
+SELECT DISTINCT ON (tc.event_challenge_id)
+       tc.event_challenge_id,
+       ca.answer,
+       ca.effective_correct AS correct,
+       ca.received_at,
+       event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
+FROM effective_challenge_attempts_all ca
+JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+WHERE ca.event_id = $1
+  AND ca.event_team_id = $2
+ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC
+`
+
+type ListTeamLastAnswersParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	EventTeamID uuid.UUID `json:"event_team_id"`
+}
+
+type ListTeamLastAnswersRow struct {
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	Answer           string    `json:"answer"`
+	Correct          bool      `json:"correct"`
+	ReceivedAt       time.Time `json:"received_at"`
+	ParticipantName  string    `json:"participant_name"`
+}
+
+// The newest answer of one team to each of its tasks (all attempts, practice ones included).
+func (q *Queries) ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error) {
+	rows, err := q.db.Query(ctx, listTeamLastAnswers, arg.EventID, arg.EventTeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTeamLastAnswersRow{}
+	for rows.Next() {
+		var i ListTeamLastAnswersRow
+		if err := rows.Scan(
+			&i.EventChallengeID,
+			&i.Answer,
+			&i.Correct,
+			&i.ReceivedAt,
+			&i.ParticipantName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeamResultAttempts = `-- name: ListTeamResultAttempts :many
 SELECT ca.id,
        ca.event_team_id,

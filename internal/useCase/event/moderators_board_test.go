@@ -38,12 +38,14 @@ func TestModeratorsBoardShowsPreparedChallengesUnlocked(t *testing.T) {
 		{TeamChallengeID: solvedID, AwardedPoints: 90, HintPenalty: 10, SolverID: solverID, SolverName: "Ada"},
 	}, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ShowDifficulty: true}, nil)
+	q.EXPECT().ListTeamLastAnswers(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().CountEventChallengeSolves(gomock.Any(), gomock.Any()).Return(nil, nil)
 	board, err := uc.ListModeratorsBoard(context.Background(), eventID)
 	if err != nil || len(board) != 2 {
 		t.Fatalf("board = %+v, %v", board, err)
 	}
 	if board[0].EventChallengeID != ready || board[0].BoardPublished || board[0].Locked || len(board[0].Prerequisites) != 1 ||
-		!strings.Contains(string(board[0].Snapshot), "description") || board[0].SolveCount != nil {
+		!strings.Contains(string(board[0].Snapshot), "description") || board[0].SolveCount == nil || *board[0].SolveCount != 0 {
 		t.Fatalf("unpublished ready challenge = %+v", board[0])
 	}
 	if !board[1].BoardPublished {

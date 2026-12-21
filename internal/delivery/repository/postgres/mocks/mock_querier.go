@@ -12532,6 +12532,21 @@ func (mr *MockQuerierMockRecorder) ListTeamChallengeAttemptLimits(ctx, eventTeam
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamChallengeAttemptLimits", reflect.TypeOf((*MockQuerier)(nil).ListTeamChallengeAttemptLimits), ctx, eventTeamID)
 }
 
+// ListTeamChallengeAttempts mocks base method.
+func (m *MockQuerier) ListTeamChallengeAttempts(ctx context.Context, arg postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamChallengeAttempts", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListTeamChallengeAttemptsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamChallengeAttempts indicates an expected call of ListTeamChallengeAttempts.
+func (mr *MockQuerierMockRecorder) ListTeamChallengeAttempts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamChallengeAttempts", reflect.TypeOf((*MockQuerier)(nil).ListTeamChallengeAttempts), ctx, arg)
+}
+
 // ListTeamChallengeCopies mocks base method.
 func (m *MockQuerier) ListTeamChallengeCopies(ctx context.Context, eventExerciseID uuid.UUID) ([]postgres.ListTeamChallengeCopiesRow, error) {
 	m.ctrl.T.Helper()
@@ -12620,6 +12635,21 @@ func (m *MockQuerier) ListTeamInfrastructureLabs(ctx context.Context, eventTeamI
 func (mr *MockQuerierMockRecorder) ListTeamInfrastructureLabs(ctx, eventTeamID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamInfrastructureLabs", reflect.TypeOf((*MockQuerier)(nil).ListTeamInfrastructureLabs), ctx, eventTeamID)
+}
+
+// ListTeamLastAnswers mocks base method.
+func (m *MockQuerier) ListTeamLastAnswers(ctx context.Context, arg postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamLastAnswers", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListTeamLastAnswersRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamLastAnswers indicates an expected call of ListTeamLastAnswers.
+func (mr *MockQuerierMockRecorder) ListTeamLastAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamLastAnswers", reflect.TypeOf((*MockQuerier)(nil).ListTeamLastAnswers), ctx, arg)
 }
 
 // ListTeamResultAttempts mocks base method.

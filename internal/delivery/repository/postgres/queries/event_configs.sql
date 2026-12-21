@@ -13,11 +13,13 @@ INSERT INTO event_configs (event_id, participation, registration, scoreboard_vis
                            results_rows_limit, hint_charge_mode,
                            show_start_countdown, show_finish_countdown, finish_countdown_minutes,
                            task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature,
-                           results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level)
+                           results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level,
+                           solves_visibility, show_own_points, results_detail, team_detail)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
         $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, sqlc.narg(lab_policy), sqlc.narg(footer_signature),
-        sqlc.arg(results_freeze_end_mode), sqlc.arg(results_freeze_banner_text), sqlc.arg(results_freeze_banner_level)) RETURNING *;
+        sqlc.arg(results_freeze_end_mode), sqlc.arg(results_freeze_banner_text), sqlc.arg(results_freeze_banner_level),
+        sqlc.arg(solves_visibility), sqlc.arg(show_own_points), sqlc.arg(results_detail), sqlc.arg(team_detail)) RETURNING *;
 
 -- name: GetEventConfig :one
 SELECT *
@@ -68,7 +70,11 @@ SET participation            = $2,
     footer_signature            = sqlc.narg(footer_signature),
     results_freeze_end_mode      = sqlc.arg(results_freeze_end_mode),
     results_freeze_banner_text   = sqlc.arg(results_freeze_banner_text),
-    results_freeze_banner_level  = sqlc.arg(results_freeze_banner_level)
+    results_freeze_banner_level  = sqlc.arg(results_freeze_banner_level),
+    solves_visibility            = sqlc.arg(solves_visibility),
+    show_own_points              = sqlc.arg(show_own_points),
+    results_detail               = sqlc.arg(results_detail),
+    team_detail             = sqlc.arg(team_detail)
 WHERE event_id = $1
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
 
