@@ -344,6 +344,62 @@ func (q *Queries) GetTeamEventExerciseVariant(ctx context.Context, arg GetTeamEv
 	return variant_index, err
 }
 
+const getTeamTaskAccessFacts = `-- name: GetTeamTaskAccessFacts :one
+SELECT tc.id,
+       tc.event_id,
+       tc.readiness,
+       ec.published,
+       (ee.status = 2)::boolean AS detached,
+       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, $1::timestamptz) AS stage_phase,
+       COALESCE(NOT EXISTS (SELECT 1
+                   FROM event_challenge_prerequisites prerequisite
+                            LEFT JOIN team_challenges own ON own.event_team_id = tc.event_team_id
+                       AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
+                            LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
+                   WHERE prerequisite.challenge_id = tc.event_challenge_id
+                     AND solved.team_challenge_id IS NULL), true)::boolean AS prerequisites_solved
+FROM team_challenges tc
+         JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+         JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE tc.event_team_id = $2
+  AND tc.event_challenge_id = $3
+`
+
+type GetTeamTaskAccessFactsParams struct {
+	At               time.Time `json:"at"`
+	EventTeamID      uuid.UUID `json:"event_team_id"`
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+}
+
+type GetTeamTaskAccessFactsRow struct {
+	ID                  uuid.UUID `json:"id"`
+	EventID             uuid.UUID `json:"event_id"`
+	Readiness           int16     `json:"readiness"`
+	Published           bool      `json:"published"`
+	Detached            bool      `json:"detached"`
+	StagePhase          int16     `json:"stage_phase"`
+	PrerequisitesSolved bool      `json:"prerequisites_solved"`
+}
+
+// What the one rule of task access (model/taskAccess) needs about a task of a team at a moment, in one read and without
+// a lock: the team's copy readiness, the organiser's publication, a removed set, the phase of the part at the given
+// moment and whether every prerequisite is solved by the team.
+func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error) {
+	row := q.db.QueryRow(ctx, getTeamTaskAccessFacts, arg.At, arg.EventTeamID, arg.EventChallengeID)
+	var i GetTeamTaskAccessFactsRow
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.Readiness,
+		&i.Published,
+		&i.Detached,
+		&i.StagePhase,
+		&i.PrerequisitesSolved,
+	)
+	return i, err
+}
+
 const listEventChallengeAvailability = `-- name: ListEventChallengeAvailability :many
 SELECT ec.id AS event_challenge_id,
        count(tc.id)::bigint AS total,

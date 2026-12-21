@@ -83,6 +83,9 @@ POST   /api/events/:id/manage/notification-templates/in-app/:templateID/customiz
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish | event(:id) | :templateID
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | event(:id) | :templateID
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | event(:id) | :notificationType
+GET    /api/events/:id/manage/page-gates/:pageID | event(:id) | :pageID
+PUT    /api/events/:id/manage/page-gates/:pageID | event(:id) | :pageID
+POST   /api/events/:id/manage/page-gates/:pageID/waive | event(:id) | :pageID
 DELETE /api/events/:id/manage/pages/:pageID | event(:id) | :pageID
 PUT    /api/events/:id/manage/pages/:pageID | event(:id) | :pageID
 DELETE /api/events/:id/manage/pages/:pageID/draft | event(:id) | :pageID
@@ -128,6 +131,7 @@ POST   /api/events/:id/manage/teams/:teamID/members/:userID | event(:id) | :team
 PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | event(:id) | :teamID,:userID
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | event(:id) | :teamID
+POST   /api/events/:id/pages/:slug/confirm | event(:id) | :slug
 DELETE /api/events/:id/teams/:teamID | object(team) | :teamID,object(team)
 PUT    /api/events/:id/teams/:teamID | object(team) | :teamID,object(team)
 POST   /api/events/:id/teams/:teamID/captain | object(team) | :teamID,object(team)

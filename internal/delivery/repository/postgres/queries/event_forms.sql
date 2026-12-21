@@ -265,3 +265,18 @@ WHERE answer.event_id = sqlc.arg(event_id)
   AND form.purpose = 'registration'
   AND answer.user_id = ANY (sqlc.arg(user_ids)::uuid[])
 ORDER BY answer.user_id, answer.submitted_at DESC;
+
+-- name: ListIncompleteRequiredEventFormGates :many
+-- The required, enabled forms the person has not completed, with the capabilities each one blocks (the same rule as
+-- HasIncompleteRequiredEventFormDelivery, for every capability at once).
+SELECT form.id AS form_id, form.title, delivery.gates
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
+WHERE version.event_id = sqlc.arg(event_id)
+  AND delivery.user_id = sqlc.arg(user_id)
+  AND delivery.completed_at IS NULL
+  AND form.enabled
+  AND form.required
+  AND version.enabled
+  AND jsonb_array_length(delivery.gates) > 0;

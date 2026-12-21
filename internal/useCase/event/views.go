@@ -297,6 +297,8 @@ type EventPageView struct {
 	PublishedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Gate is what the page blocks until it is confirmed; nil when it blocks nothing. Set only on the organizer's reads.
+	Gate *PageGateView
 }
 
 func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
@@ -799,6 +801,9 @@ type OwnBoardView struct {
 	NextOpensAt *time.Time
 	// NextChangeAt is the nearest stage boundary after ServerNow.
 	NextChangeAt *time.Time
+	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks, answers or
+	// machines); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
+	Blocking []BlockingItem
 }
 
 type ChallengePrerequisiteView struct {

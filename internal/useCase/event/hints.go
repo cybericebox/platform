@@ -7,10 +7,6 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
@@ -36,67 +32,34 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 		return OwnHintView{}, err
 	}
 	defer unit.Restore()
-	p, err := participantRepo.New(txRepo).Get(txCtx, eventID, userID)
+	access, err := u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
-		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
-	}
-	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-		return OwnHintView{}, participantModel.ErrParticipantNotApproved.Err()
-	}
-	if err = requireTeamAdmitted(txCtx, eventTeamRepo.New(txRepo), eventID, *p.TeamID); err != nil {
 		return OwnHintView{}, err
 	}
-	// A hint costs points: like a submission, it needs the required forms filled in.
-	if err = requireFieldsFilled(txCtx, eventFormRepo.New(txRepo), eventTeamRepo.New(txRepo), eventID, userID, *p.TeamID); err != nil {
+	// One rule for every path: a hint is the team's own business, so the same locks as an answer apply (publication, the
+	// part, what it waits for, what the person still has to confirm), and a hint after the end is free.
+	decision, _, err := access.task(txCtx, challengeID)
+	if err != nil {
 		return OwnHintView{}, err
 	}
-	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return OwnHintView{}, eventModel.ErrEventNotFound.Err()
-		}
-		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	if err = refusal(decision, actionHint); err != nil {
+		return OwnHintView{}, err
 	}
-	status := e.Lifecycle.Status(now)
-	if status != eventModel.LifecycleStarted && status != eventModel.LifecycleFinished {
-		return OwnHintView{}, eventModel.ErrEventRuntimeNotOpen.Err()
-	}
+	status := access.Status
 	config, err := eventConfigRepo.New(txRepo).Get(txCtx, eventID)
 	if err != nil {
 		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
 	teamChallenges := teamChallengeRepo.New(txRepo)
-	state, err := teamChallenges.HintState(txCtx, *p.TeamID, challengeID, now)
+	state, err := teamChallenges.HintState(txCtx, access.TeamID, challengeID, now)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return OwnHintView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
 		}
 		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team challenge").Err()
 	}
-	if state.EventID != eventID || state.Readiness != teamChallengeModel.ReadinessPublished || !state.Published {
-		return OwnHintView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
-	}
-	// The stage gate: an upcoming stage hides the task, a closed one refuses hints for good, and after a returnable
-	// stage ended an unlock is free (the rating is frozen).
-	switch state.StagePhase {
-	case eventModel.StagePhaseUpcoming:
-		return OwnHintView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
-	case eventModel.StagePhaseClosed:
-		return OwnHintView{}, eventChallengeModel.ErrEventChallengeStageClosed.Err()
-	}
 	if !state.HintsEnabled || config.HintsDisabled {
 		return OwnHintView{}, eventChallengeModel.ErrEventChallengeHintsDisabled.Err()
-	}
-	prerequisites, err := teamChallenges.Prerequisites(txCtx, *p.TeamID)
-	if err != nil {
-		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list challenge prerequisites").Err()
-	}
-	solved := make([]bool, 0)
-	for _, prerequisite := range prerequisites[challengeID] {
-		solved = append(solved, prerequisite.Solved)
-	}
-	if teamChallengeModel.PrerequisitesLock(solved) {
-		return OwnHintView{}, teamChallengeModel.ErrTeamChallengePrerequisites.Err()
 	}
 	board := eventChallengeModel.EventChallenge{Hints: state.BoardHints, HintCosts: state.HintCosts}
 	cost, found := board.HintCost(hintID)

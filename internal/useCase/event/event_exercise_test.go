@@ -58,6 +58,13 @@ func startedEvent(eventID uuid.UUID, now time.Time) postgres.Event {
 	}
 }
 
+// vpnEvent is a running event with or without infrastructure: the profile follows the window of the event.
+func vpnEvent(eventID uuid.UUID, infrastructure bool) postgres.Event {
+	e := startedEvent(eventID, time.Now())
+	e.InfrastructureAllowed = infrastructure
+	return e
+}
+
 type recordingVPNStore struct {
 	config string
 	userID uuid.UUID
@@ -408,7 +415,7 @@ func TestSubmitChallenge_UnknownChallengeIsNotFound(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil).AnyTimes()
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil).AnyTimes()
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{}, pgx.ErrNoRows)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{}, pgx.ErrNoRows)
 	q.EXPECT().CreateEventActivity(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 
 	_, err := uc.SubmitChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: "ICE{x}", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: now})
@@ -428,9 +435,8 @@ func TestSubmitChallenge_RecordsFirstCorrectSolve(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil)
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil)
-	q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).Return(postgres.GetEventChallengeAccessRow{Published: true, Phase: 1}, nil)
-	q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), challengeID).Return(nil, nil)
+	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil).AnyTimes()
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{ID: teamChallengeID, EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
 	expectAttemptWindows(q, eventID, teamID, challengeID, teamChallengeID, now, 4, 19)
 	q.EXPECT().CreateChallengeAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateChallengeAttemptParams) (postgres.ChallengeAttempt, error) {
 		// A public client address is kept on the attempt; an internal one would be dropped.
@@ -482,9 +488,8 @@ func TestSubmitChallenge_RateLimited(t *testing.T) {
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil).Times(2)
 			q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
-			q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil)
-			q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).Return(postgres.GetEventChallengeAccessRow{Published: true, Phase: 1}, nil)
-			q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), challengeID).Return(nil, nil)
+			q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil).AnyTimes()
+			q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{ID: teamChallengeID, EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
 			expectAttemptWindows(q, eventID, teamID, challengeID, teamChallengeID, now, tc.challengeAttempts, tc.teamAttempts)
 			expectRejectionLogged(q, eventID, userID, teamID, challengeID, now, "rate_limit")
 
@@ -531,10 +536,9 @@ func TestSubmitChallenge_RejectsUnsolvedPrerequisite(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil).Times(2)
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil)
-	q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).Return(postgres.GetEventChallengeAccessRow{Published: true, Phase: 1}, nil)
-	q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), challengeID).Return([]uuid.UUID{prerequisiteID}, nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: prerequisiteID}).Return(postgres.GetTeamChallengeRow{EventTeamID: teamID, EventChallengeID: prerequisiteID}, nil)
+	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil).AnyTimes()
+	_ = prerequisiteID
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{ID: teamChallengeID, EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: false}, nil)
 	expectRejectionLogged(q, eventID, userID, teamID, challengeID, now, "locked")
 	if _, err := uc.SubmitChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: "ICE{ok}", IdempotencyKey: key, ReceivedAt: now}); err == nil || unit.saved {
 		t.Fatalf("err=%v saved=%v", err, unit.saved)
@@ -552,8 +556,8 @@ func TestSubmitChallenge_RejectsUnpublishedBoardChallenge(t *testing.T) {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil).Times(2)
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil)
-	q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).Return(postgres.GetEventChallengeAccessRow{Published: false, Phase: 1}, nil)
+	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: now}, nil).AnyTimes()
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{ID: teamChallengeID, EventID: eventID, Readiness: 2, Published: false, StagePhase: 1, PrerequisitesSolved: true}, nil)
 	expectRejectionLogged(q, eventID, userID, teamID, challengeID, now, "unavailable")
 	if _, err := uc.SubmitChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: "ICE{ok}", IdempotencyKey: key, ReceivedAt: now}); err == nil || unit.saved {
 		t.Fatalf("err=%v saved=%v", err, unit.saved)
@@ -567,7 +571,8 @@ func TestGetOwnChallengeLabStatus_RejectsPreparingChallenge(t *testing.T) {
 	eventID, userID, teamID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(2), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, Readiness: int16(0), CreatedAt: now}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 0, Published: true, StagePhase: 1, PrerequisitesSolved: true}, nil)
 
 	if _, err := uc.GetOwnChallengeLabStatus(context.Background(), eventID, userID, challengeID); err == nil {
 		t.Fatal("preparing challenge exposed a participant lab status")
@@ -582,7 +587,9 @@ func TestGetOwnLabVPNConfig_UsesCallerAndEventScope(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: store})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: time.Now()}, nil)
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	running := startedEvent(eventID, time.Now())
+	running.InfrastructureAllowed = true
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(running, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
 	config, err := uc.GetOwnLabVPNConfig(context.Background(), eventID, userID)
 	if err != nil || config != "wg-personal" || store.userID != userID || store.scope != vpnModel.ScopeEvent || !store.ref.Valid || store.ref.UUID != eventID {

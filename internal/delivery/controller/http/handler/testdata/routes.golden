@@ -304,6 +304,9 @@ POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish 
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | gate: self | layers: event.requireManage | keys: event.comms.update @ event(:id)
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | gate: self | layers: event.requireManage | keys: event.comms.update @ event(:id)
 GET    /api/events/:id/manage/notification-types | gate: self | layers: event.requireRead | keys: event.comms.read @ event(:id)
+GET    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: event.requireRead | keys: event.pages.read @ event(:id)
+PUT    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/page-gates/:pageID/waive | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
 GET    /api/events/:id/manage/pages | gate: self | layers: event.requireRead | keys: event.pages.read @ event(:id)
 POST   /api/events/:id/manage/pages | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
 DELETE /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireManage | keys: event.pages.delete @ event(:id)
@@ -392,6 +395,7 @@ PUT    /api/events/:id/manage/theme | gate: self | layers: event.requireManage |
 GET    /api/events/:id/managers | gate: events.read | layers: - | keys: events.read @ platform
 DELETE /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.delete @ platform
 PUT    /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.update @ platform
+POST   /api/events/:id/pages/:slug/confirm | gate: self | layers: eventself.touchPresence,middleware.RateLimitPerUser.func | keys: self @ event(:id)
 GET    /api/events/:id/participants | gate: events.read | layers: - | keys: event.participants.list @ platform data(event.personal-data.read)
 POST   /api/events/:id/participants/:userID/approve | gate: events.write | layers: event.requireWritableEvent | keys: event.participants.update @ platform
 POST   /api/events/:id/participants/:userID/reject | gate: events.write | layers: - | keys: event.participants.delete @ platform

@@ -100,6 +100,8 @@ type Querier interface {
 	CompleteRequestIdempotency(ctx context.Context, arg CompleteRequestIdempotencyParams) (int64, error)
 	CompleteSignalHookExecution(ctx context.Context, arg CompleteSignalHookExecutionParams) (int64, error)
 	CompleteSignalOutbox(ctx context.Context, arg CompleteSignalOutboxParams) (int64, error)
+	// A person confirms the current version of a page for themself; a repeat keeps the first time of that version.
+	ConfirmEventPage(ctx context.Context, arg ConfirmEventPageParams) (EventPageConfirmation, error)
 	// Confirms the setup that holds this very secret (not one started again meanwhile) with the step of its first code.
 	ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams) (int64, error)
 	ConsumeEventStageRuntimeSelection(ctx context.Context, arg ConsumeEventStageRuntimeSelectionParams) (int64, error)
@@ -140,6 +142,8 @@ type Querier interface {
 	// the event's infrastructure off.
 	CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error)
 	CountEventLiveScreens(ctx context.Context, eventID uuid.UUID) (int64, error)
+	// How many people confirmed or were waived at the current version of the page (for the organiser's list).
+	CountEventPageConfirmations(ctx context.Context, arg CountEventPageConfirmationsParams) (CountEventPageConfirmationsRow, error)
 	// Tab counters: applications count only undecided requests.
 	CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (CountEventParticipantKindsRow, error)
 	// Every event row of the user (any status): an unclaimed account left without any is an orphan.
@@ -660,6 +664,7 @@ type Querier interface {
 	GetEventManager(ctx context.Context, arg GetEventManagerParams) (EventManager, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	GetEventPageBySlug(ctx context.Context, arg GetEventPageBySlugParams) (EventPage, error)
+	GetEventPageGate(ctx context.Context, arg GetEventPageGateParams) (EventPageGate, error)
 	GetEventParticipant(ctx context.Context, arg GetEventParticipantParams) (EventParticipant, error)
 	// One participant for the manager's detail view: the same joined columns as
 	// the moderation list, the role in the team, and their own attempt figures
@@ -895,6 +900,10 @@ type Querier interface {
 	// current version still has: a retained row of a terminal Lab may keep an index
 	// a source switch dropped while the team's other rows were re-picked.
 	GetTeamEventExerciseVariant(ctx context.Context, arg GetTeamEventExerciseVariantParams) (int32, error)
+	// What the one rule of task access (model/taskAccess) needs about a task of a team at a moment, in one read and without
+	// a lock: the team's copy readiness, the organiser's publication, a removed set, the phase of the part at the given
+	// moment and whether every prerequisite is solved by the team.
+	GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error)
 	GetTemporalCodeByCode(ctx context.Context, code string) (TemporalCode, error)
 	// The one query per signed-in request: the global role and the status (blocked) of the caller.
 	GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error)
@@ -1257,6 +1266,7 @@ type Querier interface {
 	ListEventNotificationDispatchStats(ctx context.Context, arg ListEventNotificationDispatchStatsParams) ([]ListEventNotificationDispatchStatsRow, error)
 	// Everyone who manages at least one event, for the organizer filter.
 	ListEventOrganizers(ctx context.Context) ([]ListEventOrganizersRow, error)
+	ListEventPageGates(ctx context.Context, eventID uuid.UUID) ([]EventPageGate, error)
 	ListEventPages(ctx context.Context, eventID uuid.UUID) ([]EventPage, error)
 	// Every participant of the event with the latest registration answers (NULL
 	// when none): the input of the «missing required fields» recount.
@@ -1515,6 +1525,9 @@ type Querier interface {
 	ListInactiveAccountsToDelete(ctx context.Context, arg ListInactiveAccountsToDeleteParams) ([]ListInactiveAccountsToDeleteRow, error)
 	// super_admin accounts are never removed automatically (lockout guard).
 	ListInactiveAccountsToWarn(ctx context.Context, arg ListInactiveAccountsToWarnParams) ([]ListInactiveAccountsToWarnRow, error)
+	// The required, enabled forms the person has not completed, with the capabilities each one blocks (the same rule as
+	// HasIncompleteRequiredEventFormDelivery, for every capability at once).
+	ListIncompleteRequiredEventFormGates(ctx context.Context, arg ListIncompleteRequiredEventFormGatesParams) ([]ListIncompleteRequiredEventFormGatesRow, error)
 	ListInfrastructureAgents(ctx context.Context) ([]InfrastructureAgent, error)
 	// The dismissals that apply to the event: its own and those of the catalog
 	// exercises it uses.
@@ -1899,6 +1912,8 @@ type Querier interface {
 	// A historical dispatched generation with no persisted requests is unknown,
 	// never a zero-capacity certificate. Unlaunched objective pins do not hold CPU.
 	ListUnaccountedEventLabStarts(ctx context.Context) ([]ListUnaccountedEventLabStartsRow, error)
+	// The published pages that block something the person has not confirmed (and nobody waived) at the current version.
+	ListUnconfirmedEventPageGates(ctx context.Context, arg ListUnconfirmedEventPageGatesParams) ([]ListUnconfirmedEventPageGatesRow, error)
 	// The tasks of the event's active sets that are not published to participants yet (the readiness view).
 	ListUnpublishedEventChallenges(ctx context.Context, eventID uuid.UUID) ([]ListUnpublishedEventChallengesRow, error)
 	// Rows (tags) of the platform digests the tag collector may remove: every row of the digest was uploaded before
@@ -2629,6 +2644,8 @@ type Querier interface {
 	UpsertEventListColumns(ctx context.Context, arg UpsertEventListColumnsParams) (EventListColumn, error)
 	UpsertEventMailIdentity(ctx context.Context, arg UpsertEventMailIdentityParams) (MailIdentity, error)
 	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (EventManager, error)
+	// The version moves only when the organiser asks everybody to confirm again.
+	UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGateParams) (EventPageGate, error)
 	// Join creates the row; a conflicting (event,user) row is left untouched and
 	// returned (the use case decides whether that is ErrAlreadyParticipant).
 	UpsertEventParticipant(ctx context.Context, arg UpsertEventParticipantParams) (EventParticipant, error)
@@ -2699,6 +2716,8 @@ type Querier interface {
 	UserTOTPExists(ctx context.Context) (bool, error)
 	VacateEventChallengeGroupOrders(ctx context.Context, eventID uuid.UUID) error
 	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
+	// An organiser waives the page for one person at the current version: who, when and why stay.
+	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
 }
 
 var _ Querier = (*Queries)(nil)

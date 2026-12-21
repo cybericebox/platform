@@ -37,6 +37,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventNotificationRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventPageGateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
@@ -108,6 +109,7 @@ type IRepository interface {
 	inAppTemplateRepo.Queries
 	eventNotificationRepo.Queries
 	eventContentRepo.Queries
+	eventPageGateRepo.Queries
 	eventChallengeGroupRepo.Queries
 	challengeAttemptRepo.Queries
 	requestIdempotencyRepo.Queries
@@ -232,6 +234,7 @@ type EventUseCase struct {
 	answerFiles              *eventAnswerFileRepo.Repository
 	eventChallenges          *eventChallengeRepo.Repository
 	content                  *eventContentRepo.Repository
+	pageGates                *eventPageGateRepo.Repository
 	liveScreens              *liveScreenRepo.Repository
 	liveScreenTokens         *liveScreenTokenSet
 	teamChallenges           *teamChallengeRepo.Repository
@@ -461,6 +464,7 @@ func NewEventUseCase(deps Dependencies) *EventUseCase {
 		answerFiles:              eventAnswerFileRepo.New(deps.Repo),
 		eventChallenges:          eventChallengeRepo.New(deps.Repo),
 		content:                  eventContentRepo.New(deps.Repo),
+		pageGates:                eventPageGateRepo.New(deps.Repo),
 		liveScreens:              liveScreenRepo.New(deps.Repo),
 		liveScreenTokens:         &liveScreenTokenSet{},
 		teamChallenges:           teamChallengeRepo.New(deps.Repo),

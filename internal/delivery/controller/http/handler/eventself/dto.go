@@ -133,11 +133,27 @@ type ownBoardResponse struct {
 	// NextOpensAt is the start of the next stage, only during a break.
 	NextOpensAt  *time.Time `json:"NextOpensAt"`
 	NextChangeAt *time.Time `json:"NextChangeAt"`
+	// Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+	// left. While one blocks the tasks, Challenges is empty.
+	Blocking []blockingItemResponse `json:"Blocking"`
+}
+
+// blockingItemResponse is a page or a form the person has to confirm. Kind is page or form; Slug is set for a page;
+// Blocks names what it holds back: challenge.view, challenge.submit, lab.access, team.join_or_create, team.manage.
+type blockingItemResponse struct {
+	Kind   string    `json:"Kind"`
+	ID     uuid.UUID `json:"ID"`
+	Slug   string    `json:"Slug"`
+	Title  string    `json:"Title"`
+	Blocks []string  `json:"Blocks"`
 }
 
 func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
-		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt}
+		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Blocking: make([]blockingItemResponse, 0, len(v.Blocking))}
+	for _, item := range v.Blocking {
+		out.Blocking = append(out.Blocking, blockingItemResponse{Kind: string(item.Kind), ID: item.ID, Slug: item.Slug, Title: item.Title, Blocks: item.Blocks})
+	}
 	for _, item := range v.Challenges {
 		out.Challenges = append(out.Challenges, toOwnChallengeResponse(item))
 	}

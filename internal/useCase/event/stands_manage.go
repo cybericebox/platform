@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"time"
 
@@ -18,11 +19,13 @@ import (
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	labMonitoringModel "github.com/cybericebox/backend/internal/model/labMonitoring"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 )
@@ -591,21 +594,19 @@ func (u *EventUseCase) GetOwnStandStatus(ctx context.Context, eventID, userID uu
 
 // OwnStandVPNReady uses the same event/team access gate as downloads and probe reads.
 func (u *EventUseCase) OwnStandVPNReady(ctx context.Context, eventID, userID uuid.UUID) (bool, error) {
-	participant, err := u.participants.Get(ctx, eventID, userID)
+	access, err := u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, time.Now(), participantModel.ErrParticipantNotApproved.Err())
 	if err != nil {
+		if errors.Is(err, eventTeamModel.ErrEventTeamNotFormed.Err()) {
+			return false, nil
+		}
 		return false, err
 	}
-	if participant.Status != participantModel.StatusApproved || participant.TeamID == nil {
-		return false, participantModel.ErrParticipantNotApproved.Err()
-	}
-	if err := requireTeamAdmitted(ctx, u.teams, eventID, *participant.TeamID); err != nil {
-		return false, err
-	}
-	if err := requireTeamFormed(ctx, u.teams, eventID, *participant.TeamID); err != nil {
+	// The same window and gates as the profile itself: a stand that cannot be reached is not "ready" for the person.
+	if !taskAccessModel.VPNWindow(access.Status) || access.Gates.Lab || access.Gates.View {
 		return false, nil
 	}
-	if _, err := u.requireInfrastructureEvent(ctx, eventID); err != nil {
+	if _, err = u.requireInfrastructureEvent(ctx, eventID); err != nil {
 		return false, err
 	}
-	return u.vpnGroupReady(ctx, eventID, *participant.TeamID)
+	return u.vpnGroupReady(ctx, eventID, access.TeamID)
 }

@@ -2692,6 +2692,11 @@ definitions:
         type: string
       Document: {}
       Draft: {}
+      Gate:
+        allOf:
+        - $ref: '#/definitions/event.pageGateResponse'
+        description: Gate is what the page blocks until it is confirmed; null when
+          it blocks nothing (the organizer's list only).
       ID:
         type: string
       Navigation:
@@ -3435,6 +3440,37 @@ definitions:
         type: string
       UserID:
         type: string
+    type: object
+  event.pageGateRequest:
+    properties:
+      Blocks:
+        description: |-
+          Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,
+          team.join_or_create, team.manage. An empty list switches the gate off.
+        items:
+          type: string
+        type: array
+      Reconfirm:
+        description: Reconfirm asks everybody to confirm again (a new text of the
+          rules); without it the confirmed stay confirmed.
+        type: boolean
+    type: object
+  event.pageGateResponse:
+    properties:
+      Blocks:
+        items:
+          type: string
+        type: array
+      Confirmed:
+        type: integer
+      UpdatedAt:
+        type: string
+      UpdatedBy:
+        type: string
+      Version:
+        type: integer
+      Waived:
+        type: integer
     type: object
   event.participantDetailResponse:
     properties:
@@ -4862,6 +4898,14 @@ definitions:
       Enabled:
         type: boolean
       SignalType:
+        type: string
+    type: object
+  event.waivePageRequest:
+    properties:
+      Reason:
+        description: 'Reason is kept with the waiver: who waived, when and why.'
+        type: string
+      UserID:
         type: string
     type: object
   eventAnalytics.accessResponse:
@@ -6727,6 +6771,21 @@ definitions:
       size:
         type: integer
     type: object
+  eventself.blockingItemResponse:
+    properties:
+      Blocks:
+        items:
+          type: string
+        type: array
+      ID:
+        type: string
+      Kind:
+        type: string
+      Slug:
+        type: string
+      Title:
+        type: string
+    type: object
   eventself.boardStageResponse:
     properties:
       ClosesAt:
@@ -7105,6 +7164,13 @@ definitions:
     type: object
   eventself.ownBoardResponse:
     properties:
+      Blocking:
+        description: |-
+          Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+          left. While one blocks the tasks, Challenges is empty.
+        items:
+          $ref: '#/definitions/eventself.blockingItemResponse'
+        type: array
       Challenges:
         items:
           $ref: '#/definitions/eventself.ownChallengeResponse'
@@ -24072,6 +24138,104 @@ paths:
       summary: List the notification types an Event can configure
       tags:
       - events
+  /events/{id}/manage/page-gates/{pageID}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.pageGateResponse'
+              type: object
+      summary: Read what a page blocks until it is confirmed
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: It holds at once and is not part of the page draft. People confirm
+        for themselves; an organizer can only waive.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      - description: what the page blocks
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.pageGateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.pageGateResponse'
+              type: object
+      summary: Set what a page blocks until a person confirms it
+      tags:
+      - events
+  /events/{id}/manage/page-gates/{pageID}/waive:
+    post:
+      consumes:
+      - application/json
+      description: Nobody confirms for another person; the organizer releases them
+        instead, with a reason that is kept with who and when.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      - description: the person and the reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.waivePageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Waive the confirmation of a page for one person
+      tags:
+      - events
   /events/{id}/manage/pages:
     get:
       parameters:
@@ -26377,6 +26541,31 @@ paths:
       summary: Grant or change a non-owner event manager role
       tags:
       - events
+  /events/{id}/pages/{slug}/confirm:
+    post:
+      description: The caller confirms for themself the current version of the page;
+        an organizer can only waive. A repeat is harmless.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page address
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Confirm a page of the event that blocks something until it is confirmed
+      tags:
+      - events-self
   /events/{id}/participants:
     get:
       parameters:

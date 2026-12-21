@@ -113,11 +113,14 @@ type (
 		RegenerateLiveScreenLink(ctx context.Context, eventID, screenID, by uuid.UUID) (eventUseCase.IssuedLiveScreenLinkView, error)
 		RevokeLiveScreenLink(ctx context.Context, eventID, screenID uuid.UUID) error
 		CreateEventPage(ctx context.Context, eventID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
-		ListEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
+		ListManagedEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
 		GetEventPage(ctx context.Context, eventID uuid.UUID, slug string) (eventUseCase.EventPageView, error)
 		SaveEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
 		PublishEventPage(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.EventPageView, error)
 		DiscardEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID) error
+		GetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.PageGateView, error)
+		SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (eventUseCase.PageGateView, error)
+		WaiveEventPage(ctx context.Context, eventID, pageID, userID, by uuid.UUID, reason string) error
 		DeleteEventPage(ctx context.Context, eventID, pageID uuid.UUID) error
 		UpdateEventConfig(ctx context.Context, eventID uuid.UUID, in eventUseCase.UpdateConfigInput, by uuid.UUID) (eventUseCase.EventConfigView, error)
 		UpdateEventTheme(ctx context.Context, eventID uuid.UUID, brand, accent string, by uuid.UUID) (eventUseCase.EventConfigView, error)
@@ -366,6 +369,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("pages/:slug", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPage)
 		manage.PUT("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.saveEventPageDraft)
 		manage.POST("pages/:pageID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.publishEventPage)
+		manage.GET("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPageGate)
+		manage.PUT("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.setEventPageGate)
+		manage.POST("page-gates/:pageID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.waiveEventPage)
 		manage.DELETE("pages/:pageID/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.discardEventPageDraft)
 		manage.DELETE("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesDelete), nil), h.requireManage, h.deleteEventPage)
 		manage.PUT("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateConfig)

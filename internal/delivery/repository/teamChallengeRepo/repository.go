@@ -42,6 +42,28 @@ type Queries interface {
 	LockEventExerciseVariantPick(context.Context, uuid.UUID) error
 	CountEventExerciseVariantTeams(context.Context, uuid.UUID) ([]postgres.CountEventExerciseVariantTeamsRow, error)
 	GetTeamEventExerciseVariant(context.Context, postgres.GetTeamEventExerciseVariantParams) (int32, error)
+	GetTeamTaskAccessFacts(context.Context, postgres.GetTeamTaskAccessFactsParams) (postgres.GetTeamTaskAccessFactsRow, error)
+}
+
+// AccessFacts are the facts of one task of one team the rule of task access decides on (model/taskAccess).
+type AccessFacts struct {
+	TeamChallengeID     uuid.UUID
+	EventID             uuid.UUID
+	TeamPublished       bool
+	Published           bool
+	Detached            bool
+	Stage               eventModel.StagePhase
+	PrerequisitesSolved bool
+}
+
+// AccessFacts reads them in one query, without a lock; the stage phase is the one at the given moment.
+func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.UUID, at time.Time) (AccessFacts, error) {
+	row, err := r.q.GetTeamTaskAccessFacts(ctx, postgres.GetTeamTaskAccessFactsParams{EventTeamID: teamID, EventChallengeID: challengeID, At: at})
+	if err != nil {
+		return AccessFacts{}, err
+	}
+	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
+		Published: row.Published, Detached: row.Detached, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved}, nil
 }
 
 type Availability struct {

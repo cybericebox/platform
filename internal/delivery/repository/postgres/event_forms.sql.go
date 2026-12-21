@@ -841,6 +841,53 @@ func (q *Queries) ListEventForms(ctx context.Context, eventID uuid.UUID) ([]List
 	return items, nil
 }
 
+const listIncompleteRequiredEventFormGates = `-- name: ListIncompleteRequiredEventFormGates :many
+SELECT form.id AS form_id, form.title, delivery.gates
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
+WHERE version.event_id = $1
+  AND delivery.user_id = $2
+  AND delivery.completed_at IS NULL
+  AND form.enabled
+  AND form.required
+  AND version.enabled
+  AND jsonb_array_length(delivery.gates) > 0
+`
+
+type ListIncompleteRequiredEventFormGatesParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+type ListIncompleteRequiredEventFormGatesRow struct {
+	FormID uuid.UUID `json:"form_id"`
+	Title  string    `json:"title"`
+	Gates  []byte    `json:"gates"`
+}
+
+// The required, enabled forms the person has not completed, with the capabilities each one blocks (the same rule as
+// HasIncompleteRequiredEventFormDelivery, for every capability at once).
+func (q *Queries) ListIncompleteRequiredEventFormGates(ctx context.Context, arg ListIncompleteRequiredEventFormGatesParams) ([]ListIncompleteRequiredEventFormGatesRow, error) {
+	rows, err := q.db.Query(ctx, listIncompleteRequiredEventFormGates, arg.EventID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIncompleteRequiredEventFormGatesRow{}
+	for rows.Next() {
+		var i ListIncompleteRequiredEventFormGatesRow
+		if err := rows.Scan(&i.FormID, &i.Title, &i.Gates); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLatestRegistrationAnswersForUsers = `-- name: ListLatestRegistrationAnswersForUsers :many
 SELECT DISTINCT ON (answer.user_id) answer.user_id, answer.answers
 FROM event_form_answers answer

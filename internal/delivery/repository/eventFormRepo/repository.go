@@ -40,6 +40,7 @@ type Queries interface {
 	ListDueTimedEventFormAssignmentsForUpdate(context.Context, postgres.ListDueTimedEventFormAssignmentsForUpdateParams) ([]postgres.EventFormAssignment, error)
 	MarkEventFormAssignmentMaterialized(context.Context, postgres.MarkEventFormAssignmentMaterializedParams) (int64, error)
 	HasIncompleteRequiredEventFormDelivery(context.Context, postgres.HasIncompleteRequiredEventFormDeliveryParams) (bool, error)
+	ListIncompleteRequiredEventFormGates(context.Context, postgres.ListIncompleteRequiredEventFormGatesParams) ([]postgres.ListIncompleteRequiredEventFormGatesRow, error)
 	ListEventFormRecipientCandidates(context.Context, uuid.UUID) ([]postgres.ListEventFormRecipientCandidatesRow, error)
 	ListLatestRegistrationAnswersForUsers(ctx context.Context, arg postgres.ListLatestRegistrationAnswersForUsersParams) ([]postgres.ListLatestRegistrationAnswersForUsersRow, error)
 }
@@ -332,6 +333,30 @@ func (r *Repository) MarkAssignmentMaterialized(ctx context.Context, assignmentI
 
 func (r *Repository) HasIncompleteRequiredDelivery(ctx context.Context, eventID, userID uuid.UUID, capability eventFormModel.Capability) (bool, error) {
 	return r.q.HasIncompleteRequiredEventFormDelivery(ctx, postgres.HasIncompleteRequiredEventFormDeliveryParams{EventID: eventID, UserID: userID, Capability: []byte(capability)})
+}
+
+// FormGate is a required form the person has not completed and what it blocks until they do.
+type FormGate struct {
+	FormID uuid.UUID
+	Title  string
+	Blocks []eventFormModel.Capability
+}
+
+// IncompleteGates lists the required forms the person has not completed that block something.
+func (r *Repository) IncompleteGates(ctx context.Context, eventID, userID uuid.UUID) ([]FormGate, error) {
+	rows, err := r.q.ListIncompleteRequiredEventFormGates(ctx, postgres.ListIncompleteRequiredEventFormGatesParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FormGate, 0, len(rows))
+	for _, row := range rows {
+		var blocks []eventFormModel.Capability
+		if err = json.Unmarshal(row.Gates, &blocks); err != nil {
+			return nil, fmt.Errorf("decode form gates: %w", err)
+		}
+		out = append(out, FormGate{FormID: row.FormID, Title: row.Title, Blocks: blocks})
+	}
+	return out, nil
 }
 
 func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {

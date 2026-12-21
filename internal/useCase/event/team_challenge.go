@@ -11,12 +11,9 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -26,10 +23,10 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
@@ -80,22 +77,6 @@ func (u *EventUseCase) moderatorsSubmitTeam(ctx context.Context, txRepo IReposit
 	return u.resolveModeratorsTeamInTransaction(ctx, txRepo, event)
 }
 
-// requirePrerequisitesSolved is the board's lock: a challenge opens for a team
-// only once the team solved every prerequisite of it.
-func requirePrerequisitesSolved(ctx context.Context, challenges *eventChallengeRepo.Repository, teamChallenges *teamChallengeRepo.Repository, teamID, eventChallengeID uuid.UUID) error {
-	prerequisites, err := challenges.Prerequisites(ctx, eventChallengeID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get challenge prerequisites").Err()
-	}
-	for _, prerequisiteID := range prerequisites {
-		prerequisite, prerequisiteErr := teamChallenges.Get(ctx, teamID, prerequisiteID)
-		if prerequisiteErr != nil || prerequisite.SolvedAt == nil {
-			return teamChallengeModel.ErrTeamChallengePrerequisites.Err()
-		}
-	}
-	return nil
-}
-
 func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID, in SubmitChallengeInput, moderators bool) (SubmitChallengeResult, error) {
 	if u.uow == nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
@@ -143,31 +124,27 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	var teamID uuid.UUID
 	// practice: the stage closed but is returnable, so the answer is verified and shown, never rated.
 	practice := false
+	var submitAccess teamAccess
 	if moderators {
 		if teamID, err = u.moderatorsSubmitTeam(txCtx, txRepo, eventID, in.ReceivedAt); err != nil {
 			return SubmitChallengeResult{}, err
 		}
 	} else {
-		p, getErr := participantRepo.New(txRepo).Get(txCtx, eventID, userID)
-		if getErr != nil {
-			return SubmitChallengeResult{}, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event participant").Err()
+		var accessErr error
+		if submitAccess, accessErr = u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, in.ReceivedAt, participantModel.ErrParticipantAccessForbidden.Err()); accessErr != nil {
+			return SubmitChallengeResult{}, accessErr
 		}
-		if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-			return SubmitChallengeResult{}, participantModel.ErrParticipantNotApproved.Err()
+		teamID = submitAccess.TeamID
+		// One rule for every path, judged at the request time: a submission received before a part closes is rated
+		// even when it is processed after, and one received after the event finished is refused before any lock.
+		decision, _, decideErr := submitAccess.task(txCtx, challengeID)
+		if decideErr != nil {
+			return SubmitChallengeResult{}, decideErr
 		}
-		teamID = *p.TeamID
-		if err = requireTeamAdmitted(txCtx, eventTeamRepo.New(txRepo), eventID, teamID); err != nil {
-			return SubmitChallengeResult{}, err
+		if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
+			return SubmitChallengeResult{}, refuseErr
 		}
-		if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, userID, eventFormModel.CapabilityChallengeSubmit); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requireFieldsFilled(txCtx, eventFormRepo.New(txRepo), eventTeamRepo.New(txRepo), eventID, userID, teamID); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requireRuntimeOpenAt(txCtx, eventRepo.New(txRepo), eventID, in.ReceivedAt); err != nil {
-			return SubmitChallengeResult{}, err
-		}
+		practice = decision.State == taskAccessModel.StatePractice
 	}
 	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
 		return SubmitChallengeResult{}, err
@@ -182,25 +159,6 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if moderators {
 		if tc.EventID != eventID || !onModeratorsBoard(tc.Readiness) {
 			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
-	} else {
-		if tc.EventID != eventID || tc.Readiness != teamChallengeModel.ReadinessPublished {
-			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
-		// The stage gate is judged at the request time, so a submission received before closes_at is rated
-		// even when it is processed after.
-		access, pubErr := eventChallengeRepo.New(txRepo).Access(txCtx, tc.EventChallengeID, in.ReceivedAt)
-		if pubErr != nil {
-			return SubmitChallengeResult{}, model.ErrPlatform.WithError(pubErr).WithMessage("Failed to get event challenge publication").Err()
-		}
-		if !access.Published {
-			return SubmitChallengeResult{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		}
-		if practice, err = stageSubmitGate(access.Phase); err != nil {
-			return SubmitChallengeResult{}, err
-		}
-		if err = requirePrerequisitesSolved(txCtx, eventChallengeRepo.New(txRepo), teamChallengeRepo.New(txRepo), teamID, tc.EventChallengeID); err != nil {
-			return SubmitChallengeResult{}, err
 		}
 	}
 	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
@@ -373,23 +331,6 @@ func requireTeamFormed(ctx context.Context, teams *eventTeamRepo.Repository, eve
 	return nil
 }
 
-// The board remains readable after the competition ends so participants can
-// review tasks and solutions. Mutations still require an open runtime.
-func (u *EventUseCase) requireChallengeBoardVisible(ctx context.Context, eventID uuid.UUID) error {
-	event, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventModel.ErrEventNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
-	}
-	status := event.Lifecycle.Status(time.Now())
-	if status != eventModel.LifecycleStarted && status != eventModel.LifecycleFinished {
-		return eventModel.ErrEventRuntimeNotOpen.Err()
-	}
-	return nil
-}
-
 // pickTeamVariant chooses a team's variant of an event exercise. Fixed mode
 // gives every team the pinned variant. Per team, a team keeps the variant it
 // already has (a challenge added later joins the same variant); a new team
@@ -448,19 +389,4 @@ func variantBalance(ctx context.Context, teamChallenges *teamChallengeRepo.Repos
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count the variant use").Err()
 	}
 	return teamChallengeModel.NewVariantBalance(variantCount, used, weights...)
-}
-
-// stageSubmitGate is the stage rule of a participant submission: a task of an upcoming stage is hidden (not found),
-// one of a closed stage is refused for good, and one of a returnable stage that has ended is verified as practice.
-func stageSubmitGate(phase eventModel.StagePhase) (practice bool, err error) {
-	switch phase {
-	case eventModel.StagePhaseUpcoming:
-		return false, eventChallengeModel.ErrEventChallengeNotFound.Err()
-	case eventModel.StagePhaseClosed:
-		return false, eventChallengeModel.ErrEventChallengeStageClosed.Err()
-	case eventModel.StagePhaseEndedReturnable:
-		return true, nil
-	default:
-		return false, nil
-	}
 }
