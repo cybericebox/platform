@@ -34,6 +34,10 @@ func (u *AuthUseCase) PromoteSuperAdminIfDesignated(ctx context.Context) error {
 	if user.Status != userModel.UserStatusActive {
 		return nil
 	}
+	// An address nobody confirmed proves nothing about its owner: such an account is never crowned by the address alone.
+	if !user.EmailConfirmed {
+		return nil
+	}
 	if user.Role == rbac.RoleSuperAdmin {
 		return nil
 	}

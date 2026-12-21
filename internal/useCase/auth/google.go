@@ -442,5 +442,5 @@ func (u *AuthUseCase) setupResult(ctx context.Context, userID uuid.UUID, returnT
 
 func (u *AuthUseCase) issueSetupToken(ctx context.Context, userID uuid.UUID) (string, error) {
 	// Someone who came through Google signs up themselves: the short lifetime.
-	return u.setupTokens.GenerateSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
+	return u.setupTokens.GenerateProvenSetupToken(ctx, userID, u.cfg.SignupSetupTokenTTL)
 }

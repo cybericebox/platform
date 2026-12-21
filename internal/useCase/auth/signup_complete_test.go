@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/password"
@@ -138,7 +140,7 @@ func TestCompleteRegistration_OptimisticLock_UsesLoadedUpdatedAt(t *testing.T) {
 func TestCompleteRegistration_PromotesSuperAdminInSameWrite(t *testing.T) {
 	uc, repo, tk := newCompleteUC(t, "root@test.test")
 	uid := uuid.Must(uuid.NewV7())
-	setupToken := liveSetupLink(t, repo, tk, uid)
+	setupToken := liveProvenSetupLink(t, repo, tk, uid)
 
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(incompleteRow(uid, "root@test.test"), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
@@ -164,7 +166,7 @@ func TestCompleteRegistration_PromotesSuperAdminInSameWrite(t *testing.T) {
 func TestCompleteRegistration_SuperAdminEmailCaseInsensitive(t *testing.T) {
 	uc, repo, tk := newCompleteUC(t, "Root@Test.test")
 	uid := uuid.Must(uuid.NewV7())
-	setupToken := liveSetupLink(t, repo, tk, uid)
+	setupToken := liveProvenSetupLink(t, repo, tk, uid)
 
 	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(incompleteRow(uid, "root@test.test"), nil)
 	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).
@@ -242,5 +244,76 @@ func TestCompleteRegistration_ConcurrentModification_UserModified(t *testing.T) 
 	)
 	if !errors.Is(err, userModel.ErrUserModified.Err()) {
 		t.Fatalf("want ErrUserModified, got %v", err)
+	}
+}
+
+// completeAs finishes the set-up of the designated address and returns the role that was written.
+func completeAs(t *testing.T, row func(uuid.UUID) postgres.User, proven bool) string {
+	t.Helper()
+	uc, repo, tk := newCompleteUC(t, "root@test.test")
+	uid := uuid.Must(uuid.NewV7())
+	setupToken := liveSetupLink(t, repo, tk, uid)
+	if proven {
+		setupToken = liveProvenSetupLink(t, repo, tk, uid)
+	}
+	var role string
+	repo.EXPECT().GetUserByID(gomock.Any(), uid).Return(row(uid), nil)
+	repo.EXPECT().UpdateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.UpdateUserParams) (int64, error) {
+		role = arg.Role
+		return 1, nil
+	})
+	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
+		return postgres.Session{ID: arg.ID, UserID: arg.UserID, ExpiresAt: arg.ExpiresAt}, nil
+	})
+	if _, _, err := uc.CompleteRegistration(context.Background(), setupToken, "Root", "Admin", "Secret!1", []string{"terms", "privacy"}, "", authModel.SessionMetadata{}); err != nil {
+		t.Fatalf("CompleteRegistration: %v", err)
+	}
+	return role
+}
+
+// The designated super-admin role follows a proven address only. A link that was handed over (any future kind of link
+// that is not issued by the auth flows) finishes the set-up as an ordinary user.
+func TestCompleteRegistration_SuperAdminNeedsAProvenAddress(t *testing.T) {
+	unconfirmed := func(uid uuid.UUID) postgres.User { return incompleteRow(uid, "root@test.test") }
+	confirmed := func(uid uuid.UUID) postgres.User {
+		row := incompleteRow(uid, "root@test.test")
+		row.EmailConfirmed = true
+		return row
+	}
+	if got := completeAs(t, unconfirmed, false); got != string(rbac.RoleUser) {
+		t.Fatalf("a link that does not prove the address gave the role %q", got)
+	}
+	if got := completeAs(t, unconfirmed, true); got != string(rbac.RoleSuperAdmin) {
+		t.Fatalf("a mailed link must give super_admin, got %q", got)
+	}
+	if got := completeAs(t, confirmed, false); got != string(rbac.RoleSuperAdmin) {
+		t.Fatalf("an address the provider already confirmed must give super_admin, got %q", got)
+	}
+}
+
+// The issuers: the event invitations use the store as it is (not proven); the auth flows mark theirs proven.
+func TestSetupTokenStore_OnlyTheAuthFlowsVouchForTheAddress(t *testing.T) {
+	for _, proven := range []bool{false, true} {
+		repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		tk := token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"})
+		var stored []byte
+		repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), gomock.Any()).Return(int64(0), nil)
+		repo.EXPECT().CreateTemporalCode(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateTemporalCodeParams) (postgres.TemporalCode, error) {
+			stored = p.Data
+			return postgres.TemporalCode{}, nil
+		})
+		store := auth.NewSetupTokenStore(repo, tk)
+		uid := uuid.Must(uuid.NewV7())
+		issue := store.GenerateSetupToken
+		if proven {
+			issue = store.GenerateProvenSetupToken
+		}
+		if _, err := issue(context.Background(), uid, time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		var data temporalCodeModel.TemporalSetupLinkCodeData
+		if err := json.Unmarshal(stored, &data); err != nil || data.AddressProven != proven {
+			t.Fatalf("proven=%v: stored %+v (%v)", proven, data, err)
+		}
 	}
 }
