@@ -422,3 +422,22 @@ describe("a screen brand", () => {
         expect(container.querySelector(".live-title__logo img")?.getAttribute("src")).toBe("https://example.com/logo.png");
     });
 });
+
+describe("a phone", () => {
+    it("stacks the blocks in reading order and sizes them by the width", async () => {
+        stubBoxes(390, 2000);
+        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+            {id: "b", type: "table", x: 9, y: 2, w: 4, h: 6, props: {}},
+            {id: "a", type: "title", x: 1, y: 1, w: 9, h: 1, props: {}},
+            {id: "c", type: "chart", x: 1, y: 2, w: 8, h: 6, props: {}},
+        ]};
+        vi.useFakeTimers({now});
+        const {container} = render(<LiveCanvas layout={layout} event={event} stack results={liveSampleResults(now)} sample />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).toContain("live-canvas--stack");
+        expect(canvas.style.getPropertyValue("--live-u")).toContain("100cqw");
+        const blocks = [...canvas.querySelectorAll<HTMLElement>(".live-widget")];
+        expect(blocks.map(block => block.className.match(/live-widget--(title|chart|table)/)?.[1])).toEqual(["title", "chart", "table"]);
+    });
+});

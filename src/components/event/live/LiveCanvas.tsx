@@ -8,7 +8,7 @@ import type {LiveLayout, LiveWidget} from "@/api/manageLive";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {liveCorners, liveLogoURL, liveWidgetLabels, type LiveCorner} from "./liveLayout";
-import {liveCaptionShown, liveCaptionText, liveTextFloors, liveTextProfile, liveTextSize, liveTextSizes, liveTextVars, liveWidgetTextScale, type LiveTextProfile} from "./liveText";
+import {liveCaptionShown, liveCaptionText, liveTextFloors, liveTextProfile, liveTextSize, liveStackHeight, liveStackUnits, liveTextSizes, liveTextVars, liveWidgetTextScale, type LiveTextProfile} from "./liveText";
 import {liveAnnouncementFit, liveHeaderRow, liveTableFit, liveTimerFit, liveTitleFit} from "./liveFit";
 import {liveStageSubtitle, liveTimerDigitMode, liveTimerDigits, liveTimerState, liveTimerUrgency, liveTimerZero, type LiveStage} from "./liveStages";
 import {liveFlagsMode, liveFlagsSquare, liveInitials, liveMaxPoints, livePinTop, livePoints, liveTablePage, liveTablePageAt} from "./liveTable";
@@ -457,13 +457,16 @@ export type LiveGhost = {x: number; y: number; w: number; h: number; ok: boolean
 
 // Text sizes of one block: the canvas size, the screen text scale and the
 // block's own “Text size”.
-function blockMetrics(height: number, width: number, textScale: number, profile: LiveTextProfile): LiveMetrics {
-    const size = (role: "caption" | "body" | "display") => liveTextSize(role, height, textScale, width || undefined, profile).effective;
+function blockMetrics(height: number, width: number, textScale: number, profile: LiveTextProfile, stacked = false): LiveMetrics {
+    const size = (role: "caption" | "body" | "display") => liveTextSize(role, height, textScale, width || undefined, profile, stacked).effective;
     return {caption: size("caption"), body: size("body"), display: size("display"), timer: liveTextFloors[profile].timer};
 }
 
-export function LiveCanvas({layout, event, stages = noStages, results, offlineSince = null, sample = false, nowOffset = 0, startClock = 0, selectedID, onSelect, edit = false, showGrid = false, onPointerDown, conflicts, warned, ghost, onDragOver, onDragLeave, onDrop}: {
-    layout: LiveLayout; event: PublicEventInfo; stages?: LiveStage[]; results?: ManageResultsSnapshot; sample?: boolean; selectedID?: string | null;
+export function LiveCanvas({layout, event, stack = false, stages = noStages, results, offlineSince = null, sample = false, nowOffset = 0, startClock = 0, selectedID, onSelect, edit = false, showGrid = false, onPointerDown, conflicts, warned, ghost, onDragOver, onDragLeave, onDrop}: {
+    layout: LiveLayout; event: PublicEventInfo;
+    // A phone: the blocks one under another in reading order, the text sized by the width.
+    stack?: boolean;
+    stages?: LiveStage[]; results?: ManageResultsSnapshot; sample?: boolean; selectedID?: string | null;
     // Since when the data is not live (the screen lost the connection), else null.
     offlineSince?: number | null;
     // The editor previews a scene at a moment of its state: the clock runs this far from now.
@@ -481,9 +484,9 @@ export function LiveCanvas({layout, event, stages = noStages, results, offlineSi
     // One set of sizes per text size (S/M/L/XL), shared by the blocks that use it.
     const metricsBySize = useMemo(() => new Map(Object.values(liveTextSizes).map(size => {
         const scale = layout.screen.textScale * size;
-        return [scale, blockMetrics(canvasSize.height, canvasSize.width, scale, profile)] as const;
-    })), [canvasSize.height, canvasSize.width, layout.screen.textScale, profile]);
-    const metricsFor = (widget: LiveWidget) => metricsBySize.get(liveWidgetTextScale(layout.screen.textScale, widget)) ?? blockMetrics(canvasSize.height, canvasSize.width, layout.screen.textScale, profile);
+        return [scale, blockMetrics(canvasSize.height, canvasSize.width, scale, profile, stack)] as const;
+    })), [canvasSize.height, canvasSize.width, layout.screen.textScale, profile, stack]);
+    const metricsFor = (widget: LiveWidget) => metricsBySize.get(liveWidgetTextScale(layout.screen.textScale, widget)) ?? blockMetrics(canvasSize.height, canvasSize.width, layout.screen.textScale, profile, stack);
     const badgeHost = layout.widgets.some(widget => widget.type === "timer") ? "timer" : "title";
     // One freeze mark is enough: with a badge on screen the captions skip the note.
     const suffix = layout.widgets.some(widget => widget.type === badgeHost) ? "" : frozenSuffix(results);
@@ -499,10 +502,11 @@ export function LiveCanvas({layout, event, stages = noStages, results, offlineSi
     useEffect(() => {const frame = requestAnimationFrame(() => setClock(Date.now())); const timer = setInterval(() => setClock(Date.now()), 1000); return () => {cancelAnimationFrame(frame); clearInterval(timer);};}, []);
     const now = clock && clock + nowOffset;
     const style = useMemo(() => ({
-        "--live-cols": layout.grid.cols, "--live-rows": layout.grid.rows, ...liveTextVars(layout.screen.textScale, profile),
+        "--live-cols": layout.grid.cols, "--live-rows": layout.grid.rows, ...liveTextVars(layout.screen.textScale, profile, stack),
         ...(layout.theme === "dark" && (whiteTextContrast(event.Theme.Brand) ?? 21) < 4.5 ? {"--live-ink": "#16152B", "--live-dim": "#4D4B61", "--live-faint": "#4D4B61", "--live-line": "rgba(33,26,82,.2)", "--live-logo-filter": "brightness(0)"} : {}),
         ...liveBrandStyle(layout.brand, layout.theme, event),
-    } as CSSProperties), [layout.grid.cols, layout.grid.rows, layout.screen.textScale, layout.theme, layout.brand, event, profile]);
+    } as CSSProperties), [layout.grid.cols, layout.grid.rows, layout.screen.textScale, layout.theme, layout.brand, event, profile, stack]);
+    const ordered = useMemo(() => stack ? [...layout.widgets].sort((a, b) => a.y - b.y || a.x - b.x) : layout.widgets, [stack, layout.widgets]);
     const branded = liveBranded(layout.brand);
     // The screen's own logo replaces the event's on this screen.
     const shownEvent = layout.brand?.logo ? {...event, LogoURL: layout.brand.logo} : event;
@@ -517,12 +521,13 @@ export function LiveCanvas({layout, event, stages = noStages, results, offlineSi
     // A block with its own text size scales the screen unit inside it.
     const blockStyle = (widget: LiveWidget): CSSProperties => {
         const scale = liveWidgetTextScale(layout.screen.textScale, widget);
-        return {gridColumn: `${widget.x} / span ${widget.w}`, gridRow: `${widget.y} / span ${widget.h}`, ...(scale !== layout.screen.textScale ? liveTextVars(scale, profile) : {}), ...colors.get(widget.id)?.style};
+        const place = stack ? {height: `calc(100cqw / ${liveStackUnits} * ${liveStackHeight(widget, layout.grid.rows)})`} : {gridColumn: `${widget.x} / span ${widget.w}`, gridRow: `${widget.y} / span ${widget.h}`};
+        return {...place, ...(scale !== layout.screen.textScale ? liveTextVars(scale, profile, stack) : {}), ...colors.get(widget.id)?.style};
     };
     const content = (widget: LiveWidget, editing: boolean) => <WidgetContent widget={widget} event={shownEvent} stages={stages} results={results} now={now} theme={layout.theme} edit={editing} sample={sample}
         metrics={metricsFor(widget)} note={widget.type === badgeHost ? note : null} suffix={suffix} named={named} legend={legend} paint={paint} />;
-    return <div className={`live-canvas live-canvas--${layout.theme}${branded ? " live-canvas--branded" : ""}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-        {layout.widgets.map(widget => edit ? <button key={widget.id} type="button" className={place(widget)} style={blockStyle(widget)} onClick={() => onSelect?.(widget.id)} onPointerDown={event => onPointerDown?.(event, widget, "move")}>
+    return <div className={`live-canvas live-canvas--${layout.theme}${branded ? " live-canvas--branded" : ""}${stack ? " live-canvas--stack" : ""}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+        {ordered.map(widget => edit ? <button key={widget.id} type="button" className={place(widget)} style={blockStyle(widget)} onClick={() => onSelect?.(widget.id)} onPointerDown={event => onPointerDown?.(event, widget, "move")}>
             {content(widget, true)}
             {liveCorners.map(corner => <span key={corner} className={`live-widget__corner live-widget__corner--${corner}`} role="presentation" data-corner={corner}
                 onPointerDown={event => {event.stopPropagation(); onPointerDown?.(event, widget, corner);}} />)}

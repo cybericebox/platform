@@ -59,17 +59,27 @@ export function liveUnit(height: number, textScale: number, width: number = Numb
     return Math.min(height, width * 9 / 16) / 36 * textScale;
 }
 
-export function liveTextSize(role: LiveTextRole, height: number, textScale: number, width?: number, profile: LiveTextProfile = "projector"): {natural: number; effective: number} {
+export function liveTextSize(role: LiveTextRole, height: number, textScale: number, width?: number, profile: LiveTextProfile = "projector", stacked = false): {natural: number; effective: number} {
     const {k} = liveTextRoles[role];
-    const natural = Math.round(liveUnit(height, textScale, width) * k * 10) / 10;
+    const unit = stacked && width ? width / liveStackUnits * textScale : liveUnit(height, textScale, width);
+    const natural = Math.round(unit * k * 10) / 10;
     return {natural, effective: Math.max(liveTextFloors[profile][role], natural)};
 }
 
 // CSS custom properties for .live-canvas: u follows the canvas (a size
 // container) — its height, capped by its width as in liveUnit — so the
 // full-window screen and the fixed LED area both scale.
-export function liveTextVars(textScale: number, profile: LiveTextProfile = "projector"): Record<string, string> {
-    const vars: Record<string, string> = {"--live-u": `calc(min(100cqh, 100cqw * 9 / 16) / 36 * ${textScale})`};
+// `stacked` (a phone: blocks one under another) takes u from the width alone.
+export const liveStackUnits = 30;
+// A window this narrow (CSS px) is a phone.
+export const livePhoneWidth = 720;
+// The height of a stacked block in stack units: its share of the grid rows
+// of a 56-unit screen, never below what its type needs.
+export function liveStackHeight(widget: LiveWidget, rows: number): number {
+    return Math.max(5, Math.round(widget.h / Math.max(1, rows) * 56 * 2) / 2);
+}
+export function liveTextVars(textScale: number, profile: LiveTextProfile = "projector", stacked = false): Record<string, string> {
+    const vars: Record<string, string> = {"--live-u": stacked ? `calc(100cqw / ${liveStackUnits} * ${textScale})` : `calc(min(100cqh, 100cqw * 9 / 16) / 36 * ${textScale})`};
     for (const [role, {k}] of Object.entries(liveTextRoles)) vars[`--live-fs-${role}`] = `max(${liveTextFloors[profile][role as LiveTextRole]}px, calc(var(--live-u) * ${k}))`;
     return vars;
 }

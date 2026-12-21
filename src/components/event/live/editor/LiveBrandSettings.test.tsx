@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
-import {defaultLiveLayout} from "@/api/manageLive";
+import {defaultLiveLayout, type LiveLayout} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {t} from "@/i18n/t";
 import {LiveBrandSettings} from "./LiveBrandSettings";
@@ -10,8 +10,8 @@ afterEach(cleanup);
 
 const event = {EventID: "e", Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1}} as unknown as PublicEventInfo;
 
-function mount(layout = defaultLiveLayout, props: {canApplyAll?: boolean; onChange?: () => void; onApplyAll?: () => Promise<void>} = {}) {
-    const onChange = vi.fn(props.onChange), onApplyAll = vi.fn(props.onApplyAll ?? (async () => undefined));
+function mount(layout = defaultLiveLayout, props: {canApplyAll?: boolean; onApplyAll?: () => Promise<void>} = {}) {
+    const onChange = vi.fn((_layout: LiveLayout) => undefined), onApplyAll = vi.fn(props.onApplyAll ?? (async () => undefined));
     render(<LiveBrandSettings eventID="e" event={event} layout={layout} disabled={false} canApplyAll={props.canApplyAll ?? true} onChange={onChange} onApplyAll={onApplyAll} />);
     return {onChange, onApplyAll};
 }

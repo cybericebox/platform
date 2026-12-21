@@ -9,6 +9,7 @@ import {getManageStages} from "@/api/manageStages";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveCanvas} from "./LiveCanvas";
 import {liveBrandStyle} from "./liveBrand";
+import {livePhoneWidth} from "./liveText";
 import {liveFormatLayout, pickLiveFormat} from "./liveFormats";
 import {useLiveResults} from "./useLiveResults";
 import {useFullscreen, useIdle, useWakeLock, useWindowSize, type WakeLockState} from "./liveScreenHooks";
@@ -223,17 +224,19 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     // Scenes: before the start, running, frozen, finished — each its own
     // canvas when the layout has one, else the running board.
     const scene = liveSceneLayout(base, sceneState);
-    const layout = scene.screen.anchor === "top-left" ? scene : liveFormatLayout(scene, pickLiveFormat(scene, windowWidth / windowHeight));
+    // A phone shows the blocks one under another, in the order of the grid.
+    const stack = scene.screen.anchor !== "top-left" && windowWidth > 0 && windowWidth <= livePhoneWidth;
+    const layout = scene.screen.anchor === "top-left" || stack ? scene : liveFormatLayout(scene, pickLiveFormat(scene, windowWidth / windowHeight));
     const anchored = layout.screen.anchor === "top-left";
     // “Safe area”: the canvas keeps clear of the edges a TV crops.
-    const safe = liveSafeInsets(anchored ? layout.screen.width : windowWidth || 0, anchored ? layout.screen.height : windowHeight || 0, liveSafeArea(layout.screen));
+    const safe = stack ? {x: 0, y: 0} : liveSafeInsets(anchored ? layout.screen.width : windowWidth || 0, anchored ? layout.screen.height : windowHeight || 0, liveSafeArea(layout.screen));
     // A branded screen paints its background behind the safe area too.
     const brandBackground = (liveBrandStyle(layout.brand, layout.theme, event) as Record<string, string>)["--live-bg"];
     const style = {"--live-screen-width": `${layout.screen.width}px`, "--live-screen-height": `${layout.screen.height}px`, ...(brandBackground ? {background: brandBackground} : {})} as CSSProperties;
     const areaStyle = {padding: `${safe.y}px ${safe.x}px`, transform: shift[0] || shift[1] ? `translate(${shift[0]}px, ${shift[1]}px)` : undefined} as CSSProperties;
-    return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${idle ? " is-idle" : ""}`} style={style}>
+    return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${stack ? " live-fullscreen--stack" : ""}${idle ? " is-idle" : ""}`} style={style}>
         <div className="live-area" style={areaStyle}>
-            <LiveCanvas layout={layout} event={event} stages={stages} results={shownResults} sample={preview} offlineSince={lostAt} startClock={serverNow} />
+            <LiveCanvas layout={layout} event={event} stack={stack} stages={stages} results={shownResults} sample={preview} offlineSince={lostAt} startClock={serverNow} />
             {testing && <LiveScreenTest layout={layout} />}
         </div>
         <div className="live-controls" aria-label={t("live.controls")}>

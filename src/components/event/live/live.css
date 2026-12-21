@@ -311,17 +311,11 @@
   .live-canvas--edit .live-widget:not(.is-selected) .live-widget__corner{pointer-events:none}
 }
 
-@media(max-width:720px){
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-area{position:static;min-height:100%}
-  .live-fullscreen:not(.live-fullscreen--anchor){overflow:hidden auto}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-canvas{container-type:normal;display:flex;flex-direction:column;gap:0;height:auto;min-height:100%;overflow:visible}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget{flex:none;min-height:96px;padding:12px 16px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--chart{height:280px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--ad_table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--solves,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--stages,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--podium{min-height:180px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--logos{min-height:110px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-table{font-size:16px;table-layout:fixed}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-table th,.live-fullscreen:not(.live-fullscreen--anchor) .live-table td{padding:.45em .3em}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-title strong{white-space:normal;font-size:22px}
+/* A phone: the blocks one under another; the page scrolls, not the canvas. */
+.live-canvas--stack{container-type:inline-size;display:flex;flex-direction:column;gap:0;height:auto;overflow:visible}
+.live-canvas--stack .live-widget{flex:none;width:100%}
+.live-fullscreen--stack{overflow:hidden auto}
+.live-fullscreen--stack .live-area{position:static;min-height:100%}
 }
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .live-controls .live-controls__help{min-height:0;padding:2px;border:0;border-radius:999px;color:var(--ib-on-brand-3)}
