@@ -2034,6 +2034,20 @@ func (mr *MockQuerierMockRecorder) CreateEventGroupAllocation(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventGroupAllocation", reflect.TypeOf((*MockQuerier)(nil).CreateEventGroupAllocation), ctx, arg)
 }
 
+// CreateEventJournalEntry mocks base method.
+func (m *MockQuerier) CreateEventJournalEntry(ctx context.Context, arg postgres.CreateEventJournalEntryParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateEventJournalEntry", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateEventJournalEntry indicates an expected call of CreateEventJournalEntry.
+func (mr *MockQuerierMockRecorder) CreateEventJournalEntry(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventJournalEntry", reflect.TypeOf((*MockQuerier)(nil).CreateEventJournalEntry), ctx, arg)
+}
+
 // CreateEventLabObservation mocks base method.
 func (m *MockQuerier) CreateEventLabObservation(ctx context.Context, arg postgres.CreateEventLabObservationParams) (postgres.EventLabObservation, error) {
 	m.ctrl.T.Helper()
@@ -9437,6 +9451,21 @@ func (m *MockQuerier) ListEventIssuedFlags(ctx context.Context, eventID uuid.UUI
 func (mr *MockQuerierMockRecorder) ListEventIssuedFlags(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventIssuedFlags", reflect.TypeOf((*MockQuerier)(nil).ListEventIssuedFlags), ctx, eventID)
+}
+
+// ListEventJournal mocks base method.
+func (m *MockQuerier) ListEventJournal(ctx context.Context, arg postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventJournal", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventJournalRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventJournal indicates an expected call of ListEventJournal.
+func (mr *MockQuerierMockRecorder) ListEventJournal(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventJournal", reflect.TypeOf((*MockQuerier)(nil).ListEventJournal), ctx, arg)
 }
 
 // ListEventLabAccessClients mocks base method.

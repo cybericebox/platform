@@ -105,6 +105,7 @@ func TestUnlockHint_RefusesWhenEventDisablesHints(t *testing.T) {
 func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	stubParticipationModelReads(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})

@@ -14,6 +14,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
@@ -211,15 +212,18 @@ func (u *EventUseCase) PublishLanding(ctx context.Context, eventID uuid.UUID) er
 	if err = u.validateLandingDocument(ctx, eventID, *settings.LandingDraft); err != nil {
 		return err
 	}
-	affected, err := u.content.PublishLanding(ctx, eventID, *settings.LandingDraft, time.Now().UTC())
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to publish event landing").Err()
-	}
-	if affected == 0 {
-		// Discarded concurrently.
-		return eventContentModel.ErrLandingDraftNotFound.Err()
-	}
-	return nil
+	return u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		affected, publishErr := tx.content.PublishLanding(txCtx, eventID, *settings.LandingDraft, time.Now().UTC())
+		if publishErr != nil {
+			return model.ErrPlatform.WithError(publishErr).WithMessage("Failed to publish event landing").Err()
+		}
+		if affected == 0 {
+			// Discarded concurrently.
+			return eventContentModel.ErrLandingDraftNotFound.Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPublishedLanding,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: eventID, ObjectLabel: "landing", After: eventJournalModel.Facts{"published": true}})
+	})
 }
 
 func (u *EventUseCase) DiscardLandingDraft(ctx context.Context, eventID uuid.UUID) error {
@@ -589,6 +593,9 @@ func (u *EventUseCase) SaveEventPageDraft(ctx context.Context, eventID, pageID u
 	if err := u.ensureDraftSlugFree(ctx, eventID, pageID, draft.Slug); err != nil {
 		return EventPageView{}, err
 	}
+	if err := u.checkPageVersion(ctx, eventID, pageID); err != nil {
+		return EventPageView{}, err
+	}
 	saved, err := u.content.SaveDraft(ctx, eventID, pageID, draft, time.Now().UTC())
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -621,17 +628,30 @@ func (u *EventUseCase) PublishEventPage(ctx context.Context, eventID, pageID uui
 	if page.Draft == nil {
 		return EventPageView{}, eventContentModel.ErrPageDraftNotFound.Err()
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, page.UpdatedAt); err != nil {
+		return EventPageView{}, err
+	}
 	next := page.WithDraftValues()
 	if err = u.validatePageForPublic(ctx, eventID, next); err != nil {
 		return EventPageView{}, err
 	}
 	order := eventContentModel.PlaceInNavigation(pages, pageID, next.Navigation == eventContentModel.PageNavigationNavbar, page.Draft.NavigationAfter)
-	published, err := u.content.Publish(ctx, *page, order, time.Now().UTC())
-	if err != nil {
-		if creator, ok := repositoryTools.UniqueViolationError(err, eventContentModel.ErrPageExists); ok {
-			return EventPageView{}, creator.Err()
+	var published int64
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var publishErr error
+		if published, publishErr = tx.content.Publish(txCtx, *page, order, time.Now().UTC()); publishErr != nil {
+			if creator, ok := repositoryTools.UniqueViolationError(publishErr, eventContentModel.ErrPageExists); ok {
+				return creator.Err()
+			}
+			return model.ErrPlatform.WithError(publishErr).WithMessage("Failed to publish event page").Err()
 		}
-		return EventPageView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to publish event page").Err()
+		if published == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPublishedPage,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: pageID, ObjectLabel: next.Slug, After: eventJournalModel.Facts{"published": true}})
+	}); err != nil {
+		return EventPageView{}, err
 	}
 	if published == 0 {
 		// The page changed (or vanished) after it was read.
@@ -673,4 +693,22 @@ func (u *EventUseCase) DeleteEventPage(ctx context.Context, eventID, pageID uuid
 
 func toEventPageView(page eventContentModel.Page) EventPageView {
 	return EventPageView{ID: page.ID, Slug: page.Slug, Title: page.Title, Document: page.Document, Visibility: page.Visibility, Navigation: page.Navigation, NavigationOrder: page.NavigationOrder, Draft: page.Draft, PublishedAt: page.PublishedAt, CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt}
+}
+
+// checkPageVersion is ErrEventModified when the client sent the version of the page it read and the page changed since. A page
+// that does not exist is left to the write, which answers not found. It reads only when a version was sent.
+func (u *EventUseCase) checkPageVersion(ctx context.Context, eventID, pageID uuid.UUID) error {
+	if _, sent := eventModel.ExpectedVersion(ctx); !sent {
+		return nil
+	}
+	pages, err := u.content.List(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event pages").Err()
+	}
+	for _, page := range pages {
+		if page.ID == pageID {
+			return eventModel.CheckExpectedVersion(ctx, page.UpdatedAt)
+		}
+	}
+	return nil
 }

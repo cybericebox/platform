@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // EventStageView is a stage with explicit dates and computed state. First and Last describe its place in the order.
@@ -208,6 +209,11 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 			return EventStageView{}, err
 		}
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStageCreated,
+		ObjectType: eventJournalModel.ObjectStage, ObjectID: plan.Created.ID, ObjectLabel: plan.Created.Name,
+		After: stageFacts(plan.Created)}); err != nil {
+		return EventStageView{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return EventStageView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event stage").Err()
 	}
@@ -266,6 +272,9 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if index < 0 {
 		return EventStageView{}, eventModel.ErrEventStageNotFound.Err()
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, stages[index].UpdatedAt); err != nil {
+		return EventStageView{}, err
+	}
 	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Returnable: in.Returnable, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
 		now, e.Lifecycle.StartAt, e.Lifecycle.FinishAt)
 	if err != nil {
@@ -288,6 +297,11 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
 			return EventStageView{}, err
 		}
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStageUpdated,
+		ObjectType: eventJournalModel.ObjectStage, ObjectID: stageID, ObjectLabel: edited.Name,
+		Before: stageFacts(stages[index]), After: stageFacts(edited)}); err != nil {
+		return EventStageView{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return EventStageView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event stage").Err()
@@ -348,6 +362,10 @@ func (u *EventUseCase) DeleteEventStage(ctx context.Context, eventID, stageID uu
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
 			return err
 		}
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStageDeleted,
+		ObjectType: eventJournalModel.ObjectStage, ObjectID: stageID, ObjectLabel: stage.Name, Before: stageFacts(stage)}); err != nil {
+		return err
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete event stage").Err()
@@ -499,4 +517,10 @@ func (u *EventUseCase) invalidateLeadPlan(eventID uuid.UUID) {
 	u.placement.mu.Lock()
 	delete(u.placement.plans, eventID)
 	u.placement.mu.Unlock()
+}
+
+// stageFacts is the short state of a stage as the event journal keeps it.
+func stageFacts(s eventModel.Stage) eventJournalModel.Facts {
+	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "returnable": s.Returnable,
+		"opens_with_event": s.OpensWithEvent, "closes_with_event": s.ClosesWithEvent}
 }

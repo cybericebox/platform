@@ -163,7 +163,7 @@ var adminViewerEventKeys = []Key{
 // it archives through events.archive (A.2, owner 2026-11-23).
 var adminEventKeys = append(slices.Clone(adminViewerEventKeys),
 	EventParticipantsUpdate, EventParticipantsDelete, EventAttemptsUpdate, EventStatsSensitiveRead,
-	EventStatsSensitiveUpdate, EventExport,
+	EventStatsSensitiveUpdate, EventExport, EventJournalRead,
 )
 
 func concat(parts ...[]Key) []Key { return slices.Concat(parts...) }
@@ -225,7 +225,7 @@ var builtinRoleDefs = []roleDef{
 	)},
 	{EventObserver, "Today's observer: reads the event without flags, answers, personal data, secret names, sensitive or per-person analytics and the task library", ScopeEvent, observerKeys(
 		EventExercisesList, EventExercisesRead, EventFlagsRead, EventAttemptsAnswersRead, EventPersonalDataRead,
-		EventRegistryRead, EventStatsSensitiveRead, EventStatsPeopleRead, EventAccessAuditRead,
+		EventRegistryRead, EventStatsSensitiveRead, EventStatsPeopleRead, EventAccessAuditRead, EventJournalRead,
 	)},
 	{EventTaskAuthor, "Creates and attaches the event's tasks", ScopeEvent, []Key{
 		EventRead, EventExercisesList, EventExercisesRead, EventExercisesCreate, EventExercisesUpdate,

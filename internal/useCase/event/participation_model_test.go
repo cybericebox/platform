@@ -93,6 +93,7 @@ func TestSetOwnPseudonymRefusesAnotherRealName(t *testing.T) {
 
 func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
@@ -107,6 +108,7 @@ func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
 // A user who never joined the event gets the forbidden answer the lab routes give, not a 500 from «no rows».
 func TestListOwnChallengesForANonParticipantIsForbidden(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
@@ -196,7 +198,7 @@ func TestIndividualApprovalIgnoresMaxTeams(t *testing.T) {
 func TestSetTeamHiddenAdvancesRevisionOnlyWhenChanged(t *testing.T) {
 	for name, changed := range map[string]bool{"toggled": true, "already in that state": false} {
 		t.Run(name, func(t *testing.T) {
-			q := newFormGateMock(gomock.NewController(t))
+			q := newFormGateMockWithoutJournal(gomock.NewController(t))
 			q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, nil).AnyTimes()
 			unit := &testUoW{}
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
@@ -209,6 +211,13 @@ func TestSetTeamHiddenAdvancesRevisionOnlyWhenChanged(t *testing.T) {
 				affected = 1
 				q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).Return(postgres.AdvanceEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 				q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).Return(postgres.EventResultChange{EventID: eventID, Revision: 1, Kind: "scoreboard_recalculated", CreatedAt: now}, nil)
+				// The change is logged in the same unit of work, with the reason the organiser gave.
+				q.EXPECT().CreateEventJournalEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateEventJournalEntryParams) error {
+					if arg.Action != "team.hidden_changed" || arg.ObjectID.UUID != teamID || arg.Reason != "left the room" || arg.EventID != eventID {
+						t.Fatalf("journal entry = %+v", arg)
+					}
+					return nil
+				})
 			}
 			q.EXPECT().SetEventTeamHidden(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error) {
 				if arg.ID != teamID || !arg.Hidden {
@@ -217,7 +226,7 @@ func TestSetTeamHiddenAdvancesRevisionOnlyWhenChanged(t *testing.T) {
 				return affected, nil
 			})
 			q.EXPECT().GetEventTeamExtraFields(gomock.Any(), gomock.Any()).Return([]byte(`{}`), nil)
-			view, err := uc.SetTeamHidden(context.Background(), eventID, teamID, true)
+			view, err := uc.SetTeamHidden(context.Background(), eventID, teamID, true, "  left the room ")
 			if err != nil || !view.Hidden || !unit.saved {
 				t.Fatalf("SetTeamHidden = %+v, %v", view, err)
 			}
@@ -232,7 +241,7 @@ func TestSetTeamHiddenRefusesModeratorsTeam(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true, Hidden: true}, nil)
-	if _, err := uc.SetTeamHidden(context.Background(), eventID, teamID, false); !errors.Is(err, eventTeamModel.ErrEventTeamModeratorsLocked.Err()) || unit.saved {
+	if _, err := uc.SetTeamHidden(context.Background(), eventID, teamID, false, ""); !errors.Is(err, eventTeamModel.ErrEventTeamModeratorsLocked.Err()) || unit.saved {
 		t.Fatalf("err=%v saved=%v", err, unit.saved)
 	}
 }

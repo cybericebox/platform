@@ -11,6 +11,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -131,6 +132,13 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 		}
 	}
 	if _, err = completeLabInTransaction(txCtx, txRepo, target.EventTeamID, target.EventChallengeID, decision.DecidedAt); err != nil {
+		return SolutionAttemptDecisionView{}, err
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: in.DecidedBy, Action: eventJournalModel.ActionAttemptDecided,
+		ObjectType: eventJournalModel.ObjectAttempt, ObjectID: attemptID, Reason: decision.Reason,
+		Before: eventJournalModel.Facts{"solved": beforeChallenge.SolvedAt != nil},
+		After: eventJournalModel.Facts{"decision": decision.Decision.String(), "solved": afterSolved,
+			"team_id": target.EventTeamID, "challenge_id": target.EventChallengeID}}); err != nil {
 		return SolutionAttemptDecisionView{}, err
 	}
 	if err = unit.Save(); err != nil {

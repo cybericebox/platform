@@ -11,6 +11,7 @@ import (
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
@@ -155,7 +156,12 @@ func (u *EventUseCase) ResetStandDevice(ctx context.Context, eventID, teamID, ch
 	if err != nil {
 		return err
 	}
-	return u.mutateStandDevice(ctx, eventID, teamID, challengeID, group, lab, func(ctx context.Context) error { return controller.ResetDevice(ctx, group, lab, device) })
+	if err = u.mutateStandDevice(ctx, eventID, teamID, challengeID, group, lab, func(ctx context.Context) error { return controller.ResetDevice(ctx, group, lab, device) }); err != nil {
+		return err
+	}
+	u.journalAccepted(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStandDeviceReset, ObjectType: eventJournalModel.ObjectStand,
+		ObjectID: teamID, After: eventJournalModel.Facts{"challenge_id": challengeID, "device": device}})
+	return nil
 }
 
 // RescueStandDevice starts one device of a team Lab from its latest snapshot with a shell
@@ -167,7 +173,12 @@ func (u *EventUseCase) RescueStandDevice(ctx context.Context, eventID, teamID, c
 	if err != nil {
 		return err
 	}
-	return u.mutateStandDevice(ctx, eventID, teamID, challengeID, group, lab, func(ctx context.Context) error { return controller.RescueDevice(ctx, group, lab, device, enable) })
+	if err = u.mutateStandDevice(ctx, eventID, teamID, challengeID, group, lab, func(ctx context.Context) error { return controller.RescueDevice(ctx, group, lab, device, enable) }); err != nil {
+		return err
+	}
+	u.journalAccepted(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStandDeviceRescue, ObjectType: eventJournalModel.ObjectStand,
+		ObjectID: teamID, After: eventJournalModel.Facts{"challenge_id": challengeID, "device": device, "enabled": enable}})
+	return nil
 }
 
 // standDeviceTarget resolves the deployed Lab of one team challenge and the agent capability.

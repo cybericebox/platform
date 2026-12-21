@@ -239,6 +239,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: ev
 PUT    /api/events/:id/manage/general | gate: self | layers: event.requireManage | keys: event.settings.update @ event(:id)
 GET    /api/events/:id/manage/hint-unlocks | gate: self | layers: event.requireRead | keys: event.attempts.read @ event(:id)
 GET    /api/events/:id/manage/images/availability | gate: self | layers: imageRegistry.requireRead | keys: event.registry.images.read @ event(:id)
+GET    /api/events/:id/manage/journal | gate: self | layers: event.requireJournalRead | keys: event.journal.read @ event(:id)
 GET    /api/events/:id/manage/labs | gate: self | layers: event.requireRead | keys: event.labs.read @ event(:id)
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | gate: self | layers: event.requireManage | keys: event.labs.update @ event(:id)
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | gate: self | layers: event.requireManage | keys: event.labs.update @ event(:id)

@@ -367,6 +367,7 @@ func (h *Handler) getEventPage(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, page.UpdatedAt)
 	response.AbortWithData(ctx, page)
 }
 
@@ -389,6 +390,7 @@ func pageIDParam(ctx *gin.Context) (uuid.UUID, bool) {
 // @Param pageID path string true "page ID"
 // @Param body body eventPageSwaggerRequest true "page draft"
 // @Success 200 {object} response.Response{data=eventPageSwaggerResponse}
+// @Param If-Match header string false "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/pages/{pageID} [put]
 func (h *Handler) saveEventPageDraft(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -409,6 +411,7 @@ func (h *Handler) saveEventPageDraft(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, page.UpdatedAt)
 	response.AbortWithData(ctx, page)
 }
 
@@ -420,6 +423,7 @@ func (h *Handler) saveEventPageDraft(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param pageID path string true "page ID"
 // @Success 200 {object} response.Response{data=eventPageSwaggerResponse}
+// @Param If-Match header string false "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/pages/{pageID}/publish [post]
 func (h *Handler) publishEventPage(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
@@ -435,6 +439,7 @@ func (h *Handler) publishEventPage(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, page.UpdatedAt)
 	response.AbortWithData(ctx, page)
 }
 

@@ -15,6 +15,7 @@ import (
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventChallengeGroupModel "github.com/cybericebox/backend/internal/model/eventChallengeGroup"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // ListEventChallenges returns the immutable board snapshot for one explicit
@@ -148,6 +149,7 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 		}
 		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event challenge").Err()
 	}
+	previous := challenge
 	if err = challenge.SetPoints(in.Points); err != nil {
 		return EventChallengeView{}, err
 	}
@@ -156,12 +158,20 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 		return EventChallengeView{}, err
 	}
 	// Visibility is per set (SetEventExerciseVisibility); a task keeps it.
-	updated, err := u.eventChallenges.Update(ctx, challenge)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return EventChallengeView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
+	var updated eventChallengeModel.EventChallenge
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if updated, updateErr = tx.eventChallenges.Update(txCtx, challenge); updateErr != nil {
+			if repositoryTools.IsObjectNotFoundError(updateErr) {
+				return eventChallengeModel.ErrEventChallengeNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event challenge").Err()
 		}
-		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event challenge").Err()
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
+			Before: challengeFacts(previous), After: challengeFacts(updated)})
+	}); err != nil {
+		return EventChallengeView{}, err
 	}
 	view := toEventChallengeView(updated)
 	e, err := u.events.GetByID(ctx, eventID)
@@ -299,8 +309,15 @@ func (u *EventUseCase) SetEventExerciseVisibility(ctx context.Context, eventID, 
 	if !changed {
 		return nil
 	}
-	if err = u.eventChallenges.SetPublishedForExercise(ctx, link.ID, published); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to update set visibility").Err()
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if setErr := tx.eventChallenges.SetPublishedForExercise(txCtx, link.ID, published); setErr != nil {
+			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to update set visibility").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionExerciseVisibility,
+			ObjectType: eventJournalModel.ObjectTask, ObjectID: eventExerciseID,
+			Before: eventJournalModel.Facts{"published": !published}, After: eventJournalModel.Facts{"published": published, "tasks": len(board)}})
+	}); err != nil {
+		return err
 	}
 	if published {
 		if err = u.publishReadyBoardChallenge(ctx, eventID, link.ID); err != nil {
@@ -499,13 +516,22 @@ func (u *EventUseCase) UpdateChallengeHintCosts(ctx context.Context, eventID, ev
 	for _, item := range costs {
 		next[item.HintID] = item.Cost
 	}
+	overridesBefore := len(challenge.HintCosts)
 	if err = challenge.SetHintCosts(next); err != nil {
 		return EventChallengeView{}, err
 	}
-	if affected, setErr := u.eventChallenges.SetHintCosts(ctx, challenge); setErr != nil {
-		return EventChallengeView{}, model.ErrPlatform.WithError(setErr).WithMessage("Failed to save hint costs").Err()
-	} else if affected == 0 {
-		return EventChallengeView{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if affected, setErr := tx.eventChallenges.SetHintCosts(txCtx, challenge); setErr != nil {
+			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to save hint costs").Err()
+		} else if affected == 0 {
+			return eventChallengeModel.ErrEventChallengeNotFound.Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeHintCosts,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
+			Before: eventJournalModel.Facts{"hint_costs_set": overridesBefore},
+			After:  eventJournalModel.Facts{"hint_costs_set": len(challenge.HintCosts), "hints_changed": len(costs)}})
+	}); err != nil {
+		return EventChallengeView{}, err
 	}
 	return toEventChallengeView(challenge), nil
 }
@@ -528,4 +554,13 @@ func (u *EventUseCase) ListHintUnlocks(ctx context.Context, eventID uuid.UUID) (
 			HintID: row.HintID, HintIndex: row.HintIndex, UnlockedBy: by, UnlockedByName: row.UnlockedByName, UnlockedAt: row.UnlockedAt, Cost: row.Cost})
 	}
 	return out, nil
+}
+
+// challengeFacts is the short state of a task's event settings as the event journal keeps it.
+func challengeFacts(c eventChallengeModel.EventChallenge) eventJournalModel.Facts {
+	attempts := any(nil)
+	if c.MaxFlagAttempts != nil {
+		attempts = int(*c.MaxFlagAttempts)
+	}
+	return eventJournalModel.Facts{"points": int(c.Points), "hints_enabled": c.HintsEnabled, "max_flag_attempts": attempts}
 }

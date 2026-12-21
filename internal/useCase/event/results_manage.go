@@ -17,6 +17,7 @@ import (
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 )
 
@@ -37,7 +38,7 @@ func (u *EventUseCase) GetResultsSettings(ctx context.Context, eventID uuid.UUID
 // visibility; live clients reload since the freeze or the presentation moved.
 func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility, in eventConfigModel.ResultsSettings, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
-	cfg, err := u.mutateEventConfig(ctx, eventID, func(c *eventConfigModel.EventConfig) error {
+	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsSettings, func(c *eventConfigModel.EventConfig) error {
 		return c.SetResultsSettings(visibility, in, now, by)
 	})
 	if err != nil {
@@ -57,7 +58,7 @@ func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.U
 func (u *EventUseCase) SetResultsOpened(ctx context.Context, eventID uuid.UUID, opened bool, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
 	var newlyOpened bool
-	cfg, err := u.mutateEventConfig(ctx, eventID, func(c *eventConfigModel.EventConfig) error {
+	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsOpened, func(c *eventConfigModel.EventConfig) error {
 		newlyOpened = opened && c.Results.OpenedAt == nil
 		c.SetResultsOpened(opened, now, by)
 		return nil
@@ -119,7 +120,7 @@ func (u *EventUseCase) resultsSettingsView(ctx context.Context, cfg eventConfigM
 		return ResultsSettingsView{}, err
 	}
 	s := cfg.Results
-	return ResultsSettingsView{ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
+	return ResultsSettingsView{UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
 		FreezeBannerText: s.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(s.FreezeBannerLevel),
 		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
 		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowOwnPoints: s.ShowOwnPoints, ResultsDetail: s.ResultsDetail.OrDefault(), TeamDetail: s.TeamDetail.OrDefault()}, nil
@@ -279,6 +280,12 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 	}
 	// An annulled solve relocks the labs that need it as prerequisite.
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, now); err != nil {
+		return AnnulSolveView{}, err
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionSolveAnnulled,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID, Reason: reason,
+		Before: eventJournalModel.Facts{"solved": true}, After: eventJournalModel.Facts{"solved": false, "challenge_id": challengeID,
+			"attempts_rejected": len(accepted)}}); err != nil {
 		return AnnulSolveView{}, err
 	}
 	if err = unit.Save(); err != nil {

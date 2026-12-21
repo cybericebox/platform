@@ -16,6 +16,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
@@ -231,7 +232,7 @@ func (u *EventUseCase) UpdateEventStandSettings(ctx context.Context, eventID uui
 		return StandsView{}, err
 	}
 	now := time.Now()
-	if _, err := u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	if _, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionStandsTimingUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetStandTiming(timing, now, by)
 	}); err != nil {
 		return StandsView{}, err
@@ -244,6 +245,16 @@ func (u *EventUseCase) UpdateEventStandSettings(ctx context.Context, eventID uui
 // new Labs are ready, and not yet published infrastructure challenges wait.
 // The team's failed-laboratory request is closed as fixed by the caller.
 func (u *EventUseCase) RecreateTeamStand(ctx context.Context, eventID, teamID, by uuid.UUID) (StandTeamView, error) {
+	view, err := u.recreateTeamStand(ctx, eventID, teamID, by)
+	if err != nil {
+		return view, err
+	}
+	u.journalAccepted(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionStandRecreated,
+		ObjectType: eventJournalModel.ObjectStand, ObjectID: teamID})
+	return view, nil
+}
+
+func (u *EventUseCase) recreateTeamStand(ctx context.Context, eventID, teamID, by uuid.UUID) (StandTeamView, error) {
 	e, err := u.requireInfrastructureEvent(ctx, eventID)
 	if err != nil {
 		return StandTeamView{}, err

@@ -22,6 +22,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -155,6 +156,11 @@ func (u *EventUseCase) AssignParticipantToTeam(ctx context.Context, eventID, tea
 		} else if !moved {
 			return nil
 		}
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionParticipantMoved,
+			ObjectType: eventJournalModel.ObjectParticipant, ObjectID: participant.UserID,
+			Before: eventJournalModel.Facts{"team_id": fromTeamID}, After: eventJournalModel.Facts{"team_id": teamID}}); err != nil {
+			return err
+		}
 		if err = unit.Save(); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to move team member").Err()
 		}
@@ -175,6 +181,11 @@ func (u *EventUseCase) AssignParticipantToTeam(ctx context.Context, eventID, tea
 		return participantModel.ErrParticipantTeamInvalid.Err()
 	}
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, time.Now()); err != nil {
+		return err
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionParticipantAssigned,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID,
+		After: eventJournalModel.Facts{"team_id": teamID}}); err != nil {
 		return err
 	}
 	if err = unit.Save(); err != nil {
@@ -230,6 +241,11 @@ func (u *EventUseCase) MoveParticipantToTeam(
 		config.MaxTeamSize,
 	)
 	if err != nil || !moved {
+		return err
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionParticipantMoved,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID,
+		Before: eventJournalModel.Facts{"team_id": fromTeamID}, After: eventJournalModel.Facts{"team_id": toTeamID}}); err != nil {
 		return err
 	}
 	if err = unit.Save(); err != nil {
@@ -427,6 +443,11 @@ func (u *EventUseCase) CreateManagedTeam(ctx context.Context, eventID uuid.UUID,
 	if err != nil {
 		return TeamView{}, err
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamCreated,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: created.ID,
+		After: eventJournalModel.Facts{"captain_id": in.CaptainID}}); err != nil {
+		return TeamView{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event team").Err()
 	}
@@ -455,6 +476,7 @@ func (u *EventUseCase) UpdateManagedTeam(ctx context.Context, eventID, teamID uu
 	}
 	expected := team.UpdatedAt
 	hiddenChanged := team.Hidden != in.Hidden
+	wasHidden, previousName := team.Hidden, team.Name
 	if err = team.UpdateByModerator(in.Name, in.Hidden, time.Now()); err != nil {
 		return TeamView{}, err
 	}
@@ -494,6 +516,15 @@ func (u *EventUseCase) UpdateManagedTeam(ctx context.Context, eventID, teamID uu
 			return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
 		}
 	}
+	// The log names what changed, never the team's name: a person may be the name of an individual team.
+	if renamed := previousName != team.Name; hiddenChanged || renamed || in.Fields != nil {
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamUpdated,
+			ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID,
+			Before: eventJournalModel.Facts{"hidden": wasHidden}, After: eventJournalModel.Facts{"hidden": in.Hidden,
+				"renamed": renamed, "fields_changed": in.Fields != nil}}); err != nil {
+			return TeamView{}, err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event team").Err()
 	}
@@ -505,7 +536,11 @@ func (u *EventUseCase) UpdateManagedTeam(ctx context.Context, eventID, teamID uu
 // revision advances and every reader (scoreboard, dynamic points, first blood,
 // counters, solvers list, live) refreshes. The moderators team is always
 // hidden and cannot be toggled.
-func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool) (TeamView, error) {
+func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (TeamView, error) {
+	reason, err := cleanReason(reason)
+	if err != nil {
+		return TeamView{}, err
+	}
 	if u.uow == nil {
 		return TeamView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -525,6 +560,7 @@ func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.U
 		}
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
 	}
+	wasHidden := team.Hidden
 	changed, err := teams.SetHidden(txCtx, eventID, teamID, hidden, time.Now())
 	if err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update team visibility").Err()
@@ -533,6 +569,11 @@ func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.U
 		team.Hidden = hidden
 		if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
 			return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+		}
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamHidden,
+			ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID, Reason: reason,
+			Before: eventJournalModel.Facts{"hidden": wasHidden}, After: eventJournalModel.Facts{"hidden": hidden}}); err != nil {
+			return TeamView{}, err
 		}
 	}
 	view, err := managedTeamView(txCtx, txRepo, eventID, team)
@@ -606,6 +647,11 @@ func (u *EventUseCase) RemoveParticipantFromTeam(ctx context.Context, eventID, t
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, time.Now()); err != nil {
 		return err
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionParticipantRemoved,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID,
+		Before: eventJournalModel.Facts{"team_id": teamID}, After: eventJournalModel.Facts{"left_event": formed}}); err != nil {
+		return err
+	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove team member").Err()
 	}
@@ -655,6 +701,11 @@ func (u *EventUseCase) DeleteManagedTeam(ctx context.Context, eventID, teamID uu
 		return model.ErrPlatform.WithError(deleteErr).WithMessage("Failed to delete event team").Err()
 	} else if affected == 0 {
 		return eventTeamModel.ErrEventTeamNotFound.Err()
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamDeleted,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID,
+		Before: eventJournalModel.Facts{"members": int(team.MemberCount)}}); err != nil {
+		return err
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to delete event team").Err()
@@ -747,6 +798,11 @@ func (u *EventUseCase) TransferManagedTeamCaptaincy(ctx context.Context, eventID
 		} else if affected == 0 {
 			return eventTeamModel.ErrEventTeamCaptainInvalid.Err()
 		}
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamCaptain,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID,
+		Before: eventJournalModel.Facts{"captain_id": previousCaptainID}, After: eventJournalModel.Facts{"captain_id": newCaptainID}}); err != nil {
+		return err
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to transfer team captaincy").Err()
@@ -1053,6 +1109,7 @@ func (u *EventUseCase) SetTeamAdmission(ctx context.Context, eventID, teamID uui
 		return TeamView{}, eventTeamModel.ErrEventTeamParticipationInvalid.Err()
 	}
 	expected := team.UpdatedAt
+	wasAdmitted := team.AdmittedManually
 	team.SetAdmittedManually(admittedManually, time.Now())
 	if affected, updateErr := teams.Update(txCtx, team, expected); updateErr != nil {
 		return TeamView{}, model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update team admission").Err()
@@ -1069,6 +1126,11 @@ func (u *EventUseCase) SetTeamAdmission(ctx context.Context, eventID, teamID uui
 	// Admission is part of the results visibility rule.
 	if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTeamAdmission,
+		ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID,
+		Before: eventJournalModel.Facts{"admitted_manually": wasAdmitted}, After: eventJournalModel.Facts{"admitted_manually": admittedManually}}); err != nil {
+		return TeamView{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update team admission").Err()
@@ -1749,6 +1811,12 @@ func (u *EventUseCase) FormManagedTeams(ctx context.Context, eventID, moderatorI
 			return 0, err
 		}
 	}
+	if len(formed) > 0 {
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: moderatorID, Action: eventJournalModel.ActionTeamFormed,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID, After: eventJournalModel.Facts{"teams_formed": len(formed)}}); err != nil {
+			return 0, err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to form event teams").Err()
 	}
@@ -1821,6 +1889,13 @@ func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UU
 	}
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, now); err != nil {
 		return err
+	}
+	if force {
+		// An organizer forms it; a captain forming their own team is the participant's act.
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionTeamFormed,
+			ObjectType: eventJournalModel.ObjectTeam, ObjectID: teamID, After: eventJournalModel.Facts{"formed": true}}); err != nil {
+			return err
+		}
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to form event team").Err()

@@ -254,6 +254,9 @@ type Querier interface {
 	CreateEventFormDelivery(ctx context.Context, arg CreateEventFormDeliveryParams) (int64, error)
 	CreateEventFormVersion(ctx context.Context, arg CreateEventFormVersionParams) (EventFormVersion, error)
 	CreateEventGroupAllocation(ctx context.Context, arg CreateEventGroupAllocationParams) error
+	// The log of the organiser's actions of an event (migration 0269, internal/useCase/event/journal.go). Append-only: rows are
+	// written in the transaction of the change they record and never updated; they go with the event.
+	CreateEventJournalEntry(ctx context.Context, arg CreateEventJournalEntryParams) error
 	CreateEventLabObservation(ctx context.Context, arg CreateEventLabObservationParams) (EventLabObservation, error)
 	// A new screen goes last.
 	CreateEventLiveScreen(ctx context.Context, arg CreateEventLiveScreenParams) (EventLiveScreen, error)
@@ -1208,6 +1211,9 @@ type Querier interface {
 	// Every stored expected flag of an event by (event exercise, variant, task),
 	// one pass for a rebuild of the event's filters.
 	ListEventIssuedFlags(ctx context.Context, eventID uuid.UUID) ([]ListEventIssuedFlagsRow, error)
+	// Newest first, keyset by (at, id): after_id is the last row of the previous page. action matches the whole action or
+	// its dotted prefix ("team" finds "team.hidden"); every filter is optional.
+	ListEventJournal(ctx context.Context, arg ListEventJournalParams) ([]ListEventJournalRow, error)
 	// The hidden moderators team has no participant rows: its VPN clients are the
 	// event owner and moderators (observers are read-only and get no client).
 	ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error)

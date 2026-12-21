@@ -70,6 +70,7 @@ func newPreviewFixture(t *testing.T, dynamic bool) *previewFixture {
 func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check) *previewFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	f := &previewFixture{q: q, labs: &previewLabsFake{deploy: uuid.Must(uuid.NewV7()), allocated: true}}
 	ids := []*uuid.UUID{&f.event, &f.user, &f.version, &f.exercise, &f.variant, &f.task, &f.hint, &f.file}
 	for _, id := range ids {
@@ -223,6 +224,7 @@ func TestPreviewRejectsUnselectedTaskHintAndFile(t *testing.T) {
 }
 func TestPreviewForbidsViewerAndOtherEvent(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: user}).Return(postgres.EventManager{Role: 2}, nil)
@@ -253,6 +255,7 @@ func TestPreviewGlobalRejectsPrivateAndUnpublishedCatalogVersions(t *testing.T) 
 	}{{"private", "published", 0, 1}, {"event", "published", 1, 0}, {"draft", "draft", 0, 0}} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 			version, exercise, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
@@ -266,6 +269,7 @@ func TestPreviewGlobalRejectsPrivateAndUnpublishedCatalogVersions(t *testing.T) 
 }
 func TestPreviewInheritanceAndExplicitEmptyDiffer(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	ctx := context.Background()
@@ -429,6 +433,7 @@ func TestPreviewDisabledInfrastructureRefusesDynamicStartBeforeDeployment(t *tes
 }
 func TestPreviewGroupNameIsIndependentOfSelectionInheritance(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	ctx := context.Background()
 	eventID, user := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -473,6 +478,7 @@ func TestPreviewGroupNameValidation(t *testing.T) {
 	for _, name := range []string{"", "  ", "line\nbreak", strings.Repeat("я", 101)} {
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 			if _, err := uc.PutPreviewDefaults(context.Background(), event.PreviewSettingsInput{GroupName: &name}); err == nil {
 				t.Fatal("invalid name persisted")
@@ -482,6 +488,7 @@ func TestPreviewGroupNameValidation(t *testing.T) {
 }
 func TestPreviewLegacyDefaultsArrayStillInherits(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	q.EXPECT().GetPlatformSettingByKey(gomock.Any(), preview.SettingKey).Return(postgres.AppSetting{Value: []byte(`[]`)}, nil)
 	result, err := uc.GetPreviewDefaults(context.Background())
@@ -537,6 +544,7 @@ func TestPreviewSettingsExposePlatformDefaultsSeparatelyFromCurrentSelection(t *
 // must start from the "after everything" sentinel, not the zero value.
 func TestPreviewGlobalCatalogStartsFromSentinelCursor(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	version, exercise, variant := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	data, _ := json.Marshal([]exerciseModel.Variant{{ID: variant}})
@@ -558,6 +566,7 @@ func TestPreviewGlobalCatalogStartsFromSentinelCursor(t *testing.T) {
 // Every matching task is listed: eligible first, the rest with the reason they cannot be chosen.
 func TestPreviewGlobalCatalogListsIneligibleWithReasons(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	id := func() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 	okEx, draftEx, restrictedEx, archivedEx, emptyEx := id(), id(), id(), id(), id()
@@ -629,6 +638,7 @@ func TestPreviewEventCatalogMarksNoCapacity(t *testing.T) {
 // An organizer without exercises.read only lists what they may read and never sees archived tasks.
 func TestPreviewCatalogMutedListIsScopedToCaller(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	organizer := uuid.Must(uuid.NewV7())
 	ctx := rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: organizer, Role: rbac.RoleUser})

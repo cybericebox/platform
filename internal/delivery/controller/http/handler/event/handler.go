@@ -176,7 +176,8 @@ type (
 		MoveParticipantToTeam(ctx context.Context, eventID, userID, toTeamID uuid.UUID) error
 		GetTeamProfile(ctx context.Context, eventID, teamID uuid.UUID) (eventUseCase.TeamProfileView, error)
 		SetTeamAdmission(ctx context.Context, eventID, teamID uuid.UUID, admittedManually bool) (eventUseCase.TeamView, error)
-		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool) (eventUseCase.TeamView, error)
+		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (eventUseCase.TeamView, error)
+		journalUseCase
 		GetListColumns(ctx context.Context, eventID uuid.UUID, list string) ([]eventUseCase.ListColumnView, error)
 		PutListColumns(ctx context.Context, eventID uuid.UUID, list string, columns []eventUseCase.ListColumnView, by uuid.UUID) ([]eventUseCase.ListColumnView, error)
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
@@ -328,6 +329,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage := ev.Group(":id/manage", h.prot.RequirePermission(rbac.PermSelf))
 		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getPublicName)
+		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.requireJournalRead, h.listJournal)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)
@@ -1188,6 +1190,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1200,6 +1203,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 // @Param    body  body  updateLifecycleRequest  true  "lifecycle fields"
 // @Success  200  {object}  response.Response{data=lifecycleResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/manage/lifecycle [put]
 func (h *Handler) updateLifecycle(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1221,6 +1225,7 @@ func (h *Handler) updateLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1234,6 +1239,7 @@ func (h *Handler) getParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1252,6 +1258,7 @@ func (h *Handler) configureParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1350,6 +1357,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, value.UpdatedAt)
 	response.AbortWithData(ctx, value)
 }
 
@@ -1362,6 +1370,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 // @Param formID path string true "form ID"
 // @Param body body eventFormSwaggerRequest true "form"
 // @Success 200 {object} response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/forms/{formID} [put]
 func (h *Handler) updateForm(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1496,6 +1505,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1507,6 +1517,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateEventScoringProfileRequest true "complete scoring profile"
 // @Success 200 {object} response.Response{data=scoringProfileResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/scoring [put]
 func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1528,6 +1539,7 @@ func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1588,6 +1600,9 @@ func (h *Handler) requireManage(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireWritableEvent guards the admin routes that write an event's settings: an archived event stays read-only.
@@ -1597,6 +1612,9 @@ func (h *Handler) requireWritableEvent(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireExport admits the staff who may take the event's data out of the system (CSV exports): the owner, write
@@ -1816,6 +1834,7 @@ func (h *Handler) get(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1828,6 +1847,7 @@ func (h *Handler) get(ctx *gin.Context) {
 // @Param    body  body  updateEventRequest  true  "event fields"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id} [put]
 func (h *Handler) update(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1842,6 +1862,9 @@ func (h *Handler) update(ctx *gin.Context) {
 	var req updateEventRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
 		return
 	}
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
@@ -1863,6 +1886,7 @@ func (h *Handler) update(ctx *gin.Context) {
 			"ArchiveAt",
 		),
 	)
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1875,6 +1899,7 @@ func (h *Handler) update(ctx *gin.Context) {
 // @Param    body  body  setInfrastructureRequest  true  "flag"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  409  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/infrastructure [put]
 func (h *Handler) setInfrastructure(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1907,6 +1932,7 @@ func (h *Handler) setInfrastructure(ctx *gin.Context) {
 // @Param    id  path  string  true  "event ID"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/archive [post]
 func (h *Handler) archive(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1920,12 +1946,16 @@ func (h *Handler) archive(ctx *gin.Context) {
 	}
 	audit.SetTarget(ctx, "event:"+id.String())
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
+		return
+	}
 	v, err := h.useCase.ArchiveEvent(ctx, id, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventStateFields(before), eventStateFields(v), "Archived", "ArchiveAt", "StartAt", "FinishAt"))
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -2020,6 +2050,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2032,6 +2063,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 // @Param    body  body  updateConfigRequest  true  "config fields"
 // @Success  200  {object}  response.Response{data=configResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/config [put]
 func (h *Handler) updateConfig(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2057,6 +2089,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2068,6 +2101,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateThemeRequest true "theme inputs"
 // @Success 200 {object} response.Response{data=configResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/theme [put]
 func (h *Handler) updateTheme(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2093,6 +2127,7 @@ func (h *Handler) updateTheme(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 

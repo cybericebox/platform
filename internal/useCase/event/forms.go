@@ -10,7 +10,9 @@ import (
 	eventFormRepo "github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 )
 
@@ -24,9 +26,17 @@ func (u *EventUseCase) CreateEventForm(ctx context.Context, eventID uuid.UUID, i
 		return EventFormView{}, err
 	}
 	now := time.Now().UTC()
-	created, err := u.forms.CreateForm(ctx, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), eventID, title, form, now)
-	if err != nil {
-		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event form").Err()
+	var created eventFormRepo.Form
+	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var createErr error
+		if created, createErr = tx.forms.CreateForm(txCtx, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), eventID, title, form, now); createErr != nil {
+			return model.ErrPlatform.WithError(createErr).WithMessage("Failed to create event form").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormCreated,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: created.ID, ObjectLabel: title,
+			After: eventJournalModel.Facts{"enabled": in.Enabled, "required": in.Required, "version": 1}})
+	}); err != nil {
+		return EventFormView{}, err
 	}
 	return toEventFormView(created), nil
 }
@@ -86,6 +96,9 @@ func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid
 	if err != nil {
 		return EventFormView{}, err
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, current.UpdatedAt); err != nil {
+		return EventFormView{}, err
+	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return EventFormView{}, model.ErrPlatform.WithMessage("Event form title is required").Err()
@@ -95,8 +108,20 @@ func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid
 		return EventFormView{}, err
 	}
 	now := time.Now().UTC()
-	if _, err = u.forms.PublishVersion(ctx, eventFormRepo.Version{ID: uuid.Must(uuid.NewV7()), FormID: formID, EventID: eventID, Form: next, CreatedAt: now}, title); err != nil {
-		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to version event form").Err()
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if _, publishErr := tx.forms.PublishVersion(txCtx, eventFormRepo.Version{ID: uuid.Must(uuid.NewV7()), FormID: formID, EventID: eventID, Form: next, CreatedAt: now}, title); publishErr != nil {
+			// Two people publishing the same form at once both read the same version: the second finds the number taken.
+			if creator, ok := repositoryTools.UniqueViolationError(publishErr, eventModel.ErrEventModified); ok {
+				return creator.Err()
+			}
+			return model.ErrPlatform.WithError(publishErr).WithMessage("Failed to version event form").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormUpdated,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: title,
+			Before: eventJournalModel.Facts{"enabled": current.Enabled, "required": current.Required, "version": int(current.Current.Form.Version)},
+			After:  eventJournalModel.Facts{"enabled": next.Enabled, "required": next.Required, "version": int(next.Version)}})
+	}); err != nil {
+		return EventFormView{}, err
 	}
 	return u.GetEventForm(ctx, eventID, formID)
 }
@@ -132,6 +157,10 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 }
 
 func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error { return tx.assignEventForm(ctx, eventID, formID, in) })
+}
+
+func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
 	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
 		return err
 	}
@@ -152,7 +181,9 @@ func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to record event form delivery snapshot").Err()
 		}
 	}
-	return nil
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormAssigned,
+		ObjectType: eventJournalModel.ObjectForm, ObjectID: formID,
+		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture}})
 }
 
 func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userID uuid.UUID) ([]PendingEventFormView, error) {

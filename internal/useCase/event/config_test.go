@@ -687,9 +687,13 @@ func TestUpdateEventConfig_TeamLimitChangeRebuildsEveryFlagFilterInOneTransactio
 	gomock.InOrder(
 		q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(row, nil),
 		q.EXPECT().UpdateEventConfig(gomock.Any(), gomock.Any()).Return(int64(1), nil),
-		q.EXPECT().ListEventExercises(gomock.Any(), eventID).Return([]postgres.EventExercise{
-			{ID: high, EventID: eventID, ExerciseVersionID: versionHigh}, {ID: low, EventID: eventID, ExerciseVersionID: versionLow},
-		}, nil),
+		// The config change commits in its own unit first; the rebuild is the next one.
+		q.EXPECT().ListEventExercises(gomock.Any(), eventID).DoAndReturn(func(context.Context, uuid.UUID) ([]postgres.EventExercise, error) {
+			unit.saved = false
+			return []postgres.EventExercise{
+				{ID: high, EventID: eventID, ExerciseVersionID: versionHigh}, {ID: low, EventID: eventID, ExerciseVersionID: versionLow},
+			}, nil
+		}),
 		q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), low).Return(nil),
 		q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), high).Return(nil),
 		q.EXPECT().

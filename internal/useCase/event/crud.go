@@ -18,6 +18,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -362,13 +363,27 @@ func (u *EventUseCase) UpdateEventPublicName(ctx context.Context, id uuid.UUID, 
 		}
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	expected := e.UpdatedAt
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return "", err
+	}
+	expected, previousName := e.UpdatedAt, e.Name
 	if err = e.UpdatePublicName(name, updatedBy, time.Now()); err != nil {
 		return "", err
 	}
-	affected, err := u.events.UpdatePublicName(ctx, e, expected)
-	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to update event name").Err()
+	var affected int64
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if affected, updateErr = tx.events.UpdatePublicName(txCtx, e, expected); updateErr != nil {
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event name").Err()
+		}
+		if affected == 0 || previousName == e.Name {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventRenamed,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: eventJournalModel.Facts{"name_changed": false}, After: eventJournalModel.Facts{"name_changed": true}})
+	}); err != nil {
+		return "", err
 	}
 	if affected == 0 {
 		if _, err = u.events.GetByID(ctx, id); err != nil {
@@ -413,7 +428,10 @@ func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy
 	if e.Status(now) == eventModel.EventArchivedStatus {
 		return toEventView(e, now), nil
 	}
-	expectedUpdatedAt := e.UpdatedAt
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return EventView{}, err
+	}
+	expectedUpdatedAt, archiveAtBefore := e.UpdatedAt, e.ArchiveAt
 	snapshot := e.SnapshotForArchive(now, updatedBy)
 	e.Archive(now, updatedBy)
 	err = u.inEventTx(ctx, func(txCtx context.Context, events *eventRepo.Repository) error {
@@ -430,7 +448,9 @@ func (u *EventUseCase) ArchiveEvent(ctx context.Context, id uuid.UUID, updatedBy
 		if saveErr := events.SaveArchiveSnapshot(txCtx, snapshot); saveErr != nil {
 			return model.ErrPlatform.WithError(saveErr).WithMessage("Failed to keep the event schedule before archiving").Err()
 		}
-		return nil
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionEventArchived,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: eventJournalModel.Facts{"archive_at": timeFact(&archiveAtBefore)}, After: eventJournalModel.Facts{"archive_at": timeFact(&e.ArchiveAt)}})
 	})
 	if err != nil {
 		return EventView{}, err
