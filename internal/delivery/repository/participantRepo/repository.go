@@ -79,7 +79,7 @@ type Listed struct {
 	InvitedTeamName string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
-	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred or failed
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
 	// ("" for a row that is not a pending invitation).
 	InvitationMail string
 	// LastSeenAt is the last request on the event (nil: never online);

@@ -103,14 +103,17 @@ FROM event_participants participant
          -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
          -- this person in this event and the state of its email target. accepted = our mail server took it
          -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
-         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued.
-         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN 'none'
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
-                                     LEFT JOIN LATERAL (SELECT nd.id
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
                                                         FROM notification_dispatches nd
                                                         WHERE nd.scope_event_id = participant.event_id
                                                           AND nd.recipient_user_id = participant.user_id
@@ -311,14 +314,17 @@ FROM event_participants participant
          -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
          -- this person in this event and the state of its email target. accepted = our mail server took it
          -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
-         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued.
-         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN 'none'
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
                                         WHEN t.status = 'done' THEN 'accepted'
                                         WHEN t.status = 'error' THEN 'failed'
                                         WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
                                         ELSE 'waiting' END AS state
                             FROM (SELECT 1) one
-                                     LEFT JOIN LATERAL (SELECT nd.id
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
                                                         FROM notification_dispatches nd
                                                         WHERE nd.scope_event_id = participant.event_id
                                                           AND nd.recipient_user_id = participant.user_id

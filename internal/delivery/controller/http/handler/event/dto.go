@@ -517,7 +517,7 @@ type participantResponse struct {
 	DecidedAt                     *time.Time     `json:"DecidedAt"`
 	Answers                       map[string]any `json:"Answers"`
 	FieldsMissing                 int32          `json:"FieldsMissing"`
-	// InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; "" when the row is not a pending invitation.
+	// InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); "" when the row is not a pending invitation.
 	InvitationMail string `json:"InvitationMail"`
 }
 

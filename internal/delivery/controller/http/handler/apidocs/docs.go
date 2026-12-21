@@ -35928,7 +35928,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "InvitationMail": {
-                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; \"\" when the row is not a pending invitation.",
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
                     "type": "string"
                 },
                 "InvitationSentAt": {
@@ -36037,7 +36037,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "InvitationMail": {
-                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred or failed; \"\" when the row is not a pending invitation.",
+                    "description": "InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); \"\" when the row is not a pending invitation.",
                     "type": "string"
                 },
                 "InvitationSentAt": {
