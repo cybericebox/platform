@@ -98,6 +98,9 @@ export const challengeSchema = z.object({
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().default(false),
     Practice: z.boolean().default(false),
+    // A reviewed question: the answer waits for a person, or came back with the reviewer's words (null for accepted and annulled ones).
+    ReviewPending: z.boolean().default(false),
+    ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
 });
 // A big task of the board (the exercise of the event): where it stands, what keeps it closed and how far the team is.
 // A closed task sends no story and no questions; Total may be null then, so nothing is given away.

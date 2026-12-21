@@ -262,6 +262,8 @@
   "challenges.big.closed": "Closed",
   "challenges.big.back": "Tasks",
   "challenges.blocked": "Confirm first: {name}",
+  "challenges.review.returned": "Returned: {reason}",
+  "challenges.review.pending": "The answer is being reviewed",
   "challenges.confirm": "I confirm",
   "challenges.confirmFailed": "The confirmation failed",
   "challenges.big.opens.button": "The organizer opens it",

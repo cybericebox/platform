@@ -66,6 +66,14 @@ describe("the page of a big task", () => {
         expect(document.activeElement?.getAttribute("aria-current")).toBe("true");
         expect(document.activeElement?.textContent).toContain("Question 2");
     });
+    it("shows the reviewer's words under the answer field, in one line, and the waiting state otherwise", () => {
+        open([question(1, {ReviewReturnReason: "Add the hash of the file"})]);
+        expect(screen.getByText("Повернуто: Add the hash of the file")).toBeTruthy();
+        cleanup();
+        open([question(1, {ReviewPending: true})]);
+        expect(screen.getByText("Відповідь на перевірці")).toBeTruthy();
+        expect(screen.queryByText(/Повернуто/)).toBeNull();
+    });
     it("says only how many attempts were made, under the answer field", () => {
         open([question(1, {MaxAttempts: 10, AttemptsLeft: 2})]);
         expect(screen.getByText("8 спроб")).toBeTruthy();

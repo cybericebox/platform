@@ -262,6 +262,8 @@
   "challenges.big.closed": "Закрито",
   "challenges.big.back": "Завдання",
   "challenges.blocked": "Спершу підтвердьте: {name}",
+  "challenges.review.returned": "Повернуто: {reason}",
+  "challenges.review.pending": "Відповідь на перевірці",
   "challenges.confirm": "Підтверджую",
   "challenges.confirmFailed": "Не вдалося підтвердити",
   "challenges.big.opens.button": "Відкриє організатор",

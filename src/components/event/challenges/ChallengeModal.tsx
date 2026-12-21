@@ -637,6 +637,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                         </div>
                         <EventButton className="ib-btn ib-btn--primary" type="submit" disabled={waiting || exhausted} busy={busy} busyLabel={t("common.busy.checking")}>{t("challenges.modal.submit")}</EventButton>
                     </div>
+                    {!solved && !accepted && challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>}
+                    {!solved && !accepted && challenge.ReviewPending && !challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
                     {!waiting && !exhausted && message?.retry && <EventButton className="ib-btn ib-btn--sm" onClick={() => void send()}>{t("error.overloaded.retry")}</EventButton>}
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
