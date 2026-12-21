@@ -394,3 +394,31 @@ describe("live canvas blocks of step 2", () => {
         expect(container.querySelector(".live-list__range")?.textContent).toMatch(/ з 20$/);
     });
 });
+
+describe("a screen brand", () => {
+    it("paints the screen with its own colours and picture", async () => {
+        stubBoxes();
+        const layout = {...only({type: "title"}), brand: {background: "#102030", text: "#F0F0F0", accent: "#FFCC00", image: "https://example.com/a.png", shade: 60}};
+        const {container} = await mount(layout);
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).toContain("live-canvas--branded");
+        expect(canvas.style.getPropertyValue("--live-bg")).toBe("#102030");
+        expect(canvas.style.getPropertyValue("--live-accent")).toBe("#FFCC00");
+        expect(canvas.style.backgroundImage).toContain("https://example.com/a.png");
+    });
+
+    it("looks as before without a brand", async () => {
+        stubBoxes();
+        const {container} = await mount(only({type: "title"}));
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).not.toContain("live-canvas--branded");
+        expect(canvas.style.getPropertyValue("--live-bg")).toBe("");
+    });
+
+    it("shows its own logo in the title", async () => {
+        stubBoxes();
+        const layout = {...only({type: "title"}), brand: {logo: "https://example.com/logo.png"}};
+        const {container} = await mount(layout);
+        expect(container.querySelector(".live-title__logo img")?.getAttribute("src")).toBe("https://example.com/logo.png");
+    });
+});

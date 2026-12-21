@@ -21,6 +21,7 @@ import {LiveQR} from "./LiveQR";
 import {LiveList, measureName, useElementSize, type LiveMetrics} from "./LiveParts";
 import {liveAlign, LiveClock, LiveFactsBlock, LivePodium, LiveStagesBlock} from "./LiveBlocks";
 import {whiteTextContrast} from "@/components/event/manage/deriveTheme";
+import {liveBrandStyle, liveBranded} from "./liveBrand";
 import {liveBlockColors, liveFillColor, liveHex, liveHighlightOf, liveMarkerOf, livePlaceImages, type LiveHighlight, type LiveMarker} from "./liveColors";
 import {LivePlaceMark} from "./LiveMarks";
 import {resolveEventLogoURL} from "@/utils/eventLogoURL";
@@ -500,23 +501,27 @@ export function LiveCanvas({layout, event, stages = noStages, results, offlineSi
     const style = useMemo(() => ({
         "--live-cols": layout.grid.cols, "--live-rows": layout.grid.rows, ...liveTextVars(layout.screen.textScale, profile),
         ...(layout.theme === "dark" && (whiteTextContrast(event.Theme.Brand) ?? 21) < 4.5 ? {"--live-ink": "#16152B", "--live-dim": "#4D4B61", "--live-faint": "#4D4B61", "--live-line": "rgba(33,26,82,.2)", "--live-logo-filter": "brightness(0)"} : {}),
-    } as CSSProperties), [layout.grid.cols, layout.grid.rows, layout.screen.textScale, layout.theme, event.Theme.Brand, profile]);
+        ...liveBrandStyle(layout.brand, layout.theme, event),
+    } as CSSProperties), [layout.grid.cols, layout.grid.rows, layout.screen.textScale, layout.theme, layout.brand, event, profile]);
+    const branded = liveBranded(layout.brand);
+    // The screen's own logo replaces the event's on this screen.
+    const shownEvent = layout.brand?.logo ? {...event, LogoURL: layout.brand.logo} : event;
     // Light theme: row 1 is the brand band; one-row widgets there sit on it,
     // taller ones cover it with the page colour.
     // A block's own colours (“Colours”): a fill class and the colour variables.
     const colors = useMemo(() => new Map(layout.widgets.map(widget => [widget.id, liveBlockColors(widget, event.Theme, layout.theme)])), [layout.widgets, layout.theme, event.Theme]);
     const place = (widget: LiveWidget) => {
         const own = colors.get(widget.id)?.className;
-        return `live-widget live-widget--${widget.type}${layout.theme === "light" && widget.y === 1 ? widget.h === 1 ? " live-widget--band" : " live-widget--masked" : ""}${own ? ` ${own}` : ""}${selectedID === widget.id ? " is-selected" : ""}${conflicts?.has(widget.id) ? " is-conflict" : warned?.has(widget.id) ? " is-warned" : ""}`;
+        return `live-widget live-widget--${widget.type}${!branded && layout.theme === "light" && widget.y === 1 ? widget.h === 1 ? " live-widget--band" : " live-widget--masked" : ""}${own ? ` ${own}` : ""}${selectedID === widget.id ? " is-selected" : ""}${conflicts?.has(widget.id) ? " is-conflict" : warned?.has(widget.id) ? " is-warned" : ""}`;
     };
     // A block with its own text size scales the screen unit inside it.
     const blockStyle = (widget: LiveWidget): CSSProperties => {
         const scale = liveWidgetTextScale(layout.screen.textScale, widget);
         return {gridColumn: `${widget.x} / span ${widget.w}`, gridRow: `${widget.y} / span ${widget.h}`, ...(scale !== layout.screen.textScale ? liveTextVars(scale, profile) : {}), ...colors.get(widget.id)?.style};
     };
-    const content = (widget: LiveWidget, editing: boolean) => <WidgetContent widget={widget} event={event} stages={stages} results={results} now={now} theme={layout.theme} edit={editing} sample={sample}
+    const content = (widget: LiveWidget, editing: boolean) => <WidgetContent widget={widget} event={shownEvent} stages={stages} results={results} now={now} theme={layout.theme} edit={editing} sample={sample}
         metrics={metricsFor(widget)} note={widget.type === badgeHost ? note : null} suffix={suffix} named={named} legend={legend} paint={paint} />;
-    return <div className={`live-canvas live-canvas--${layout.theme}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+    return <div className={`live-canvas live-canvas--${layout.theme}${branded ? " live-canvas--branded" : ""}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
         {layout.widgets.map(widget => edit ? <button key={widget.id} type="button" className={place(widget)} style={blockStyle(widget)} onClick={() => onSelect?.(widget.id)} onPointerDown={event => onPointerDown?.(event, widget, "move")}>
             {content(widget, true)}
             {liveCorners.map(corner => <span key={corner} className={`live-widget__corner live-widget__corner--${corner}`} role="presentation" data-corner={corner}

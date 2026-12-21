@@ -130,6 +130,10 @@
 .event-live-field>small{color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35}
 .event-live-field .event-select,.event-live-field input,.event-live-field textarea{width:100%}
 .event-live-field textarea{min-height:calc(3lh + 14px);max-height:60vh;resize:vertical}
+.event-live-brand-image{display:flex;align-items:center;gap:var(--ib-3)}
+.event-live-brand-image__preview{display:grid;place-items:center;width:96px;height:54px;overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r-sm,6px);background:var(--ib-panel)}
+.event-live-brand-image__preview img{max-width:100%;max-height:100%;object-fit:cover}
+.event-live-brand-actions{display:flex;flex-wrap:wrap;gap:var(--ib-2)}
 .event-live-settings__slider{display:flex;align-items:center;gap:var(--ib-3)}
 .event-live-settings__slider output{min-width:4ch;color:var(--ib-ink);font-size:var(--ib-fs-13);font-variant-numeric:tabular-nums;text-align:right}
 .event-live-settings__freeze{display:grid;gap:4px}

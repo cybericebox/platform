@@ -23,6 +23,13 @@ const formatsSchema = z.record(z.string(), z.object({
 }));
 // A scene (liveScenes.ts): the canvas of one event state.
 const sceneSchema = z.object({grid: gridSchema, widgets: z.array(widgetSchema), formats: formatsSchema.optional()});
+// The look of one screen (liveBrand.ts): three colours, a picture with its
+// darkening and a logo; everything else on the screen is derived from them.
+const brandSchema = z.object({
+    background: z.string().optional(), text: z.string().optional(), accent: z.string().optional(),
+    image: z.string().optional(), shade: z.number().int().optional(), logo: z.string().optional(),
+});
+export type LiveBrand = z.output<typeof brandSchema>;
 const liveLayoutObject = z.object({
     version: z.number().int(), theme: z.enum(["dark", "light"]),
     aspect: z.enum(["16:9", "16:10", "4:3", "5:3", "custom"]),
@@ -34,6 +41,8 @@ const liveLayoutObject = z.object({
     // Results refresh on the open screen, 2–30 s; layouts stored before the
     // setting existed get the default.
     refreshSeconds: z.number().int().optional().transform(value => value || liveRefreshDefault),
+    // Absent = the screen looks as the event theme says.
+    brand: brandSchema.optional(),
     formats: formatsSchema.optional(),
     // “A separate screen for each state”: the other event states' screens; the
     // layout itself is «running». Absent = “One screen for all states”. A

@@ -8,6 +8,7 @@ import {getLiveLayoutVersion, getPublishedLiveLayout, LiveScreenLinkError, type 
 import {getManageStages} from "@/api/manageStages";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {LiveCanvas} from "./LiveCanvas";
+import {liveBrandStyle} from "./liveBrand";
 import {liveFormatLayout, pickLiveFormat} from "./liveFormats";
 import {useLiveResults} from "./useLiveResults";
 import {useFullscreen, useIdle, useWakeLock, useWindowSize, type WakeLockState} from "./liveScreenHooks";
@@ -226,7 +227,9 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     const anchored = layout.screen.anchor === "top-left";
     // “Safe area”: the canvas keeps clear of the edges a TV crops.
     const safe = liveSafeInsets(anchored ? layout.screen.width : windowWidth || 0, anchored ? layout.screen.height : windowHeight || 0, liveSafeArea(layout.screen));
-    const style = {"--live-screen-width": `${layout.screen.width}px`, "--live-screen-height": `${layout.screen.height}px`} as CSSProperties;
+    // A branded screen paints its background behind the safe area too.
+    const brandBackground = (liveBrandStyle(layout.brand, layout.theme, event) as Record<string, string>)["--live-bg"];
+    const style = {"--live-screen-width": `${layout.screen.width}px`, "--live-screen-height": `${layout.screen.height}px`, ...(brandBackground ? {background: brandBackground} : {})} as CSSProperties;
     const areaStyle = {padding: `${safe.y}px ${safe.x}px`, transform: shift[0] || shift[1] ? `translate(${shift[0]}px, ${shift[1]}px)` : undefined} as CSSProperties;
     return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${idle ? " is-idle" : ""}`} style={style}>
         <div className="live-area" style={areaStyle}>
