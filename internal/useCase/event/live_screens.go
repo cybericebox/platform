@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/liveScreenRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
@@ -127,6 +128,14 @@ func (u *EventUseCase) GetLiveScreenEditor(ctx context.Context, eventID, screenI
 // withLiveScreenLock runs fn in a transaction holding the event row: screens
 // are added and deleted under it, so the limit and the last screen hold.
 func (u *EventUseCase) withLiveScreenLock(ctx context.Context, eventID uuid.UUID, fn func(context.Context, *liveScreenRepo.Repository) error) error {
+	return u.withLiveScreenAndPagesLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository, _ *eventContentRepo.Repository) error {
+		return fn(txCtx, repo)
+	})
+}
+
+// withLiveScreenAndPagesLock is the same unit under the event lock, with the
+// event's pages read in it too.
+func (u *EventUseCase) withLiveScreenAndPagesLock(ctx context.Context, eventID uuid.UUID, fn func(context.Context, *liveScreenRepo.Repository, *eventContentRepo.Repository) error) error {
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -142,7 +151,7 @@ func (u *EventUseCase) withLiveScreenLock(ctx context.Context, eventID uuid.UUID
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock event live screens").Err()
 	}
-	if err = fn(txCtx, repo); err != nil {
+	if err = fn(txCtx, repo, eventContentRepo.New(txRepo)); err != nil {
 		return err
 	}
 	return unit.Save()
@@ -276,7 +285,7 @@ func (u *EventUseCase) DeleteLiveScreen(ctx context.Context, eventID, screenID u
 	if screenID == uuid.Nil {
 		return eventContentModel.ErrLiveScreenNotFound.Err()
 	}
-	err := u.withLiveScreenLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository) error {
+	err := u.withLiveScreenAndPagesLock(ctx, eventID, func(txCtx context.Context, repo *liveScreenRepo.Repository, pagesRepo *eventContentRepo.Repository) error {
 		count, err := repo.CountDisplays(txCtx, eventID)
 		if err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to count live screens").Err()
@@ -286,6 +295,15 @@ func (u *EventUseCase) DeleteLiveScreen(ctx context.Context, eventID, screenID u
 		}
 		if count <= 1 {
 			return eventContentModel.ErrLiveScreenLast.Err()
+		}
+		// A page whose results block shows this screen (published or draft)
+		// would be left with an empty block: refuse and name the pages.
+		pages, err := pagesRepo.List(txCtx, eventID)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to list event pages").Err()
+		}
+		if titles := pagesShowingScreen(pages, screenID); len(titles) > 0 {
+			return eventContentModel.ErrLiveScreenInUse.WithMessage("The live screen is shown on: " + strings.Join(titles, ", ")).Err()
 		}
 		deleted, err := repo.DeleteDisplay(txCtx, eventID, screenID)
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -251,5 +252,34 @@ func TestLiveScreensLimitHoldsUnderConcurrency(t *testing.T) {
 	}
 	if left, err := uc.ListLiveScreens(ctx, eventID, false); err != nil || len(left) != 1 || last != 1 {
 		t.Fatalf("left=%d last=%d err=%v", len(left), last, err)
+	}
+}
+
+// A screen a page shows (published or in its draft) is not deleted silently.
+func TestDeletingAScreenAPageShowsIsRefused(t *testing.T) {
+	uc, db, eventID, _ := liveScreensFixture(t, "inuse")
+	ctx := context.Background()
+	first, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Hall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Results"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`{"blocks":[{"id":"res","type":"results","screenId":%q}]}`, shown.ID.String())
+	if _, err = db.Pool.Exec(ctx, `INSERT INTO event_pages (id, event_id, slug, title, document, visibility, navigation, navigation_order, created_at, updated_at, published_at)
+		VALUES ($1, $2, 'results', 'Final results', $3::jsonb, 0, 0, 0, now(), now(), now())`, uuid.Must(uuid.NewV7()), eventID, document); err != nil {
+		t.Fatal(err)
+	}
+	err = uc.DeleteLiveScreen(ctx, eventID, shown.ID)
+	if !errors.Is(err, eventContentModel.ErrLiveScreenInUse.Err()) {
+		t.Fatalf("a screen on a page = %v", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Final results") {
+		t.Fatalf("the refusal must name the page: %v", err)
+	}
+	if err = uc.DeleteLiveScreen(ctx, eventID, first.ID); err != nil {
+		t.Fatalf("a screen no page shows can go: %v", err)
 	}
 }
