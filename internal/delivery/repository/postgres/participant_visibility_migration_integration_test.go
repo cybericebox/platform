@@ -51,8 +51,9 @@ func TestParticipantVisibilityMigrationKeepsTodaysBehavior(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
 
-	// Back to the schema before the settings existed (the events keep their scoreboard visibility), then forward.
-	require.NoError(t, m.Steps(-1))
+	// Back to the schema before the settings existed (migration 0266, on top of 0263; the events keep their scoreboard visibility),
+	// then forward. By number, not by one step: later migrations sit on top of it.
+	require.NoError(t, m.Migrate(263))
 	require.NoError(t, m.Up())
 
 	type row struct {
