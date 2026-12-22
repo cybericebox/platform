@@ -19,7 +19,7 @@ import { t } from "@/i18n/t"
 import { LoadingArea } from "@/components/ui/spinner"
 import { LoadError } from "@/components/ui/load-error"
 import { ApiError } from "@/api/client"
-import { afterSignInUrl } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepUrl } from "@/api/secondFactor"
 import { confirmGoogle, declineGoogleLink, getPendingGoogleLink, GOOGLE_PENDING_GONE, sendGoogleConfirmCode, type PendingGoogleLink } from "@/api/googleConfirm"
 import { setSignedHint } from "@/lib/signedHint"
 import { RESEND_COOLDOWN_SECONDS } from "./ResendMail"
@@ -111,9 +111,13 @@ export function GoogleConfirmScreen() {
     if (effectiveMode === "code" && !code.trim()) { setFieldError(t("validation.required")); return }
     setBusy(true)
     try {
-      const { RedirectURL } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
+      const { RedirectURL, SecondStep } = await confirmGoogle(effectiveMode === "password" ? { Password: password } : { Code: code.trim() })
+      if (SecondStep) {
+        window.location.assign(secondStepUrl(returnTo || undefined))
+        return
+      }
       setSignedHint()
-      await finish(RedirectURL)
+      await finish(RedirectURL ?? "")
     } catch (err) {
       if (gone(err)) { setPending("none"); setBusy(false); return }
       const message = fieldErrorMessage(err, effectiveMode === "password" ? [WRONG_PASSWORD] : [WRONG_CODE])

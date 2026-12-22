@@ -31,7 +31,7 @@ import { shownDocuments } from "@/lib/settings"
 import { AuthHeading, AuthPane, AuthSwitch, GoogleIcon, inlineLinkClass } from "./parts"
 import { t } from "@/i18n/t"
 import { apiPost, apiUrl } from "@/api/client"
-import { afterSignInUrl } from "@/api/secondFactor"
+import { afterSignInUrl, secondStepUrl, type FirstStepResult } from "@/api/secondFactor"
 import { setupDraftKey } from "@/lib/storageKeys"
 import { buildSetupSchema, type SetupValues } from "./setupSchema"
 
@@ -308,7 +308,7 @@ export function SetupScreen() {
       // required:false — a 401 here (invalid/expired setup token) must surface
       // inline. Without it the client treats the 401 as "not signed in" and
       // redirects to sign-in, swallowing the error mid-registration.
-      const { RedirectURL } = await apiPost<{ RedirectURL: string }>(
+      const { RedirectURL, SecondStep } = await apiPost<FirstStepResult>(
         "/api/auth/setup",
         body,
         undefined,
@@ -318,7 +318,9 @@ export function SetupScreen() {
       clearDraft(draftKey) // registration complete — drop the saved draft
       forgetUrlToken()
       // The button stays busy while the browser navigates, so a second click cannot submit the used token again.
-      if (RedirectURL) {
+      if (SecondStep) {
+        window.location.assign(secondStepUrl(returnTo || undefined))
+      } else if (RedirectURL) {
         // A super administrator (the setup link of the first account) must enrol a second factor before anything else.
         window.location.assign(await afterSignInUrl(RedirectURL))
       } else {

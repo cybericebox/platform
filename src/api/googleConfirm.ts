@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost } from "@/api/client"
+import type { FirstStepResult } from "@/api/secondFactor"
 
 // Google link-confirm: sign-in with Google for an existing, not yet Google-linked account of a non-Gmail address ends
 // here instead of in a session. The one-time ticket lives in an HttpOnly cookie bound to this browser (sent with
@@ -32,7 +33,7 @@ export async function sendGoogleConfirmCode(recaptchaToken: string): Promise<num
 }
 
 /** Exactly one of the password or the mailed code; the backend links Google, opens the session and says where to go. */
-export function confirmGoogle(proof: { Password: string } | { Code: string }): Promise<{ RedirectURL: string }> {
+export function confirmGoogle(proof: { Password: string } | { Code: string }): Promise<FirstStepResult> {
   return apiPost(`${BASE}/confirm`, proof, undefined, { required: false })
 }
 
