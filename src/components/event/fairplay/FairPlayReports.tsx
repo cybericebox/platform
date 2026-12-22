@@ -28,8 +28,8 @@ export function FairPlayReports({eventID, canAppeal = false}: {eventID: string; 
             : items.length === 0 ? null
             : <ul className="event-fairplay-reports__list">{items.map(item => <li key={item.ID}>
                 <p className="event-fairplay-reports__meta"><span className="ib-tag ib-tag--sm">{t(item.Kind === "appeal" ? "fairplay.report.kind.appeal" : "fairplay.report.kind.problem")}</span> {when(item.CreatedAt)}</p>
-                <p>{item.Body}</p>
-                {item.Status === "answered" ? <p className="event-fairplay-reports__answer"><b>{t("fairplay.reports.answer")}</b> {item.Answer}</p> : <p className="event-fairplay-reports__meta">{t("fairplay.reports.waiting")}</p>}
+                <p>{item.Body || t("fairplay.textErased")}</p>
+                {item.Status === "answered" ? <p className="event-fairplay-reports__answer"><b>{t("fairplay.reports.answer")}</b> {item.Answer || t("fairplay.textErased")}</p> : <p className="event-fairplay-reports__meta">{t("fairplay.reports.waiting")}</p>}
             </li>)}</ul>}
         {writing && <ReportDialog eventID={eventID} kind={writing} onClose={() => setWriting(null)} />}
     </section>;

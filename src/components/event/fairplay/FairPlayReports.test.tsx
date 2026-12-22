@@ -27,6 +27,11 @@ describe("FairPlayReports", () => {
         expect(screen.getByText("Перезапустили")).toBeTruthy();
         expect(screen.getByText("Чекає на відповідь")).toBeTruthy();
     });
+    it("says that the texts were deleted once the server erased them", async () => {
+        api.list.mockResolvedValue([ownReportSchema.parse({ID: ID(1), Kind: "problem", Body: "", Status: "answered", Answer: "", CreatedAt: "2026-10-01T10:00:00Z"})]);
+        mount();
+        expect(await screen.findAllByText("Текст видалено")).toHaveLength(2);
+    });
     it("offers the disagreement only when there is a decision to disagree with", async () => {
         api.list.mockResolvedValue([]);
         mount(false);

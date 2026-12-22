@@ -18,7 +18,10 @@ export function durationText(seconds: number | null): string {
 }
 
 // One fact in a sentence. The teams of the case and the task names come from the page.
-export function factText(fact: CaseFact, names: {team: (id: string | null) => string; task: (id: string | null) => string; subject: string}): string {
+export function factText(fact: CaseFact, names: {team: (id: string | null) => string; task: (id: string | null) => string; subject: string}, erased = false): string {
+    // After the retention period the payload is empty: nothing is read from it.
+    if (erased && fact.Kind === "rare_wrong_shared") return t("manage.fairplay.fact.rareWrongErased");
+    if (erased && fact.Kind === "report_filed") return t("manage.fairplay.fact.report");
     const payload = fact.Payload;
     const text = (key: string) => typeof payload[key] === "string" ? payload[key] as string : "";
     if (fact.Kind === "foreign_flag_sent") return t("manage.fairplay.fact.foreignFlag", {team: names.subject, task: names.task(fact.ChallengeID)});

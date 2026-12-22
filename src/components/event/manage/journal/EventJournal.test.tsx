@@ -86,6 +86,9 @@ describe("the journal model", () => {
         expect(text({decision: "automatic"}, {decision: "brand_new"})).toEqual(["Рішення: змінено"]);
         expect(text({role: 1}, {role: 7})).toEqual(["Роль: змінено"]);
         expect(text({mode: 0}, {mode: 1})).toEqual(["Режим: змінено"]);
+        // The same name in an entry about scoring is said in words.
+        expect(text({mode: 0, min_percent: 20}, {mode: 1, min_percent: 20})).toEqual(["Спосіб оцінювання: статичне → динамічне за кількістю розвʼязань"]);
+        expect(text({mode: null, min_percent: null}, {mode: 3, min_percent: null})).toEqual(["Спосіб оцінювання: як у заході → динамічне за часом розвʼязання"]);
     });
     it("names a team by the label of the server, and a deleted one as deleted", () => {
         const a = ID(7), b = ID(8);
