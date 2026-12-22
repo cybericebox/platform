@@ -741,6 +741,9 @@ type OwnChallengeView struct {
 	CoverFileID *uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
 	ReviewPending bool
+	// ReviewReturnReason is set when the newest answer of the team to a reviewed question was returned: the words of the
+	// reviewer. Sending a new answer clears it.
+	ReviewReturnReason *string
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.
@@ -1118,9 +1121,11 @@ type SolutionAttemptView struct {
 	DecisionReason                                                              *string
 	DecidedBy                                                                   *uuid.UUID
 	DecidedAt                                                                   *time.Time
-	Correct                                                                     bool
-	ReceivedAt                                                                  time.Time
-	Points                                                                      *int32
+	// DecisionID is the latest verdict (nil while there is none): what the next decision says it saw.
+	DecisionID *uuid.UUID
+	Correct    bool
+	ReceivedAt time.Time
+	Points     *int32
 	// AttemptsAllowed is the task's effective flag attempt limit (nil = unlimited); AttemptsUsed the team's
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
@@ -1138,11 +1143,13 @@ type SolutionAttemptsListResult struct {
 
 type SolutionAttemptDecisionView struct {
 	AttemptID uuid.UUID
-	Decision  challengeAttemptModel.Decision
-	Reason    string
-	DecidedBy uuid.UUID
-	DecidedAt time.Time
-	Correct   bool
+	// DecisionID is the verdict just given.
+	DecisionID uuid.UUID
+	Decision   challengeAttemptModel.Decision
+	Reason     string
+	DecidedBy  uuid.UUID
+	DecidedAt  time.Time
+	Correct    bool
 }
 
 func toParticipantView(p participantModel.Participant) ParticipantView {

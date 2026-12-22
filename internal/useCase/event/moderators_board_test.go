@@ -38,7 +38,7 @@ func TestModeratorsBoardShowsPreparedChallengesUnlocked(t *testing.T) {
 		{TeamChallengeID: solvedID, AwardedPoints: 90, HintPenalty: 10, SolverID: solverID, SolverName: "Ada"},
 	}, nil)
 	q.EXPECT().ListEventExerciseCovers(gomock.Any(), gomock.Any()).Return(nil, nil)
-	q.EXPECT().ListTeamReviewPending(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().ListTeamReviewState(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(postgres.EventConfig{EventID: eventID, ShowDifficulty: true}, nil)
 	q.EXPECT().ListTeamLastAnswers(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().CountEventChallengeSolves(gomock.Any(), gomock.Any()).Return(nil, nil)

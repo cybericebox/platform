@@ -119,8 +119,10 @@ type solutionAttemptResponse struct {
 	DecisionReason   *string    `json:"DecisionReason"`
 	DecidedBy        *uuid.UUID `json:"DecidedBy"`
 	DecidedAt        *time.Time `json:"DecidedAt"`
-	Correct          bool       `json:"Correct"`
-	ReceivedAt       time.Time  `json:"ReceivedAt"`
+	// DecisionID is the latest verdict (null while there is none): send it back as SeenDecisionID when deciding.
+	DecisionID *uuid.UUID `json:"DecisionID"`
+	Correct    bool       `json:"Correct"`
+	ReceivedAt time.Time  `json:"ReceivedAt"`
 	// Points the attempt brought: set only on the attempt that solved the task.
 	Points *int32 `json:"Points"`
 	// AttemptsAllowed is the task's flag attempt limit for the team (null = unlimited); AttemptsUsed its wrong
@@ -136,7 +138,7 @@ type solutionAttemptResponse struct {
 // toSolutionAttemptResponse leaves Answer and ExpectedFlag null for callers
 // who may not see them (event viewers).
 func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers bool) solutionAttemptResponse {
-	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
+	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, DecisionID: v.DecisionID, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
 	if withAnswers {
 		answer, expected := v.Answer, v.ExpectedFlag
 		out.Answer, out.ExpectedFlag = &answer, &expected
@@ -149,20 +151,29 @@ func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers b
 
 type decideSolutionAttemptRequest struct {
 	Decision string `json:"Decision"`
-	Reason   string `json:"Reason"`
+	// Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
+	// on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
+	// stays internal.
+	Reason string `json:"Reason" maxLength:"1000"`
+	// SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict
+	// now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, a reviewed
+	// answer must still have no verdict and any other answer is not checked.
+	SeenDecisionID *uuid.UUID `json:"SeenDecisionID"`
 }
 
 type solutionAttemptDecisionResponse struct {
 	AttemptID uuid.UUID `json:"AttemptID"`
-	Decision  string    `json:"Decision"`
-	Reason    string    `json:"Reason"`
-	DecidedBy uuid.UUID `json:"DecidedBy"`
-	DecidedAt time.Time `json:"DecidedAt"`
-	Correct   bool      `json:"Correct"`
+	// DecisionID is the verdict just given: the next decision of the answer says it saw this one.
+	DecisionID uuid.UUID `json:"DecisionID"`
+	Decision   string    `json:"Decision"`
+	Reason     string    `json:"Reason"`
+	DecidedBy  uuid.UUID `json:"DecidedBy"`
+	DecidedAt  time.Time `json:"DecidedAt"`
+	Correct    bool      `json:"Correct"`
 }
 
 func toSolutionAttemptDecisionResponse(v eventUseCase.SolutionAttemptDecisionView) solutionAttemptDecisionResponse {
-	return solutionAttemptDecisionResponse{AttemptID: v.AttemptID, Decision: v.Decision.String(), Reason: v.Reason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct}
+	return solutionAttemptDecisionResponse{AttemptID: v.AttemptID, DecisionID: v.DecisionID, Decision: v.Decision.String(), Reason: v.Reason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct}
 }
 
 func toEventManagerResponse(v eventUseCase.EventManagerView) eventManagerResponse {

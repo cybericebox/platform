@@ -189,15 +189,22 @@ func (u *EventUseCase) fillCovers(ctx context.Context, views []OwnChallengeView)
 	return nil
 }
 
-// fillReviewPending marks the tasks on which the own team has an answer waiting for a person. It tells nothing but
-// that, so it is shown at every detail level of the team.
+// fillReviewPending marks the tasks on which the own team has an answer waiting for a person or returned to it with a
+// reason. The state of the own answer and the words of the reviewer are for the team itself, so they are shown at
+// every detail level.
 func (u *EventUseCase) fillReviewPending(ctx context.Context, eventID, teamID uuid.UUID, views []OwnChallengeView) error {
-	waiting, err := u.attempts.ListTeamReviewPending(ctx, eventID, teamID)
+	states, err := u.attempts.ListTeamReviewState(ctx, eventID, teamID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get answers waiting for review").Err()
 	}
 	for i := range views {
-		views[i].ReviewPending = waiting[views[i].EventChallengeID]
+		if state, found := states[views[i].EventChallengeID]; found {
+			views[i].ReviewPending = state.Pending
+			if !state.Pending {
+				reason := state.Reason
+				views[i].ReviewReturnReason = &reason
+			}
+		}
 	}
 	return nil
 }
