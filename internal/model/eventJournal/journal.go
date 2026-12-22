@@ -74,6 +74,7 @@ const (
 	ActionStageTeamsChanged     = "stage.teams_changed"
 	ActionStaffSet              = "staff.set"
 	ActionStaffRemoved          = "staff.removed"
+	ActionCaseDecided           = "cases.decided"
 )
 
 // Object types of an entry.
@@ -89,6 +90,7 @@ const (
 	ObjectForm        = "form"
 	ObjectStand       = "stand"
 	ObjectStaff       = "staff"
+	ObjectCase        = "case"
 )
 
 // Limits of one entry.

@@ -194,7 +194,8 @@ func TestNewEventRolesNeverExceedTheOwnerOnTheRoutes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if adm.Allowed && !owner.Allowed && adm.Conclusive {
+			// The jury decides what the owner does not (owner decision 2026-12-22): event.verdicts.decide is theirs alone.
+			if adm.Allowed && !owner.Allowed && adm.Conclusive && !strings.Contains(s.decl.String(), string(authz.EventVerdictsDecide)) {
 				t.Errorf("%s %s: %s passes %s but event_owner does not", s.method, s.path, r.Name, s.decl)
 			}
 		}

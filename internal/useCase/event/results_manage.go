@@ -231,6 +231,20 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 		return AnnulSolveView{}, err
 	}
 	defer unit.Restore()
+	view, err := u.annulSolveIn(txCtx, txRepo, eventID, teamID, challengeID, reason, by, now)
+	if err != nil {
+		return AnnulSolveView{}, err
+	}
+	if err = unit.Save(); err != nil {
+		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to annul solve").Err()
+	}
+	return view, nil
+}
+
+// annulSolveIn is AnnulSolve inside a unit of work the caller owns and saves: a decision of a case annuls the solve and
+// records the decision together.
+func (u *EventUseCase) annulSolveIn(txCtx context.Context, txRepo IRepository, eventID, teamID, challengeID uuid.UUID, reason string, by uuid.UUID, now time.Time) (AnnulSolveView, error) {
+	var err error
 	// The team must be this event's before any row is locked: a team of another event gets the same answer as a
 	// team without a solve, and its admission and lab rows are never held by this event's managers. The check is a
 	// plain read, so the lock order (lab, then team challenge) stays as everywhere else.
@@ -287,9 +301,6 @@ func (u *EventUseCase) AnnulSolve(ctx context.Context, eventID, teamID, challeng
 		Before: eventJournalModel.Facts{"solved": true}, After: eventJournalModel.Facts{"solved": false, "challenge_id": challengeID,
 			"attempts_rejected": len(accepted)}}); err != nil {
 		return AnnulSolveView{}, err
-	}
-	if err = unit.Save(); err != nil {
-		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to annul solve").Err()
 	}
 	return AnnulSolveView{TeamID: teamID, ChallengeID: challengeID, Rejected: len(accepted)}, nil
 }
