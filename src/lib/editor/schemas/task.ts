@@ -44,9 +44,6 @@ export type AnswerFormValues = {
   Options: { ID: string; Text: string; Correct: boolean }[]
   Pairs: { LeftID: string; Left: string; RightID: string; Right: string }[]
   Distractors: { ID: string; Text: string }[]
-  /** text only: a person checks the answer (on the wire this is Check.Reviewed, not Check.Answer). */
-  Reviewed: boolean
-  AutoAccept: boolean
 }
 
 export type FileObservationForm = { Path: string; Exists: Tri; Type: "" | "file" | "directory" | "symlink"; Contains: string; Matches: string; Checksum: string; Mode: string; Owner: string; Group: string }
@@ -107,8 +104,8 @@ export type TaskFormValues = Omit<NormalizedTask, "Placeholders" | "Check" | "Co
 
 /** The answer is pinned per instance from Values (generated, delivered into the lab): flags and texts "by value". */
 export function hasPinnedValues(check: CheckFormValues): boolean {
-  const { Type, Mode, Reviewed } = check.Answer
-  return check.Kind === "answer" && (Type === "flag" || (Type === "text" && !Reviewed && Mode === "values"))
+  const { Type, Mode } = check.Answer
+  return check.Kind === "answer" && (Type === "flag" || (Type === "text" && Mode === "values"))
 }
 
 /** A new item of a choice or a matching table: a random id of its own, never derived from its place. */
@@ -213,15 +210,13 @@ const answerSchema = z.object({
   Options: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_OPTION_TEXT, t("ed.b.val.itemTooLong", { max: MAX_OPTION_TEXT })), Correct: z.boolean() })).max(MAX_OPTIONS, t("ed.b.val.optionsMax", { max: MAX_OPTIONS })),
   Pairs: z.array(z.object({ LeftID: z.string(), Left: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })), RightID: z.string(), Right: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })).max(MAX_OPTIONS, t("ed.b.val.pairsMax", { max: MAX_OPTIONS })),
   Distractors: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })),
-  Reviewed: z.boolean(),
-  AutoAccept: z.boolean(),
 }).superRefine((answer, ctx) => {
   if (answer.Accept.length > MAX_ACCEPT) ctx.addIssue({ code: "custom", path: ["Accept"], message: t("ed.b.val.answerMax", { max: MAX_ACCEPT }) })
   answer.Accept.forEach((value, index) => { if (value.length > MAX_ANSWER_VALUE_LEN) ctx.addIssue({ code: "custom", path: ["Accept", index], message: t("ed.b.val.answerTooLong", { max: MAX_ANSWER_VALUE_LEN }) }) })
   if (answer.Pattern.length > MAX_PATTERN) ctx.addIssue({ code: "custom", path: ["Pattern"], message: t("ed.b.val.answerTooLong", { max: MAX_PATTERN }) })
   if (answer.Pairs.length + answer.Distractors.length > MAX_RIGHT_ITEMS) ctx.addIssue({ code: "custom", path: ["Distractors"], message: t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) })
   // Values are read only for a flag or a text "by value".
-  if (!(answer.Type === "flag" || (answer.Type === "text" && !answer.Reviewed && answer.Mode === "values"))) return
+  if (!(answer.Type === "flag" || (answer.Type === "text" && answer.Mode === "values"))) return
   if (answer.Values.length > MAX_ANSWER_VALUES) ctx.addIssue({ code: "custom", path: ["Values"], message: t("ed.b.val.answerMax", { max: MAX_ANSWER_VALUES }) })
   const seen = new Set<string>()
   answer.Values.forEach((value, index) => {
@@ -430,7 +425,7 @@ export function refineVariantTasks(
 
 // ── Factories ─────────────────────────────────────────────────────────────────
 
-export const emptyAnswer = (type: AnswerType = "flag"): AnswerFormValues => ({ Type: type, Values: [], InputHint: "", IgnoreCase: false, Trim: true, Mode: "values", Accept: [], Pattern: "", Options: [], Pairs: [], Distractors: [], Reviewed: false, AutoAccept: false })
+export const emptyAnswer = (type: AnswerType = "flag"): AnswerFormValues => ({ Type: type, Values: [], InputHint: "", IgnoreCase: false, Trim: true, Mode: "values", Accept: [], Pattern: "", Options: [], Pairs: [], Distractors: [] })
 
 export const emptyState = (): StateFormValues => ({ Mode: "once", Interval: "", Manual: false, Conditions: [] })
 
@@ -511,9 +506,6 @@ export function checkToForm(dto: CheckDTO): CheckFormValues {
       Pairs: (a.Pairs ?? []).map((p) => ({ LeftID: p.LeftID || itemId(), Left: p.Left, RightID: p.RightID || itemId(), Right: p.Right })),
       Distractors: (a.Distractors ?? []).map((d) => ({ ID: d.ID || itemId(), Text: d.Text })),
     }
-  } else if (dto.Reviewed) {
-    out.Kind = "answer"
-    out.Answer = { ...emptyAnswer("text"), Reviewed: true, AutoAccept: dto.Reviewed.AcceptAutomatically ?? false, InputHint: s(dto.Reviewed.InputHint) }
   } else if (dto.State) {
     out.Kind = "state"
     out.State = { Mode: dto.State.Mode ?? "once", Interval: s(dto.State.Interval), Manual: dto.State.Manual ?? false, Conditions: dto.State.Conditions.map(conditionToForm) }
@@ -603,7 +595,6 @@ export function conditionToDTO(c: ConditionFormValues): ConditionDTO {
 export function checkToDTO(check: CheckFormValues): CheckDTO | undefined {
   if (check.Kind === "answer") {
     const a = check.Answer
-    if (a.Type === "text" && a.Reviewed) return { Reviewed: { ...(a.AutoAccept ? { AcceptAutomatically: true } : {}), ...(a.InputHint ? { InputHint: a.InputHint } : {}) } }
     const byValue = a.Type === "flag" || (a.Type === "text" && a.Mode === "values")
     const accept = a.Accept.filter((value) => value.trim())
     return {

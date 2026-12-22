@@ -36,9 +36,6 @@ export type AnswerCheckDTO = {
   Distractors?: AnswerItemDTO[]
 }
 
-/** The answer is a free text that a person accepts or rejects. */
-export type ReviewedCheckDTO = { AcceptAutomatically?: boolean; InputHint?: string }
-
 export type TaskKind = "practice" | "theory"
 export type ContentType = "text" | "image" | "video" | "embed" | "file"
 export type EmbedProvider = "youtube" | "vimeo"
@@ -128,8 +125,8 @@ export type StateCheckDTO = {
   Conditions: ConditionDTO[]
 }
 
-/** Exactly one of Answer, State and Reviewed (a draft may have none). */
-export type CheckDTO = { Answer?: AnswerCheckDTO; State?: StateCheckDTO; Reviewed?: ReviewedCheckDTO }
+/** Exactly one of Answer and State (a draft may have none). */
+export type CheckDTO = { Answer?: AnswerCheckDTO; State?: StateCheckDTO }
 
 export const MIN_OPTIONS = 2
 export const MAX_OPTIONS = 10

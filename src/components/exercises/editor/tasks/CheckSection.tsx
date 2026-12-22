@@ -64,25 +64,20 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}`
   const hintPath = `${base}.Check.Answer.InputHint`
   const set = (key: string, value: unknown) => { for (const index of variantsLinkedFirst(form)) form.setValue(`Variants.${index}.Tasks.${taskIndex}.Check.Answer.${key}` as never, value as never, { shouldDirty: true }) }
-  const reviewed = choice === "text" && answer.Reviewed
-  const byValue = choice === "flag" || (!reviewed && answer.Mode === "values")
+  const byValue = choice === "flag" || answer.Mode === "values"
   return <div className="space-y-4">
-    {choice === "text" && <div className="space-y-2">
-      <ToggleRow id={`${base}-reviewed`} label={t("ed.b.answer.reviewed")} help={{ intro: t("ed.b.answer.reviewed.help"), default: t("ed.b.answer.reviewed.default") }} checked={answer.Reviewed} disabled={lock} onChange={(checked) => set("Reviewed", checked)} />
-      {reviewed && <ToggleRow id={`${base}-auto`} label={t("ed.b.answer.autoAccept")} help={{ intro: t("ed.b.answer.autoAccept.help"), default: t("ed.b.answer.autoAccept.default") }} checked={answer.AutoAccept} disabled={lock} onChange={(checked) => set("AutoAccept", checked)} />}
-      {!reviewed && <div className={lock ? "pointer-events-none opacity-60" : undefined} aria-disabled={lock || undefined}>
-        <Segmented value={answer.Mode} ariaLabel={t("ed.b.answer.mode")} options={[{ value: "accept", label: t("ed.b.answer.mode.accept") }, { value: "values", label: t("ed.b.answer.mode.values") }]} onChange={(mode) => { if (!lock) set("Mode", mode) }} />
-      </div>}
+    {choice === "text" && <div className={lock ? "pointer-events-none opacity-60" : undefined} aria-disabled={lock || undefined}>
+      <Segmented value={answer.Mode} ariaLabel={t("ed.b.answer.mode")} options={[{ value: "accept", label: t("ed.b.answer.mode.accept") }, { value: "values", label: t("ed.b.answer.mode.values") }]} onChange={(mode) => { if (!lock) set("Mode", mode) }} />
     </div>}
     <div className="grid items-start gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
       {byValue ? <AnswerValues variantIndex={variantIndex} taskIndex={taskIndex} type={choice} disabled={disabled} linked={linked} />
-        : reviewed ? null : <AcceptedSpellings variantIndex={variantIndex} taskIndex={taskIndex} />}
+        : <AcceptedSpellings variantIndex={variantIndex} taskIndex={taskIndex} />}
       <div className="min-w-0 space-y-3">
         <Field path={hintPath} label={t("ed.b.answer.inputHint")} help={{ intro: t("ed.b.answer.inputHint.help"), default: t("ed.b.answer.inputHint.default") }}>
           <TextControl path={hintPath} ariaLabel={t("ed.b.answer.inputHint")} disabled={lock} maxLength={MAX_INPUT_HINT}
             placeholder={choice === "flag" ? t("ed.b.answer.inputHint.phFlag") : t("ed.b.answer.inputHint.phText")} />
         </Field>
-        {choice === "text" && !reviewed && <div className="space-y-2">
+        {choice === "text" && <div className="space-y-2">
           <ToggleRow id={`${base}-ic`} label={t("ed.b.answer.ignoreCase")} help={{ intro: t("ed.b.answer.ignoreCase.help"), default: t("ed.b.answer.ignoreCase.default") }}
             checked={answer.IgnoreCase} disabled={lock} onChange={(checked) => form.setValue(`${base}.Check.Answer.IgnoreCase` as never, checked as never, { shouldDirty: true })} />
           <ToggleRow id={`${base}-trim`} label={t("ed.b.answer.trim")} help={{ intro: t("ed.b.answer.trim.help"), default: t("ed.b.answer.trim.default") }}

@@ -33,16 +33,14 @@ describe("the wire of the new kinds", () => {
     expect(taskToDTO({ ...emptyTask("task_1", "theory"), Name: "ARP" })).toEqual({ Key: "task_1", Name: "ARP", Kind: "theory", Attachments: [] })
   })
 
-  it("keeps options, pairs, spellings and the check by a person", () => {
+  it("keeps options, pairs and spellings", () => {
     for (const patch of [
       { Type: "many" as const, Options: [{ ID: "o1", Text: "a", Correct: true }, { ID: "o2", Text: "b", Correct: false }] },
       { Type: "match" as const, Pairs: [{ LeftID: "l1", Left: "22", RightID: "r1", Right: "SSH" }], Distractors: [{ ID: "d1", Text: "FTP" }] },
       { Type: "text" as const, Mode: "accept" as const, Accept: ["ARP"], Pattern: "arp", IgnoreCase: true },
-      { Type: "text" as const, Reviewed: true, AutoAccept: true, InputHint: "report" },
     ]) {
       const task = form(patch)
       expect(round(task).Check).toEqual(taskToDTO(task).Check)
     }
-    expect(taskToDTO(form({ Type: "text", Reviewed: true })).Check).toEqual({ Reviewed: {} })
   })
 })

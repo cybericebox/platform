@@ -56,7 +56,7 @@ export function setCheckChoice(form: Form, taskIndex: number, choice: CheckChoic
     // "One" holds a single right option.
     const first = options.findIndex((option) => option.Correct)
     const marked = choice === "one" ? options.map((option, index) => ({ ...option, Correct: index === first })) : options
-    return { ...task, Check: { ...task.Check, Kind: "answer", Answer: { ...answer, Type: choice, Options: marked, Pairs: pairs, Reviewed: choice === "text" && answer.Reviewed,
+    return { ...task, Check: { ...task.Check, Kind: "answer", Answer: { ...answer, Type: choice, Options: marked, Pairs: pairs,
       // A new short text starts with its right spellings; values already typed stay a value per team.
       Mode: choice === "text" && answer.Values.length === 0 ? "accept" : answer.Mode } } }
   })
