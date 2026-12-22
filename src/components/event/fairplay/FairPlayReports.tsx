@@ -11,7 +11,7 @@ import {ReportDialog, reportsKey} from "./ReportDialog";
 const when = (iso: string) => new Date(iso).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
 
 // The team's own reports with their answers. Two buttons write a new one: a problem, or a disagreement with a decision.
-export function FairPlayReports({eventID}: {eventID: string}) {
+export function FairPlayReports({eventID, canAppeal = false}: {eventID: string; canAppeal?: boolean}) {
     const [writing, setWriting] = useState<"problem" | "appeal" | null>(null);
     const query = useQuery({queryKey: reportsKey(eventID), queryFn: () => getOwnReports(eventID), retry: false, refetchOnWindowFocus: false});
     const items = query.data ?? [];
@@ -20,7 +20,7 @@ export function FairPlayReports({eventID}: {eventID: string}) {
             <h2 id="fp-reports-title">{t("fairplay.reports.title")}</h2>
             <div className="event-fairplay-reports__actions">
                 <button type="button" className="ib-btn ib-btn--sm" onClick={() => setWriting("problem")}>{t("fairplay.report.problemButton")}</button>
-                <button type="button" className="ib-btn ib-btn--sm" onClick={() => setWriting("appeal")}>{t("fairplay.report.appealButton")}</button>
+                {canAppeal && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setWriting("appeal")}>{t("fairplay.report.appealButton")}</button>}
             </div>
         </div>
         {query.isPending ? <EventLoading label={t("fairplay.reports.loading")} />

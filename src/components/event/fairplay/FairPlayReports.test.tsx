@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><FairPlayReports eventID="e1" /></QueryClientProvider>);
+const mount = (canAppeal = true) => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><FairPlayReports eventID="e1" canAppeal={canAppeal} /></QueryClientProvider>);
 
 describe("FairPlayReports", () => {
     it("lists the reports with their answers", async () => {
@@ -26,6 +26,12 @@ describe("FairPlayReports", () => {
         expect(await screen.findByText("Машина не стартує")).toBeTruthy();
         expect(screen.getByText("Перезапустили")).toBeTruthy();
         expect(screen.getByText("Чекає на відповідь")).toBeTruthy();
+    });
+    it("offers the disagreement only when there is a decision to disagree with", async () => {
+        api.list.mockResolvedValue([]);
+        mount(false);
+        await screen.findByRole("button", {name: "Повідомити про проблему"});
+        expect(screen.queryByRole("button", {name: "Незгода з рішенням"})).toBeNull();
     });
     it("asks for a text beside the field and sends a problem", async () => {
         api.list.mockResolvedValue([]); api.send.mockResolvedValue({});

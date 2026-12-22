@@ -15,6 +15,8 @@ export const ownTeamSchema = z.object({
     Formed: z.boolean().optional(), FormedAt: z.string().nullish(),
     // One neutral line when the jury suspended or excluded the team; empty otherwise.
     Notice: z.string().nullish(),
+    // There is a decision about the team the person may disagree with (the button of the disagreement shows only then).
+    CanAppeal: z.boolean().optional(),
 });
 export type OwnTeam = z.infer<typeof ownTeamSchema>;
 

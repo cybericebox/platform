@@ -288,8 +288,8 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-fairplay-reports__head h2{margin:0;font-size:var(--ib-fs-18)}
 .event-fairplay-reports__actions{display:flex;flex-wrap:wrap;gap:var(--ib-2)}
 .event-fairplay-reports__list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ib-3)}
-.event-fairplay-reports__list li{padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-md)}
+.event-fairplay-reports__list li{padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
 .event-fairplay-reports__list p{margin:0 0 var(--ib-1);overflow-wrap:anywhere;white-space:pre-wrap}
 .event-fairplay-reports__meta{color:var(--ib-dim);font-size:var(--ib-fs-14)}
 .event-fairplay-report{display:flex;flex-direction:column;gap:var(--ib-4)}
-.event-fairplay-report textarea{width:100%;padding:var(--ib-3);line-height:1.4}
+.event-fairplay-report textarea.ib-input{width:100%;height:auto;min-height:8.5rem;padding:var(--ib-3);line-height:1.4;resize:vertical}
