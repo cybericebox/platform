@@ -682,6 +682,11 @@ type LimitsConfig struct {
 	// LiveScreenPerMinute requests per minute of one screen link, shared by
 	// every screen opened with it (about 10 screens at the fastest refresh).
 	LiveScreenPerMinute int `env:"LIVE_SCREEN_PER_MINUTE" envDefault:"600"`
+	// Wrong entry codes of an event accepted in one minute: from one browser, from one address (a hall shares one) and
+	// for the whole event. Counted across instances.
+	EventCodePerBrowser int `env:"EVENT_CODE_PER_BROWSER" envDefault:"5"`
+	EventCodePerAddress int `env:"EVENT_CODE_PER_ADDRESS" envDefault:"30"`
+	EventCodePerEvent   int `env:"EVENT_CODE_PER_EVENT"   envDefault:"100"`
 }
 
 func (c LimitsConfig) Validate() error {
@@ -692,6 +697,8 @@ func (c LimitsConfig) Validate() error {
 		"LIMIT_STREAMS_PER_SCREEN": c.StreamsPerScreen, "LIMIT_STREAMS_ANONYMOUS_PER_EVENT": c.StreamsAnonymousPerEvent,
 		"LIMIT_ATTEMPT_STREAMS_PER_USER": c.AttemptStreamsPerUser, "LIMIT_ERROR_STREAMS_PER_USER": c.ErrorStreamsPerUser,
 		"LIMIT_LIVE_SCREEN_PER_MINUTE": c.LiveScreenPerMinute,
+		"LIMIT_EVENT_CODE_PER_BROWSER": c.EventCodePerBrowser, "LIMIT_EVENT_CODE_PER_ADDRESS": c.EventCodePerAddress,
+		"LIMIT_EVENT_CODE_PER_EVENT": c.EventCodePerEvent,
 	} {
 		if v < 1 {
 			return fmt.Errorf("limits: %s must be at least 1", name)

@@ -41,6 +41,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventPageGateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventSignInRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
@@ -59,11 +60,13 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/requestIdempotencyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/revealDeclineRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/sessionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/signalOutboxRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
@@ -132,6 +135,8 @@ type IRepository interface {
 	eventActivityRepo.Queries
 	eventJournalRepo.Queries
 	fairPlayCaseRepo.Queries
+	eventSignInRepo.Queries
+	sessionRepo.Queries
 	// ListFairPlayTasks names the tasks of an event for the page of the jury.
 	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayTasksRow, error)
 	InsertLabClientDrop(ctx context.Context, arg postgres.InsertLabClientDropParams) error
@@ -288,9 +293,12 @@ type EventUseCase struct {
 	inAppTemplates     *inAppTemplateRepo.Repository
 	exercises          *exerciseRepo.Repository
 	uow                postgres.IUnitOfWorker[IRepository]
-	signalPublishers   SignalPublisherFactory
-	flagRandomBytes    int
-	mail               *mailRepo.Repository
+	// entryKeys and eventSessions serve the sign-in by the entry code of an event (SetEntryCodes).
+	entryKeys        authModel.EntryCodeKeys
+	eventSessions    EventSessions
+	signalPublishers SignalPublisherFactory
+	flagRandomBytes  int
+	mail             *mailRepo.Repository
 	// resultsCache shares results reads between the viewers of an event.
 	resultsCache *resultsCache
 	// activity is the event activity log (analytics); taskOpens dedupes the
