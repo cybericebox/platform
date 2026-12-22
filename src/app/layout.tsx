@@ -8,6 +8,7 @@ import "@/styles/tower.css";
 import "@/styles/event-participant-shell.css";
 import "@/styles/event-bigtasks.css";
 import "@/styles/event-task.css";
+import "@/styles/event-manage-now.css";
 import "@/styles/footer.css";
 import "@/styles/cfg.css";
 import "@/styles/content-blocks.css";
