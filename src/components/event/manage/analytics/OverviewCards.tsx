@@ -20,7 +20,7 @@ export const sectionHref = {
     tasks: "/manage/analytics/tasks",
     stands: "/manage/analytics/stands",
     communications: "/manage/analytics/communications",
-    results: "/scoreboard",
+    results: "/manage/results",
 } as const;
 
 export type CardState = "loading" | "error" | "empty" | "ready";

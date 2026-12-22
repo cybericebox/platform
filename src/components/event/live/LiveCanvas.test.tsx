@@ -189,10 +189,21 @@ describe("live canvas widgets", () => {
     });
 
     it("recolours monochrome logos by a filter, not a cross-origin mask", async () => {
-        const {container} = await mount(only({type: "logos", props: {mode: "fixed", items: [{src: "/api/events/e/content-images/a"}]}}));
+        const {container} = await mount(only({type: "logos", props: {mode: "fixed", color: "mono", items: [{src: "/api/events/e/content-images/a"}]}}));
         const logo = container.querySelector(".live-logo") as HTMLElement;
         expect(logo.closest(".live-logos--mono")).not.toBeNull();
         expect(logo.getAttribute("style") ?? "").not.toMatch(/mask/i);
+    });
+
+    it("keeps logos in their own colours unless one colour is chosen, and never recolours one with a background", async () => {
+        const items = [{src: "/api/events/e/content-images/a"}, {src: "/api/events/e/content-images/b", opaque: true}];
+        const own = await mount(only({type: "logos", props: {mode: "fixed", items}}));
+        expect(own.container.querySelector(".live-logos--mono")).toBeNull();
+        cleanup();
+        const mono = await mount(only({type: "logos", props: {mode: "fixed", color: "mono", items}}));
+        expect(mono.container.querySelector(".live-logos--mono")).not.toBeNull();
+        const images = [...mono.container.querySelectorAll(".live-logo img")];
+        expect(images.map(image => image.classList.contains("is-opaque"))).toEqual([false, true]);
     });
 
     it("hides the title logo tile when the logo does not load", async () => {
@@ -392,5 +403,143 @@ describe("live canvas blocks of step 2", () => {
     it("counts only the places a limited table shows in its page range", async () => {
         const {container} = await mount(only({type: "table", w: 4, h: 6, props: {limit: 20, rowsPerPage: 10, pinTop: 0}}), false, {results: board(47)});
         expect(container.querySelector(".live-list__range")?.textContent).toMatch(/ з 20$/);
+    });
+});
+
+describe("a screen brand", () => {
+    it("paints the screen with its own colours and picture", async () => {
+        stubBoxes();
+        const layout = {...only({type: "title"}), brand: {background: "#102030", text: "#F0F0F0", accent: "#FFCC00", image: "https://example.com/a.png", shade: 60}};
+        const {container} = await mount(layout);
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).toContain("live-canvas--branded");
+        expect(canvas.style.getPropertyValue("--live-bg")).toBe("#102030");
+        expect(canvas.style.getPropertyValue("--live-accent")).toBe("#FFCC00");
+        expect(canvas.style.backgroundImage).toContain("https://example.com/a.png");
+    });
+
+    it("looks as before without a brand", async () => {
+        stubBoxes();
+        const {container} = await mount(only({type: "title"}));
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).not.toContain("live-canvas--branded");
+        expect(canvas.style.getPropertyValue("--live-bg")).toBe("");
+    });
+
+    it("shows its own logo in the title", async () => {
+        stubBoxes();
+        const layout = {...only({type: "title"}), brand: {logo: "https://example.com/logo.png"}};
+        const {container} = await mount(layout);
+        expect(container.querySelector(".live-title__logo img")?.getAttribute("src")).toBe("https://example.com/logo.png");
+    });
+});
+
+describe("a phone", () => {
+    it("stacks the blocks in reading order and sizes them by the width", async () => {
+        stubBoxes(390, 2000);
+        const layout: LiveLayout = {...defaultLiveLayout, widgets: [
+            {id: "b", type: "table", x: 9, y: 2, w: 4, h: 6, props: {}},
+            {id: "a", type: "title", x: 1, y: 1, w: 9, h: 1, props: {}},
+            {id: "c", type: "chart", x: 1, y: 2, w: 8, h: 6, props: {}},
+        ]};
+        vi.useFakeTimers({now});
+        const {container} = render(<LiveCanvas layout={layout} event={event} stack results={liveSampleResults(now)} sample />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        const canvas = container.querySelector(".live-canvas") as HTMLElement;
+        expect(canvas.className).toContain("live-canvas--stack");
+        expect(canvas.style.getPropertyValue("--live-u")).toContain("100cqw");
+        const blocks = [...canvas.querySelectorAll<HTMLElement>(".live-widget")];
+        expect(blocks.map(block => block.className.match(/live-widget--(title|chart|table)/)?.[1])).toEqual(["title", "chart", "table"]);
+    });
+});
+
+describe("chart time labels", () => {
+    // The hidden label (the width probe) is 60 px wide; the plot is as wide as the test says.
+    function stubPlot(width: number) {
+        vi.stubGlobal("ResizeObserver", class {
+            constructor(private readonly callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                const probe = target.classList.contains("live-chart__probe");
+                this.callback([{target, contentRect: {width: probe ? 60 : width, height: probe ? 18 : 300}} as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+            }
+            unobserve() {}
+            disconnect() {}
+        });
+    }
+    const labels = (container: HTMLElement) => container.querySelectorAll(".live-chart__time:not(.live-chart__probe)").length;
+
+    it("keeps only the labels that do not touch each other", async () => {
+        const widget = only({type: "chart", w: 8, h: 4});
+        stubPlot(1400);
+        expect(labels((await mount(widget, true)).container)).toBe(5);
+        cleanup();
+        stubPlot(700);
+        expect(labels((await mount(widget, true)).container)).toBe(3);
+        cleanup();
+        stubPlot(300);
+        expect(labels((await mount(widget, true)).container)).toBeLessThanOrEqual(2);
+        cleanup();
+        stubPlot(110);
+        expect(labels((await mount(widget, true)).container)).toBe(1);
+    });
+});
+
+describe("a table on a page (the reader finds their team)", () => {
+    const tableLayout = (props: Record<string, unknown> = {}) => only({type: "table", w: 12, h: 8, props: {rowsPerPage: 10, ...props}});
+    const rowIDs = (container: HTMLElement) => [...container.querySelectorAll("tbody tr")].map(row => row.getAttribute("data-row"));
+
+    async function mountReader(layout: LiveLayout, results: ManageResultsSnapshot, ownTeamID: string | null, stack = false) {
+        stubBoxes(1600, 700);
+        vi.useFakeTimers({now});
+        const view = render(<LiveCanvas layout={layout} event={event} results={results} stack={stack} reader={{ownTeamID}} />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        return view;
+    }
+
+    it("turns pages by hand, never by itself, and keeps the own team below a page it is not on", async () => {
+        const {container} = await mountReader(tableLayout(), board(32), teamID(25));
+        const first = rowIDs(container);
+        expect(first.slice(0, 10)).toEqual(Array.from({length: 10}, (_, index) => teamID(index + 1)));
+        expect(first.at(-1)).toBe(teamID(25));
+        expect(container.querySelector("tr.is-own-below")).not.toBeNull();
+        await act(async () => {vi.advanceTimersByTime(60_000);});
+        expect(rowIDs(container).slice(0, 10)).toEqual(first.slice(0, 10));
+        expect(container.querySelector(".live-list__range")?.textContent).toBe("1–10 з 32");
+        expect((container.querySelector("button[aria-label='Попередні місця']") as HTMLButtonElement).disabled).toBe(true);
+        await act(async () => {fireEvent.click(container.querySelector("button[aria-label='Наступні місця']")!);});
+        // The top places stay pinned over the page (the table's own setting): places 11–17 follow them.
+        expect(container.querySelector(".live-list__range")?.textContent).toBe("11–17 з 32");
+        expect(rowIDs(container).slice(3, 10)).toEqual(Array.from({length: 7}, (_, index) => teamID(index + 11)));
+    });
+
+    it("marks the own team on its page and adds no second row", async () => {
+        const {container} = await mountReader(tableLayout(), board(32), teamID(3));
+        expect(rowIDs(container)).toHaveLength(10);
+        expect(container.querySelectorAll("tr.is-own")).toHaveLength(1);
+        expect(container.querySelector("tr.is-own-below")).toBeNull();
+    });
+
+    it("gives a phone the whole list within the limit, with no pager", async () => {
+        const {container} = await mountReader(tableLayout({limit: 20}), board(32), teamID(25), true);
+        expect(rowIDs(container).slice(0, 20)).toEqual(Array.from({length: 20}, (_, index) => teamID(index + 1)));
+        expect(rowIDs(container).at(-1)).toBe(teamID(25));
+        expect(container.querySelector(".live-list__pager")).toBeNull();
+    });
+
+    it("withholds the own points: no row below, a dash in the row", async () => {
+        const results = {...board(32), Display: {ChartEnabled: true, ChartTeams: 10, RowsLimit: null, OwnPointsHidden: true}};
+        results.Scoreboard = results.Scoreboard.map(team => team.TeamID === teamID(25) ? {...team, Rank: 0, Points: 0} : team);
+        const {container} = await mountReader(tableLayout({rowsPerPage: 30}), results, teamID(25));
+        expect(container.querySelector("tr.is-own-below")).toBeNull();
+        const own = container.querySelector("tr.is-own")!;
+        expect([...own.querySelectorAll("td")].filter(cell => cell.textContent === "–")).toHaveLength(2);
+    });
+
+    it("a hall screen still turns the pages by itself", async () => {
+        const {container} = await mount(tableLayout(), false, {results: board(32)});
+        const first = rowIDs(container);
+        await act(async () => {vi.advanceTimersByTime(10_000);});
+        expect(rowIDs(container)).not.toEqual(first);
+        expect(container.querySelector(".live-list__pager")).toBeNull();
     });
 });

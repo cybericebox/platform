@@ -338,7 +338,8 @@ function LogosFields({eventID, widget, disabled, onProp}: {eventID: string; widg
             </LiveField>
             <LiveSwitch label={t("manage.live.prop.paused")} help={t("manage.live.prop.pausedHelp")} checked={widget.props.paused === true} disabled={disabled} onChange={value => onProp("paused", value)} />
         </>}
-        <LiveSegmented label={t("manage.live.prop.logoColor")} help={t("manage.live.prop.logoColorHelp")} value={widget.props.color === "original" ? "original" : "mono"} disabled={disabled}
+        <LiveSegmented label={t("manage.live.prop.logoColor")} help={t("manage.live.prop.logoColorHelp")} value={widget.props.color === "mono" ? "mono" : "original"} disabled={disabled}
+            warning={widget.props.color === "mono" && liveLogoItems(widget.props).some(item => item.opaque) ? t("manage.live.prop.logoColor.opaque") : undefined}
             options={[{value: "original", label: t("manage.live.prop.logoColor.original")}, {value: "mono", label: t("manage.live.prop.logoColor.mono")}]} onChange={value => onProp("color", value)} />
         <LiveLogosEditor eventID={eventID} items={liveLogoItems(widget.props)} disabled={disabled} onChange={items => onProp("items", items)} />
     </>;

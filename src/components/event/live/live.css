@@ -6,6 +6,8 @@
 .live-canvas--light::before{content:"";grid-column:1/-1;grid-row:1;background:var(--ev-brand,#211a52)}
 .live-widget--band{--live-ink:#fff;--live-dim:color-mix(in srgb,var(--ev-brand,#211a52),#fff 86%);--live-faint:color-mix(in srgb,var(--ev-brand,#211a52),#fff 60%);--live-line:color-mix(in srgb,var(--ev-brand,#211a52),#fff 17%);--live-tile:color-mix(in srgb,var(--ev-brand,#211a52),#fff 13%);--live-accent:var(--ev-accent-live,#fff);--live-logo-filter:brightness(0) invert(1);--live-logo-ink:rgba(255,255,255,.88)}
 .live-widget--masked{background:var(--live-bg)}
+/* A branded screen: its own background (and picture) under every block. */
+.live-canvas--branded::before{display:none}
 .live-canvas--grid{background-image:linear-gradient(to right,var(--live-line) 1px,transparent 1px),linear-gradient(to bottom,var(--live-line) 1px,transparent 1px);background-size:calc(100% / var(--live-cols)) calc(100% / var(--live-rows))}
 .live-widget{position:relative;display:block;min-width:0;min-height:0;overflow:hidden;padding:var(--live-pad);border:0;border-radius:0;background:transparent;color:var(--live-ink);text-align:left;font:inherit;cursor:default}
 .live-widget>.event-block-state{--event-block-state-h:0;height:100%;padding:0}
@@ -56,6 +58,16 @@
 /* Places 1–3 carry the accent on their rank. */
 .live-table tr.is-top td:first-child{color:var(--live-accent);font-weight:600}
 /* The last pinned row: a stronger rule above the scrolling rows. */
+/* The reader's own team: the accent tint and name; below the page it stands apart under a stronger rule. */
+.live-table tr.is-own{background:color-mix(in srgb,var(--live-accent) 18%,transparent)}
+.live-table tr.is-own td:nth-child(2){color:var(--live-accent)}
+.live-table tr.is-own-below td{border-top:2px solid var(--live-faint)}
+.live-list__pager{display:inline-flex;flex:none;align-items:center;gap:.4em}
+.live-list__pager button{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;padding:0;border:0;border-radius:.35em;background:transparent;color:var(--live-ink);cursor:pointer}
+.live-list__pager button:hover:not(:disabled){background:var(--live-tile)}
+.live-list__pager button:focus-visible{outline:2px solid var(--live-accent);outline-offset:1px}
+.live-list__pager button:disabled{opacity:.35;cursor:default}
+.live-list__pager svg{width:1.2em;height:1.2em}
 .live-table tr.is-pinned-last td{border-bottom:2px solid var(--live-faint)}
 .live-solves{margin:0;padding:0;list-style:none}
 .live-solves li{display:flex;gap:.6em;align-items:center;border-bottom:1px solid var(--live-line);line-height:1.2}
@@ -101,7 +113,7 @@
 /* “Single colour”: the logo itself recoloured by a filter (white on the dark
    theme, near-black on the light one). A CSS mask would need the image over
    CORS, which an unpublished event's logo does not allow. */
-.live-logos--mono .live-logo img{filter:var(--live-logo-filter)}
+.live-logos--mono .live-logo img:not(.is-opaque){filter:var(--live-logo-filter)}
 .live-logos--carousel .live-logos__track>div{justify-content:flex-start;width:max-content;animation:live-logo-scroll 50s linear infinite}
 @keyframes live-logo-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - calc(var(--live-u) * .6)))}}
 @media(prefers-reduced-motion:reduce){.live-logos--carousel .live-logos__track>div{animation:none}}
@@ -159,6 +171,8 @@
 .live-widget--fill{margin:calc(var(--live-u) * .12);border-radius:calc(var(--live-u) * .3);background:var(--live-widget-bg,var(--live-tile))}
 .live-widget--fill-tile{background:var(--live-tile)}
 .live-widget--fill>*,.live-widget--inked>*{--live-dim:color-mix(in srgb,var(--live-ink) 84%,transparent);--live-faint:color-mix(in srgb,var(--live-ink) 64%,transparent);--live-line:color-mix(in srgb,var(--live-ink) 18%,transparent);--live-lead:color-mix(in srgb,var(--live-ink) 7%,transparent);--live-tile:color-mix(in srgb,var(--live-ink) 11%,transparent)}
+/* A picture under the blocks: a layer of the background colour, as thick as the dimmed text needs (liveImagePanel). */
+.live-canvas--imaged .live-widget:not(.live-widget--fill){background:color-mix(in srgb,var(--live-bg) var(--live-panel),transparent);border-radius:calc(var(--live-u) * .3)}
 .live-canvas--edit .live-widget.live-widget--fill{background:var(--live-widget-bg,var(--live-tile))}
 .live-canvas--edit .live-widget.live-widget--fill-tile{background:var(--live-tile)}
 /* “Place marks” (LiveMarks.tsx): one centred box for every place, so 1–3 and 4+ line up. */
@@ -190,8 +204,8 @@
 .live-table__legend{display:inline-block;width:.55em;height:.55em;margin-right:.45em;border-radius:50%;vertical-align:.08em}
 /* “Points bars”: a thin bar under the name, as long as the share of the maximum. */
 .live-table td.live-table__name{position:relative}
-.live-table__bar{position:absolute;left:calc(var(--live-row-font) * .45);right:calc(var(--live-row-font) * .45);bottom:.12em;height:.14em;border-radius:999px;background:var(--live-line);pointer-events:none}
-.live-table__bar>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table__bar{position:absolute;overflow:hidden;left:calc(var(--live-row-font) * .45);right:calc(var(--live-row-font) * .45);bottom:.12em;height:.14em;border-radius:999px;background:var(--live-line);pointer-events:none}
+.live-table__bar>i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--live-accent);transform:translateX(calc((var(--live-bar) - 1) * 100%));transition:transform .6s}
 .live-table--medals tr.is-place-1 .live-table__bar>i{background:var(--live-place-1)}
 .live-table--medals tr.is-place-2 .live-table__bar>i{background:var(--live-place-2)}
 .live-table--medals tr.is-place-3 .live-table__bar>i{background:var(--live-place-3)}
@@ -283,6 +297,9 @@
 
 .live-canvas--edit{gap:calc(4px / var(--live-preview-scale,1));padding:calc(4px / var(--live-preview-scale,1))}
 .live-canvas--edit .live-widget{border-radius:calc(4px / var(--live-preview-scale,1));background:color-mix(in srgb,var(--live-bg) 90%,#fff);cursor:grab}
+/* A branded screen: the editor's block tiles are the colour of the screen, a picture shows through them like on the screen. */
+.live-canvas--edit.live-canvas--branded .live-widget{background:color-mix(in srgb,var(--live-bg) 45%,transparent)}
+.live-canvas--edit.live-canvas--imaged .live-widget{background:color-mix(in srgb,var(--live-bg) var(--live-panel),transparent)}
 .live-canvas--light.live-canvas--edit .live-widget{background:#fff}
 .live-canvas--light.live-canvas--edit .live-widget--band{background:color-mix(in srgb,var(--ev-brand,#211a52) 88%,#fff)}
 .live-canvas--edit .live-widget.is-selected{z-index:1;outline:calc(2px / var(--live-preview-scale,1)) solid #7e85ff;outline-offset:calc(-2px / var(--live-preview-scale,1))}
@@ -309,18 +326,11 @@
   .live-canvas--edit .live-widget:not(.is-selected) .live-widget__corner{pointer-events:none}
 }
 
-@media(max-width:720px){
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-area{position:static;min-height:100%}
-  .live-fullscreen:not(.live-fullscreen--anchor){overflow:hidden auto}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-canvas{container-type:normal;display:flex;flex-direction:column;gap:0;height:auto;min-height:100%;overflow:visible}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget{flex:none;min-height:96px;padding:12px 16px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--chart{height:280px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--ad_table,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--solves,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--stages,.live-fullscreen:not(.live-fullscreen--anchor) .live-widget--podium{min-height:180px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-widget--logos{min-height:110px}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-table{font-size:16px;table-layout:fixed}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-table th,.live-fullscreen:not(.live-fullscreen--anchor) .live-table td{padding:.45em .3em}
-  .live-fullscreen:not(.live-fullscreen--anchor) .live-title strong{white-space:normal;font-size:22px}
-}
+/* A phone: the blocks one under another; the page scrolls, not the canvas. */
+.live-canvas--stack{container-type:inline-size;display:flex;flex-direction:column;gap:0;height:auto;overflow:visible}
+.live-canvas--stack .live-widget{flex:none;width:100%}
+.live-fullscreen--stack{overflow:hidden auto}
+.live-fullscreen--stack .live-area{position:static;min-height:100%}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .live-controls .live-controls__help{min-height:0;padding:2px;border:0;border-radius:999px;color:var(--ib-on-brand-3)}
 .live-controls .live-controls__help:hover{background:transparent;color:var(--ib-on-brand)}
@@ -338,7 +348,7 @@
 .live-table__line svg{flex:none;width:1em;height:1em;color:var(--live-faint)}
 .live-table__line b{margin-left:auto;font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .live-table__track{display:block;height:calc(var(--live-row-font) * .32);border-radius:calc(var(--live-row-font) * .16);background:var(--live-line);overflow:hidden}
-.live-table__track>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table__track>i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--live-accent);transform:translateX(calc((var(--live-bar) - 1) * 100%));transition:transform .6s}
 .live-table__flags{display:flex;justify-content:space-between;align-items:center}
 .live-table__flags>i{flex:none;background:var(--live-line);transition:background-color .6s}
 .live-table__flags>i.is-done{background:var(--live-accent)}

@@ -115,5 +115,10 @@ describe("widget limits of the daemon", () => {
         expect(liveWidgetLimit(layout, "before")).toBe("scene");
         expect(liveWidgetLimit({...layout, widgets: qr(48), scenes: {...layout.scenes, finished: {grid: {cols: 12, rows: 8}, widgets: []}}}, "finished")).toBe("total");
     });
+    it("keeps the brand of the edited screen", () => {
+        const separate = withLiveSceneMode(defaultLiveLayout, "separate");
+        const branded = withLiveScene(separate, "finished", {...liveSceneLayout(separate, "finished"), brand: {background: "#102030"}});
+        expect(branded.brand).toEqual({background: "#102030"});
+        expect(withLiveScene(branded, "running", {...liveSceneLayout(branded, "running"), brand: undefined}).brand).toBeUndefined();
+    });
 });
-

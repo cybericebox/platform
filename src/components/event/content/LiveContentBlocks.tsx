@@ -74,5 +74,5 @@ export function LiveContentBlocks({eventID, document, initialVariables, initialN
     }, [initialVariables, now]);
     // A failed refresh keeps the last good values: one missed poll must not hide “Join”.
     const currentValues = applyLifecycleBoundaries({...initialVariables, ...values.data}, Math.max(initialNow, now));
-    return <ContentBlocks initialNow={initialNow} imageDimensions={imageDimensions} document={document} variables={currentValues} coverImage={coverImage} title={title} eventID={eventID} />;
+    return <ContentBlocks initialNow={initialNow} imageDimensions={imageDimensions} document={document} variables={currentValues} coverImage={coverImage} title={title} eventID={eventID} page={page} />;
 }

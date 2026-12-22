@@ -69,4 +69,13 @@ describe("live screen picker", () => {
         await waitFor(() => expect(onChanged).toHaveBeenCalledWith("b"));
         expect(api.remove).toHaveBeenCalledWith("e", "a");
     });
+
+    it("names the page that shows the screen when deleting it is refused", async () => {
+        api.remove.mockRejectedValue(Object.assign(new Error("refused"), {status: 409, code: 71165, context: {page: "Фінальні результати"}}));
+        const onChanged = mount();
+        fireEvent.click(await action(/Видалити екран/));
+        fireEvent.click(await screen.findByRole("button", {name: /^Видалити/}));
+        await waitFor(() => expect(screen.getByText("Екран стоїть на сторінці «Фінальні результати».")).toBeTruthy());
+        expect(onChanged).not.toHaveBeenCalled();
+    });
 });

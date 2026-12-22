@@ -72,7 +72,7 @@ function sceneOf(view: LiveLayout): LiveScene {
 // Stores an edited scene view back: its canvas into the scene, its screen
 // settings into the whole layout.
 export function withLiveScene(layout: LiveLayout, key: LiveSceneKey, view: LiveLayout): LiveLayout {
-    const shared = {...layout, theme: view.theme, aspect: view.aspect, screen: view.screen, refreshSeconds: view.refreshSeconds};
+    const shared = {...layout, theme: view.theme, aspect: view.aspect, screen: view.screen, refreshSeconds: view.refreshSeconds, brand: view.brand};
     if (key === "running") return {...shared, grid: view.grid, widgets: view.widgets, formats: view.formats};
     return {...shared, scenes: {...layout.scenes, [key]: sceneOf(view)}};
 }

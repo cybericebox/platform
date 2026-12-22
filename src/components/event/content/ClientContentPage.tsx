@@ -58,6 +58,6 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
         return <NotFoundScreen block title={t("content.page.missing")} body={t("content.page.missingDescription")} />;
     }
     const awaits = !preview.active && "AwaitsConfirmation" in page.data && page.data.AwaitsConfirmation === true;
-    const blocks = <ContentBlocks document={page.data.Page.Document} variables={page.data.Variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} />;
+    const blocks = <ContentBlocks document={page.data.Page.Document} variables={page.data.Variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} page={slug} />;
     return awaits ? <>{blocks}<BlockingPageConfirm eventID={eventID} slug={slug} /></> : blocks;
 }
