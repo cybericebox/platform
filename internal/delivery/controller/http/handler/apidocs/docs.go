@@ -36323,6 +36323,9 @@ const docTemplate = `{
                 "OpensWithEvent": {
                     "type": "boolean"
                 },
+                "RatingWeight": {
+                    "type": "integer"
+                },
                 "StartMode": {
                     "type": "integer"
                 }
@@ -37342,6 +37345,10 @@ const docTemplate = `{
                 },
                 "PlannedOpensAt": {
                     "type": "string"
+                },
+                "RatingWeight": {
+                    "description": "RatingWeight is the weight of the part in the overall rating of the event (0..100, 0 keeps the part out).",
+                    "type": "integer"
                 },
                 "StartMode": {
                     "type": "integer"
@@ -40909,6 +40916,9 @@ const docTemplate = `{
                 "ClosesWithEvent": {
                     "type": "boolean"
                 },
+                "ConfirmRating": {
+                    "type": "boolean"
+                },
                 "CountdownSeconds": {
                     "type": "integer"
                 },
@@ -40929,6 +40939,10 @@ const docTemplate = `{
                 },
                 "OpensWithEvent": {
                     "type": "boolean"
+                },
+                "RatingWeight": {
+                    "description": "RatingWeight may change at any time; in a part that has begun it needs ConfirmRating (409 71195 without it).",
+                    "type": "integer"
                 },
                 "StartMode": {
                     "type": "integer"
