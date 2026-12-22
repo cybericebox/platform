@@ -13,12 +13,10 @@ import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows, type TableSort} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {t} from "@/i18n/t";
-import type {ChartState} from "../analyticsModel";
-import {AnalyticsChart} from "../AnalyticsChart";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 import {useAnalyticsAccess} from "../useAnalyticsAccess";
 import {HelpButton} from "./SectionBlock";
-import {detailHasActivity, difficultyLabel, formatDuration, formatPercent, groupName, solvesChartOption, verdictLabel, verdictTone} from "./tasksModel";
+import {difficultyLabel, formatDuration, formatPercent, groupName} from "./tasksModel";
 import "../../eventModal.css";
 import "./tasks.css";
 
@@ -47,7 +45,6 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         queryFn: () => getAnalyticsWrongAnswers(eventID, task.ChallengeID, period),
         enabled: sensitive, refetchOnWindowFocus: false, retry: false,
     });
-    const chartState: ChartState = detailHasActivity(detail) ? "ready" : "empty";
     const failedState: ManageTableState = detail.FailedTeams.length === 0 ? "empty" : "ready";
     const wrongState: ManageTableState = wrong.isPending ? "loading" : !wrong.data ? "error" : wrong.data.Answers.length === 0 ? "empty" : "ready";
     const failed = useTableState([], {key: "order", desc: false}, {prefix: "failed."});
@@ -61,14 +58,6 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
             <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number.format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={t("manage.analytics.tasks.col.solvesHint")} />
             <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={t("manage.analytics.tasks.col.sinceStartHint")} />
         </AnalyticsStatGrid>
-
-        <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.solvesOverTime")}>
-            <h3>{t("manage.analytics.tasks.detail.solvesOverTime")}<HelpButton label={t("manage.analytics.tasks.detail.solvesOverTime")} hint={t("manage.analytics.tasks.detail.solvesOverTimeHint")} /></h3>
-            <div className="event-analytics__block">
-                <AnalyticsChart event={event} state={chartState} option={solvesChartOption(detail)} height={280}
-                    ariaLabel={t("manage.analytics.tasks.detail.solvesOverTime")} loadingLabel={t("manage.analytics.tasks.detail.loading")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} emptyMessage={t("manage.analytics.tasks.detail.chartEmpty")} />
-            </div>
-        </section>
 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.hintEffect")}>
             <h3>{t("manage.analytics.tasks.detail.hintEffect")}<HelpButton label={t("manage.analytics.tasks.detail.hintEffect")} hint={t("manage.analytics.tasks.detail.hintEffectHint")} /></h3>
@@ -120,7 +109,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
     </>;
 }
 
-// The drawer of one task (§6.3): solves over time, the effect of hints, the
+// The drawer of one task (§6.3): the effect of hints, the
 // teams that tried and failed and, for the sensitive access, the most common
 // wrong answers. It has its own loading and error states, centred in the panel.
 export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: string; challengeID: string | null; period: AnalyticsPeriod; onClose: () => void}) {
@@ -142,7 +131,6 @@ export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: st
                                 <span className="ib-tag ib-tag--category">{groupName(task)}</span>
                                 <span className="ib-tag">{difficultyLabel(task.Difficulty)}</span>
                                 <span className="ib-tag">{t("manage.analytics.tasks.points", {points: task.Points})}</span>
-                                {(task.Calibration.Verdict === "ok" || task.Calibration.Verdict === "too_easy" || task.Calibration.Verdict === "too_hard") && <span className={`ib-tag ${verdictTone(task.Calibration.Verdict)}`}>{verdictLabel(task.Calibration.Verdict)}</span>}
                             </div>}
                         </div>
                         <DialogPrimitive.Close className="ib-icon-btn ib-icon-btn--sm ib-modal__close" aria-label={t("common.close")}><X size={16} /></DialogPrimitive.Close>

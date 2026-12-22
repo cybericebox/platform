@@ -79,3 +79,8 @@
 .event-analytics-funnel__stages>div{display:grid;gap:2px;min-width:0}
 .event-analytics-funnel__stages dt{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-analytics-funnel__stages dd{margin:0;color:var(--ib-ink);font-size:var(--ib-fs-16);font-weight:var(--ib-w-semibold);font-variant-numeric:tabular-nums}
+/* The one row of filters of the analytics pages. */
+.event-analytics-filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.event-analytics-filters .event-select{width:auto;min-width:180px}
+.event-analytics-filters .event-date-picker__trigger{width:220px}
+@media(max-width:640px){.event-analytics-filters>*{flex:1 1 100%}.event-analytics-filters .event-select,.event-analytics-filters .event-date-picker__trigger{width:100%}}

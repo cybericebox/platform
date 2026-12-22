@@ -6,6 +6,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 const event = vi.hoisted(() => ({EventID: "01a0d498-32b3-7a38-8355-30cc209f56ab", Participation: 1, LogoURL: null}));
 import {ManagerContext} from "@/components/event/manage/managerContext";
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event, canManage: true})}));
+vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams(window.location.search)}));
 vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: unknown[]}}) => <div data-testid="chart" data-series={option.series.length} />}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
@@ -66,7 +67,7 @@ function renderTasks() {
 }
 
 describe("Tasks", () => {
-    it("lists the tasks with the calibration verdicts and the group summary", async () => {
+    it("lists the tasks and the group summary, without the declared difficulty check or a chart", async () => {
         mockApi({sensitive: false});
         renderTasks();
         expect(screen.getAllByRole("status", {name: "Завантажуємо завдання"}).length).toBeGreaterThan(0);
@@ -74,17 +75,14 @@ describe("Tasks", () => {
         const table = screen.getAllByRole("table")[0];
         const rows = within(table).getAllByRole("row");
         expect(within(rows[1]).getByText("80%")).toBeTruthy();
-        expect(within(rows[1]).getByText("У межах")).toBeTruthy();
         expect(within(rows[1]).getByText("1 год 05 хв")).toBeTruthy();
-        expect(within(rows[2]).getByText("Простіше за заявлене")).toBeTruthy();
-        expect(within(rows[3]).getByText("Замало даних")).toBeTruthy();
         expect(screen.getByRole("region", {name: "Групи завдань"})).toBeTruthy();
         expect(within(screen.getByRole("region", {name: "Групи завдань"})).getByText("Без групи")).toBeTruthy();
-        expect(screen.getByTestId("chart")).toBeTruthy();
+        expect(screen.queryByTestId("chart")).toBeNull();
         expect(screen.getByRole("button", {name: "Експорт CSV"})).toBeTruthy();
     });
 
-    it("narrows the list to the mismatches and says so when nothing is left", async () => {
+    it("narrows the list by the search and says so when nothing is left", async () => {
         mockApi({sensitive: false});
         renderTasks();
         await screen.findByText("Pwn 1");
@@ -105,6 +103,16 @@ describe("Tasks", () => {
         expect(names()).toEqual(["Pwn 1", "Rare", "Web 1"]);
         expect(within(table).getByRole("columnheader", {name: /^Завдання/}).getAttribute("aria-sort")).toBe("ascending");
         expect(window.location.search).toContain("sort=task");
+    });
+
+    it("shows only the task the shared filter names, and asks for the period of the address", async () => {
+        const task = "0190c6a4-0000-7000-8000-000000000003";
+        window.history.replaceState(null, "", `/manage/analytics/tasks?task=${task}&from=2026-09-29T07:00:00Z`);
+        const calls = mockApi({sensitive: false});
+        renderTasks();
+        await waitFor(() => expect(calls.some(url => url.includes("/analytics/tasks?from=2026-09-29T07"))).toBe(true));
+        expect(screen.queryByText("Pwn 1")).toBeNull();
+        expect(await within(screen.getAllByRole("table")[0]).findByText("Немає завдань за цими фільтрами.")).toBeTruthy();
     });
 
     it("opens the drawer of a task without the wrong answers for a read-only viewer", async () => {
