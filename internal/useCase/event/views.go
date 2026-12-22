@@ -88,6 +88,7 @@ type EventScoringProfileView struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
 	StaticPoints      *int32
+	FirstSolveBonus   [3]int32
 	UpdatedAt         time.Time
 }
 
@@ -647,6 +648,8 @@ type EventCatalogItem struct {
 	Scope              string
 	PublishedVersionID uuid.UUID
 	Infrastructure     bool
+	Fit                string
+	WithoutFlag        int
 	UsesConsole        bool
 	Attached           bool
 	// Resources is the total of the published version (min and max over its variants); ResourceHeavy: an
@@ -669,6 +672,8 @@ type EventCatalogFilter struct {
 	Search string
 	// Infrastructure: yes or no (with or without a lab topology).
 	Infrastructure string
+	// Fit: competition, mixed or not_for_events.
+	Fit string
 	// Tags: any of them.
 	Tags []string
 	// Difficulties: any of these levels of the rounded average difficulty, or "none" for sets without one.
@@ -820,7 +825,9 @@ type OwnChallengeView struct {
 	// holds for it now (after the hint penalty), the hint cost charged to the solve and the
 	// member who submitted the accepted answer.
 	AwardedPoints, HintPenalty *int32
-	SolvedBy                   *SolverView
+	// FirstSolveBonus is the part of AwardedPoints for being among the first three solves; zero without one.
+	FirstSolveBonus int32
+	SolvedBy        *SolverView
 }
 
 // SolverView is the team member who solved a task.
@@ -1235,8 +1242,10 @@ type SolutionAttemptView struct {
 type SolutionAttemptsListResult struct {
 	Items      []SolutionAttemptView
 	NextCursor uuid.UUID
-	HasMore    bool
-	Total      int64
+	// NextSortCursor is the cursor of the next page of a sorted list.
+	NextSortCursor string
+	HasMore        bool
+	Total          int64
 }
 
 type SolutionAttemptDecisionView struct {

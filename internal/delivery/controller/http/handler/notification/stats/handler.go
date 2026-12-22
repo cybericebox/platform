@@ -246,7 +246,20 @@ func (h *Handler) listDispatches(ctx *gin.Context) {
 // ok=false on invalid input. The Event journal reuses it and then forces the
 // event filter.
 func ParseJournalFilter(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, int, bool) {
-	for _, key := range []string{"user", "event", "cursor"} {
+	if raw := ctx.Query("cursor"); raw != "" {
+		if _, err := uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("invalid cursor: %w", err))
+			return dispatchModel.ListDispatchesFilter{}, 0, false
+		}
+	}
+	f, limit, ok := ParseJournalFields(ctx)
+	f.Cursor = ctx.Query("cursor")
+	return f, limit, ok
+}
+
+// ParseJournalFields is ParseJournalFilter without the cursor: a sorted journal has an opaque cursor of its own.
+func ParseJournalFields(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, int, bool) {
+	for _, key := range []string{"user", "event"} {
 		if raw := ctx.Query(key); raw != "" {
 			if _, err := uuid.FromString(raw); err != nil {
 				response.AbortWithBadRequest(ctx, fmt.Errorf("invalid %s: %w", key, err))
@@ -278,7 +291,6 @@ func ParseJournalFilter(ctx *gin.Context) (dispatchModel.ListDispatchesFilter, i
 		Channel:   ctx.Query("channel"),
 		Result:    ctx.Query("result"),
 		Transport: ctx.Query("transport"),
-		Cursor:    ctx.Query("cursor"),
 		Limit:     int32(limit + 1), // one extra row reveals whether a next page exists
 	}, limit, true
 }
@@ -299,6 +311,15 @@ func WriteJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, tot
 		next = rows[len(rows)-1].ID
 	}
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, hasMore, next, total))
+}
+
+// WriteSortedJournalPage writes a page of a sorted journal; next is "" on the last one.
+func WriteSortedJournalPage(ctx *gin.Context, rows []dispatchModel.DispatchDetail, total int64, next string) {
+	items := make([]dispatchDetailResponse, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, toDetailResponse(r))
+	}
+	response.AbortWithData(ctx, pagination.NewSortedPage(items, next, total))
 }
 
 // getDispatch godoc

@@ -9605,6 +9605,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "competition, mixed or not_for_events: only modules of that fit",
+                        "name": "suitability",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "yes or no: only exercises the event already uses (or does not)",
                         "name": "attached",
                         "in": "query"
@@ -13674,8 +13680,20 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "last dispatch ID from the previous page",
+                        "description": "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page",
                         "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "time | recipient | type | status | attempts | transport (of the target of channel)",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc (default desc), with sortBy",
+                        "name": "sortDir",
                         "in": "query"
                     }
                 ],
@@ -18511,7 +18529,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "last solution attempt ID; an unknown ID is 400",
+                        "description": "last solution attempt ID; with sortBy the NextCursor of the previous page; an unknown one is 400",
                         "name": "cursor",
                         "in": "query"
                     },
@@ -18519,6 +18537,18 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "page size",
                         "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "time | team | participant | challenge | result | points; anything else is 400",
+                        "name": "sortBy",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "asc | desc (default desc), with sortBy",
+                        "name": "sortDir",
                         "in": "query"
                     }
                 ],
@@ -22700,6 +22730,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "yes or no",
                         "name": "infrastructure",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "competition, mixed or not_for_events (by the published version)",
+                        "name": "suitability",
                         "in": "query"
                     }
                 ],
@@ -40584,6 +40620,15 @@ const docTemplate = `{
                     "description": "Scope: catalog | event (the event's own exercise).",
                     "type": "string"
                 },
+                "Suitability": {
+                    "description": "Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -40602,6 +40647,9 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a console (terminal access). Not meant for events.",
                     "type": "boolean"
+                },
+                "WithoutFlag": {
+                    "type": "integer"
                 }
             }
         },
@@ -41655,6 +41703,13 @@ const docTemplate = `{
         "event.scoringProfileResponse": {
             "type": "object",
             "properties": {
+                "FirstSolveBonus": {
+                    "description": "FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "FloorAtPercent": {
                     "type": "integer"
                 },
@@ -42673,6 +42728,13 @@ const docTemplate = `{
         "event.updateEventScoringProfileRequest": {
             "type": "object",
             "properties": {
+                "FirstSolveBonus": {
+                    "description": "Absent: the saved percents stay.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "FloorAtPercent": {
                     "type": "integer"
                 },
@@ -42972,6 +43034,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "RxBytes": {
+                    "description": "Absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Samples": {
@@ -44634,6 +44697,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "VPNRxBytes": {
+                    "description": "Absent without Access.Traffic, as a team's VPN bytes below.",
                     "type": "integer"
                 },
                 "VPNSessions": {
@@ -44910,6 +44974,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Attempts": {
+                    "description": "Absent on a proxy row without Access.Traffic: there it counts requests.",
                     "type": "integer"
                 },
                 "BytesIn": {
@@ -45027,6 +45092,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "RxBytes": {
+                    "description": "The traffic figures here and below are absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Sessions": {
@@ -46584,6 +46650,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/eventself.challengeFileResponse"
                     }
+                },
+                "FirstSolveBonus": {
+                    "description": "FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.",
+                    "type": "integer"
                 },
                 "GroupID": {
                     "type": "string"
@@ -49761,6 +49831,15 @@ const docTemplate = `{
                         "archived"
                     ]
                 },
+                "Suitability": {
+                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -49787,6 +49866,9 @@ const docTemplate = `{
                 },
                 "VariantCount": {
                     "description": "VariantCount is how many variants the visible snapshot has; null without one (offset pages only).",
+                    "type": "integer"
+                },
+                "WithoutFlag": {
                     "type": "integer"
                 }
             }
@@ -49921,6 +50003,15 @@ const docTemplate = `{
                 "Scope": {
                     "type": "string"
                 },
+                "Suitability": {
+                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -49939,6 +50030,9 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console\nis not meant for events; the event side shows it.",
                     "type": "boolean"
+                },
+                "WithoutFlag": {
+                    "type": "integer"
                 }
             }
         },

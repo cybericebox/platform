@@ -23,6 +23,9 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	if limit <= 0 || limit > pagination.MaxPageSize {
 		limit = pagination.DefaultPageSize
 	}
+	if f.SortBy != "" {
+		return u.listSortedSolutionAttempts(ctx, f, limit)
+	}
 	cursorAt, cursorID := cursorSentinelTime, maxUUID
 	if f.Cursor != uuid.Nil {
 		at, id, err := u.attempts.Cursor(ctx, f.EventID, f.Cursor)
@@ -47,13 +50,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	}
 	items := make([]SolutionAttemptView, 0, len(rows))
 	for _, row := range rows {
-		// A choice is stored by item ids; the organizers read the words, and what is right where no value is pinned.
-		answer := eventChallengeModel.AnswerOfSnapshot(row.Snapshot)
-		row.Answer = answer.Describe(row.Answer)
-		if key := answer.DescribeKey(row.AnswerKey); key != "" {
-			row.ExpectedFlag = key
-		}
-		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName})
+		items = append(items, solutionAttemptView(row))
 	}
 	total, err := u.attempts.Count(ctx, filter)
 	if err != nil {
@@ -64,6 +61,62 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 		result.NextCursor = items[len(items)-1].ID
 	}
 	return result, nil
+}
+
+// listSortedSolutionAttempts answers a page of the log sorted by a chosen column (the handler accepts only the listed
+// ones): the database picks the ids of the
+// page after the (key, id) of the cursor, then their rows are read and put in that order.
+func (u *EventUseCase) listSortedSolutionAttempts(ctx context.Context, f ListSolutionAttemptsFilter, limit int) (SolutionAttemptsListResult, error) {
+	after, err := pagination.DecodeSortCursor(f.SortCursor, f.SortBy, f.SortDesc)
+	if err != nil {
+		return SolutionAttemptsListResult{}, challengeAttemptModel.ErrAttemptCursorInvalid.Err()
+	}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, ReviewPending: f.ReviewPending, FromAt: f.FromAt, ToAt: f.ToAt}
+	keys, err := u.attempts.SortKeys(ctx, filter, f.SortBy, f.SortDesc, after, int32(limit+1)) //nolint:gosec // bounded page size
+	if err != nil {
+		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to sort solution attempts").Err()
+	}
+	result := SolutionAttemptsListResult{Items: []SolutionAttemptView{}}
+	if len(keys) > limit {
+		keys = keys[:limit]
+		last := keys[len(keys)-1]
+		result.HasMore = true
+		result.NextSortCursor = pagination.SortCursor{By: f.SortBy, Desc: f.SortDesc, Key: last.Key, ID: last.ID}.Encode()
+	}
+	if result.Total, err = u.attempts.Count(ctx, filter); err != nil {
+		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count solution attempts").Err()
+	}
+	if len(keys) == 0 {
+		return result, nil
+	}
+	for _, key := range keys {
+		filter.IDs = append(filter.IDs, key.ID)
+	}
+	filter.CursorReceivedAt, filter.CursorID, filter.Limit = cursorSentinelTime, maxUUID, int32(len(keys)) //nolint:gosec // bounded page size
+	rows, err := u.attempts.List(ctx, filter)
+	if err != nil {
+		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list solution attempts").Err()
+	}
+	byID := make(map[uuid.UUID]challengeAttemptRepo.SolutionAttempt, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	for _, key := range keys {
+		if row, ok := byID[key.ID]; ok {
+			result.Items = append(result.Items, solutionAttemptView(row))
+		}
+	}
+	return result, nil
+}
+
+func solutionAttemptView(row challengeAttemptRepo.SolutionAttempt) SolutionAttemptView {
+	// A choice is stored by item ids; the organizers read the words, and what is right where no value is pinned.
+	answer := eventChallengeModel.AnswerOfSnapshot(row.Snapshot)
+	row.Answer = answer.Describe(row.Answer)
+	if key := answer.DescribeKey(row.AnswerKey); key != "" {
+		row.ExpectedFlag = key
+	}
+	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
 }
 
 // DecideSolutionAttempt appends an auditable moderator verdict without

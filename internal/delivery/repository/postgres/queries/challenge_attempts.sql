@@ -103,7 +103,53 @@ WHERE ca.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
   AND (ca.received_at, ca.id) < (sqlc.arg(cursor_received_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
+  -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR ca.id = ANY(sqlc.narg(ids)::uuid[]))
 ORDER BY ca.received_at DESC, ca.id DESC
+LIMIT sqlc.arg(limit_val);
+
+-- name: ListEventSolutionAttemptSortKeys :many
+-- One page of the attempts log sorted by a chosen column: the ids in order with their sort keys. The key is text for
+-- every column (a time and a number are padded so that text order is their order), so one keyset (key, id) pages all of
+-- them; an unknown column sorts by nothing, the caller accepts only the listed ones. The filters are those of
+-- ListEventSolutionAttempts.
+SELECT page.id, page.sort_key
+FROM (
+    SELECT ca.id,
+           (CASE sqlc.arg(sort_by)::text
+                WHEN 'time' THEN to_char(ca.received_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'team' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
+                WHEN 'participant' THEN lower(concat_ws(' ', u.first_name, u.last_name))
+                WHEN 'challenge' THEN lower(COALESCE(ec.snapshot->>'name', ''))
+                WHEN 'result' THEN CASE WHEN ca.effective_correct THEN '1' ELSE '0' END
+                WHEN 'points' THEN lpad(COALESCE(score.points, 0)::text, 12, '0')
+                ELSE '' END)::text AS sort_key
+    FROM effective_challenge_attempts ca
+    JOIN challenge_attempts raw ON raw.id = ca.id
+    JOIN event_teams t ON t.id = ca.event_team_id
+    JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+    JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+    JOIN users u ON u.id = ca.user_id
+    LEFT JOIN event_solved_scores_at(sqlc.arg(event_id)::uuid, NULL, NULL) score
+           ON score.solve AND ca.effective_correct
+          AND score.team_challenge_id = ca.team_challenge_id AND score.solved_at = ca.received_at
+    WHERE ca.event_id = sqlc.arg(event_id)::uuid
+      AND (sqlc.narg(team_id)::uuid IS NULL OR ca.event_team_id = sqlc.narg(team_id)::uuid)
+      AND (sqlc.narg(participant_id)::uuid IS NULL OR ca.user_id = sqlc.narg(participant_id)::uuid)
+      AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
+      AND (sqlc.narg(correct)::bool IS NULL OR ca.effective_correct = sqlc.narg(correct)::bool)
+      AND (sqlc.narg(review_pending)::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+           AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = sqlc.narg(review_pending)::bool)
+      AND (sqlc.narg(from_at)::timestamptz IS NULL OR ca.received_at >= sqlc.narg(from_at)::timestamptz)
+      AND (sqlc.narg(to_at)::timestamptz IS NULL OR ca.received_at < sqlc.narg(to_at)::timestamptz)
+) page
+WHERE sqlc.arg(first_page)::bool
+   OR (sqlc.arg(descending)::bool AND (page.sort_key, page.id) < (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
+   OR (NOT sqlc.arg(descending)::bool AND (page.sort_key, page.id) > (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
+ORDER BY CASE WHEN sqlc.arg(descending)::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.sort_key END ASC,
+         CASE WHEN sqlc.arg(descending)::bool THEN page.id END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.id END ASC
 LIMIT sqlc.arg(limit_val);
 
 -- name: CountEventSolutionAttempts :one

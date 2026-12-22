@@ -9,6 +9,9 @@ SET scoring_mode             = src.scoring_mode,
     dynamic_floor_at_percent = src.dynamic_floor_at_percent,
     force_event_scoring      = src.force_event_scoring,
     static_points            = src.static_points,
+    first_solve_bonus_1      = src.first_solve_bonus_1,
+    first_solve_bonus_2      = src.first_solve_bonus_2,
+    first_solve_bonus_3      = src.first_solve_bonus_3,
     landing_document         = src.landing_document,
     landing_draft            = src.landing_draft
 FROM events src

@@ -44,6 +44,7 @@ type fakeUseCase struct {
 	testID       *uuid.UUID
 	settings     mailUseCase.EventSettingsView
 	journalRows  []dispatchModel.DispatchDetail
+	journalSort  dispatchModel.EventSort
 	// viewer: a read-only event moderator (RequireManageEvent answers like the real access check).
 	viewer bool
 }
@@ -106,6 +107,10 @@ func (f *fakeUseCase) TestEventSMTP(context.Context, uuid.UUID, *mailModel.SMTPI
 func (f *fakeUseCase) ListEventMailJournal(_ context.Context, eventID uuid.UUID, filter dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error) {
 	f.journalEvent, f.journalF = eventID, filter
 	return f.journalRows, int64(len(f.journalRows)), nil
+}
+func (f *fakeUseCase) ListEventMailJournalSorted(_ context.Context, eventID uuid.UUID, filter dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error) {
+	f.journalEvent, f.journalF, f.journalSort = eventID, filter, sort
+	return f.journalRows, int64(len(f.journalRows)), "", nil
 }
 func (f *fakeUseCase) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error {
 	if f.manageDenied {
@@ -222,6 +227,27 @@ func TestEventJournal_ForcesEventAndKeepsFilters(t *testing.T) {
 	require.Equal(t, "email", uc.journalF.Channel)
 	require.Equal(t, "error", uc.journalF.Result)
 	require.Equal(t, "event", uc.journalF.Transport)
+}
+
+func TestEventJournal_SortsByTheListedColumnsOnly(t *testing.T) {
+	uc := &fakeUseCase{}
+	eventID := uuid.Must(uuid.NewV7())
+	base := "/api/events/" + eventID.String() + "/manage/mail/journal?"
+
+	// The cursor of a sorted page is opaque: it is passed on as it is, not read as a dispatch id.
+	w := serve(uc, http.MethodGet, base+"sortBy=recipient&sortDir=asc&cursor=b3BhcXVl&channel=in_app", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.Equal(t, dispatchModel.EventSort{By: "recipient", Desc: false, Channel: "in_app", WithAddress: true, Cursor: "b3BhcXVl"}, uc.journalSort)
+
+	w = serve(uc, http.MethodGet, base+"sortBy=time", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.True(t, uc.journalSort.Desc, "descending unless asked")
+	require.Equal(t, "email", uc.journalSort.Channel)
+
+	for _, query := range []string{"sortBy=password", "sortBy=time%3Bdrop", "sortBy=time&sortDir=up", "sortDir=asc"} {
+		w = serve(uc, http.MethodGet, base+query, "")
+		require.Equal(t, http.StatusBadRequest, w.Code, query)
+	}
 }
 
 func TestEventSMTP_WriteNeedsManageAccess(t *testing.T) {

@@ -619,12 +619,15 @@ func (u *ExerciseUseCase) AuthorizeFileDownload(ctx context.Context, actor Actor
 // visibilityFor turns list filters into repository visibility: non-admins see
 // only what they may read.
 func visibilityFor(actor Actor, f ExercisesFilter) exerciseRepo.Visibility {
-	v := exerciseRepo.Visibility{Scope: f.Scope, Infrastructure: f.Infrastructure}
+	v := exerciseRepo.Visibility{Scope: f.Scope, Infrastructure: f.Infrastructure, Fit: f.Fit}
 	if v.Scope != "catalog" && v.Scope != "event" {
 		v.Scope = ""
 	}
 	if v.Infrastructure != "yes" && v.Infrastructure != "no" {
 		v.Infrastructure = ""
+	}
+	if !exerciseModel.Fit(v.Fit).Valid() {
+		v.Fit = ""
 	}
 	v.EventIDs = f.EventIDs
 	if !actor.has(rbac.PermExercisesRead) {

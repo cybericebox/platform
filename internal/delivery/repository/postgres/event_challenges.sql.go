@@ -293,7 +293,17 @@ WITH challenges AS (
                                     AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
                                THEN e.static_points ELSE ec.points END)
                     ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END)
-               END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
+               END
+               -- plus the bonus of the first place, where the task can give it
+               + CASE WHEN e.scoring_mode IN (0, 1) AND event_answer_is_flag(ec.snapshot)
+                           AND (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) IN (0, 1)
+                      THEN round((CASE WHEN (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
+                                       THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
+                                                       AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
+                                                  THEN e.static_points ELSE ec.points END)
+                                       ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END)
+                                  END) * e.first_solve_bonus_1 / 100.0)::integer
+                      ELSE 0 END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
     FROM event_challenges ec
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
     JOIN events e ON e.id = ee.event_id

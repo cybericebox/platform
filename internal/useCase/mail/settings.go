@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/usertext"
 	"github.com/cybericebox/backend/pkg/email"
 	liberr "github.com/cybericebox/backend/pkg/err"
+	"github.com/cybericebox/backend/pkg/pagination"
 	"github.com/cybericebox/backend/pkg/tools"
 )
 
@@ -681,17 +682,69 @@ func (u *MailUseCase) testEventSMTP(ctx context.Context, eventID uuid.UUID, in *
 
 // ListEventMailJournal is the delivery journal restricted to one Event.
 func (u *MailUseCase) ListEventMailJournal(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error) {
-	f.Event = eventID.String()
-	// An Event knows two routes, its own SMTP and the platform: a delivery
-	// through the server-config fallback counts as the platform, in the filter
-	// and in the rows.
-	if f.Transport == dispatchModel.TransportPlatform || f.Transport == dispatchModel.TransportEnv {
-		f.Transport = dispatchModel.TransportPlatform + "," + dispatchModel.TransportEnv
-	}
+	f = eventJournalFilter(eventID, f)
 	rows, total, err := u.dispatches.List(ctx, f)
 	if err != nil {
 		return nil, 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event mail journal").Err()
 	}
+	showPlatformRoute(rows)
+	return rows, total, nil
+}
+
+// ListEventMailJournalSorted answers a page of the journal in the chosen order: the database picks the ids of the page
+// after the (key, id) of the cursor, then their rows are read and put in that order. next is "" on the last page; a
+// cursor of another order is pagination.ErrInvalidCursor.
+func (u *MailUseCase) ListEventMailJournalSorted(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) (out []dispatchModel.DispatchDetail, total int64, next string, err error) {
+	after, err := pagination.DecodeSortCursor(sort.Cursor, sort.By, sort.Desc)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	f = eventJournalFilter(eventID, f)
+	limit := int(f.Limit) - 1 // the filter carries one extra row, as the plain list does
+	f.Cursor = ""
+	keys, err := u.dispatches.SortKeys(ctx, eventID, f, sort, after, f.Limit)
+	if err != nil {
+		return nil, 0, "", model.ErrPlatform.WithError(err).WithMessage("Failed to sort event mail journal").Err()
+	}
+	if len(keys) > limit {
+		keys = keys[:limit]
+		last := keys[len(keys)-1]
+		next = pagination.SortCursor{By: sort.By, Desc: sort.Desc, Key: last.Key, ID: last.ID}.Encode()
+	}
+	// An empty list of ids still counts the total of the filter.
+	f.IDs = make([]uuid.UUID, 0, len(keys))
+	for _, key := range keys {
+		f.IDs = append(f.IDs, key.ID)
+	}
+	rows, total, err := u.dispatches.List(ctx, f)
+	if err != nil {
+		return nil, 0, "", model.ErrPlatform.WithError(err).WithMessage("Failed to list event mail journal").Err()
+	}
+	byID := make(map[uuid.UUID]dispatchModel.DispatchDetail, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	out = make([]dispatchModel.DispatchDetail, 0, len(keys))
+	for _, key := range keys {
+		if row, ok := byID[key.ID]; ok {
+			out = append(out, row)
+		}
+	}
+	showPlatformRoute(out)
+	return out, total, next, nil
+}
+
+// eventJournalFilter forces the event. An Event knows two routes, its own SMTP and the platform: a delivery through
+// the server-config fallback counts as the platform, in the filter and in the rows (showPlatformRoute).
+func eventJournalFilter(eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) dispatchModel.ListDispatchesFilter {
+	f.Event = eventID.String()
+	if f.Transport == dispatchModel.TransportPlatform || f.Transport == dispatchModel.TransportEnv {
+		f.Transport = dispatchModel.TransportPlatform + "," + dispatchModel.TransportEnv
+	}
+	return f
+}
+
+func showPlatformRoute(rows []dispatchModel.DispatchDetail) {
 	for i := range rows {
 		for j := range rows[i].Targets {
 			if rows[i].Targets[j].Transport == dispatchModel.TransportEnv {
@@ -699,7 +752,6 @@ func (u *MailUseCase) ListEventMailJournal(ctx context.Context, eventID uuid.UUI
 			}
 		}
 	}
-	return rows, total, nil
 }
 
 // --- helpers ---

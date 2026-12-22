@@ -60,6 +60,7 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                               WHERE exercise_available_to_event(exercises.id, selected.event_id))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
+  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid))
   AND (exercises.created_at, exercises.id) < (sqlc.arg(cursor_created_at)::timestamptz, sqlc.arg(cursor_id)::uuid)
 ORDER BY exercises.created_at DESC, exercises.id DESC
@@ -84,6 +85,7 @@ WHERE (sqlc.arg(search)::text = '' OR COALESCE(visible.name, exercises.name) ILI
                               WHERE exercise_available_to_event(exercises.id, selected.event_id))))
   AND (sqlc.arg(infrastructure)::text = ''
     OR COALESCE(exercise_variants_have_infrastructure(visible.variants), false) = (sqlc.arg(infrastructure)::text = 'yes'))
+  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(exercises.published_version_id) = sqlc.arg(fit)::text)
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(exercises.id, sqlc.narg(viewer_id)::uuid));
 
 -- name: ListExercisesPage :many
@@ -144,6 +146,7 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
+                  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT sqlc.embed(exercises), listed.status, listed.author_name,
        listed.visible_name, listed.visible_description, listed.visible_tags,
@@ -233,6 +236,7 @@ WITH listed AS (SELECT e.id,
                   -- The level shown is the rounded average; a task without one never passes a range.
                   AND (sqlc.arg(difficulty_min)::int = 0 OR round(version.avg_difficulty) >= sqlc.arg(difficulty_min)::int)
                   AND (sqlc.arg(difficulty_max)::int = 0 OR round(version.avg_difficulty) <= sqlc.arg(difficulty_max)::int)
+                  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
                   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid)))
 SELECT count(*)
 FROM listed
@@ -350,6 +354,8 @@ SELECT e.id,
        COALESCE(NULLIF(owner.internal_name, ''), owner.name, '')::text AS owner_event_name,
        COALESCE(source_version.name, source.name, '')::text AS forked_from_name,
        exercise_has_infrastructure(e.id)::boolean AS infrastructure,
+       exercise_version_fit(e.published_version_id)::text AS fit,
+       exercise_version_without_flag(e.published_version_id)::integer AS without_flag,
        proposal.id AS pending_proposal_id
 FROM exercises e
 LEFT JOIN events owner ON owner.id = e.owner_event_id

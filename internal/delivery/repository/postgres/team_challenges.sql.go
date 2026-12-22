@@ -1209,6 +1209,7 @@ const listTeamSolveAwards = `-- name: ListTeamSolveAwards :many
 SELECT tc.id AS team_challenge_id,
        COALESCE(score.points, 0)::integer AS awarded_points,
        COALESCE(hint.penalty, 0)::integer AS hint_penalty,
+       COALESCE(score.bonus, 0)::integer AS first_solve_bonus,
        solver.user_id::uuid AS solver_id,
        solver.name::text AS solver_name
 FROM team_challenges tc
@@ -1220,7 +1221,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) solver
 LEFT JOIN (
-    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points
+    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points, sum(s.bonus)::integer AS bonus
     FROM event_teams team
     CROSS JOIN LATERAL event_solved_scores_at(team.event_id, NULL, NULL) s
     WHERE team.id = $1 AND s.event_team_id = team.id
@@ -1241,6 +1242,7 @@ type ListTeamSolveAwardsRow struct {
 	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
 	AwardedPoints   int32     `json:"awarded_points"`
 	HintPenalty     int32     `json:"hint_penalty"`
+	FirstSolveBonus int32     `json:"first_solve_bonus"`
 	SolverID        uuid.UUID `json:"solver_id"`
 	SolverName      string    `json:"solver_name"`
 }
@@ -1260,6 +1262,7 @@ func (q *Queries) ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID
 			&i.TeamChallengeID,
 			&i.AwardedPoints,
 			&i.HintPenalty,
+			&i.FirstSolveBonus,
 			&i.SolverID,
 			&i.SolverName,
 		); err != nil {

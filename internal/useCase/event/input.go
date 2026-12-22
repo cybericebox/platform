@@ -103,6 +103,8 @@ type UpdateEventScoringProfileInput struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
 	StaticPoints      *int32
+	// FirstSolveBonus is nil when the client keeps the saved percents.
+	FirstSolveBonus *[3]int32
 }
 
 type BulkUpdateChallengeScoringInput struct {
@@ -266,6 +268,10 @@ type ListSolutionAttemptsFilter struct {
 	FromAt, ToAt  *time.Time
 	Cursor        uuid.UUID
 	PageSize      int
+	// SortBy "" keeps the newest-first list with its id cursor; a column sorts the list and pages it with SortCursor.
+	SortBy     string
+	SortDesc   bool
+	SortCursor string
 }
 
 type DecideSolutionAttemptInput struct {

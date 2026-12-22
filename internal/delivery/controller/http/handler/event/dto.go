@@ -320,13 +320,16 @@ type reviewFormDeliveryRequest struct {
 }
 
 type scoringProfileResponse struct {
-	Mode              int16     `json:"Mode"`
-	MinPoints         int32     `json:"MinPoints"`
-	MaxPoints         int32     `json:"MaxPoints"`
-	FloorAtPercent    int32     `json:"FloorAtPercent"`
-	ForceEventScoring bool      `json:"ForceEventScoring"`
-	StaticPoints      *int32    `json:"StaticPoints"` // static scoring's one value; null = each task's own points
-	UpdatedAt         time.Time `json:"UpdatedAt"`
+	Mode              int16  `json:"Mode"`
+	MinPoints         int32  `json:"MinPoints"`
+	MaxPoints         int32  `json:"MaxPoints"`
+	FloorAtPercent    int32  `json:"FloorAtPercent"`
+	ForceEventScoring bool   `json:"ForceEventScoring"`
+	StaticPoints      *int32 `json:"StaticPoints"` // static scoring's one value; null = each task's own points
+	// FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.
+	// It counts in static scoring and in scoring by the number of solves.
+	FirstSolveBonus [3]int32  `json:"FirstSolveBonus"`
+	UpdatedAt       time.Time `json:"UpdatedAt"`
 }
 
 type updateScoringProfileRequest struct {
@@ -341,6 +344,8 @@ type updateScoringProfileRequest struct {
 type updateEventScoringProfileRequest struct {
 	updateScoringProfileRequest
 	StaticPoints *int32 `json:"StaticPoints"`
+	// Absent: the saved percents stay.
+	FirstSolveBonus *[3]int32 `json:"FirstSolveBonus"`
 }
 
 type bulkUpdateChallengeScoringRequest struct {
@@ -442,7 +447,7 @@ func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignment
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {
 	p := v.Profile
-	return scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, StaticPoints: v.StaticPoints, UpdatedAt: v.UpdatedAt}
+	return scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, StaticPoints: v.StaticPoints, FirstSolveBonus: v.FirstSolveBonus, UpdatedAt: v.UpdatedAt}
 }
 
 func (r updateScoringProfileRequest) profile() eventModel.ScoringProfile {
@@ -450,7 +455,7 @@ func (r updateScoringProfileRequest) profile() eventModel.ScoringProfile {
 }
 
 func (r updateEventScoringProfileRequest) toInput() eventUseCase.UpdateEventScoringProfileInput {
-	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, StaticPoints: r.StaticPoints}
+	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, StaticPoints: r.StaticPoints, FirstSolveBonus: r.FirstSolveBonus}
 }
 
 func toResponse(v eventUseCase.EventView) eventResponse {
@@ -883,6 +888,9 @@ type publishedExerciseChoiceResponse struct {
 	// Scope: catalog | event (the event's own exercise).
 	Scope          string `json:"Scope"`
 	Infrastructure bool   `json:"Infrastructure"`
+	// Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.
+	Fit         string `json:"Suitability" enums:"competition,mixed,not_for_events"`
+	WithoutFlag int    `json:"WithoutFlag"`
 	// UsesConsole: some device of the published version has a console (terminal access). Not meant for events.
 	UsesConsole bool `json:"UsesConsole"`
 	// Attached: the event already uses it (or its fork family).

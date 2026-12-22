@@ -9,6 +9,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/pkg/pagination"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 )
@@ -21,6 +22,7 @@ type Queries interface {
 	UpsertDispatchTarget(ctx context.Context, arg postgres.UpsertDispatchTargetParams) error
 	GetActiveChannels(ctx context.Context, arg postgres.GetActiveChannelsParams) ([]string, error)
 	GetDispatch(ctx context.Context, id uuid.UUID) (postgres.GetDispatchRow, error)
+	ListDispatchSortKeys(ctx context.Context, arg postgres.ListDispatchSortKeysParams) ([]postgres.ListDispatchSortKeysRow, error)
 	ListDispatches(ctx context.Context, arg postgres.ListDispatchesParams) ([]postgres.ListDispatchesRow, error)
 	CountDispatches(ctx context.Context, arg postgres.CountDispatchesParams) (int64, error)
 	FacetDispatches(
@@ -154,6 +156,29 @@ func (r *Repository) Get(ctx context.Context, id uuid.UUID) (dispatchModel.Dispa
 	return toInfo(journalRow(row)), nil
 }
 
+// SortKeys returns one page of an event journal in the given order, after the cursor (nil = the first page). The
+// event filter of f is required.
+func (r *Repository) SortKeys(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort, after *pagination.SortCursor, limit int32) ([]dispatchModel.SortKey, error) {
+	params := postgres.ListDispatchSortKeysParams{
+		SortBy: sort.By, WithAddress: sort.WithAddress, ShownChannel: sort.Channel, EventID: eventID,
+		TypeFilter: f.Type, StatusFilter: f.Status, UserFilter: f.User, FromFilter: f.From, ToFilter: f.To, RecipientFilter: f.Recipient,
+		ChannelFilter: f.Channel, ResultFilter: f.Result, TransportFilter: f.Transport,
+		Descending: sort.Desc, FirstPage: after == nil, LimitVal: limit,
+	}
+	if after != nil {
+		params.AfterKey, params.AfterID = after.Key, after.ID
+	}
+	rows, err := r.q.ListDispatchSortKeys(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dispatchModel.SortKey, len(rows))
+	for i, row := range rows {
+		out[i] = dispatchModel.SortKey{ID: row.ID, Key: row.SortKey}
+	}
+	return out, nil
+}
+
 // List returns one journal page with every dispatch's targets.
 func (r *Repository) List(ctx context.Context, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error) {
 	rows, err := r.q.ListDispatches(ctx, postgres.ListDispatchesParams{
@@ -172,6 +197,7 @@ func (r *Repository) List(ctx context.Context, f dispatchModel.ListDispatchesFil
 		OffsetVal:       f.Offset,
 		SortBy:          f.SortBy,
 		SortDir:         f.SortDir,
+		Ids:             f.IDs,
 	})
 	if err != nil {
 		return nil, 0, err

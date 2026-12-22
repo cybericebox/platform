@@ -135,6 +135,7 @@ type Visibility struct {
 	Scope          string
 	EventIDs       []uuid.UUID
 	Infrastructure string
+	Fit            string
 	ViewerID       uuid.NullUUID
 }
 
@@ -208,6 +209,7 @@ func (r *Repository) ListCursor(ctx context.Context, p ListParams) ([]Listed, er
 		Scope:           p.Visibility.Scope,
 		EventIds:        p.Visibility.EventIDs,
 		Infrastructure:  p.Visibility.Infrastructure,
+		Fit:             p.Visibility.Fit,
 		ViewerID:        p.Visibility.ViewerID,
 		CursorCreatedAt: p.CursorCreatedAt,
 		CursorID:        p.CursorID,
@@ -232,7 +234,7 @@ func (r *Repository) ListPage(ctx context.Context, p PageParams) ([]Listed, erro
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
 		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
 		SortBy: p.SortBy, SortDir: p.SortDir, LimitVal: p.Limit, OffsetVal: p.Offset,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, ViewerID: p.Visibility.ViewerID,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fit: p.Visibility.Fit, ViewerID: p.Visibility.ViewerID,
 	})
 	if err != nil {
 		return nil, err
@@ -269,7 +271,7 @@ func (r *Repository) CountPage(ctx context.Context, p PageParams) (int64, error)
 	return r.q.CountExercisesPage(ctx, postgres.CountExercisesPageParams{
 		Search: p.Search, Tags: orEmpty(p.Tags), TagsAll: orEmpty(p.TagsAll), TagsNone: orEmpty(p.TagsNone), AuthorIds: orEmpty(p.AuthorIDs),
 		Statuses: p.statuses(), Archived: p.Archived, DifficultyMin: p.DifficultyMin, DifficultyMax: p.DifficultyMax,
-		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, ViewerID: p.Visibility.ViewerID,
+		Scope: p.Visibility.Scope, EventIds: p.Visibility.EventIDs, Infrastructure: p.Visibility.Infrastructure, Fit: p.Visibility.Fit, ViewerID: p.Visibility.ViewerID,
 	})
 }
 
@@ -892,6 +894,8 @@ type CardExtras struct {
 	OwnerEventName    string
 	ForkedFromName    string
 	Infrastructure    bool
+	Fit               string
+	WithoutFlag       int
 	PendingProposalID uuid.NullUUID
 }
 
@@ -905,7 +909,7 @@ func (r *Repository) CardExtras(ctx context.Context, ids []uuid.UUID) (map[uuid.
 		return nil, err
 	}
 	for _, row := range rows {
-		out[row.ID] = CardExtras{OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, PendingProposalID: row.PendingProposalID}
+		out[row.ID] = CardExtras{OwnerEventName: row.OwnerEventName, ForkedFromName: row.ForkedFromName, Infrastructure: row.Infrastructure, Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), PendingProposalID: row.PendingProposalID}
 	}
 	return out, nil
 }

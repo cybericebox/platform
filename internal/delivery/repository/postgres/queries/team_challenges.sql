@@ -318,6 +318,7 @@ LIMIT 1000;
 SELECT tc.id AS team_challenge_id,
        COALESCE(score.points, 0)::integer AS awarded_points,
        COALESCE(hint.penalty, 0)::integer AS hint_penalty,
+       COALESCE(score.bonus, 0)::integer AS first_solve_bonus,
        solver.user_id::uuid AS solver_id,
        solver.name::text AS solver_name
 FROM team_challenges tc
@@ -329,7 +330,7 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) solver
 LEFT JOIN (
-    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points
+    SELECT s.team_challenge_id::uuid AS team_challenge_id, sum(s.points)::integer AS points, sum(s.bonus)::integer AS bonus
     FROM event_teams team
     CROSS JOIN LATERAL event_solved_scores_at(team.event_id, NULL, NULL) s
     WHERE team.id = sqlc.arg(event_team_id) AND s.event_team_id = team.id

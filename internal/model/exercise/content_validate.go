@@ -10,6 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/gofrs/uuid"
+
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 )
 
 // Limits of a theory task.
@@ -31,22 +33,41 @@ const (
 	MaxTheoryVideoBytes = 50 << 20
 )
 
-// ValidateContentSizes refuses a picture or a film of a theory task over its limit; size gives the bytes of a file.
-func (v Variant) ValidateContentSizes(size func(uuid.UUID) (int64, error)) error {
-	limits := map[ContentType]int64{ContentImage: MaxTheoryImageBytes, ContentVideo: MaxTheoryVideoBytes}
+// StoredFile is what the media check reads of a file.
+type StoredFile interface {
+	Size(id uuid.UUID) (int64, error)
+	// Head is the first mediaModel.InlineHeadBytes of the content (fewer for a shorter file).
+	Head(id uuid.UUID) ([]byte, error)
+}
+
+// ValidateContentMedia refuses a picture or a film of a theory task over its limit or of a type a page does not show
+// (PNG, JPEG, WebP; MP4, WebM), judged by the content and not the name. A block without a file yet passes: a draft keeps
+// what is half-filled.
+func (v Variant) ValidateContentMedia(files StoredFile) error {
+	kinds := map[ContentType]struct {
+		limit int64
+		media string
+	}{ContentImage: {MaxTheoryImageBytes, "image/"}, ContentVideo: {MaxTheoryVideoBytes, "video/"}}
 	for _, task := range v.Tasks {
 		for i, block := range task.Content {
-			limit, limited := limits[block.Type]
-			if !limited {
+			kind, checked := kinds[block.Type]
+			if !checked || block.FileID == uuid.Nil {
 				continue
 			}
-			n, err := size(block.FileID)
+			field := fmt.Sprintf("content[%d].file", i+1)
+			n, err := files.Size(block.FileID)
 			if err != nil {
 				return err
 			}
-			if n > limit {
-				return forTask(ErrTheoryMediaTooLarge, task).WithPublicContext("field", fmt.Sprintf("content[%d].file", i+1)).
-					WithPublicContext("limit", limit).Err()
+			if n > kind.limit {
+				return forTask(ErrTheoryMediaTooLarge, task).WithPublicContext("field", field).WithPublicContext("limit", kind.limit).Err()
+			}
+			head, err := files.Head(block.FileID)
+			if err != nil {
+				return err
+			}
+			if contentType, ok := mediaModel.InlineType(head); !ok || !strings.HasPrefix(contentType, kind.media) {
+				return forTask(ErrTheoryMediaType, task).WithPublicContext("field", field).Err()
 			}
 		}
 	}

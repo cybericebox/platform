@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/pkg/pagination"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
@@ -22,6 +23,7 @@ type Queries interface {
 	GetTeamChallengeScoringContext(context.Context, uuid.UUID) (postgres.GetTeamChallengeScoringContextRow, error)
 	UpsertTeamChallengeSolve(context.Context, postgres.UpsertTeamChallengeSolveParams) error
 	DeleteTeamChallengeSolve(context.Context, uuid.UUID) error
+	ListEventSolutionAttemptSortKeys(context.Context, postgres.ListEventSolutionAttemptSortKeysParams) ([]postgres.ListEventSolutionAttemptSortKeysRow, error)
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
@@ -267,6 +269,35 @@ type ListFilter struct {
 	CursorReceivedAt time.Time
 	CursorID         uuid.UUID
 	Limit            int32
+	// IDs, when set, keeps only these rows (one page of a sorted log).
+	IDs []uuid.UUID
+}
+
+// SortKey is one row of a sorted page: the attempt and the value it is sorted by.
+type SortKey struct {
+	ID  uuid.UUID
+	Key string
+}
+
+// SortKeys returns one page of the log sorted by `by`, after the cursor (nil = the first page).
+func (r *Repository) SortKeys(ctx context.Context, f ListFilter, by string, desc bool, after *pagination.SortCursor, limit int32) ([]SortKey, error) {
+	params := postgres.ListEventSolutionAttemptSortKeysParams{
+		SortBy: by, EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID),
+		Correct: optionalBool(f.Correct), ReviewPending: optionalBool(f.ReviewPending), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
+		Descending: desc, FirstPage: after == nil, LimitVal: limit,
+	}
+	if after != nil {
+		params.AfterKey, params.AfterID = after.Key, after.ID
+	}
+	rows, err := r.q.ListEventSolutionAttemptSortKeys(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SortKey, len(rows))
+	for i, row := range rows {
+		out[i] = SortKey{ID: row.ID, Key: row.SortKey}
+	}
+	return out, nil
 }
 
 type SolutionAttempt struct {
@@ -300,7 +331,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	rows, err := r.q.ListEventSolutionAttempts(ctx, postgres.ListEventSolutionAttemptsParams{
 		EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID),
 		Correct: optionalBool(f.Correct), ReviewPending: optionalBool(f.ReviewPending), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
-		CursorReceivedAt: f.CursorReceivedAt, CursorID: f.CursorID, LimitVal: f.Limit,
+		CursorReceivedAt: f.CursorReceivedAt, CursorID: f.CursorID, LimitVal: f.Limit, Ids: f.IDs,
 	})
 	if err != nil {
 		return nil, err

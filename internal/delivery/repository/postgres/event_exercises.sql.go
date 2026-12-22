@@ -322,6 +322,8 @@ func (q *Queries) GetEventExerciseByID(ctx context.Context, arg GetEventExercise
 const listEventCatalog = `-- name: ListEventCatalog :many
 SELECT ex.id, published.name, published.description, published.tags, ex.scope, ex.published_version_id::uuid AS published_version_id,
        exercise_has_infrastructure(ex.id)::boolean AS infrastructure,
+       exercise_version_fit(ex.published_version_id)::text AS fit,
+       exercise_version_without_flag(ex.published_version_id)::integer AS without_flag,
        -- The published version's first variant, as the catalog table shows it: the average difficulty (NULL scans
        -- badly, hence the flag), the subtask count (NULL without a variant) and the subtask names in order.
        (published.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -356,20 +358,21 @@ WHERE ex.published_version_id IS NOT NULL
     OR published.description ILIKE '%' || $2::text || '%')
   AND ($3::text = ''
     OR exercise_has_infrastructure(ex.id) = ($3::text = 'yes'))
-  AND (coalesce(cardinality($4::text[]), 0) = 0 OR published.tags && $4::text[])
+  AND ($4::text = '' OR exercise_version_fit(ex.published_version_id) = $4::text)
+  AND (coalesce(cardinality($5::text[]), 0) = 0 OR published.tags && $5::text[])
   -- difficulties: the rounded average level 1..6 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
-  AND (coalesce(cardinality($5::int[]), 0) = 0
-    OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY ($5::int[]))
+  AND (coalesce(cardinality($6::int[]), 0) = 0
+    OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY ($6::int[]))
   -- attached: yes or no keeps only the exercises the event already uses (or not); '' keeps both.
-  AND ($6::text = ''
+  AND ($7::text = ''
     OR EXISTS (SELECT 1
                FROM event_exercises ee
                JOIN exercises attached ON attached.id = ee.exercise_id
                WHERE ee.event_id = $1
                  AND ee.status = 0
                  AND (attached.id = ex.id OR attached.forked_from_exercise_id = ex.id
-                   OR ex.forked_from_exercise_id = attached.id)) = ($6::text = 'yes'))
+                   OR ex.forked_from_exercise_id = attached.id)) = ($7::text = 'yes'))
 ORDER BY ex.scope DESC, lower(published.name), ex.id
 LIMIT 100
 `
@@ -378,6 +381,7 @@ type ListEventCatalogParams struct {
 	EventID        uuid.UUID `json:"event_id"`
 	Search         string    `json:"search"`
 	Infrastructure string    `json:"infrastructure"`
+	Fit            string    `json:"fit"`
 	Tags           []string  `json:"tags"`
 	Difficulties   []int32   `json:"difficulties"`
 	Attached       string    `json:"attached"`
@@ -391,6 +395,8 @@ type ListEventCatalogRow struct {
 	Scope              int16     `json:"scope"`
 	PublishedVersionID uuid.UUID `json:"published_version_id"`
 	Infrastructure     bool      `json:"infrastructure"`
+	Fit                string    `json:"fit"`
+	WithoutFlag        int32     `json:"without_flag"`
 	HasAvgDifficulty   bool      `json:"has_avg_difficulty"`
 	AvgDifficulty      float64   `json:"avg_difficulty"`
 	HasTaskCount       bool      `json:"has_task_count"`
@@ -407,6 +413,7 @@ func (q *Queries) ListEventCatalog(ctx context.Context, arg ListEventCatalogPara
 		arg.EventID,
 		arg.Search,
 		arg.Infrastructure,
+		arg.Fit,
 		arg.Tags,
 		arg.Difficulties,
 		arg.Attached,
@@ -426,6 +433,8 @@ func (q *Queries) ListEventCatalog(ctx context.Context, arg ListEventCatalogPara
 			&i.Scope,
 			&i.PublishedVersionID,
 			&i.Infrastructure,
+			&i.Fit,
+			&i.WithoutFlag,
 			&i.HasAvgDifficulty,
 			&i.AvgDifficulty,
 			&i.HasTaskCount,

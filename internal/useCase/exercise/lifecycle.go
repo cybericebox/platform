@@ -81,7 +81,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
-	if err = u.requireContentSizes(ctx, version.Variants); err != nil {
+	if err = u.requireContentMedia(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
 	// Snapshot which secret fields the caller actually submitted BEFORE the
@@ -158,9 +158,6 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 		return VersionView{}, err
 	}
 	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
-		return VersionView{}, err
-	}
-	if err = session.requireBootstrapSizes(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
 	if err = session.adoptFiles(ctx, exerciseID, version.Variants); err != nil {
@@ -310,6 +307,10 @@ func (u *ExerciseUseCase) PublishDraft(ctx context.Context, exerciseID uuid.UUID
 // yet created has none).
 func (u *ExerciseUseCase) requirePublishable(ctx context.Context, e exerciseModel.Exercise, version *exerciseModel.ExerciseVersion) error {
 	if err := version.ValidateForPublish(); err != nil {
+		return err
+	}
+	// The type of a theory picture or film is read from its content again: an author does not learn it from a broken page.
+	if err := u.requireContentMedia(ctx, version.Variants); err != nil {
 		return err
 	}
 	if err := u.requireProfilesSupported(ctx, version.Variants); err != nil {
