@@ -4,8 +4,9 @@ import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
 import {getAnalyticsTasks} from "@/api/manageAnalyticsTasks";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
+import {getManageConfig} from "@/api/manage";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
+import {ManageTable, type ManageTableState, ManageTableSearch} from "@/components/event/manage/ManageTable";
 import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import {sortRows, type FilterSpec} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
@@ -46,13 +47,16 @@ export function AnalyticsTasks() {
         placeholderData: keepPreviousData,
     });
     const data = tasks.data;
+    // Groups exist only on a board of tiles. Who may not read the settings of the event gets the list view: no groups.
+    const config = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), refetchOnWindowFocus: false, retry: false});
+    const tiles = config.data?.BoardView === "tiles";
     // The first option of each list is “all of them”, which a filter does not need.
-    const specs: FilterSpec[] = [
+    const specs: FilterSpec[] = tiles ? [
         {key: "group", param: "group", kind: "one", label: t("manage.analytics.tasks.filter.group"), options: groupOptions(data?.Groups ?? []).slice(1)},
-    ];
+    ] : [];
     const table = useTableState(specs, {key: "order", desc: false});
     const groups = useTableState([], {key: "order", desc: false}, {prefix: "groups."});
-    const filters: TaskFilters = {search: table.search, group: table.drafts.group?.values?.[0] ?? allGroups};
+    const filters: TaskFilters = {search: table.search, group: tiles ? table.drafts.group?.values?.[0] ?? allGroups : allGroups};
     const rows = sortRows(filterTasks(data?.Tasks ?? [], filters).filter(row => !filter.task || row.ChallengeID === filter.task), table.sort, taskSortValue);
     const groupRows = sortRows(data?.Groups ?? [], groups.sort, (group, key) => key === "group" ? groupName(group) : key === "tasks" ? group.Tasks : key === "attempts" ? group.Attempts
         : key === "tried" ? group.TeamsTried : key === "solves" ? group.Solves : key === "rate" ? group.TeamsTried > 0 ? group.SolveRate : null : null);
@@ -67,12 +71,14 @@ export function AnalyticsTasks() {
     const status = <LiveStatus freshness={{kind: "polling", seconds: TASKS_POLL_SECONDS, failing: tasks.isError}} updatedAt={tasks.dataUpdatedAt} />;
     const actions = <>{status}<AnalyticsExportButton eventID={eventID} section="tasks" period={filter.period} disabled={!data} /></>;
 
-    const toolbar = <TableToolbar table={table} specs={specs} searchLabel={t("manage.analytics.tasks.search")} />;
+    // The only filter is the group: without groups there is the search alone.
+    const toolbar = tiles ? <TableToolbar table={table} specs={specs} searchLabel={t("manage.analytics.tasks.search")} />
+        : <ManageTableSearch value={table.search} onChange={table.setSearch} label={t("manage.analytics.tasks.search")} />;
 
     return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} task />}>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.stats.label")}>
             <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number.format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : undefined} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number.format(totals.hints) : "—"} note={data ? t("manage.analytics.tasks.stat.hintsNote", {points: number.format(totals.hintPoints)}) : undefined} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number.format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
         </AnalyticsStatGrid>
 
         <ManageTable cards event={event} state={tableState} busy={tasks.isPlaceholderData}
@@ -93,7 +99,7 @@ export function AnalyticsTasks() {
             footer={<div className="event-manage-table__footer"><div className="event-manage-table__meta"><span>{t("manage.table.total", {count: rows.length})}</span></div></div>}>
             <tbody>{rows.map(row => <tr key={row.ChallengeID} className="is-clickable" onClick={() => setOpenID(row.ChallengeID)}>
                 <td><button className="event-analytics-tasks__name" type="button" onClick={() => setOpenID(row.ChallengeID)}>
-                    <span title={row.Name}>{row.Name}</span><small>{groupName(row)} · {t("manage.analytics.tasks.points", {points: row.Points})}</small>
+                    <span title={row.Name}>{row.Name}</span><small>{tiles && `${groupName(row)} · `}{t("manage.analytics.tasks.points", {points: row.Points})}</small>
                 </button></td>
                 <td>{difficultyLabel(row.Difficulty)}</td>
                 <td className="ib-num">{number.format(row.Attempts)}</td>
@@ -107,7 +113,7 @@ export function AnalyticsTasks() {
             </tr>)}</tbody>
         </ManageTable>
 
-        <SectionBlock title={t("manage.analytics.tasks.groups.title")} subtitle={t("manage.analytics.tasks.groups.subtitle")} hint={tm("manage.analytics.tasks.groups.hint")}>
+        {tiles && <SectionBlock title={t("manage.analytics.tasks.groups.title")} subtitle={t("manage.analytics.tasks.groups.subtitle")} hint={tm("manage.analytics.tasks.groups.hint")}>
             <div className="event-analytics-tasks__table">
                 <ManageTable cards event={event} state={groupsState} loadingLabel={t("manage.analytics.tasks.loading")} emptyMessage={t("manage.analytics.tasks.groups.empty")} errorMessage={t("manage.analytics.tasks.loadFailed")} onRetry={retry} error={tasks.error}
                     head={<tr>
@@ -128,7 +134,7 @@ export function AnalyticsTasks() {
                     </tr>)}</tbody>
                 </ManageTable>
             </div>
-        </SectionBlock>
+        </SectionBlock>}
 
         <TaskDrawer eventID={eventID} challengeID={openID} period={filter.period} onClose={() => setOpenID(null)} />
     </AnalyticsPage>;

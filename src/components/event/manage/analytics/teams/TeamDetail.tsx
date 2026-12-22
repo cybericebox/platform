@@ -23,7 +23,7 @@ function StandFacts({stand}: {stand: StandTeam}) {
         [t("manage.analytics.stands.col.memory"), stand.Resources.Devices === 0 ? noValue : formatBytes(stand.Resources.PeakMemoryBytes)],
         [t("manage.analytics.stands.col.restarts"), stand.Resources.Devices === 0 ? noValue : formatCount(stand.Resources.Restarts)],
         [t("manage.analytics.stands.col.vpn"), stand.VPN.Sessions === 0 ? t("manage.analytics.stands.vpn.none")
-            : `${t("manage.analytics.stands.vpn.users", {users: stand.VPN.Users, members: stand.VPN.Members})} · ${t("manage.analytics.stands.vpn.traffic", {time: formatDuration(stand.VPN.Seconds), traffic: formatBytes(stand.VPN.RxBytes + stand.VPN.TxBytes)})}`],
+            : `${t("manage.analytics.stands.vpn.users", {users: stand.VPN.Users, members: stand.VPN.Members})} · ${formatDuration(stand.VPN.Seconds)}`],
     ];
     return <section className="event-analytics-teams__facts" aria-label={t("manage.analytics.teams.col.stand")}>
         <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -47,7 +47,6 @@ function Members({users}: {users: UsageUser[]}) {
                 <th scope="col">{t("manage.analytics.usage.col.lab")}</th>
                 <th scope="col">{t("manage.analytics.usage.col.sessions")}</th>
                 <th scope="col">{t("manage.analytics.usage.col.time")}</th>
-                <th scope="col">{t("manage.analytics.usage.col.traffic")}</th>
             </tr></thead>
             <tbody>{users.map(user => {
                 const expanded = open === user.UserID;
@@ -61,9 +60,8 @@ function Members({users}: {users: UsageUser[]}) {
                         <td className="event-manage-table__nowrap"><LastActivity at={user.LastLabAt} /></td>
                         <td>{user.VPN.Sessions === 0 ? noValue : formatCount(user.VPN.Sessions)}</td>
                         <td className="event-manage-table__nowrap">{user.VPN.Sessions === 0 ? noValue : formatDuration(user.VPN.Seconds)}</td>
-                        <td className="event-manage-table__nowrap">{user.VPN.Sessions === 0 ? noValue : formatBytes(user.VPN.RxBytes + user.VPN.TxBytes)}</td>
                     </tr>
-                    {expanded && <tr><td colSpan={7}><MemberDetail user={user} /></td></tr>}
+                    {expanded && <tr><td colSpan={6}><MemberDetail user={user} /></td></tr>}
                 </Fragment>;
             })}</tbody>
         </table></div>

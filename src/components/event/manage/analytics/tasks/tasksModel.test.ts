@@ -47,7 +47,7 @@ describe("task filters", () => {
 describe("totals", () => {
     it("counts solved tasks and hints", () => {
         const rows = [row(), row({Solves: 0, HintsOpened: 1, HintPoints: 5})];
-        expect(taskTotals(rows)).toEqual({tasks: 2, solved: 1, hints: 3, hintPoints: 25});
+        expect(taskTotals(rows)).toEqual({tasks: 2, solved: 1, hints: 3});
     });
     it("labels a missing difficulty", () => expect(difficultyLabel("")).toBe("Не вказана"));
 });

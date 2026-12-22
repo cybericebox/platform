@@ -59,13 +59,12 @@ export function groupOptions(groups: AnalyticsGroupRow[]): {value: string; label
     return [{value: allGroups, label: t("manage.analytics.tasks.filter.allGroups")}, ...groups.map(group => ({value: group.GroupID, label: groupName(group)}))];
 }
 
-export type TaskTotals = {tasks: number; solved: number; hints: number; hintPoints: number};
+export type TaskTotals = {tasks: number; solved: number; hints: number};
 
 export function taskTotals(rows: AnalyticsTaskRow[]): TaskTotals {
     return rows.reduce<TaskTotals>((totals, row) => ({
         tasks: totals.tasks + 1,
         solved: totals.solved + (row.Solves > 0 ? 1 : 0),
         hints: totals.hints + row.HintsOpened,
-        hintPoints: totals.hintPoints + row.HintPoints,
-    }), {tasks: 0, solved: 0, hints: 0, hintPoints: 0});
+    }), {tasks: 0, solved: 0, hints: 0});
 }

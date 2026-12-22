@@ -40,7 +40,7 @@ function KeyNumbers({report}: {report: Report}) {
         <AnalyticsStat label={t("manage.analytics.report.stat.tasks")} value={formatCount(report.Tasks)} hint={t("manage.analytics.report.stat.tasksHint")} />
         <AnalyticsStat label={t("manage.analytics.stat.attempts")} value={formatCount(report.Attempts)} note={t("manage.analytics.stat.attemptsNote", {correct: report.Correct, share: percent(report.Correct, report.Attempts)})} hint={t("manage.analytics.stat.attemptsHint")} />
         <AnalyticsStat label={t("manage.analytics.stat.solves")} value={formatCount(report.Solves)} hint={tm("manage.analytics.stat.solvesHint")} />
-        <AnalyticsStat label={t("manage.analytics.stat.hints")} value={formatCount(report.HintsOpened)} note={t("manage.analytics.stat.hintsNote", {points: formatCount(report.HintPoints)})} hint={t("manage.analytics.stat.hintsHint")} />
+        <AnalyticsStat label={t("manage.analytics.stat.hints")} value={formatCount(report.HintsOpened)} hint={t("manage.analytics.stat.hintsHint")} />
         {stands && <AnalyticsStat label={t("manage.analytics.report.stat.stands")} value={`${formatCount(stands.Ready)} / ${formatCount(stands.Teams)}`} note={t("manage.analytics.report.stat.standsNote", {failed: stands.Failed, failures: stands.Failures, deploy: formatDuration(stands.DeployAvgSeconds)})} hint={tm("manage.analytics.report.stat.standsHint")} />}
     </AnalyticsStatGrid>;
 }

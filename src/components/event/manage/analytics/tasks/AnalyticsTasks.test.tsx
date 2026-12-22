@@ -10,6 +10,9 @@ vi.mock("next/navigation", () => ({useSearchParams: () => new URLSearchParams(wi
 vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: unknown[]}}) => <div data-testid="chart" data-series={option.series.length} />}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
+const board = vi.hoisted(() => ({view: "tiles"}));
+vi.mock("@/api/manage", async original => ({...(await original() as object), getManageConfig: async () => ({BoardView: board.view})}));
+
 import {AnalyticsTasks} from "./AnalyticsTasks";
 
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
@@ -76,7 +79,7 @@ describe("Tasks", () => {
         const rows = within(table).getAllByRole("row");
         expect(within(rows[1]).getByText("80%")).toBeTruthy();
         expect(within(rows[1]).getByText("1 год 05 хв")).toBeTruthy();
-        expect(screen.getByRole("region", {name: "Групи завдань"})).toBeTruthy();
+        expect(await screen.findByRole("region", {name: "Групи завдань"})).toBeTruthy();
         expect(within(screen.getByRole("region", {name: "Групи завдань"})).getByText("Без групи")).toBeTruthy();
         expect(screen.queryByTestId("chart")).toBeNull();
         expect(screen.getByRole("button", {name: "Експорт CSV"})).toBeTruthy();
@@ -93,6 +96,17 @@ describe("Tasks", () => {
         await within(drawer).findByText("ICE{wrong}");
         expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
         event.Participation = 1;
+    });
+
+    it("has no groups while the board is a list", async () => {
+        board.view = "list";
+        mockApi({sensitive: false});
+        renderTasks();
+        await screen.findByText("Pwn 1");
+        expect(screen.queryByRole("region", {name: "Групи завдань"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Фільтри"})).toBeNull();
+        expect(screen.queryByText(/Без групи/)).toBeNull();
+        board.view = "tiles";
     });
 
     it("narrows the list by the search and says so when nothing is left", async () => {
@@ -135,8 +149,7 @@ describe("Tasks", () => {
         const drawer = await screen.findByRole("dialog");
         expect(await within(drawer).findByText("Пробували, але не розвʼязали")).toBeTruthy();
         expect(within(drawer).getByText("Red")).toBeTruthy();
-        expect(within(drawer).getByText("З підказкою")).toBeTruthy();
-        expect(within(drawer).getByText("25 хв")).toBeTruthy();
+        expect(within(drawer).getByText("Підказку відкрили команди: 2, з них розвʼязали: 1, медіана від підказки до розвʼязання: 5 хв")).toBeTruthy();
         expect(within(drawer).queryByText("Найчастіші неправильні відповіді")).toBeNull();
         await waitFor(() => expect(calls.some(url => url.endsWith("/analytics/access"))).toBe(true));
         expect(calls.some(url => url.includes("/wrong-answers"))).toBe(false);

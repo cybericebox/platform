@@ -24,17 +24,12 @@ import "./tasks.css";
 const number = new Intl.NumberFormat("uk-UA");
 const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
-function HintGroup({title, group, timeLabel}: {title: string; group: AnalyticsHintGroup; timeLabel: string}) {
+// Of those who opened a hint, how many then solved the task and how long after the hint. Nothing when nobody opened one.
+function HintLine({group}: {group: AnalyticsHintGroup}) {
     const {tm} = useModeText();
-    return <div className="event-analytics-tasks__compare">
-        <h3>{title}</h3>
-        <dl>
-            <dt>{tm("manage.analytics.tasks.detail.hint.teams")}</dt><dd>{number.format(group.Teams)}</dd>
-            <dt>{t("manage.analytics.tasks.detail.hint.solved")}</dt><dd>{number.format(group.Solved)}</dd>
-            <dt>{t("manage.analytics.tasks.detail.hint.rate")}</dt><dd>{group.Teams > 0 ? formatPercent(group.SolveRate) : "—"}</dd>
-            <dt>{timeLabel}</dt><dd>{formatDuration(group.MedianSeconds)}</dd>
-        </dl>
-    </div>;
+    if (group.Teams === 0) return null;
+    const vars = {opened: number.format(group.Teams), solved: number.format(group.Solved), time: formatDuration(group.MedianSeconds)};
+    return <p className="event-analytics-drawer__section">{tm(group.MedianSeconds === null ? "manage.analytics.tasks.detail.hintLineNoTime" : "manage.analytics.tasks.detail.hintLine", vars)}</p>;
 }
 
 function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: string; period: AnalyticsPeriod}) {
@@ -62,13 +57,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
             <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={tm("manage.analytics.tasks.col.sinceStartHint")} />
         </AnalyticsStatGrid>
 
-        <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.hintEffect")}>
-            <h3>{t("manage.analytics.tasks.detail.hintEffect")}<HelpButton label={t("manage.analytics.tasks.detail.hintEffect")} hint={tm("manage.analytics.tasks.detail.hintEffectHint")} /></h3>
-            <div className="event-analytics-tasks__two">
-                <HintGroup title={t("manage.analytics.tasks.detail.hint.with")} group={detail.HintEffect.With} timeLabel={t("manage.analytics.tasks.detail.hint.timeAfterUnlock")} />
-                <HintGroup title={t("manage.analytics.tasks.detail.hint.without")} group={detail.HintEffect.Without} timeLabel={t("manage.analytics.tasks.detail.hint.timeFromStart")} />
-            </div>
-        </section>
+        <HintLine group={detail.HintEffect.With} />
 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.failed")}>
             <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={tm("manage.analytics.tasks.detail.failedHint")} /></h3>

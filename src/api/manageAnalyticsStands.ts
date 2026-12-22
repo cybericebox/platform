@@ -36,7 +36,7 @@ const teamSchema = z.object({
     Failures: z.array(failureSchema).nullish().transform(value => value ?? []),
     // Sum of the team's devices' peaks over the period.
     Resources: z.object({Devices: count, PeakCPUMillicores: count, PeakMemoryBytes: count, Restarts: count, RestartedDevices: count}),
-    VPN: z.object({Sessions: count, Users: count, Members: count, Seconds: count, RxBytes: count, TxBytes: count, LastAt: optionalTime}),
+    VPN: z.object({Sessions: count, Users: count, Members: count, Seconds: count, LastAt: optionalTime}),
 });
 export type StandTeam = z.infer<typeof teamSchema>;
 
@@ -44,7 +44,7 @@ export const StandsSummarySchema = z.object({
     Teams: count, Ready: count, Creating: count, Failed: count, NotDeployed: count,
     DeployAvgSeconds: seconds, DeployMedianSeconds: seconds, DeployMaxSeconds: seconds,
     Failures: count, Unresolved: count, RecoveryAvgSeconds: seconds, RecoveryMaxSeconds: seconds,
-    Restarts: count, VPNTeams: count, VPNSessions: count, VPNRxBytes: count, VPNTxBytes: count,
+    Restarts: count, VPNTeams: count, VPNSessions: count,
 });
 export type StandsSummary = z.infer<typeof StandsSummarySchema>;
 

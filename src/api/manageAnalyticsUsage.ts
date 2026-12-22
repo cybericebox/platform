@@ -8,7 +8,7 @@ import {analyticsRequest, periodQuery, wholeEvent, type AnalyticsPeriod} from "@
 const count = z.number().int();
 const optionalTime = z.string().nullish().transform(value => value ?? null);
 
-const sessionSchema = z.object({StartedAt: z.string(), EndedAt: z.string(), Seconds: count, RxBytes: count, TxBytes: count});
+const sessionSchema = z.object({StartedAt: z.string(), EndedAt: z.string(), Seconds: count});
 export type UsageSession = z.infer<typeof sessionSchema>;
 
 const labSchema = z.object({
@@ -39,12 +39,10 @@ const userSchema = z.object({
         Sessions: count,
         // Online time of the period.
         Seconds: count,
-        RxBytes: count,
-        TxBytes: count,
         Recent: z.array(sessionSchema).nullish().transform(value => value ?? []),
     }),
     // Over the whole event.
-    Proxy: z.object({Requests: count, BytesIn: count, BytesOut: count, FirstAt: optionalTime, LastAt: optionalTime}),
+    Proxy: z.object({FirstAt: optionalTime, LastAt: optionalTime}),
     Labs: z.array(labSchema).nullish().transform(value => value ?? []),
 });
 export type UsageUser = z.infer<typeof userSchema>;
@@ -55,7 +53,6 @@ export const AnalyticsUsageSchema = z.object({
     At: z.string(),
     Summary: z.object({
         Users: count, OnlineNow: count, VPNUsers: count, ProxyUsers: count, Sessions: count, OnlineSeconds: count,
-        RxBytes: count, TxBytes: count, ProxyRequests: count, ProxyBytes: count,
     }),
     Users: z.array(userSchema).nullish().transform(value => value ?? []),
     Period: z.object({From: z.string(), To: z.string()}),
