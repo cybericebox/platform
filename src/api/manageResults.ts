@@ -10,8 +10,12 @@ import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 const id = z.string().uuid();
 const scoreboardEntrySchema = z.object({
     Rank: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().optional(), Points: z.number().int(), Solved: z.number().int().default(0),
+    // The questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
+    TaskDone: z.array(z.number().int()).optional(),
 }).transform(entry => entry.NameHidden ? {...entry, TeamName: t("scoreboard.nameHidden")} : entry);
 const timelineEntrySchema = z.object({EventTeamID: id, EventChallengeID: id, ChallengeName: z.string(), Points: z.number().int(), SolvedAt: z.string()});
+// A big task of the progress columns: its questions and the team that finished it first.
+const bigTaskSchema = z.object({ID: id, Name: z.string(), Total: z.number().int(), FirstTeamID: id.nullish()});
 export const freezeSchema = z.object({
     Enabled: z.boolean(), FrozenAt: z.string().nullable(), FinishAt: z.string().nullable(), OpenedAt: z.string().nullable(),
     Active: z.boolean(), Applied: z.boolean().default(false),
@@ -28,6 +32,8 @@ export const resultsSnapshotSchema = z.object({
     MaxPoints: z.number().int().optional(),
     // Ready numbers about the solves for a reader who gets no solve list (a screen or a results block).
     Facts: z.object({Solves: z.number().int(), SolvedTasks: z.number().int(), FirstSolve: timelineEntrySchema.nullish()}).nullish(),
+    // The big tasks of the progress columns of a table; absent unless a table shows them.
+    BigTasks: z.array(bigTaskSchema).optional(),
     // The event state the cut was made for (a screen shows its own screen per state); absent for staff.
     Scene: z.enum(["before", "running", "frozen", "finished"]).optional(),
     Freeze: freezeSchema.default(noFreeze),
