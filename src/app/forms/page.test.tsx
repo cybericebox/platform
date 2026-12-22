@@ -29,8 +29,7 @@ describe("forms page: requirements", () => {
         api.pending.mockResolvedValue([pending({State: "returned", ReturnReason: "Нечіткий скан"})]);
         api.own.mockResolvedValue(form());
         mount();
-        fireEvent.click(await screen.findByText("Паспортні дані"));
-        expect(await screen.findByText("Нечіткий скан")).toBeTruthy();
+                expect(await screen.findByText("Нечіткий скан")).toBeTruthy();
         expect(screen.getByText("Видалимо через 30 днів після заходу")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
     });
@@ -38,8 +37,7 @@ describe("forms page: requirements", () => {
         api.pending.mockResolvedValue([pending({State: "submitted"})]);
         api.own.mockResolvedValue(form());
         mount();
-        fireEvent.click(await screen.findByText("Паспортні дані"));
-        expect(await screen.findByText("Відповідь на перевірці")).toBeTruthy();
+                expect(await screen.findByText("Відповідь на перевірці")).toBeTruthy();
         expect(screen.queryByRole("button", {name: "Надіслати відповідь"})).toBeNull();
     });
     it("71331 says it is already sent and refetches the list", async () => {
@@ -47,10 +45,18 @@ describe("forms page: requirements", () => {
         api.own.mockResolvedValue(form());
         api.submit.mockRejectedValue(new ManageApiError(409, 71331));
         mount();
-        fireEvent.click(await screen.findByText("Паспортні дані"));
-        fireEvent.change(await screen.findByLabelText(/Номер/), {target: {value: "AB123"}});
+                fireEvent.change(await screen.findByLabelText(/Номер/), {target: {value: "AB123"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати відповідь"}));
         expect(await screen.findByText("Відповідь уже надіслано або прийнято.")).toBeTruthy();
         await waitFor(() => expect(api.pending.mock.calls.length).toBeGreaterThan(1));
+    });
+    it("opens the first form that needs an answer at once, and says the time for a deadline today", async () => {
+        const soon = new Date(Date.now() + 2 * 3600_000).toISOString();
+        api.pending.mockResolvedValue([pending({State: "submitted", Form: form({ID: ID(5), Title: "Вже надіслана"})}), pending({DeadlineAt: soon})]);
+        api.own.mockImplementation((_event: string, formID: string) => Promise.resolve(formID === ID(1) ? form() : form({ID: formID, Title: "Вже надіслана"})));
+        mount();
+        expect(await screen.findByLabelText(/Номер/)).toBeTruthy();
+        expect(screen.getByText(/Сьогодні до \d\d:\d\d/)).toBeTruthy();
+        expect(screen.queryByText("Оберіть форму")).toBeNull();
     });
 });

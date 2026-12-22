@@ -137,23 +137,26 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
 .event-join-markdown{font-size:var(--ib-fs-14);line-height:1.55}
 .event-join-error{color:var(--ib-danger);font-size:var(--ib-fs-13)}
 .event-join-actions{display:flex;flex-wrap:wrap;gap:var(--ib-3)}
-.event-forms-page{display:grid;gap:var(--ib-5)}
+.event-forms-page{display:grid;gap:var(--ib-5);align-content:start}
 .event-forms-page header{display:grid;gap:var(--ib-2)}
 .event-forms-page h1,.event-forms-page h2,.event-forms-page p{margin:0}
 .event-forms-page h1{font-size:var(--ib-fs-24)}
-.event-forms-page header p,.event-forms-page__state p{color:var(--ib-dim);font-size:var(--ib-fs-14)}
 .event-forms-page__layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);align-items:start;gap:var(--ib-5)}
-.event-forms-page__list,.event-forms-page__detail,.event-forms-page__state{min-width:0;padding:var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
-.event-forms-page__list{display:grid;gap:var(--ib-2)}
+.event-forms-page__detail{min-width:0;padding:var(--ib-5);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-surface)}
+.event-forms-page__list{display:grid;gap:var(--ib-2);min-width:0}
 .event-forms-page__item{display:grid;gap:var(--ib-2);width:100%;padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-paper);color:var(--ib-body);font:inherit;text-align:left;cursor:pointer}
-.event-forms-page__item:hover,.event-forms-page__item.is-selected{border-color:var(--ib-action);background:var(--ib-soft)}
+.event-forms-page__item:hover{border-color:var(--ib-dim)}
+.event-forms-page__item.is-selected{border-color:var(--ib-action);background:var(--ib-soft)}
+.event-forms-page__item.is-selected strong{color:var(--ib-action)}
 .event-forms-page__item span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-forms-page__detail{display:grid;gap:var(--ib-5)}
 .event-forms-page__detail-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--ib-3)}
 .event-forms-page__detail-head h2{font-size:var(--ib-fs-18)}
 .event-forms-page__detail-head span{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-forms-page__detail>.ib-btn,.event-join-form>.ib-btn[type="submit"]{justify-self:end}
-.event-forms-page__state{display:grid;gap:var(--ib-3)}
+.event-forms-page__waits{display:grid;gap:var(--ib-2)}
+.event-forms-page__waits p{color:var(--ib-dim);font-size:var(--ib-fs-14)}
+.event-forms-page__back{justify-self:start;padding:0;border:0;background:none;color:var(--ib-dim);font:inherit;font-size:var(--ib-fs-14);text-decoration:underline;cursor:pointer}
 @media(max-width:720px){.event-forms-page__layout{grid-template-columns:minmax(0,1fr)}}
 .event-shell-state{display:flex;min-height:100dvh;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-4);padding:var(--ib-6);background:var(--ib-paper);color:var(--ib-body);text-align:center}
 .event-shell-state h1{max-width:40ch}
@@ -185,6 +188,6 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
    matrix, which makes the modal the containing block of every fixed child: a toast rendered in an open modal then sat at
    the modal's top instead of the screen's. Without the forward fill the modal ends with no transform at all. */
 html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
-.event-forms-page__returned{margin:0 0 var(--ib-4);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-md);background:var(--ib-surface-2, var(--ib-surface));overflow-wrap:anywhere}
-.event-forms-page__stateline{display:flex;align-items:center;gap:var(--ib-2)}
-.event-forms-page__lock{flex:none}
+.event-forms-page__returned{margin:0 0 var(--ib-4);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r);background:var(--ib-paper);overflow-wrap:anywhere}
+.event-forms-page .event-forms-page__item .event-forms-page__stateline{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ib-2)}
+.event-forms-page .event-forms-page__lock{flex:none;width:14px;height:14px}

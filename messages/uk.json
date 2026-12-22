@@ -6360,5 +6360,8 @@
   "forms.alreadySent": "Відповідь уже надіслано або прийнято.",
   "forms.sensitiveRetention.one": "Видалимо через {count} день після заходу",
   "forms.sensitiveRetention.few": "Видалимо через {count} дні після заходу",
-  "forms.sensitiveRetention.many": "Видалимо через {count} днів після заходу"
+  "forms.sensitiveRetention.many": "Видалимо через {count} днів після заходу",
+  "forms.backToList": "До списку форм",
+  "forms.deadlineToday": "Сьогодні до {time}",
+  "forms.deadlineTomorrow": "Завтра до {time}"
 }
