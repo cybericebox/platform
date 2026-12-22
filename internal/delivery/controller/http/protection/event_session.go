@@ -113,8 +113,28 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"PATCH /api/notifications/inbox/read-all":      eventSessionSite,
 	"PATCH /api/notifications/inbox/:id/read":      eventSessionSite,
 	// Who is signed in (without the account's address), and signing out.
-	"GET /api/auth/me":        eventSessionTenant,
-	"POST /api/auth/sign-out": eventSessionAny,
+	// The step of an unfinished account: its name and the documents.
+	"GET /api/events/self/profile-step":  eventSessionTenant,
+	"POST /api/events/self/profile-step": eventSessionTenant,
+	"GET /api/auth/me":                   eventSessionTenant,
+	"POST /api/auth/sign-out":            eventSessionAny,
+}
+
+// eventStepRoutes are the only routes of an event-only session whose unfinished account still has to give its name and
+// accept the documents.
+var eventStepRoutes = map[string]bool{
+	"GET /api/events/self/profile-step":  true,
+	"POST /api/events/self/profile-step": true,
+	"POST /api/auth/sign-out":            true,
+}
+
+// EventStepRoutes are the routes of eventStepRoutes.
+func EventStepRoutes() []string {
+	out := make([]string, 0, len(eventStepRoutes))
+	for route := range eventStepRoutes {
+		out = append(out, route)
+	}
+	return out
 }
 
 // EventSessionRoute names the rule of a route for an event-only session.
@@ -199,7 +219,11 @@ func (p *Protection) guardEventStream(ctx *gin.Context) (stop func()) {
 // eventSessionAdmits reports whether an event-only session may use the route of this request.
 func (p *Protection) eventSessionAdmits(ctx *gin.Context, claims authModel.AuthClaims) bool {
 	origin := ctx.GetHeader("Origin")
-	switch eventSessionRoutes[ctx.Request.Method+" "+ctx.FullPath()] {
+	route := ctx.Request.Method + " " + ctx.FullPath()
+	if claims.EventStepPending && !eventStepRoutes[route] {
+		return false
+	}
+	switch eventSessionRoutes[route] {
 	case eventSessionTenant:
 		return p.onEventSite(origin, claims)
 	case eventSessionPath:

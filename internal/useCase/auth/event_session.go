@@ -25,7 +25,37 @@ func (e *eventSessionRefused) Error() string { return e.reason.Error() }
 func (e *eventSessionRefused) Unwrap() error { return e.reason }
 
 func eventSessionAccount(status userModel.UserStatus, role rbac.Role) authModel.EventSessionAccount {
-	return authModel.EventSessionAccount{Role: role, Blocked: status == userModel.UserStatusBlocked, Incomplete: status == userModel.UserStatusIncomplete}
+	return authModel.EventSessionAccount{Role: role, Blocked: status == userModel.UserStatusBlocked}
+}
+
+// EventProfileStep is what the event asks an unfinished account before it opens.
+type EventProfileStep struct {
+	Required            bool
+	FirstName, LastName string
+	// Documents are the documents to accept: "terms", "privacy".
+	Documents []string
+}
+
+// GetEventProfileStep tells what is still asked of the person of an event-only session.
+func (u *AuthUseCase) GetEventProfileStep(ctx context.Context, userID uuid.UUID) (EventProfileStep, error) {
+	user, err := u.users.GetByID(ctx, userID)
+	if err != nil {
+		return EventProfileStep{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get user for the event step").Err()
+	}
+	required := u.cfg.RequiredDocuments()
+	return EventProfileStep{
+		Required: user.EventStepRequired(required), FirstName: user.FirstName, LastName: user.LastName,
+		Documents: userModel.CanonicalDocuments(required),
+	}, nil
+}
+
+// CompleteEventProfileStep stores the name, if it was empty, and the accepted documents. The account stays as
+// unfinished as it was.
+func (u *AuthUseCase) CompleteEventProfileStep(ctx context.Context, userID uuid.UUID, firstName, lastName string, accepted []string) error {
+	_, err := u.mutateUserReturning(ctx, userID, authModel.ErrAuthInvalidSession.Err(), func(user *userModel.User) error {
+		return user.CompleteEventStep(firstName, lastName, accepted, u.cfg.RequiredDocuments(), time.Now())
+	})
+	return err
 }
 
 // eventSessionState is the per-request check of an event-only session. Whatever no longer holds makes it a dead

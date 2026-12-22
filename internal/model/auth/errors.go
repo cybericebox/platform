@@ -21,7 +21,7 @@ const StatusClientClosedRequest = 499
 //     ErrObjectNotFound→404, ...), so "the same fact" needing two statuses is
 //     two different error vars by definition.
 //
-// AuthObjectCode — next free detail code: 48.
+// AuthObjectCode — next free detail code: 49.
 var (
 	// 401
 	// multi-site (category A): sign-in must be timing- and error-
@@ -181,8 +181,6 @@ var (
 					WithMessage("The person is not a participant of the event").WithDetailCode(41)
 	ErrAuthEventSessionEventOver = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
 					WithMessage("The event is over").WithDetailCode(42)
-	ErrAuthEventSessionIncompleteAccount = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
-						WithMessage("The person has not finished the account set-up").WithDetailCode(43)
 	ErrAuthEventSessionBlocked = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
 					WithMessage("The account is blocked").WithDetailCode(44)
 	ErrAuthEventSessionDisabled = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
@@ -193,6 +191,10 @@ var (
 				WithMessage("Wrong or expired code").WithDetailCode(46)
 	ErrAuthEntryCodeForSelf = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
 				WithMessage("Sign in with your account, a code cannot be issued to yourself").WithDetailCode(47)
+	// ErrAuthEventSessionStep: an event-only session of an unfinished account asked for something before it gave its
+	// name and accepted the documents.
+	ErrAuthEventSessionStep = err.ErrForbidden.WithObjectCode(model.AuthObjectCode).
+				WithMessage("Finish your name and consent first").WithDetailCode(48)
 )
 
 // AuthRecaptchaObjectCode — next free detail code: 5

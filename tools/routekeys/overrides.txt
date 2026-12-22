@@ -16,6 +16,8 @@
 +POST /api/events/:id/manage/participants/:userID/sign-in-code | keys: event.participants.update @ event(:id) | sign-in by entry code: the organizer issues a code for a participant who is not staff
 +GET /api/events/self/sign-in-code | keys: - @ public | whether the event of the site takes an entry code; asked before any session exists
 +POST /api/events/self/sign-in-code | keys: - @ public | sign-in by entry code: the single-use code is the credential, wrong tries limited
++GET /api/events/self/profile-step | keys: self @ tenant | sign-in by entry code: what an unfinished account is asked before the event opens
++POST /api/events/self/profile-step | keys: self @ tenant | sign-in by entry code: the name, if empty, and the accepted documents
 +GET /api/access/groups | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, spec A.3.14 N9): the platform keys that pick a group to grant; event.staff.update at any event is not declarable yet (no scope source)
 +GET /api/access/groups/:id | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, A.3.14 N9; event.staff.update at any event is not declarable yet): the members only with access.groups.manage
 +DELETE /api/access/groups/:id | keys: access.groups.manage @ platform | access groups (P9, A.3.14 N12): archives; never a group the caller is in

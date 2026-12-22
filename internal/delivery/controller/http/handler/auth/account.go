@@ -51,6 +51,8 @@ type meResponse struct {
 	// EventOnly is the event the session is limited to (sign-in with an entry code). Such an answer carries no
 	// address.
 	EventOnly *uuid.UUID `json:"EventOnly,omitempty"`
+	// ProfileUnfinished: with EventOnly, the account set-up is not finished ("finish your profile later").
+	ProfileUnfinished bool `json:"ProfileUnfinished,omitempty"`
 }
 
 // getAccount godoc
@@ -109,7 +111,7 @@ func (h *Handler) getSelfProfile(ctx *gin.Context) {
 		Permissions: p.Role.Permissions(),
 	}
 	if claims.EventID != uuid.Nil {
-		out.Email, out.EventOnly = "", &claims.EventID
+		out.Email, out.EventOnly, out.ProfileUnfinished = "", &claims.EventID, claims.ProfileUnfinished
 	}
 	response.AbortWithData(ctx, out)
 }

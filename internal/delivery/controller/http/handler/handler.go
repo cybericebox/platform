@@ -155,8 +155,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		// built here (not threaded from controller.go) since the aggregator
 		// already holds both the use case and the apex domain.
 		resolveTenant := middleware.ResolveEventTenant(middleware.NewEventTenantResolver(h.useCase), h.cfg.Hosts)
-		openTenant := middleware.ResolveOpenEventTenant(middleware.NewEventTenantResolver(h.useCase), h.cfg.Hosts)
-		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, openTenant, h.prot.AuthenticateEventSession).Init(baseAPI, resolveTenant)
+		eventselfHandler.NewEventSelfAPIHandler(h.useCase, h.prot).WithSignInByCode(h.useCase, h.prot.AuthenticateEventSession).Init(baseAPI, resolveTenant)
 		eventselfHandler.NewEventRenderAPIHandler(h.useCase, h.prot, h.cfg).Init(baseAPI)
 
 		authHandler.NewAuthAPIHandler(h.useCase, h.prot, h.cfg).WithAccess(h.access).Init(baseAPI, baseAPI)

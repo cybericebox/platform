@@ -65,6 +65,13 @@ func (u *AuthUseCase) LoadCaller(ctx context.Context, pass SessionPass) (authMod
 			return authModel.AuthClaims{}, stateErr
 		}
 		claims.EventID, claims.EventTag = eventID, state.Tag
+		if access.Status == userModel.UserStatusIncomplete {
+			user, userErr := u.users.GetByID(ctx, claims.UserID)
+			if userErr != nil {
+				return authModel.AuthClaims{}, model.ErrPlatform.WithError(userErr).WithMessage("Failed to get user for session").Err()
+			}
+			claims.ProfileUnfinished, claims.EventStepPending = true, user.EventStepRequired(u.cfg.RequiredDocuments())
+		}
 	}
 	u.rt.Seen.Touch(pass.Ticket.SessionID, pass.Ticket.UserID)
 	return claims, nil

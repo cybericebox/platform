@@ -32,6 +32,7 @@ type codeEnv struct {
 	auth      *auth.AuthUseCase
 	events    *event.EventUseCase
 	organizer uuid.UUID
+	cfg       config.AuthConfig
 }
 
 var testEntryKeys = authModel.EntryCodeKeys{{7}}
@@ -40,7 +41,7 @@ var testEntryKeys = authModel.EntryCodeKeys{{7}}
 func (e *codeEnv) instance() *auth.AuthUseCase {
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo: e.db.Queries, Password: password.New(password.Config{HashCost: 4}), Sessions: testSessions(e.t),
-		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")},
+		Config: e.cfg,
 	})
 	uc.SetFactorUnitOfWork(postgres.NewUnitOfWorker[auth.IRepository](postgres.NewUoWFactory(e.db.Pool)))
 	uc.SetEntryCodeKeys(testEntryKeys)
@@ -49,7 +50,8 @@ func (e *codeEnv) instance() *auth.AuthUseCase {
 
 func newCodeEnv(t *testing.T) *codeEnv {
 	t.Helper()
-	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t)}
+	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t),
+		cfg: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")}}
 	e.auth = e.instance()
 	e.events = event.NewEventUseCase(event.Dependencies{Repo: e.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(e.db.Pool))})
 	e.events.SetEntryCodes(testEntryKeys, e.auth)
@@ -207,7 +209,6 @@ func TestIssueSignInCode_Refusals(t *testing.T) {
 	}{
 		"platform role": {`UPDATE users SET role = 'admin' WHERE id = $1`, authModel.ErrAuthEventSessionStaff.Err()},
 		"blocked":       {`UPDATE users SET status = 'blocked' WHERE id = $1`, authModel.ErrAuthEventSessionBlocked.Err()},
-		"incomplete":    {`UPDATE users SET status = 'incomplete' WHERE id = $1`, authModel.ErrAuthEventSessionIncompleteAccount.Err()},
 		"rejected":      {`UPDATE event_participants SET status = 3 WHERE user_id = $1`, authModel.ErrAuthEventSessionNotMember.Err()},
 	} {
 		userID := e.participant(eventID)
@@ -221,6 +222,65 @@ func TestIssueSignInCode_Refusals(t *testing.T) {
 	require.ErrorIs(t, issue(late), authModel.ErrAuthEventSessionEventOver.Err())
 	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_codes`))
 	require.Zero(t, e.count(`SELECT count(*) FROM event_journal WHERE action = 'participant.code_issued'`))
+}
+
+// An unfinished account enters with a code, takes its step, stays unfinished, keeps its place when it finishes the
+// set-up later, and is not purged while it takes part.
+func TestEventCodeUnfinishedAccount(t *testing.T) {
+	e := newCodeEnv(t)
+	ctx := context.Background()
+	eventID := e.event("ctf", true)
+	person := e.participant(eventID)
+	e.exec(`UPDATE users SET status = 'incomplete', first_name = '', last_name = '', hashed_password = NULL, email_confirmed = false, tos_accepted_at = NULL, legal_documents = '{}', created_at = now() - interval '40 days' WHERE id = $1`, person)
+	e.cfg.TermsURL, e.cfg.PrivacyURL = "https://example.test/terms", "https://example.test/privacy"
+	uc := e.instance()
+
+	cookie, err := signInWith(uc, eventID, e.issue(eventID, person), "b", "203.0.113.1")
+	require.NoError(t, err)
+	load := func() authModel.AuthClaims {
+		pass, err := uc.OpenSession(cookie)
+		require.NoError(t, err)
+		claims, err := uc.LoadCaller(ctx, pass)
+		require.NoError(t, err)
+		return claims
+	}
+	require.True(t, load().EventStepPending)
+	step, err := uc.GetEventProfileStep(ctx, person)
+	require.NoError(t, err)
+	require.Equal(t, auth.EventProfileStep{Required: true, Documents: []string{"terms", "privacy"}}, step)
+	require.ErrorIs(t, uc.CompleteEventProfileStep(ctx, person, "Ann", "Lee", []string{"terms"}), authModel.ErrTosNotAccepted.Err())
+	require.NoError(t, uc.CompleteEventProfileStep(ctx, person, "Ann", "Lee", []string{"terms", "privacy"}))
+	claims := load()
+	require.False(t, claims.EventStepPending)
+	require.True(t, claims.ProfileUnfinished)
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM users WHERE id = $1 AND status = 'incomplete' AND NOT email_confirmed AND hashed_password IS NULL
+		AND first_name = 'Ann' AND tos_accepted_at IS NOT NULL AND legal_documents = '{terms,privacy}'`, person))
+
+	// The purge of unconfirmed accounts, 40 days on: the participant stays; somebody who takes part in nothing goes.
+	stranger := e.person("user", "incomplete")
+	e.exec(`UPDATE users SET created_at = now() - interval '40 days' WHERE id = $1`, stranger)
+	purged, err := e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * 24 * time.Hour), NowAt: time.Now(), BatchSize: 100})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, purged)
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM users WHERE id = $1`, person))
+
+	// The set-up finishes later on the normal path and keeps the participation and the accepted documents.
+	user, err := userRepo.New(e.db.Queries).GetByID(ctx, person)
+	require.NoError(t, err)
+	before := user.UpdatedAt
+	require.NoError(t, user.CompleteSetup("Ann", "Lee", "hash", []string{"terms", "privacy"}, []string{"terms", "privacy"}, func() (bool, error) { return false, nil }, time.Now()))
+	affected, err := userRepo.New(e.db.Queries).Update(ctx, user, before)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, affected)
+	require.False(t, load().ProfileUnfinished)
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_participants WHERE user_id = $1 AND status = 2`, person))
+
+	// Once the event's data is gone, an account that never finished goes like any other.
+	e.exec(`UPDATE users SET status = 'incomplete' WHERE id = $1`, person)
+	e.exec(`DELETE FROM events WHERE id = $1`, eventID)
+	purged, err = e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * 24 * time.Hour), NowAt: time.Now(), BatchSize: 100})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, purged)
 }
 
 func TestEventCodeSwitchOff(t *testing.T) {

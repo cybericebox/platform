@@ -25,6 +25,10 @@ type Claims struct {
 	// that event's site tag. The route gate lets such a session through on a fixed list of routes only.
 	EventID  uuid.UUID
 	EventTag string
+	// ProfileUnfinished: the account of an event-only session has not finished its set-up. EventStepPending: it has not
+	// yet given its name and accepted the documents, so the session reaches that step and sign-out only.
+	ProfileUnfinished bool
+	EventStepPending  bool
 }
 
 type currentUserSessionCtxKey struct{}

@@ -108,8 +108,7 @@ func (u *EventUseCase) IssueSignInCode(ctx context.Context, eventID, userID, act
 		if err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to check the person at the event").Err()
 		}
-		account := authModel.EventSessionAccount{Role: user.Role,
-			Blocked: user.Status == userModel.UserStatusBlocked, Incomplete: user.Status == userModel.UserStatusIncomplete}
+		account := authModel.EventSessionAccount{Role: user.Role, Blocked: user.Status == userModel.UserStatusBlocked}
 		if refusal := authModel.EventSessionRefusal(account, state, now); refusal != nil {
 			return refusal
 		}

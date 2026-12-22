@@ -3,6 +3,7 @@ package protection_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,8 @@ type eventRun struct {
 	template string
 	path     string
 	origin   string
+	// pending: the unfinished account has not yet taken its step.
+	pending bool
 }
 
 func (run eventRun) do(t *testing.T) (*httptest.ResponseRecorder, bool) {
@@ -42,7 +45,7 @@ func (run eventRun) do(t *testing.T) (*httptest.ResponseRecorder, bool) {
 		reissue: "new-cookie",
 		sessionResult: &authUseCase.SessionAuthResult{Claims: authModel.AuthClaims{
 			SessionID: uuid.Must(uuid.NewV7()), UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleUser,
-			EventID: sessionEvent, EventTag: "ctf",
+			EventID: sessionEvent, EventTag: "ctf", ProfileUnfinished: run.pending, EventStepPending: run.pending,
 		}},
 	}
 	p := newProt(uc)
@@ -207,6 +210,33 @@ func TestEventSession_StreamEndsWhenTheSessionDies(t *testing.T) {
 			if want := eventID != uuid.Nil; ended != want {
 				t.Errorf("%s, %s: stream ended %v, want %v", name, route, ended, want)
 			}
+		}
+	}
+}
+
+// Until the name is given and the documents accepted, the session reaches that step and sign-out, nothing else.
+func TestEventSession_StepPending(t *testing.T) {
+	step := protection.EventStepRoutes()
+	routes := append(protection.EventSessionRoutes(), "GET /api/auth/account", "GET /api/events/:id/manage/participants")
+	for _, route := range routes {
+		method, template, _ := strings.Cut(route, " ")
+		run := eventRun{method: method, template: template, path: concrete(template, sessionEvent), origin: eventOrigin, pending: true}
+		w, signedIn := run.do(t)
+		if slices.Contains(step, route) {
+			if w.Code != http.StatusOK || !signedIn {
+				t.Errorf("%s is the step: %d %s", route, w.Code, w.Body.String())
+			}
+			continue
+		}
+		refusedAs(t, route+" before the step", w, http.StatusForbidden, "Finish your name and consent first")
+		run.silent = true
+		if w, signedIn = run.do(t); w.Code != http.StatusOK || signedIn {
+			t.Errorf("%s as a public page before the step: want anonymous, got %d signed in %v", route, w.Code, signedIn)
+		}
+	}
+	for _, route := range step {
+		if method, template, _ := strings.Cut(route, " "); protection.EventSessionRoute(method, template) == "refused" {
+			t.Errorf("%s is a step route but closed to event sessions", route)
 		}
 	}
 }

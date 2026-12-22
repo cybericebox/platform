@@ -37,12 +37,11 @@ var eventSessionRefusals = map[string]struct {
 	state        func(*postgres.GetEventSessionStateRow)
 	want         error
 }{
-	"platform role":       {role: "admin", want: authModel.ErrAuthEventSessionStaff.Err()},
-	"super admin":         {role: "super_admin", want: authModel.ErrAuthEventSessionStaff.Err()},
-	"staff somewhere":     {state: func(s *postgres.GetEventSessionStateRow) { s.IsStaff = true }, want: authModel.ErrAuthEventSessionStaff.Err()},
-	"blocked":             {status: "blocked", want: authModel.ErrAuthEventSessionBlocked.Err()},
-	"set-up not finished": {status: "incomplete", want: authModel.ErrAuthEventSessionIncompleteAccount.Err()},
-	"not in the event":    {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = 0 }, want: authModel.ErrAuthEventSessionNotMember.Err()},
+	"platform role":    {role: "admin", want: authModel.ErrAuthEventSessionStaff.Err()},
+	"super admin":      {role: "super_admin", want: authModel.ErrAuthEventSessionStaff.Err()},
+	"staff somewhere":  {state: func(s *postgres.GetEventSessionStateRow) { s.IsStaff = true }, want: authModel.ErrAuthEventSessionStaff.Err()},
+	"blocked":          {status: "blocked", want: authModel.ErrAuthEventSessionBlocked.Err()},
+	"not in the event": {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = 0 }, want: authModel.ErrAuthEventSessionNotMember.Err()},
 	"rejected or removed": {state: func(s *postgres.GetEventSessionStateRow) {
 		s.ParticipantStatus = int16(participantModel.StatusRejected)
 	}, want: authModel.ErrAuthEventSessionNotMember.Err()},
@@ -123,6 +122,27 @@ func TestValidateSessionCookie_RefusesAnEventSession(t *testing.T) {
 	cookie := sealTicket(t, rt, eventPass(userID, eventID).Ticket)
 	if _, err := uc.ValidateSessionCookie(context.Background(), cookie); !errors.Is(err, authModel.ErrAuthEventSessionElsewhere.Err()) {
 		t.Fatalf("want ErrAuthEventSessionElsewhere, got %v", err)
+	}
+}
+
+// An unfinished account gets in; until it gave its name and accepted the documents the claims say so.
+func TestLoadCaller_UnfinishedAccount(t *testing.T) {
+	rt := testSessions(t)
+	uc, repo := sessionUC(t, rt)
+	rt.Seen.SetWriter(noSeenWrites{})
+	userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	for _, c := range []struct {
+		first   string
+		pending bool
+	}{{"", true}, {"Ann", false}} { // no documents are configured here, so the name is the step
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "incomplete"}, nil)
+		repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
+		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "incomplete",
+			FirstName: c.first, LastName: "Lee"}, nil)
+		claims, err := uc.LoadCaller(context.Background(), eventPass(userID, eventID))
+		if err != nil || !claims.ProfileUnfinished || claims.EventStepPending != c.pending {
+			t.Fatalf("name %q: claims %+v err %v", c.first, claims, err)
+		}
 	}
 }
 

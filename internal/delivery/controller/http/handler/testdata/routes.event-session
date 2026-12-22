@@ -509,6 +509,8 @@ PUT /api/events/self/participant-answers | tenant
 GET /api/events/self/participant-form | tenant
 POST /api/events/self/participant-form | tenant
 GET /api/events/self/participant-info | tenant
+GET /api/events/self/profile-step | tenant
+POST /api/events/self/profile-step | tenant
 PUT /api/events/self/pseudonym | tenant
 GET /api/events/self/public-info | tenant
 POST /api/events/self/render-grant | tenant

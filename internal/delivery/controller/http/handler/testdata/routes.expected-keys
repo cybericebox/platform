@@ -523,6 +523,8 @@ PUT    /api/events/self/participant-answers | keys: self @ tenant | data: - | A.
 GET    /api/events/self/participant-form | keys: self @ tenant | data: - | A.3 #441
 POST   /api/events/self/participant-form | keys: self @ tenant | data: - | A.3 #442
 GET    /api/events/self/participant-info | keys: (participant) @ tenant | data: - | A.3 #443
+GET    /api/events/self/profile-step | keys: self @ tenant | data: - | not in A.3; override: sign-in by entry code: what an unfinished account is asked before the event opens
+POST   /api/events/self/profile-step | keys: self @ tenant | data: - | not in A.3; override: sign-in by entry code: the name, if empty, and the accepted documents
 PUT    /api/events/self/pseudonym | keys: self @ tenant | data: - | A.3 #444
 GET    /api/events/self/public-info | keys: - @ public(pages) | data: - | A.3 #445
 POST   /api/events/self/render-grant | keys: event.read @ tenant | data: - | A.3 #446

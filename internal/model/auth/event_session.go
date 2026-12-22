@@ -8,10 +8,6 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
-// AllowIncompleteAccountEventSession says whether an account whose set-up is not finished may have an event-only
-// session. It is the one place that decides it, for the issue of a session and for every request of one.
-const AllowIncompleteAccountEventSession = false
-
 // EventSessionState is what an event-only session depends on at this moment: the event and the person in it.
 type EventSessionState struct {
 	// Tag is the tag of the event's site.
@@ -43,11 +39,11 @@ func (s EventSessionState) Member() bool {
 		(s.ParticipantStatus == participantModel.StatusPending && s.Invited)
 }
 
-// EventSessionAccount is what of the account an event-only session depends on.
+// EventSessionAccount is what of the account an event-only session depends on. An account whose set-up is not finished
+// may have one: it takes its name and the documents first (userModel.EventStepRequired).
 type EventSessionAccount struct {
-	Role       rbac.Role
-	Blocked    bool
-	Incomplete bool
+	Role    rbac.Role
+	Blocked bool
 }
 
 // EventSessionRefusal is why the person may not have (or keep) an event-only session, nil when they may.
@@ -57,8 +53,6 @@ func EventSessionRefusal(account EventSessionAccount, state EventSessionState, n
 		return ErrAuthEventSessionStaff.Err()
 	case account.Blocked:
 		return ErrAuthEventSessionBlocked.Err()
-	case account.Incomplete && !AllowIncompleteAccountEventSession:
-		return ErrAuthEventSessionIncompleteAccount.Err()
 	case !state.Member():
 		return ErrAuthEventSessionNotMember.Err()
 	case state.Over(now):

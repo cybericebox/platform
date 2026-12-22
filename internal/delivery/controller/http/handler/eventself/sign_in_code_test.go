@@ -30,19 +30,27 @@ func (f *fakeSignIn) SignInWithEventCode(_ context.Context, in authUseCase.Event
 	return "session-cookie", f.err
 }
 
+func (f *fakeSignIn) GetEventProfileStep(context.Context, uuid.UUID) (authUseCase.EventProfileStep, error) {
+	return authUseCase.EventProfileStep{}, nil
+}
+
+func (f *fakeSignIn) CompleteEventProfileStep(context.Context, uuid.UUID, string, string, []string) error {
+	return nil
+}
+
 func TestSignInByCodeRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	eventID := uuid.Must(uuid.NewV7())
 	signIn := &fakeSignIn{}
 	var opened []string
-	tenant := func(ctx *gin.Context) {
+	tenant := gin.HandlerFunc(func(ctx *gin.Context) {
 		ctx.Request = ctx.Request.WithContext(middleware.ContextWithEventTenant(ctx.Request.Context(), middleware.EventTenant{EventID: eventID}))
-	}
+	})
 	router := gin.New()
 	router.Use(response.WithErrorHandler)
 	NewEventSelfAPIHandler(fakeUseCase{}, allowAllProtection{}).
-		WithSignInByCode(signIn, tenant, func(_ *gin.Context, value string) { opened = append(opened, value) }).
-		initSignInCode(router.Group("api"))
+		WithSignInByCode(signIn, func(_ *gin.Context, value string) { opened = append(opened, value) }).
+		initSignInCode(router.Group("api"), tenant)
 	post := func(body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/events/self/sign-in-code", strings.NewReader(body))
 		req.RemoteAddr = "203.0.113.9:1000"

@@ -4979,6 +4979,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/self/profile-step": {
+            "get": {
+                "description": "For a session opened with an entry code; 404 for any other.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "What the event asks of an unfinished account before it opens",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.profileStepResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Give the name and accept the documents before the event opens",
+                "parameters": [
+                    {
+                        "description": "name and accepted documents",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventself.completeProfileStepRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/self/pseudonym": {
             "put": {
                 "consumes": [
@@ -45110,6 +45179,27 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.completeProfileStepRequest": {
+            "type": "object",
+            "properties": {
+                "AcceptedDocuments": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "FirstName": {
+                    "description": "FirstName and LastName fill only an empty name.",
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "LastName": {
+                    "type": "string",
+                    "maxLength": 100
+                }
+            }
+        },
         "eventself.createTeamRequest": {
             "type": "object",
             "properties": {
@@ -46130,6 +46220,28 @@ const docTemplate = `{
                 },
                 "TeamName": {
                     "type": "string"
+                }
+            }
+        },
+        "eventself.profileStepResponse": {
+            "type": "object",
+            "properties": {
+                "Documents": {
+                    "description": "Documents are the documents to accept: \"terms\", \"privacy\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "Required": {
+                    "description": "Required: the event opens only after the step.",
+                    "type": "boolean"
                 }
             }
         },

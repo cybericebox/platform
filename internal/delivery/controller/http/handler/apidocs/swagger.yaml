@@ -7916,6 +7916,21 @@ definitions:
         - hidden
         type: string
     type: object
+  eventself.completeProfileStepRequest:
+    properties:
+      AcceptedDocuments:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+      FirstName:
+        description: FirstName and LastName fill only an empty name.
+        maxLength: 100
+        type: string
+      LastName:
+        maxLength: 100
+        type: string
+    type: object
   eventself.createTeamRequest:
     properties:
       Fields:
@@ -8641,6 +8656,21 @@ definitions:
         type: string
       TeamName:
         type: string
+    type: object
+  eventself.profileStepResponse:
+    properties:
+      Documents:
+        description: 'Documents are the documents to accept: "terms", "privacy".'
+        items:
+          type: string
+        type: array
+      FirstName:
+        type: string
+      LastName:
+        type: string
+      Required:
+        description: 'Required: the event opens only after the step.'
+        type: boolean
     type: object
   eventself.publicEventInfoResponse:
     properties:
@@ -30985,6 +31015,48 @@ paths:
               type: object
       summary: Change the caller's editable registration answers (until the event
         finish)
+      tags:
+      - events-self
+  /events/self/profile-step:
+    get:
+      description: For a session opened with an entry code; 404 for any other.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.profileStepResponse'
+              type: object
+      summary: What the event asks of an unfinished account before it opens
+      tags:
+      - events-self
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: name and accepted documents
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventself.completeProfileStepRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Give the name and accept the documents before the event opens
       tags:
       - events-self
   /events/self/pseudonym:

@@ -335,7 +335,10 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 	if claims.EventID != uuid.Nil && !p.eventSessionAdmits(ctx, claims) {
 		own := p.onEventSite(ctx.GetHeader("Origin"), claims)
 		refusal := authModel.ErrAuthEventSessionElsewhere.Err()
-		if own {
+		switch {
+		case own && claims.EventStepPending:
+			refusal = authModel.ErrAuthEventSessionStep.Err()
+		case own:
 			refusal = authModel.ErrAuthEventSessionRoute.Err()
 		}
 		if silent {
