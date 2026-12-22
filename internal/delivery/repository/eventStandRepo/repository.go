@@ -88,6 +88,8 @@ type Lab struct {
 type Assignment struct {
 	TeamID          uuid.UUID
 	EventExerciseID uuid.UUID
+	// Formed is false for a team that forms by itself at the start: only its static tasks are prepared ahead.
+	Formed bool
 }
 
 // ModeratorsChallenge is one assignment of the moderators team.
@@ -149,7 +151,7 @@ func (r *Repository) ListMissingAssignments(ctx context.Context, eventID uuid.UU
 	}
 	out := make([]Assignment, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Assignment{TeamID: row.EventTeamID, EventExerciseID: row.EventExerciseID})
+		out = append(out, Assignment{TeamID: row.EventTeamID, EventExerciseID: row.EventExerciseID, Formed: row.Formed})
 	}
 	return out, nil
 }

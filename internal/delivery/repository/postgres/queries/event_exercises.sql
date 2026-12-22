@@ -92,7 +92,10 @@ LIMIT 1;
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
        ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at,
-       COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
+       -- A link to a big task that left the event is dead: it is not read (and blocks nothing).
+       COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a
+                                                 JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.status <> 2
+                      WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
        pinned.narrative AS narrative,
        pinned.name::text AS exercise_name,
        ex.scope,
@@ -261,10 +264,27 @@ ORDER BY id
 FOR UPDATE;
 
 -- name: ListEventExerciseAfter :many
-SELECT event_exercise_id, after_id
+-- The living links only: both big tasks are still in the event.
+SELECT a.event_exercise_id, a.after_id
+FROM event_exercise_after a
+         JOIN event_exercises later ON later.id = a.event_exercise_id AND later.status <> 2
+         JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.status <> 2
+WHERE a.event_id = sqlc.arg(event_id)
+ORDER BY a.event_exercise_id, a.after_id;
+
+-- name: DeleteEventExerciseAfterLinks :exec
+-- Every link of a big task that leaves the event: what it waited for and what waited for it.
+DELETE
 FROM event_exercise_after
 WHERE event_id = sqlc.arg(event_id)
-ORDER BY event_exercise_id, after_id;
+  AND (event_exercise_id = sqlc.arg(event_exercise_id) OR after_id = sqlc.arg(event_exercise_id));
+
+-- name: SetEventExerciseSortOrder :execrows
+UPDATE event_exercises
+SET sort_order = sqlc.arg(sort_order)
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND status = 0;
 
 -- name: DeleteEventExerciseAfter :exec
 DELETE

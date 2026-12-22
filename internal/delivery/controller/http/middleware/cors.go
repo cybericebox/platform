@@ -108,14 +108,15 @@ func setCORSHeaders(ctx *gin.Context, origin string) {
 	// Cross-origin JS may read only the headers listed here: the sign-in
 	// redirect URL, Content-Disposition (export archive filename) and
 	// Retry-After (flag submission rate limit), X-Request-ID (shown on the error page so an admin can find
-	// the journal entry) and X-Next-Cursor (the cursor of the next page of a paged list).
-	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID+", X-Next-Cursor")
+	// the journal entry), X-Next-Cursor (the cursor of the next page of a paged list) and ETag (the version a
+	// write sends back in If-Match).
+	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID+", X-Next-Cursor, ETag")
 }
 
 func setPreflightHeaders(ctx *gin.Context) {
 	ctx.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
 	// X-Live-Screen-Token: the live screen sends its link token as a header, not in the URL.
 	// Idempotency-Key: a flag submission carries it, so a retried request is answered once.
-	ctx.Header("Access-Control-Allow-Headers", "Content-Type, X-Live-Screen-Token, Idempotency-Key")
+	ctx.Header("Access-Control-Allow-Headers", "Content-Type, X-Live-Screen-Token, Idempotency-Key, If-Match")
 	ctx.Header("Access-Control-Max-Age", strconv.Itoa(int(preflightMaxAge.Seconds())))
 }

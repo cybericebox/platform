@@ -53,6 +53,7 @@ func expectOwnBoard(q *postgresMocks.MockQuerier, eventID, userID, teamID, chall
 		EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true},
 	}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
+	q.EXPECT().PublishStartedStaticTeamChallenges(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{{
 		ID: uuid.Must(uuid.NewV7()), EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, Readiness: 2, Published: true, StagePhase: 1, Snapshot: []byte(`{}`),
 	}}, nil)

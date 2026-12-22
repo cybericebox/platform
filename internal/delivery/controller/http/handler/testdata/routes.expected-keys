@@ -254,6 +254,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/visibility | keys: event.tas
 POST   /api/events/:id/manage/exercises/bulk/detach | keys: event.tasks.delete @ event(:id) | data: - | A.3 #231
 PUT    /api/events/:id/manage/exercises/bulk/scoring | keys: event.tasks.update @ event(:id) | data: - | A.3 #232
 PUT    /api/events/:id/manage/exercises/bulk/visibility | keys: event.tasks.update @ event(:id) | data: - | A.3 #233
+PUT    /api/events/:id/manage/exercises/order | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the order of the big tasks in one write; not in Appendix A.3 yet, same right as the placement of one task
 GET    /api/events/:id/manage/fairplay/cases | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N41
 GET    /api/events/:id/manage/fairplay/cases/:caseId | keys: event.stats.sensitive.read @ event(:id) | data: event.attempts.answers.read | A.3 #N42
 POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | keys: event.verdicts.decide @ event(:id) | data: event.attempts.answers.read | A.3 #N44

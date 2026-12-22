@@ -355,7 +355,9 @@ SELECT ot.challenge_id,
 FROM open_tasks ot
 WHERE ot.at IS NOT NULL
   AND ot.at <= $1::timestamptz - make_interval(mins => $2::int)
-  AND NOT EXISTS (SELECT 1 FROM event_exercise_after af WHERE af.event_exercise_id = ot.exercise_id)
+  AND NOT EXISTS (SELECT 1 FROM event_exercise_after af
+                           JOIN event_exercises earlier ON earlier.id = af.after_id AND earlier.status <> 2
+                  WHERE af.event_exercise_id = ot.exercise_id)
   AND NOT EXISTS (SELECT 1 FROM event_activity o JOIN teams ON teams.id = o.team_id
                   WHERE o.event_id = $3 AND o.kind = 'task_opened' AND o.subject_id = ot.challenge_id)
   AND NOT EXISTS (SELECT 1 FROM effective_challenge_attempts a JOIN teams ON teams.id = a.event_team_id

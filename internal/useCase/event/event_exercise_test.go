@@ -264,6 +264,13 @@ func TestUpdateEventExercise_RefusesRemovingAttemptedTask(t *testing.T) {
 	}
 }
 
+// expectDetachReads is what a detach reads around the change itself: the lock of the event's sets and what goes into the journal.
+func expectDetachReads(q *postgresMocks.MockQuerier) {
+	q.EXPECT().LockEventExercisesOfEvent(gomock.Any(), gomock.Any()).Return(nil, nil)
+	q.EXPECT().ListEventExerciseDetails(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListEventExerciseAfter(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+}
+
 func TestDetachEventExercise_AttemptedNeedsConfirmation(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
@@ -271,6 +278,7 @@ func TestDetachEventExercise_AttemptedNeedsConfirmation(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, attachmentID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	link := postgres.EventExercise{ID: attachmentID, EventID: eventID, Status: int16(eventExerciseModel.StatusActive), CreatedAt: time.Now()}
+	expectDetachReads(q)
 	q.EXPECT().GetEventExerciseByID(gomock.Any(), gomock.Any()).Return(link, nil)
 	q.EXPECT().EventExerciseHasAttempts(gomock.Any(), attachmentID).Return(true, nil)
 
@@ -287,6 +295,7 @@ func TestDetachEventExercise_UnattemptedIsDeleted(t *testing.T) {
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, attachmentID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	link := postgres.EventExercise{ID: attachmentID, EventID: eventID, Status: int16(eventExerciseModel.StatusActive), CreatedAt: time.Now()}
+	expectDetachReads(q)
 	q.EXPECT().GetEventExerciseByID(gomock.Any(), gomock.Any()).Return(link, nil)
 	q.EXPECT().EventExerciseHasAttempts(gomock.Any(), attachmentID).Return(false, nil)
 	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{{ID: challengeID, EventExerciseID: attachmentID}}, nil)

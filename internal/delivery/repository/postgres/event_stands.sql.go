@@ -318,7 +318,8 @@ func (q *Queries) ListEventTeamLabGroups(ctx context.Context, eventID uuid.UUID)
 }
 
 const listMissingTeamAssignments = `-- name: ListMissingTeamAssignments :many
-SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id
+SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id,
+       (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))::boolean AS formed
 FROM event_teams team
 JOIN event_exercises exercise ON exercise.event_id = team.event_id AND exercise.status = 0
 JOIN event_challenges challenge ON challenge.event_exercise_id = exercise.id
@@ -327,7 +328,9 @@ LEFT JOIN team_challenges assignment ON assignment.event_team_id = team.id
 WHERE team.event_id = $1
   AND (team.moderators OR event_team_admitted(team.event_id, team.individual, team.admitted_manually,
                                               team.admission_locked, team.member_count))
-  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))
+  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at)
+    OR EXISTS (SELECT 1 FROM events event
+               WHERE event.id = team.event_id AND event.lifecycle_configured AND event.join_policy = 0))
   AND (assignment.id IS NULL
     OR ($2::boolean
         AND assignment.readiness = 0
@@ -346,11 +349,14 @@ type ListMissingTeamAssignmentsParams struct {
 type ListMissingTeamAssignmentsRow struct {
 	EventTeamID     uuid.UUID `json:"event_team_id"`
 	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	Formed          bool      `json:"formed"`
 }
 
 // (team, active exercise) pairs the engine still has to prepare: an admitted
 // team (or the moderators team) lacks a team challenge, or has a preparing
-// one without its Lab binding while infrastructure is allowed.
+// one without its Lab binding while infrastructure is allowed. A team that is
+// not formed yet is listed only when it forms by itself at the start (formed =
+// false): its static tasks are prepared ahead, unpublished.
 func (q *Queries) ListMissingTeamAssignments(ctx context.Context, arg ListMissingTeamAssignmentsParams) ([]ListMissingTeamAssignmentsRow, error) {
 	rows, err := q.db.Query(ctx, listMissingTeamAssignments, arg.EventID, arg.InfrastructureAllowed)
 	if err != nil {
@@ -360,7 +366,7 @@ func (q *Queries) ListMissingTeamAssignments(ctx context.Context, arg ListMissin
 	items := []ListMissingTeamAssignmentsRow{}
 	for rows.Next() {
 		var i ListMissingTeamAssignmentsRow
-		if err := rows.Scan(&i.EventTeamID, &i.EventExerciseID); err != nil {
+		if err := rows.Scan(&i.EventTeamID, &i.EventExerciseID, &i.Formed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

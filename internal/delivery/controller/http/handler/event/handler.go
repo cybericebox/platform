@@ -251,6 +251,7 @@ type (
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
 		SetEventExerciseStage(ctx context.Context, eventID, eventExerciseID uuid.UUID, stageID *uuid.UUID) (eventUseCase.EventExerciseView, error)
+		SetEventExerciseOrder(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID) (time.Time, error)
 		SetEventExercisePlacement(ctx context.Context, eventID, eventExerciseID uuid.UUID, in eventUseCase.SetEventExercisePlacementInput) (eventUseCase.EventExerciseView, error)
 		ListEventStages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventStageView, error)
 		CreateEventStage(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateStageInput) (eventUseCase.EventStageView, error)
@@ -564,6 +565,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("exercises/:exerciseID/fork", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.forkEventExercise)
 		manage.POST("exercises/:exerciseID/revert", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.revertEventExercise)
 		manage.DELETE("exercises/:exerciseID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.detachEventExercise)
+		manage.PUT("exercises/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseOrder)
 		manage.PUT("exercises/bulk/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkSetEventExerciseVisibility)
 		manage.PUT("exercises/bulk/scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkSetEventExerciseScoring)
 		manage.POST("exercises/bulk/detach", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.bulkDetachEventExercises)
@@ -770,6 +772,7 @@ func (h *Handler) getPublishedExercisePreviewForEvent(ctx *gin.Context) {
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
+// @Description ETag is the version of the order of the big tasks, for If-Match of the order write.
 // @Success 200 {object} response.Response{data=[]eventExerciseResponse}
 // @Router /events/{id}/manage/exercises [get]
 func (h *Handler) listEventExercises(ctx *gin.Context) {
@@ -786,6 +789,8 @@ func (h *Handler) listEventExercises(ctx *gin.Context) {
 	for _, item := range items {
 		out = append(out, toEventExerciseResponse(item))
 	}
+	// Made of what is answered, so the version and the list always speak of the same order.
+	setVersionHeader(ctx, exerciseOrderVersion(items))
 	response.AbortWithData(ctx, out)
 }
 
