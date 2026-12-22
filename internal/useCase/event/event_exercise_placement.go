@@ -55,6 +55,10 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 	if err = link.EnsureActive(); err != nil {
 		return EventExerciseView{}, err
 	}
+	edges, edgesErr := sets.After(txCtx, eventID)
+	if edgesErr != nil {
+		return EventExerciseView{}, model.ErrPlatform.WithError(edgesErr).WithMessage("Failed to read the order of the big tasks").Err()
+	}
 	if len(placement.After) > 0 {
 		all, listErr := sets.List(txCtx, eventID)
 		if listErr != nil {
@@ -70,10 +74,6 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 			if !active[other] {
 				return EventExerciseView{}, eventExerciseModel.ErrEventExerciseAfterInvalid.Err()
 			}
-		}
-		edges, edgesErr := sets.After(txCtx, eventID)
-		if edgesErr != nil {
-			return EventExerciseView{}, model.ErrPlatform.WithError(edgesErr).WithMessage("Failed to read the order of the big tasks").Err()
 		}
 		if eventExerciseModel.AfterCycle(edges, eventExerciseID, placement.After) {
 			return EventExerciseView{}, eventExerciseModel.ErrEventExerciseAfterCycle.Err()
@@ -91,7 +91,7 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 	}
 	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPlacementUpdated,
 		ObjectType: eventJournalModel.ObjectTask, ObjectID: eventExerciseID,
-		Before: placementFacts(link.SortOrder, int(link.OpenMode), link.OpenAt, link.CloseAt),
+		Before: placementFacts(link.SortOrder, int(link.OpenMode), link.OpenAt, link.CloseAt, len(edges[eventExerciseID])),
 		After:  placementFacts(placement.SortOrder, int(placement.OpenMode), placement.OpenAt, placement.CloseAt, len(placement.After))}); err != nil {
 		return EventExerciseView{}, err
 	}

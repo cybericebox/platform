@@ -51,6 +51,7 @@ const (
 	ActionParticipantHidden     = "participant.visibility_updated"
 	ActionParticipantMoved      = "participant.moved"
 	ActionParticipantAssigned   = "participant.assigned"
+	ActionParticipantReplaced   = "participant.replaced"
 	ActionParticipantRemoved    = "participant.removed_from_team"
 	ActionInvitationSent        = "participant.invited"
 	ActionInvitationRevoked     = "participant.invitation_revoked"

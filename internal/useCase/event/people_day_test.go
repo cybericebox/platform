@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -36,11 +37,9 @@ func (r *recordingSetupTokens) Revoke(_ context.Context, userID uuid.UUID) error
 	return nil
 }
 
-type peopleLogRecorder struct{ entries []event.PeopleLogEntry }
-
-func (r *peopleLogRecorder) record(_ context.Context, _ uuid.UUID, e event.PeopleLogEntry) error {
-	r.entries = append(r.entries, e)
-	return nil
+// journalRecorder keeps what the use case writes to the event journal.
+type journalRecorder struct {
+	entries []postgres.CreateEventJournalEntryParams
 }
 
 // ---- replacing a person in a team ----
@@ -52,7 +51,7 @@ type replaceFixture struct {
 	unit    *testUoW
 	infra   *recordingLabClientInfra
 	tokens  *recordingSetupTokens
-	log     *peopleLogRecorder
+	log     *journalRecorder
 	eventID uuid.UUID
 	teamID  uuid.UUID
 	oldID   uuid.UUID
@@ -61,15 +60,18 @@ type replaceFixture struct {
 
 func newReplaceFixture(t *testing.T, formed bool, captainIsOld bool) *replaceFixture {
 	t.Helper()
-	q := newFormGateMock(gomock.NewController(t))
+	q := newFormGateMockWithoutJournal(gomock.NewController(t))
 	f := &replaceFixture{
-		q: q, unit: &testUoW{}, infra: &recordingLabClientInfra{}, tokens: &recordingSetupTokens{}, log: &peopleLogRecorder{},
+		q: q, unit: &testUoW{}, infra: &recordingLabClientInfra{}, tokens: &recordingSetupTokens{}, log: &journalRecorder{},
 		eventID: uuid.Must(uuid.NewV7()), teamID: uuid.Must(uuid.NewV7()), oldID: uuid.Must(uuid.NewV7()), byID: uuid.Must(uuid.NewV7()),
 	}
 	f.uc = event.NewEventUseCase(event.Dependencies{
 		Repo: q, UoW: testUnitOfWorker{repo: q, unit: f.unit}, Infra: f.infra, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: f.tokens,
 	})
-	f.uc.SetPeopleLog(f.log.record)
+	q.EXPECT().CreateEventJournalEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateEventJournalEntryParams) error {
+		f.log.entries = append(f.log.entries, p)
+		return nil
+	}).AnyTimes()
 	now := time.Now().UTC()
 	captain := uuid.Must(uuid.NewV7())
 	role := participantModel.TeamRoleMember
@@ -139,10 +141,13 @@ func TestReplaceTeamMember_PutsANewPersonInTheSamePlaceAndCutsOffTheOldOne(t *te
 	require.Len(t, f.infra.deleted, 1, "the old person's lab client goes at once")
 	require.Equal(t, []uuid.UUID{f.oldID}, f.tokens.revoked, "a link the old person still held is dead")
 	require.Len(t, f.log.entries, 1)
-	require.Equal(t, event.PeopleActionReplaced, f.log.entries[0].Action)
-	require.Equal(t, f.oldID, f.log.entries[0].ObjectID)
-	for _, fact := range []map[string]any{f.log.entries[0].Before, f.log.entries[0].After} {
-		for k := range fact {
+	require.Equal(t, "participant.replaced", f.log.entries[0].Action)
+	require.Equal(t, f.oldID, f.log.entries[0].ObjectID.UUID)
+	require.Equal(t, f.byID, f.log.entries[0].ActorID.UUID)
+	for _, fact := range [][]byte{f.log.entries[0].Before, f.log.entries[0].After} {
+		var facts map[string]any
+		require.NoError(t, json.Unmarshal(fact, &facts))
+		for k := range facts {
 			require.NotContains(t, []string{"email", "name", "first_name", "last_name"}, k, "the log holds ids, never an address or a name")
 		}
 	}
