@@ -61,6 +61,8 @@ type Protection struct {
 	ttl       time.Duration
 	recaptcha config.RecaptchaConfig
 	captcha   CaptchaVerifier
+	// streamRecheck is how often an open stream of an event-only session is checked again.
+	streamRecheck time.Duration
 	// stepUpRequired is AUTHZ_STEP_UP_REQUIRED: off, RequireStepUp lets every request through.
 	stepUpRequired bool
 	// mode is AUTHZ_MODE; authz answers the key check (nil: the gate always decides).
@@ -78,6 +80,8 @@ type Dependencies struct {
 	Limiter Limiter
 	// Captcha overrides the verifier chosen by Config.Captcha.Provider (tests).
 	Captcha CaptchaVerifier
+	// StreamRecheck is how often an open stream of an event-only session is checked again; zero: 15 seconds.
+	StreamRecheck time.Duration
 	// Authorizer answers the key check of AUTHZ_MODE compare and keys; nil keeps the gate in charge.
 	Authorizer authz.Authorizer
 }
@@ -92,6 +96,9 @@ func New(deps Dependencies) *Protection {
 
 		stepUpRequired: deps.Config.Authz.StepUpRequired,
 		authz:          deps.Authorizer,
+	}
+	if p.streamRecheck = deps.StreamRecheck; p.streamRecheck <= 0 {
+		p.streamRecheck = defaultStreamRecheck
 	}
 	p.mode, _ = authz.ParseMode(deps.Config.Authz.Mode)
 	p.captcha = deps.Captcha
@@ -156,6 +163,8 @@ func (p *Protection) RequirePermission(required rbac.Permission) gin.HandlerFunc
 			p.recordAudit(ctx, required, http.StatusForbidden)
 			return
 		}
+		stop := p.guardEventStream(ctx)
+		defer stop()
 		ctx.Next()
 		if after != nil {
 			after()
@@ -321,6 +330,19 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 		}
 		return p.failed(ctx, err, false)
 	}
+	// An event-only session: default deny. Outside its routes a public page is served as to an anonymous visitor;
+	// any other route refuses. The cookie stays: it still works on the event.
+	if claims.EventID != uuid.Nil && !p.eventSessionAdmits(ctx, claims) {
+		own := p.onEventSite(ctx.GetHeader("Origin"), claims)
+		refusal := authModel.ErrAuthEventSessionElsewhere.Err()
+		if own {
+			refusal = authModel.ErrAuthEventSessionRoute.Err()
+		}
+		if silent {
+			return p.failedSilently(ctx, refusal)
+		}
+		return p.refuse(ctx, refusal)
+	}
 	if claims.Role == rbac.RoleSuperAdmin && !enrolmentRoute(ctx) {
 		required, eErr := p.useCase.EnrolmentRequired(ctx.Request.Context(), claims)
 		switch {
@@ -336,7 +358,10 @@ func (p *Protection) authenticate(ctx *gin.Context, silent bool) bool {
 	ctx.Request = ctx.Request.WithContext(rbac.ContextWithCurrentUserSession(ctx.Request.Context(), claims))
 	if value, ok := p.useCase.ReissueCookie(pass); ok {
 		setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
-		p.setSignedInHint(ctx)
+		// The hint tells the other sites that somebody is signed in; an event-only session does not work there.
+		if claims.EventID == uuid.Nil {
+			p.setSignedInHint(ctx)
+		}
 	}
 	return true
 }

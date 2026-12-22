@@ -775,6 +775,9 @@ type Querier interface {
 	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (GetEventRunRevisionForParticipantsRow, error)
 	GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (MailSmtpConfig, error)
 	GetEventScoringPopulation(ctx context.Context, eventID uuid.UUID) (EventScoringPopulation, error)
+	// What every request of an event-only session is checked against: the event (still there and not over), the person's
+	// participation in it, and whether they hold anything that makes them staff anywhere.
+	GetEventSessionState(ctx context.Context, arg GetEventSessionStateParams) (GetEventSessionStateRow, error)
 	GetEventSolutionAttemptCursor(ctx context.Context, arg GetEventSolutionAttemptCursorParams) (GetEventSolutionAttemptCursorRow, error)
 	// Locking the team challenge serializes a manual verdict with submission-time
 	// scoring, so the derived solved_at remains a faithful projection.
@@ -2620,6 +2623,8 @@ type Querier interface {
 	// without its revocation). expires_at is when the cookie would die by itself: the smaller of sign-in + absolute TTL
 	// and last_seen + idle TTL + 1 min margin.
 	RevokeSession(ctx context.Context, arg RevokeSessionParams) ([]RevokeSessionRow, error)
+	// The event-only sessions of one person at one event; their normal sessions stay.
+	RevokeUserEventSessions(ctx context.Context, arg RevokeUserEventSessionsParams) ([]RevokeUserEventSessionsRow, error)
 	RevokeUserSession(ctx context.Context, arg RevokeUserSessionParams) ([]RevokeUserSessionRow, error)
 	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) ([]RevokeUserSessionsRow, error)
 	RevokeUserSessionsExcept(ctx context.Context, arg RevokeUserSessionsExceptParams) ([]RevokeUserSessionsExceptRow, error)

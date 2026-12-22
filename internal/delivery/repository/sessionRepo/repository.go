@@ -21,6 +21,8 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
+	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/session"
 )
 
@@ -39,6 +41,8 @@ type Queries interface {
 	ListSessionRevocationsSince(ctx context.Context, revokedAt time.Time) ([]postgres.SessionRevocation, error)
 	DeleteExpiredSessionRevocations(ctx context.Context) (int64, error)
 	CreateSignInAttempt(ctx context.Context, arg postgres.CreateSignInAttemptParams) error
+	GetEventSessionState(ctx context.Context, arg postgres.GetEventSessionStateParams) (postgres.GetEventSessionStateRow, error)
+	RevokeUserEventSessions(ctx context.Context, arg postgres.RevokeUserEventSessionsParams) ([]postgres.RevokeUserEventSessionsRow, error)
 }
 
 type Repository struct {
@@ -126,6 +130,46 @@ func (r *Repository) RevokeAllForUser(ctx context.Context, userID uuid.UUID, l s
 	return out, err
 }
 
+// RevokeForUserAtEvent ends the event-only sessions of a person at one event; their normal sessions stay.
+func (r *Repository) RevokeForUserAtEvent(ctx context.Context, userID, eventID uuid.UUID, l session.Lifetimes) ([]Revoked, error) {
+	absolute, idle := seconds(l)
+	rows, err := r.q.RevokeUserEventSessions(ctx, postgres.RevokeUserEventSessionsParams{OwnerID: userID, EventID: eventID, AbsoluteSecs: absolute, IdleSecs: idle})
+	out := make([]Revoked, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Revoked{row.SessionID, row.ExpiresAt})
+	}
+	return out, err
+}
+
+// EventState is what an event-only session of the person depends on. Not found (the event is gone) propagates the
+// raw repo error.
+func (r *Repository) EventState(ctx context.Context, eventID, userID uuid.UUID) (authModel.EventSessionState, error) {
+	row, err := r.q.GetEventSessionState(ctx, postgres.GetEventSessionStateParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return authModel.EventSessionState{}, err
+	}
+	return authModel.EventSessionState{
+		Tag: row.Tag,
+		Lifecycle: eventModel.Lifecycle{
+			Configured:     row.LifecycleConfigured,
+			FinishAt:       timeOf(row.FinishAt),
+			ManualFinishAt: timeOf(row.ManualFinishedAt),
+			WithdrawAt:     timeOf(row.WithdrawAt),
+		},
+		ArchiveAt:         timeOf(row.ArchiveAt),
+		ParticipantStatus: participantModel.Status(row.ParticipantStatus),
+		Invited:           row.Invited,
+		Staff:             row.IsStaff,
+	}, nil
+}
+
+func timeOf(v pgtype.Timestamptz) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Time
+}
+
 // ── the revocation list (session.RevocationSource) ──
 
 func (r *Repository) DatabaseTime(ctx context.Context) (time.Time, error) {
@@ -174,6 +218,7 @@ func (r *Repository) Create(ctx context.Context, s authModel.Session) (authModel
 		LastSeen:  s.LastSeen,
 		CreatedAt: s.CreatedAt,
 		Metadata:  metaBytes,
+		EventID:   uuid.NullUUID{UUID: s.EventID, Valid: s.EventID != uuid.Nil},
 	})
 	if err != nil {
 		return authModel.Session{}, err
@@ -217,5 +262,6 @@ func toDomain(row postgres.Session) authModel.Session {
 		LastSeen:  row.LastSeen,
 		CreatedAt: row.CreatedAt,
 		Metadata:  meta,
+		EventID:   row.EventID.UUID,
 	}
 }

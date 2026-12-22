@@ -1380,6 +1380,7 @@ type Session struct {
 	CreatedAt    time.Time          `json:"created_at"`
 	StepUpAt     pgtype.Timestamptz `json:"step_up_at"`
 	StepUpMethod pgtype.Text        `json:"step_up_method"`
+	EventID      uuid.NullUUID      `json:"event_id"`
 }
 
 type SessionRevocation struct {

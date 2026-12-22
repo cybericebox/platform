@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -156,6 +157,8 @@ func (u *AuthUseCase) evictOldestSessions(ctx context.Context, userID, keep uuid
 		log.Warn().Err(err).Str("user_id", userID.String()).Msg("Failed to list sessions for the cap")
 		return
 	}
+	// Event-only sessions neither count against the cap nor are pushed out by it.
+	sessions = slices.DeleteFunc(sessions, func(s authModel.Session) bool { return s.EventID != uuid.Nil })
 	if len(sessions) <= limit {
 		return
 	}

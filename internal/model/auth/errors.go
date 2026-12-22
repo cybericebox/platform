@@ -21,7 +21,7 @@ const StatusClientClosedRequest = 499
 //     ErrObjectNotFound→404, ...), so "the same fact" needing two statuses is
 //     two different error vars by definition.
 //
-// AuthObjectCode — next free detail code: 35.
+// AuthObjectCode — next free detail code: 45.
 var (
 	// 401
 	// multi-site (category A): sign-in must be timing- and error-
@@ -164,6 +164,27 @@ var (
 	// codes the request is dropped and the next answer is ErrAuthGoogleLinkTicketInvalid.
 	ErrAuthGoogleLinkCodeInvalid = err.ErrInvalidData.WithObjectCode(model.AuthObjectCode).
 					WithMessage("Invalid confirmation code").WithDetailCode(37)
+
+	// ── sessions limited to one event (sign-in with an entry code) ──
+
+	// ErrAuthEventSessionRoute: an event-only session asked, from its own event site, for something it never opens.
+	ErrAuthEventSessionRoute = err.ErrForbidden.WithObjectCode(model.AuthObjectCode).
+					WithMessage("Not available with an event entry code, sign in with your account").WithDetailCode(38)
+	// ErrAuthEventSessionElsewhere: an event-only session used on another site or event. It is not a dead session: the
+	// cookie stays, and signing in with the account replaces it.
+	ErrAuthEventSessionElsewhere = err.ErrUnauthenticated.WithObjectCode(model.AuthObjectCode).
+					WithMessage("Sign in with your account").WithDetailCode(39)
+	// The refusals to open an event-only session for a person.
+	ErrAuthEventSessionStaff = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
+					WithMessage("Staff and platform roles sign in with their account").WithDetailCode(40)
+	ErrAuthEventSessionNotMember = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
+					WithMessage("The person is not a participant of the event").WithDetailCode(41)
+	ErrAuthEventSessionEventOver = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
+					WithMessage("The event is over").WithDetailCode(42)
+	ErrAuthEventSessionIncompleteAccount = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
+						WithMessage("The person has not finished the account set-up").WithDetailCode(43)
+	ErrAuthEventSessionBlocked = err.ErrConflict.WithObjectCode(model.AuthObjectCode).
+					WithMessage("The account is blocked").WithDetailCode(44)
 )
 
 // AuthRecaptchaObjectCode — next free detail code: 5

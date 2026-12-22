@@ -1,0 +1,181 @@
+package auth_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"go.uber.org/mock/gomock"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
+	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/backend/internal/session"
+	"github.com/cybericebox/backend/internal/useCase/auth"
+)
+
+func past() pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: time.Now().Add(-time.Minute), Valid: true}
+}
+
+func liveState() postgres.GetEventSessionStateRow {
+	return postgres.GetEventSessionStateRow{
+		Tag: "ctf", LifecycleConfigured: true, ParticipantStatus: int16(participantModel.StatusApproved),
+		FinishAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+	}
+}
+
+// everything that keeps a person out of an event-only session: the change to a live state or account, and the error
+// the issue of a session answers with.
+var eventSessionRefusals = map[string]struct {
+	role, status string
+	state        func(*postgres.GetEventSessionStateRow)
+	want         error
+}{
+	"platform role":       {role: "admin", want: authModel.ErrAuthEventSessionStaff.Err()},
+	"super admin":         {role: "super_admin", want: authModel.ErrAuthEventSessionStaff.Err()},
+	"staff somewhere":     {state: func(s *postgres.GetEventSessionStateRow) { s.IsStaff = true }, want: authModel.ErrAuthEventSessionStaff.Err()},
+	"blocked":             {status: "blocked", want: authModel.ErrAuthEventSessionBlocked.Err()},
+	"set-up not finished": {status: "incomplete", want: authModel.ErrAuthEventSessionIncompleteAccount.Err()},
+	"not in the event":    {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = 0 }, want: authModel.ErrAuthEventSessionNotMember.Err()},
+	"rejected or removed": {state: func(s *postgres.GetEventSessionStateRow) {
+		s.ParticipantStatus = int16(participantModel.StatusRejected)
+	}, want: authModel.ErrAuthEventSessionNotMember.Err()},
+	"applied, not invited": {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = int16(participantModel.StatusPending) }, want: authModel.ErrAuthEventSessionNotMember.Err()},
+	"finished":             {state: func(s *postgres.GetEventSessionStateRow) { s.FinishAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	"finished by hand": {state: func(s *postgres.GetEventSessionStateRow) {
+		s.FinishAt, s.ManualFinishedAt = pgtype.Timestamptz{}, past()
+	}, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	"withdrawn": {state: func(s *postgres.GetEventSessionStateRow) { s.WithdrawAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	"archived":  {state: func(s *postgres.GetEventSessionStateRow) { s.ArchiveAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+}
+
+func eventPass(userID, eventID uuid.UUID) auth.SessionPass {
+	ticket := session.NewTicket(uuid.Must(uuid.NewV7()), userID, time.Now(), testLifetimes)
+	ticket.EventID = eventID
+	return auth.SessionPass{Ticket: ticket}
+}
+
+func orDefault(v, d string) string {
+	if v == "" {
+		return d
+	}
+	return v
+}
+
+func TestLoadCaller_EventSession(t *testing.T) {
+	rt := testSessions(t)
+	uc, repo := sessionUC(t, rt)
+	rt.Seen.SetWriter(noSeenWrites{})
+	userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	pass := eventPass(userID, eventID)
+	params := postgres.GetEventSessionStateParams{UserID: userID, EventID: eventID}
+
+	invited := liveState()
+	invited.ParticipantStatus, invited.Invited = int16(participantModel.StatusPending), true
+	for _, state := range []postgres.GetEventSessionStateRow{liveState(), invited} {
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+		repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(state, nil)
+		claims, err := uc.LoadCaller(context.Background(), pass)
+		if err != nil || claims.EventID != eventID || claims.EventTag != "ctf" {
+			t.Fatalf("claims %+v err %v", claims, err)
+		}
+	}
+
+	// Anything that no longer holds is a dead session.
+	for name, c := range eventSessionRefusals {
+		t.Run(name, func(t *testing.T) {
+			state := liveState()
+			if c.state != nil {
+				c.state(&state)
+			}
+			status := orDefault(c.status, "active")
+			repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: orDefault(c.role, "user"), Status: status}, nil)
+			if status != "blocked" { // refused before the event is read
+				repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(state, nil)
+			}
+			if _, err := uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
+				t.Fatalf("want ErrAuthInvalidSession, got %v", err)
+			}
+		})
+	}
+
+	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(postgres.GetEventSessionStateRow{}, pgx.ErrNoRows)
+	if _, err := uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
+		t.Fatalf("event gone: %v", err)
+	}
+}
+
+func TestValidateSessionCookie_RefusesAnEventSession(t *testing.T) {
+	rt := testSessions(t)
+	uc, repo := sessionUC(t, rt)
+	rt.Seen.SetWriter(noSeenWrites{})
+	userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
+	cookie := sealTicket(t, rt, eventPass(userID, eventID).Ticket)
+	if _, err := uc.ValidateSessionCookie(context.Background(), cookie); !errors.Is(err, authModel.ErrAuthEventSessionElsewhere.Err()) {
+		t.Fatalf("want ErrAuthEventSessionElsewhere, got %v", err)
+	}
+}
+
+// The mock has no expectation for a revocation or a new session, so a refusal that reaches them fails the test.
+func TestCreateEventSession_Refusals(t *testing.T) {
+	for name, c := range eventSessionRefusals {
+		t.Run(name, func(t *testing.T) {
+			uc, repo := sessionUC(t, testSessions(t))
+			userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+			state := liveState()
+			if c.state != nil {
+				c.state(&state)
+			}
+			repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: orDefault(c.role, "user"), Status: orDefault(c.status, "active")}, nil)
+			repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(state, nil)
+			cookie, err := uc.CreateEventSession(context.Background(), userID, eventID, authModel.SessionMetadata{})
+			if cookie != "" || !errors.Is(err, c.want) {
+				t.Fatalf("want %v, got %q %v", c.want, cookie, err)
+			}
+		})
+	}
+}
+
+// A new event session ends the earlier ones of the person at the event, carries the event in the cookie and leaves
+// the normal sessions alone: nothing lists or evicts them.
+func TestCreateEventSession(t *testing.T) {
+	rt := testSessions(t)
+	uc, repo := sessionUC(t, rt)
+	userID, eventID, sessionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "active"}, nil)
+	repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(liveState(), nil)
+	repo.EXPECT().RevokeUserEventSessions(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, arg postgres.RevokeUserEventSessionsParams) ([]postgres.RevokeUserEventSessionsRow, error) {
+			if arg.OwnerID != userID || arg.EventID != eventID {
+				t.Errorf("revoked for %+v", arg)
+			}
+			return nil, nil
+		})
+	repo.EXPECT().CreateSession(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, arg postgres.CreateSessionParams) (postgres.Session, error) {
+			if arg.EventID != (uuid.NullUUID{UUID: eventID, Valid: true}) {
+				t.Errorf("session event %v", arg.EventID)
+			}
+			return postgres.Session{ID: sessionID, UserID: userID, EventID: arg.EventID}, nil
+		})
+	cookie, err := uc.CreateEventSession(context.Background(), userID, eventID, authModel.SessionMetadata{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass, err := uc.OpenSession(cookie)
+	if err != nil || pass.Ticket.EventID != eventID || pass.Ticket.SessionID != sessionID {
+		t.Fatalf("ticket %+v err %v", pass.Ticket, err)
+	}
+	// A re-issued cookie keeps the limit.
+	if again := pass.Ticket.Reissue(time.Now(), testLifetimes); again.EventID != eventID {
+		t.Fatal("reissue lost the event")
+	}
+}
