@@ -242,6 +242,7 @@ PUT /api/events/:id/manage/exercises/:exerciseID/visibility | refused
 POST /api/events/:id/manage/exercises/bulk/detach | refused
 PUT /api/events/:id/manage/exercises/bulk/scoring | refused
 PUT /api/events/:id/manage/exercises/bulk/visibility | refused
+PUT /api/events/:id/manage/exercises/order | refused
 GET /api/events/:id/manage/fairplay/cases | refused
 GET /api/events/:id/manage/fairplay/cases/:caseId | refused
 POST /api/events/:id/manage/fairplay/cases/:caseId/decision | refused
