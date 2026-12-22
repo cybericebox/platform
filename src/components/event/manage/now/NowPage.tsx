@@ -90,6 +90,8 @@ export function NowPage() {
         setBusy("start"); setStartError("");
         try {
             setState(await pressRun(eventID, {PartID: partID, KeepEnd: keepEnd, StartAnyway: anyway}));
+            // The event may have started: the top bar drops the preparation chip.
+            void queryClient.invalidateQueries({queryKey: ["event-management-lifecycle", eventID]});
             setAsking(false);
         } catch (failure) {
             // Another part is still open at this time: the press would overlap it.

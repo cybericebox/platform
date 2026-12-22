@@ -2464,6 +2464,7 @@
   "manage.setup.detail.scheduleSaved": "Час публікації та початку збережено",
   "manage.setup.detail.challengesNone": "Додайте хоча б одне завдання",
   "manage.setup.detail.challengesReady": "Додано завдань: {count}",
+  "manage.setup.detail.challengesHidden": "Не опубліковано завдань: {count}",
   "manage.setup.detail.challengesBlocked": "Завдань, що потребують інфраструктури: {count}",
   "manage.setup.detail.challengesHints": "Підказки є в підзавданнях: {count}, але учасники їх не побачать або вони безкоштовні. Перевірте «Показувати підказки» і ціну",
   "manage.setup.detail.resourcesReserved": "Ресурси для лабораторних завдань зарезервовано",

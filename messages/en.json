@@ -2464,6 +2464,7 @@
   "manage.setup.detail.scheduleSaved": "Publication and start times are saved",
   "manage.setup.detail.challengesNone": "Attach at least one challenge set",
   "manage.setup.detail.challengesReady": "Sets attached: {count}",
+  "manage.setup.detail.challengesHidden": "Tasks not published: {count}",
   "manage.setup.detail.challengesBlocked": "Sets that need infrastructure: {count}",
   "manage.setup.detail.challengesHints": "Challenges with hints: {count}, but participants will not see them or they are free. Check «Show hints» and the price",
   "manage.setup.detail.resourcesReserved": "Resources for the lab challenges are reserved",
