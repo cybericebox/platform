@@ -5,27 +5,14 @@ import {usePathname, useRouter} from "next/navigation";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {t} from "@/i18n/t";
 import {manualDraftKey, manualDraftPagePrefix, STORAGE_MANUAL_DRAFT_PREFIX} from "@/utils/storageKeys";
-import {functionalAllowed} from "@/utils/consent";
 
 type Registration = {dirty: boolean; changed: boolean; reset: () => void};
 type DraftContextValue = {userID: string; eventID: string; pathname: string; register: (key: string, value: Registration) => void; unregister: (key: string) => void; setDirty: (keys: string[], dirty: boolean | undefined, preserveInput?: boolean) => void; navigate: (action: () => void) => void};
 const DraftContext = createContext<DraftContextValue | null>(null);
 const same = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
 
-// A draft is a functional entry: without consent it is kept in this page's memory only, so switching between
-// pages and tabs still keeps what was typed, and nothing is written to the browser.
-const memory = new Map<string, string>();
-const memoryStore = {
-    getItem: (key: string) => memory.get(key) ?? null,
-    setItem: (key: string, value: string) => void memory.set(key, value),
-    removeItem: (key: string) => void memory.delete(key),
-};
-const store = () => functionalAllowed() ? window.sessionStorage : memoryStore;
-const storedKeys = () => functionalAllowed() ? Object.keys(window.sessionStorage) : [...memory.keys()];
-
 function removeMatching(prefix: string) {
     try {
-        for (const key of [...memory.keys()]) if (key.startsWith(prefix)) memory.delete(key);
         for (const key of Object.keys(window.sessionStorage)) if (key.startsWith(prefix)) window.sessionStorage.removeItem(key);
     } catch { /* Blocked storage keeps the in-memory draft usable. */ }
 }
@@ -35,7 +22,7 @@ export function clearManualDrafts() {if (typeof window !== "undefined") removeMa
 function read<T>(key: string | null, initial: T): T {
     if (!key || typeof window === "undefined") return initial;
     try {
-        const raw = store().getItem(key);
+        const raw = window.sessionStorage.getItem(key);
         if (!raw) return initial;
         const envelope = JSON.parse(raw);
         return envelope.version === 1 && "value" in envelope ? envelope.value as T : initial;
@@ -45,8 +32,8 @@ function read<T>(key: string | null, initial: T): T {
 function write(key: string | null, value: unknown, initial: unknown, dirty = true) {
     if (!key || typeof window === "undefined") return;
     try {
-        if (same(value, initial)) store().removeItem(key);
-        else store().setItem(key, JSON.stringify({version: 1, value, dirty}));
+        if (same(value, initial)) window.sessionStorage.removeItem(key);
+        else window.sessionStorage.setItem(key, JSON.stringify({version: 1, value, dirty}));
     } catch { /* A full or blocked store still leaves the draft in memory. */ }
 }
 
@@ -128,7 +115,7 @@ export function ManualDraftProvider({userID, eventID, children}: {userID: string
     const prefix = manualDraftPagePrefix(userID, eventID, pathname);
     const dirty = useCallback(() => {
         if (Array.from(entries.current.entries()).some(([key, value]) => key.startsWith(prefix) && value.dirty)) return true;
-        try {return storedKeys().some(key => {if (entries.current.has(key) || !key.startsWith(prefix)) return false; try {return JSON.parse(store().getItem(key) ?? "null")?.dirty === true;} catch {return false;}});} catch {return false;}
+        try {return Object.keys(window.sessionStorage).some(key => {if (entries.current.has(key) || !key.startsWith(prefix)) return false; try {return JSON.parse(window.sessionStorage.getItem(key) ?? "null")?.dirty === true;} catch {return false;}});} catch {return false;}
     }, [prefix]);
     const register = useCallback((key: string, value: Registration) => {entries.current.set(key, value);}, []);
     const unregister = useCallback((key: string) => {entries.current.delete(key);}, []);
@@ -145,9 +132,9 @@ export function ManualDraftProvider({userID, eventID, children}: {userID: string
                 if (!dirty && registered.changed && !preserveInput) {registered.reset(); continue;}
             }
             try {
-                if (!dirty) {store().removeItem(key); continue;}
-                const raw = store().getItem(key);
-                if (raw) store().setItem(key, JSON.stringify({...JSON.parse(raw), dirty}));
+                if (!dirty) {window.sessionStorage.removeItem(key); continue;}
+                const raw = window.sessionStorage.getItem(key);
+                if (raw) window.sessionStorage.setItem(key, JSON.stringify({...JSON.parse(raw), dirty}));
             } catch { /* Storage is optional. */ }
         }
     }, []);

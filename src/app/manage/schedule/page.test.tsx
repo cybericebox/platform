@@ -9,9 +9,6 @@ import {ManualDraftProvider} from "@/components/event/manage/manualDraft";
 import {t} from "@/i18n/t";
 import ManageSchedulePage from "./page";
 
-// Storage of the functional category is allowed here: these tests are about what is kept.
-vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
-
 const server = vi.hoisted(() => ({lifecycle: null as unknown as ManageLifecycle, save: vi.fn(), saveConfig: vi.fn(), canManage: true}));
 vi.mock("next/navigation", () => ({usePathname: () => "/manage/schedule", useRouter: () => ({push: vi.fn(), replace: vi.fn()})}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "event-a", Name: "Event", LogoURL: ""}, canManage: server.canManage})}));

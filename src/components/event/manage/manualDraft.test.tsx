@@ -6,9 +6,6 @@ import {ManualDraftProvider, useDraftDirty, useSessionDraftState, clearManualDra
 /* eslint-disable @next/next/no-html-link-for-pages -- Tests native anchor interception. */
 import {t} from "@/i18n/t";
 
-// Storage of the functional category is allowed here: these tests are about what is kept.
-vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
-
 HTMLDialogElement.prototype.showModal ??= function () {this.setAttribute("open", "");};
 HTMLDialogElement.prototype.close ??= function () {this.removeAttribute("open");};
 
