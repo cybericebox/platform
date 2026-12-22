@@ -25,6 +25,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
@@ -882,6 +883,10 @@ func (u *EventUseCase) DetachEventExercise(ctx context.Context, eventID, eventEx
 	}
 	defer unit.Restore()
 	attachments := eventExerciseRepo.New(txRepo)
+	// The same lock as the writers of the "after" links: none of them may tie a task to the one that leaves.
+	if err = attachments.LockEvent(txCtx, eventID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event exercises").Err()
+	}
 	link, err := attachments.GetByID(txCtx, eventID, eventExerciseID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -890,6 +895,11 @@ func (u *EventUseCase) DetachEventExercise(ctx context.Context, eventID, eventEx
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
 	}
 	if err = link.EnsureActive(); err != nil {
+		return err
+	}
+	// Read while the set is still there: what the detach takes with it goes into the journal.
+	entry, err := detachEntry(txCtx, attachments, eventID, link.ID)
+	if err != nil {
 		return err
 	}
 	// Detaching removes the set from its stage: refused once the stage has opened.
@@ -918,6 +928,10 @@ func (u *EventUseCase) DetachEventExercise(ctx context.Context, eventID, eventEx
 		if _, err = attachments.Detach(txCtx, eventID, link.ID, by, time.Now()); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to detach event exercise").Err()
 		}
+		// The row stays as evidence, its links do not: nothing may wait for a task that is gone.
+		if err = attachments.DropAfterLinks(txCtx, eventID, link.ID); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to drop the order links of the detached set").Err()
+		}
 		if err = challenges.UnpublishAll(txCtx, link.ID); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to unpublish detached challenges").Err()
 		}
@@ -940,6 +954,10 @@ func (u *EventUseCase) DetachEventExercise(ctx context.Context, eventID, eventEx
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to detach event exercise").Err()
 		}
 	}
+	entry.ActorID = by
+	if err = u.journalEntry(txCtx, entry); err != nil {
+		return err
+	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to detach event exercise").Err()
 	}
@@ -951,6 +969,43 @@ func (u *EventUseCase) DetachEventExercise(ctx context.Context, eventID, eventEx
 		return u.RequestEventLabAccessSyncs(ctx, eventID)
 	}
 	return nil
+}
+
+// detachEntry is the journal entry of a detach: the task, the big tasks it came after and the ones that came after it.
+func detachEntry(ctx context.Context, attachments *eventExerciseRepo.Repository, eventID, id uuid.UUID) (eventJournalModel.Entry, error) {
+	entry := eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionTaskDetached, ObjectType: eventJournalModel.ObjectTask, ObjectID: id}
+	rows, err := attachments.Details(ctx, eventID)
+	if err != nil {
+		return entry, model.ErrPlatform.WithError(err).WithMessage("Failed to list event exercises").Err()
+	}
+	// The label keeps the task named once its row is deleted.
+	for _, row := range rows {
+		if row.EventExercise.ID == id {
+			entry.ObjectLabel = truncateRunes(row.ExerciseName, 200)
+		}
+	}
+	edges, err := attachments.After(ctx, eventID)
+	if err != nil {
+		return entry, model.ErrPlatform.WithError(err).WithMessage("Failed to read the order of the big tasks").Err()
+	}
+	var waited []uuid.UUID
+	for task, afters := range edges {
+		if slices.Contains(afters, id) {
+			waited = append(waited, task)
+		}
+	}
+	slices.SortFunc(waited, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	facts := eventJournalModel.Facts{}
+	if len(edges[id]) > 0 {
+		facts["task_id"] = factIDs(edges[id])
+	}
+	if len(waited) > 0 {
+		facts["event_exercise_id"] = factIDs(waited)
+	}
+	if len(facts) > 0 {
+		entry.Before = facts
+	}
+	return entry, nil
 }
 
 // materializeChallenges creates the board challenges of a new attachment from

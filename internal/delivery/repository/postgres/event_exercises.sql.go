@@ -147,6 +147,24 @@ func (q *Queries) DeleteEventExerciseAfter(ctx context.Context, arg DeleteEventE
 	return err
 }
 
+const deleteEventExerciseAfterLinks = `-- name: DeleteEventExerciseAfterLinks :exec
+DELETE
+FROM event_exercise_after
+WHERE event_id = $1
+  AND (event_exercise_id = $2 OR after_id = $2)
+`
+
+type DeleteEventExerciseAfterLinksParams struct {
+	EventID         uuid.UUID `json:"event_id"`
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+}
+
+// Every link of a big task that leaves the event: what it waited for and what waited for it.
+func (q *Queries) DeleteEventExerciseAfterLinks(ctx context.Context, arg DeleteEventExerciseAfterLinksParams) error {
+	_, err := q.db.Exec(ctx, deleteEventExerciseAfterLinks, arg.EventID, arg.EventExerciseID)
+	return err
+}
+
 const detachEventExercise = `-- name: DetachEventExercise :execrows
 UPDATE event_exercises
 SET status      = 2,
@@ -477,10 +495,12 @@ func (q *Queries) ListEventCatalogTags(ctx context.Context, arg ListEventCatalog
 }
 
 const listEventExerciseAfter = `-- name: ListEventExerciseAfter :many
-SELECT event_exercise_id, after_id
-FROM event_exercise_after
-WHERE event_id = $1
-ORDER BY event_exercise_id, after_id
+SELECT a.event_exercise_id, a.after_id
+FROM event_exercise_after a
+         JOIN event_exercises later ON later.id = a.event_exercise_id AND later.status <> 2
+         JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.status <> 2
+WHERE a.event_id = $1
+ORDER BY a.event_exercise_id, a.after_id
 `
 
 type ListEventExerciseAfterRow struct {
@@ -488,6 +508,7 @@ type ListEventExerciseAfterRow struct {
 	AfterID         uuid.UUID `json:"after_id"`
 }
 
+// The living links only: both big tasks are still in the event.
 func (q *Queries) ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error) {
 	rows, err := q.db.Query(ctx, listEventExerciseAfter, eventID)
 	if err != nil {
@@ -512,7 +533,10 @@ const listEventExerciseDetails = `-- name: ListEventExerciseDetails :many
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
        ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at,
-       COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
+       -- A link to a big task that left the event is dead: it is not read (and blocks nothing).
+       COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a
+                                                 JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.status <> 2
+                      WHERE a.event_exercise_id = ee.id ORDER BY a.after_id), '{}')::uuid[] AS after_ids,
        pinned.narrative AS narrative,
        pinned.name::text AS exercise_name,
        ex.scope,
@@ -793,6 +817,28 @@ func (q *Queries) OpenEventExercise(ctx context.Context, arg OpenEventExercisePa
 		&i.OpenedAt,
 	)
 	return i, err
+}
+
+const setEventExerciseSortOrder = `-- name: SetEventExerciseSortOrder :execrows
+UPDATE event_exercises
+SET sort_order = $1
+WHERE id = $2
+  AND event_id = $3
+  AND status = 0
+`
+
+type SetEventExerciseSortOrderParams struct {
+	SortOrder int32     `json:"sort_order"`
+	ID        uuid.UUID `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+}
+
+func (q *Queries) SetEventExerciseSortOrder(ctx context.Context, arg SetEventExerciseSortOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEventExerciseSortOrder, arg.SortOrder, arg.ID, arg.EventID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const supersedeEventExercise = `-- name: SupersedeEventExercise :execrows

@@ -34,6 +34,8 @@ type Queries interface {
 	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseAfterRow, error)
 	DeleteEventExerciseAfter(ctx context.Context, arg postgres.DeleteEventExerciseAfterParams) error
+	DeleteEventExerciseAfterLinks(ctx context.Context, arg postgres.DeleteEventExerciseAfterLinksParams) error
+	SetEventExerciseSortOrder(ctx context.Context, arg postgres.SetEventExerciseSortOrderParams) (int64, error)
 	CreateEventExerciseAfter(ctx context.Context, arg postgres.CreateEventExerciseAfterParams) error
 }
 
@@ -375,6 +377,16 @@ func (r *Repository) After(ctx context.Context, eventID uuid.UUID) (map[uuid.UUI
 		out[row.EventExerciseID] = append(out[row.EventExerciseID], row.AfterID)
 	}
 	return out, nil
+}
+
+// DropAfterLinks removes every "after" link of the attachment, in both directions.
+func (r *Repository) DropAfterLinks(ctx context.Context, eventID, id uuid.UUID) error {
+	return r.q.DeleteEventExerciseAfterLinks(ctx, postgres.DeleteEventExerciseAfterLinksParams{EventID: eventID, EventExerciseID: id})
+}
+
+// SetSortOrder places an active attachment among the big tasks; 0 rows: it is not active.
+func (r *Repository) SetSortOrder(ctx context.Context, eventID, id uuid.UUID, order int32) (int64, error) {
+	return r.q.SetEventExerciseSortOrder(ctx, postgres.SetEventExerciseSortOrderParams{ID: id, EventID: eventID, SortOrder: order})
 }
 
 // ReplaceAfter makes after the whole list of attachments the attachment comes after.

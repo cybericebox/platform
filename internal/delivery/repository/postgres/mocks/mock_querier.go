@@ -3580,6 +3580,20 @@ func (mr *MockQuerierMockRecorder) DeleteEventExerciseAfter(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventExerciseAfter", reflect.TypeOf((*MockQuerier)(nil).DeleteEventExerciseAfter), ctx, arg)
 }
 
+// DeleteEventExerciseAfterLinks mocks base method.
+func (m *MockQuerier) DeleteEventExerciseAfterLinks(ctx context.Context, arg postgres.DeleteEventExerciseAfterLinksParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteEventExerciseAfterLinks", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteEventExerciseAfterLinks indicates an expected call of DeleteEventExerciseAfterLinks.
+func (mr *MockQuerierMockRecorder) DeleteEventExerciseAfterLinks(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventExerciseAfterLinks", reflect.TypeOf((*MockQuerier)(nil).DeleteEventExerciseAfterLinks), ctx, arg)
+}
+
 // DeleteEventFormAssignment mocks base method.
 func (m *MockQuerier) DeleteEventFormAssignment(ctx context.Context, arg postgres.DeleteEventFormAssignmentParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -18835,6 +18849,21 @@ func (m *MockQuerier) SetEventExerciseChallengesPublished(ctx context.Context, a
 func (mr *MockQuerierMockRecorder) SetEventExerciseChallengesPublished(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventExerciseChallengesPublished", reflect.TypeOf((*MockQuerier)(nil).SetEventExerciseChallengesPublished), ctx, arg)
+}
+
+// SetEventExerciseSortOrder mocks base method.
+func (m *MockQuerier) SetEventExerciseSortOrder(ctx context.Context, arg postgres.SetEventExerciseSortOrderParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventExerciseSortOrder", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetEventExerciseSortOrder indicates an expected call of SetEventExerciseSortOrder.
+func (mr *MockQuerierMockRecorder) SetEventExerciseSortOrder(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventExerciseSortOrder", reflect.TypeOf((*MockQuerier)(nil).SetEventExerciseSortOrder), ctx, arg)
 }
 
 // SetEventExerciseStage mocks base method.
