@@ -1261,7 +1261,7 @@
   "admin.ex.err.persistenceInvalid": "State persistence is only for container devices, and the snapshot delay must be 1 s to 24 h.",
   "feedback.link": "Send feedback",
   "feedback.subject": "Feedback: {app} {page}",
-  "feedback.app": "Cyber ICE Box Modules",
+  "feedback.app": "Cyber ICE Box Catalog",
   "exercises.book.menu": "Bookings",
   "exercises.book.listTitle": "Test lab bookings",
   "exercises.book.loadFailed": "Could not load the bookings",

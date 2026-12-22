@@ -1261,7 +1261,7 @@
   "admin.ex.err.persistenceInvalid": "Збереження стану доступне лише для контейнерних пристроїв, а затримка знімка має бути від 1 с до 24 год.",
   "feedback.link": "Надіслати відгук",
   "feedback.subject": "Відгук: {app} {page}",
-  "feedback.app": "Cyber ICE Box Modules",
+  "feedback.app": "Cyber ICE Box Catalog",
   "exercises.book.menu": "Бронювання",
   "exercises.book.listTitle": "Бронювання тестових лабораторій",
   "exercises.book.loadFailed": "Не вдалося завантажити бронювання",
