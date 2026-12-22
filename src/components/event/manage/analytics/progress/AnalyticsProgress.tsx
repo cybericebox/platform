@@ -7,7 +7,10 @@ import {analyticsExportPath} from "@/api/manageAnalytics";
 import {getAnalyticsHeatmap, getAnalyticsInactive, getAnalyticsMatrix, getAnalyticsScores, inactiveExportPath} from "@/api/manageAnalyticsTasks";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {useManager} from "@/components/event/manage/ManagerShell";
-import {MANAGE_PAGE_SIZES, ManageTable, ManageTablePagination, ManageTableSearch, type ManageTableState} from "@/components/event/manage/ManageTable";
+import {ManageTable, ManageTablePagination, ManageTableSearch, type ManageTableState} from "@/components/event/manage/ManageTable";
+import {SortHeader} from "@/components/event/manage/TableFilters";
+import {sortRows} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {t} from "@/i18n/t";
 import type {ChartState} from "../analyticsModel";
@@ -20,7 +23,7 @@ import {formatDuration} from "../tasks/tasksModel";
 import {CsvButton} from "./CsvButton";
 import {
     DEFAULT_INACTIVE_MINUTES, DEFAULT_TOP, heatmapHasData, heatmapOption, INACTIVE_OPTIONS, inactiveMinutesLabel, matrixHasData, matrixIndex, MAX_CHOSEN_TEAMS,
-    filterMatrixTeams, pickableTeams, scoreChartOption, scoresHaveData, TOP_OPTIONS,
+    filterMatrixTeams, matrixSortValue, pickableTeams, scoreChartOption, scoresHaveData, TOP_OPTIONS,
 } from "./progressModel";
 import "../tasks/tasks.css";
 
@@ -42,9 +45,9 @@ export function AnalyticsProgress() {
     const [top, setTop] = useState<number>(DEFAULT_TOP);
     const [chosen, setChosen] = useState<string[]>([]);
     const [minutes, setMinutes] = useState<number>(DEFAULT_INACTIVE_MINUTES);
-    const [search, setSearch] = useState("");
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(MANAGE_PAGE_SIZES[0]);
+    const table = useTableState([], {key: "order", desc: false});
+    const idleTable = useTableState([], {key: "order", desc: false}, {prefix: "idle."});
+    const search = table.search;
     const poll = {refetchInterval: PROGRESS_POLL_SECONDS * 1000, refetchOnWindowFocus: false, placeholderData: keepPreviousData} as const;
     const {from, to} = filter.period;
     const scores = useQuery({queryKey: ["event-analytics-scores", eventID, from, to, top, chosen], queryFn: () => getAnalyticsScores(eventID, filter.period, top, chosen), ...poll});
@@ -67,15 +70,19 @@ export function AnalyticsProgress() {
     // Matrix ------------------------------------------------------------
     const matrixData = matrix.data;
     const cell = matrixData ? matrixIndex(matrixData) : undefined;
-    const teams = matrixData ? filterMatrixTeams(matrixData.Teams, search) : [];
-    const pages = Math.max(1, Math.ceil(teams.length / pageSize));
-    const current = Math.min(page, pages);
-    const pageTeams = teams.slice((current - 1) * pageSize, current * pageSize);
+    const teams = matrixData && cell ? sortRows(filterMatrixTeams(matrixData.Teams, search), table.sort, (team, key) => matrixSortValue(team, key, cell)) : [];
+    const pages = Math.max(1, Math.ceil(teams.length / table.pageSize));
+    const current = Math.min(table.page, pages);
+    const pageTeams = teams.slice((current - 1) * table.pageSize, current * table.pageSize);
+    const matrixHead = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     const matrixState: ManageTableState = matrix.isPending ? "loading" : !matrixData ? "error" : !matrixHasData(matrixData) || teams.length === 0 ? "empty" : "ready";
 
     // Inactive ----------------------------------------------------------
     const idle = inactive.data;
     const idleState: ManageTableState = inactive.isPending ? "loading" : !idle ? "error" : idle.Teams.length === 0 ? "empty" : "ready";
+    const idleRows = sortRows(idle?.Teams ?? [], idleTable.sort, (team, key) => key === "team" ? team.Name : key === "points" ? team.Points
+        : key === "last" ? team.LastActivityAt ? Date.parse(team.LastActivityAt) : null : key === "idle" ? team.IdleMinutes : null);
+    const idleHead = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={idleTable.sort} onSort={idleTable.setSort} />;
     const idleEmpty = idle && !idle.Running ? t("manage.analytics.progress.inactive.notStarted") : t("manage.analytics.progress.inactive.none", {threshold: inactiveMinutesLabel(minutes)});
 
     return <AnalyticsPage title={t("manage.analytics.section.progress.title")} description={t("manage.analytics.section.progress.description")} actions={status} filter={<AnalyticsPeriodFilter period={filter} />}>
@@ -90,10 +97,10 @@ export function AnalyticsProgress() {
 
         <SectionBlock title={t("manage.analytics.progress.matrix.title")} subtitle={t("manage.analytics.progress.matrix.subtitle")} hint={t("manage.analytics.progress.matrix.hint")}
             actions={<CsvButton eventID={eventID} path={analyticsExportPath("progress/matrix", filter.period)} name="analytics-progress-matrix" disabled={!matrixData} />}>
-            <div className="event-analytics-tasks__table event-analytics-tasks__table--tall">
+            <div className="event-analytics-tasks__table event-analytics-tasks__table--tall event-analytics-tasks__table--matrix">
                 <ManageTable event={event} state={matrixState} busy={matrix.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={search ? t("manage.analytics.progress.matrix.emptyFiltered") : t("manage.analytics.progress.matrix.empty")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
                     toolbar={<>
-                        <ManageTableSearch value={search} onChange={value => {setSearch(value); setPage(1);}} label={t("manage.analytics.progress.matrix.search")} />
+                        <ManageTableSearch value={search} onChange={table.setSearch} label={t("manage.analytics.progress.matrix.search")} />
                         <div className="event-analytics-tasks__legend" aria-label={t("manage.analytics.progress.matrix.legend")}>
                             <span><i className="event-analytics-tasks__cell event-analytics-tasks__cell--solved">12:30</i>{t("manage.analytics.progress.matrix.solved")}</span>
                             <span><i className="event-analytics-tasks__cell event-analytics-tasks__cell--tried">3</i>{t("manage.analytics.progress.matrix.tried")}</span>
@@ -101,11 +108,11 @@ export function AnalyticsProgress() {
                         </div>
                     </>}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.progress.matrix.col.team")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.progress.matrix.col.points")}</th>
-                        {(matrixData?.Tasks ?? []).map(task => <th scope="col" key={task.ChallengeID}><span className="event-analytics-tasks__task-head" title={task.Name}>{task.Name}</span></th>)}
+                        {matrixHead("team", t("manage.analytics.progress.matrix.col.team"))}
+                        {matrixHead("points", t("manage.analytics.progress.matrix.col.points"), true)}
+                        {(matrixData?.Tasks ?? []).map(task => <SortHeader key={task.ChallengeID} columnKey={`task.${task.ChallengeID}`} label={<span className="event-analytics-tasks__task-head" title={task.Name}>{task.Name}</span>} sort={table.sort} onSort={table.setSort} />)}
                     </tr>}
-                    footer={<ManageTablePagination event={event} page={current} pageSize={pageSize} total={teams.length} hasNext={current < pages} busy={matrix.isPlaceholderData} onPrevious={() => setPage(current - 1)} onNext={() => setPage(current + 1)} onPageSize={size => {setPageSize(size); setPage(1);}} />}>
+                    footer={<ManageTablePagination event={event} page={current} pageSize={table.pageSize} total={teams.length} hasNext={current < pages} busy={matrix.isPlaceholderData} onPrevious={() => table.setPage(current - 1)} onNext={() => table.setPage(current + 1)} onPageSize={table.setPageSize} />}>
                     <tbody>{pageTeams.map(team => <tr key={team.TeamID}>
                         <td>{team.Name}</td>
                         <td className="ib-num">{number.format(team.Points)}</td>
@@ -135,14 +142,14 @@ export function AnalyticsProgress() {
                 <CsvButton eventID={eventID} path={inactiveExportPath(minutes)} name="analytics-progress-inactive" disabled={!idle} />
             </>}>
             <div className="event-analytics-tasks__table">
-                <ManageTable event={event} state={idleState} busy={inactive.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={idleEmpty} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void inactive.refetch()} error={inactive.error}
+                <ManageTable cards event={event} state={idleState} busy={inactive.isPlaceholderData} loadingLabel={t("manage.analytics.progress.loading")} emptyMessage={idleEmpty} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void inactive.refetch()} error={inactive.error}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.progress.matrix.col.team")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.progress.matrix.col.points")}</th>
-                        <th scope="col">{t("manage.analytics.progress.inactive.col.last")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.progress.inactive.col.idle")}</th>
+                        {idleHead("team", t("manage.analytics.progress.matrix.col.team"))}
+                        {idleHead("points", t("manage.analytics.progress.matrix.col.points"), true)}
+                        {idleHead("last", t("manage.analytics.progress.inactive.col.last"))}
+                        {idleHead("idle", t("manage.analytics.progress.inactive.col.idle"), true)}
                     </tr>}>
-                    <tbody>{(idle?.Teams ?? []).map(team => <tr key={team.TeamID}>
+                    <tbody>{idleRows.map(team => <tr key={team.TeamID}>
                         <td>{team.Name}</td>
                         <td className="ib-num">{number.format(team.Points)}</td>
                         <td className="event-manage-table__nowrap">{team.LastActivityAt ? <time dateTime={team.LastActivityAt}>{stamp.format(new Date(team.LastActivityAt))}</time> : <span className="event-analytics-tasks__dim">{t("manage.analytics.progress.inactive.never")}</span>}</td>

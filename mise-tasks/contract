@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="The contract tests: the real src/api schemas against a real backend (its test-stack task: docker postgres + the backend checkout, secrets generated for the run); removes everything it starts"
+set -euo pipefail
+cd "${MISE_PROJECT_ROOT:?run through mise}"
+# The backend checkout: CONTRACT_BACKEND, or the one beside the main checkout of this repository.
+repo="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+backend="${CONTRACT_BACKEND:-$repo/../backend}"
+[ -d "$backend/cmd/daemon" ] || { echo "contract: no backend at $backend (set CONTRACT_BACKEND)" >&2; exit 2; }
+state="$(mktemp -d "${TMPDIR:-/tmp}/cib-contract.XXXXXX")"
+export TEST_STACK_STATE="$state"
+stack() { (cd "$backend" && mise run -q test-stack "$@"); }
+trap 'stack down || true' EXIT
+env_file="$(stack up)"
+set -a; . "$env_file"; set +a
+export CONTRACT_API="$TEST_STACK_API" CONTRACT_EVENT_ID="$TEST_STACK_EVENT_ID" CONTRACT_TAG="$TEST_STACK_TAG" \
+  CONTRACT_ACCOUNTS="$TEST_STACK_ACCOUNTS" CONTRACT_DB_CONTAINER="$TEST_STACK_DB_CONTAINER" CONTRACT_DB_NAME="$TEST_STACK_DB_NAME"
+npx vitest run --config vitest.contract.config.mts "$@"

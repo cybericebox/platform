@@ -30,7 +30,7 @@ function ruleTitle(assignment: FormAssignment): string {
 }
 
 // The rules of a requirement: when it appears, for whom, what it holds back. Switching the gates on shows what it would stop.
-export function RulesPanel({eventID, formID, canManage, running, teamEvent, onChanged}: {eventID: string; formID: string; canManage: boolean; running: boolean; teamEvent: boolean; onChanged: () => void}) {
+export function RulesPanel({eventID, formID, canManage, running, teamEvent, registrationMode, onChanged}: {eventID: string; formID: string; canManage: boolean; running: boolean; teamEvent: boolean; registrationMode: number; onChanged: () => void}) {
     const queryClient = useQueryClient();
     const key = assignmentsKey(eventID, formID);
     const rules = useQuery({queryKey: key, queryFn: () => getFormAssignments(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
@@ -153,7 +153,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
                     </div>
                 </li>;
             })}</ul>}
-        {adding && <RuleDialog eventID={eventID} formID={formID} running={running} teamEvent={teamEvent} onClose={() => setAdding(false)} onCreated={async () => {await queryClient.invalidateQueries({queryKey: key, exact: true}); onChanged();}} />}
+        {adding && <RuleDialog eventID={eventID} formID={formID} running={running} teamEvent={teamEvent} registrationMode={registrationMode} onClose={() => setAdding(false)} onCreated={async () => {await queryClient.invalidateQueries({queryKey: key, exact: true}); onChanged();}} />}
         <ConfirmDialog open={confirm !== null} busy={busy} busyLabel={t("common.busy.saving")} error={error || undefined} onCancel={() => setConfirm(null)}
             title={t("manage.requirements.blocks.title")} description={confirm ? t(confirm.changed ? "manage.requirements.blocks.changed" : "manage.requirements.blocks.impact", {people: confirm.impact.People, teams: confirm.impact.Teams}) : ""}
             confirmLabel={t("manage.requirements.blocks.confirm")} onConfirm={() => void confirmOn()} />

@@ -75,6 +75,11 @@ export const RunPulseSchema = z.object({
     SameWrongAnswers: list(z.object({ChallengeID: id, Name: z.string().nullish().transform(value => value ?? ""), Answer: z.string(), Teams: z.number().int(), Attempts: z.number().int()})),
     Stuck: list(z.object({TeamID: id, Name: z.string().nullish().transform(value => value ?? ""), WrongAttempts: z.number().int().nullish().transform(value => value ?? 0), MinutesWithoutSolve: z.number().int().nullish().transform(value => value ?? 0), LastActivityAt: optionalTime})),
     StuckTotal: z.number().int().nullish().transform(value => value ?? 0),
+    // The answers of forms that wait for a decision, by form (the most waiting first). Absent: the caller may not decide on forms.
+    WaitingChecks: z.object({
+        Count: z.number().int().nullish().transform(value => value ?? 0), OldestSince: optionalTime,
+        Forms: list(z.object({FormID: id, Title: z.string().nullish().transform(value => value ?? ""), Count: z.number().int().nullish().transform(value => value ?? 0), Since: optionalTime})),
+    }).nullish().transform(value => value ?? null),
     Unopened: list(z.object({ChallengeID: id, Name: z.string().nullish().transform(value => value ?? ""), OpenedForMinutes: z.number().int().nullish().transform(value => value ?? 0)})),
 });
 export type RunPulse = z.infer<typeof RunPulseSchema>;

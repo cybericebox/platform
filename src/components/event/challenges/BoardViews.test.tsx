@@ -43,7 +43,7 @@ describe("pages that block", () => {
         window.history.replaceState(null, "", `/challenges?task=${uuid(701)}`);
         board2([{Kind: "page", Slug: "rules", Title: "Rules", Blocks: ["challenge.submit"]}], [question(1, 1)]);
         expect(screen.getByRole("link", {name: "Rules"})).toBeTruthy();
-        expect(screen.queryByRole("textbox", {name: "Прапор"})).toBeNull();
+        expect(screen.queryByRole("textbox", {name: "Відповідь"})).toBeNull();
     });
 });
 

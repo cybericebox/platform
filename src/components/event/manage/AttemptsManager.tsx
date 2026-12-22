@@ -9,7 +9,7 @@ import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import Link from "next/link";
 import {Download, TriangleAlert} from "lucide-react";
-import {annulManageSolve, AttemptsCursorError, attemptsLiveURL, decideManageAttempt, downloadAttemptsCSV, emptyAttemptFilters, getManageAttempts, type AttemptDecision, type AttemptFilters, type ManageAttempt} from "@/api/manageAttempts";
+import {annulManageSolve, AttemptsCursorError, attemptsLiveURL, decideManageAttempt, downloadAttemptsCSV, getManageAttempts, type AttemptDecision, type AttemptFilters, type ManageAttempt} from "@/api/manageAttempts";
 import {ManageApiError} from "@/api/manage";
 import {ApiErrorCode} from "@/api/apiErrors";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -20,20 +20,21 @@ import {useEventStream, type StreamMode} from "@/utils/eventStream";
 import {integrityPageHref} from "@/api/manageAnalyticsIntegrity";
 import {attemptMarker, markerTooltip} from "./analytics/integrityModel";
 import {useIntegrityFlags} from "./useIntegrityFlags";
+import type {FilterSpec} from "./tableFilterModel";
 import {useManager} from "./ManagerShell";
 import {useCanExport} from "./managerContext";
 import {ManageTable, ManageTablePagination, useCursorPages} from "./ManageTable";
 import {HintUnlocksLog} from "./HintUnlocksLog";
 import {QuestionCorrectionDialog} from "./corrections/QuestionCorrectionDialog";
 import {LiveStatus, type DataFreshness} from "./LiveStatus";
-import {journalFiltersFromParams, journalViews, type JournalFilterParams, type JournalView} from "./journalViews";
-import {journalTime, PeriodFilters, useJournalOptions} from "./journalShared";
+import {journalViews, type JournalView} from "./journalViews";
+import {journalID, journalTime, useJournalFilterSpecs} from "./journalShared";
+import {TableToolbar} from "./TableFilters";
+import {useTableState} from "./useTableState";
 import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import "./journal.css";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-
-const all = "all";
 
 const points = new Intl.NumberFormat("uk-UA");
 
@@ -48,7 +49,7 @@ function ResultTag({attempt}: {attempt: ManageAttempt}) {
 }
 
 // “Attempts log”: solution attempts and opened hints, one view at a time.
-export function AttemptsManager({initialView = "attempts", initialFilters = {}}: {initialView?: JournalView; initialFilters?: JournalFilterParams}) {
+export function AttemptsManager({initialView = "attempts"}: {initialView?: JournalView}) {
     const router = useRouter();
     const [view, setView] = useState<JournalView>(initialView);
     const {event} = useManager();
@@ -68,7 +69,11 @@ export function AttemptsManager({initialView = "attempts", initialFilters = {}}:
 
     function switchView(next: JournalView) {
         setView(next);
-        router.replace(`/manage/submissions?tab=${next}`, {scroll: false});
+        // The other view shares the team, task and period filters: they stay in the address.
+        const params = new URLSearchParams(window.location.search);
+        params.set("tab", next);
+        params.delete("page");
+        router.replace(`/manage/submissions?${params}`, {scroll: false});
     }
 
     return <div className="event-manage-settings event-journal">
@@ -76,7 +81,7 @@ export function AttemptsManager({initialView = "attempts", initialFilters = {}}:
         <div className="ib-seg event-journal__views" role="group" aria-label={t("manage.journal.views")}>
             {journalViews.map(item => <button key={item} type="button" aria-pressed={view === item} onClick={() => switchView(item)}>{t(`manage.journal.view.${item}`)}</button>)}
         </div>
-        {view === "attempts" ? <AttemptsLog live={live} onStatus={setStatus} initialFilters={initialFilters} /> : <HintUnlocksLog live={live} onStatus={setStatus} />}
+        {view === "attempts" ? <AttemptsLog live={live} onStatus={setStatus} /> : <HintUnlocksLog live={live} onStatus={setStatus} />}
     </div>;
 }
 
@@ -99,20 +104,27 @@ const ATTEMPTS_POLL_SECONDS = 10;
 // The journal's one live connection, shared by both views.
 export type JournalLive = {stream: StreamMode; aliveAt: number};
 
-function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live: JournalLive; onStatus: (status: {freshness: DataFreshness; updatedAt: number}) => void; initialFilters: JournalFilterParams}) {
+function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; onStatus: (status: {freshness: DataFreshness; updatedAt: number}) => void}) {
     const {event, canManage} = useManager();
     const canExport = useCanExport();
     const eventID = event.EventID;
     const teamMode = event.Participation === 1;
     const queryClient = useQueryClient();
     const pages = useCursorPages();
-    const options = useJournalOptions();
     const flags = useIntegrityFlags(eventID);
     const [selectedID, setSelectedID] = useSessionDraftState<string | null>("selected-attempt", null, {dirty: () => false});
     const [draft, setDraft] = useSessionDraftState<{id: string; decision: AttemptDecision; reason: string} | null>("attempt-decision", null);
     const [showExpected, setShowExpected] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [filters, setFilters] = useState<AttemptFilters>(() => ({...emptyAttemptFilters, ...journalFiltersFromParams(initialFilters)}));
+    const shared = useJournalFilterSpecs();
+    const specs: FilterSpec[] = [...shared.slice(0, -1), {key: "correct", param: "correct", kind: "bool", label: t("manage.attempts.col.result"), yes: t("manage.attempts.filter.correct"), no: t("manage.attempts.filter.incorrect")}, ...shared.slice(-1)];
+    const table = useTableState(specs, {key: "", desc: false});
+    const filters: AttemptFilters = {teamID: journalID(table.drafts, "teamId"), participantID: journalID(table.drafts, "participantId"), challengeID: journalID(table.drafts, "challengeId"), correct: table.drafts.correct?.flag ?? null, from: table.drafts.at?.from ?? "", to: table.drafts.at?.to ?? ""};
+    // Another filter is another list: its first page.
+    const filtersKey = JSON.stringify(filters);
+    const [listed, setListed] = useState(filtersKey);
+    if (listed !== filtersKey) {setListed(filtersKey); pages.reset();}
+    const challengeName = specs.find(spec => spec.key === "challengeId")?.options?.find(item => item.value === filters.challengeID)?.label ?? "";
     const [annul, setAnnul] = useSessionDraftState<{attempt: ManageAttempt; reason: string; error?: string} | null>("annul-attempt", null, {dirty: value => !!value?.reason.trim(), serialize: value => value && {attempt: value.attempt, reason: value.reason}});
     const [annulling, setAnnulling] = useState(false);
     const [exporting, setExporting] = useState(false);
@@ -154,11 +166,6 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
         open(attempt);
     }
 
-    function changeFilters(patch: Partial<AttemptFilters>) {
-        setFilters(current => ({...current, ...patch}));
-        pages.reset();
-    }
-
     async function save(submitEvent: FormEvent<HTMLFormElement>) {
         submitEvent.preventDefault();
         if (!selected || !changed || !reason.trim() || !canManage || saving) return;
@@ -195,25 +202,15 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
         finally {setExporting(false);}
     }
 
-    const resultOptions: Array<{value: boolean | null; label: string}> = [{value: null, label: t("manage.attempts.filter.all")}, {value: true, label: t("manage.attempts.filter.correct")}, {value: false, label: t("manage.attempts.filter.incorrect")}];
-
-    const toolbar = <>
-        <EventSelect ariaLabel={teamMode ? t("manage.attempts.team") : t("manage.attempts.participant")} value={filters.teamID ?? all} options={options.teams} onValueChange={value => changeFilters({teamID: value === all ? null : value})} />
-        {teamMode && <EventSelect ariaLabel={t("manage.attempts.participant")} value={filters.participantID ?? all} options={options.participants} onValueChange={value => changeFilters({participantID: value === all ? null : value})} />}
-        <EventSelect ariaLabel={t("manage.attempts.challenge")} value={filters.challengeID ?? all} options={options.challenges} onValueChange={value => changeFilters({challengeID: value === all ? null : value})} />
-        <div className="ib-seg" role="group" aria-label={t("manage.attempts.filter.result")}>
-            {resultOptions.map(option => <button key={option.label} type="button" aria-pressed={filters.correct === option.value} onClick={() => changeFilters({correct: option.value})}>{option.label}</button>)}
-        </div>
-        <PeriodFilters from={filters.from} to={filters.to} onChange={changeFilters} />
-        {filtered && <button className="ib-btn ib-btn--sm" type="button" onClick={() => changeFilters(emptyAttemptFilters)}>{t("manage.attempts.filter.reset")}</button>}
+    const toolbar = <TableToolbar table={table} specs={specs}>
         <div className="event-journal__actions">
             {canManage && filters.challengeID && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setCorrecting(true)}>{t("manage.corrections.open")}</button>}
             {canExport && <EventButton className="ib-btn ib-btn--sm" type="button" disabled={exporting} onClick={() => void exportCSV()} busy={exporting} busyLabel={t("common.busy.downloading")}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>}
         </div>
-    </>;
+    </TableToolbar>;
 
     return <>
-        <ManageTable event={event} state={state} busy={busy} loadingLabel={t("manage.attempts.loading")} emptyMessage={filtered ? t("manage.attempts.emptyFiltered") : t("manage.attempts.empty")} errorMessage={t("manage.attempts.loadFailed")} onRetry={() => void pageQuery.refetch()} error={pageQuery.error}
+        <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.attempts.loading")} emptyMessage={filtered ? t("manage.attempts.emptyFiltered") : t("manage.attempts.empty")} errorMessage={t("manage.attempts.loadFailed")} onRetry={() => void pageQuery.refetch()} error={pageQuery.error}
             toolbar={toolbar}
             head={<tr>
                 <th scope="col">{t("manage.attempts.col.time", {offset})}</th>
@@ -235,7 +232,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
                 {canManage && <td><EventTooltip content={attempt.Answer} className="event-manage-table__answer-tip" truncated>{() => <code className="event-manage-table__answer event-journal__answer">{attempt.Answer}</code>}</EventTooltip></td>}
             </tr>)}</tbody>
         </ManageTable>
-        {filters.challengeID && <QuestionCorrectionDialog eventID={eventID} challengeID={filters.challengeID} challengeName={options.challenges.find(item => item.value === filters.challengeID)?.label ?? ""} open={correcting} onClose={() => setCorrecting(false)} />}
+        {filters.challengeID && <QuestionCorrectionDialog eventID={eventID} challengeID={filters.challengeID} challengeName={challengeName} open={correcting} onClose={() => setCorrecting(false)} />}
         <DialogModal open={!!selected} onClose={close} size="md" title={selected ? selected.ChallengeName || t("manage.attempts.challenge") : t("manage.attempts.detail")}
             description={selected ? t("manage.attempts.detailMeta", {name: teamMode && selected.ParticipantName ? t("manage.attempts.teamWithRealName", {name: who(selected), realName: selected.ParticipantName}) : who(selected), time: journalTime.format(new Date(selected.ReceivedAt)), offset}) : undefined}>
             {selected && <div className="event-attempts-manager__detail">

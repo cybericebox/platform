@@ -79,7 +79,7 @@ it("turns unknown referenced definitions into retryable setup without exposing t
     expect(view.tile().getAttribute("aria-busy")).toBeNull();
     expect(view.container.querySelector(".ib-cmodal__desc")).toBeNull();
     expect(screen.queryByRole("button", {name: /secret.zip/})).toBeNull();
-    expect(screen.queryByLabelText("Прапор")).toBeNull();
+    expect(screen.queryByLabelText("Відповідь")).toBeNull();
 });
 it("retains matching usable cached access after a refresh failure", async () => {
     api.runtime.mockRejectedValue(new Error("offline"));
@@ -123,7 +123,7 @@ it("keeps preview manual start and length controls reachable without unresolved 
     expect(await screen.findByRole("button", {name: "Тривалість"})).toBeTruthy();
     expect(screen.getByRole("button", {name: "Запустити середовище"})).toBeTruthy();
     expect(view.container.querySelector(".ib-cmodal__desc")).toBeNull();
-    expect(screen.queryByLabelText("Прапор")).toBeNull();
+    expect(screen.queryByLabelText("Відповідь")).toBeNull();
     const response = deferred<LabRuntime>(); api.runtime.mockReturnValue(response.promise);
     api.start.mockResolvedValue({ID: "new-run", ExpiresAt: "2099-01-01T00:00:00Z"});
     fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
@@ -138,18 +138,18 @@ it("keeps an admitted task and entered flag mounted when a newly unlocked hint n
     const hint = {ID: "hint", Level: "nudge" as const, Cost: 0, Unlocked: false, Content: null, UnlockedAt: null, UnlockedByName: ""};
     const view = mount({...task, HintsEnabled: true, Hints: [hint], Snapshot: {...task.Snapshot, placeholders: [...task.Snapshot.placeholders, {key: "later", kind: "gateway.subnet", gateway: "out"}]}});
     fireEvent.click(view.tile());
-    const flag = await screen.findByLabelText("Прапор");
+    const flag = await screen.findByLabelText("Відповідь");
     fireEvent.change(flag, {target: {value: "ICE{typing}"}});
     const dialog = view.container.querySelector("dialog");
     view.update({...view.actual, Hints: [{...hint, Unlocked: true, Content: JSON.stringify(documentWith("later"))}]});
     expect(view.container.querySelector("dialog[open]")).toBe(dialog);
-    expect(screen.getByLabelText("Прапор")).toBe(flag);
+    expect(screen.getByLabelText("Відповідь")).toBe(flag);
     expect((flag as HTMLInputElement).value).toBe("ICE{typing}");
     expect(screen.getByRole("status", {name: "Лабораторія запускається…"})).toBeTruthy();
     expect(view.container.querySelector(".event-cmodal__hint-body")?.textContent).not.toContain("—");
     await act(async () => {view.client.setQueryData(view.key, {...ready, Gateways: [...ready.Gateways, {Name: "out", Kind: "internet", CIDR: "10.9.4.0/24", Ready: true}]});});
     await waitFor(() => expect(view.container.querySelector(".event-cmodal__hint-text")?.textContent).toContain("10.9.4.0/24"));
-    expect(screen.getByLabelText("Прапор")).toBe(flag);
+    expect(screen.getByLabelText("Відповідь")).toBe(flag);
 });
 it("never admits cached addresses from an older preview run under the same question key", async () => {
     api.runtime.mockResolvedValueOnce({...ready, Lab: null});
@@ -182,7 +182,7 @@ it("keeps hidden paid hint dependencies out of initial readiness", async () => {
     const view = mount({...task, HintsEnabled: true, Hints: [{ID: "paid", Level: "nudge", Cost: 10, Unlocked: false, Content: JSON.stringify(documentWith("unknown")), UnlockedAt: null, UnlockedByName: ""}]});
     fireEvent.click(view.tile());
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
-    expect(screen.getByLabelText("Прапор")).toBeTruthy();
+    expect(screen.getByLabelText("Відповідь")).toBeTruthy();
 });
 it("exposes preview start after the runtime reports expiry before the board catches up", async () => {
     api.runtime.mockResolvedValue({...ready, Lab: null, Ready: false, Expired: true});
@@ -251,5 +251,5 @@ it("a solved task with a live shared lab waits for initial runtime admission", a
     await act(async () => response.resolve(ready));
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
     expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
-    expect(screen.queryByLabelText("Прапор")).toBeNull();
+    expect(screen.queryByLabelText("Відповідь")).toBeNull();
 });

@@ -116,7 +116,8 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
         });
         for (const row of table.querySelectorAll("tbody tr")) {
             [...row.children].forEach((cell, index) => {
-                const name = names[index] ?? "";
+                // A cell across columns (an opened detail) has no column name.
+                const name = (cell as HTMLTableCellElement).colSpan > 1 ? "" : names[index] ?? "";
                 if (cell.getAttribute("data-label") !== name) cell.setAttribute("data-label", name);
             });
         }

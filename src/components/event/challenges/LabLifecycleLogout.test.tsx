@@ -76,8 +76,8 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
         // Participants open the tile's dialog; the moderators board opens the question in the page itself.
         if (!moderators) fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));
-        else await screen.findByLabelText("Прапор");
-        fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
+        else await screen.findByLabelText("Відповідь");
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{ok}"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));
         api.board.mockReturnValue(boardReply.promise);
         void client.refetchQueries({queryKey: [moderators ? "event-moderators-board" : "event-own-challenges", event.EventID], exact: true});

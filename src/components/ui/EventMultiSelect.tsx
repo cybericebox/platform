@@ -2,7 +2,7 @@
 
 import {useId, useRef, useState, type ReactNode} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {Check, ChevronDown} from "lucide-react";
+import {ChevronDown} from "lucide-react";
 import {t} from "@/i18n/t";
 
 // `hint` is shown beside the option in the list only (a count), never on the trigger.
@@ -47,7 +47,7 @@ export function EventMultiSelect({ariaLabel, label, emptyLabel, options, value, 
                 {listed.length === 0 && <div className="event-select__empty" role="note">{t("common.noOptions")}</div>}
                 {listed.map(option => <DropdownMenu.CheckboxItem key={option.value} className="ib-listbox__opt event-multi-select__option" checked={value.includes(option.value)}
                     onCheckedChange={() => toggle(option.value)} onSelect={selectEvent => selectEvent.preventDefault()}>
-                    <span className="event-multi-select__check" aria-hidden="true"><DropdownMenu.ItemIndicator><Check size={14} /></DropdownMenu.ItemIndicator></span><span>{option.label}</span>{option.hint ? <small className="event-multi-select__hint">{option.hint}</small> : null}
+                    <span>{option.label}</span>{option.hint ? <small className="event-multi-select__hint">{option.hint}</small> : null}
                 </DropdownMenu.CheckboxItem>)}
             </>}
             {value.length > 0 && <><DropdownMenu.Separator className="event-multi-select__separator" />

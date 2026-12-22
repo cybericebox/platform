@@ -11,8 +11,8 @@
   },
   "navbar.css": {
     "kind": "copy",
-    "source": "aa015a483221baca6c008a3c39defb12277f6994c1c3d427c899c2b35ec5e114",
-    "sha": "aa015a483221baca6c008a3c39defb12277f6994c1c3d427c899c2b35ec5e114"
+    "source": "4dc7cf2a52838f869c478eae4a0edfd8a960c624216577de3adb50113f048967",
+    "sha": "4dc7cf2a52838f869c478eae4a0edfd8a960c624216577de3adb50113f048967"
   },
   "modal.css": {
     "kind": "copy",
@@ -58,6 +58,11 @@
     "kind": "copy",
     "source": "f612407f68a59d76beb133a0706732b45c43564402e8541d396652129ade1e0b",
     "sha": "f612407f68a59d76beb133a0706732b45c43564402e8541d396652129ade1e0b"
+  },
+  "selection-mark.css": {
+    "kind": "copy",
+    "source": "ac078ec8b66206d7891618badf47fc51ecba25a1d94865027fd9a74ffe423e46",
+    "sha": "ac078ec8b66206d7891618badf47fc51ecba25a1d94865027fd9a74ffe423e46"
   },
   "switch.css": {
     "kind": "copy",
@@ -156,8 +161,8 @@
   },
   "select.css": {
     "kind": "extended",
-    "source": "7932400b966bfde4452041d8ea2f228b59f037bcc9a0d24d55bacf9f21aec3dd",
-    "sha": "42942aa7f78b5e15e9a28aa7cd9f417343cade14841335ba98f4cfd03c64a8b0"
+    "source": "e38322eb9db33e83f5710990a235f08485cb1e4c91a8cd4af11e46da8498a4ef",
+    "sha": "05ca8379b1d8b2a17b3e1d7ad838cece9c5b7e6221a4097ed23be95f55a94b83"
   },
   "tag.css": {
     "kind": "extended",

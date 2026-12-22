@@ -19,6 +19,7 @@ import "@/styles/tooltip.css";
 import "@/styles/event-manage-review.css";
 import "@/styles/tooltip-local.css";
 import "@/styles/select.css";
+import "@/styles/selection-mark.css";
 import "@/styles/block-facts.css";
 import "@/styles/block-partners.css";
 import "@/styles/block-timeline.css";

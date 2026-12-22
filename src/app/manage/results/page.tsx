@@ -10,10 +10,10 @@ import {ChevronRight, Download, ExternalLink, Radio, Snowflake} from "lucide-rea
 import {downloadResultsCSV, getModeratorResults, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
-import {ManageTable, ManageTablePagination, ManageTableSearch} from "@/components/event/manage/ManageTable";
+import {ManageTable, ManageTablePagination} from "@/components/event/manage/ManageTable";
 import {HiddenMark} from "@/components/event/manage/HiddenMark";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
-import {SortHeader, TableFilterChips, TableFiltersButton} from "@/components/event/manage/TableFilters";
+import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import type {FilterSpec} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {journalTime} from "@/components/event/manage/journalShared";
@@ -111,7 +111,9 @@ export default function ManageResultsPage() {
     ];
     const table = useTableState(specs, {key: "@rank", desc: false});
     const rows = selectResults(teams, table.debounced, table.appliedFilters, table.sort);
-    const visible = pageOf(rows, table.page, table.pageSize);
+    // A link may name a page the list no longer has: show the last one.
+    const page = Math.min(table.page, Math.max(1, Math.ceil(rows.length / table.pageSize)));
+    const visible = pageOf(rows, page, table.pageSize);
     const columns = withHints ? 7 : 6;
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : rows.length === 0 ? "empty" : "ready";
 
@@ -171,19 +173,17 @@ export default function ManageResultsPage() {
         <ConfirmDialog open={confirmOpen} onCancel={() => setConfirmOpen(false)} busy={busy === "open"} busyLabel={t("common.busy.opening")} error={confirmError}
             title={t("manage.results.freeze.confirmTitle")} description={t("manage.results.freeze.confirmBody")}
             confirmLabel={t("manage.results.freeze.confirm")} onConfirm={() => void toggleOpened(true)} />
-        <ManageTable event={event} state={state} loadingLabel={t("manage.results.loading")} errorMessage={t("manage.results.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
+        <ManageTable cards event={event} state={state} loadingLabel={t("manage.results.loading")} errorMessage={t("manage.results.loadFailed")} onRetry={() => void query.refetch()} error={query.error}
             emptyMessage={table.filtered ? t("manage.results.emptyFiltered") : t("manage.results.empty")}
             toolbar={<>
-                <ManageTableSearch value={table.search} onChange={table.setSearch} label={teamMode ? t("manage.results.searchTeams") : t("manage.results.searchParticipants")} />
-                <TableFiltersButton specs={specs} drafts={table.drafts} onChange={table.setDrafts} active={table.active} />
-                {canExport && <div className="event-results-table__tools">
-                    <EventButton className="ib-btn" type="button" disabled={busy === "export"} busy={busy === "export"} busyLabel={t("common.busy.downloading")} onClick={() => void exportCSV()}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>
-                </div>}
-                <TableFilterChips specs={specs} drafts={table.drafts} onChange={table.setDrafts} onReset={table.reset}
-                    extra={table.search.trim() ? [{key: "@search", text: t("manage.table.filters.searchChip", {text: table.search.trim()}), onRemove: () => table.setSearch("")}] : []} />
+                <TableToolbar table={table} specs={specs} searchLabel={teamMode ? t("manage.results.searchTeams") : t("manage.results.searchParticipants")}>
+                    {canExport && <div className="event-results-table__tools">
+                        <EventButton className="ib-btn" type="button" disabled={busy === "export"} busy={busy === "export"} busyLabel={t("common.busy.downloading")} onClick={() => void exportCSV()}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>
+                    </div>}
+                </TableToolbar>
             </>}
-            footer={<ManageTablePagination event={event} page={table.page} pageSize={table.pageSize} total={rows.length} hasNext={table.page * table.pageSize < rows.length}
-                onPrevious={() => table.setPage(table.page - 1)} onNext={() => table.setPage(table.page + 1)} onPageSize={table.setPageSize} />}
+            footer={<ManageTablePagination event={event} page={page} pageSize={table.pageSize} total={rows.length} hasNext={page * table.pageSize < rows.length}
+                onPrevious={() => table.setPage(page - 1)} onNext={() => table.setPage(page + 1)} onPageSize={table.setPageSize} />}
             head={<tr>
                 <th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.results.detail.toggleColumn")}</span></th>
                 <SortHeader columnKey="@rank" label={t("manage.results.column.rank")} sort={table.sort} onSort={table.setSort} />

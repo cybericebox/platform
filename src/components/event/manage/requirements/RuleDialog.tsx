@@ -3,7 +3,8 @@
 import {useState, type FormEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {apiErrorText} from "@/api/apiErrors";
+import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
+import {ManageApiError} from "@/api/manage";
 import {createFormRule} from "@/api/manageRequirements";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
 import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
@@ -16,15 +17,15 @@ import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {t} from "@/i18n/t";
 import {audienceReady} from "./requirementsModel";
+import {ruleRefusal, signalTriggers, triggersFor, type RuleSlot} from "./ruleTriggers";
 
-// What the organiser can pick here; the audiences of named users and teams come with their pickers.
-const triggerOptions: Trigger[] = ["manual", "registration_open_completed", "registration_approval_submitted", "after_approval", "at_time", "event_finished"];
+// What the organiser can pick here; the audiences of named users and teams come with their pickers. The triggers come from the event (triggersFor).
 const audienceOptions: AudienceKind[] = ["all_participants", "all_captains", "participants_without_team", "teams_below_size", "by_answer"];
 const presentationOptions: Presentation[] = ["task", "banner", "modal"];
 const opOptions: AnswerOp[] = ["equals", "not_equals", "present", "any"];
 
 // “New rule” of a requirement: when it appears, for whom, what it holds back, who checks it and until when.
-export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; onClose: () => void; onCreated: () => Promise<void> | void}) {
+export function RuleDialog({eventID, formID, running, teamEvent, registrationMode, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; registrationMode: number; onClose: () => void; onCreated: () => Promise<void> | void}) {
     const [trigger, setTrigger] = useState<Trigger>("manual");
     const [at, setAt] = useState("");
     const [kind, setKind] = useState<AudienceKind>("all_participants");
@@ -41,6 +42,8 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const [afterDeadline, setAfterDeadline] = useState<"mark" | "block">("mark");
     const [remind, setRemind] = useState(false);
     const [future, setFuture] = useState(true);
+    const [existing, setExisting] = useState(true);
+    const [refused, setRefused] = useState<Partial<Record<RuleSlot, string>>>({});
     const [touched, setTouched] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -49,6 +52,14 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const questions = formFields(registration.data?.Document.blocks).filter(field => !field.staffOnly && !(field as {sensitive?: boolean}).sensitive);
     const question = questions.find(field => field.key === answerKey);
 
+    const signal = signalTriggers.includes(trigger);
+    const triggerOptions = triggersFor(registrationMode);
+    // A refusal belongs to the value it refused: it goes away when that field changes.
+    const forget = (slot: RuleSlot) => setRefused(current => current[slot] ? {...current, [slot]: undefined} : current);
+    const changeAt = (next: string) => {setAt(next); forget("at");};
+    const changeDeadline = (next: string) => {setDeadline(next); forget("deadline");};
+    const changeTrigger = (next: Trigger) => {setTrigger(next); forget("at");};
+    const audienceChange = <T,>(set: (value: T) => void) => (next: T) => {set(next); forget("audience");};
     const atMissing = trigger === "at_time" && !isoOf(at);
     const deadlineMissing = afterDeadline === "block" && !isoOf(deadline);
     const audienceOk = audienceReady(kind, belowSize, answerKey, op, value, values);
@@ -76,18 +87,24 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
         if (!valid || saving) return;
         setSaving(true);
         setError("");
+        setRefused({});
         try {
-            await createFormRule(eventID, formID, {Rule: rule(), IncludeFuture: future, Enabled: true});
+            await createFormRule(eventID, formID, {Rule: rule(), IncludeFuture: signal || future, Enabled: true, ...(signal ? {ForExisting: existing} : {})});
             toast.success(t("manage.requirements.rule.created"));
             await onCreated();
             onClose();
-        } catch (failure) {setError(apiErrorText(failure, t("manage.requirements.rule.createFailed")));}
+        } catch (failure) {
+            // A refused rule names its field and the reason: the text goes beside that field; an unknown reason is the text of the form.
+            const refusal = failure instanceof ManageApiError && failure.code === ApiErrorCode.EventFormRuleInvalid ? ruleRefusal(failure.context) : null;
+            if (refusal) setRefused({[refusal.slot]: t(refusal.key)});
+            else setError(apiErrorText(failure, t("manage.requirements.rule.createFailed")));
+        }
         finally {setSaving(false);}
     }
 
-    const select = <T extends string>(label: string, current: T, options: T[], onChange: (value: T) => void, text: (value: T) => string) =>
+    const select = <T extends string>(label: string, current: T, options: T[], onChange: (value: T) => void, text: (value: T) => string, refusedBy: string | false = false) =>
         <div className="event-manage-field"><span className="event-manage-field__label">{label}</span>
-            <EventSelect ariaLabel={label} value={current} options={options.map(option => ({value: option, label: text(option)}))} onValueChange={next => onChange(next as T)} /></div>;
+            <EventSelect ariaLabel={label} value={current} options={options.map(option => ({value: option, label: text(option)}))} onValueChange={next => onChange(next as T)} invalid={!!refusedBy} describedBy={refusedBy || undefined} /></div>;
     const radio = <T extends string>(name: string, label: string, current: T, options: T[], onChange: (value: T) => void, text: (value: T) => string) =>
         <div className="event-manage-field"><span className="event-manage-field__label">{label}</span>
             <div className="requirements-choice" role="radiogroup" aria-label={label}>
@@ -100,27 +117,28 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
             <EventButton type="submit" className="ib-btn ib-btn--primary" busy={saving} busyLabel={t("common.busy.adding")}>{t("manage.requirements.rule.add")}</EventButton>
         </>}>
         <div className="requirements-form">
-            {select(t("manage.requirements.rule.when"), trigger, triggerOptions, setTrigger, option => t(`manage.requirements.trigger.${option}`))}
+            {select(t("manage.requirements.rule.when"), trigger, triggerOptions, changeTrigger, option => t(`manage.requirements.trigger.${option}`))}
             {trigger === "at_time" && <div className="event-manage-field"><label htmlFor="rule-at">{t("manage.requirements.rule.at")}</label>
-                <EventDateTimePicker id="rule-at" ariaLabel={t("manage.requirements.rule.at")} value={at} onChange={setAt} disabled={saving} aria-invalid={(touched && atMissing) || undefined} aria-describedby={touched && atMissing ? "rule-at-error" : undefined} />
-                {touched && atMissing && <p id="rule-at-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.atRequired")}</p>}</div>}
-            {select(t("manage.requirements.rule.who"), kind, audienceOptions, setKind, option => t(`manage.requirements.audience.${option}`))}
+                <EventDateTimePicker id="rule-at" ariaLabel={t("manage.requirements.rule.at")} value={at} onChange={changeAt} disabled={saving} aria-invalid={(touched && atMissing) || !!refused.at || undefined} aria-describedby={(touched && atMissing) || refused.at ? "rule-at-error" : undefined} />
+                {((touched && atMissing) || refused.at) && <p id="rule-at-error" className="event-manage-validation" role="alert">{refused.at ?? t("manage.requirements.rule.atRequired")}</p>}</div>}
+            {select(t("manage.requirements.rule.who"), kind, audienceOptions, audienceChange(setKind), option => t(`manage.requirements.audience.${option}`), !!refused.audience && "rule-audience-error")}
+            {refused.audience && <p id="rule-audience-error" className="event-manage-validation" role="alert">{refused.audience}</p>}
             {kind === "teams_below_size" && <div className="event-manage-field"><label htmlFor="rule-below">{t("manage.requirements.rule.belowSize")}</label>
-                <input id="rule-below" className="event-manage-input requirements-narrow" type="number" min={1} step={1} value={Number.isFinite(belowSize) ? belowSize : ""} onChange={event => setBelowSize(event.target.value === "" ? Number.NaN : Number(event.target.value))}
+                <input id="rule-below" className="event-manage-input requirements-narrow" type="number" min={1} step={1} value={Number.isFinite(belowSize) ? belowSize : ""} onChange={event => audienceChange(setBelowSize)(event.target.value === "" ? Number.NaN : Number(event.target.value))}
                     aria-invalid={(touched && !audienceOk) || undefined} aria-describedby={touched && !audienceOk ? "rule-below-error" : undefined} />
                 {touched && !audienceOk && <p id="rule-below-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.belowSizeInvalid")}</p>}</div>}
             {kind === "by_answer" && <div className="requirements-answer">
                 <div className="event-manage-field"><span className="event-manage-field__label">{t("manage.requirements.rule.question")}</span>
-                    <EventSelect ariaLabel={t("manage.requirements.rule.question")} value={answerKey} placeholder={t("manage.requirements.rule.chooseQuestion")} options={questions.map(field => ({value: field.key, label: field.label || field.key}))} onValueChange={next => {setAnswerKey(next); setValue("");}} disabled={registration.isPending} />
+                    <EventSelect ariaLabel={t("manage.requirements.rule.question")} value={answerKey} placeholder={t("manage.requirements.rule.chooseQuestion")} options={questions.map(field => ({value: field.key, label: field.label || field.key}))} onValueChange={next => {setAnswerKey(next); setValue(""); forget("audience");}} disabled={registration.isPending} />
                     {touched && !answerKey && <p className="event-manage-validation" role="alert">{t("manage.requirements.rule.questionRequired")}</p>}</div>
-                {select(t("manage.requirements.rule.op"), op, opOptions, setOp, option => t(`manage.requirements.op.${option}`))}
+                {select(t("manage.requirements.rule.op"), op, opOptions, audienceChange(setOp), option => t(`manage.requirements.op.${option}`))}
                 {(op === "equals" || op === "not_equals") && (question?.input === "checkbox"
-                    ? select(t("manage.requirements.rule.value"), value === "true" ? "true" : "false", ["true", "false"], setValue, option => t(option === "true" ? "common.yes" : "common.no"))
+                    ? select(t("manage.requirements.rule.value"), value === "true" ? "true" : "false", ["true", "false"], audienceChange(setValue), option => t(option === "true" ? "common.yes" : "common.no"))
                     : <div className="event-manage-field"><label htmlFor="rule-value">{t("manage.requirements.rule.value")}</label>
-                        <input id="rule-value" className="event-manage-input" value={value} onChange={event => setValue(event.target.value)} aria-invalid={(touched && !audienceOk) || undefined} />
+                        <input id="rule-value" className="event-manage-input" value={value} onChange={event => audienceChange(setValue)(event.target.value)} aria-invalid={(touched && !audienceOk) || undefined} />
                         {touched && !audienceOk && <p className="event-manage-validation" role="alert">{t("manage.requirements.rule.valueRequired")}</p>}</div>)}
                 {op === "any" && <div className="event-manage-field"><label htmlFor="rule-values">{t("manage.requirements.rule.values")}</label>
-                    <input id="rule-values" className="event-manage-input" value={values} onChange={event => setValues(event.target.value)} aria-invalid={(touched && !audienceOk) || undefined} />
+                    <input id="rule-values" className="event-manage-input" value={values} onChange={event => audienceChange(setValues)(event.target.value)} aria-invalid={(touched && !audienceOk) || undefined} />
                     {touched && !audienceOk && <p className="event-manage-validation" role="alert">{t("manage.requirements.rule.valueRequired")}</p>}</div>}
             </div>}
             {teamEvent && radio("rule-subject", t("manage.requirements.rule.subject"), subject, ["person", "team"] as Subject[], setSubject, option => t(`manage.requirements.subject.${option}`))}
@@ -130,11 +148,14 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
                 {held.length > 0 && running && <p className="requirements-note">{t("manage.requirements.rule.holdsRunning")}</p>}</div>
             {radio("rule-review", t("manage.requirements.rule.review"), review, ["auto", "organiser"] as ReviewMode[], setReview, option => t(`manage.requirements.review.${option}`))}
             <div className="event-manage-field"><label htmlFor="rule-deadline">{t("manage.requirements.rule.deadline")} <small className="requirements-optional">({t("manage.requirements.rule.optional")})</small></label>
-                <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={setDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || undefined} aria-describedby={touched && deadlineMissing ? "rule-deadline-error" : undefined} />
-                {touched && deadlineMissing && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.deadlineRequired")}</p>}</div>
+                <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={changeDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || !!refused.deadline || undefined} aria-describedby={(touched && deadlineMissing) || refused.deadline ? "rule-deadline-error" : undefined} />
+                {((touched && deadlineMissing) || refused.deadline) && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{refused.deadline ?? t("manage.requirements.rule.deadlineRequired")}</p>}</div>
             {deadline && radio("rule-after", t("manage.requirements.rule.after"), afterDeadline, ["mark", "block"] as ("mark" | "block")[], setAfterDeadline, option => t(`manage.requirements.after.${option}`))}
             {deadline && <EventCheckbox checked={remind} onCheckedChange={setRemind} label={t("manage.requirements.rule.remind")} />}
-            <EventCheckbox checked={future} onCheckedChange={setFuture} label={t("manage.requirements.rule.future")} />
+            {/* A signal trigger always reaches the people who come later; what is asked is only about those who are already there. */}
+            {signal
+                ? <EventCheckbox checked={existing} onCheckedChange={setExisting} label={t(`manage.requirements.rule.existing.${trigger}`)} />
+                : <EventCheckbox checked={future} onCheckedChange={setFuture} label={t("manage.requirements.rule.future")} />}
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
         </div>
     </ManageDialog>;

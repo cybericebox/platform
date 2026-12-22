@@ -3,6 +3,8 @@
 import type {ReactNode} from "react";
 import {CircleHelp} from "lucide-react";
 import {EventTooltip} from "@/components/ui/EventTooltip";
+import {SortHeader} from "../../TableFilters";
+import type {TableSort} from "../../tableFilterModel";
 import {t} from "@/i18n/t";
 import "../analytics.css";
 import "./tasks.css";
@@ -30,7 +32,7 @@ export function HelpButton({label, hint, size = 14}: {label: string; hint: strin
     return <EventTooltip help content={hint}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: label})} aria-describedby={id}><CircleHelp size={size} /></button>}</EventTooltip>;
 }
 
-// A column heading with its (?).
-export function HelpHead({label, hint, numeric = false}: {label: string; hint: string; numeric?: boolean}) {
-    return <th scope="col" className={numeric ? "ib-num" : undefined}><span className="event-analytics-tasks__th">{label}<HelpButton label={label} hint={hint} size={12} /></span></th>;
+// A sortable column heading with its (?).
+export function HelpHead({column, label, hint, numeric = false, sort, onSort}: {column: string; label: string; hint: string; numeric?: boolean; sort: TableSort; onSort: (sort: TableSort) => void}) {
+    return <SortHeader columnKey={column} label={label} numeric={numeric} sort={sort} onSort={onSort}><HelpButton label={label} hint={hint} size={12} /></SortHeader>;
 }
