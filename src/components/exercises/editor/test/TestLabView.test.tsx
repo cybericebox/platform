@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
+/** How often the view asks for a lab that is not ready yet (useDeployTest). */
+const POLL_MS = 4000
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }))
@@ -229,10 +231,19 @@ describe("TestLabView", () => {
     vi.mocked(getVersion).mockResolvedValue({ Variants: [{ ...variant, Opponents: [{ Role: "defense", Band: 1, Goal: ["ospf"] }], Defender: { Seat: "r1" } }], Resources: null } as never)
     vi.mocked(deployStatus).mockResolvedValueOnce(status({})).mockResolvedValue(ready())
     vi.mocked(getDeployDossier).mockRejectedValue(new Error("down"))
-    open()
-    expect(await screen.findByRole("tab", { name: t("ed.d.dock.tab.schema") })).toBeInTheDocument()
-    await waitFor(() => expect(getDeployDossier).toHaveBeenCalled())
-    expect(screen.getByRole("tab", { name: t("ed.d.dock.tab.schema") })).toBeInTheDocument()
+    // The lab turns ready at the next poll, seconds later: the clock is the test's, so no real timer races a waiting helper.
+    vi.useFakeTimers()
+    try {
+      open()
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(screen.getByRole("tab", { name: t("ed.d.dock.tab.schema") })).toBeInTheDocument()
+      expect(getDeployDossier).not.toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+      expect(getDeployDossier).toHaveBeenCalledWith("d1")
+      expect(screen.getByRole("tab", { name: t("ed.d.dock.tab.schema") })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("hides the schema tab from the start when the human attacks (every opponent defends, no defender block)", async () => {
