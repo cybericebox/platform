@@ -60,9 +60,9 @@ var uk = []Template{
 	{"participant.requirement.reminder", "Заповніть форму", "Форма «{{.form_title}}» чекає на вашу відповідь.", "{{.event_url}}"},
 	{"participant.requirement.deadline_near", "Строк наближається", "Форма «{{.form_title}}»: відповісти треба до {{.deadline_at}}.", "{{.event_url}}"},
 	{"participant.requirement.overdue", "Строк минув", "Строк форми «{{.form_title}}» ({{.deadline_at}}) минув, а відповіді ще немає.", "{{.event_url}}"},
-	{"exercise.elevation.requested", "Запит на більше ресурсів", "{{.requester_name}} просить дозволити пристроям завдання «{{.exercise_name}}» більше ресурсів, ніж дає платформа: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
-	{"exercise.elevation.approved", "Більше ресурсів схвалено", "Пристроям завдання «{{.exercise_name}}» дозволено більше ресурсів: {{.devices}}.", ""},
-	{"exercise.elevation.rejected", "Запит на ресурси відхилено", "Запит на більше ресурсів для завдання «{{.exercise_name}}» відхилено.", ""},
+	{"exercise.elevation.requested", "Запит на більше ресурсів", "{{.requester_name}} просить дозволити пристроям модуля «{{.exercise_name}}» більше ресурсів, ніж дає платформа: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
+	{"exercise.elevation.approved", "Більше ресурсів схвалено", "Пристроям модуля «{{.exercise_name}}» дозволено більше ресурсів: {{.devices}}.", ""},
+	{"exercise.elevation.rejected", "Запит на ресурси відхилено", "Запит на більше ресурсів для модуля «{{.exercise_name}}» відхилено.", ""},
 }
 
 var en = []Template{
@@ -86,7 +86,7 @@ var en = []Template{
 	{"participant.requirement.reminder", "Please fill in the form", "The form “{{.form_title}}” is waiting for your answer.", "{{.event_url}}"},
 	{"participant.requirement.deadline_near", "The deadline is near", "The form “{{.form_title}}” must be answered by {{.deadline_at}}.", "{{.event_url}}"},
 	{"participant.requirement.overdue", "The deadline has passed", "The deadline of the form “{{.form_title}}” ({{.deadline_at}}) has passed and there is no answer yet.", "{{.event_url}}"},
-	{"exercise.elevation.requested", "More resources requested", "{{.requester_name}} asks to give devices of the task «{{.exercise_name}}» more than the platform frame: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
-	{"exercise.elevation.approved", "More resources approved", "Devices of the task «{{.exercise_name}}» may use more resources: {{.devices}}.", ""},
-	{"exercise.elevation.rejected", "Resource request declined", "The request for more resources for the task «{{.exercise_name}}» was declined.", ""},
+	{"exercise.elevation.requested", "More resources requested", "{{.requester_name}} asks to give devices of the module «{{.exercise_name}}» more than the platform frame: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
+	{"exercise.elevation.approved", "More resources approved", "Devices of the module «{{.exercise_name}}» may use more resources: {{.devices}}.", ""},
+	{"exercise.elevation.rejected", "Resource request declined", "The request for more resources for the module «{{.exercise_name}}» was declined.", ""},
 }

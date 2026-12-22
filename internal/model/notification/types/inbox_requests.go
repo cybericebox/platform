@@ -28,8 +28,8 @@ type applicationSubmittedPayload struct {
 type proposalPayload struct {
 	Type              NotificationType
 	ProposalID        string `var:"proposal_id" desc:"Proposal identifier" default:"01900000-0000-7000-8000-000000000005"`
-	ExerciseID        string `var:"exercise_id" desc:"Proposed exercise identifier" default:"01900000-0000-7000-8000-000000000006"`
-	ExerciseName      string `var:"exercise_name" desc:"Proposed exercise name" default:"Web basics"`
+	ExerciseID        string `var:"exercise_id" desc:"Proposed module identifier" default:"01900000-0000-7000-8000-000000000006"`
+	ExerciseName      string `var:"exercise_name" desc:"Proposed module name" default:"Web basics"`
 	ProposerName      string `var:"proposer_name" desc:"Proposer full name (email when unnamed)" default:"Jane Doe"`
 	Note              string `var:"note" desc:"Proposer note" default:"Ready for the catalog"`
 	DecisionNote      string `var:"decision_note" desc:"Reviewer note (decisions only)" default:""`
@@ -47,8 +47,8 @@ type proposalPayload struct {
 type elevationPayload struct {
 	Type          NotificationType
 	ElevationID   string `var:"elevation_id" desc:"Elevation request identifier" default:"01900000-0000-7000-8000-000000000007"`
-	ExerciseID    string `var:"exercise_id" desc:"Exercise identifier" default:"01900000-0000-7000-8000-000000000006"`
-	ExerciseName  string `var:"exercise_name" desc:"Exercise name" default:"Web basics"`
+	ExerciseID    string `var:"exercise_id" desc:"Module identifier" default:"01900000-0000-7000-8000-000000000006"`
+	ExerciseName  string `var:"exercise_name" desc:"Module name" default:"Web basics"`
 	RequesterName string `var:"requester_name" desc:"Author full name (email when unnamed)" default:"Jane Doe"`
 	Reason        string `var:"reason" desc:"Author reason" default:"A database server needs more memory"`
 	DecisionNote  string `var:"decision_note" desc:"Admin note (decisions only)" default:""`

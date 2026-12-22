@@ -71,13 +71,13 @@ var (
 	// infrastructure (at creation or before publication) while Laboratory is
 	// not connected.
 	ErrEventInfrastructureUnavailable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-						WithMessage("Infrastructure challenges need a connected laboratory").WithDetailCode(23)
+						WithMessage("Infrastructure modules need a connected laboratory").WithDetailCode(23)
 	// ErrEventInfrastructureLocked: the flag changes only before publication.
 	ErrEventInfrastructureLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("Infrastructure can be changed only before the event is published").WithDetailCode(40)
 	// ErrEventInfrastructureInUse: sets with infrastructure are still attached.
 	ErrEventInfrastructureInUse = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Detach the exercises that need infrastructure before turning it off").WithDetailCode(41)
+					WithMessage("Detach the modules that need infrastructure before turning it off").WithDetailCode(41)
 
 	// Files attached to "File" questions of participant and team answers.
 	ErrAnswerFileFieldInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
@@ -122,7 +122,7 @@ var (
 					WithMessage("The part has opened: nothing can be removed from it or moved out of it").WithDetailCode(49)
 	// ErrEventStageNotDeletable: only an upcoming stage without exercises can be deleted.
 	ErrEventStageNotDeletable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Only an upcoming part without exercises can be deleted").WithDetailCode(50)
+					WithMessage("Only an upcoming part without modules can be deleted").WithDetailCode(50)
 	// ErrEventStageNeedsSchedule: stages need a configured event start.
 	ErrEventStageNeedsSchedule = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("Parts need a configured event start").WithDetailCode(51)

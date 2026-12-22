@@ -11,20 +11,20 @@ import (
 // eventChallengeGroup; attempts use 20+ — next free detail code: 40.
 
 var ErrAttemptInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge attempt data is invalid").WithDetailCode(20)
+	WithMessage("Task attempt data is invalid").WithDetailCode(20)
 
 var ErrDecisionInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge attempt decision is invalid").WithDetailCode(21)
+	WithMessage("Task attempt decision is invalid").WithDetailCode(21)
 
 // ErrDecisionReasonTooLong: the reason of a verdict is longer than MaxDecisionReasonRunes.
 var ErrDecisionReasonTooLong = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge attempt decision reason is too long").WithDetailCode(68)
+	WithMessage("Task attempt decision reason is too long").WithDetailCode(68)
 
 var ErrDecisionReasonRequired = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge attempt decision reason is required").WithDetailCode(22)
+	WithMessage("Task attempt decision reason is required").WithDetailCode(22)
 
 var ErrAttemptNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge attempt not found").WithDetailCode(23)
+	WithMessage("Task attempt not found").WithDetailCode(23)
 
 var ErrIdempotencyKeyRequired = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("Idempotency key is required").WithDetailCode(24)
@@ -40,7 +40,7 @@ var ErrAttemptCursorInvalid = err.ErrInvalidData.WithObjectCode(model.EventChall
 
 // ErrNothingToAnnul: the team has no accepted attempt on the challenge.
 var ErrNothingToAnnul = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("The team has no accepted solve of this challenge to annul").WithDetailCode(30)
+	WithMessage("The team has no accepted solve of this task to annul").WithDetailCode(30)
 
 // ErrAnswerTooLong: the submitted answer is longer than a flag can be (FLAG_ANSWER_MAX_BYTES). It is refused
 // before anything is stored: attempts are kept and shown in the journal and the exports.
