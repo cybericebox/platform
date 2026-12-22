@@ -416,6 +416,8 @@ export function LiveWidgetSettings({event, layout, widget, disabled, placeDisabl
                     options={[{value: "name", label: t("manage.live.prop.barsAt.name")}, {value: "points", label: t("manage.live.prop.barsAt.points")}]}
                     onChange={value => onProp("barsAt", value === "points" ? value : null)} />}
                 <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} /></>}
+                <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} />
+                <LiveSwitch label={t("manage.live.prop.showTasks")} help={t("manage.live.prop.showTasksHelp")} checked={widget.props.showTasks === true} disabled={disabled} onChange={value => onProp("showTasks", value ? true : null)} />
                 <LiveSwitch label={t("manage.live.prop.showInitials")} help={t("manage.live.prop.showInitialsHelp")} checked={widget.props.showInitials === true} disabled={disabled} onChange={value => onProp("showInitials", value ? true : null)} />
                 {/* The legend repeats the chart's line colours: only with a chart on this screen. */}
                 {layout.widgets.some(item => item.type === "chart") && <LiveSwitch label={t("manage.live.prop.showLegend")} help={t("manage.live.prop.showLegendHelp")} checked={widget.props.showLegend === true} disabled={disabled} onChange={value => onProp("showLegend", value ? true : null)} />}

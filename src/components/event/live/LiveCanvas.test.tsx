@@ -3,7 +3,7 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render} from "@testing-library/react";
 import {defaultLiveLayout, type LiveLayout, type LiveWidget} from "@/api/manageLive";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {LiveCanvas, liveChartLegend} from "./LiveCanvas";
+import {LiveCanvas, liveChartLegend, liveTaskColumns} from "./LiveCanvas";
 import {liveSampleResults} from "./liveSample";
 import type {ManageResultsSnapshot} from "@/api/manageResults";
 import type {LiveStage} from "./liveStages";
@@ -604,5 +604,65 @@ describe("the overall rating in a table", () => {
         const editor = render(<LiveCanvas layout={layout()} event={event} results={board(3)} edit />);
         await act(async () => {vi.advanceTimersByTime(1000);});
         expect(editor.container.querySelector("tbody tr td.live-table__points b")?.textContent).toMatch(/^\d+,\d$/);
+    });
+});
+
+describe("big task progress columns", () => {
+    const withTasks = (): ManageResultsSnapshot => {
+        const results = board(3);
+        results.Scoreboard = results.Scoreboard.map((team, index) => ({...team, TaskDone: [2 - index, index]}));
+        results.BigTasks = [{ID: teamID(91), Name: "Перший ланцюг", Total: 2, FirstTeamID: teamID(1)}, {ID: teamID(92), Name: "Другий ланцюг", Total: 3, FirstTeamID: null}];
+        return results;
+    };
+
+    it("draws a column per big task with solved over total and marks the first finisher", async () => {
+        stubBoxes(1600, 500);
+        const {container} = await mount(only({type: "table", w: 12, h: 4, props: {showTasks: true}}), false, {results: withTasks()});
+        expect([...container.querySelectorAll("th.live-table__task")].map(cell => cell.textContent)).toEqual(["Перший ланцюг", "Другий ланцюг"]);
+        const row = container.querySelector("tr[data-row='" + teamID(1) + "']")!;
+        expect([...row.querySelectorAll("td.live-table__progress b")].map(cell => cell.textContent)).toEqual(["2/2", "0/3"]);
+        expect(row.querySelectorAll("svg[aria-label]")).toHaveLength(1);
+        expect(container.querySelectorAll("svg[aria-label='Перша завершила завдання']")).toHaveLength(1);
+    });
+
+    it("shows no columns without the switch or without the data", async () => {
+        stubBoxes(1600, 500);
+        expect((await mount(only({type: "table", w: 12, h: 4, props: {}}), false, {results: withTasks()})).container.querySelector("th.live-table__task")).toBeNull();
+        cleanup();
+        const bare = board(3);
+        expect((await mount(only({type: "table", w: 12, h: 4, props: {showTasks: true}}), false, {results: bare})).container.querySelector("th.live-table__task")).toBeNull();
+    });
+
+    it("draws sample columns in the editor, and none on a screen that has no tasks to tell", async () => {
+        stubBoxes(1600, 500);
+        vi.useFakeTimers({now});
+        const layout = only({type: "table", w: 12, h: 4, props: {showTasks: true}});
+        const editor = render(<LiveCanvas layout={layout} event={event} results={board(3)} edit />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        expect(editor.container.querySelectorAll("th.live-table__task")).toHaveLength(3);
+        cleanup();
+        expect((await mount(layout, false, {results: board(3)})).container.querySelector("th.live-table__task")).toBeNull();
+    });
+
+    it("with the rating on, the task columns stay only while they fit beside it", async () => {
+        const results = {...withTasks(), Rating: {Scopes: [{PartID: teamID(95), Name: "Частина", Weight: 1}], Entries: [1, 2, 3].map(n => ({Place: n, TeamID: teamID(n), TeamName: `Команда ${n}`, NameHidden: false, Rating: 100 - n, Points: 100, Parts: []}))}};
+        const layout = only({type: "table", w: 12, h: 4, props: {showTasks: true, rating: true}});
+        stubBoxes(1800, 500);
+        expect((await mount(layout, false, {results})).container.querySelector("th.live-table__points")?.textContent).toBe("Рейтинг");
+        cleanup();
+        stubBoxes(1800, 500);
+        const wide = (await mount(layout, false, {results})).container.querySelectorAll("th.live-table__task").length;
+        cleanup();
+        stubBoxes(360, 500);
+        const narrow = (await mount(layout, false, {results})).container.querySelectorAll("th.live-table__task").length;
+        expect(wide).toBe(2);
+        expect(narrow).toBeLessThan(wide);
+    });
+
+    it("keeps only the columns that fit the width", () => {
+        expect(liveTaskColumns(1000, 20, 5)).toBe(4);
+        expect(liveTaskColumns(300, 20, 5)).toBe(1);
+        expect(liveTaskColumns(100, 20, 5)).toBe(0);
+        expect(liveTaskColumns(1000, 20, 2)).toBe(2);
     });
 });
