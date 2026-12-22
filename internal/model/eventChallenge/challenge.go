@@ -157,8 +157,11 @@ func SnapshotForTask(task exerciseModel.Task) (json.RawMessage, error) {
 		// Answer is how the participant answers (never the expected value): its type, the hint shown inside the
 		// field and the compare options. A task checked by a lab state has none.
 		Answer *SnapshotAnswer `json:"answer,omitempty"`
+		// Kind and Content of a theory task; a practice task has neither.
+		Kind    exerciseModel.TaskKind       `json:"kind,omitempty"`
+		Content []exerciseModel.ContentBlock `json:"content,omitempty"`
 	}{Name: strings.TrimSpace(task.Name), Description: task.Description, Difficulty: task.Difficulty, Attachments: task.Attachments, Placeholders: task.Placeholders,
-		Answer: snapshotAnswerOf(task)})
+		Answer: snapshotAnswerOf(task), Kind: task.Kind, Content: task.Content})
 	if err != nil {
 		return nil, err
 	}

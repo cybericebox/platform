@@ -21346,6 +21346,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/challenges/{challengeID}/media/{fileID}": {
+            "get": {
+                "produces": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "video/mp4",
+                    "video/webm"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "file ID of a content block",
+                        "name": "fileID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/challenges/{challengeID}/open": {
             "post": {
                 "description": "Analytics beacon for time on task. At most one record per user and task per minute; repeats are accepted and ignored.",
@@ -23870,6 +23922,44 @@ const docTemplate = `{
                         "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/files/{fileID}/inline": {
+            "get": {
+                "produces": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "video/mp4",
+                    "video/webm"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "file ID",
+                        "name": "fileID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
                         }
                     }
                 }

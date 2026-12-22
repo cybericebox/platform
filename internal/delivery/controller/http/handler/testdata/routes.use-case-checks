@@ -7,6 +7,7 @@ GET /api/events/:id/results/team | participant
 GET /api/events/:id/run/live | participant
 GET /api/events/:id/teams/challenges/:challengeID/attempts | participant
 GET /api/events/:id/teams/challenges/:challengeID/files/:fileID | participant
+GET /api/events/:id/teams/challenges/:challengeID/media/:fileID | participant
 GET /api/events/:id/teams/challenges/:challengeID/lab | participant
 GET /api/events/:id/teams/challenges/:challengeID/solves | participant
 GET /api/events/:id/teams/challenges/mine | participant
@@ -86,6 +87,7 @@ GET /api/exercises/deploys/:deployID/dossier | owner
 GET /api/exercises/export/jobs/:jobID | owner
 GET /api/exercises/files/:fileID | AuthorizeExercise.Read,owner
 GET /api/exercises/files/:fileID/chunks/:index | AuthorizeExercise.Read,owner
+GET /api/exercises/files/:fileID/inline | AuthorizeExercise.Read,owner
 GET /api/exercises/files/:fileID/meta | AuthorizeExercise.Read,owner
 GET /api/exercises/import/example | RequireAuthor
 GET /api/exercises/import/example/document | RequireAuthor

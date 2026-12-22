@@ -144,6 +144,7 @@ type (
 		// AuthorizeExportSecrets: the data-level key exercises.secrets.read for an export that carries secret values.
 		AuthorizeExportSecrets(ctx context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error
 		AuthorizeFileDownload(ctx context.Context, actor exerciseUseCase.Actor, file mediaModel.File) error
+		OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
 		AuthorizeTestDeploy(ctx context.Context, actor exerciseUseCase.Actor, exerciseID, versionID, variantID uuid.UUID) error
 		RedactFlags(ctx context.Context, actor exerciseUseCase.Actor, v exerciseUseCase.VersionView) (exerciseUseCase.VersionView, error)
 		GetAccessSummary(ctx context.Context, actor exerciseUseCase.Actor) (exerciseUseCase.AccessSummary, error)
@@ -212,6 +213,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// named wildcard (":id") was already claimed at that position.
 		ex.POST("files", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.uploadFile)
 		ex.GET("files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.downloadFile)
+		// a picture or film of a theory task, shown inside the page: the same access as the download
+		ex.GET("files/:fileID/inline", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), middleware.SameSiteResource, h.showFile)
 		// chunked resumable download of a stored file (the export): the meta says how many chunks there are
 		ex.GET("files/:fileID/meta", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.fileMeta)
 		ex.GET("files/:fileID/chunks/:index", h.prot.Route(authz.AnyOf(authz.SourceObject("file"), authz.ExercisesRead, authz.EventExercisesRead).Or(authz.RelOwner), self), h.fileChunk)

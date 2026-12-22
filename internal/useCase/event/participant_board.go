@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -367,6 +368,29 @@ func (u *EventUseCase) StreamOwnChallengeAttachment(ctx context.Context, eventID
 	return stream, file, err
 }
 
+// mediaSeeker is the part of the media storage that serves byte ranges.
+type mediaSeeker interface {
+	OpenFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
+}
+
+// StreamOwnChallengeMedia opens a picture or film of a theory task on the team's board, to be shown inside the page.
+// The access rule is the board's own: what is not listed or not readable answers as a missing file.
+func (u *EventUseCase) StreamOwnChallengeMedia(ctx context.Context, eventID, userID, challengeID, fileID uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	_, views, err := u.ownBoard(ctx, eventID, userID, false)
+	if err != nil {
+		return nil, mediaModel.File{}, err
+	}
+	view, found := boardChallenge(views, challengeID)
+	if !found || !slices.Contains(view.Media, fileID) {
+		return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
+	}
+	seeker, ok := u.brandMedia.(mediaSeeker)
+	if !ok {
+		return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
+	}
+	return seeker.OpenFileSeek(ctx, fileID)
+}
+
 // ListOwnTeamMembers is the caller's team roster: captain first, then by
 // public name.
 func (u *EventUseCase) ListOwnTeamMembers(ctx context.Context, eventID, userID uuid.UUID) ([]TeamRosterMemberView, error) {
@@ -657,10 +681,13 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 				locked = json.RawMessage(`{}`)
 			}
 			view.Snapshot = locked
-		} else if attachments, err := teamChallengeModel.SnapshotAttachments(challenge.Snapshot); err == nil {
-			for _, attachment := range attachments {
-				view.Files = append(view.Files, ChallengeFileView{FileID: attachment.FileID, Name: attachment.Name})
+		} else {
+			if attachments, err := teamChallengeModel.SnapshotAttachments(challenge.Snapshot); err == nil {
+				for _, attachment := range attachments {
+					view.Files = append(view.Files, ChallengeFileView{FileID: attachment.FileID, Name: attachment.Name})
+				}
 			}
+			view.Media, _ = teamChallengeModel.SnapshotMedia(challenge.Snapshot)
 		}
 		out = append(out, view)
 	}

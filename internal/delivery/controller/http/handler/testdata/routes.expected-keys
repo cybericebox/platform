@@ -490,6 +490,7 @@ GET    /api/events/:id/teams/challenges/:challengeID/attempts | keys: (participa
 GET    /api/events/:id/teams/challenges/:challengeID/files/:fileID | keys: (participant) @ event(:id) | data: - | A.3 #407
 POST   /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | keys: (participant) @ event(:id) | data: - | A.3 #408
 GET    /api/events/:id/teams/challenges/:challengeID/lab | keys: (participant) @ event(:id) | data: - | A.3 #409
+GET    /api/events/:id/teams/challenges/:challengeID/media/:fileID | keys: (participant) @ event(:id) | data: - | not in A.3; override: theory media: the pictures and films of a theory task shown inside the page, the same access as its attachments
 POST   /api/events/:id/teams/challenges/:challengeID/lab/link | keys: (participant) @ event(:id) | data: - | A.3 #410
 POST   /api/events/:id/teams/challenges/:challengeID/open | keys: (participant) @ event(:id) | data: - | A.3 #411
 POST   /api/events/:id/teams/challenges/:challengeID/run-checks | keys: (participant) @ event(:id) | data: - | A.3 #412
@@ -612,6 +613,7 @@ GET    /api/exercises/export/jobs/:jobID | keys: (owner) @ object(job) | data: -
 POST   /api/exercises/files | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | A.3 #513; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET    /api/exercises/files/:fileID | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | data: - | A.3 #514; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET    /api/exercises/files/:fileID/chunks/:index | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | data: - | A.3 #515; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
+GET    /api/exercises/files/:fileID/inline | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | data: - | not in A.3; override: theory media: the same access as GET /api/exercises/files/:fileID, shown inside the page
 GET    /api/exercises/files/:fileID/meta | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | data: - | A.3 #516; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 GET    /api/exercises/flag-policy | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog | data: - | A.3 #517; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 POST   /api/exercises/import | keys: anyOf(exercises.create,event.exercises.create,exercises.update,event.exercises.update) @ catalog | data: - | A.3 #518; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
