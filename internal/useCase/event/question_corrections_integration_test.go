@@ -73,6 +73,7 @@ func (f *standFixture) attachFlagQuestion(t *testing.T, flag string) uuid.UUID {
 	if err != nil {
 		t.Fatal(err)
 	}
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	if value, err = exercises.Create(ctx, value); err != nil {
 		t.Fatal(err)
 	}

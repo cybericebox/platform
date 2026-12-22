@@ -43,7 +43,7 @@ type exerciseScopeResponse struct {
 	OwnerEventID   *uuid.UUID          `json:"OwnerEventID"`
 	OwnerEventName string              `json:"OwnerEventName"`
 	OwnerEvent     *eventRefResponse   `json:"OwnerEvent"`
-	AccessLevel    string              `json:"AccessLevel"` // all | selected | own | none; "" for event exercises
+	AccessLevel    string              `json:"AccessLevel"` // selected | own | none; "" for event exercises
 	AccessEventIDs []uuid.UUID         `json:"AccessEventIDs"`
 	AccessEvents   []eventRefResponse  `json:"AccessEvents"`
 	OriginEventID  *uuid.UUID          `json:"OriginEventID"`
@@ -138,7 +138,7 @@ type accessEventResponse struct {
 
 // setAccessRequest: at most 500 selected events (the same cap as bulkAccessRequest).
 type setAccessRequest struct {
-	AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
+	AccessLevel string      `json:"AccessLevel" enums:"selected,own,none"`
 	EventIDs    []uuid.UUID `json:"EventIDs" binding:"max=500"`
 }
 
@@ -148,7 +148,7 @@ type proposeRequest struct {
 
 type approveProposalRequest struct {
 	Name        string      `json:"Name"`
-	AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
+	AccessLevel string      `json:"AccessLevel" enums:"selected,own,none"`
 	EventIDs    []uuid.UUID `json:"EventIDs"`
 	Note        string      `json:"Note"`
 }

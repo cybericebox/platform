@@ -23,7 +23,7 @@ type (
 	// bulkAccessRequest: IDs as bulkExercisesRequest (max = MaxBulkExercises); EventIDs capped as for one task.
 	bulkAccessRequest struct {
 		IDs         []uuid.UUID `json:"IDs" binding:"required,min=1,max=200"`
-		AccessLevel string      `json:"AccessLevel" enums:"all,selected,own,none"`
+		AccessLevel string      `json:"AccessLevel" enums:"selected,own,none"`
 		EventIDs    []uuid.UUID `json:"EventIDs" binding:"max=500"`
 	}
 
@@ -107,7 +107,7 @@ func (h *Handler) bulkSetAccess(ctx *gin.Context) {
 	}
 	level, valid := exerciseUseCase.ParseAccessLevel(req.AccessLevel)
 	if !valid {
-		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be all, selected, own or none"))
+		response.AbortWithBadRequest(ctx, errors.New("AccessLevel must be selected, own or none"))
 		return
 	}
 	in := exerciseUseCase.SetAccessInput{AccessLevel: level, EventIDs: req.EventIDs, UpdatedBy: actor.UserID}

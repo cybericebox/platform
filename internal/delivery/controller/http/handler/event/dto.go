@@ -905,6 +905,11 @@ type publishedExerciseChoiceResponse struct {
 	// event may attach without filters. The same on every row.
 	MatchedCount   int `json:"MatchedCount"`
 	AvailableCount int `json:"AvailableCount"`
+	// ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started
+	// (null: never shown); ShownEventNames: those of them the caller is in the team of, never any other.
+	ShownCount      int        `json:"ShownCount"`
+	LastShownAt     *time.Time `json:"LastShownAt"`
+	ShownEventNames []string   `json:"ShownEventNames"`
 }
 
 type publishedExerciseTaskPreviewResponse struct {

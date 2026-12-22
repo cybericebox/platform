@@ -348,37 +348,66 @@ SELECT ex.id, published.name, published.description, published.tags, ex.scope, e
         FROM exercises avail
         WHERE avail.published_version_id IS NOT NULL
           AND avail.archived_at IS NULL
-          AND exercise_available_to_event(avail.id, $1))::integer AS available_count
+          AND exercise_available_to_event(avail.id, $1))::integer AS available_count,
+       -- Where the module (with its forks, source and proposed copy) was already shown: in how many other events
+       -- that started while it was connected, when the latest of them started, and the names of those the viewer is
+       -- in the team of. Nobody else learns which events they were.
+       shown.shown_count, shown.last_shown_at, shown.shown_event_names
 FROM exercises ex
 JOIN exercise_versions published ON published.id = ex.published_version_id
+CROSS JOIN LATERAL (
+    SELECT count(*)::integer AS shown_count,
+           COALESCE(max(ev.start_at), 'epoch'::timestamptz)::timestamptz AS last_shown_at,
+           COALESCE(array_agg(COALESCE(NULLIF(ev.internal_name, ''), ev.name) ORDER BY ev.start_at DESC, ev.id)
+                        FILTER (WHERE EXISTS (SELECT 1
+                                              FROM event_managers member
+                                              WHERE member.event_id = ev.id
+                                                AND member.user_id = $2)), '{}')::text[] AS shown_event_names
+    FROM events ev
+    WHERE ev.id <> $1
+      AND ev.start_at <= now()
+      AND EXISTS (SELECT 1
+                  FROM event_exercises ee
+                  JOIN exercises used ON used.id = ee.exercise_id
+                  WHERE ee.event_id = ev.id
+                    AND (ee.detached_at IS NULL OR ee.detached_at > ev.start_at)
+                    AND (used.id = ex.id
+                      OR used.forked_from_exercise_id = ex.id
+                      OR ex.forked_from_exercise_id = used.id
+                      OR EXISTS (SELECT 1
+                                 FROM exercise_proposals p
+                                 WHERE p.catalog_exercise_id = ex.id
+                                   AND p.exercise_id = used.id)))
+    ) AS shown
 WHERE ex.published_version_id IS NOT NULL
   AND ex.archived_at IS NULL
   AND exercise_available_to_event(ex.id, $1)
-  AND ($2::text = '' OR published.name ILIKE '%' || $2::text || '%'
-    OR published.description ILIKE '%' || $2::text || '%')
-  AND ($3::text = ''
-    OR exercise_has_infrastructure(ex.id) = ($3::text = 'yes'))
-  AND ($4::text = '' OR exercise_version_fit(ex.published_version_id) = $4::text)
-  AND (coalesce(cardinality($5::text[]), 0) = 0 OR published.tags && $5::text[])
+  AND ($3::text = '' OR published.name ILIKE '%' || $3::text || '%'
+    OR published.description ILIKE '%' || $3::text || '%')
+  AND ($4::text = ''
+    OR exercise_has_infrastructure(ex.id) = ($4::text = 'yes'))
+  AND ($5::text = '' OR exercise_version_fit(ex.published_version_id) = $5::text)
+  AND (coalesce(cardinality($6::text[]), 0) = 0 OR published.tags && $6::text[])
   -- difficulties: the rounded average level 1..6 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
-  AND (coalesce(cardinality($6::int[]), 0) = 0
-    OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY ($6::int[]))
+  AND (coalesce(cardinality($7::int[]), 0) = 0
+    OR COALESCE(round(published.avg_difficulty)::int, 0) = ANY ($7::int[]))
   -- attached: yes or no keeps only the exercises the event already uses (or not); '' keeps both.
-  AND ($7::text = ''
+  AND ($8::text = ''
     OR EXISTS (SELECT 1
                FROM event_exercises ee
                JOIN exercises attached ON attached.id = ee.exercise_id
                WHERE ee.event_id = $1
                  AND ee.status = 0
                  AND (attached.id = ex.id OR attached.forked_from_exercise_id = ex.id
-                   OR ex.forked_from_exercise_id = attached.id)) = ($7::text = 'yes'))
+                   OR ex.forked_from_exercise_id = attached.id)) = ($8::text = 'yes'))
 ORDER BY ex.scope DESC, lower(published.name), ex.id
 LIMIT 100
 `
 
 type ListEventCatalogParams struct {
 	EventID        uuid.UUID `json:"event_id"`
+	ViewerID       uuid.UUID `json:"viewer_id"`
 	Search         string    `json:"search"`
 	Infrastructure string    `json:"infrastructure"`
 	Fit            string    `json:"fit"`
@@ -404,6 +433,9 @@ type ListEventCatalogRow struct {
 	Attached           bool      `json:"attached"`
 	MatchedCount       int32     `json:"matched_count"`
 	AvailableCount     int32     `json:"available_count"`
+	ShownCount         int32     `json:"shown_count"`
+	LastShownAt        time.Time `json:"last_shown_at"`
+	ShownEventNames    []string  `json:"shown_event_names"`
 }
 
 // Published exercises an event may attach: its own and the catalog entries
@@ -411,6 +443,7 @@ type ListEventCatalogRow struct {
 func (q *Queries) ListEventCatalog(ctx context.Context, arg ListEventCatalogParams) ([]ListEventCatalogRow, error) {
 	rows, err := q.db.Query(ctx, listEventCatalog,
 		arg.EventID,
+		arg.ViewerID,
 		arg.Search,
 		arg.Infrastructure,
 		arg.Fit,
@@ -442,6 +475,9 @@ func (q *Queries) ListEventCatalog(ctx context.Context, arg ListEventCatalogPara
 			&i.Attached,
 			&i.MatchedCount,
 			&i.AvailableCount,
+			&i.ShownCount,
+			&i.LastShownAt,
+			&i.ShownEventNames,
 		); err != nil {
 			return nil, err
 		}

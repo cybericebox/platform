@@ -8,6 +8,7 @@ import (
 	"fmt"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -173,13 +174,20 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 		return version, entry, exerciseModel.Variant{}, previewUnavailable()
 	}
 	if event == uuid.Nil {
-		if entry.Scope != exerciseModel.ScopeCatalog || entry.AccessLevel != exerciseModel.AccessAllEvents {
+		// The platform sample: a platform admin may put any catalog module into it, closed ones too.
+		if entry.Scope != exerciseModel.ScopeCatalog {
 			return version, entry, exerciseModel.Variant{}, previewUnavailable()
 		}
 	} else {
 		available, e := u.exercises.AvailableToEvent(ctx, entry.ID, event)
 		if e != nil {
 			return version, entry, exerciseModel.Variant{}, e
+		}
+		if !available && entry.Scope == exerciseModel.ScopeCatalog {
+			// A version of the platform sample may be previewed in every event, whoever the module is shared with.
+			if available, e = u.inPreviewSample(ctx, version.ID); e != nil {
+				return version, entry, exerciseModel.Variant{}, e
+			}
 		}
 		if !available {
 			return version, entry, exerciseModel.Variant{}, previewUnavailable()
@@ -226,7 +234,17 @@ func (u *EventUseCase) validatePreviewSelections(ctx context.Context, event uuid
 	}
 	return stored, views, nil
 }
-func (u *EventUseCase) previewDefaults(ctx context.Context) (preview.Defaults, error) {
+// inPreviewSample reports whether the platform sample holds this version.
+func (u *EventUseCase) inPreviewSample(ctx context.Context, versionID uuid.UUID) (bool, error) {
+	sample, err := u.storedPreviewDefaults(ctx)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(sample.Selections, func(s preview.Selection) bool { return s.ExerciseVersionID == versionID }), nil
+}
+
+// storedPreviewDefaults is the platform sample as saved, entries that left the catalog included.
+func (u *EventUseCase) storedPreviewDefaults(ctx context.Context) (preview.Defaults, error) {
 	setting, err := platformSettingsRepo.New(u.repo).GetByKey(ctx, preview.SettingKey)
 	if repositoryTools.IsObjectNotFoundError(err) {
 		return preview.Defaults{Selections: []preview.Selection{}}, nil
@@ -243,6 +261,14 @@ func (u *EventUseCase) previewDefaults(ctx context.Context) (preview.Defaults, e
 	}
 	if err != nil {
 		return out, previewFailure(err)
+	}
+	return out, nil
+}
+
+func (u *EventUseCase) previewDefaults(ctx context.Context) (preview.Defaults, error) {
+	out, err := u.storedPreviewDefaults(ctx)
+	if err != nil {
+		return out, err
 	}
 	safe := make([]preview.Selection, 0, len(out.Selections))
 	for _, item := range out.Selections {
@@ -457,6 +483,16 @@ func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.
 			eligible = append(eligible, previewCandidate{exerciseID: row.ID, name: row.Name, versionID: row.PublishedVersionID})
 		}
 	}
+	sample := map[uuid.UUID]bool{}
+	if event != uuid.Nil {
+		stored, err := u.storedPreviewDefaults(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range stored.Selections {
+			sample[s.ExerciseVersionID] = true
+		}
+	}
 	passes := []string{"exclude"}
 	if authz.PlatformKey(ctx, "event.preview.catalog", rbac.HasPermissionInContext(ctx, rbac.PermExercisesRead), authz.ExercisesAllRead) {
 		// Archived tasks are listed for platform staff only.
@@ -477,7 +513,7 @@ func (u *EventUseCase) ListPreviewCatalog(ctx context.Context, event, user uuid.
 				c.reason = PreviewReasonArchived
 			case !row.PublishedVersionID.Valid:
 				c.reason = PreviewReasonNotPublished
-			case event != uuid.Nil || row.AccessLevel != exerciseModel.AccessAllEvents:
+			case event != uuid.Nil && !sample[row.PublishedVersionID.UUID]:
 				// Published catalog tasks the event catalog did not offer are not available to the event.
 				c.reason = PreviewReasonRestrictedAccess
 			default:

@@ -40773,6 +40773,9 @@ const docTemplate = `{
                 "Infrastructure": {
                     "type": "boolean"
                 },
+                "LastShownAt": {
+                    "type": "string"
+                },
                 "MatchedCount": {
                     "description": "MatchedCount: how many exercises match the filters (the list holds at most 100); AvailableCount: how many the\nevent may attach without filters. The same on every row.",
                     "type": "integer"
@@ -40797,6 +40800,16 @@ const docTemplate = `{
                 "Scope": {
                     "description": "Scope: catalog | event (the event's own exercise).",
                     "type": "string"
+                },
+                "ShownCount": {
+                    "description": "ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started\n(null: never shown); ShownEventNames: those of them the caller is in the team of, never any other.",
+                    "type": "integer"
+                },
+                "ShownEventNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Suitability": {
                     "description": "Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.",
@@ -48668,7 +48681,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"
@@ -48811,7 +48823,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"
@@ -50173,7 +50184,7 @@ const docTemplate = `{
                     }
                 },
                 "AccessLevel": {
-                    "description": "all | selected | own | none; \"\" for event exercises",
+                    "description": "selected | own | none; \"\" for event exercises",
                     "type": "string"
                 },
                 "ArchivedAt": {
@@ -50345,7 +50356,7 @@ const docTemplate = `{
                     }
                 },
                 "AccessLevel": {
-                    "description": "all | selected | own | none; \"\" for event exercises",
+                    "description": "selected | own | none; \"\" for event exercises",
                     "type": "string"
                 },
                 "ArchivedAt": {
@@ -51688,7 +51699,6 @@ const docTemplate = `{
                 "AccessLevel": {
                     "type": "string",
                     "enum": [
-                        "all",
                         "selected",
                         "own",
                         "none"

@@ -90,6 +90,7 @@ func TestFlagFilters_IssueDistinctAndRebuildOnTeamLimitChange(t *testing.T) {
 		if newErr != nil {
 			t.Fatal(newErr)
 		}
+		value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: eventID, Valid: true}
 		if value, newErr = exercises.Create(ctx, value); newErr != nil {
 			t.Fatal(newErr)
 		}

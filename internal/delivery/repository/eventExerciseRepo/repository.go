@@ -257,6 +257,11 @@ type CatalogItem struct {
 	// attach (the same on every row).
 	MatchedCount   int
 	AvailableCount int
+	// ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started (nil:
+	// none); ShownEventNames: those of them the viewer is in the team of.
+	ShownCount      int
+	LastShownAt     *time.Time
+	ShownEventNames []string
 }
 
 // CatalogFilter narrows Catalog. Tags match any (overlap); Difficulties are rounded average levels 1..6 (0: no
@@ -268,6 +273,8 @@ type CatalogFilter struct {
 	Tags           []string
 	Difficulties   []int32
 	Attached       string
+	// ViewerID: whose events are named among those that already showed a module.
+	ViewerID uuid.UUID
 }
 
 // Catalog lists what the event may attach.
@@ -280,7 +287,7 @@ func (r *Repository) Catalog(ctx context.Context, eventID uuid.UUID, filter Cata
 		difficulties = []int32{}
 	}
 	rows, err := r.q.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventID, Search: filter.Search, Infrastructure: filter.Infrastructure, Fit: filter.Fit,
-		Tags: tags, Difficulties: difficulties, Attached: filter.Attached})
+		Tags: tags, Difficulties: difficulties, Attached: filter.Attached, ViewerID: filter.ViewerID})
 	if err != nil {
 		return nil, err
 	}
@@ -289,6 +296,14 @@ func (r *Repository) Catalog(ctx context.Context, eventID uuid.UUID, filter Cata
 		item := CatalogItem{Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
 			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, TaskNames: row.TaskNames,
 			MatchedCount: int(row.MatchedCount), AvailableCount: int(row.AvailableCount)}
+		item.ShownCount, item.ShownEventNames = int(row.ShownCount), row.ShownEventNames
+		if item.ShownEventNames == nil {
+			item.ShownEventNames = []string{}
+		}
+		if row.ShownCount > 0 {
+			last := row.LastShownAt
+			item.LastShownAt = &last
+		}
 		if item.TaskNames == nil {
 			item.TaskNames = []string{}
 		}

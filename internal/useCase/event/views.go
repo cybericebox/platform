@@ -679,6 +679,11 @@ type EventCatalogItem struct {
 	// attach, unfiltered.
 	MatchedCount   int
 	AvailableCount int
+	// ShownCount, LastShownAt: the other events that already showed the module; ShownEventNames: those of them the
+	// caller is in the team of.
+	ShownCount      int
+	LastShownAt     *time.Time
+	ShownEventNames []string
 }
 
 // EventCatalogFilter narrows the catalog an event may attach. Every field is optional and they combine by AND.
@@ -694,6 +699,8 @@ type EventCatalogFilter struct {
 	Difficulties []string
 	// Attached: yes (already used by the event) or no.
 	Attached string
+	// Viewer: the caller, whose events are named in ShownEventNames.
+	Viewer uuid.UUID
 }
 
 // EventCatalogTag is a tag of the event's attachable exercises with how many

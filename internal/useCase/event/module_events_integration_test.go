@@ -42,13 +42,14 @@ func TestAModuleWithTheoryAndChoicesIsAttachedAndPlayed(t *testing.T) {
 	exercises := exerciseRepo.New(f.db.Queries)
 	value, err := exerciseModel.NewExercise("Module "+id().String()[:8], "desc", []string{"web"}, uuid.Nil, now)
 	require.NoError(t, err)
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	value, err = exercises.Create(ctx, value)
 	require.NoError(t, err)
 	draft, err := exercises.ForceUpsertDraft(ctx, value.ID, uuid.Must(uuid.NewV7()), exerciseModel.ExerciseVersion{Variants: []exerciseModel.Variant{variant}}, now, uuid.NullUUID{})
 	require.NoError(t, err)
 	_, err = exercises.Publish(ctx, value.ID, now)
 	require.NoError(t, err)
-	exec(`UPDATE exercises SET scope = 0, access_level = 0 WHERE id = $1`, value.ID)
+	exec(`UPDATE exercises SET scope = 0 WHERE id = $1`, value.ID)
 
 	uc := event.NewEventUseCase(event.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(f.db.Pool)),
