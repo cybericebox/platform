@@ -50,13 +50,15 @@ export const ManageConfigSchema = z.object({
     // before_end: the time-left countdown shows during the last N minutes; from_start: from the start of the current stage (of the event without stages).
     FinishCountdownMode: z.enum(["before_end", "from_start"]).catch("before_end"),
     Theme: themeSchema,
+    // How the participant board is drawn: the list of big tasks, or the questions as tiles in groups. Absent: the list.
+    BoardView: z.enum(["list", "tiles"]).catch("list").optional(),
     UpdatedAt: z.string(),
 });
 
 export type ManageConfig = z.infer<typeof ManageConfigSchema>;
 type CountdownKey = "ShowStartCountdown" | "ShowFinishCountdown" | "FinishCountdownMinutes" | "FinishCountdownMode";
 // The countdown fields are optional: a PUT without them keeps the saved values.
-export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey>> & {LabPolicy?: LabPolicy};
+export type ManageConfigInput = Omit<ManageConfig, "EventID" | "Theme" | "UpdatedAt" | "InfrastructureAllowed" | "LabPolicy" | "FooterSignature" | "BoardView" | CountdownKey> & Partial<Pick<ManageConfig, CountdownKey | "BoardView">> & {LabPolicy?: LabPolicy};
 
 // Every config PUT sends the full input so no setting is silently reset.
 export function manageConfigInput(config: ManageConfig): ManageConfigInput {

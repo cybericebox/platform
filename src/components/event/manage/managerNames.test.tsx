@@ -24,7 +24,7 @@ const pages: Record<string, [string, string]> = {
     "/manage/people": ["people/PeopleManager.tsx", "manage.people.title"],
     "/manage/surveys": ["../../../app/manage/surveys/page.tsx", "manage.nav.surveys"],
     "/manage/exercises": ["exercises/ExercisesSection.tsx", "manage.nav.exercises"],
-    "/manage/exercise-groups": ["exercises/ChallengeGroupsManager.tsx", "manage.exercises.groups.title"],
+    "/manage/exercise-groups": ["exercises/BoardViewPage.tsx", "manage.nav.exerciseGroups"],
     "/manage/challenge-settings": ["exercises/ChallengeSettings.tsx", "manage.nav.challengeSettings"],
     "/manage/private-registries": ["RegistriesSection.tsx", "manage.registries.title"],
     "/manage/labs": ["../../../app/manage/labs/page.tsx", "manage.labs.title"],

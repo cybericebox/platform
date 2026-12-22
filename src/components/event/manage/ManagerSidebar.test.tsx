@@ -72,7 +72,7 @@ describe("participation navigation", () => {
         const links = Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a"));
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
             ["Перелік завдань", "/manage/exercises"],
-            ["Групи й порядок", "/manage/exercise-groups"],
+            ["Вигляд і порядок", "/manage/exercise-groups"],
             ["Оцінювання й підказки", "/manage/challenge-settings"],
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],

@@ -29,7 +29,7 @@ export function ExercisesSection() {
             </div>}
         </header>
         <ExerciseAttachments />
-        {canManage && config.data && <AttachExerciseDialog eventID={event.EventID} infrastructureAllowed={config.data.InfrastructureAllowed} published={!!lifecycle.data && lifecycle.data.Status !== "not_published"} open={attachOpen} onClose={() => setAttachOpen(false)}
+        {canManage && config.data && <AttachExerciseDialog eventID={event.EventID} infrastructureAllowed={config.data.InfrastructureAllowed} published={!!lifecycle.data && lifecycle.data.Status !== "not_published"} categories={config.data.BoardView === "tiles"} open={attachOpen} onClose={() => setAttachOpen(false)}
             onAttached={() => Promise.all([
                 queryClient.invalidateQueries({queryKey: ["event-exercise-attachments", event.EventID]}),
                 queryClient.invalidateQueries({queryKey: ["event-exercise-boards", event.EventID]}),

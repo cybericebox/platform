@@ -177,3 +177,14 @@ describe("hints", () => {
         expect(await api.getHintUnlocks(eventID)).toEqual([]);
     });
 });
+
+describe("putEventExercisePlacement", () => {
+    it("writes the whole place with the new order, so nothing of it is reset", async () => {
+        const fetchMock = stubFetch({Data: {}});
+        await api.putEventExercisePlacement(eventID, {ID: uid(1), OpenMode: 1, OpenAt: "2026-10-02T00:00:00Z", CloseAt: "2026-10-03T00:00:00Z", After: [uid(2)]} as api.EventExerciseAttachment, 4);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`${base}/exercises/${uid(1)}/placement`);
+        expect(init.method).toBe("PUT");
+        expect(JSON.parse(init.body)).toEqual({SortOrder: 4, OpenMode: 1, OpenAt: "2026-10-02T00:00:00Z", CloseAt: "2026-10-03T00:00:00Z", After: [uid(2)]});
+    });
+});

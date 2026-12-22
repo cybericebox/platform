@@ -1,5 +1,5 @@
-import {ChallengeGroupsManager} from "@/components/event/manage/exercises/ChallengeGroupsManager";
+import {BoardViewPage} from "@/components/event/manage/exercises/BoardViewPage";
 
 export default function ExerciseGroupsPage() {
-    return <ChallengeGroupsManager />;
+    return <BoardViewPage />;
 }

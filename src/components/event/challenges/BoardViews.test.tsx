@@ -60,6 +60,19 @@ describe("the two views of the board", () => {
         expect(document.querySelector(".ib-board")).not.toBeNull();
         expect(document.querySelector(".event-bigtasks")).toBeNull();
     });
+    it("groups the tiles by the organizer's groups, not by the big task", () => {
+        board("tiles", [question(1, 1, {GroupID: uuid(501), GroupName: "Web", GroupOrder: 2}), question(2, 1, {GroupID: uuid(502), GroupName: "Crypto", GroupOrder: 1}), question(3, 2, {GroupID: uuid(501), GroupName: "Web", GroupOrder: 2})]);
+        expect([...document.querySelectorAll(".ib-board h3")].map(node => node.textContent)).toEqual(["Crypto", "Web"]);
+    });
+    it("ignores a group from an old link that the board no longer has", () => {
+        window.history.replaceState(null, "", "/challenges?group=gone");
+        board("tiles");
+        expect(document.querySelectorAll(".ib-board h3").length).toBe(1);
+    });
+    it("shows no group names in the list view", () => {
+        board();
+        expect(document.body.textContent).not.toContain("Old group");
+    });
     it("opens a big task into its questions, keeps it in the address and goes back", () => {
         board();
         fireEvent.click(screen.getByRole("link", {name: /Big 1/}));
