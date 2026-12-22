@@ -109,6 +109,8 @@ func (g Gates) Blocked(c Capability) bool {
 // Placement is what the place of the big task in the event says about one moment. Its zero value says nothing
 // (the task is open with its part), so a task without a place behaves as before.
 type Placement struct {
+	// Unscheduled: nobody chose when the module shows, so the team does not know it exists.
+	Unscheduled bool
 	// NotOpen: the big task has not opened yet; ByButton says it waits for the organizer's button, otherwise for its time.
 	NotOpen  bool
 	ByButton bool
@@ -180,6 +182,8 @@ func decide(f Facts) Decision {
 		return d.with(StateHidden, ReasonNone, CauseNotPublished)
 	case f.Detached:
 		return d.with(StateHidden, ReasonNone, CauseDetached)
+	case f.Placement.Unscheduled:
+		return d.with(StateHidden, ReasonNone, CauseNotPublished)
 	case f.Stage.Hidden():
 		return d.with(StateHidden, ReasonTime, CauseStageUpcoming)
 	}

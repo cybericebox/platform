@@ -58,6 +58,8 @@ const (
 	ActionResultsNoticeSent         = "results.notice_sent"
 	ActionExerciseVisibility        = "tasks.visibility_updated"
 	ActionChallengeHintCosts        = "hints.costs_updated"
+	ActionHintsSwitched             = "hints.all_switched"
+	ActionShowingUpdated            = "tasks.showing_updated"
 	ActionChallengeUpdated          = "tasks.challenge_updated"
 	ActionParticipantApproved       = "participant.approved"
 	ActionParticipantRejected       = "participant.rejected"

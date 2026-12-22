@@ -1,7 +1,7 @@
 # Owner and review decisions the access spec does not show yet (tools/routekeys reads them over Appendix A.3).
 # METHOD /api/path | keys: <declaration> | data: <key,key> | reason; "+METHOD /api/path" adds a mounted route A.3 lacks.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
-# spec: 7caf8373f3e79e1d9091840d93628224c31145eb
+# spec: 40d09a0f3a7cb7565100b617d49d8d67e6050a5f
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
 +GET /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | keys: event.preview.participant @ event(:id) | files of the whole module in the participant preview (owner decision 2026-12-22: a module opens with its description and files)
@@ -94,3 +94,6 @@ GET /api/events/:id/manage/stages/:stageID/teams/preview | keys: allOf(event.tea
 +GET /api/events/:id/teams/challenges/:challengeID/media/:fileID | keys: (participant) @ event(:id) | theory media: the pictures and films of a theory task shown inside the page, the same access as its attachments
 +POST /api/events/:id/teams/challenges/:challengeID/read | keys: (participant) @ event(:id) | theory: a participant marks a theory task as read, the access of an answer to it
 +GET /api/exercises/files/:fileID/inline | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | theory media: the same access as GET /api/exercises/files/:fileID, shown inside the page
++GET /api/events/:id/manage/showing | keys: event.tasks.read @ event(:id) | modules that never show and whether participants see any (the warning of the organisers)
++GET /api/events/:id/manage/hints | keys: event.tasks.read @ event(:id) | the state of the one switch of hints: two counts
++PUT /api/events/:id/manage/hints | keys: event.tasks.update @ event(:id) | the one switch of hints: the same right as the switch of one task
