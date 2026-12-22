@@ -491,6 +491,13 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	caseTeams := make([]uuid.UUID, 0, len(current.Teams))
+	for _, t := range current.Teams {
+		caseTeams = append(caseTeams, t.ID)
+	}
+	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, caseTeams); err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
 	var previous *postgres.GetFairPlayDecisionTargetsRow
 	restored := 0
 	if revise {

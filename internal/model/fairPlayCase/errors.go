@@ -38,6 +38,9 @@ var (
 	// ErrFairPlayAnswerBySameDecider: an appeal is answered by another person than the one who decided, where there is another.
 	ErrFairPlayAnswerBySameDecider = err.ErrConflict.WithObjectCode(model.FairPlayObjectCode).
 					WithMessage("An appeal is answered by someone other than the person who decided").WithDetailCode(11)
+	// ErrFairPlayOwnTeam: nobody decides, revises or answers the appeal of a case of a team they are (or were in this event) a member of.
+	ErrFairPlayOwnTeam = err.ErrForbidden.WithObjectCode(model.FairPlayObjectCode).
+				WithMessage("A person who is or was a member of a team of the case cannot decide it or answer its appeal").WithDetailCode(12)
 	// ErrFairPlayTargetInvalid: annulling an answer names a team of the case and one of its tasks.
 	ErrFairPlayTargetInvalid = err.ErrInvalidData.WithObjectCode(model.FairPlayObjectCode).
 					WithMessage("The team and the task to annul must be given and the team must be in the case").WithDetailCode(5)

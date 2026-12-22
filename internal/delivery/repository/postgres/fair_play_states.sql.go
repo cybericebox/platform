@@ -634,3 +634,35 @@ func (q *Queries) SetEventTeamStanding(ctx context.Context, arg SetEventTeamStan
 	}
 	return result.RowsAffected(), nil
 }
+
+const wasMemberOfTeams = `-- name: WasMemberOfTeams :one
+SELECT (
+           EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = $1::uuid AND p.user_id = $2::uuid AND p.team_id = ANY ($3::uuid[]))
+           OR EXISTS (SELECT 1 FROM event_teams t WHERE t.event_id = $1::uuid AND t.captain_id = $2::uuid AND t.id = ANY ($3::uuid[]))
+           OR EXISTS (SELECT 1 FROM challenge_attempts a WHERE a.event_id = $1::uuid AND a.user_id = $2::uuid AND a.event_team_id = ANY ($3::uuid[]))
+           OR EXISTS (SELECT 1 FROM event_journal j
+                      WHERE j.event_id = $1::uuid AND j.object_type = 'participant' AND j.object_id = $2::uuid
+                        AND (j.before ->> 'team_id' = ANY ($4::text[]) OR j.after ->> 'team_id' = ANY ($4::text[])))
+           )::boolean AS member
+`
+
+type WasMemberOfTeamsParams struct {
+	EventID   uuid.UUID   `json:"event_id"`
+	UserID    uuid.UUID   `json:"user_id"`
+	TeamIds   []uuid.UUID `json:"team_ids"`
+	TeamTexts []string    `json:"team_texts"`
+}
+
+// Whether a person is, or ever was in this event, a member of one of the teams: a seat now, the captaincy, an answer sent for the team, or a
+// move, an assignment or a removal in the event journal. A person who sits in a team of a case does not judge it.
+func (q *Queries) WasMemberOfTeams(ctx context.Context, arg WasMemberOfTeamsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, wasMemberOfTeams,
+		arg.EventID,
+		arg.UserID,
+		arg.TeamIds,
+		arg.TeamTexts,
+	)
+	var member bool
+	err := row.Scan(&member)
+	return member, err
+}

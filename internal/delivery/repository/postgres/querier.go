@@ -2988,6 +2988,9 @@ type Querier interface {
 	WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error)
 	// An organiser waives the page for one person at the current version: who, when and why stay.
 	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
+	// Whether a person is, or ever was in this event, a member of one of the teams: a seat now, the captaincy, an answer sent for the team, or a
+	// move, an assignment or a removal in the event journal. A person who sits in a team of a case does not judge it.
+	WasMemberOfTeams(ctx context.Context, arg WasMemberOfTeamsParams) (bool, error)
 	// The deliveries of a deleted rule nobody has answered. Those with an answer stay.
 	WithdrawEventFormAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) (int64, error)
 	// Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.

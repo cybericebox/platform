@@ -1,0 +1,71 @@
+package event_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
+	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/backend/internal/useCase/event"
+)
+
+// Nobody decides, revises or answers the appeal of a case of a team they are (or were in this event) a member of.
+func TestFairPlayNobodyJudgesTheirOwnTeam(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	c := f.openCase(t, "ICE{blue-own-flag-0099}")
+	nothing := event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing}
+
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, nothing, f.redCaptain)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err(), "a member of a team of the case")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, nothing, f.captainID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err(), "the team whose flag it was is a team of the case too")
+	// a former member (left the team, still has answers sent for it) is refused as well
+	_, err = f.db.Pool.Exec(ctx, "UPDATE event_participants SET team_id = NULL, team_role = NULL WHERE event_id = $1 AND user_id = $2", f.eventID, f.redCaptain)
+	require.NoError(t, err)
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, nothing, f.redCaptain)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err(), "was a member")
+
+	decided, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "keep to the rules"}, f.ownerID)
+	require.NoError(t, err, "the owner is not in the team")
+	require.Equal(t, "decided", decided.Status)
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "it was mine"}, f.redCaptain)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err(), "nor revises it")
+
+	// the appeal of the team is answered by someone who is not in it
+	_, err = f.db.Pool.Exec(ctx, "UPDATE event_participants SET team_id = $3, team_role = 0 WHERE event_id = $1 AND user_id = $2", f.eventID, f.redCaptain, f.redID)
+	require.NoError(t, err)
+	appeal, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "it was our own flag"})
+	require.NoError(t, err)
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.redCaptain, false, true)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err())
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.captainID, false, true)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOwnTeam.Err(), "a team of the case")
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "the decision stands", f.ownerID, false, true)
+	require.NoError(t, err)
+}
+
+// Nobody accepts, returns or waives their own requirement (the owner included when they sit in the team).
+func TestRequirementNobodyDecidesOnTheirOwn(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	formID, versionID := f.checkedForm(t, eventFormModel.ReviewOrganiser)
+	require.NoError(t, f.answer(formID, versionID))
+	for _, action := range []event.ReviewAction{event.ReviewAccept, event.ReviewReturn, event.ReviewWaive} {
+		_, err := f.uc.ReviewEventFormDelivery(ctx, f.eventID, formID, f.captainID, action, "reason", f.captainID)
+		require.ErrorIs(t, err, participantModel.ErrEventFormReviewOwn.Err(), string(action))
+	}
+	// a reviewer who sits in the same team does not decide on it either
+	var teamID, mate = f.blueID, f.ownerID
+	_, err := f.db.Pool.Exec(ctx, "INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, $3, now(), $4, 1) ON CONFLICT (event_id, user_id) DO UPDATE SET team_id = $4, team_role = 1", f.eventID, mate, int16(participantModel.StatusApproved), teamID)
+	require.NoError(t, err)
+	_, err = f.uc.ReviewEventFormDelivery(ctx, f.eventID, formID, f.captainID, event.ReviewAccept, "", mate)
+	require.ErrorIs(t, err, participantModel.ErrEventFormReviewOwn.Err(), "the reviewer is in the team of the person")
+	_, err = f.db.Pool.Exec(ctx, "UPDATE event_participants SET team_id = NULL, team_role = NULL WHERE event_id = $1 AND user_id = $2", f.eventID, mate)
+	require.NoError(t, err)
+	_, err = f.uc.ReviewEventFormDelivery(ctx, f.eventID, formID, f.captainID, event.ReviewAccept, "", mate)
+	require.NoError(t, err, "somebody else decides")
+}

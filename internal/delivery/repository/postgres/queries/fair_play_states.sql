@@ -157,3 +157,15 @@ FROM (SELECT g.subject_id AS user_id
                JOIN access_group_members m ON m.group_id = g.subject_id
                JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
       WHERE g.subject_type = 'group') c;
+
+-- name: WasMemberOfTeams :one
+-- Whether a person is, or ever was in this event, a member of one of the teams: a seat now, the captaincy, an answer sent for the team, or a
+-- move, an assignment or a removal in the event journal. A person who sits in a team of a case does not judge it.
+SELECT (
+           EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = sqlc.arg(event_id)::uuid AND p.user_id = sqlc.arg(user_id)::uuid AND p.team_id = ANY (sqlc.arg(team_ids)::uuid[]))
+           OR EXISTS (SELECT 1 FROM event_teams t WHERE t.event_id = sqlc.arg(event_id)::uuid AND t.captain_id = sqlc.arg(user_id)::uuid AND t.id = ANY (sqlc.arg(team_ids)::uuid[]))
+           OR EXISTS (SELECT 1 FROM challenge_attempts a WHERE a.event_id = sqlc.arg(event_id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.event_team_id = ANY (sqlc.arg(team_ids)::uuid[]))
+           OR EXISTS (SELECT 1 FROM event_journal j
+                      WHERE j.event_id = sqlc.arg(event_id)::uuid AND j.object_type = 'participant' AND j.object_id = sqlc.arg(user_id)::uuid
+                        AND (j.before ->> 'team_id' = ANY (sqlc.arg(team_texts)::text[]) OR j.after ->> 'team_id' = ANY (sqlc.arg(team_texts)::text[])))
+           )::boolean AS member;

@@ -20315,6 +20315,21 @@ func (mr *MockQuerierMockRecorder) WaiveEventPage(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WaiveEventPage", reflect.TypeOf((*MockQuerier)(nil).WaiveEventPage), ctx, arg)
 }
 
+// WasMemberOfTeams mocks base method.
+func (m *MockQuerier) WasMemberOfTeams(ctx context.Context, arg postgres.WasMemberOfTeamsParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WasMemberOfTeams", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// WasMemberOfTeams indicates an expected call of WasMemberOfTeams.
+func (mr *MockQuerierMockRecorder) WasMemberOfTeams(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WasMemberOfTeams", reflect.TypeOf((*MockQuerier)(nil).WasMemberOfTeams), ctx, arg)
+}
+
 // WithdrawEventFormAssignmentDeliveries mocks base method.
 func (m *MockQuerier) WithdrawEventFormAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()

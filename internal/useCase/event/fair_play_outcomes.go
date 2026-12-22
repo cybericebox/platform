@@ -312,3 +312,23 @@ func (u *EventUseCase) reinstatePerson(ctx context.Context, repo IRepository, ev
 		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID, Reason: reason,
 		After: eventJournalModel.Facts{"team_id": teamID.String()}})
 }
+
+// refuseOwnTeam refuses a person who is, or ever was in this event, a member of one of the teams: such a person does not decide the case of
+// their own team, revise it or answer its appeal (the owner included).
+func refuseOwnTeam(ctx context.Context, repo IRepository, eventID, by uuid.UUID, teamIDs []uuid.UUID) error {
+	if by == uuid.Nil || len(teamIDs) == 0 {
+		return nil
+	}
+	texts := make([]string, 0, len(teamIDs))
+	for _, id := range teamIDs {
+		texts = append(texts, id.String())
+	}
+	member, err := repo.WasMemberOfTeams(ctx, postgres.WasMemberOfTeamsParams{EventID: eventID, UserID: by, TeamIds: teamIDs, TeamTexts: texts})
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to check the membership of the person").Err()
+	}
+	if member {
+		return fairPlayCaseModel.ErrFairPlayOwnTeam.Err()
+	}
+	return nil
+}

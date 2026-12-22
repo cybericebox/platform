@@ -257,6 +257,20 @@ func (u *EventUseCase) AnswerFairPlayReport(ctx context.Context, eventID, report
 	if r.Status != "open" {
 		return FairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportAnswered.Err()
 	}
+	// Nobody answers a report of their own team, or an appeal about a case of their own team.
+	own := []uuid.UUID{r.TeamID}
+	if r.CaseID.Valid {
+		caseTeams, listErr := txRepo.ListFairPlayCaseTeamIDs(txCtx, r.CaseID.UUID)
+		if listErr != nil {
+			return FairPlayReportView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the teams of the case").Err()
+		}
+		for _, t := range caseTeams {
+			own = append(own, t.TeamID)
+		}
+	}
+	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, own); err != nil {
+		return FairPlayReportView{}, err
+	}
 	switch r.Kind {
 	case fairPlayCaseModel.ReportAppeal:
 		if !mayDecide {

@@ -444,6 +444,9 @@ func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, for
 	}
 	var view EventFormDeliveryView
 	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		if ownErr := tx.refuseOwnRequirement(ctx, eventID, by, userID); ownErr != nil {
+			return ownErr
+		}
 		delivery, getErr := tx.lockedDelivery(ctx, eventID, formID, userID)
 		if getErr != nil {
 			return getErr
@@ -525,6 +528,35 @@ func validateSurveyForm(form eventFormModel.Form) error {
 	}
 	if err := form.Validate(); err != nil {
 		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
+	return nil
+}
+
+// refuseOwnRequirement: nobody accepts, returns or waives their own requirement, or that of a person of their own team (the owner
+// included): the one who answers and the one who decides are never the same side.
+func (u *EventUseCase) refuseOwnRequirement(ctx context.Context, eventID, by, userID uuid.UUID) error {
+	if by == userID {
+		return participantModel.ErrEventFormReviewOwn.Err()
+	}
+	reviewer, err := u.participants.Get(ctx, eventID, by)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the reviewer as a participant").Err()
+	}
+	if reviewer.TeamID == nil {
+		return nil
+	}
+	person, err := u.participants.Get(ctx, eventID, userID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return nil
+		}
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the participant").Err()
+	}
+	if person.TeamID != nil && *person.TeamID == *reviewer.TeamID {
+		return participantModel.ErrEventFormReviewOwn.Err()
 	}
 	return nil
 }
