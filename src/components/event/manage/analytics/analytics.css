@@ -8,6 +8,9 @@
 .event-analytics-period__error{flex-basis:100%;margin:0}
 .event-analytics__block{display:flex;flex-direction:column;min-height:280px;border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
 .event-analytics__block-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--ib-3);padding:var(--ib-4) var(--ib-5) 0}
+/* A narrow block: the actions take their own line, a button is never narrower than its words. */
+.event-analytics__block-head{flex-wrap:wrap}
+.event-analytics__block-head .ib-btn{flex:none;white-space:nowrap}
 .event-analytics__block-head h2{font-size:var(--ib-fs-16)}
 .event-analytics__block-head p{color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-analytics-chart{display:flex;flex-direction:column;width:100%;padding:var(--ib-2) var(--ib-3)}

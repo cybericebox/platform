@@ -41,6 +41,20 @@ export function standTeamName(stand: Pick<ManageStand, "Moderators" | "TeamName"
     return stand.TeamName || stand.TeamID.slice(0, 8);
 }
 
+// The stored reason of a failed lab starts with a fixed phrase of the stand engine, followed for an image by its
+// name. The organiser reads the same words as on «Зараз»; anything unknown is the general one.
+const reasonPrefixes: [string, string][] = [
+    ["ImageUnavailable", "image_unavailable"], ["Laboratory status unavailable", "status_unavailable"], ["Topology unavailable", "topology_unavailable"],
+    ["Bootstrap resolution failed", "bootstrap_failed"], ["Deploy failed", "deploy_failed"],
+];
+
+export function standReasonLabel(reason: string): string {
+    const found = reasonPrefixes.find(([prefix]) => reason.startsWith(prefix));
+    if (!found) return t("manage.now.reason.lab_failed");
+    const image = found[1] === "image_unavailable" ? reason.slice(found[0].length).replace(/^:/, "").trim() : "";
+    return t(`manage.now.reason.${found[1]}`) + (image ? ` (${image})` : "");
+}
+
 // A stand can be recreated only while it exists in Laboratory.
 export function canRecreate(status: StandStatus): boolean {
     return status !== "not_deployed" && status !== "removed";
