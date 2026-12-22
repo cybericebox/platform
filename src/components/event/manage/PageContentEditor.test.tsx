@@ -16,7 +16,7 @@ describe("CustomPageEditor for a viewer", () => {
     it("shows the read-only state instead of an empty new-page form", () => {
         globalThis.fetch = vi.fn(async () => new Response("{}", {status: 404})) as typeof fetch;
         render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><CustomPageEditor /></QueryClientProvider>);
-        expect(screen.getByText(/Створювати сторінки можуть власник заходу/)).toBeTruthy();
+        expect(screen.getByText(/Створювати сторінки можуть головний заходу/)).toBeTruthy();
         expect(screen.queryByRole("button", {name: "Зберегти"})).toBeNull();
     });
 });
