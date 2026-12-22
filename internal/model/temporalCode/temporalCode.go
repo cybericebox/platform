@@ -41,6 +41,10 @@ type TemporalEmailChangeCodeData struct {
 // TemporalSetupLinkCodeData is the JSON payload stored with a setup-link code.
 type TemporalSetupLinkCodeData struct {
 	UserID uuid.UUID
+	// AddressProven: the flow that issued the link proves the address of the account (it went to the mailbox, the provider
+	// verified it, the operator issued it). Only a proven link may finish a set-up that gives the designated super admin role.
+	// Absent (an older row, the event invitations): not proven.
+	AddressProven bool
 }
 
 // TemporalNotificationPayloadCodeData is the stored form of a queued notification's payload. UserID is

@@ -101,7 +101,7 @@ func (u *AuthUseCase) inviteUser(ctx context.Context, emailAddr string, role rba
 	}
 
 	// A new invitation link replaces the previous one of the account.
-	setupToken, err := u.setupTokens.GenerateSetupToken(ctx, userID, 0)
+	setupToken, err := u.setupTokens.GenerateProvenSetupToken(ctx, userID, 0)
 	if err != nil {
 		return err
 	}

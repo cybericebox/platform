@@ -36,11 +36,22 @@ func allowSetupLinkIssue(repo *postgresMocks.MockQuerier) {
 // liveSetupLink issues a setup token for uid and registers its live row, as the store would have.
 func liveSetupLink(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID) string {
 	t.Helper()
+	return liveSetupLinkProof(t, repo, tk, uid, false)
+}
+
+// liveProvenSetupLink is a link of a flow that proves the address (mailed, provider-verified, operator-issued).
+func liveProvenSetupLink(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID) string {
+	t.Helper()
+	return liveSetupLinkProof(t, repo, tk, uid, true)
+}
+
+func liveSetupLinkProof(t *testing.T, repo *postgresMocks.MockQuerier, tk *token.Client, uid uuid.UUID, proven bool) string {
+	t.Helper()
 	signed, id, expires, err := tk.IssueSetupToken(uid, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, _ := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: uid})
+	data, _ := json.Marshal(temporalCodeModel.TemporalSetupLinkCodeData{UserID: uid, AddressProven: proven})
 	repo.EXPECT().GetTemporalCodeByCode(gomock.Any(), auth.ExportHashTemporalCode(id)).Return(postgres.TemporalCode{
 		ID: uuid.Must(uuid.NewV7()), Type: temporalCodeModel.SetupLinkCodeType, Data: data, ExpiresAt: expires,
 	}, nil).AnyTimes()
