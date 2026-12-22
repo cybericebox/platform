@@ -3,6 +3,7 @@ package exercise
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	"github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	labAccessModel "github.com/cybericebox/backend/internal/model/labAccess"
@@ -1019,6 +1021,11 @@ type vpnSubnetReader interface {
 // matches the value injected for one task. The expected values never leave the
 // server; the compare is exact, case-sensitive and constant-time.
 func (u *ExerciseUseCase) CheckTestFlag(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string) (bool, error) {
+	return u.CheckTestAnswer(ctx, userID, deployID, taskID, flag, eventChallengeModel.Choice{})
+}
+
+// CheckTestAnswer is CheckTestFlag for every kind of answer: a typed one, or the chosen options or pairs.
+func (u *ExerciseUseCase) CheckTestAnswer(ctx context.Context, userID, deployID, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (bool, error) {
 	deploy, err := u.testDeploys.GetOwned(ctx, deployID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -1036,8 +1043,9 @@ func (u *ExerciseUseCase) CheckTestFlag(ctx context.Context, userID, deployID, t
 		if f.TaskID != taskID {
 			continue
 		}
-		if !testAnswerMatches(f, flag) {
-			return false, nil
+		correct, err := testAnswerMatches(f, flag, choice)
+		if err != nil || !correct {
+			return false, err
 		}
 		// A correct answer is remembered with the deploy, so the solved state survives a reload.
 		if !slices.Contains(deploy.Solved, taskID) {
@@ -1613,15 +1621,59 @@ func pinTestAnswers(
 		flags = append(flags, exerciseModel.NewDeployFlag(task, value))
 		pinned.Tasks[task.Key] = value
 	}
+	// A task judged by what it lists pins no value; it is answered in the test with the event's own judge.
+	for _, task := range variant.Tasks {
+		answer := task.Check.Answer
+		if task.IsTheory() || answer == nil || answer.Pinned() {
+			continue
+		}
+		flag := exerciseModel.DeployFlag{TaskID: task.ID, Name: task.Name, Type: answer.Type}
+		var err error
+		if flag.Key, err = eventChallengeModel.AnswerKeyFor(task); err == nil {
+			flag.Answer, err = json.Marshal(eventChallengeModel.SnapshotAnswerFor(task))
+		}
+		if err != nil {
+			return nil, exerciseModel.PinnedValues{}, model.ErrPlatform.WithError(err).WithMessage("Failed to pin the answer key").Err()
+		}
+		flags = append(flags, flag)
+	}
 	return flags, pinned, nil
 }
 
-// testAnswerMatches compares what the author typed with the pinned value under the options of the task's answer.
-func testAnswerMatches(f exerciseModel.DeployFlag, typed string) bool {
-	if f.IsText() {
-		return challengeAttempt.AnswerMatches(f.Flag, typed, f.IgnoreCase, !f.NoTrim)
+// testAnswerMatches compares what the author sent with the pinned value under the options of the task's answer, or
+// judges it by the task's key as an event does: a choice is right only when it is wholly right.
+func testAnswerMatches(f exerciseModel.DeployFlag, typed string, choice eventChallengeModel.Choice) (bool, error) {
+	if !f.Keyed() {
+		if !choice.Empty() {
+			return false, challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		if f.IsText() {
+			return challengeAttempt.AnswerMatches(f.Flag, typed, f.IgnoreCase, !f.NoTrim), nil
+		}
+		return challengeAttempt.FlagMatches(f.Flag, typed), nil
 	}
-	return challengeAttempt.FlagMatches(f.Flag, typed)
+	var answer eventChallengeModel.SnapshotAnswer
+	if err := json.Unmarshal(f.Answer, &answer); err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the answer of the task").Err()
+	}
+	trimmed, raw := strings.TrimSpace(typed), typed
+	if eventChallengeModel.IsChoice(answer.Type) {
+		if typed != "" || choice.TooLong() {
+			return false, challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		canonical, err := answer.CanonicalChoice(choice)
+		if err != nil {
+			return false, err
+		}
+		trimmed, raw = canonical, canonical
+	} else if !choice.Empty() {
+		return false, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	correct, _, err := answer.Judge(f.Key, "", trimmed, raw)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
+	}
+	return correct, nil
 }
 
 // decryptTopologySecrets returns a copy of the topology with secret env-var

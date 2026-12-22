@@ -10229,6 +10229,28 @@ definitions:
       URL:
         type: string
     type: object
+  exercise.deployAnswerResponse:
+    properties:
+      Left:
+        items:
+          $ref: '#/definitions/exercise.deployItemResponse'
+        type: array
+      Options:
+        items:
+          $ref: '#/definitions/exercise.deployItemResponse'
+        type: array
+      Right:
+        items:
+          $ref: '#/definitions/exercise.deployItemResponse'
+        type: array
+      Type:
+        enum:
+        - text
+        - one
+        - many
+        - match
+        type: string
+    type: object
   exercise.deployCheckDetailResponse:
     properties:
       ChangedAt:
@@ -10250,6 +10272,21 @@ definitions:
     properties:
       Flag:
         type: string
+      Matches:
+        items:
+          properties:
+            Left:
+              type: string
+            Right:
+              type: string
+          type: object
+        type: array
+      Options:
+        description: Options (a choice) or Matches (a matching table) stand instead
+          of Flag.
+        items:
+          type: string
+        type: array
       TaskID:
         type: string
     required:
@@ -10301,6 +10338,13 @@ definitions:
         allOf:
         - $ref: '#/definitions/labview.SnapshotResponse'
         description: Snapshot is null for a device without state persistence.
+    type: object
+  exercise.deployItemResponse:
+    properties:
+      ID:
+        type: string
+      Text:
+        type: string
     type: object
   exercise.deployLinkRequest:
     properties:
@@ -10521,6 +10565,12 @@ definitions:
     type: object
   exercise.deployTaskResponse:
     properties:
+      Answer:
+        allOf:
+        - $ref: '#/definitions/exercise.deployAnswerResponse'
+        description: |-
+          Answer says how to answer a task that is not a typed value pinned for the test: a choice, a matching table or
+          a text judged by its spellings or pattern. null for a flag. What is right is never told.
       Name:
         type: string
       TaskID:
@@ -33770,7 +33820,9 @@ paths:
       consumes:
       - application/json
       description: The expected values stay on the server; the answer is only correct
-        or not. Case-sensitive exact match, author of the deploy only.
+        or not. A flag is matched exactly (case-sensitive); a choice, a matching table
+        and a text with spellings or a pattern are judged as an event judges them
+        (Flag, or Options, or Matches). Author of the deploy only.
       parameters:
       - description: test deployment id
         in: path
@@ -33799,7 +33851,7 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/response.Response'
-      summary: Check a flag the author found in a test deploy
+      summary: Check an answer the author gives in a test deploy
       tags:
       - exercises
   /exercises/deploys/{deployID}/devices/{device}/rescue:

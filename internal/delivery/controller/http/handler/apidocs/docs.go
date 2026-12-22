@@ -23286,7 +23286,7 @@ const docTemplate = `{
         },
         "/exercises/deploys/{deployID}/check": {
             "post": {
-                "description": "The expected values stay on the server; the answer is only correct or not. Case-sensitive exact match, author of the deploy only.",
+                "description": "The expected values stay on the server; the answer is only correct or not. A flag is matched exactly (case-sensitive); a choice, a matching table and a text with spellings or a pattern are judged as an event judges them (Flag, or Options, or Matches). Author of the deploy only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23296,7 +23296,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Check a flag the author found in a test deploy",
+                "summary": "Check an answer the author gives in a test deploy",
                 "parameters": [
                     {
                         "type": "string",
@@ -49205,6 +49205,38 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.deployAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                }
+            }
+        },
         "exercise.deployCheckDetailResponse": {
             "type": "object",
             "properties": {
@@ -49239,6 +49271,27 @@ const docTemplate = `{
             "properties": {
                 "Flag": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "Left": {
+                                "type": "string"
+                            },
+                            "Right": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "Options": {
+                    "description": "Options (a choice) or Matches (a matching table) stand instead of Flag.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "TaskID": {
                     "type": "string"
@@ -49310,6 +49363,17 @@ const docTemplate = `{
                             "$ref": "#/definitions/labview.SnapshotResponse"
                         }
                     ]
+                }
+            }
+        },
+        "exercise.deployItemResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
                 }
             }
         },
@@ -49593,6 +49657,14 @@ const docTemplate = `{
         "exercise.deployTaskResponse": {
             "type": "object",
             "properties": {
+                "Answer": {
+                    "description": "Answer says how to answer a task that is not a typed value pinned for the test: a choice, a matching table or\na text judged by its spellings or pattern. null for a flag. What is right is never told.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.deployAnswerResponse"
+                        }
+                    ]
+                },
                 "Name": {
                     "type": "string"
                 },

@@ -1,6 +1,7 @@
 package exerciseModel
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -84,7 +85,15 @@ type DeployFlag struct {
 	Type       AnswerType `json:"type,omitempty"`
 	IgnoreCase bool       `json:"ignore_case,omitempty"`
 	NoTrim     bool       `json:"no_trim,omitempty"`
+	// Key and Answer are set for a task judged by what it lists (options, pairs, accepted spellings or a pattern), which
+	// pins no value: the key that judges it and the items the author chooses from, as the event stores them. The key
+	// never leaves the server.
+	Key    json.RawMessage `json:"key,omitempty"`
+	Answer json.RawMessage `json:"answer,omitempty"`
 }
+
+// Keyed reports a task judged by its key, not by a pinned value.
+func (f DeployFlag) Keyed() bool { return len(f.Key) > 0 }
 
 // NewDeployFlag pins a value for a task's answer.
 func NewDeployFlag(task Task, value string) DeployFlag {
