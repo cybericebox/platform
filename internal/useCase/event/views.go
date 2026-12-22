@@ -1145,6 +1145,9 @@ type SolutionAttemptView struct {
 	AttemptsUsed    int64
 	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
 	Reviewed, ReviewPending bool
+	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document; empty for other
+	// answers) and BigTaskName the name of its big task.
+	QuestionText, BigTaskName string
 }
 
 type SolutionAttemptsListResult struct {

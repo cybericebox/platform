@@ -133,12 +133,23 @@ type solutionAttemptResponse struct {
 	// reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
 	Reviewed      bool `json:"Reviewed"`
 	ReviewPending bool `json:"ReviewPending"`
+	// QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no
+	// answers) and BigTaskName the name of its big task; both are null for other answers.
+	QuestionText json.RawMessage `json:"QuestionText" swaggertype:"object"`
+	BigTaskName  *string         `json:"BigTaskName"`
 }
 
 // toSolutionAttemptResponse leaves Answer and ExpectedFlag null for callers
 // who may not see them (event viewers).
 func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers bool) solutionAttemptResponse {
 	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, DecisionID: v.DecisionID, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
+	if v.Reviewed {
+		if v.QuestionText != "" {
+			out.QuestionText = json.RawMessage(v.QuestionText)
+		}
+		name := v.BigTaskName
+		out.BigTaskName = &name
+	}
 	if withAnswers {
 		answer, expected := v.Answer, v.ExpectedFlag
 		out.Answer, out.ExpectedFlag = &answer, &expected

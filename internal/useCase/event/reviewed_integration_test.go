@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,7 +91,7 @@ func (f *standFixture) attachReviewed(t *testing.T, acceptAutomatically bool) uu
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := []byte(`{"name":"Send the report"}`)
+	snapshot := []byte(`{"name":"Send the report","description":{"blocks":[]}}`)
 	challenge, err := f.db.Queries.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{
 		ID: uuid.Must(uuid.NewV7()), EventExerciseID: attachment.ID, TaskID: variant.Tasks[0].ID,
 		Points: 100, Published: true, Snapshot: snapshot, CreatedAt: now,
@@ -360,5 +361,57 @@ func TestReviewed_AnAnnulledAnswerSaysNothingToTheTeam(t *testing.T) {
 	f.decide(t, f.queue(t)[0].ID, challengeAttempt.DecisionRejected)
 	if view := f.boardView(t); view.ReviewReturnReason == nil || *view.ReviewReturnReason != "read it" {
 		t.Fatalf("board after a return = %v, want the reviewer's words", view.ReviewReturnReason)
+	}
+}
+
+func TestReviewed_AcceptingNeedsNoReasonAndTheReviewerSeesTheQuestion(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	ctx := context.Background()
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := f.queue(t)[0]
+	if attempt.QuestionText == "" || attempt.BigTaskName == "" || !strings.HasPrefix(attempt.BigTaskName, "Reviewed task") {
+		t.Fatalf("the reviewer sees the question and the big task: %q / %q", attempt.QuestionText, attempt.BigTaskName)
+	}
+	// Returning needs a reason, accepting does not.
+	if _, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt.ID, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionRejected, DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt.ID)}); !errors.Is(err, challengeAttempt.ErrDecisionReasonRequired.Err()) {
+		t.Fatalf("a return without a reason = %v, want ErrDecisionReasonRequired", err)
+	}
+	view, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt.ID, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt.ID)})
+	if err != nil || view.Reason != "" {
+		t.Fatalf("accepting without a reason = %+v, %v", view, err)
+	}
+	if !f.solved(t) {
+		t.Fatal("the answer is accepted")
+	}
+	if f.count(t, `SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'attempts.decided' AND reason = ''`, f.eventID) != 1 {
+		t.Fatal("the log keeps an accepted answer without a reason")
+	}
+	all, err := f.uc.ListSolutionAttempts(ctx, event.ListSolutionAttemptsFilter{EventID: f.eventID, ChallengeID: &f.question})
+	if err != nil || len(all.Items) != 1 || all.Items[0].DecisionReason == nil || *all.Items[0].DecisionReason != "" {
+		t.Fatalf("the journal of answers shows no reason: %+v, %v", all.Items, err)
+	}
+}
+
+func TestReviewed_TheRefusalOfASecondReviewerNamesTheFirst(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	ctx := context.Background()
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := f.queue(t)[0].ID
+	f.decide(t, attempt, challengeAttempt.DecisionRejected)
+	_, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: f.captainID})
+	var withContext interface{ PublicContext() map[string]any }
+	if !errors.As(err, &withContext) {
+		t.Fatalf("refusal = %v", err)
+	}
+	var first string
+	if err = f.db.Pool.QueryRow(ctx, `SELECT btrim(concat_ws(' ', first_name, last_name)) FROM users WHERE id = $1`, f.ownerID).Scan(&first); err != nil {
+		t.Fatal(err)
+	}
+	if got := withContext.PublicContext()["decided_by_name"]; got != first {
+		t.Fatalf("decided_by_name = %v, want %q", got, first)
 	}
 }

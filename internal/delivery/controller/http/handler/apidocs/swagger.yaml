@@ -4429,6 +4429,8 @@ definitions:
         type: integer
       AutomaticCorrect:
         type: boolean
+      BigTaskName:
+        type: string
       ChallengeName:
         type: string
       Correct:
@@ -4461,6 +4463,11 @@ definitions:
         description: 'Points the attempt brought: set only on the attempt that solved
           the task.'
         type: integer
+      QuestionText:
+        description: |-
+          QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no
+          answers) and BigTaskName the name of its big task; both are null for other answers.
+        type: object
       ReceivedAt:
         type: string
       ReviewPending:
@@ -6691,6 +6698,9 @@ definitions:
         items:
           type: integer
         type: array
+      screenId:
+        description: ScreenID is the result screen a results block shows.
+        type: string
       secondaryAction:
         $ref: '#/definitions/eventContentModel.BlockAction'
       showFromDate:
@@ -6806,6 +6816,7 @@ definitions:
     - banner
     - doc
     - partners
+    - results
     type: string
     x-enum-varnames:
     - BlockSection
@@ -6821,6 +6832,7 @@ definitions:
     - BlockBanner
     - BlockDoc
     - BlockPartners
+    - BlockResults
   eventContentModel.Condition:
     properties:
       fieldKey:
@@ -7860,6 +7872,15 @@ definitions:
         - hidden
         type: string
     type: object
+  eventself.resultsFactsResponse:
+    properties:
+      FirstSolve:
+        $ref: '#/definitions/eventself.eventScoreTimelineEntryResponse'
+      SolvedTasks:
+        type: integer
+      Solves:
+        type: integer
+    type: object
   eventself.resultsFreezeResponse:
     properties:
       Active:
@@ -7888,6 +7909,12 @@ definitions:
     properties:
       Display:
         $ref: '#/definitions/eventself.resultsDisplayResponse'
+      Facts:
+        allOf:
+        - $ref: '#/definitions/eventself.resultsFactsResponse'
+        description: |-
+          Facts: ready numbers about the solves, only for a reader who gets no
+          solve list (a screen or a results block).
       Freeze:
         $ref: '#/definitions/eventself.resultsFreezeResponse'
       MaxPoints:
@@ -7897,6 +7924,10 @@ definitions:
         type: integer
       Revision:
         type: integer
+      Scene:
+        description: 'Scene: the event state the cut was made for (see the screen
+          scenes); empty when not cut.'
+        type: string
       Scoreboard:
         items:
           $ref: '#/definitions/eventself.scoreboardEntryResponse'
@@ -19152,6 +19183,43 @@ paths:
                   $ref: '#/definitions/eventself.publicEventPageResponse'
               type: object
       summary: Read one visible static event page
+      tags:
+      - events-self
+  /events/{id}/content/pages/{slug}/results/{blockID}:
+    get:
+      description: 'The event identity, the published layout of the block''s screen
+        and the stages: what draws it. The results themselves are read with GET /events/{id}/results?page={slug}&block={blockID}.
+        A page or a block the reader may not see is a plain not-found; the screen
+        link is never part of the answer.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: results block ID
+        in: path
+        name: blockID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.liveScreenResponse'
+              type: object
+      summary: Read the screen a results block of a visible page shows
       tags:
       - events-self
   /events/{id}/forms/{formID}:

@@ -5458,6 +5458,61 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/content/pages/{slug}/results/{blockID}": {
+            "get": {
+                "description": "The event identity, the published layout of the block's screen and the stages: what draws it. The results themselves are read with GET /events/{id}/results?page={slug}\u0026block={blockID}. A page or a block the reader may not see is a plain not-found; the screen link is never part of the answer.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Read the screen a results block of a visible page shows",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "results block ID",
+                        "name": "blockID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.liveScreenResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/forms/pending": {
             "get": {
                 "produces": [
@@ -37933,6 +37988,9 @@ const docTemplate = `{
                 "AutomaticCorrect": {
                     "type": "boolean"
                 },
+                "BigTaskName": {
+                    "type": "string"
+                },
                 "ChallengeName": {
                     "type": "string"
                 },
@@ -37976,6 +38034,10 @@ const docTemplate = `{
                 "Points": {
                     "description": "Points the attempt brought: set only on the attempt that solved the task.",
                     "type": "integer"
+                },
+                "QuestionText": {
+                    "description": "QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no\nanswers) and BigTaskName the name of its big task; both are null for other answers.",
+                    "type": "object"
                 },
                 "ReceivedAt": {
                     "type": "string"
@@ -41267,6 +41329,10 @@ const docTemplate = `{
                         "type": "integer"
                     }
                 },
+                "screenId": {
+                    "description": "ScreenID is the result screen a results block shows.",
+                    "type": "string"
+                },
                 "secondaryAction": {
                     "$ref": "#/definitions/eventContentModel.BlockAction"
                 },
@@ -41431,7 +41497,8 @@ const docTemplate = `{
                 "hero",
                 "banner",
                 "doc",
-                "partners"
+                "partners",
+                "results"
             ],
             "x-enum-varnames": [
                 "BlockSection",
@@ -41446,7 +41513,8 @@ const docTemplate = `{
                 "BlockHero",
                 "BlockBanner",
                 "BlockDoc",
-                "BlockPartners"
+                "BlockPartners",
+                "BlockResults"
             ]
         },
         "eventContentModel.Condition": {
@@ -42920,6 +42988,20 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.resultsFactsResponse": {
+            "type": "object",
+            "properties": {
+                "FirstSolve": {
+                    "$ref": "#/definitions/eventself.eventScoreTimelineEntryResponse"
+                },
+                "SolvedTasks": {
+                    "type": "integer"
+                },
+                "Solves": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventself.resultsFreezeResponse": {
             "type": "object",
             "properties": {
@@ -42961,6 +43043,14 @@ const docTemplate = `{
                 "Display": {
                     "$ref": "#/definitions/eventself.resultsDisplayResponse"
                 },
+                "Facts": {
+                    "description": "Facts: ready numbers about the solves, only for a reader who gets no\nsolve list (a screen or a results block).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.resultsFactsResponse"
+                        }
+                    ]
+                },
                 "Freeze": {
                     "$ref": "#/definitions/eventself.resultsFreezeResponse"
                 },
@@ -42970,6 +43060,10 @@ const docTemplate = `{
                 },
                 "Revision": {
                     "type": "integer"
+                },
+                "Scene": {
+                    "description": "Scene: the event state the cut was made for (see the screen scenes); empty when not cut.",
+                    "type": "string"
                 },
                 "Scoreboard": {
                     "type": "array",
