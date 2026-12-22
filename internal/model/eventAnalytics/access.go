@@ -23,6 +23,9 @@ type Access struct {
 	// People: per-person rows (names, last visits, VPN sessions) of
 	// "Usage". A read-only moderator gets the aggregates only.
 	People bool
+	// Traffic: byte and proxy request figures (usage, stands, lab telemetry). Platform staff with the sensitive
+	// statistics only, never the event's own staff; for everyone else the fields are absent from the answers.
+	Traffic bool
 }
 
 // ResolveAccess applies §7. The event owner and write moderators see and
@@ -40,7 +43,7 @@ func ResolveAccess(membership *eventManagerModel.EventManager, role rbac.Role) A
 		access.People = membership.CanManage()
 	}
 	if role.HasPermission(rbac.PermEventsWrite) {
-		access.Sections, access.Sensitive, access.Export, access.People = true, true, true, true
+		access.Sections, access.Sensitive, access.Export, access.People, access.Traffic = true, true, true, true, true
 	} else if role.HasPermission(rbac.PermEventsRead) {
 		access.Sections, access.People = true, true
 	}

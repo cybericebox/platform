@@ -75,8 +75,9 @@ type (
 		At               time.Time `json:"At"`
 		Samples          int32     `json:"Samples"`
 		ConnectedSamples int32     `json:"ConnectedSamples"`
-		RxBytes          int64     `json:"RxBytes"`
-		TxBytes          int64     `json:"TxBytes"`
+		// Absent without Access.Traffic.
+		RxBytes *int64 `json:"RxBytes,omitempty"`
+		TxBytes *int64 `json:"TxBytes,omitempty"`
 	}
 
 	labTransitionsResponse struct {
@@ -123,10 +124,11 @@ func (h *Handler) labTelemetry(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
+	people := access.People
 	v, err := h.useCase.GetEventLabTelemetry(ctx, eventID, teamID, from, to)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -165,10 +167,14 @@ func (h *Handler) labTelemetry(ctx *gin.Context) {
 		})
 	}
 	for _, c := range v.Clients {
-		out.Clients = append(out.Clients, clientMinuteResponse{
+		r := clientMinuteResponse{
 			LabGroupName: c.LabGroupName, ClientName: c.ClientName, At: c.BucketAt, Samples: c.Samples,
-			ConnectedSamples: c.ConnectedSamples, RxBytes: c.RxBytes, TxBytes: c.TxBytes,
-		})
+			ConnectedSamples: c.ConnectedSamples,
+		}
+		if access.Traffic {
+			r.RxBytes, r.TxBytes = &c.RxBytes, &c.TxBytes
+		}
+		out.Clients = append(out.Clients, r)
 	}
 	response.AbortWithData(ctx, out)
 }
@@ -190,10 +196,11 @@ func (h *Handler) labTransitions(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	people, ok := h.seesPeople(ctx)
+	access, ok := h.viewerAccess(ctx)
 	if !ok {
 		return
 	}
+	people := access.People
 	var kinds []string
 	if raw := ctx.Query("kinds"); raw != "" {
 		for _, kind := range strings.Split(raw, ",") {

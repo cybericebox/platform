@@ -74,6 +74,8 @@ func (u *EventAnalyticsUseCase) EventAnalyticsAccess(ctx context.Context, eventI
 			key := level.key
 			*level.dst = authz.DecideBool(ctx, level.site, *level.dst, func(h authz.Holds) (bool, error) { return h.Event(key, eventID) })
 		}
+		// Traffic is a platform-wide right: the sensitive statistics granted at the platform, not in the event.
+		access.Traffic = authz.DecideBool(ctx, "eventAnalytics.traffic", access.Traffic, func(h authz.Holds) (bool, error) { return h.Platform(authz.EventStatsSensitiveRead) })
 	}
 	return access, nil
 }

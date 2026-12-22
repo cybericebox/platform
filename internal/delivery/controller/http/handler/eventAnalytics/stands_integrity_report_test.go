@@ -39,6 +39,10 @@ type sectionsUseCase struct {
 	stands     eventAnalyticsUseCase.StandsView
 }
 
+func (f *sectionsUseCase) EventAnalyticsAccess(context.Context, uuid.UUID, rbac.Claims) (eventAnalyticsModel.Access, error) {
+	return eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}, nil
+}
+
 func (f *sectionsUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rbac.Claims, level eventAnalyticsUseCase.Level) error {
 	f.levels = append(f.levels, level)
 	return nil

@@ -42715,6 +42715,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "RxBytes": {
+                    "description": "Absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Samples": {
@@ -44377,6 +44378,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "VPNRxBytes": {
+                    "description": "Absent without Access.Traffic, as a team's VPN bytes below.",
                     "type": "integer"
                 },
                 "VPNSessions": {
@@ -44653,6 +44655,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Attempts": {
+                    "description": "Absent on a proxy row without Access.Traffic: there it counts requests.",
                     "type": "integer"
                 },
                 "BytesIn": {
@@ -44770,6 +44773,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "RxBytes": {
+                    "description": "The traffic figures here and below are absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Sessions": {
