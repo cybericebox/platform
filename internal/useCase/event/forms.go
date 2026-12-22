@@ -587,17 +587,22 @@ func (u *EventUseCase) deliverToThoseWhoPassed(ctx context.Context, eventID uuid
 	}
 	store := NewFormDeliveryRepositoryStore(u.forms, time.Now)
 	delivery := FormDeliveryAssignment{ID: assignment.ID, FormVersionID: version.ID, Assignment: assignment.Rule}
-	// An audience that is the person of the signal is evaluated once for each of them; any other audience does not depend on who
-	// passed, so once is enough.
-	subjects := []*uuid.UUID{nil}
-	if assignment.Rule.Audience.Kind == eventFormModel.AudienceSignalSubject {
-		subjects = subjects[:0]
-		for i := range passed {
-			subjects = append(subjects, &passed[i])
+	if assignment.Rule.Audience.Kind != eventFormModel.AudienceSignalSubject {
+		// This audience does not depend on who passed: once is enough.
+		if err = MaterializeFormDeliveries(ctx, store, eventID, delivery, nil); err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to deliver event form to the people who passed").Err()
+		}
+		return len(passed), nil
+	}
+	// The person of the signal is each of them; the teams are read once for all, not once for each person.
+	recipients := passed
+	if assignment.Rule.Subject.ForTeam() {
+		if recipients, err = store.ExpandFormDeliveryToTeams(ctx, eventID, passed); err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the people who passed").Err()
 		}
 	}
-	for _, subject := range subjects {
-		if err = MaterializeFormDeliveries(ctx, store, eventID, delivery, subject); err != nil {
+	for _, person := range recipients {
+		if err = store.CreateFormDelivery(ctx, delivery, person); err != nil {
 			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to deliver event form to the people who passed").Err()
 		}
 	}
