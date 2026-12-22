@@ -62,10 +62,10 @@ describe("elevations list", () => {
     apiGet.mockResolvedValue([request(), request({ ID: "r2", ExerciseName: "XSS", RequestedByName: "Богдан" })])
     render(<ElevationsPage />)
     await screen.findByRole("link", { name: "SQL injection" })
-    fireEvent.click(screen.getByRole("button", { name: /Завдання/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Модуль/ }))
     const names = () => screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.startsWith("/elevations/detail")).map((l) => l.textContent)
     await waitFor(() => expect(names()).toEqual(["SQL injection", "XSS"]))
-    fireEvent.change(screen.getByLabelText("Пошук за завданням або автором"), { target: { value: "богдан" } })
+    fireEvent.change(screen.getByLabelText("Пошук за модулем або автором"), { target: { value: "богдан" } })
     await waitFor(() => expect(names()).toEqual(["XSS"]))
   })
 

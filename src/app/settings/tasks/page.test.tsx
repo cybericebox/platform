@@ -9,7 +9,7 @@ vi.mock("@/api/imageRegistry/settings", async (importOriginal) => ({
   getImageRegistrySettings: () => Promise.resolve({ Configured: false }),
 }))
 vi.mock("@/components/settings/ImageRegistryCard", () => ({ ImageRegistryCard: () => <section><h2>Реєстр образів</h2></section> }))
-vi.mock("@/components/settings/PreviewDefaultsEditor", () => ({ PreviewDefaultsEditor: () => <section><h2>Тестові завдання заходів за замовчуванням</h2></section> }))
+vi.mock("@/components/settings/PreviewDefaultsEditor", () => ({ PreviewDefaultsEditor: () => <section><h2>Тестові модулі заходів за замовчуванням</h2></section> }))
 vi.mock("@/components/settings/LimitSettingsCard", () => ({
   LimitSettingsCard: (props: { card: string; title: string; units: Record<string, string[]>; groups: unknown[] }) => {
     limits.cards.push(props)
@@ -25,9 +25,9 @@ describe("settings tasks page", () => {
   it("shows the four cards in order", async () => {
     render(<Page />)
     await screen.findByText("Реєстр образів", { selector: "h2" })
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Завдання")
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Модулі")
     const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
-    expect(titles).toEqual(["Реєстр образів", "Ліміти архівів", "Тестові запуски", "Тестові завдання заходів за замовчуванням"])
+    expect(titles).toEqual(["Реєстр образів", "Ліміти архівів", "Тестові запуски", "Тестові модулі заходів за замовчуванням"])
   })
 
   it("passes the units of each limit card", async () => {
