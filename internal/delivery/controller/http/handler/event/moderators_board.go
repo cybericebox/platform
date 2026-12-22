@@ -2,6 +2,7 @@ package event
 
 import (
 	"encoding/json"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	"mime"
 	"net/http"
 	"time"
@@ -24,24 +25,26 @@ import (
 // (teams/challenges/mine) plus BoardPublished. On this board Locked is always
 // false. SolveCount and LastAnswer follow the participant visibility settings of the event (the board is the organizers' preview).
 type moderatorsBoardItemResponse struct {
-	ID               uuid.UUID                     `json:"ID"`
-	EventChallengeID uuid.UUID                     `json:"EventChallengeID"`
-	Snapshot         json.RawMessage               `json:"Snapshot" swaggertype:"object"`
-	Readiness        int16                         `json:"Readiness"`
-	SolvedAt         *time.Time                    `json:"SolvedAt"`
-	Points           int32                         `json:"Points"`
-	Order            int32                         `json:"Order"`
-	GroupID          *uuid.UUID                    `json:"GroupID"`
-	GroupName        string                        `json:"GroupName"`
-	GroupOrder       int32                         `json:"GroupOrder"`
-	Infrastructure   bool                          `json:"Infrastructure"`
-	HintsEnabled     bool                          `json:"HintsEnabled"`
-	Locked           bool                          `json:"Locked"`
-	Prerequisites    []boardPrerequisiteResponse   `json:"Prerequisites"`
-	Files            []boardFileResponse           `json:"Files"`
-	SolveCount       *int64                        `json:"SolveCount"`
-	LastAnswer       *moderatorsLastAnswerResponse `json:"LastAnswer"`
-	BoardPublished   bool                          `json:"BoardPublished"`
+	ID               uuid.UUID       `json:"ID"`
+	EventChallengeID uuid.UUID       `json:"EventChallengeID"`
+	Snapshot         json.RawMessage `json:"Snapshot" swaggertype:"object"`
+	// AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).
+	AnswerMaxBytes int                           `json:"AnswerMaxBytes"`
+	Readiness      int16                         `json:"Readiness"`
+	SolvedAt       *time.Time                    `json:"SolvedAt"`
+	Points         int32                         `json:"Points"`
+	Order          int32                         `json:"Order"`
+	GroupID        *uuid.UUID                    `json:"GroupID"`
+	GroupName      string                        `json:"GroupName"`
+	GroupOrder     int32                         `json:"GroupOrder"`
+	Infrastructure bool                          `json:"Infrastructure"`
+	HintsEnabled   bool                          `json:"HintsEnabled"`
+	Locked         bool                          `json:"Locked"`
+	Prerequisites  []boardPrerequisiteResponse   `json:"Prerequisites"`
+	Files          []boardFileResponse           `json:"Files"`
+	SolveCount     *int64                        `json:"SolveCount"`
+	LastAnswer     *moderatorsLastAnswerResponse `json:"LastAnswer"`
+	BoardPublished bool                          `json:"BoardPublished"`
 	// Hints: every text is revealed on the moderators board.
 	Hints []boardHintResponse `json:"Hints"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).
@@ -108,7 +111,7 @@ type moderatorsSolvesPageResponse struct {
 }
 
 func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBoardItemResponse {
-	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
+	out := moderatorsBoardItemResponse{ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt,
 		Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),

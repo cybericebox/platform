@@ -38801,6 +38801,10 @@ const docTemplate = `{
         "event.moderatorsBoardItemResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AwardedPoints": {
                     "description": "AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).",
                     "type": "integer"
@@ -39404,6 +39408,10 @@ const docTemplate = `{
         "event.previewBoardItemResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AttemptsLeft": {
                     "type": "integer"
                 },
@@ -45332,6 +45340,10 @@ const docTemplate = `{
         "eventself.ownChallengeResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AttemptsLeft": {
                     "type": "integer"
                 },
