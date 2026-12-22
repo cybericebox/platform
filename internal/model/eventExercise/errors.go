@@ -47,6 +47,12 @@ var (
 	// ErrEventExerciseAfterCycle: the big tasks would wait for each other.
 	ErrEventExerciseAfterCycle = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
 					WithMessage("The big tasks would wait for each other").WithDetailCode(17)
+	// ErrEventExerciseNotByButton: only a big task that opens by the button has a button.
+	ErrEventExerciseNotByButton = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
+					WithMessage("This big task does not open by the button").WithDetailCode(18)
+	// ErrEventExerciseNotRunning: the button works while the event and the part of the big task are running.
+	ErrEventExerciseNotRunning = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
+					WithMessage("The event or the part of this big task is not running").WithDetailCode(19)
 )
 
 // ContextTeams is the public error context listing the teams (ID and name) whose running stands an update would recreate.

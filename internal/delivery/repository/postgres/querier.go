@@ -2199,6 +2199,9 @@ type Querier interface {
 	// never collides with (event_team_id, event_exercise_id, generation).
 	NextEventTeamLabGeneration(ctx context.Context, arg NextEventTeamLabGenerationParams) (int32, error)
 	ObserveClusterReservation(ctx context.Context, arg ObserveClusterReservationParams) error
+	// The press of the button: the clock of the database, once. A task that is already open (or not "by the button", or not
+	// active) matches no row; the caller reads it then.
+	OpenEventExercise(ctx context.Context, arg OpenEventExerciseParams) (EventExercise, error)
 	OpenEventStandRollout(ctx context.Context, arg OpenEventStandRolloutParams) error
 	OpenReadyEventLabRevealBarriers(ctx context.Context, arg OpenReadyEventLabRevealBarriersParams) (int64, error)
 	// The reveal timeout of an all_ready barrier that still waits: timeout_seconds after it would have opened (the latest

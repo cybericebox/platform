@@ -529,7 +529,9 @@ type EventExerciseView struct {
 	OpenMode  eventExerciseModel.OpenMode
 	OpenAt    *time.Time
 	CloseAt   *time.Time
-	After     []uuid.UUID
+	// OpenedAt is when the button was pressed (a big task that opens by the button); nil until then.
+	OpenedAt *time.Time
+	After    []uuid.UUID
 	// Narrative is the cover and the story of the pinned version (never its solution text); empty outside the manage list.
 	Narrative exerciseModel.Narrative
 

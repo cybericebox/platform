@@ -590,6 +590,8 @@
   "71812": "Only a catalog exercise can be forked, and only a fork can be reverted",
   "71813": "Teams are running this exercise: confirm to recreate their stands",
   "71817": "The big tasks would wait for each other",
+  "71818": "This big task does not open by the button",
+  "71819": "The event or the part of this big task is not running",
   "71910": "Team challenge readiness transition is invalid",
   "71912": "Challenge prerequisites are not solved",
   "71925": "Idempotency key was already used for a different request",

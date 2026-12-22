@@ -14980,6 +14980,21 @@ func (mr *MockQuerierMockRecorder) ObserveClusterReservation(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ObserveClusterReservation", reflect.TypeOf((*MockQuerier)(nil).ObserveClusterReservation), ctx, arg)
 }
 
+// OpenEventExercise mocks base method.
+func (m *MockQuerier) OpenEventExercise(ctx context.Context, arg postgres.OpenEventExerciseParams) (postgres.EventExercise, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OpenEventExercise", ctx, arg)
+	ret0, _ := ret[0].(postgres.EventExercise)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// OpenEventExercise indicates an expected call of OpenEventExercise.
+func (mr *MockQuerierMockRecorder) OpenEventExercise(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OpenEventExercise", reflect.TypeOf((*MockQuerier)(nil).OpenEventExercise), ctx, arg)
+}
+
 // OpenEventStandRollout mocks base method.
 func (m *MockQuerier) OpenEventStandRollout(ctx context.Context, arg postgres.OpenEventStandRolloutParams) error {
 	m.ctrl.T.Helper()
