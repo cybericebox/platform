@@ -122,4 +122,3 @@ func TestTheOrderIsStableForATeamAndDiffersBetweenTeams(t *testing.T) {
 	}
 	require.True(t, differ)
 }
-

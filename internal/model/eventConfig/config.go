@@ -90,7 +90,7 @@ type EventConfig struct {
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
 	// override it.
 	MaxFlagAttempts *int32
-	Theme             Theme
+	Theme           Theme
 	// FooterSignature is the website signature; nil uses the platform credit.
 	FooterSignature json.RawMessage
 	// StandTiming schedules team stands; it only matters when the admin

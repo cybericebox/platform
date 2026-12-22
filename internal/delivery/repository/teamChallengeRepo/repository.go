@@ -653,4 +653,3 @@ func (r *Repository) EventUnlocks(ctx context.Context, eventID uuid.UUID) ([]Hin
 }
 
 func NewWithRevealBarriers(q Queries) *Repository { return &Repository{q: q, revealBarriers: true} }
-

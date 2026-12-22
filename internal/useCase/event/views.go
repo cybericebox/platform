@@ -176,12 +176,12 @@ type EventConfigView struct {
 	BoardView       eventConfigModel.BoardView
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
-	Countdown         eventConfigModel.CountdownSettings
-	TaskRevealMode    eventConfigModel.TaskRevealMode
-	LabPolicy         eventLabModel.Policy
-	Theme             eventConfigModel.Theme
-	StandTiming       eventStandModel.Timing
-	UpdatedAt         time.Time
+	Countdown       eventConfigModel.CountdownSettings
+	TaskRevealMode  eventConfigModel.TaskRevealMode
+	LabPolicy       eventLabModel.Policy
+	Theme           eventConfigModel.Theme
+	StandTiming     eventStandModel.Timing
+	UpdatedAt       time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the

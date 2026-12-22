@@ -48,7 +48,7 @@ type moderatorsBoardItemResponse struct {
 	// Hints: every text is revealed on the moderators board.
 	Hints []boardHintResponse `json:"Hints"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).
-	AwardedPoints *int32 `json:"AwardedPoints"`
+	AwardedPoints *int32               `json:"AwardedPoints"`
 	HintPenalty   *int32               `json:"HintPenalty"`
 	SolvedBy      *boardSolverResponse `json:"SolvedBy"`
 }
