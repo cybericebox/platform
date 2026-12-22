@@ -470,6 +470,10 @@ type OwnTeamView struct {
 	// Formed and FormedAt: the roster is closed for good; tasks open then.
 	Formed   bool
 	FormedAt *time.Time
+	// Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.
+	Notice string
+	// CanAppeal: the latest decision about the team can be appealed now (the rule of sending an appeal), so the page shows the button.
+	CanAppeal bool
 }
 
 type TeamView struct {
@@ -492,6 +496,8 @@ type TeamView struct {
 	// late join); Formed is false while the team is still open.
 	FormedAt *time.Time
 	Formed   bool
+	// Standing: "suspended" or "excluded" when the jury decided so; for organisers only.
+	Standing string
 }
 
 // TeamProfileView is the organizer's read-only team profile.

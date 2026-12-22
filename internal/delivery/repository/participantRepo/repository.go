@@ -25,6 +25,7 @@ type Queries interface {
 	GetEventParticipant(ctx context.Context, arg postgres.GetEventParticipantParams) (postgres.EventParticipant, error)
 	InviteEventParticipant(ctx context.Context, arg postgres.InviteEventParticipantParams) (postgres.EventParticipant, error)
 	RemoveEventParticipantFromEvent(ctx context.Context, arg postgres.RemoveEventParticipantFromEventParams) (int64, error)
+	ReinstateEventParticipant(ctx context.Context, arg postgres.ReinstateEventParticipantParams) (int64, error)
 	UpdateEventParticipant(ctx context.Context, arg postgres.UpdateEventParticipantParams) (int64, error)
 	AssignEventParticipantTeam(ctx context.Context, arg postgres.AssignEventParticipantTeamParams) (int64, error)
 	ClearEventParticipantTeam(ctx context.Context, arg postgres.ClearEventParticipantTeamParams) (int64, error)
@@ -534,6 +535,11 @@ func (r *Repository) CountTable(ctx context.Context, q TableQuery) (int64, error
 // Participant.RemoveFromEvent).
 func (r *Repository) RemoveFromEvent(ctx context.Context, p participantModel.Participant) (int64, error) {
 	return r.q.RemoveEventParticipantFromEvent(ctx, postgres.RemoveEventParticipantFromEventParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt)})
+}
+
+// Reinstate stores the return of an excluded participant (see Participant.Reinstate).
+func (r *Repository) Reinstate(ctx context.Context, p participantModel.Participant) (int64, error) {
+	return r.q.ReinstateEventParticipant(ctx, postgres.ReinstateEventParticipantParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt), DecidedBy: p.DecidedBy})
 }
 
 // labAtPtr maps the epoch the queries use for "never in a laboratory" to nil.

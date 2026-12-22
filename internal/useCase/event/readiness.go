@@ -6,10 +6,12 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 )
 
 // ReadinessView is the organizers' one look before the start: which tasks participants still do not see and which
@@ -28,6 +30,17 @@ type ReadinessView struct {
 	StandsTotal      int
 	StandsReady      int
 	Stands           []StandTeamView
+	// ShortFlags are the active sets with a task whose flag is drawn from fewer than 2^40 values: the rule of the foreign flag
+	// (fair play) does not judge those, because equal short answers can be chance. It is a note, not a blocker: Ready ignores it.
+	ShortFlags []ReadinessShortFlagView
+}
+
+// ReadinessShortFlagView is one set with a short flag template; Bits is the size of its smallest flag space (bit length).
+type ReadinessShortFlagView struct {
+	EventExerciseID uuid.UUID
+	ExerciseID      uuid.UUID
+	Name            string
+	Bits            int
 }
 
 type ReadinessTaskView struct {
@@ -53,7 +66,7 @@ func (u *EventUseCase) GetEventReadiness(
 			Err()
 	}
 	now := time.Now()
-	view := ReadinessView{UnpublishedTasks: []ReadinessTaskView{}, Stands: []StandTeamView{}}
+	view := ReadinessView{UnpublishedTasks: []ReadinessTaskView{}, Stands: []StandTeamView{}, ShortFlags: []ReadinessShortFlagView{}}
 	if e.Lifecycle.Configured {
 		start := e.Lifecycle.StartAt
 		view.StartAt, view.Started = &start, e.Lifecycle.HasStarted(now)
@@ -88,6 +101,51 @@ func (u *EventUseCase) GetEventReadiness(
 			view.Stands = append(view.Stands, item)
 		}
 	}
+	view.ShortFlags = u.shortFlagSets(ctx, eventID)
 	view.Ready = len(view.UnpublishedTasks) == 0 && len(view.Stands) == 0
 	return view, nil
+}
+
+// shortFlagSets lists the active sets with a flag template too short for the rule of the foreign flag. Advisory: a failed read gives
+// no list (the note is missing, nothing else breaks).
+func (u *EventUseCase) shortFlagSets(ctx context.Context, eventID uuid.UUID) []ReadinessShortFlagView {
+	out := []ReadinessShortFlagView{}
+	rows, err := u.eventExercises.Details(ctx, eventID)
+	if err != nil || len(rows) == 0 {
+		return out
+	}
+	var versions []uuid.UUID
+	for _, row := range rows {
+		if row.EventExercise.DetachedAt == nil && row.EventExercise.SupersededAt == nil {
+			versions = append(versions, row.EventExercise.ExerciseVersionID)
+		}
+	}
+	flags, err := flagFilterRepo.New(u.repo).VersionTaskFlags(ctx, versions)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		if row.EventExercise.DetachedAt != nil || row.EventExercise.SupersededAt != nil {
+			continue
+		}
+		smallest := 0
+		for _, tasks := range flags[row.EventExercise.ExerciseVersionID] {
+			for _, check := range tasks {
+				if len(check.Values) == 0 {
+					continue
+				}
+				set, setErr := check.Set()
+				if setErr != nil {
+					continue
+				}
+				if size := set.Size(); !fairPlayCaseModel.FlagSpaceEnough(size) && (smallest == 0 || size.BitLen() < smallest) {
+					smallest = size.BitLen()
+				}
+			}
+		}
+		if smallest > 0 {
+			out = append(out, ReadinessShortFlagView{EventExerciseID: row.EventExercise.ID, ExerciseID: row.EventExercise.ExerciseID, Name: row.ExerciseName, Bits: smallest})
+		}
+	}
+	return out
 }

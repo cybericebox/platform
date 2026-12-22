@@ -86,6 +86,17 @@ func (q *fakeQueries) GetEventTeamVisible(context.Context, postgres.GetEventTeam
 func (q *fakeQueries) SetEventTeamHidden(context.Context, postgres.SetEventTeamHiddenParams) (int64, error) {
 	return 1, nil
 }
+func (q *fakeQueries) GetEventTeamStanding(context.Context, postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error) {
+	return postgres.GetEventTeamStandingRow{}, nil
+}
+
+func (q *fakeQueries) GetEventTeamStandingForShare(context.Context, postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error) {
+	return postgres.GetEventTeamStandingForShareRow{}, nil
+}
+
+func (q *fakeQueries) SetEventTeamStanding(context.Context, postgres.SetEventTeamStandingParams) (int64, error) {
+	return 1, nil
+}
 func (q *fakeQueries) GetEventMinTeamSize(context.Context, uuid.UUID) (int32, error) { return 1, nil }
 func (q *fakeQueries) DeleteEventTeam(context.Context, postgres.DeleteEventTeamParams) (int64, error) {
 	return 0, nil

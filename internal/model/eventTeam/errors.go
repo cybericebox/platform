@@ -56,4 +56,10 @@ var (
 				WithMessage("The team is not formed yet: tasks and laboratories open after the captain confirms the roster").WithDetailCode(23)
 	ErrEventTeamLeaveLocked = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
 				WithMessage("The team is formed: a member cannot leave it on their own, ask the captain or the organizers").WithDetailCode(24)
+	// ErrEventTeamStanding: the jury suspended or excluded the team: it cannot answer or open hints now.
+	// ErrEventTeamExcluded: an excluded team stays hidden until the jury revises the decision.
+	ErrEventTeamExcluded = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
+				WithMessage("The team is excluded by the jury: it stays out of the results until the decision is revised").WithDetailCode(26)
+	ErrEventTeamStanding = err.ErrConflict.WithObjectCode(model.EventTeamObjectCode).
+				WithMessage("The team cannot answer or open hints now").WithDetailCode(25)
 )

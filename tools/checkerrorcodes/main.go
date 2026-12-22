@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,18 @@ func scan(src string) map[string][]string {
 		found[key] = append(found[key], m[0])
 	}
 	return found
+}
+
+// tooLarge lists the detail codes outside 1..99: the full code is object*100 + detail, so a larger detail runs into the next object
+// and the catalog shows the text of another error.
+func tooLarge(src string) []string {
+	var out []string
+	for _, m := range declRe.FindAllStringSubmatch(src, -1) {
+		if n, err := strconv.Atoi(m[2]); err != nil || n < 1 || n > 99 {
+			out = append(out, fmt.Sprintf("DetailCode %s of %s must be between 1 and 99", m[2], m[1]))
+		}
+	}
+	return out
 }
 
 func main() {
@@ -48,6 +61,9 @@ func main() {
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return err
+			}
+			for _, v := range tooLarge(string(data)) {
+				violations = append(violations, fmt.Sprintf("%s: %s", path, v))
 			}
 			for key, occurrences := range scan(string(data)) {
 				if len(occurrences) > 1 {
@@ -72,7 +88,7 @@ func main() {
 	}
 
 	if len(violations) > 0 {
-		fmt.Fprintln(os.Stderr, "duplicate error DetailCodes (errors.Is will conflate these):")
+		fmt.Fprintln(os.Stderr, "error DetailCode problems (a duplicate makes errors.Is conflate two errors; above 99 the code runs into the next object):")
 		for _, v := range violations {
 			fmt.Fprintln(os.Stderr, "  "+v)
 		}

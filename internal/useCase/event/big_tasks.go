@@ -52,7 +52,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 	for _, task := range tasks {
 		places[task.ID] = task.Place
 		decision := taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, TeamPublished: true, Published: true, Stage: task.Stage,
-			Placement: taskPlacement(task.Place, now), Gates: access.Gates})
+			Placement: taskPlacement(task.Place, now), Gates: access.Gates, Standing: access.Standing})
 		if !decision.Listed {
 			continue
 		}

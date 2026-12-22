@@ -206,16 +206,10 @@ ORDER BY tc.event_challenge_id, s.solved_at;
 
 -- name: CreateFairPlayDecision :exec
 INSERT INTO fair_play_case_decisions (id, case_id, kind, outcome, reason, decided_by, decided_at, team_message,
-                                      annul_team_id, annul_challenge_id, annulled_attempts)
+                                      annul_team_id, annul_challenge_id, annulled_attempts, target_team_id, target_user_id, restore, notify_team_ids)
 VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.arg(kind), sqlc.arg(outcome), sqlc.arg(reason), sqlc.arg(decided_by),
-        sqlc.arg(decided_at), sqlc.arg(team_message), sqlc.arg(annul_team_id), sqlc.arg(annul_challenge_id), sqlc.arg(annulled_attempts)::uuid[]);
-
--- name: GetLastFairPlayDecision :one
-SELECT id, kind, outcome, annul_team_id, annul_challenge_id, annulled_attempts
-FROM fair_play_case_decisions
-WHERE case_id = sqlc.arg(case_id)
-ORDER BY decided_at DESC, id DESC
-LIMIT 1;
+        sqlc.arg(decided_at), sqlc.arg(team_message), sqlc.arg(annul_team_id), sqlc.arg(annul_challenge_id), sqlc.arg(annulled_attempts)::uuid[],
+        sqlc.arg(target_team_id), sqlc.arg(target_user_id), sqlc.arg(restore)::jsonb, sqlc.arg(notify_team_ids)::uuid[]);
 
 -- name: ReviseFairPlayCase :one
 -- A decided case takes a new decision over the old one (the old one stays in fair_play_case_decisions).

@@ -91,9 +91,10 @@ func (q *Queries) CreateFairPlayCaseFact(ctx context.Context, arg CreateFairPlay
 
 const createFairPlayDecision = `-- name: CreateFairPlayDecision :exec
 INSERT INTO fair_play_case_decisions (id, case_id, kind, outcome, reason, decided_by, decided_at, team_message,
-                                      annul_team_id, annul_challenge_id, annulled_attempts)
+                                      annul_team_id, annul_challenge_id, annulled_attempts, target_team_id, target_user_id, restore, notify_team_ids)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $11::uuid[])
+        $7, $8, $9, $10, $11::uuid[],
+        $12, $13, $14::jsonb, $15::uuid[])
 `
 
 type CreateFairPlayDecisionParams struct {
@@ -108,6 +109,10 @@ type CreateFairPlayDecisionParams struct {
 	AnnulTeamID      uuid.NullUUID `json:"annul_team_id"`
 	AnnulChallengeID uuid.NullUUID `json:"annul_challenge_id"`
 	AnnulledAttempts []uuid.UUID   `json:"annulled_attempts"`
+	TargetTeamID     uuid.NullUUID `json:"target_team_id"`
+	TargetUserID     uuid.NullUUID `json:"target_user_id"`
+	Restore          []byte        `json:"restore"`
+	NotifyTeamIds    []uuid.UUID   `json:"notify_team_ids"`
 }
 
 func (q *Queries) CreateFairPlayDecision(ctx context.Context, arg CreateFairPlayDecisionParams) error {
@@ -123,6 +128,10 @@ func (q *Queries) CreateFairPlayDecision(ctx context.Context, arg CreateFairPlay
 		arg.AnnulTeamID,
 		arg.AnnulChallengeID,
 		arg.AnnulledAttempts,
+		arg.TargetTeamID,
+		arg.TargetUserID,
+		arg.Restore,
+		arg.NotifyTeamIds,
 	)
 	return err
 }
@@ -247,37 +256,6 @@ func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams
 		&i.Teams,
 		&i.Facts,
 		&i.Decisions,
-	)
-	return i, err
-}
-
-const getLastFairPlayDecision = `-- name: GetLastFairPlayDecision :one
-SELECT id, kind, outcome, annul_team_id, annul_challenge_id, annulled_attempts
-FROM fair_play_case_decisions
-WHERE case_id = $1
-ORDER BY decided_at DESC, id DESC
-LIMIT 1
-`
-
-type GetLastFairPlayDecisionRow struct {
-	ID               uuid.UUID     `json:"id"`
-	Kind             string        `json:"kind"`
-	Outcome          int16         `json:"outcome"`
-	AnnulTeamID      uuid.NullUUID `json:"annul_team_id"`
-	AnnulChallengeID uuid.NullUUID `json:"annul_challenge_id"`
-	AnnulledAttempts []uuid.UUID   `json:"annulled_attempts"`
-}
-
-func (q *Queries) GetLastFairPlayDecision(ctx context.Context, caseID uuid.UUID) (GetLastFairPlayDecisionRow, error) {
-	row := q.db.QueryRow(ctx, getLastFairPlayDecision, caseID)
-	var i GetLastFairPlayDecisionRow
-	err := row.Scan(
-		&i.ID,
-		&i.Kind,
-		&i.Outcome,
-		&i.AnnulTeamID,
-		&i.AnnulChallengeID,
-		&i.AnnulledAttempts,
 	)
 	return i, err
 }

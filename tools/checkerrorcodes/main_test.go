@@ -21,3 +21,19 @@ var (
 		t.Fatalf("want 1 declaration of UserObjectCode:3, got %d", len(found["UserObjectCode:3"]))
 	}
 }
+
+func TestTooLarge_RefusesADetailCodeAbove99(t *testing.T) {
+	src := `
+var (
+	ErrA = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+		WithMessage("a").WithDetailCode(111)
+	ErrB = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+		WithMessage("b").WithDetailCode(99)
+	ErrC = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+		WithMessage("c").WithDetailCode(0)
+)`
+	got := tooLarge(src)
+	if len(got) != 2 {
+		t.Fatalf("want the detail codes 111 and 0 refused, got %v", got)
+	}
+}

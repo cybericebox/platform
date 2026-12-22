@@ -78,13 +78,15 @@ type (
 	}
 
 	fairPlayDecisionRequest struct {
-		// Outcome: 0 nothing, 1 warning, 2 answer annulled. 3-5 (suspended, excluded) are refused until they are applied.
+		// Outcome: 0 nothing, 1 warning, 2 answer annulled, 3 team suspended, 4 team excluded, 5 person excluded.
 		Outcome int16 `json:"Outcome"`
 		// Reason is required for every outcome but 0; at most 1000 characters.
 		Reason string `json:"Reason" binding:"max=2000"`
 		// TeamID and ChallengeID name the solve to annul (outcome 2): a team of the case and one of its tasks.
 		TeamID      uuid.UUID `json:"TeamID"`
 		ChallengeID uuid.UUID `json:"ChallengeID"`
+		// UserID is the person an exclusion (outcome 5) concerns; TeamID is their team. For outcomes 3 and 4 TeamID is the team.
+		UserID uuid.UUID `json:"UserID"`
 	}
 
 	fairPlayTimelineResponse struct {
@@ -209,7 +211,7 @@ func (h *Handler) getFairPlayCase(ctx *gin.Context) {
 
 // decideFairPlayCase godoc
 // @Summary Decide a case of fair play
-// @Description The jury decides: nothing (the team hears nothing), a warning, or an annulled answer (needs the team and the task). The decision and its reason are written to the event journal in the same transaction. Suspending and excluding are refused until the platform applies them. A decided case is not decided again.
+// @Description The jury decides: nothing (the team hears nothing), a warning, or an annulled answer (needs the team and the task). The decision and its reason are written to the event journal in the same transaction. Suspending a team, excluding it and excluding a person are applied with the decision and undone by a revision. A decided case is not decided again.
 // @Tags events
 // @Accept json
 // @Produce json
@@ -255,7 +257,7 @@ func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	in := eventUseCase.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.Outcome(req.Outcome), Reason: req.Reason, TeamID: req.TeamID, ChallengeID: req.ChallengeID}
+	in := eventUseCase.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.Outcome(req.Outcome), Reason: req.Reason, TeamID: req.TeamID, ChallengeID: req.ChallengeID, UserID: req.UserID}
 	decide := h.useCase.DecideFairPlayCase
 	if revise {
 		decide = h.useCase.ReviseFairPlayCase
@@ -320,26 +322,37 @@ func (h *Handler) requireEventKey(ctx *gin.Context, name string, key authz.Key) 
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	allowed, err := authz.Decide(ctx.Request.Context(), name, func() (bool, error) {
-		if claims.Role.HasPermission(rbac.PermEventsWrite) {
-			return true, nil
-		}
-		manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
-		if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
-			return false, manageErr
-		}
-		return manageErr == nil, nil
-	}, func(k authz.Holds) (bool, error) { return k.Event(key, eventID) })
+	allowed, err := h.holdsEventKey(ctx, eventID, name, key)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	if !allowed {
-		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
+		response.AbortWithError(ctx, eventManagerForbidden())
 	}
 }
+
+// holdsEventKey says whether the caller holds the key at the event: under AUTHZ_MODE keys the key decides, otherwise today's gate (a
+// platform write permission or a manager of the event).
+func (h *Handler) holdsEventKey(ctx *gin.Context, eventID uuid.UUID, name string, key authz.Key) (bool, error) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		return false, eventManagerModel.ErrEventManagementForbidden.Err()
+	}
+	return authz.Decide(ctx.Request.Context(), name, func() (bool, error) { return h.gateManages(ctx, eventID, claims) },
+		func(k authz.Holds) (bool, error) { return k.Event(key, eventID) })
+}
+
+// gateManages is today's gate of an organiser's write: the platform write permission or a manager of the event.
+func (h *Handler) gateManages(ctx *gin.Context, eventID uuid.UUID, claims rbac.Claims) (bool, error) {
+	if claims.Role.HasPermission(rbac.PermEventsWrite) {
+		return true, nil
+	}
+	manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
+	if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		return false, manageErr
+	}
+	return manageErr == nil, nil
+}
+
+func eventManagerForbidden() error { return eventManagerModel.ErrEventManagementForbidden.Err() }

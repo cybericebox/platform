@@ -44,4 +44,6 @@ const (
 	ConsoleObjectCode
 	SecondFactorObjectCode
 	AccessGroupObjectCode
+	// FairPlayObjectCode is the errors of the cases, the reports and the decisions of the jury (detail codes from 1, never above 99).
+	FairPlayObjectCode
 )

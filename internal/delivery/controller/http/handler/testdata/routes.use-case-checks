@@ -106,3 +106,5 @@ POST /api/exercises/files | RequireAuthor
 POST /api/exercises/uploads | RequireAuthor
 PUT /api/exercises/preferences/catalog-columns | owner
 GET /api/events/:id/teams/exercises/:exerciseID/cover | participant
+GET /api/events/:id/teams/fairplay/reports | participant
+POST /api/events/:id/teams/fairplay/reports | participant

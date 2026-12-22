@@ -248,3 +248,26 @@ func TestBigTaskQuestionsListedFollowsTheDecision(t *testing.T) {
 		})
 	}
 }
+
+// The jury's standing of a team: it reads, it does not answer or ask for hints; an excluded team is not rated.
+func TestStandingOfTheTeam(t *testing.T) {
+	open := Facts{Event: eventModel.LifecycleStarted, TeamPublished: true, Published: true, PrerequisitesSolved: true, Stage: eventModel.StagePhaseOpen}
+	base := Decide(open)
+	if !base.CanSubmit() || !base.CanHint() || !base.Rated() {
+		t.Fatalf("a team without a standing works: %+v", base)
+	}
+	for _, standing := range []Standing{StandingSuspended, StandingExcluded} {
+		f := open
+		f.Standing = standing
+		d := Decide(f)
+		if d.State != StateOpen || !d.ReadsText() || !d.CanUseMachine() {
+			t.Fatalf("%s: it still reads and keeps its machines: %+v", standing, d)
+		}
+		if d.CanSubmit() || d.CanHint() {
+			t.Fatalf("%s: it must not answer or open hints", standing)
+		}
+		if d.Rated() != (standing != StandingExcluded) {
+			t.Fatalf("%s: rated = %v", standing, d.Rated())
+		}
+	}
+}

@@ -19,7 +19,27 @@ type Queries interface {
 	RefreshFairPlayCase(context.Context, postgres.RefreshFairPlayCaseParams) error
 	WithdrawFairPlayCases(context.Context, postgres.WithdrawFairPlayCasesParams) (int64, error)
 	CreateFairPlayDecision(context.Context, postgres.CreateFairPlayDecisionParams) error
-	GetLastFairPlayDecision(context.Context, uuid.UUID) (postgres.GetLastFairPlayDecisionRow, error)
+	GetFairPlayDecisionTargets(context.Context, uuid.UUID) (postgres.GetFairPlayDecisionTargetsRow, error)
+	MarkFairPlayCaseNotified(context.Context, postgres.MarkFairPlayCaseNotifiedParams) (int64, error)
+	LockEventTeamForReport(context.Context, postgres.LockEventTeamForReportParams) (uuid.UUID, error)
+	CountOpenFairPlayReportsOfTeam(context.Context, uuid.UUID) (int32, error)
+	CreateFairPlayReport(context.Context, postgres.CreateFairPlayReportParams) error
+	ListFairPlayReports(context.Context, postgres.ListFairPlayReportsParams) ([]postgres.ListFairPlayReportsRow, error)
+	GetFairPlayReport(context.Context, postgres.GetFairPlayReportParams) (postgres.GetFairPlayReportRow, error)
+	AnswerFairPlayReport(context.Context, postgres.AnswerFairPlayReportParams) (uuid.UUID, error)
+	LinkFairPlayReportCase(context.Context, postgres.LinkFairPlayReportCaseParams) (int64, error)
+	ListOwnFairPlayReports(context.Context, postgres.ListOwnFairPlayReportsParams) ([]postgres.ListOwnFairPlayReportsRow, error)
+	EventChallengeInEvent(context.Context, postgres.EventChallengeInEventParams) (bool, error)
+	GetLatestDecidedFairPlayCaseOfTeam(context.Context, postgres.GetLatestDecidedFairPlayCaseOfTeamParams) (postgres.GetLatestDecidedFairPlayCaseOfTeamRow, error)
+	GetEventTeamStandingForShare(context.Context, postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error)
+	CountFairPlayDecisionsInForce(context.Context, postgres.CountFairPlayDecisionsInForceParams) (int32, error)
+	CountFairPlayAppealsOfCase(context.Context, postgres.CountFairPlayAppealsOfCaseParams) (int32, error)
+	ListEventJuryCandidates(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListPlatformAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListPlatformAccessGrantsRow, error)
+	ListEventAccessGrants(ctx context.Context, arg postgres.ListEventAccessGrantsParams) ([]postgres.ListEventAccessGrantsRow, error)
+	ListUserEventAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListUserEventAccessGrantsRow, error)
+	GetEventTeamLabForChallenge(context.Context, postgres.GetEventTeamLabForChallengeParams) (postgres.EventTeamLab, error)
+	MarkFairPlayReportNotified(context.Context, postgres.MarkFairPlayReportNotifiedParams) (int64, error)
 	ReviseFairPlayCase(context.Context, postgres.ReviseFairPlayCaseParams) (uuid.UUID, error)
 	DeleteFairPlayCaseFacts(context.Context, uuid.UUID) error
 	CreateFairPlayCaseFact(context.Context, postgres.CreateFairPlayCaseFactParams) error

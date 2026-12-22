@@ -61,7 +61,7 @@ func (o Outcome) Valid() bool { return o >= OutcomeNothing && o <= OutcomePerson
 
 // Available reports whether the platform can apply the outcome today: suspending and excluding need the team states that
 // the next step adds, so they are refused instead of being recorded and not applied.
-func (o Outcome) Available() bool { return o >= OutcomeNothing && o <= OutcomeAnswerAnnulled }
+func (o Outcome) Available() bool { return o >= OutcomeNothing && o <= OutcomePersonExcluded }
 
 // TeamRole is the part of a team in a case.
 type TeamRole string
@@ -118,6 +118,19 @@ func FlagSpaceEnough(space *big.Int) bool {
 const (
 	MessageKeyWarning        = "fairplay.warning"
 	MessageKeyAnswerAnnulled = "fairplay.answer_annulled"
+)
+
+// Reports of participants.
+const (
+	// ReportProblem goes to the organisers; ReportAppeal goes to the jury.
+	ReportProblem = "problem"
+	ReportAppeal  = "appeal"
+	// MaxOpenReports is how many reports of one team may wait for an answer at once.
+	MaxOpenReports = 5
+	// MaxReportLength is the longest text of a report or of an answer.
+	MaxReportLength = 2000
+	// FactReportFiled is the one fact of a case a person opened from a report.
+	FactReportFiled = "report_filed"
 )
 
 // MaxReasonLength is the longest reason a decision keeps.

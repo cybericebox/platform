@@ -153,6 +153,23 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
 		return SubmitChallengeResult{}, err
 	}
+	// The row of the team is locked now, so a decision of the jury is either committed (and read here) or waits for this answer:
+	// the answer and the decision happen one after the other, and an answer taken after a decision does not count.
+	if !moderators {
+		before := submitAccess.Standing
+		if standingErr := submitAccess.refreshStanding(txCtx); standingErr != nil {
+			return SubmitChallengeResult{}, standingErr
+		}
+		if submitAccess.Standing != before {
+			decision, _, decideErr := submitAccess.task(txCtx, challengeID)
+			if decideErr != nil {
+				return SubmitChallengeResult{}, decideErr
+			}
+			if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
+				return SubmitChallengeResult{}, refuseErr
+			}
+		}
+	}
 	tc, err := teamChallengeRepo.New(txRepo).Get(txCtx, teamID, challengeID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {

@@ -316,6 +316,12 @@ func (f fakeUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID, 
 func (f fakeUseCase) GetJoinInfo(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.JoinInfoView, error) {
 	return eventUseCase.JoinInfoView{}, nil
 }
+func (fakeUseCase) SendFairPlayReport(context.Context, uuid.UUID, uuid.UUID, eventUseCase.SendFairPlayReportInput) (eventUseCase.OwnFairPlayReportView, error) {
+	return eventUseCase.OwnFairPlayReportView{}, nil
+}
+func (fakeUseCase) ListOwnFairPlayReports(context.Context, uuid.UUID, uuid.UUID) ([]eventUseCase.OwnFairPlayReportView, error) {
+	return nil, nil
+}
 func (fakeUseCase) GetParticipantForm(context.Context, uuid.UUID) (eventUseCase.ParticipantFormView, error) {
 	return eventUseCase.ParticipantFormView{}, nil
 }
