@@ -11,6 +11,7 @@ import {
   stepUp,
   type ConfirmMethod,
 } from "@/api/secondFactor"
+import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { localizedError } from "@/i18n/apiError"
@@ -18,6 +19,7 @@ import { t } from "@/i18n/t"
 import { isPasskeyDismissed } from "@/lib/passkey"
 import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { ReauthPasswordField } from "./ReauthPasswordField"
+import { authLinkClass } from "@/components/auth/parts"
 
 // Codes that belong to the code or password field; everything else stays on the form.
 const CODE_FIELD_ERRORS = [STEP_UP_FAILED, TOTP_CODE_USED, TOTP_INVALID_CODE]
@@ -73,15 +75,27 @@ const METHOD_LABEL: Record<ConfirmMethod, string> = {
 /**
  * The fields of a confirmation (a dialog or the step-up page): a one-of-many choice when the account has several
  * factors, then the authenticator code, the passkey prompt or the password. Errors render beside their field.
+ * Wherever a second factor is asked for, a link offers the recovery code to someone who lost it.
  */
-export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled }: {
+export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled, returnTo }: {
+  /** Where the recovery sign-in goes back to; without it, to Sign-in and security. */
+  returnTo?: string
   idPrefix: string
   methods: readonly ConfirmMethod[]
   form: ConfirmForm
   hasPassword: boolean
   disabled?: boolean
 }) {
-  if (methods.length === 0) return <p className="text-sm text-dim">{t("stepUp.noMethod")}</p>
+  // reauth=1: the person is signed in, so the recovery page must not send them away as a guest-only page does.
+  // The recovery sign-in checks the password too: an account without one is not offered it.
+  const recovery = hasPassword && (
+    <p className="flex justify-center text-center">
+      <Link href={`/sign-in/recovery?reauth=1${returnTo ? `&return_to=${encodeURIComponent(returnTo)}` : ""}`} className={authLinkClass}>
+        {t("stepUp.useRecoveryCode")}
+      </Link>
+    </p>
+  )
+  if (methods.length === 0) return <div className="space-y-3"><p className="text-sm text-dim">{t("stepUp.noMethod")}</p>{recovery}</div>
   const { method } = form
   const codeId = `${idPrefix}-code`
   const codeErrorId = `${codeId}-error`
@@ -138,6 +152,7 @@ export function ConfirmFields({ idPrefix, methods, form, hasPassword, disabled }
       ) : (
         <p className="text-sm text-dim">{t("stepUp.recentSignInHint")}</p>
       ))}
+      {method !== "password" && recovery}
     </div>
   )
 }

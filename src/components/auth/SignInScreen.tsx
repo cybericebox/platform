@@ -198,7 +198,7 @@ export function SignInScreen() {
     }
   }
 
-  // Build the /sign-up and recovery links preserving return_to if present
+  // Build the /sign-up and /forgot-password links preserving return_to if present
   const returnQuery = returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ""
   const registerHref = `/sign-up${returnQuery}`
 
@@ -337,13 +337,6 @@ export function SignInScreen() {
               </Button>
             </form>
           </Form>
-
-        {/* a lost passkey or authenticator app: the password plus a one-time recovery code */}
-        <p className="flex justify-center">
-          <Link href={`/sign-in/recovery${returnQuery}`} className={authLinkClass}>
-            {t("signIn.withRecoveryCode")}
-          </Link>
-        </p>
 
         <AuthSwitch text={t("signIn.noAccount")} href={registerHref} action={t("signIn.createAccount")} />
       </AuthPane>

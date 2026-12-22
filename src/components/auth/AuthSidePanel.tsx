@@ -1,15 +1,5 @@
 import * as React from "react"
-import {
-  Boxes,
-  Users,
-  Lock,
-  Network,
-  Server,
-  Activity,
-  TrendingUp,
-  Gauge,
-  Puzzle,
-} from "lucide-react"
+import { Activity, Boxes, Puzzle } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
 import { FeedbackLink } from "@/components/FeedbackLink"
@@ -38,33 +28,17 @@ type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; 
 
 // Each auth page gets its own copy — platform-specific, not generic.
 // Titles are two lines: authPanel.<variant>.title1 / title2.
+// Only the sign-up page sells the platform; every other auth page has the heading alone.
 const PANELS: Record<AuthVariant, Item[]> = {
-  signin: [
-    { icon: Activity, key: "authPanel.item.liveTeamRating" },
-    { icon: Lock, key: "authPanel.item.vpnLabs" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
-  ],
+  signin: [],
   signup: [
-    { icon: Boxes, key: "authPanel.item.ownEnv" },
-    { icon: TrendingUp, key: "authPanel.item.liveRating" },
-    { icon: Users, key: "authPanel.item.soloTeam" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
-  ],
-  recover: [
-    { icon: Gauge, key: "authPanel.item.dynScoring" },
-    { icon: Network, key: "authPanel.item.l2l3" },
-    { icon: Users, key: "authPanel.item.soloTeam" },
-  ],
-  reset: [
-    { icon: Lock, key: "authPanel.item.vpnLabs" },
+    { icon: Boxes, key: "authPanel.item.teamLab" },
     { icon: Activity, key: "authPanel.item.liveRating" },
-    { icon: Puzzle, key: "authPanel.item.anyTask" },
+    { icon: Puzzle, key: "authPanel.item.theoryPractice" },
   ],
-  setup: [
-    { icon: Server, key: "authPanel.item.l2l3Full" },
-    { icon: Gauge, key: "authPanel.item.dynScoring" },
-    { icon: Boxes, key: "authPanel.item.ownEnv" },
-  ],
+  recover: [],
+  reset: [],
+  setup: [],
 }
 
 // Static export: the year is fixed at build time.
@@ -120,14 +94,16 @@ export function AuthSidePanel({
             {t(`authPanel.${variant}.title1`)}{" "}
             {t(`authPanel.${variant}.title2`)}
           </h2>
-          <ul className="flex flex-col gap-4">
-            {items.map(({ icon: Icon, key }) => (
-              <li key={key} className="flex items-start gap-3">
-                <Icon size={20} className="mt-px shrink-0 text-on-brand-3" />
-                <span className="text-sm font-medium leading-snug text-on-brand-2">{t(key)}</span>
-              </li>
-            ))}
-          </ul>
+          {items.length > 0 && (
+            <ul className="flex flex-col gap-4">
+              {items.map(({ icon: Icon, key }) => (
+                <li key={key} className="flex items-start gap-3">
+                  <Icon size={20} className="mt-px shrink-0 text-on-brand-3" />
+                  <span className="text-sm font-medium leading-snug text-on-brand-2">{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <footer className="flex flex-col items-start gap-3 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3">

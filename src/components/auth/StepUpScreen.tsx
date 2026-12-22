@@ -81,7 +81,7 @@ export function StepUpScreen() {
             <LoadError message={t("stepUp.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
           ) : (
             <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
-              <ConfirmFields idPrefix="step-up" methods={methods} form={form} hasPassword={data.hasPassword} disabled={busy} />
+              <ConfirmFields idPrefix="step-up" methods={methods} form={form} hasPassword={data.hasPassword} disabled={busy} returnTo={returnTo || undefined} />
               <FormError message={formError} />
               {methods.length > 0 && (
                 <Button type="submit" className="w-full" busy={busy} busyLabel={t("common.busy.confirming")} disabled={!form.ready}>

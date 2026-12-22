@@ -36,7 +36,9 @@ type Values = z.infer<typeof Schema>
 export function RecoverySignInScreen() {
   const params = useUrlParams()
   const returnTo = params?.get("return_to") ?? ""
-  useGuestOnly(params !== null, returnTo || undefined)
+  // Reached from a confirmation (?reauth=1) the person is signed in and stays on the form; opened directly, the page is
+  // for guests only.
+  useGuestOnly(params !== null && params.get("reauth") !== "1", returnTo || undefined)
   const securityTab = `https://${hosts().id}/profile/?tab=security`
 
   const [busy, setBusy] = useState(false)
