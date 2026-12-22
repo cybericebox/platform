@@ -297,8 +297,9 @@ func (u *EventUseCase) copySet(
 	copiedSets[set.ID] = stored.ID
 	// The place of the big task: its order and the way it opens come along, an opening or closing time moves with the
 	// schedule.
-	if set.SortOrder != 0 || set.OpenMode != eventExerciseModel.OpenWithPart || set.CloseAt != nil {
-		placement := eventExerciseModel.Placement{SortOrder: set.SortOrder, OpenMode: set.OpenMode, OpenAt: shifted(set.OpenAt, shift), CloseAt: shifted(set.CloseAt, shift)}
+	if set.SortOrder != 0 || set.OpenMode != eventExerciseModel.OpenNotChosen || set.CloseAt != nil || set.CloseAfterSeconds != nil {
+		placement := eventExerciseModel.Placement{SortOrder: set.SortOrder, Showing: eventExerciseModel.Showing{OpenMode: set.OpenMode, OpenAt: shifted(set.OpenAt, shift),
+			OpenAfterSeconds: set.OpenAfterSeconds, CloseAt: shifted(set.CloseAt, shift), CloseAfterSeconds: set.CloseAfterSeconds}}
 		if _, err = eventExerciseRepo.New(repo).SetPlacement(ctx, newID, stored.ID, placement); err != nil {
 			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to copy the place of a big task").Err()
 		}

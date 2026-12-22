@@ -610,7 +610,7 @@ func TestParticipantEventInfoExposesBoardPresentationAndInfrastructure(t *testin
 			if err != nil {
 				t.Fatalf("GetApprovedParticipantInfo: %v", err)
 			}
-			if view.ShowDifficulty || view.HintsDisabled || view.HasInfrastructureChallenges != tc.wantInfra {
+			if view.ShowDifficulty || view.HasInfrastructureChallenges != tc.wantInfra {
 				t.Fatalf("unexpected projection: %+v", view)
 			}
 		})

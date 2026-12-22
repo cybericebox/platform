@@ -59,6 +59,14 @@ type Place struct {
 	AfterDone bool
 }
 
+// knownTime reads a moment a query answers with the epoch when it is not known.
+func knownTime(value time.Time) *time.Time {
+	if value.Unix() <= 0 {
+		return nil
+	}
+	return &value
+}
+
 func timePtr(v pgtype.Timestamptz) *time.Time {
 	if !v.Valid {
 		return nil
@@ -109,7 +117,7 @@ func (r *Repository) BigTasks(ctx context.Context, eventID, teamID uuid.UUID, at
 		}
 		out = append(out, BigTaskOfTeam{ID: row.ID, Name: row.Name, SortOrder: row.SortOrder, Stage: eventModel.StagePhase(row.StagePhase), Narrative: narrative,
 			Total: row.Total, Solved: row.Solved, After: after[row.ID],
-			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
+			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
 	}
 	return out, nil
 }
@@ -137,7 +145,7 @@ func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.U
 	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
 		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
 		EventExerciseID: row.EventExerciseID,
-		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
+		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), CloseAt: knownTime(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
 
 type Availability struct {

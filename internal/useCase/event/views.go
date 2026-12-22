@@ -184,7 +184,6 @@ type EventConfigView struct {
 	ShowDifficulty         bool
 	// BoardView is how the participant board is drawn: list or tiles.
 	BoardView       eventConfigModel.BoardView
-	HintsDisabled   bool
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
 	// PartialPoints: a share of the points for a partly right choice or matching.
@@ -223,7 +222,6 @@ type ParticipantEventInfoView struct {
 	// Board presentation toggles and whether the event carries lab
 	// challenges (infrastructure allowed AND an active exercise has devices).
 	ShowDifficulty              bool
-	HintsDisabled               bool
 	HasInfrastructureChallenges bool
 	HintChargeMode              eventConfigModel.HintChargeMode
 	BoardView                   eventConfigModel.BoardView
@@ -385,7 +383,6 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		AllowPseudonyms:        c.AllowPseudonyms,
 		ShowDifficulty:         c.ShowDifficulty,
 		BoardView:              c.BoardView,
-		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
 		MaxChoiceAttempts:      c.MaxChoiceAttempts,
@@ -598,6 +595,11 @@ type EventExerciseView struct {
 	OpenMode  eventExerciseModel.OpenMode
 	OpenAt    *time.Time
 	CloseAt   *time.Time
+	// OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting; ShownAt is when the module shows
+	// as it counts now (nil: not known).
+	OpenAfterSeconds  *int32
+	CloseAfterSeconds *int32
+	ShownAt           *time.Time
 	// OpenedAt is when the button was pressed (a big task that opens by the button); nil until then.
 	OpenedAt *time.Time
 	After    []uuid.UUID

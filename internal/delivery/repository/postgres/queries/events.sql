@@ -156,7 +156,7 @@ SELECT clock_timestamp()::timestamptz AS now,
        -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
        -- of it through the same stream.
        COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
-       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, ''), ',' ORDER BY x.id)
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
                      FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = sqlc.arg(id);
@@ -173,7 +173,7 @@ SELECT clock_timestamp()::timestamptz AS now,
                      FROM event_stages s WHERE s.event_id = e.id), ''))::text AS stages,
        (SELECT count(*)::text || ':' || COALESCE(max(t.added_at)::text, '') FROM event_stage_teams t WHERE t.event_id = e.id)::text AS stage_teams,
        COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
-       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, ''), ',' ORDER BY x.id)
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, '') || ':' || COALESCE(x.open_after_seconds::text, '') || ':' || COALESCE(x.close_after_seconds::text, ''), ',' ORDER BY x.id)
                      FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = sqlc.arg(id);

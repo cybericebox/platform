@@ -250,6 +250,8 @@ func init() {
 		signalModel.TypeEventLabFailed,
 		signalModel.TypeEventHeadAssigned,
 		signalModel.TypeEventHeadRemoved,
+		signalModel.TypeEventModulesUnscheduled,
+		signalModel.TypeEventModulesNoneVisible,
 		signalModel.TypeParticipantApprovalRegistrationSubmitted,
 		signalModel.TypeParticipantApprovalRegistrationApproved,
 		signalModel.TypeParticipantApprovalRegistrationRejected,

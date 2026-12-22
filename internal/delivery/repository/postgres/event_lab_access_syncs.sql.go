@@ -236,6 +236,7 @@ SELECT lb.lab_group_name,
                 AND (team.moderators
                     OR (ec.published
                         AND ee.status <> 2
+                        AND ee.open_mode <> 4
                         -- A staged set is reachable only while its stage is open.
                         AND event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) IN (1, 2)
                         AND NOT EXISTS (SELECT 1

@@ -54,13 +54,6 @@ func eachExercise(ctx context.Context, ids []uuid.UUID, apply func(uuid.UUID) er
 	return out, nil
 }
 
-// BulkSetEventExerciseVisibility shows or hides every selected set, with the single action's rules per set.
-func (u *EventUseCase) BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]BulkExerciseResult, error) {
-	return eachExercise(ctx, ids, func(id uuid.UUID) error {
-		return u.SetEventExerciseVisibility(ctx, eventID, id, published)
-	})
-}
-
 // BulkSetEventExerciseScoring gives every task of each selected set the same local scoring (nil: the event's),
 // with the single set action's ownership and lifecycle checks per set.
 func (u *EventUseCase) BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]BulkExerciseResult, error) {

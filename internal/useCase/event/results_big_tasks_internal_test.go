@@ -206,8 +206,8 @@ func TestBigTaskColumnsOnlyForTasksThatAreOrWereOpen(t *testing.T) {
 	rows[1].StagePhase = int16(eventModel.StagePhaseUpcoming)
 	rows[2].OpenMode = int16(eventExerciseModel.OpenByButton)
 	rows[3].OpenMode, rows[3].OpenedAt = int16(eventExerciseModel.OpenByButton), pgtype.Timestamptz{Time: yesterday, Valid: true}
-	rows[4].OpenMode, rows[4].OpenAt = int16(eventExerciseModel.OpenAtTime), pgtype.Timestamptz{Time: tomorrow, Valid: true}
-	rows[5].CloseAt = pgtype.Timestamptz{Time: yesterday, Valid: true}
+	rows[4].OpenMode, rows[4].OpenAt = int16(eventExerciseModel.OpenAtTime), tomorrow
+	rows[5].CloseAt = yesterday
 	f.u = &EventUseCase{eventChallenges: eventChallengeRepo.New(bigTaskQueries{rows: rows})}
 	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecycleStarted)
 	var names []string

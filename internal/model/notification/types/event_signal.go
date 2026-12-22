@@ -79,6 +79,59 @@ type eventLabFailedSignalPayload struct {
 	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
 }
 
+// eventModulesUnscheduledSignalPayload is the variable contract of the warning about modules without a show time.
+type eventModulesUnscheduledSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the modules" default:"https://ctf-2026.example.org/manage/exercises"`
+	Count         string `var:"count" desc:"Number of modules without a show time" default:"3"`
+	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+// eventModulesNoneVisibleSignalPayload is the variable contract of the alarm of a started event without a module.
+type eventModulesNoneVisibleSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the modules" default:"https://ctf-2026.example.org/manage/exercises"`
+	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+func (eventModulesUnscheduledSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventModulesUnscheduled)
+}
+func (eventModulesUnscheduledSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventModulesUnscheduledSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
+
+func (eventModulesNoneVisibleSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventModulesNoneVisible)
+}
+func (eventModulesNoneVisibleSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventModulesNoneVisibleSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
+
 func (eventLabFailedSignalPayload) NotificationType() NotificationType {
 	return NotificationType(signalModel.TypeEventLabFailed)
 }
@@ -120,6 +173,8 @@ func init() {
 		Register(eventHeadSignalPayload{Type: NotificationType(typ)})
 		setDescriptorDefault(NotificationType(typ), "note", usertext.HeadAssignedNote)
 	}
+	Register(eventModulesUnscheduledSignalPayload{})
+	Register(eventModulesNoneVisibleSignalPayload{})
 	for _, typ := range eventScopedSignals {
 		Register(eventSignalPayload{Type: NotificationType(typ)})
 	}

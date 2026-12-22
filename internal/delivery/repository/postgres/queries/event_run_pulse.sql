@@ -16,6 +16,7 @@ WITH ev AS (
            base.opens_at AS part_open_at,
            CASE ee.open_mode
                WHEN 1 THEN GREATEST(base.opens_at, ee.open_at)
+               WHEN 3 THEN GREATEST(base.opens_at, event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds))
                WHEN 2 THEN GREATEST(base.opens_at, ee.opened_at)
                ELSE base.opens_at
            END AS at
@@ -33,7 +34,10 @@ WITH ev AS (
                END AS opens_at
     ) base
     WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
-      AND (ee.close_at IS NULL OR ee.close_at > sqlc.arg(as_of)::timestamptz)
+      AND ee.open_mode <> 4
+      AND COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+              event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at))
+          > sqlc.arg(as_of)::timestamptz, true)
 ), teams AS (
     SELECT t.id,
            event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
@@ -139,6 +143,7 @@ WITH ev AS (
            base.opens_at AS part_open_at,
            CASE ee.open_mode
                WHEN 1 THEN GREATEST(base.opens_at, ee.open_at)
+               WHEN 3 THEN GREATEST(base.opens_at, event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds))
                WHEN 2 THEN GREATEST(base.opens_at, ee.opened_at)
                ELSE base.opens_at
            END AS at
@@ -156,7 +161,10 @@ WITH ev AS (
                END AS opens_at
     ) base
     WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
-      AND (ee.close_at IS NULL OR ee.close_at > sqlc.arg(as_of)::timestamptz)
+      AND ee.open_mode <> 4
+      AND COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+              event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at))
+          > sqlc.arg(as_of)::timestamptz, true)
 ), teams AS (
     SELECT t.id
     FROM event_teams t

@@ -160,6 +160,18 @@ func enTemplates() []Template {
 				rich(para("Check the team’s lab on the «Labs» page of the event panel."))),
 		},
 		{
+			Type: "event.modules.unscheduled", Subject: "Modules without a show time: {{.count}}. Event «{{.event_name}}»", Preheader: "Participants will not see them",
+			Body: blocks(logo(),
+				rich(heading("Modules without a show time"), para("Event «", variable("event_name"), "» (start ", variable("start_at"), ") has modules with no show time chosen: ", variable("count"), ". Participants will not see them.")),
+				button("Review the modules", "{{manage_url}}")),
+		},
+		{
+			Type: "event.modules.none_visible", Subject: "Participants see no module. Event «{{.event_name}}»", Preheader: "The event started without modules",
+			Body: blocks(logo(),
+				rich(heading("Participants see no module"), para("Event «", variable("event_name"), "» has started (", variable("start_at"), "), no module is shown and none is planned.")),
+				button("Review the modules", "{{manage_url}}")),
+		},
+		{
 			Type: "participant.approval_registration.submitted", Participant: true,
 			Subject: "Application for «{{.event_name}}» received", Preheader: "Wait for the decision",
 			Body: blocks(logo(),

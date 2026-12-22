@@ -152,9 +152,8 @@ type UpdateConfigInput struct {
 	AllowPseudonyms *bool
 	// BoardView nil keeps the current value: how the participant board is drawn (list or tiles).
 	BoardView *eventConfigModel.BoardView
-	// ShowDifficulty / HintsDisabled nil keep the current value.
+	// ShowDifficulty nil keeps the current value.
 	ShowDifficulty *bool
-	HintsDisabled  *bool
 	// HintChargeMode nil keeps the current value.
 	HintChargeMode *eventConfigModel.HintChargeMode
 	// MaxFlagAttempts left unset keeps the current value; set to null clears it (unlimited).
@@ -179,12 +178,9 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 	if in.AllowPseudonyms != nil {
 		allowPseudonyms = *in.AllowPseudonyms
 	}
-	showDifficulty, hintsDisabled := current.ShowDifficulty, current.HintsDisabled
+	showDifficulty := current.ShowDifficulty
 	if in.ShowDifficulty != nil {
 		showDifficulty = *in.ShowDifficulty
-	}
-	if in.HintsDisabled != nil {
-		hintsDisabled = *in.HintsDisabled
 	}
 	hintChargeMode := current.HintChargeMode
 	if in.HintChargeMode != nil {
@@ -215,7 +211,6 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 		MaxTeams:               in.MaxTeams,
 		AllowPseudonyms:        allowPseudonyms,
 		ShowDifficulty:         showDifficulty,
-		HintsDisabled:          hintsDisabled,
 		HintChargeMode:         hintChargeMode,
 		MaxFlagAttempts:        maxFlagAttempts,
 		MaxChoiceAttempts:      in.MaxChoiceAttempts.Or(current.MaxChoiceAttempts),

@@ -111,7 +111,7 @@ func TestEventRenderSourceIgnoresDraftAndOperationalWrites(t *testing.T) {
 		{"unrelated scoring parameter", `UPDATE events SET dynamic_min_percent=dynamic_min_percent+1 WHERE id=$1`},
 		{"config audit timestamp", `UPDATE event_configs SET updated_at=now(),updated_by=NULL WHERE event_id=$1`},
 		{"capacity estimate", `UPDATE event_configs SET capacity_expected_dynamic_tasks=1 WHERE event_id=$1`},
-		{"participant task setting", `UPDATE event_configs SET hints_disabled=NOT hints_disabled WHERE event_id=$1`},
+		{"participant task setting", `UPDATE event_configs SET show_difficulty=NOT show_difficulty WHERE event_id=$1`},
 		{"live results state", `UPDATE event_configs SET results_opened_at=now() WHERE event_id=$1`},
 		{"published page draft", `UPDATE event_pages SET draft='{"title":"Draft title"}',updated_at=now() WHERE event_id=$1 AND slug='rules'`},
 		{"discard published page draft", `UPDATE event_pages SET draft=NULL,updated_at=now() WHERE event_id=$1 AND slug='rules'`},

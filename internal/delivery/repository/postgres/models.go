@@ -347,7 +347,6 @@ type EventConfig struct {
 	ResultsChartTeams            int32              `json:"results_chart_teams"`
 	ResultsRowsLimit             pgtype.Int4        `json:"results_rows_limit"`
 	HintChargeMode               int16              `json:"hint_charge_mode"`
-	HintsDisabled                bool               `json:"hints_disabled"`
 	ShowStartCountdown           bool               `json:"show_start_countdown"`
 	ShowFinishCountdown          bool               `json:"show_finish_countdown"`
 	FinishCountdownMinutes       int32              `json:"finish_countdown_minutes"`
@@ -395,6 +394,8 @@ type EventExercise struct {
 	OpenAt                  pgtype.Timestamptz `json:"open_at"`
 	CloseAt                 pgtype.Timestamptz `json:"close_at"`
 	OpenedAt                pgtype.Timestamptz `json:"opened_at"`
+	OpenAfterSeconds        pgtype.Int4        `json:"open_after_seconds"`
+	CloseAfterSeconds       pgtype.Int4        `json:"close_after_seconds"`
 }
 
 type EventFlagFilter struct {
