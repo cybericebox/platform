@@ -145,10 +145,7 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 		return ParsedExerciseArchive{}, err
 	}
 	for _, version := range parsed.Versions {
-		if err = contentSizes(version.Variants, func(id uuid.UUID) (int64, error) {
-			body, _ := lookupAttachment(&parsed, id)
-			return int64(len(body)), nil
-		}); err != nil {
+		if err = contentMedia(version.Variants, archiveFiles{&parsed}); err != nil {
 			return ParsedExerciseArchive{}, err
 		}
 	}

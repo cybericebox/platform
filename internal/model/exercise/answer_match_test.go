@@ -1,6 +1,7 @@
 package exerciseModel
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -62,17 +63,42 @@ func TestWithoutSolutionOrderIgnoresTheAuthorsOrder(t *testing.T) {
 	}
 }
 
-// A theory picture or film over its limit is refused at the block that names it.
-func TestValidateContentSizes(t *testing.T) {
+type storedFiles map[uuid.UUID]struct {
+	size int64
+	head string
+}
+
+func (s storedFiles) Size(id uuid.UUID) (int64, error)  { return s[id].size, nil }
+func (s storedFiles) Head(id uuid.UUID) ([]byte, error) { return []byte(s[id].head), nil }
+
+// A theory picture or film over its limit or of another type is refused at the block that names it.
+func TestValidateContentMedia(t *testing.T) {
+	const png, mp4, zip = "\x89PNG\r\n\x1a\n", "\x00\x00\x00\x18ftypisom", "PK\x03\x04"
 	image, video, file := newID(), newID(), newID()
 	variant := Variant{Tasks: []Task{{Kind: TaskKindTheory, Name: "read", Content: []ContentBlock{
 		{Type: ContentImage, FileID: image}, {Type: ContentVideo, FileID: video}, {Type: ContentFile, FileID: file, Name: "a.bin"},
+		{Type: ContentImage}, // no file chosen yet: a draft keeps it
 	}}}}
-	sizes := map[uuid.UUID]int64{image: MaxTheoryImageBytes, video: MaxTheoryVideoBytes, file: MaxTheoryVideoBytes + 1}
-	size := func(id uuid.UUID) (int64, error) { return sizes[id], nil }
-	require.NoError(t, variant.ValidateContentSizes(size))
-	sizes[image]++
-	require.ErrorIs(t, variant.ValidateContentSizes(size), ErrTheoryMediaTooLarge.Err())
-	sizes[image], sizes[video] = 1, MaxTheoryVideoBytes+1
-	require.ErrorIs(t, variant.ValidateContentSizes(size), ErrTheoryMediaTooLarge.Err())
+	files := storedFiles{image: {MaxTheoryImageBytes, png}, video: {MaxTheoryVideoBytes, mp4}, file: {MaxTheoryVideoBytes + 1, zip}}
+	require.NoError(t, variant.ValidateContentMedia(files))
+
+	for name, c := range map[string]struct {
+		id   uuid.UUID
+		size int64
+		head string
+		want error
+	}{
+		"big picture":        {image, MaxTheoryImageBytes + 1, png, ErrTheoryMediaTooLarge.Err()},
+		"big video":          {video, MaxTheoryVideoBytes + 1, mp4, ErrTheoryMediaTooLarge.Err()},
+		"archive as picture": {image, 1, zip, ErrTheoryMediaType.Err()},
+		"video as picture":   {image, 1, mp4, ErrTheoryMediaType.Err()},
+		"picture as video":   {video, 1, png, ErrTheoryMediaType.Err()},
+	} {
+		changed := maps.Clone(files)
+		changed[c.id] = struct {
+			size int64
+			head string
+		}{c.size, c.head}
+		require.ErrorIs(t, variant.ValidateContentMedia(changed), c.want, name)
+	}
 }

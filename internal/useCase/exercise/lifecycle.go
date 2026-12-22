@@ -81,7 +81,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
-	if err = u.requireContentSizes(ctx, version.Variants); err != nil {
+	if err = u.requireContentMedia(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
 	// Snapshot which secret fields the caller actually submitted BEFORE the

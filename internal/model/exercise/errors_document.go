@@ -110,6 +110,10 @@ var (
 	ErrTheoryMediaTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A picture of the theory is over 5 MB or a video over 50 MB (show a longer video as an embed)").
 				WithDetailCode(44)
+	// ErrTheoryMediaType: a picture of a theory task is not PNG, JPEG or WebP, or a film is not MP4 or WebM; field says which.
+	ErrTheoryMediaType = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("A picture of the theory must be PNG, JPEG or WebP, a video MP4 or WebM").
+				WithDetailCode(45)
 	// ErrTaskLocked: the task waits for other tasks (requires) that are not done; waits_for names them.
 	ErrTaskLocked = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
 			WithMessage("This task opens after the tasks it waits for are done").
