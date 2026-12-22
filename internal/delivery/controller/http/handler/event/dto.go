@@ -261,13 +261,15 @@ type configureParticipantFormRequest struct {
 	BlockSubmissions *bool `json:"BlockSubmissions"`
 }
 type participantFormAnswerResponse struct {
-	UserID      uuid.UUID                  `json:"UserID"`
-	Name        string                     `json:"Name"`
-	Email       string                     `json:"Email"`
-	FormVersion int32                      `json:"FormVersion"`
-	Answers     map[string]any             `json:"Answers"`
-	Document    eventContentModel.Document `json:"Document"`
-	SubmittedAt time.Time                  `json:"SubmittedAt"`
+	UserID      uuid.UUID      `json:"UserID"`
+	Name        string         `json:"Name"`
+	Email       string         `json:"Email"`
+	FormVersion int32          `json:"FormVersion"`
+	Answers     map[string]any `json:"Answers"`
+	// ErasedAnswers: questions whose answers were removed after their retention period.
+	ErasedAnswers []string                   `json:"ErasedAnswers,omitempty"`
+	Document      eventContentModel.Document `json:"Document"`
+	SubmittedAt   time.Time                  `json:"SubmittedAt"`
 }
 
 type createEventFormRequest struct {
@@ -438,7 +440,7 @@ func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFo
 		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
-	return participantFormAnswerResponse{UserID: v.UserID, Name: v.Name, Email: v.Email, FormVersion: v.FormVersion, Answers: v.Answers, Document: v.Document, SubmittedAt: v.SubmittedAt}
+	return participantFormAnswerResponse{UserID: v.UserID, Name: v.Name, Email: v.Email, FormVersion: v.FormVersion, Answers: v.Answers, ErasedAnswers: v.ErasedAnswers, Document: v.Document, SubmittedAt: v.SubmittedAt}
 }
 
 func (r createEventFormRequest) toInput() eventUseCase.CreateEventFormInput {
@@ -602,6 +604,7 @@ type participantResponse struct {
 	CreatedAt                     time.Time      `json:"CreatedAt"`
 	DecidedAt                     *time.Time     `json:"DecidedAt"`
 	Answers                       map[string]any `json:"Answers"`
+	ErasedAnswers                 []string       `json:"ErasedAnswers,omitempty"`
 	FieldsMissing                 int32          `json:"FieldsMissing"`
 	// InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); "" when the row is not a pending invitation.
 	InvitationMail string `json:"InvitationMail"`
@@ -655,6 +658,7 @@ type teamResponse struct {
 	Hidden             bool                     `json:"Hidden"`
 	MemberCount        int32                    `json:"MemberCount"`
 	ExtraFields        map[string]any           `json:"ExtraFields"`
+	ErasedFields       []string                 `json:"ErasedFields,omitempty"`
 	FieldsMissing      int32                    `json:"FieldsMissing"`
 	CreatedAt          time.Time                `json:"CreatedAt"`
 	Members            []teamMemberResponse     `json:"Members"`
@@ -1152,6 +1156,7 @@ func toParticipantResponse(v eventUseCase.ParticipantView) participantResponse {
 		CreatedAt:                     v.CreatedAt,
 		DecidedAt:                     v.DecidedAt,
 		Answers:                       v.Answers,
+		ErasedAnswers:                 v.ErasedAnswers,
 		FieldsMissing:                 v.FieldsMissing,
 		InvitationMail:                v.InvitationMail,
 	}
@@ -1182,7 +1187,7 @@ func toTeamResponse(v eventUseCase.TeamView) teamResponse {
 		extra = map[string]any{}
 	}
 	return teamResponse{
-		ID: v.ID, Name: v.Name, CaptainID: v.CaptainID, Hidden: v.Hidden, MemberCount: v.MemberCount, ExtraFields: extra, FieldsMissing: v.FieldsMissing, CreatedAt: v.CreatedAt,
+		ID: v.ID, Name: v.Name, CaptainID: v.CaptainID, Hidden: v.Hidden, MemberCount: v.MemberCount, ExtraFields: extra, ErasedFields: v.ErasedFields, FieldsMissing: v.FieldsMissing, CreatedAt: v.CreatedAt,
 		Members: members, PendingInvitations: invitations, Admitted: v.Admitted, AdmittedManually: v.AdmittedManually, MinTeamSize: v.MinTeamSize,
 		CaptainPending: v.CaptainPending, Formed: v.Formed, FormedAt: v.FormedAt, Standing: v.Standing,
 	}

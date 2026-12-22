@@ -2,6 +2,7 @@ package eventFormModel
 
 import (
 	"fmt"
+	"slices"
 
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
@@ -125,6 +126,12 @@ func (f Form) ValidateStaffAnswers(answers map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// ValidateAnswersAllowingGaps validates like ValidateAnswers, but the named questions may stay empty: their answers were
+// erased after their retention period and nobody is asked for them again.
+func (f Form) ValidateAnswersAllowingGaps(answers map[string]any, gaps []string) error {
+	return f.validateAnswers(answers, func(key string) bool { return slices.Contains(gaps, key) })
 }
 
 // ValidateAnswersKeepingGaps is ValidateAnswers for someone who answered

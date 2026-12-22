@@ -421,6 +421,7 @@ type EventFormAnswer struct {
 	SubmittedAt        time.Time          `json:"submitted_at"`
 	TeamID             uuid.UUID          `json:"team_id"`
 	SensitiveChangedAt pgtype.Timestamptz `json:"sensitive_changed_at"`
+	ErasedKeys         []string           `json:"erased_keys"`
 }
 
 type EventFormAssignment struct {
@@ -727,6 +728,7 @@ type EventTeam struct {
 	HiddenBeforeExclusion pgtype.Bool        `json:"hidden_before_exclusion"`
 	AdmittedAt            pgtype.Timestamptz `json:"admitted_at"`
 	SensitiveChangedAt    pgtype.Timestamptz `json:"sensitive_changed_at"`
+	ErasedKeys            []string           `json:"erased_keys"`
 }
 
 type EventTeamFieldConfig struct {

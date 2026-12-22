@@ -72,6 +72,7 @@ type Queries interface {
 	HasIncompleteRequiredEventFormDelivery(context.Context, postgres.HasIncompleteRequiredEventFormDeliveryParams) (bool, error)
 	ListIncompleteRequiredEventFormGates(context.Context, postgres.ListIncompleteRequiredEventFormGatesParams) ([]postgres.ListIncompleteRequiredEventFormGatesRow, error)
 	ListEventFormRecipientCandidates(context.Context, uuid.UUID) ([]postgres.ListEventFormRecipientCandidatesRow, error)
+	ListEventRegistrationErasedKeys(ctx context.Context, arg postgres.ListEventRegistrationErasedKeysParams) ([]postgres.ListEventRegistrationErasedKeysRow, error)
 	ListLatestRegistrationAnswersForUsers(ctx context.Context, arg postgres.ListLatestRegistrationAnswersForUsersParams) ([]postgres.ListLatestRegistrationAnswersForUsersRow, error)
 }
 
@@ -121,6 +122,8 @@ type Answer struct {
 	SubmittedAt                    time.Time
 	// TeamID is the team an answer to a requirement of a team was written for; the nil uuid for the answer of a person.
 	TeamID uuid.UUID
+	// ErasedKeys are the questions whose answers the retention job removed from this row.
+	ErasedKeys []string
 }
 
 // Assignment is the persisted rule needed by the signal hook. It deliberately
@@ -316,7 +319,7 @@ func (r *Repository) ListAnswers(ctx context.Context, eventID, formID uuid.UUID)
 		if err = json.Unmarshal(row.Document, &document); err != nil {
 			return nil, err
 		}
-		answers = append(answers, Answer{EventID: row.EventID, UserID: row.UserID, FormVersionID: row.FormVersionID, FormID: row.FormID, Version: row.Version, Document: document, Name: row.Name, Email: row.Email, Values: values, SubmittedAt: row.SubmittedAt, TeamID: row.TeamID})
+		answers = append(answers, Answer{EventID: row.EventID, UserID: row.UserID, FormVersionID: row.FormVersionID, FormID: row.FormID, Version: row.Version, Document: document, Name: row.Name, Email: row.Email, Values: values, SubmittedAt: row.SubmittedAt, TeamID: row.TeamID, ErasedKeys: row.ErasedKeys})
 	}
 	return answers, nil
 }
@@ -729,6 +732,23 @@ func deliveryToDomain(row postgres.EventFormDelivery) (Delivery, error) {
 		value.CompletedAt = &completedAt
 	}
 	return value, nil
+}
+
+// ErasedRegistrationKeys returns, for the listed users who have any, the questions of the registration form whose answers
+// were erased and not given again.
+func (r *Repository) ErasedRegistrationKeys(ctx context.Context, eventID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID][]string, error) {
+	out := map[uuid.UUID][]string{}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.q.ListEventRegistrationErasedKeys(ctx, postgres.ListEventRegistrationErasedKeysParams{EventID: eventID, UserIds: userIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.UserID] = row.ErasedKeys
+	}
+	return out, nil
 }
 
 // LatestRegistrationAnswers returns each listed user's newest registration

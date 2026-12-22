@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"slices"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,6 +31,12 @@ func missingRequired(form eventFormModel.Form, values map[string]any) []string {
 	return form.MissingRequired(values)
 }
 
+// withoutErased drops the fields whose answers were erased after their retention period: they were answered, nobody is
+// asked for them again.
+func withoutErased(missing, erased []string) []string {
+	return slices.DeleteFunc(missing, func(key string) bool { return slices.Contains(erased, key) })
+}
+
 // blocksSubmissions reports whether the missing fields block solution
 // submissions under the form's policy.
 func blocksSubmissions(form eventFormModel.Form, missing []string) bool {
@@ -43,9 +50,17 @@ func recountParticipantFields(ctx context.Context, forms *eventFormRepo.Reposito
 	if err != nil {
 		return err
 	}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.UserID)
+	}
+	erased, err := forms.ErasedRegistrationKeys(ctx, eventID, ids)
+	if err != nil {
+		return err
+	}
 	counts := make(map[uuid.UUID]int32, len(rows))
 	for _, row := range rows {
-		counts[row.UserID] = int32(len(missingRequired(form, row.Values)))
+		counts[row.UserID] = int32(len(withoutErased(missingRequired(form, row.Values), erased[row.UserID])))
 	}
 	return forms.SetFieldsMissing(ctx, eventID, counts)
 }
@@ -56,7 +71,11 @@ func setParticipantFields(ctx context.Context, forms *eventFormRepo.Repository, 
 	if !form.Enabled || !form.Required || !form.RequireExisting {
 		return nil // nobody is counted while the policy is off (the recount zeroed it)
 	}
-	return forms.SetFieldsMissing(ctx, eventID, map[uuid.UUID]int32{userID: int32(len(missingRequired(form, values)))})
+	erased, err := forms.ErasedRegistrationKeys(ctx, eventID, []uuid.UUID{userID})
+	if err != nil {
+		return err
+	}
+	return forms.SetFieldsMissing(ctx, eventID, map[uuid.UUID]int32{userID: int32(len(withoutErased(missingRequired(form, values), erased[userID])))})
 }
 
 // recountTeamFields recomputes fields_missing of every team of the event
@@ -66,9 +85,13 @@ func recountTeamFields(ctx context.Context, teams *eventTeamRepo.Repository, eve
 	if err != nil {
 		return err
 	}
+	erased, err := teams.ErasedFields(ctx, eventID)
+	if err != nil {
+		return err
+	}
 	counts := make(map[uuid.UUID]int32, len(rows))
 	for _, row := range rows {
-		counts[row.TeamID] = int32(len(missingRequired(form, row.Values)))
+		counts[row.TeamID] = int32(len(withoutErased(missingRequired(form, row.Values), erased[row.TeamID])))
 	}
 	return teams.SetFieldsMissing(ctx, eventID, counts)
 }

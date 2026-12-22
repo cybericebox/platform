@@ -181,7 +181,7 @@ func (u *EventUseCase) ListEventFormAnswers(ctx context.Context, eventID, formID
 	}
 	result := make([]EventFormAnswerView, 0, len(answers))
 	for _, answer := range answers {
-		view := EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, Document: answer.Document, SubmittedAt: answer.SubmittedAt}
+		view := EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, ErasedAnswers: answer.ErasedKeys, Document: answer.Document, SubmittedAt: answer.SubmittedAt}
 		if answer.TeamID != uuid.Nil {
 			team := answer.TeamID
 			view.TeamID = &team

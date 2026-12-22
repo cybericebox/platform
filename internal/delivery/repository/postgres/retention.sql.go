@@ -1316,7 +1316,11 @@ WITH doomed AS (
     LIMIT $2
     FOR UPDATE OF a SKIP LOCKED)
 UPDATE event_form_answers a
-SET answers = a.answers - doomed.keys
+SET answers     = a.answers - doomed.keys,
+    erased_keys = ARRAY(SELECT DISTINCT k
+                        FROM unnest(a.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (a.erased_keys)
+                           OR (a.answers ? k AND a.answers -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
 FROM doomed
 WHERE a.form_version_id = doomed.form_version_id
   AND a.user_id = doomed.user_id
@@ -1353,7 +1357,11 @@ WITH doomed AS (
     LIMIT $2
     FOR UPDATE OF t SKIP LOCKED)
 UPDATE event_teams t
-SET extra_fields = t.extra_fields - doomed.keys
+SET extra_fields = t.extra_fields - doomed.keys,
+    erased_keys  = ARRAY(SELECT DISTINCT k
+                        FROM unnest(t.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (t.erased_keys)
+                           OR (t.extra_fields ? k AND t.extra_fields -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
 FROM doomed
 WHERE t.id = doomed.id
 `

@@ -248,8 +248,10 @@ type ParticipantFormAnswerView struct {
 	Name, Email string
 	FormVersion int32
 	Answers     map[string]any
-	Document    eventContentModel.Document
-	SubmittedAt time.Time
+	// ErasedAnswers: questions whose answers were removed after their retention period (the page says «deleted»).
+	ErasedAnswers []string
+	Document      eventContentModel.Document
+	SubmittedAt   time.Time
 }
 
 type EventFormView struct {
@@ -294,6 +296,8 @@ type EventFormAnswerView struct {
 	FormVersionID uuid.UUID
 	Version       int32
 	Answers       map[string]any
+	// ErasedAnswers: questions whose answers were removed after their retention period (the page says «deleted»).
+	ErasedAnswers []string
 	Document      eventContentModel.Document
 	SubmittedAt   time.Time
 	// TeamID is the team an answer to a requirement of a team stands for; nil for the answer of a person. Every answer a person
@@ -479,10 +483,12 @@ type OwnTeamView struct {
 	CaptainID         uuid.UUID
 	MemberCount       int32
 	ExtraFields       map[string]any
-	Role              participantModel.TeamRole
-	Admitted          bool
-	MinTeamSize       int32
-	MaxTeamSize       int32
+	// ErasedFields: team questions whose answers were removed after their retention period.
+	ErasedFields []string
+	Role         participantModel.TeamRole
+	Admitted     bool
+	MinTeamSize  int32
+	MaxTeamSize  int32
 	// MissingFields lists the required team fields still unfilled (the
 	// organizer asked every team for them); BlockingFields: solutions cannot
 	// be submitted until they are.
@@ -504,6 +510,7 @@ type TeamView struct {
 	Hidden             bool
 	MemberCount        int32
 	ExtraFields        map[string]any
+	ErasedFields       []string
 	FieldsMissing      int32 // required team fields left unfilled
 	CreatedAt          time.Time
 	Members            []TeamMemberView
@@ -957,9 +964,11 @@ type TeamRosterMemberView struct {
 // OwnParticipantAnswersView is the caller's registration answers with the
 // latest participant form and whether they can still be edited.
 type OwnParticipantAnswersView struct {
-	Form     ParticipantFormView
-	Answers  map[string]any
-	Editable bool
+	Form    ParticipantFormView
+	Answers map[string]any
+	// ErasedAnswers: questions whose answers were removed after their retention period (the page says «deleted»).
+	ErasedAnswers []string
+	Editable      bool
 	// Missing lists the required fields the caller must still fill (the
 	// organizer asked everyone for them); Blocking: solutions cannot be
 	// submitted until they do.
@@ -1210,6 +1219,8 @@ type ParticipantView struct {
 	CreatedAt                     time.Time
 	DecidedAt                     *time.Time
 	Answers                       map[string]any
+	// ErasedAnswers: questions whose answers were removed after their retention period (the page says «deleted»).
+	ErasedAnswers []string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
 	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown

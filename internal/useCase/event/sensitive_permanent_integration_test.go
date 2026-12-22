@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
 // permanentAges is how many days ago each moment of a permanent event happened; a negative number: it never did.
@@ -49,12 +50,12 @@ func TestSensitiveAnswersOfAPermanentEvent(t *testing.T) {
 		ages               permanentAges
 		answer, file, team bool
 	}{
-		"accepted lately": {permanentAges{approved, 100, 10, 100, 100, 10, 100}, true, true, true},
-		"accepted long ago": {permanentAges{approved, 100, 31, 40, 40, 31, 40}, false, false, false},
-		"answered after the acceptance": {permanentAges{approved, 100, 90, 10, 10, 90, 10}, true, true, true},
+		"accepted lately":                        {permanentAges{approved, 100, 10, 100, 100, 10, 100}, true, true, true},
+		"accepted long ago":                      {permanentAges{approved, 100, 31, 40, 40, 31, 40}, false, false, false},
+		"answered after the acceptance":          {permanentAges{approved, 100, 90, 10, 10, 90, 10}, true, true, true},
 		"no manual acceptance: from taking part": {permanentAges{approved, 31, never, 31, 31, 31, never}, false, false, false},
 		"taking part lately without a decision":  {permanentAges{approved, 10, never, 10, 10, 10, never}, true, true, true},
-		"an application that waits": {permanentAges{participantModel.StatusPending, 200, never, 200, 200, never, 200}, true, true, true},
+		"an application that waits":              {permanentAges{participantModel.StatusPending, 200, never, 200, 200, never, 200}, true, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFlagAttemptFixture(t)
@@ -114,3 +115,56 @@ func TestSensitiveRetentionMarks(t *testing.T) {
 }
 
 func contains(text, part string) bool { return strings.Contains(text, part) }
+
+// An erased answer was given: the person and the team are not asked for it again and not blocked, the pages say it was
+// deleted, and a new answer takes it off the list.
+func TestErasedSensitiveAnswersAreNotAskedAgain(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	f.sensitiveData(t)
+	// Both forms ask everyone and block submissions; the sensitive questions are required.
+	required := `{"blocks":[{"id":"a","type":"field","key":"city","input":"text","label":"City","editable":true},{"id":"b","type":"field","key":"passport","input":"text","label":"Passport","sensitive":true,"required":true}]}`
+	f.sql(t, "UPDATE event_form_versions SET document = $1::jsonb, required = true, require_existing = true, block_submissions = true", required)
+	f.sql(t, `UPDATE event_team_field_configs SET required = true, require_existing = true, block_submissions = true,
+		document = '{"blocks":[{"id":"a","type":"field","key":"school","input":"text","label":"School"},{"id":"b","type":"field","key":"coach_phone","input":"text","label":"Coach","sensitive":true,"required":true}]}'`)
+	f.endedDaysAgo(t, 31)
+	f.purgeSensitive(t)
+	f.sql(t, "UPDATE events SET finish_at = now() + interval '30 days', withdraw_at = now() + interval '60 days' WHERE id = $1", f.eventID)
+
+	own, err := f.uc.GetOwnParticipantAnswers(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"passport"}, own.ErasedAnswers)
+	require.Empty(t, own.Missing)
+	require.False(t, own.Blocking)
+	// Another answer can be changed without giving the erased one again.
+	_, err = f.uc.UpdateOwnParticipantAnswers(ctx, f.eventID, f.captainID, map[string]any{"city": "Lviv"})
+	require.NoError(t, err)
+	var missing int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT fields_missing FROM event_participants WHERE event_id = $1 AND user_id = $2", f.eventID, f.captainID).Scan(&missing))
+	require.Zero(t, missing)
+
+	team, err := f.uc.GetOwnTeam(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"coach_phone"}, team.ErasedFields)
+	require.Empty(t, team.MissingFields)
+	require.False(t, team.BlockingFields)
+
+	list, err := f.uc.ListTeams(ctx, event.ListTeamsFilter{EventID: f.eventID})
+	require.NoError(t, err)
+	found := false
+	for _, v := range list.Teams {
+		if v.ID == f.blueID {
+			found = true
+			require.Equal(t, []string{"coach_phone"}, v.ErasedFields)
+		}
+	}
+	require.True(t, found)
+
+	answered, err := f.uc.UpdateOwnParticipantAnswers(ctx, f.eventID, f.captainID, map[string]any{"passport": "EF000000"})
+	require.NoError(t, err)
+	require.Empty(t, answered.ErasedAnswers)
+	f.sql(t, `UPDATE event_teams SET extra_fields = extra_fields || '{"coach_phone":"+380500000000"}' WHERE id = $1`, f.blueID)
+	team, err = f.uc.GetOwnTeam(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Empty(t, team.ErasedFields)
+}

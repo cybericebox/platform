@@ -140,7 +140,11 @@ func (u *EventUseCase) SubmitParticipantForm(ctx context.Context, eventID, userI
 	if err != nil {
 		return ParticipantFormAnswerView{}, err
 	}
-	if err = form.Form.ValidateAnswers(bound.values); err != nil {
+	erased, err := u.forms.ErasedRegistrationKeys(ctx, eventID, []uuid.UUID{userID})
+	if err != nil {
+		return ParticipantFormAnswerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant answers").Err()
+	}
+	if err = form.Form.ValidateAnswersAllowingGaps(bound.values, erased[userID]); err != nil {
 		return ParticipantFormAnswerView{}, participantAnswersError(err)
 	}
 	answer, err := u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: form.ID, Values: bound.values, SubmittedAt: time.Now().UTC()})
@@ -171,7 +175,7 @@ func (u *EventUseCase) ListParticipantFormAnswers(ctx context.Context, eventID u
 	}
 	out := make([]ParticipantFormAnswerView, 0, len(answers))
 	for _, answer := range answers {
-		out = append(out, ParticipantFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersion: answer.Version, Answers: answer.Values, Document: answer.Document, SubmittedAt: answer.SubmittedAt})
+		out = append(out, ParticipantFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersion: answer.Version, Answers: answer.Values, ErasedAnswers: answer.ErasedKeys, Document: answer.Document, SubmittedAt: answer.SubmittedAt})
 	}
 	return out, nil
 }

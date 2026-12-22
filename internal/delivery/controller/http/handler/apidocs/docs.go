@@ -40342,6 +40342,12 @@ const docTemplate = `{
                 "Email": {
                     "type": "string"
                 },
+                "ErasedAnswers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "FieldsMissing": {
                     "type": "integer"
                 },
@@ -40453,6 +40459,12 @@ const docTemplate = `{
                 },
                 "Email": {
                     "type": "string"
+                },
+                "ErasedAnswers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "FieldsMissing": {
                     "type": "integer"
@@ -42752,6 +42764,12 @@ const docTemplate = `{
                 },
                 "CreatedAt": {
                     "type": "string"
+                },
+                "ErasedFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "ExtraFields": {
                     "type": "object",
@@ -47217,6 +47235,12 @@ const docTemplate = `{
                     "description": "CanAppeal: the latest decision about the team can be appealed now; the page shows the appeal button only then.",
                     "type": "boolean"
                 },
+                "ErasedFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "ExtraFields": {
                     "type": "object",
                     "additionalProperties": {}
@@ -47278,6 +47302,13 @@ const docTemplate = `{
                 },
                 "Editable": {
                     "type": "boolean"
+                },
+                "ErasedAnswers": {
+                    "description": "ErasedAnswers: questions whose answers were removed after their retention period; they are not asked again.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Form": {
                     "$ref": "#/definitions/eventself.participantFormResponse"

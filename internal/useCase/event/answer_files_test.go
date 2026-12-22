@@ -35,7 +35,7 @@ type answerFileFixture struct {
 
 func newAnswerFileFixture(t *testing.T) answerFileFixture {
 	t.Helper()
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	media := &brandMediaFake{file: mediaModel.File{ID: uuid.Must(uuid.NewV7()), SizeBytes: 9}}
 	f := answerFileFixture{q: q, media: media, uc: event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: media, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}}),
@@ -126,7 +126,7 @@ func TestSubmitParticipantFormRejectsSomeoneElsesUpload(t *testing.T) {
 
 // A finished event takes no more registration answers from anyone logged in.
 func TestSubmitParticipantFormIsRefusedAfterTheEventFinished(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())

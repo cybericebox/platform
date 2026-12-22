@@ -622,7 +622,7 @@ func (q *Queries) GetEventForm(ctx context.Context, arg GetEventFormParams) (Get
 }
 
 const getEventFormAnswer = `-- name: GetEventFormAnswer :one
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at, answer.erased_keys
 FROM event_form_answers answer
 WHERE answer.event_id = $1
   AND answer.user_id = $2
@@ -648,6 +648,7 @@ func (q *Queries) GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswer
 		&i.SubmittedAt,
 		&i.TeamID,
 		&i.SensitiveChangedAt,
+		&i.ErasedKeys,
 	)
 	return i, err
 }
@@ -1075,7 +1076,7 @@ func (q *Queries) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.U
 }
 
 const listEventFormAnswers = `-- name: ListEventFormAnswers :many
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at, version.version, version.form_id, version.document,
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at, answer.erased_keys, version.version, version.form_id, version.document,
        TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
        person.email
 FROM event_form_answers answer
@@ -1099,6 +1100,7 @@ type ListEventFormAnswersRow struct {
 	SubmittedAt        time.Time          `json:"submitted_at"`
 	TeamID             uuid.UUID          `json:"team_id"`
 	SensitiveChangedAt pgtype.Timestamptz `json:"sensitive_changed_at"`
+	ErasedKeys         []string           `json:"erased_keys"`
 	Version            int32              `json:"version"`
 	FormID             uuid.UUID          `json:"form_id"`
 	Document           []byte             `json:"document"`
@@ -1123,6 +1125,7 @@ func (q *Queries) ListEventFormAnswers(ctx context.Context, arg ListEventFormAns
 			&i.SubmittedAt,
 			&i.TeamID,
 			&i.SensitiveChangedAt,
+			&i.ErasedKeys,
 			&i.Version,
 			&i.FormID,
 			&i.Document,
@@ -2281,7 +2284,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (form_version_id, user_id, team_id) DO UPDATE
 SET answers = EXCLUDED.answers,
     submitted_at = EXCLUDED.submitted_at
-RETURNING event_id, user_id, form_version_id, answers, submitted_at, team_id, sensitive_changed_at
+RETURNING event_id, user_id, form_version_id, answers, submitted_at, team_id, sensitive_changed_at, erased_keys
 `
 
 type UpsertEventFormAnswerParams struct {
@@ -2311,6 +2314,7 @@ func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventForm
 		&i.SubmittedAt,
 		&i.TeamID,
 		&i.SensitiveChangedAt,
+		&i.ErasedKeys,
 	)
 	return i, err
 }
