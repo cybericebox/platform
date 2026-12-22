@@ -287,5 +287,5 @@ export function ChallengesBoard() {
         showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
         view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking}
         onRefresh={() => void challenges.refetch()} banners={finishedBanner || undefined} countdown={countdown}
-        onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, {...result, Practice: "Practice" in result && result.Practice}, new Date().toISOString())} />;
+        onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;
 }

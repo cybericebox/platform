@@ -19,6 +19,9 @@ export const participantSchema = z.object({
     Answers: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
     // How many required registration fields are unfilled (0 = complete or not asked).
     FieldsMissing: z.number().int().default(0),
+    // What became of the mail of a pending invitation: none, waiting, accepted (our mail server took it; nothing says it was
+    // read), deferred, failed; "" for any other row. An older backend sends none of it.
+    InvitationMail: z.string().nullish().transform(value => value ?? ""),
     // The last request on the event and the last laboratory access (VPN or proxy); null = never.
     LastSeenAt: z.string().nullish().transform(value => value ?? null),
     LastLabAt: z.string().nullish().transform(value => value ?? null),

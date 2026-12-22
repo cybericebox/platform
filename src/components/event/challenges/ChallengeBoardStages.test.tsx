@@ -18,8 +18,8 @@ beforeEach(() => {window.history.replaceState(null, "", "/challenges");});
 afterEach(cleanup);
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const open: BoardStage = {ID: uuid(1), Name: "Другий", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: false, State: "open"};
-const closed: BoardStage = {ID: uuid(2), Name: "Перший", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", Returnable: true, State: "closed"};
+const open: BoardStage = {ID: uuid(1), Name: "Другий", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "open"};
+const closed: BoardStage = {ID: uuid(2), Name: "Перший", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", State: "closed"};
 
 function task(n: number, group: number, extra: Partial<OwnChallenge> = {}): OwnChallenge {
     return challengeSchema.parse({
@@ -99,7 +99,7 @@ describe("the board filters", () => {
 });
 
 
-it("keeps returnable ended-stage history in all/closed views and excludes it from open despite an unresolved ready Lab", () => {
+it("keeps ended-stage history in all/closed views and excludes it from open despite an unresolved ready Lab", () => {
     const ended = task(7, 1, {StageID: closed.ID, Closed: false});
     const solvedHistory = task(8, 1, {StageID: closed.ID, Closed: false, SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 37});
     renderBoard([ended, solvedHistory], [closed]);
@@ -124,8 +124,8 @@ it("reloads the selected group from the URL, ignoring the legacy category parame
     renderBoard([task(1, 1), task(2, 2)], []);
     expect(names()).toEqual(["Завдання 1", "Завдання 2"]);
 });
-it("keeps fully solved groups as one quiet line under Open, counting practice as solved", () => {
-    renderBoard([task(1, 1, {SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 75}), task(2, 1, {Practice: true}), task(3, 2)], []);
+it("keeps fully solved groups as one quiet line under Open", () => {
+    renderBoard([task(1, 1, {SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 75}), task(2, 1, {SolvedAt: "2026-10-01T09:30:00Z", AwardedPoints: 50}), task(3, 2)], []);
     fireEvent.click(status("Відкриті"));
     const done=screen.getByRole("region",{name:"Група 1"});
     expect(done.textContent).toBe("Група 1"); expect(done.querySelector(".ib-tiles")).toBeNull();

@@ -148,7 +148,8 @@ export async function manageApiError(response: Response): Promise<ManageApiError
 
 // InfrastructureAllowed is the admin's creation-time decision; it gates “Stands”.
 // CanExport: CSV exports and report downloads (owner, write moderators, platform admins; never a viewer).
-const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().default(false)});
+// Keys: the event keys the caller holds (absent from an older backend: then CanManage decides).
+const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().default(false), Keys: z.array(z.string()).optional()});
 const nameSchema = z.object({Name: z.string()});
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {

@@ -40,7 +40,7 @@ vi.mock("@/api/manageParticipants", async original => ({
 const person = (id: string, name: string, extra: Partial<ManageParticipantDetail> = {}): ManageParticipantDetail => ({
     UserID: id, Name: name, Email: `${id}@test.test`, Pseudonym: "", DisplayName: name, TeamID: null, TeamName: "", Hidden: false, Invited: false, InvitedToTeam: false,
     InvitedTeamID: null, InvitedTeamName: "", InvitationSentAt: null, InvitationExpired: false, InvitationAwaitingPublication: false, Status: 2, CreatedAt: "2026-09-01T10:00:00Z", DecidedAt: null,
-    Answers: {}, FieldsMissing: 0, LastSeenAt: null, LastLabAt: null, TeamRole: null, JoinedVia: "open", Attempts: 0, Solves: 0, ...extra,
+    Answers: {}, FieldsMissing: 0, InvitationMail: "", LastSeenAt: null, LastLabAt: null, TeamRole: null, JoinedVia: "open", Attempts: 0, Solves: 0, ...extra,
 });
 const ID_LIST = "11111111-1111-4111-8111-111111111111";
 const ID_OTHER = "22222222-2222-4222-8222-222222222222";

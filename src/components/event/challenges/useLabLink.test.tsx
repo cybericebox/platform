@@ -305,7 +305,7 @@ it("a current board without the active task cannot authorize the old pending acc
 it("fences a pending ready Lab link synchronously when its returnable stage closes, before modal rerender", async () => {
     const board = boardValue(runningLab, false) as OwnBoard;
     const stageID = "00000000-0000-4000-8000-000000000666";
-    const stage = {ID: stageID, Name: "Stage", OpensAt: "2026-10-08T10:00:00Z", ClosesAt: "2026-10-08T12:00:00Z", Returnable: true, State: "open" as const};
+    const stage = {ID: stageID, Name: "Stage", OpensAt: "2026-10-08T10:00:00Z", ClosesAt: "2026-10-08T12:00:00Z", State: "open" as const};
     board.Challenges[0].StageID = stageID; board.Stages = [stage];
     client.setQueryData(["event-own-challenges", "e"], board);
     client.setQueryData(["event-lab-lifecycle", "participant", "e", runningLab.ID], runningLab);

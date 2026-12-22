@@ -73,7 +73,7 @@ describe("AnswerReview", () => {
         mount();
         await screen.findByText("answer of First");
         fireEvent.click(screen.getByRole("button", {name: "Прийняти"}));
-        expect((await screen.findByRole("alert")).textContent).toMatch(/^Цю відповідь уже вирішив\(ла\) Андрій о \d{2}:\d{2}$/);
+        expect((await screen.findByRole("alert")).textContent).toMatch(/^Рішення вже є: Андрій, \d{2}:\d{2}$/);
     });
     it("keeps the answer on the screen when the queue refreshes without it, and turns the decisions off", async () => {
         api.queue.mockResolvedValueOnce(page(item(1, "First"), item(2, "Second"))).mockResolvedValue(page(item(2, "Second")));
