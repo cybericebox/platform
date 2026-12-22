@@ -1,12 +1,16 @@
 package event
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
 type readinessResponse struct {
@@ -54,10 +58,23 @@ func (h *Handler) getReadiness(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
 	view, err := h.useCase.GetEventReadiness(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
+	}
+	// The short flag templates are a fact about the tasks: only who may read tasks gets them (the data key of the route).
+	if tasksErr := h.requireManageFor(ctx.Request.Context(), eventID, claims.UserID, authz.EventTasksRead); tasksErr != nil {
+		if !errors.Is(tasksErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
+			response.AbortWithError(ctx, tasksErr)
+			return
+		}
+		view.ShortFlags = nil
 	}
 	out := readinessResponse{
 		Ready:            view.Ready,

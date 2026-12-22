@@ -6,7 +6,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 )
 
-// ParticipantObjectCode — next free detail code: 31
+// ParticipantObjectCode — next free detail code: 37
 var (
 	ErrRegistrationClosed = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("Registration is closed for this event").WithDetailCode(1)

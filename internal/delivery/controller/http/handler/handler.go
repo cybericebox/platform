@@ -18,6 +18,7 @@ import (
 	errorJournalHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/errorJournal"
 	eventHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/event"
 	eventAnalyticsHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventAnalytics"
+	eventStaffHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventStaff"
 	eventselfHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/eventself"
 	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
 	fairplayHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/fairplay"
@@ -63,6 +64,7 @@ type (
 		adminAuditHandler.IUseCase
 		clientAddressHandler.IUseCase
 		accessGroupHandler.IUseCase
+		eventStaffHandler.IUseCase
 		fairplayHandler.IUseCase
 		dashboardHandler.IUseCase
 		errorJournalHandler.IUseCase
@@ -119,6 +121,7 @@ func (h *Handler) Init(router *gin.Engine) {
 		adminAuditHandler.New(h.useCase, h.prot).Init(baseAPI)
 		clientAddressHandler.New(h.useCase, h.prot).Init(baseAPI)
 		accessGroupHandler.New(h.useCase, h.prot).Init(baseAPI)
+		eventStaffHandler.New(h.useCase, h.prot).Init(baseAPI)
 		fairplayHandler.New(h.useCase, h.prot).Init(baseAPI)
 		dashboardHandler.New(h.useCase, h.prot).Init(baseAPI)
 		errorJournalHandler.New(h.useCase, h.prot).Init(baseAPI)

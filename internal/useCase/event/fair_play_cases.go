@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -330,6 +331,25 @@ func intPtr(v pgtype.Int2) *int {
 }
 
 // ListFairPlayCases lists the cases of an event, the open and the stronger first.
+// FairPlayTaskView is a task of the event as the page of the jury names it: the id a case carries and the name.
+type FairPlayTaskView struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// FairPlayTasks names the tasks of the event, so the page of the jury needs no other part of the panel to show a case.
+func (u *EventUseCase) FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]FairPlayTaskView, error) {
+	rows, err := u.repo.ListFairPlayTasks(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the tasks for the fair play page").Err()
+	}
+	out := make([]FairPlayTaskView, len(rows))
+	for i, r := range rows {
+		out[i] = FairPlayTaskView{ID: r.ID, Name: r.Name}
+	}
+	return out, nil
+}
+
 func (u *EventUseCase) ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f FairPlayCaseFilter, limit int) ([]FairPlayCaseView, error) {
 	if limit <= 0 || limit > MaxFairPlayCasePage {
 		limit = MaxFairPlayCasePage
@@ -491,6 +511,18 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	caseTeams := make([]uuid.UUID, 0, len(current.Teams))
+	for _, t := range current.Teams {
+		caseTeams = append(caseTeams, t.ID)
+	}
+	// The teams of the case are locked, in one order, before anything counts the decisions in force: two decisions about one team
+	// (a new one and a revision of another) go one after the other and each sees the other's result.
+	sort.Slice(caseTeams, func(a, b int) bool { return caseTeams[a].String() < caseTeams[b].String() })
+	for _, teamID := range caseTeams {
+		if _, lockErr := txRepo.LockEventTeamForReport(txCtx, postgres.LockEventTeamForReportParams{TeamID: teamID, EventID: eventID}); lockErr != nil && !repositoryTools.IsObjectNotFoundError(lockErr) && !errors.Is(lockErr, pgx.ErrNoRows) {
+			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(lockErr).WithMessage("Failed to lock the team of the case").Err()
+		}
+	}
 	var previous *postgres.GetFairPlayDecisionTargetsRow
 	restored := 0
 	if revise {
@@ -627,7 +659,19 @@ type FairPlayTimelineRow struct {
 
 // FairPlayTimeline puts two teams of the event side by side, task by task. Computed when the page opens, nothing is kept: it
 // is for the page of a case and for any two teams a person chose.
-func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID) ([]FairPlayTimelineRow, error) {
+//
+// juryView is a juror who is no organiser: they read the pair only when a case or a report they may read names both teams.
+// The answer is the one of a team that does not exist, so it does not tell which pairs have a case.
+func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]FairPlayTimelineRow, error) {
+	if juryView {
+		together, err := u.repo.FairPlayTeamsStandTogether(ctx, postgres.FairPlayTeamsStandTogetherParams{EventID: eventID, TeamA: teamA, TeamB: teamB})
+		if err != nil {
+			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check the teams of the timeline").Err()
+		}
+		if !together {
+			return nil, fairPlayCaseModel.ErrFairPlayCaseNotFound.Err()
+		}
+	}
 	for _, id := range []uuid.UUID{teamA, teamB} {
 		if _, err := eventTeamRepo.New(u.repo).GetByID(ctx, eventID, id); err != nil {
 			if repositoryTools.IsObjectNotFoundError(err) {

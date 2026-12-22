@@ -133,6 +133,8 @@ DELETE /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretI
 PUT    /api/events/:id/manage/registry-secrets/:secretId | event(:id) | :secretId
 POST   /api/events/:id/manage/registry-secrets/:secretId/check | event(:id) | :secretId
 PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | event(:id) | :attemptID
+DELETE /api/events/:id/manage/staff/:staffID | event(:id) | :staffID
+PATCH  /api/events/:id/manage/staff/:staffID | event(:id) | :staffID
 DELETE /api/events/:id/manage/stages/:stageID | event(:id) | :stageID
 PUT    /api/events/:id/manage/stages/:stageID | event(:id) | :stageID
 GET    /api/events/:id/manage/stages/:stageID/teams | event(:id) | :stageID

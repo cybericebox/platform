@@ -190,6 +190,8 @@ func (u *EventUseCase) ListOwnFairPlayReports(ctx context.Context, eventID, user
 type FairPlayReportFilter struct {
 	Kind, Status string
 	TeamID       uuid.UUID
+	// JuryView: a juror who is no organiser reads the appeals and the reports a case is tied to, and no other problem.
+	JuryView bool
 }
 
 // ListFairPlayReports lists the reports of an event, the open and the newest first.
@@ -197,7 +199,7 @@ func (u *EventUseCase) ListFairPlayReports(ctx context.Context, eventID uuid.UUI
 	if limit <= 0 || limit > MaxFairPlayCasePage {
 		limit = MaxFairPlayCasePage
 	}
-	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, RowLimit: int32(limit)})
+	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, RowLimit: int32(limit)})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the reports").Err()
 	}
@@ -332,11 +334,20 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	// The report is locked first: a second call (another organiser, a double click) waits and then finds the case the first one made.
+	if _, err = txRepo.LockFairPlayReport(txCtx, postgres.LockFairPlayReportParams{ID: reportID, EventID: eventID}); err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayReportNotFound.Err()
+		}
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the report").Err()
+	}
 	r, err := u.getFairPlayReport(txCtx, txRepo, eventID, reportID)
 	if err != nil {
 		return FairPlayCaseDetailView{}, err
 	}
 	if r.OpenedCaseID.Valid {
+		// The transaction ends before the read: a read on another connection while this one is held stops everything once the pool is full.
+		_ = unit.Restore()
 		return u.GetFairPlayCase(ctx, eventID, r.OpenedCaseID.UUID)
 	}
 	c := fairPlayCaseModel.Case{Rule: fairPlayCaseModel.RuleReport, Level: fairPlayCaseModel.LevelCheck, Key: "report:" + reportID.String(),

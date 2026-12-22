@@ -28,11 +28,21 @@ type fairPlayHTTPUC struct {
 	opened                uuid.UUID
 	decider               uuid.UUID
 	timeline              [2]uuid.UUID
+	juryView              bool
 	err                   error
 }
 
 func (u *fairPlayHTTPUC) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (u *fairPlayHTTPUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return nil }
+
+func (u *fairPlayHTTPUC) FairPlayTasks(context.Context, uuid.UUID) ([]eventUseCase.FairPlayTaskView, error) {
+	return []eventUseCase.FairPlayTaskView{{ID: uuid.Must(uuid.NewV7()), Name: "Task"}}, nil
+}
+
+// No jury in this event: today's gate decides who decides.
+func (u *fairPlayHTTPUC) VerdictHolder(context.Context, uuid.UUID) (bool, bool, error) {
+	return false, false, nil
+}
 
 func (u *fairPlayHTTPUC) ListFairPlayCases(_ context.Context, _ uuid.UUID, f eventUseCase.FairPlayCaseFilter, limit int) ([]eventUseCase.FairPlayCaseView, error) {
 	u.filter, u.limit = f, limit
@@ -78,8 +88,8 @@ func (u *fairPlayHTTPUC) OpenFairPlayCaseFromReport(_ context.Context, _, id, by
 	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: uuid.Must(uuid.NewV7()), Rule: "report"}}, nil
 }
 
-func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error) {
-	u.timeline = [2]uuid.UUID{a, b}
+func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error) {
+	u.timeline, u.juryView = [2]uuid.UUID{a, b}, juryView
 	return []eventUseCase.FairPlayTimelineRow{}, nil
 }
 

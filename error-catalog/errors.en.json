@@ -348,6 +348,9 @@
   "24004": "The reason is missing or too long",
   "24005": "The team and the task to annul must be given and the team must be in the case",
   "24008": "The report is not valid",
+  "24104": "This role cannot have an end date yet",
+  "24105": "The e-mail address is not valid",
+  "24106": "This role cannot be given at the event",
   "30101": "Setting not found",
   "30201": "Notification dispatch not found",
   "30202": "Notification template not found",
@@ -427,6 +430,8 @@
   "33911": "The event was not found",
   "34001": "Fair play case not found",
   "34006": "Report not found",
+  "34101": "The staff member was not found",
+  "34109": "The event was not found",
   "40211": "Event already has its own template for this notification type",
   "40903": "Exercise with this name already exists",
   "41102": "Event with this tag already exists",
@@ -482,6 +487,8 @@
   "63905": "You cannot change a group you are a member of",
   "63906": "You cannot change your own membership of a group",
   "63907": "You can only give what you hold yourself at that scope",
+  "64102": "The owner of the event changes only by the transfer of ownership",
+  "64103": "You cannot change your own access to the event",
   "70219": "Inbox request is already resolved",
   "70228": "A broadcast template with this name already exists",
   "70229": "The broadcast is not being sent",
@@ -704,5 +711,8 @@
   "74007": "The team has too many reports waiting for an answer",
   "74009": "The report is answered already",
   "74010": "There is no decision about the team to appeal against",
-  "74011": "An appeal is answered by someone other than the person who decided"
+  "74011": "An appeal is answered by someone other than the person who decided",
+  "74107": "This access comes through a group and is changed in the group",
+  "74110": "Too many invitations are waiting in this event, withdraw some first",
+  "74111": "This address was written to a moment ago, try again later"
 }

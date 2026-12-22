@@ -136,8 +136,8 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
 	q.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user"}, nil)
-	// Looked at before the transaction and again inside it, under the lock of the person.
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
+	// Looked at before the transaction, inside it under the lock of the person, and by the drop after it.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(3)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
@@ -145,7 +145,12 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
 		return postgres.EventManager(a), nil
 	})
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
+		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
+	// The demotion wrote the drop in its transaction; the step after the commit does it at once.
+	pendingLabClientDrops = []postgres.EventLabClientDrop{{ID: 1, EventID: eventID, UserID: userID}}
+	t.Cleanup(func() { pendingLabClientDrops = nil })
 	_, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: userID, Role: int16(eventManagerModel.RoleViewer)})
 	require.NoError(t, err)
 	require.Len(t, infra.deleted, 1)

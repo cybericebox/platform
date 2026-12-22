@@ -47,6 +47,9 @@ func legacyEventClass(layers []string) string {
 	switch {
 	case has("eventAnalytics.requireSensitive"):
 		return "sensitive"
+	case has("event.requireFairPlayRead", "event.requireVerdict", "event.requireReportAnswer"):
+		// The gate of the cases, the decision and the answers is the sensitive level: an owner, a moderator or events.write.
+		return "sensitive"
 	case has("eventAnalytics.requireExport"):
 		return "export"
 	case has("event.requireManage", "messaging.requireManage", "mail.requireManage", "imageRegistry.requireManage"):

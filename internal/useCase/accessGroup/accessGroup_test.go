@@ -573,3 +573,15 @@ func TestRevokeNeedsTheRoleTheCallerRemoves(t *testing.T) {
 	assert.Len(t, h.repo.grants, 1)
 	assert.Zero(t, h.uow.saved)
 }
+
+// A platform key (events.staff.update, events.staff.delete) is held at the platform: an admin who holds it gives a role to a
+// group at any event and takes it away, though the key is not an event key.
+func TestAPlatformAdminGrantsAndRevokesAtAnEventThroughThePlatformKey(t *testing.T) {
+	event := id()
+	h, ctx := setup(authz.Admin, nil)
+	h.repo.events[event] = true
+	g := h.repo.addGroup(false)
+	grantID, err := h.uc.GrantToGroup(ctx, g, accessGroup.GrantInput{Role: authz.EventAnalyst, Scope: authz.ScopeEvent, EventID: event})
+	require.NoError(t, err)
+	require.NoError(t, h.uc.RevokeFromGroup(ctx, g, grantID))
+}

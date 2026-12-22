@@ -33,6 +33,11 @@ const (
 	// ClientAddresses is how long a client address is kept on a sign-in attempt, a flag attempt and an admin audit
 	// entry; then the address is erased (the sign-in attempt row goes). Fixed, not policy.
 	ClientAddresses = 90 * day
+	// StaffLetterAttempts is how long the address of a letter of a staff invitation is kept for the limits of the letters (they need a day).
+	// Fixed, not policy.
+	StaffLetterAttempts = 2 * day
+	// StaffInvitationAfterEnd is how long a staff invitation that is closed or ran out unclaimed keeps its address. Fixed, not policy.
+	StaffInvitationAfterEnd = 30 * day
 	// SensitiveAfterEventEnd is how long after the end of the event (or after the rejection of an application) the answers
 	// to sensitive questions and the files uploaded to them are kept. Fixed, not policy: the form promises this number.
 	SensitiveAfterEventEnd = 30 * day
@@ -113,6 +118,10 @@ type (
 		ClientAddressesBefore time.Time
 		// SensitiveBefore: answers to sensitive questions of events that ended, and of applications rejected, before it go.
 		SensitiveBefore time.Time
+		// StaffLetterAttemptsBefore: the attempts to write to an address before it go.
+		StaffLetterAttemptsBefore time.Time
+		// StaffInvitationsEndedBefore: the staff invitations closed, or run out unclaimed, before it go.
+		StaffInvitationsEndedBefore time.Time
 	}
 )
 
@@ -174,6 +183,8 @@ func (p Policy) Cutoffs(now time.Time) Cutoffs {
 		AnalyticsEventsEndedBefore:     now.Add(-p.EventAnalyticsAfterEnd),
 		ClientAddressesBefore:          now.Add(-ClientAddresses),
 		SensitiveBefore:                now.Add(-SensitiveAfterEventEnd),
+		StaffLetterAttemptsBefore:      now.Add(-StaffLetterAttempts),
+		StaffInvitationsEndedBefore:    now.Add(-StaffInvitationAfterEnd),
 	}
 }
 

@@ -179,6 +179,12 @@ func (s *fakeStore) PurgeDeletedAccounts(_ context.Context, at time.Time, _ int3
 func (s *fakeStore) PurgeExpiredEventInvitations(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("invitations", before)
 }
+func (s *fakeStore) PurgeStaffLetterAttempts(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("staff_attempts", before)
+}
+func (s *fakeStore) PurgeStaffInvitations(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("staff_invitations", before)
+}
 func (s *fakeStore) PurgeUnconfirmedAccounts(_ context.Context, before, _ time.Time, _ int32) (int64, error) {
 	return s.purge("pending", before)
 }

@@ -712,3 +712,22 @@ WITH doomed AS (
 DELETE FROM file_references r
 WHERE r.ref_type = 'event_answer_file'
   AND r.ref_id IN (SELECT file_id FROM doomed);
+
+-- name: PurgeStaffLetterAttempts :execrows
+-- The addresses a staff invitation wrote to. The limits of the letters need one day of them, so two days are kept.
+DELETE FROM event_staff_letter_attempts
+WHERE id IN (SELECT a.id
+             FROM event_staff_letter_attempts a
+             WHERE a.attempted_at < sqlc.arg(attempted_before)
+             LIMIT sqlc.arg(batch_size)
+             FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeStaffInvitations :execrows
+-- The invitations that are closed (claimed, withdrawn, refused) or ran out unclaimed, a retention period after they did: the address of a
+-- person who never signed up is personal data.
+DELETE FROM event_staff_invitations
+WHERE id IN (SELECT i.id
+             FROM event_staff_invitations i
+             WHERE COALESCE(i.closed_at, i.valid_until) < sqlc.arg(ended_before)::timestamptz
+             LIMIT sqlc.arg(batch_size)
+             FOR UPDATE SKIP LOCKED);
