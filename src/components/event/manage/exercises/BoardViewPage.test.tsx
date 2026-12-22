@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {manageConfigInput, type ManageConfig} from "@/api/manage";
+import {ManageApiError, manageConfigInput, type ManageConfig} from "@/api/manage";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
 import {t} from "@/i18n/t";
 
-const api = vi.hoisted(() => ({putManageConfig: vi.fn(), getManageConfig: vi.fn(), getAttachments: vi.fn(), putPlacement: vi.fn(), toast: vi.fn()}));
+const api = vi.hoisted(() => ({putManageConfig: vi.fn(), getManageConfig: vi.fn(), getOrder: vi.fn(), putOrder: vi.fn(), toast: vi.fn()}));
 vi.mock("@/api/manage", async original => ({...await original<typeof import("@/api/manage")>(), putManageConfig: api.putManageConfig, getManageConfig: api.getManageConfig}));
-vi.mock("@/api/manageChallenges", async original => ({...await original<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: api.getAttachments, putEventExercisePlacement: api.putPlacement}));
+vi.mock("@/api/manageChallenges", async original => ({...await original<typeof import("@/api/manageChallenges")>(), getEventExerciseOrder: api.getOrder, putEventExerciseOrder: api.putOrder}));
 vi.mock("@/components/ui/toastApiError", () => ({toastFailure: api.toast}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1"}, canManage: true})}));
 vi.mock("./ChallengeGroupsManager", () => ({ChallengeGroupsManager: () => <div data-testid="groups" />}));
@@ -28,8 +28,8 @@ const attachment = (ID: string, ExerciseName: string, SortOrder: number, extra: 
 function renderPage(attachments = [attachment("a2", "Мережі", 1), attachment("a1", "Веб", 0), attachment("old", "Прибране", 2, {DetachedAt: "2026-10-02T00:00:00Z"})]) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
     client.setQueryData(["event-management-config", "e1"], config);
-    client.setQueryData(["event-exercise-attachments", "e1"], attachments);
-    api.getAttachments.mockResolvedValue(attachments);
+    client.setQueryData(["event-exercise-attachments", "e1", "order"], {Items: attachments, Version: '"1"'});
+    api.getOrder.mockResolvedValue({Items: attachments, Version: '"1"'});
     api.getManageConfig.mockResolvedValue(config);
     render(<QueryClientProvider client={client}><BoardViewPage /></QueryClientProvider>);
 }
@@ -71,24 +71,40 @@ describe("the order of the big tasks in the list view", () => {
         expect(screen.queryByTestId("groups")).toBeNull();
     });
 
-    it("moves a task at once and writes the new places whole, one after another", async () => {
-        api.putPlacement.mockResolvedValue(undefined);
-        renderPage([attachment("a1", "Веб", 0, {OpenMode: 1, OpenAt: "2026-10-02T00:00:00Z"}), attachment("a2", "Мережі", 1)]);
-        fireEvent.click(screen.getByRole("button", {name: /Опустити.*Веб/}));
+    const down = (name: string) => screen.getByRole("button", {name: new RegExp(`Опустити.*${name}`)}) as HTMLButtonElement;
+    const two = () => [attachment("a1", "Веб", 0), attachment("a2", "Мережі", 1)];
+
+    it("moves a task at once and writes the whole order in one request, the next one with the new version", async () => {
+        api.putOrder.mockResolvedValueOnce('"2"').mockResolvedValueOnce('"3"');
+        renderPage(two());
+        fireEvent.click(down("Веб"));
         await waitFor(() => expect(rows()).toEqual(["Мережі", "Веб"]));
-        await waitFor(() => expect(api.putPlacement).toHaveBeenCalledTimes(2));
-        expect(api.putPlacement.mock.calls.map(([, item, order]) => [item.ID, order, item.OpenMode])).toEqual([["a1", 1, 1], ["a2", 0, 0]]);
+        await waitFor(() => expect(api.putOrder).toHaveBeenCalledWith("e1", ["a2", "a1"], '"1"'));
+        fireEvent.click(down("Мережі"));
+        await waitFor(() => expect(api.putOrder).toHaveBeenLastCalledWith("e1", ["a1", "a2"], '"2"'));
+        expect(api.putOrder).toHaveBeenCalledTimes(2);
     });
 
-    it("keeps the arrows usable during a pending write and restores the order when it fails", async () => {
+    it("keeps the arrows usable during a pending write and drops what waited on a failed one", async () => {
         let fail: (error: Error) => void = () => {};
-        api.putPlacement.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
-        renderPage([attachment("a1", "Веб", 0), attachment("a2", "Мережі", 1)]);
-        fireEvent.click(screen.getByRole("button", {name: /Опустити.*Веб/}));
+        api.putOrder.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+        renderPage(two());
+        fireEvent.click(down("Веб"));
         await waitFor(() => expect(rows()).toEqual(["Мережі", "Веб"]));
-        expect((within(document.body).getByRole("button", {name: /Опустити.*Мережі/}) as HTMLButtonElement).disabled).toBe(false);
-        fail(new Error("no"));
-        await waitFor(() => expect(api.toast).toHaveBeenCalled());
+        expect(down("Мережі").disabled).toBe(false);
+        fireEvent.click(down("Мережі"));
         await waitFor(() => expect(rows()).toEqual(["Веб", "Мережі"]));
+        fail(new Error("no"));
+        await waitFor(() => expect(api.toast).toHaveBeenCalledWith(expect.any(Error), t("manage.boardView.orderFailed")));
+        expect(api.putOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the list again and says so when the tasks changed meanwhile", async () => {
+        api.putOrder.mockRejectedValue(new ManageApiError(409, 1103));
+        renderPage(two());
+        api.getOrder.mockResolvedValue({Items: [...two(), attachment("a3", "Архів", 2)], Version: '"9"'});
+        fireEvent.click(down("Веб"));
+        await waitFor(() => expect(api.toast).toHaveBeenCalledWith(expect.any(ManageApiError), t("manage.boardView.orderChanged")));
+        await waitFor(() => expect(rows()).toEqual(["Веб", "Мережі", "Архів"]));
     });
 });
