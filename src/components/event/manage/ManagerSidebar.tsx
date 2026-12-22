@@ -15,6 +15,7 @@ import {
   Handshake,
   LayoutTemplate,
   ListChecks,
+  Scale,
   Medal,
   Target,
   UserSearch,
@@ -86,6 +87,7 @@ const groups: Group[] = [
         {href: "/manage/resources", label: t("manage.nav.resources"), icon: Cpu, infrastructureOnly: true},
         {href: "/manage/answer-review", label: t("manage.nav.answerReview"), icon: ClipboardCheck},
         {href: "/manage/submissions", label: t("manage.nav.submissions"), icon: ListChecks},
+        {href: "/manage/fairplay", label: t("manage.nav.fairplay"), icon: Scale, sensitiveOnly: true},
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
         {href: "/manage/content/landing", label: t("manage.nav.landing"), icon: FileText},

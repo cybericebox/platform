@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {caseDetailSchema, caseItemSchema, reportSchema} from "@/api/manageFairplay";
+
+const api = vi.hoisted(() => ({cases: vi.fn(), one: vi.fn(), timeline: vi.fn(), decide: vi.fn(), reports: vi.fn(), answer: vi.fn(), openCase: vi.fn()}));
+vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOriginal<typeof import("@/api/manageFairplay")>(), getCases: (...a: unknown[]) => api.cases(...a), getCase: (...a: unknown[]) => api.one(...a), getTimeline: (...a: unknown[]) => api.timeline(...a), decideCase: (...a: unknown[]) => api.decide(...a), getReports: (...a: unknown[]) => api.reports(...a), answerReport: (...a: unknown[]) => api.answer(...a), openCaseFromReport: (...a: unknown[]) => api.openCase(...a)}));
+vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true})}));
+vi.mock("@/components/event/manage/journalShared", () => ({useJournalOptions: () => ({challenges: [{value: "all", label: "Усі"}, {value: ID(30), label: "Мережа"}], teams: [], participants: []})}));
+vi.mock("@/api/manageTeams", () => ({getManageTeamProfile: vi.fn().mockResolvedValue({Team: {Members: []}})}));
+
+const {FairPlayPage} = await import("./FairPlayPage");
+beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {this.open = true;};
+    HTMLDialogElement.prototype.close = function () {this.open = false;};
+});
+afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const teams = [{ID: ID(1), Role: "subject", Name: "Альфа"}, {ID: ID(2), Role: "related", Name: "Бета"}];
+const item = caseItemSchema.parse({ID: ID(10), Rule: "foreign_flag", Level: "strong", Status: "open", Sequence: 1, OpenedAt: "2026-10-01T10:00:00Z", UpdatedAt: "2026-10-01T10:00:00Z", Teams: teams, FactCount: 1});
+const detail = caseDetailSchema.parse({...item, Facts: [{Kind: "foreign_flag_sent", ChallengeID: ID(30), At: "2026-10-01T10:00:00Z", Payload: {}}], Decisions: []});
+const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><FairPlayPage /></QueryClientProvider>);
+
+describe("FairPlayPage", () => {
+    it("lists a case with its rule, teams and a neutral level, never a verdict", async () => {
+        api.cases.mockResolvedValue([item]);
+        mount();
+        expect(await screen.findByText("Чужий прапор")).toBeTruthy();
+        expect(screen.getByText("Альфа · Бета")).toBeTruthy();
+        expect(screen.getByText("Сильна ознака")).toBeTruthy();
+        expect(document.body.textContent).not.toMatch(/винн/i);
+    });
+    it("asks for a reason beside its field, and does not send without it", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        fireEvent.click(await screen.findByLabelText("Попередити"));
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти рішення"}));
+        const field = await screen.findByLabelText("Причина");
+        expect(field.getAttribute("aria-invalid")).toBe("true");
+        expect(screen.getByText("Вкажіть причину")).toBeTruthy();
+        expect(api.decide).not.toHaveBeenCalled();
+    });
+    it("sends a warning with the reason", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        fireEvent.click(await screen.findByLabelText("Попередити"));
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Прапор іншої команди"}});
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти рішення"}));
+        await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(10), {Outcome: 1, Reason: "Прапор іншої команди"}));
+    });
+    it("asks once more before suspending a team", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        fireEvent.click(await screen.findByLabelText("Призупинити команду"));
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Повторно"}});
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти рішення"}));
+        expect(await screen.findByText("Підтвердити рішення?")).toBeTruthy();
+        expect(api.decide).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(10), {Outcome: 3, Reason: "Повторно", TeamID: ID(1)}));
+    });
+    it("answers a report and offers a case", async () => {
+        const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", ChallengeID: ID(30), Body: "Машина не стартує", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: 2, ready: 1}}});
+        api.cases.mockResolvedValue([]); api.reports.mockResolvedValue([report]); api.answer.mockResolvedValue({});
+        mount();
+        fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
+        fireEvent.click(await screen.findByText("Машина не стартує"));
+        expect((await screen.findAllByText("Машини: 1 з 2")).length).toBe(2);
+        expect(screen.getByRole("button", {name: "Відкрити випадок"})).toBeTruthy();
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "Перезапустили"}});
+        fireEvent.click(screen.getByRole("button", {name: "Надіслати відповідь"}));
+        await waitFor(() => expect(api.answer).toHaveBeenCalledWith("e1", ID(50), "Перезапустили"));
+    });
+});
