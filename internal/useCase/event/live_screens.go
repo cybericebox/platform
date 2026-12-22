@@ -303,7 +303,8 @@ func (u *EventUseCase) DeleteLiveScreen(ctx context.Context, eventID, screenID u
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to list event pages").Err()
 		}
 		if titles := pagesShowingScreen(pages, screenID); len(titles) > 0 {
-			return eventContentModel.ErrLiveScreenInUse.WithMessage("The live screen is shown on: " + strings.Join(titles, ", ")).Err()
+			// The page names reach the client as public context: «Screen is on the page «…»».
+			return eventContentModel.ErrLiveScreenInUse.WithMessage("The live screen is shown on: "+strings.Join(titles, ", ")).WithPublicContext("page", strings.Join(titles, "», «")).Err()
 		}
 		deleted, err := repo.DeleteDisplay(txCtx, eventID, screenID)
 		if err != nil {
