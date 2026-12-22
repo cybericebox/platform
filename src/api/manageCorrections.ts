@@ -36,9 +36,23 @@ export const correctionPreviewSchema = z.object({
 export type CorrectionPreview = z.infer<typeof correctionPreviewSchema>;
 export type CorrectionTeam = z.infer<typeof teamRow>;
 
+const list = <T extends z.ZodType>(item: T) => z.array(item).nullish().transform(value => value ?? []);
+// A set of items of a choice (Options) or of a matching table (Matches).
+const choiceSchema = z.object({Options: list(id), Matches: list(z.object({Left: id, Right: id}))});
+const items = list(z.object({ID: id, Text: z.string()}));
+// The items of a choice or a matching question per variant, with what the key holds right and what was accepted since.
+export const questionChoicesSchema = z.object({
+    Type: z.enum(["one", "many", "match"]),
+    Variants: list(z.object({VariantIndex: z.number().int(), Teams: z.number().int(), Options: items, Left: items, Right: items, Key: choiceSchema, Accepted: list(choiceSchema)})),
+});
+export type QuestionChoices = z.infer<typeof questionChoicesSchema>;
+export type QuestionChoiceVariant = QuestionChoices["Variants"][number];
+export type CorrectionChoice = {Options?: string[]; Matches?: {Left: string; Right: string}[]};
+
 export const correctionSchema = z.object({
     ID: id, ChallengeID: id, Kind: z.enum(CORRECTION_KINDS).catch("answer"),
-    Answer: optionalText, Mode: optionalText, UndoesID: id.nullish().transform(value => value ?? null),
+    // A choice or a matching question has Choice and VariantIndex instead of Answer.
+    Answer: optionalText, Choice: choiceSchema.nullish(), VariantIndex: z.number().int().nullish(), Mode: optionalText, UndoesID: id.nullish().transform(value => value ?? null),
     Reason: z.string().nullish().transform(value => value ?? ""), CreatedBy: id.nullish().transform(value => value ?? null), CreatedAt: z.string(),
     // true while the correction stands (not undone): only such a correction can be undone.
     Standing: z.union([z.boolean(), z.string()]).default(false).transform(value => value === true || value === "true"),
@@ -46,7 +60,7 @@ export const correctionSchema = z.object({
 export type Correction = z.infer<typeof correctionSchema>;
 
 // Notify: tell the teams the correction touches (the server defaults to yes); sent with the confirmation only.
-export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; Mode?: CorrectionMode; CorrectionID?: string; Notify?: boolean};
+export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; Choice?: CorrectionChoice; VariantIndex?: number; Mode?: CorrectionMode; CorrectionID?: string; Notify?: boolean};
 
 async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, method: "GET" | "POST", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/question-corrections${path}`, {
@@ -61,5 +75,8 @@ async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, meth
 export const previewCorrection = (eventID: string, request: CorrectionRequest) => call(eventID, "/preview", correctionPreviewSchema, "POST", request);
 export const applyCorrection = (eventID: string, request: CorrectionRequest & {Reason: string; Fingerprint: string}) =>
     call(eventID, "", z.object({ID: id, Preview: correctionPreviewSchema}), "POST", request);
+// Refused with notApplicable for a typed question: there is nothing to choose from.
+export const listQuestionChoices = (eventID: string, challengeID: string) =>
+    call(eventID, `/choices?challengeID=${encodeURIComponent(challengeID)}`, questionChoicesSchema, "GET");
 export const listCorrections = (eventID: string, challengeID: string) =>
     call(eventID, `?challengeID=${encodeURIComponent(challengeID)}`, z.array(correctionSchema).nullish().transform(value => value ?? []), "GET");
