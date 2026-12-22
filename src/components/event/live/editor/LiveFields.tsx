@@ -68,14 +68,16 @@ export function LiveColorField({label, help, value, disabled, warning, onChange}
 }
 
 // A labelled segmented choice (S / M / L, mode) in the same field frame.
-export function LiveSegmented<T extends string>({label, help, value, options, disabled, onChange}: {
-    label: string; help: string; value: T; options: {value: T; label: string}[]; disabled: boolean; onChange: (value: T) => void;
+export function LiveSegmented<T extends string>({label, help, value, options, disabled, warning, onChange}: {
+    label: string; help: string; value: T; options: {value: T; label: string}[]; disabled: boolean; warning?: string; onChange: (value: T) => void;
 }) {
+    const id = useId();
     return <div className="event-live-field">
         <ManageFieldLabel title={label} help={help} />
-        <div className="ib-seg ib-seg--block" role="group" aria-label={label}>
+        <div className="ib-seg ib-seg--block" role="group" aria-label={label} aria-describedby={warning ? `${id}-warning` : undefined}>
             {options.map(option => <button key={option.value} type="button" disabled={disabled} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}
         </div>
+        {warning && <small id={`${id}-warning`} className="event-live-field__warning" role="status">{warning}</small>}
     </div>;
 }
 

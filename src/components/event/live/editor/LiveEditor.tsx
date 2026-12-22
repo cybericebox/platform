@@ -676,7 +676,7 @@ export function LiveEditor({event, canManage, data, screenID, screens, onScreenS
             </div>
         </ConfirmDialog>
         <ConfirmDialog open={confirmContrast} onCancel={() => setConfirmContrast(false)} title={t("manage.live.brand.contrastTitle")}
-            description={liveBrandWarnings(doc.brand, doc.theme, event).map(warning => t(warning === "text" ? "manage.live.brand.warnText" : "manage.live.brand.warnAccent")).join(" ")}
+            description={liveBrandWarnings(doc.brand, doc.theme, event).map(warning => t(warning === "text" ? "manage.live.brand.warnText" : warning === "image" ? "manage.live.brand.warnImage" : "manage.live.brand.warnAccent")).join(" ")}
             confirmLabel={t("manage.live.publish")} busyLabel={t("manage.live.publishing")}
             onConfirm={() => {setConfirmContrast(false); void publish();}} />
         <ConfirmDialog open={confirmRemove && !!selected && editable} onCancel={() => setConfirmRemove(false)} tone="danger" title={t("manage.live.removeConfirm.title")} subject={selected ? liveWidgetName(selected) : undefined}

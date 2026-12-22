@@ -189,10 +189,21 @@ describe("live canvas widgets", () => {
     });
 
     it("recolours monochrome logos by a filter, not a cross-origin mask", async () => {
-        const {container} = await mount(only({type: "logos", props: {mode: "fixed", items: [{src: "/api/events/e/content-images/a"}]}}));
+        const {container} = await mount(only({type: "logos", props: {mode: "fixed", color: "mono", items: [{src: "/api/events/e/content-images/a"}]}}));
         const logo = container.querySelector(".live-logo") as HTMLElement;
         expect(logo.closest(".live-logos--mono")).not.toBeNull();
         expect(logo.getAttribute("style") ?? "").not.toMatch(/mask/i);
+    });
+
+    it("keeps logos in their own colours unless one colour is chosen, and never recolours one with a background", async () => {
+        const items = [{src: "/api/events/e/content-images/a"}, {src: "/api/events/e/content-images/b", opaque: true}];
+        const own = await mount(only({type: "logos", props: {mode: "fixed", items}}));
+        expect(own.container.querySelector(".live-logos--mono")).toBeNull();
+        cleanup();
+        const mono = await mount(only({type: "logos", props: {mode: "fixed", color: "mono", items}}));
+        expect(mono.container.querySelector(".live-logos--mono")).not.toBeNull();
+        const images = [...mono.container.querySelectorAll(".live-logo img")];
+        expect(images.map(image => image.classList.contains("is-opaque"))).toEqual([false, true]);
     });
 
     it("hides the title logo tile when the logo does not load", async () => {

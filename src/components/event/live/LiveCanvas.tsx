@@ -135,13 +135,14 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     </div>;
 }
 
-export type LiveLogoItem = {src: string; dark?: string};
+// opaque: the picture has a background of its own (no transparent pixel), so it is never recoloured.
+export type LiveLogoItem = {src: string; dark?: string; opaque?: boolean};
 
 // Logos of a widget: `items` ({src, dark?}); older layouts keep `logos`.
 export function liveLogoItems(props: LiveWidget["props"]): LiveLogoItem[] {
     if (Array.isArray(props.items)) {
         return props.items.flatMap(item => item && typeof item === "object" && typeof (item as LiveLogoItem).src === "string"
-            ? [{src: (item as LiveLogoItem).src, ...(typeof (item as LiveLogoItem).dark === "string" ? {dark: (item as LiveLogoItem).dark} : {})}] : []);
+            ? [{src: (item as LiveLogoItem).src, ...(typeof (item as LiveLogoItem).dark === "string" ? {dark: (item as LiveLogoItem).dark} : {}), ...((item as LiveLogoItem).opaque === true ? {opaque: true} : {})}] : []);
     }
     return Array.isArray(props.logos) ? props.logos.filter((value): value is string => typeof value === "string").map(src => ({src})) : [];
 }
@@ -154,15 +155,19 @@ function LiveLogos({widget, edit, sample, theme}: {widget: LiveWidget; edit: boo
     // A logo that does not load leaves no empty slot behind.
     const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
     const items = liveLogoItems(widget.props);
-    const urls = items.map(item => liveLogoURL(theme === "dark" && item.dark ? item.dark : item.src)).filter((value): value is string => !!value && !broken.has(value));
+    const shown = items.flatMap(item => {
+        const url = liveLogoURL(theme === "dark" && item.dark ? item.dark : item.src);
+        return url && !broken.has(url) ? [{url, opaque: item.opaque === true && !(theme === "dark" && item.dark)}] : [];
+    });
     // With sample data and no logo at all, the platform crest stands in. The
     // event logo never does: an organizers block without logos is no block.
-    const images = urls.length ? urls : sample ? [crest.src, crest.src, crest.src] : [];
+    const images = shown.length ? shown : sample ? [crest.src, crest.src, crest.src].map(url => ({url, opaque: false})) : [];
     // No logo at all: the screen shows nothing rather than a lonely caption.
     if (!images.length && !edit) return null;
     const carousel = widget.props.mode === "carousel" && images.length > 1;
     const rows = !carousel && [2, 3].includes(Number(widget.props.rows)) ? Math.min(Number(widget.props.rows), images.length) : 1;
-    const mono = widget.props.color !== "original";
+    // Logos keep their own colours; “One colour” is the organizer's choice, and never for a picture with a background.
+    const mono = widget.props.color === "mono";
     const duration = widget.props.speed === "slow" ? "80s" : widget.props.speed === "fast" ? "30s" : "50s";
     const caption = captionOf(widget, t("live.logos.title"));
     return <div className={`live-logos${carousel ? " live-logos--carousel" : ""}${mono ? " live-logos--mono" : ""}${rows > 1 ? " live-logos--rows" : ""}`}
@@ -170,8 +175,8 @@ function LiveLogos({widget, edit, sample, theme}: {widget: LiveWidget; edit: boo
         {caption !== null && <h2>{caption}</h2>}
         <div className="live-logos__track">
             <div style={carousel ? {animationDuration: duration, animationPlayState: widget.props.paused === true || edit ? "paused" : "running"} : undefined}>
-                {(carousel ? [...images, ...images] : images).map((url, index) => <span key={`${url}-${index}`} className="live-logo">
-                    <img src={url} alt={index < images.length ? t("live.logos.alt") : ""} aria-hidden={index >= images.length || undefined}
+                {(carousel ? [...images, ...images] : images).map(({url, opaque}, index) => <span key={`${url}-${index}`} className="live-logo">
+                    <img src={url} alt={index < images.length ? t("live.logos.alt") : ""} aria-hidden={index >= images.length || undefined} className={opaque ? "is-opaque" : undefined}
                         onError={() => setBroken(current => new Set(current).add(url))} />
                 </span>)}
             </div>
@@ -529,7 +534,7 @@ export function LiveCanvas({layout, event, stack = false, stages = noStages, res
     };
     const content = (widget: LiveWidget, editing: boolean) => <WidgetContent widget={widget} event={shownEvent} stages={stages} results={results} now={now} theme={layout.theme} edit={editing} sample={sample}
         metrics={metricsFor(widget)} note={widget.type === badgeHost ? note : null} suffix={suffix} named={named} legend={legend} paint={paint} />;
-    return <div className={`live-canvas live-canvas--${layout.theme}${branded ? " live-canvas--branded" : ""}${stack ? " live-canvas--stack" : ""}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+    return <div className={`live-canvas live-canvas--${layout.theme}${branded ? " live-canvas--branded" : ""}${branded && layout.brand?.image && liveLogoURL(layout.brand.image) ? " live-canvas--imaged" : ""}${stack ? " live-canvas--stack" : ""}${showGrid ? " live-canvas--grid" : ""}${edit ? " live-canvas--edit" : ""}${layout.screen.uppercase ? " live-canvas--upper" : ""}`} style={style} ref={canvasRef} data-live={layout.theme} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
         {ordered.map(widget => edit ? <button key={widget.id} type="button" className={place(widget)} style={blockStyle(widget)} onClick={() => onSelect?.(widget.id)} onPointerDown={event => onPointerDown?.(event, widget, "move")}>
             {content(widget, true)}
             {liveCorners.map(corner => <span key={corner} className={`live-widget__corner live-widget__corner--${corner}`} role="presentation" data-corner={corner}

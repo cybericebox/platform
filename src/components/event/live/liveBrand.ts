@@ -57,6 +57,8 @@ export function liveBrandStyle(brand: LiveBrand | undefined, mode: LiveLayout["t
     if (image) {
         const shade = Math.min(liveShadeMax, Math.max(0, brand.shade ?? liveShadeDefault)) / 100;
         const veil = `color-mix(in srgb, ${background} ${Math.round(shade * 100)}%, transparent)`;
+        const panel = liveImagePanel(background, text, shade);
+        style["--live-panel"] = `${Math.round(panel.alpha * 100)}%`;
         style.backgroundImage = `linear-gradient(${veil}, ${veil}), url("${image.replace(/["\\\n]/g, "")}")`;
         style.backgroundSize = "cover";
         style.backgroundPosition = "center";
@@ -64,7 +66,35 @@ export function liveBrandStyle(brand: LiveBrand | undefined, mode: LiveLayout["t
     return style as CSSProperties;
 }
 
-export type LiveBrandWarning = "text" | "accent";
+// A block over a picture lies on a layer of the background colour (“panel”), as thick as the text needs: the dimmed
+// text (--live-dim, 76% of the text colour) must keep 4.5:1 to the worst place under the veil, the lightest,
+// the darkest and the middle one. A picture that cannot be made readable even under the thickest layer is warned about.
+export const livePanelMax = 0.85;
+// Thicker than this hides most of the picture.
+const livePanelHeavy = 0.6;
+
+function rgb(hex: string): [number, number, number] {
+    const value = hex.replace("#", "");
+    return [0, 2, 4].map(at => parseInt(value.slice(at, at + 2), 16)) as [number, number, number];
+}
+
+// Alpha blending in sRGB, as CSS color-mix does: `part` of `top` over `bottom`.
+function blend(top: string, bottom: string, part: number): string {
+    const [a, b] = [rgb(top), rgb(bottom)];
+    return "#" + a.map((channel, index) => Math.round(channel * part + b[index] * (1 - part)).toString(16).padStart(2, "0")).join("");
+}
+
+// The layer (0..livePanelMax) a block needs over a picture, and whether it is enough.
+export function liveImagePanel(background: string, text: string, shade: number): {alpha: number; enough: boolean} {
+    const dim = blend(text, background, 0.76);
+    const veiled = ["#FFFFFF", "#808080", "#000000"].map(pixel => blend(background, pixel, shade));
+    for (let alpha = 0; alpha <= livePanelMax + 1e-9; alpha += 0.05) {
+        if (veiled.every(under => (colorContrast(dim, blend(background, under, alpha)) ?? 21) >= liveTextContrastMin)) return {alpha: Math.round(alpha * 100) / 100, enough: true};
+    }
+    return {alpha: livePanelMax, enough: false};
+}
+
+export type LiveBrandWarning = "text" | "accent" | "image";
 
 // Colours that read badly on the background: text below 4.5:1, the accent
 // below 3:1. A picture is judged by the colour laid over it.
@@ -75,6 +105,11 @@ export function liveBrandWarnings(brand: LiveBrand | undefined, mode: LiveLayout
     const warnings: LiveBrandWarning[] = [];
     if ((colorContrast(text, background) ?? 21) < liveTextContrastMin) warnings.push("text");
     if ((colorContrast(accent, background) ?? 21) < liveAccentContrastMin) warnings.push("accent");
+    // A picture: the dimmed text must stay readable over its lightest place.
+    if (brand.image && liveLogoURL(brand.image)) {
+        const panel = liveImagePanel(background, text, Math.min(liveShadeMax, Math.max(0, brand.shade ?? liveShadeDefault)) / 100);
+        if (!panel.enough || panel.alpha > livePanelHeavy) warnings.push("image");
+    }
     return warnings;
 }
 

@@ -103,7 +103,7 @@
 /* “Single colour”: the logo itself recoloured by a filter (white on the dark
    theme, near-black on the light one). A CSS mask would need the image over
    CORS, which an unpublished event's logo does not allow. */
-.live-logos--mono .live-logo img{filter:var(--live-logo-filter)}
+.live-logos--mono .live-logo img:not(.is-opaque){filter:var(--live-logo-filter)}
 .live-logos--carousel .live-logos__track>div{justify-content:flex-start;width:max-content;animation:live-logo-scroll 50s linear infinite}
 @keyframes live-logo-scroll{from{transform:translateX(0)}to{transform:translateX(calc(-50% - calc(var(--live-u) * .6)))}}
 @media(prefers-reduced-motion:reduce){.live-logos--carousel .live-logos__track>div{animation:none}}
@@ -161,6 +161,8 @@
 .live-widget--fill{margin:calc(var(--live-u) * .12);border-radius:calc(var(--live-u) * .3);background:var(--live-widget-bg,var(--live-tile))}
 .live-widget--fill-tile{background:var(--live-tile)}
 .live-widget--fill>*,.live-widget--inked>*{--live-dim:color-mix(in srgb,var(--live-ink) 84%,transparent);--live-faint:color-mix(in srgb,var(--live-ink) 64%,transparent);--live-line:color-mix(in srgb,var(--live-ink) 18%,transparent);--live-lead:color-mix(in srgb,var(--live-ink) 7%,transparent);--live-tile:color-mix(in srgb,var(--live-ink) 11%,transparent)}
+/* A picture under the blocks: a layer of the background colour, as thick as the dimmed text needs (liveImagePanel). */
+.live-canvas--imaged .live-widget:not(.live-widget--fill){background:color-mix(in srgb,var(--live-bg) var(--live-panel),transparent);border-radius:calc(var(--live-u) * .3)}
 .live-canvas--edit .live-widget.live-widget--fill{background:var(--live-widget-bg,var(--live-tile))}
 .live-canvas--edit .live-widget.live-widget--fill-tile{background:var(--live-tile)}
 /* “Place marks” (LiveMarks.tsx): one centred box for every place, so 1–3 and 4+ line up. */
@@ -285,8 +287,9 @@
 
 .live-canvas--edit{gap:calc(4px / var(--live-preview-scale,1));padding:calc(4px / var(--live-preview-scale,1))}
 .live-canvas--edit .live-widget{border-radius:calc(4px / var(--live-preview-scale,1));background:color-mix(in srgb,var(--live-bg) 90%,#fff);cursor:grab}
-/* A branded screen with a picture: the editor's block tiles let it show through. */
+/* A branded screen: the editor's block tiles are the colour of the screen, a picture shows through them like on the screen. */
 .live-canvas--edit.live-canvas--branded .live-widget{background:color-mix(in srgb,var(--live-bg) 45%,transparent)}
+.live-canvas--edit.live-canvas--imaged .live-widget{background:color-mix(in srgb,var(--live-bg) var(--live-panel),transparent)}
 .live-canvas--light.live-canvas--edit .live-widget{background:#fff}
 .live-canvas--light.live-canvas--edit .live-widget--band{background:color-mix(in srgb,var(--ev-brand,#211a52) 88%,#fff)}
 .live-canvas--edit .live-widget.is-selected{z-index:1;outline:calc(2px / var(--live-preview-scale,1)) solid #7e85ff;outline-offset:calc(-2px / var(--live-preview-scale,1))}

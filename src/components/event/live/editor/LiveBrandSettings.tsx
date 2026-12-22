@@ -76,7 +76,7 @@ export function LiveBrandSettings({eventID, event, layout, disabled, canApplyAll
             warning={warnings.includes("accent") ? t("manage.live.brand.warnAccent") : undefined} onChange={accent => withBackground({accent})} />
         <BrandImage label={t("manage.live.brand.image")} hint={t("manage.live.brand.imageHint")} upload={file => uploadManageBannerImage(eventID, file)} accept={bannerAccept} maxBytes={bannerMaxBytes} value={brand.image} disabled={disabled}
             onChange={image => set({image, shade: image ? brand.shade ?? liveShadeDefault : undefined})} />
-        {brand.image && <LiveField label={t("manage.live.brand.shade")}>
+        {brand.image && <LiveField label={t("manage.live.brand.shade")} warning={warnings.includes("image") ? t("manage.live.brand.warnImage") : undefined}>
             {() => <div className="event-live-settings__slider">
                 <EventSlider min={0} max={liveShadeMax} step={5} value={brand.shade ?? liveShadeDefault} disabled={disabled} ariaLabel={t("manage.live.brand.shade")}
                     valueText={t("manage.live.percent", {value: brand.shade ?? liveShadeDefault})} onValueChange={shade => set({shade})} />

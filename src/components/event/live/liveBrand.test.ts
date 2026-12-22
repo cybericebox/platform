@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {liveBrandClean, liveBrandStyle, liveBrandWarnings, liveBranded} from "./liveBrand";
+import {liveBrandClean, liveBrandStyle, liveBrandWarnings, liveBranded, liveImagePanel} from "./liveBrand";
 
 const event = {Theme: {Brand: "#211A52"}} as PublicEventInfo;
 
@@ -37,6 +37,26 @@ describe("liveBrand", () => {
     it("warns about low contrast", () => {
         expect(liveBrandWarnings({background: "#101010", text: "#202020", accent: "#101010"}, "dark", event)).toEqual(["text", "accent"]);
         expect(liveBrandWarnings({background: "#101010", text: "#FFFFFF", accent: "#FFCC00"}, "dark", event)).toEqual([]);
+    });
+
+    it("lays a layer under the blocks as thick as the dimmed text needs over the lightest place of the picture", () => {
+        // A thick veil of a dark colour needs no layer; a thin one over a light text colour does.
+        expect(liveImagePanel("#000000", "#FFFFFF", 0.9)).toEqual({alpha: 0, enough: true});
+        expect(liveImagePanel("#0E1B3A", "#F4F6FF", 0.9).alpha).toBeLessThan(liveImagePanel("#0E1B3A", "#F4F6FF", 0.2).alpha);
+        const thin = liveImagePanel("#0E1B3A", "#F4F6FF", 0.2);
+        expect(thin.enough).toBe(true);
+        expect(thin.alpha).toBeGreaterThan(0.3);
+        const style = liveBrandStyle({background: "#0E1B3A", text: "#F4F6FF", image: "https://example.com/a.png", shade: 20}, "dark", event) as Record<string, string>;
+        expect(style["--live-panel"]).toBe(`${Math.round(thin.alpha * 100)}%`);
+        expect(liveBrandStyle({background: "#0E1B3A"}, "dark", event)).not.toHaveProperty("--live-panel");
+    });
+
+    it("warns when the picture needs a heavy layer under the text", () => {
+        const light = {background: "#0E1B3A", text: "#F4F6FF", image: "https://example.com/a.png"};
+        expect(liveBrandWarnings({...light, shade: 90}, "dark", event)).toEqual([]);
+        expect(liveBrandWarnings({...light, shade: 0}, "dark", event)).toContain("image");
+        // The dimmed text of a mid-grey text on a light background cannot be saved by any layer.
+        expect(liveImagePanel("#FFFFFF", "#9A9A9A", 0).enough).toBe(false);
     });
 
     it("drops empty parts", () => {
