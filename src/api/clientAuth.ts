@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {readApiErrorCode} from "@/api/apiErrors";
 import {ownTeamSchema, type OwnTeam} from "@/types/ownTeam";
 export type {OwnTeam} from "@/types/ownTeam";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
@@ -11,6 +12,9 @@ const meSchema = z.object({
     Email: z.string().nullish().transform(value => value ?? ""),
     Picture: z.string().nullish().transform(value => value ?? ""),
     Role: z.string().nullish().transform(value => value ?? "user"),
+    // Set for a session opened with an entry code: it works on this event's site only.
+    EventOnly: z.string().nullish().transform(value => value ?? ""),
+    ProfileUnfinished: z.boolean().nullish().transform(value => value ?? false),
 });
 export type CurrentUser = z.infer<typeof meSchema>;
 // One participation action: allowed, or the reason code the server gives (see participationRules).
@@ -42,7 +46,7 @@ const joinSchema = joinInfoSchema;
 export type JoinInfo = z.infer<typeof joinInfoSchema>;
 
 export class ClientAuthError extends Error {
-    constructor(readonly status: number, readonly requestId?: string) {
+    constructor(readonly status: number, readonly requestId?: string, readonly code?: number) {
         super(`Event authentication request failed: ${status}`);
     }
 }
@@ -62,6 +66,7 @@ async function readData<T>(response: Response, schema: z.ZodType<T>): Promise<T>
 export async function getCurrentUser(): Promise<CurrentUser | null> {
     const response = await fetch(apiUrl("/auth/me"), {credentials: "include", cache: "no-store"});
     if (response.status === 401) return null;
+    if (response.status === 403) throw new ClientAuthError(403, response.headers.get("X-Request-ID") ?? undefined, await readApiErrorCode(response));
     return readData(response, meSchema);
 }
 

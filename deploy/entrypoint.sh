@@ -130,7 +130,7 @@ export NEXT_PUBLIC_GOOGLE_ANALYTICS_ID NEXT_PUBLIC_SHOW_INTEGRITY NEXT_PUBLIC_WI
 # (an empty value is substituted too: the placeholder must not stay). The substitution below reaches the server chunks and the client chunks alike.
 . /usr/local/lib/cfg-check.sh
 # The list is a variable, not a `for name in NEXT_PUBLIC_...` line: those lines are read as the REQUIRED values.
-optional_urls="NEXT_PUBLIC_MAIN_SITE_URL NEXT_PUBLIC_COOKIES_URL"
+optional_urls="NEXT_PUBLIC_MAIN_SITE_URL NEXT_PUBLIC_COOKIES_URL NEXT_PUBLIC_TERMS_URL NEXT_PUBLIC_PRIVACY_URL"
 for name in $optional_urls; do
   cfg_url_check "$name" || exit 1
   eval "export $name=\"\${$name:-}\""

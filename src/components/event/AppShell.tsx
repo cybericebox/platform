@@ -4,6 +4,7 @@ import {type ReactNode, useState, useSyncExternalStore} from "react";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser, getJoinStatus, getOwnTeam} from "@/api/clientAuth";
+import {isProfileStepRequired} from "@/api/apiErrors";
 import {getParticipantEventInfo} from "@/api/participantEventInfo";
 import {ParticipationStatusEnum} from "@/types/event";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -18,7 +19,8 @@ import {EventServiceStatusGate, APP_ROOT_ID} from "./EventServiceStatusGate";
 import {OutageShell} from "./OutageShell";
 import {reservedPageSlugs} from "./content/pageSlugs";
 import {EventUnavailableScreen} from "./EventUnavailableScreen";
-import {SignInRedirect} from "./SignInRedirect";
+import {SignInGate} from "./signin/SignInGate";
+import {ProfileStepScreen} from "./signin/ProfileStepScreen";
 import {needsSession} from "@/utils/sessionRoutes";
 import {commonPageSlug} from "@/utils/commonPagePath";
 import {eventStarted, useLiveSchedule} from "./useLiveSchedule";
@@ -108,7 +110,9 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
         return <PrivateEventBootstrap initialEvent={privateEvent}>{children}</PrivateEventBootstrap>;
     }
     // A session page of a visible event opened without a session goes to the sign-in at once.
-    if (needsSession(pathname) && currentUser.isSuccess && !currentUser.data) return <SignInRedirect event={event} />;
+    if (needsSession(pathname) && currentUser.isSuccess && !currentUser.data) return <SignInGate event={event} />;
+    // Signed in with a code and not yet set up: nothing of the event opens before the step.
+    if (isProfileStepRequired(currentUser.error)) return <ProfileStepScreen event={event} />;
     if (isManagement) return <ManagerShell event={event}>{children}</ManagerShell>;
     if (preview.active) return draftFrame(<GuestShell event={event} authenticated joinStatus={preview.state!.status}>{children}</GuestShell>);
     // Public content is already in the server response. Keep it visible while

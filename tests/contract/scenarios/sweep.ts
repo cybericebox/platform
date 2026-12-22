@@ -6,7 +6,7 @@ import {as, calls, EVENT_ID as E} from "../lib/shim";
 const mods = import.meta.glob("/src/api/*.ts");
 const SKIP = /^(serverGet|publicFetch|commonPage|commonPageStore|publicEventInfo|participantEventInfo|clientEventInfo|liveScreenServer|authAPI|clientAuth|eventContent|renderKey)$/;
 const NEEDS_LAB = new Set(["manageLabs.getManageLabs", "manageLabs.getModeratorChallenges", "manageLabs.getModeratorVPNConfig", "manageLabs.getOwnStandStatus", "manageLabs.getModeratorVPNStatus", "vpn.getVPNStatus"]);
-const NOT_THIS_CALL = new Set(["manageLive.getLiveScreenByLink", "manageLive.getLiveScreenResultsByLink", "inbox.getInbox", "participantPreview.getPreviewBoard"]);
+const NOT_THIS_CALL = new Set(["manageLive.getLiveScreenByLink", "manageLive.getLiveScreenResultsByLink", "inbox.getInbox", "participantPreview.getPreviewBoard", "entryCode.getProfileStep"]);
 
 export function sweep() {
     describe("every reader of one argument", () => {
