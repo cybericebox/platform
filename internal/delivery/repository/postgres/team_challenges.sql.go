@@ -572,40 +572,6 @@ func (q *Queries) ListEventChallengeSolves(ctx context.Context, arg ListEventCha
 	return items, nil
 }
 
-const listEventExerciseCovers = `-- name: ListEventExerciseCovers :many
-SELECT ee.id AS event_exercise_id, (ev.narrative ->> 'cover')::uuid AS cover_file_id
-FROM event_exercises ee
-JOIN exercise_versions ev ON ev.id = ee.exercise_version_id
-WHERE ee.id = ANY ($1::uuid[])
-  AND ev.narrative ->> 'cover' IS NOT NULL
-`
-
-type ListEventExerciseCoversRow struct {
-	EventExerciseID uuid.UUID `json:"event_exercise_id"`
-	CoverFileID     uuid.UUID `json:"cover_file_id"`
-}
-
-// The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
-func (q *Queries) ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]ListEventExerciseCoversRow, error) {
-	rows, err := q.db.Query(ctx, listEventExerciseCovers, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListEventExerciseCoversRow{}
-	for rows.Next() {
-		var i ListEventExerciseCoversRow
-		if err := rows.Scan(&i.EventExerciseID, &i.CoverFileID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEventHintUnlocks = `-- name: ListEventHintUnlocks :many
 SELECT unlock.event_team_id, unlock.event_challenge_id, unlock.hint_id, unlock.unlocked_at, unlock.cost,
        unlock.unlocked_by,

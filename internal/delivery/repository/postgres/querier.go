@@ -1207,8 +1207,6 @@ type Querier interface {
 	// they opened. total is the full count; the list is cut at row_limit.
 	ListEventDropOffParticipants(ctx context.Context, arg ListEventDropOffParticipantsParams) ([]ListEventDropOffParticipantsRow, error)
 	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error)
-	// The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
-	ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]ListEventExerciseCoversRow, error)
 	// The event's attachments with everything the manage list shows, in one
 	// query: names, scope, catalog version numbers (ordinal among published
 	// versions), newer versions, fork source, infrastructure, counts.

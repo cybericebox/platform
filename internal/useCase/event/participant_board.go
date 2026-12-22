@@ -57,9 +57,6 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
 		return nil, err
 	}
-	if err = u.fillCovers(ctx, views); err != nil {
-		return nil, err
-	}
 	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
 		return nil, err
 	}
@@ -218,25 +215,6 @@ func (u *EventUseCase) fillAttemptsLeft(ctx context.Context, teamID uuid.UUID, v
 			views[i].MaxAttempts, views[i].AttemptsLeft = state.Max, challengeAttempt.AttemptsLeft(state.Max, state.Wrong)
 			used := int32(state.Wrong)
 			views[i].AttemptsUsed = &used
-		}
-	}
-	return nil
-}
-
-// fillCovers sets the cover of the big task on each task of the board (one query for all).
-func (u *EventUseCase) fillCovers(ctx context.Context, views []OwnChallengeView) error {
-	ids := make([]uuid.UUID, 0, len(views))
-	for _, view := range views {
-		ids = append(ids, view.EventExerciseID)
-	}
-	covers, err := u.teamChallenges.EventExerciseCovers(ctx, ids)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get task covers").Err()
-	}
-	for i := range views {
-		if cover, found := covers[views[i].EventExerciseID]; found {
-			value := cover
-			views[i].CoverFileID = &value
 		}
 	}
 	return nil
@@ -444,9 +422,6 @@ func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUI
 		return nil, err
 	}
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
-		return nil, err
-	}
-	if err = u.fillCovers(ctx, views); err != nil {
 		return nil, err
 	}
 	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
@@ -720,18 +695,6 @@ func (u *EventUseCase) streamBoardFile(ctx context.Context, views []OwnChallenge
 		if file.FileID != fileID {
 			continue
 		}
-		if u.brandMedia == nil {
-			return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
-		}
-		return u.brandMedia.StreamFile(ctx, fileID)
-	}
-	// The cover of the big task: served for every task of the board, a locked or closed one too, because its name is
-	// shown there as well (a task whose name is hidden is not on the board and so has no cover).
-	covers, err := u.teamChallenges.EventExerciseCovers(ctx, []uuid.UUID{view.EventExerciseID})
-	if err != nil {
-		return nil, mediaModel.File{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get task cover").Err()
-	}
-	if cover, hasCover := covers[view.EventExerciseID]; hasCover && cover == fileID {
 		if u.brandMedia == nil {
 			return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
 		}

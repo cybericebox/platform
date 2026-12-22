@@ -43089,10 +43089,6 @@
                 "Closed": {
                     "type": "boolean"
                 },
-                "CoverURL": {
-                    "description": "CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected\nroute as the files of the task, so it is served only for a task that is on the board, a locked or closed one\ntoo); null when the big task has no cover.",
-                    "type": "string"
-                },
                 "EventChallengeID": {
                     "type": "string"
                 },

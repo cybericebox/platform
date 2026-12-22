@@ -9540,21 +9540,6 @@ func (mr *MockQuerierMockRecorder) ListEventExerciseAfter(ctx, eventID any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventExerciseAfter", reflect.TypeOf((*MockQuerier)(nil).ListEventExerciseAfter), ctx, eventID)
 }
 
-// ListEventExerciseCovers mocks base method.
-func (m *MockQuerier) ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]postgres.ListEventExerciseCoversRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventExerciseCovers", ctx, ids)
-	ret0, _ := ret[0].([]postgres.ListEventExerciseCoversRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventExerciseCovers indicates an expected call of ListEventExerciseCovers.
-func (mr *MockQuerierMockRecorder) ListEventExerciseCovers(ctx, ids any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventExerciseCovers", reflect.TypeOf((*MockQuerier)(nil).ListEventExerciseCovers), ctx, ids)
-}
-
 // ListEventExerciseDetails mocks base method.
 func (m *MockQuerier) ListEventExerciseDetails(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseDetailsRow, error) {
 	m.ctrl.T.Helper()

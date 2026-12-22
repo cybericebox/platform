@@ -23,7 +23,7 @@ import (
 func TestOwnChallengeResponseCarriesBoardContract(t *testing.T) {
 	count := int64(3)
 	prerequisite, fileID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	body, err := json.Marshal(toOwnChallengeResponse(uuid.Nil, eventUseCase.OwnChallengeView{
+	body, err := json.Marshal(toOwnChallengeResponse(eventUseCase.OwnChallengeView{
 		Snapshot: json.RawMessage(`{"name":"x"}`), Infrastructure: true, HintsEnabled: true, SolveCount: &count,
 		Prerequisites: []eventUseCase.ChallengePrerequisiteView{{EventChallengeID: prerequisite, Name: "Intro", Solved: true}},
 		Files:         []eventUseCase.ChallengeFileView{{FileID: fileID, Name: "a.zip", Size: 12345}},
@@ -38,7 +38,7 @@ func TestOwnChallengeResponseCarriesBoardContract(t *testing.T) {
 			t.Fatalf("missing %s in %s", expected, body)
 		}
 	}
-	empty, _ := json.Marshal(toOwnChallengeResponse(uuid.Nil, eventUseCase.OwnChallengeView{}))
+	empty, _ := json.Marshal(toOwnChallengeResponse(eventUseCase.OwnChallengeView{}))
 	for _, expected := range []string{`"Prerequisites":[]`, `"Files":[]`, `"SolveCount":null`} {
 		if !strings.Contains(string(empty), expected) {
 			t.Fatalf("missing %s in %s", expected, empty)
@@ -49,7 +49,7 @@ func TestOwnChallengeResponseCarriesBoardContract(t *testing.T) {
 func TestOwnChallengeResponseOmitsContentUpdateMetadata(t *testing.T) {
 	updatedAt := time.Date(2026, 10, 20, 14, 0, 0, 0, time.UTC)
 	for _, at := range []*time.Time{nil, &updatedAt} {
-		body, err := json.Marshal(toOwnChallengeResponse(uuid.Nil, eventUseCase.OwnChallengeView{ContentUpdatedAt: at}))
+		body, err := json.Marshal(toOwnChallengeResponse(eventUseCase.OwnChallengeView{ContentUpdatedAt: at}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,17 +144,5 @@ func TestParticipantAnswersRoutes(t *testing.T) {
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/api/events/self/participant-answers", strings.NewReader(`{"Answers":{"school":"LNU"}}`)))
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("non-editable answer: %d %s", w.Code, w.Body.String())
-	}
-}
-
-func TestOwnChallengeResponseCarriesTheCoverURLOnlyWhenThereIsACover(t *testing.T) {
-	eventID, challengeID, cover := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	got := toOwnChallengeResponse(eventID, eventUseCase.OwnChallengeView{EventChallengeID: challengeID, CoverFileID: &cover})
-	want := "/api/events/" + eventID.String() + "/teams/challenges/" + challengeID.String() + "/files/" + cover.String()
-	if got.CoverURL == nil || *got.CoverURL != want {
-		t.Fatalf("CoverURL = %v, want %s", got.CoverURL, want)
-	}
-	if none := toOwnChallengeResponse(eventID, eventUseCase.OwnChallengeView{}); none.CoverURL != nil {
-		t.Fatalf("CoverURL without a cover = %v, want nil", *none.CoverURL)
 	}
 }
