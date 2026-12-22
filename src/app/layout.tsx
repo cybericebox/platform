@@ -91,6 +91,7 @@ import {EventReadSession} from "@/components/event/common/EventReadSession";
 import {apiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {PageScrollbar} from "@/components/ui/PageScrollbar";
+import {nonceScript} from "@/utils/csp";
 
 const FALLBACK_TITLE = t("meta.brand");
 
@@ -187,6 +188,8 @@ export default async function RootLayout({
     return (
         <html lang="uk" className={`${GeistSans.variable} ${GeistMono.variable}`} style={themeStyle} {...settingsAttrs()} suppressHydrationWarning>
         <head>
+            {/* The libraries that add their own <style> (toasts, the scroll lock of dialogs) sign it with the page nonce. */}
+            <script nonce={nonce} dangerouslySetInnerHTML={{__html: nonceScript(nonce)}} />
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: CHUNK_RECOVERY_BOOT_SCRIPT}} />
             <script nonce={nonce} dangerouslySetInnerHTML={{__html: THEME_BOOT_SCRIPT}} />
             {brandUnknown && <script nonce={nonce} dangerouslySetInnerHTML={{__html: FAVICON_BOOT_SCRIPT}} />}

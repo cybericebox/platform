@@ -22,7 +22,7 @@ export default function ManageNotificationsPage() {
 
     const state = subscriptions.isPending || templates.isPending || custom.query.isPending ? "loading" : subscriptions.isError || templates.isError || custom.query.isError ? "error" : "ready";
     return <div className="event-manage-settings event-journal">
-        <header className="event-manage-heading"><div><h1>{t("manage.notifications.title")}</h1><p>{t("manage.notifications.intro")}</p></div><CustomTemplateCreate basePath="/manage/notifications" canManage={canManage} /></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.notificationsOnSite")}</h1><p>{t("manage.notifications.intro")}</p></div><CustomTemplateCreate basePath="/manage/notifications" canManage={canManage} /></header>
         <TemplateList event={event} state={state} onRetry={() => {void subscriptions.refetch(); void templates.refetch(); void custom.query.refetch();}} error={subscriptions.error ?? templates.error ?? custom.query.error} loadingLabel={t("manage.notifications.loading")} errorMessage={t("manage.notifications.loadError")} emptyMessage={t("manage.notifications.none")}
             signals={channelSignals(rows, "in_app")} rows={rows} templates={templates.data ?? []} basePath="/manage/notifications" canManage={canManage} custom={custom.rows} onToggle={(signal, enabled) => toggle(signal, "in_app", enabled)} />
     </div>;

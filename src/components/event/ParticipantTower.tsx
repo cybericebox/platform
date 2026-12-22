@@ -4,9 +4,10 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
-import {ChevronLeft, ChevronRight, FileText, Flag, Menu, UsersRound, X} from "lucide-react";
+import {ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, UsersRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
+import {getPendingEventForms} from "@/api/participantEventForms";
 import {t} from "@/i18n/t";
 import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
@@ -84,9 +85,17 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
         queryFn: () => getNavigationPages(event.EventID),
         retry: false, refetchOnWindowFocus: false,
     });
+    // The forms of the person (the list of the forms page, shared with the form banner and window): no forms, no item;
+    // the number counts only those that wait for this person.
+    const forms = useQuery({
+        queryKey: ["event-pending-forms", event.EventID],
+        queryFn: () => getPendingEventForms(event.EventID),
+        retry: false, staleTime: 30_000, refetchOnWindowFocus: true,
+    });
+    const formsWaiting = forms.data?.filter(item => item.State !== "submitted").length ?? 0;
     const organizerPages = useMemo(() => [...(pages.data ?? [])].sort(comparePageOrder), [pages.data]);
     const teamMode = participant.participantInfo.Participation === 1;
-    const link = (href: string, label: string, icon: ReactNode) => <Link className="ib-tower__item" href={href} aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined} onClick={close}>{icon}<span className="ib-tower__label">{label}</span></Link>;
+    const link = (href: string, label: string, icon: ReactNode, count = 0) => <Link className="ib-tower__item" href={href} aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined} onClick={close}>{icon}<span className="ib-tower__label">{label}</span>{count > 0 && <span className="ib-tower__meta">{count}</span>}</Link>;
     return <div className={`ib-event-shell event-participant-shell${collapsed ? " is-collapsed" : ""}${open ? " is-drawer-open" : ""}`}>
         <div className="ib-event-shell__layout">
             <header className="ib-event-shell__mbar ib-mass ib-mass-waves">
@@ -105,6 +114,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                     {link("/challenges", t("nav.challenges"), <Flag className="ib-icon" aria-hidden="true" />)}
                     <hr className="ib-tower__sep" />
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
+                    {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}
                     {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
                     <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />
                 </nav>

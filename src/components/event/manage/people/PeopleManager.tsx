@@ -94,7 +94,7 @@ export function PeopleManager() {
     const openedPerson = searchParams?.get("person") || null;
     const openedTeam = searchParams?.get("team") || null;
     const [text, setText] = useState("");
-    const [filter, setFilter] = useState<PeopleFilter>("all");
+    const [filter, setFilter] = useState<PeopleFilter>(() => filters.find(name => name === searchParams?.get("filter")) ?? "all");
     const [showAllAttention, setShowAllAttention] = useState(false);
     const [dialog, setDialog] = useState<Dialog>(null);
     const [confirm, setConfirm] = useState<Confirm>(null);

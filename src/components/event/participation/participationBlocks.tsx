@@ -46,11 +46,11 @@ const numberFormat = new Intl.NumberFormat("uk-UA");
 export const formatNumber = (value: number) => numberFormat.format(value);
 
 // Event settings decide whether the hints counter is relevant.
-export function statTiles({solves, points, firstBloods, hints, hintsEnabled, attempts, correct, scope}: {solves: number; points: number; firstBloods: number; hints: number; hintsEnabled: boolean; attempts: number; correct: number; scope: "me" | "team"} ): Tile[] {
+// The points are not a tile: the header above already shows them.
+export function statTiles({solves, firstBloods, hints, hintsEnabled, attempts, correct, scope}: {solves: number; firstBloods: number; hints: number; hintsEnabled: boolean; attempts: number; correct: number; scope: "me" | "team"} ): Tile[] {
     const rate = successRate(correct, attempts);
     return [
         {key: "solves", label: t("participation.stats.solves"), value: formatNumber(solves), hint: t(`participation.stats.solves.hint.${scope}`)},
-        {key: "points", label: t("participation.stats.points"), value: formatNumber(points), hint: t(`participation.stats.points.hint.${scope}`)},
         {key: "firstBloods", label: t("participation.stats.firstBloods"), value: formatNumber(firstBloods), hint: t("participation.stats.firstBloods.hint")},
         ...(hintsEnabled ? [{key: "hints", label: t("participation.stats.hints"), value: formatNumber(hints), hint: t("participation.stats.hints.hint")}] : []),
         {key: "attempts", label: t("participation.stats.attempts"), value: formatNumber(attempts), note: rate === null ? undefined : t("participation.stats.attempts.rate", {rate}), hint: t("participation.stats.attempts.hint")},

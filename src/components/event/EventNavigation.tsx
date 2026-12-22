@@ -7,7 +7,8 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {Bell, ChevronDown, Menu, MessageSquare, UserRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
-import {getManageAccess, getManagePages} from "@/api/manage";
+import {getManagePages} from "@/api/manage";
+import {useManageAccess} from "./useManageAccess";
 import {signOut} from "@/api/authAPI";
 import {getCatalogAccess, getCurrentUser, profilePictureUrl} from "@/api/clientAuth";
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from "@/components/ui/popover";
@@ -176,12 +177,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
         queryFn: () => getNavigationPages(event.EventID),
         retry: false, refetchOnWindowFocus: false,
     });
-    const managementAccess = useQuery({
-        queryKey: ["event-management-access", event.EventID],
-        queryFn: () => getManageAccess(event.EventID),
-        enabled: authenticated,
-        retry: false, refetchOnWindowFocus: false,
-    });
+    const managementAccess = useManageAccess(event.EventID, authenticated);
     const managedPages = useQuery({
         queryKey: ["event-management-pages", event.EventID],
         queryFn: () => getManagePages(event.EventID),
@@ -235,7 +231,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
     const overflow = links.slice(visibleCount);
     const showParticipation = authenticated && participant;
     const showManagement = authenticated && !preview.active && !!managementAccess.data;
-    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.isPending) || (!!managementAccess.data && managedPages.isPending);
+    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.pending) || (!!managementAccess.data && managedPages.isPending);
     const hasMobileMenu = !navigationPending && (links.length > 0 || showParticipation || showManagement);
     const menuExpanded = hasMobileMenu && open;
     useLayoutEffect(() => {

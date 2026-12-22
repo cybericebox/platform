@@ -10,7 +10,9 @@ vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typ
 vi.mock("@/api/manageParticipants", async importOriginal => ({...await importOriginal<typeof import("@/api/manageParticipants")>(), getManageParticipants: () => api.people()}));
 vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
-vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>}));
+vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>, ReportsBlock: ({reports}: {reports: unknown[]}) => <p>reports {reports.length}</p>}));
+const waiting = vi.hoisted(() => ({reports: [] as unknown[]}));
+vi.mock("../review/useWaitingReports", () => ({useWaitingReports: () => waiting.reports}));
 
 const {NowPage} = await import("./NowPage");
 
@@ -29,6 +31,17 @@ const mount = (value: RunState) => {
     api.get.mockResolvedValue(value);
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><NowPage /></QueryClientProvider>);
 };
+
+describe("a part that waits for its button while the event runs", () => {
+    it("keeps the running view and names the part on its start card", async () => {
+        api.pulse.mockResolvedValue(null);
+        mount(state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", Press: null}, {Parts: [part({PartID: "01900000-0000-7000-8000-000000000009", Name: "Фінал"})]}));
+        expect(await screen.findByRole("button", {name: "Почати"})).toBeTruthy();
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("Зараз");
+        expect(screen.getByRole("heading", {level: 2, name: "Фінал"})).toBeTruthy();
+        expect(screen.getByRole("button", {name: /Оголосити/})).toBeTruthy();
+    });
+});
 
 describe("before the start", () => {
     it("is only the start panel when everything is ready, with no problems block and no chips", async () => {
@@ -71,7 +84,7 @@ describe("before the start", () => {
         mount(state());
         const first = await screen.findByText("Запрошені, але без акаунта: 4");
         expect(first.closest("a")?.getAttribute("href")).toBe("/manage/people");
-        expect(screen.getByText("Лист не вдалося надіслати: 2").closest("a")?.getAttribute("href")).toBe("/manage/people");
+        expect(screen.getByText("Лист не вдалося надіслати: 2").closest("a")?.getAttribute("href")).toBe("/manage/people?filter=attention");
         expect(document.querySelector(".event-now__grid")?.classList.contains("is-single")).toBe(false);
     });
     it("shows no people lines when the counters are zero", async () => {
@@ -170,4 +183,19 @@ it("shows a retry when the state cannot be read", async () => {
     api.get.mockRejectedValue(new Error("down"));
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><NowPage /></QueryClientProvider>);
     expect(await screen.findByText("Не вдалося завантажити стан заходу")).toBeTruthy();
+});
+
+describe("the schedule and the reports", () => {
+    afterEach(() => { waiting.reports = []; });
+
+    it("leads to the schedule before the start", async () => {
+        mount(state({Phase: "upcoming", StartMode: 0}));
+        expect((await screen.findByRole("link", {name: "Публікація і час"})).getAttribute("href")).toBe("/manage/schedule");
+        expect(screen.queryByText(/^reports/)).toBeNull();
+    });
+    it("keeps saying who waits after the end", async () => {
+        waiting.reports = [{}, {}];
+        mount(state({Phase: "closed", EndAt: "2026-10-01T09:00:00Z"}));
+        expect(await screen.findByText("reports 2")).toBeTruthy();
+    });
 });

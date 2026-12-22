@@ -22,6 +22,7 @@
 .event-now__side dl{display:grid;grid-template-columns:auto 1fr;gap:var(--ib-2) var(--ib-4);margin:0 0 var(--ib-5)}
 .event-now__side dt{color:var(--ib-dim)}
 .event-now__side dd{margin:0;text-align:right}
+.event-now__schedule{margin:0 0 var(--ib-4)}
 .event-now__start{width:100%;min-height:48px}
 .event-now__countdown{align-items:center;text-align:center;min-height:320px;justify-content:center;gap:var(--ib-4)}
 .event-now__countdown p{margin:0;color:var(--ib-dim)}
@@ -40,3 +41,5 @@
 .event-now__rowaction{display:inline-flex;align-items:center;gap:var(--ib-2);flex:none}
 .event-now__more{margin:var(--ib-3) 0 0;font-size:var(--ib-fs-13)}
 .event-now__more a{color:var(--ib-dim)}
+/* The running event above the card of a part that waits for its button. */
+.event-now__bar + .event-now__grid,.event-now__grid + .event-now__blocks{margin-top:var(--ib-4)}

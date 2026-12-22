@@ -20,6 +20,11 @@ const GA_CONNECT = [
     "https://*.googletagmanager.com",
 ];
 
+// goober (react-hot-toast) reads window.__nonce__, get-nonce (Radix dialogs) reads __webpack_nonce__.
+export function nonceScript(nonce: string | undefined): string {
+    return nonce ? `window.__nonce__=window.__webpack_nonce__=${JSON.stringify(nonce)}` : "";
+}
+
 export function generateNonce(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     return btoa(String.fromCharCode(...bytes));
