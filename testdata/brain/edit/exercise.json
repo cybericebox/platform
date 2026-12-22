@@ -35,8 +35,18 @@
               "name": "one",
               "description": {
                 "root": {
-                  "type": "text",
-                  "text": "Description"
+                  "type": "root",
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "Description"
+                        }
+                      ]
+                    }
+                  ]
                 }
               },
               "difficulty": "medium",
@@ -67,8 +77,18 @@
               "name": "two",
               "description": {
                 "root": {
-                  "type": "text",
-                  "text": "Description"
+                  "type": "root",
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "Description"
+                        }
+                      ]
+                    }
+                  ]
                 }
               },
               "difficulty": "medium",
@@ -171,8 +191,18 @@
               "name": "one",
               "description": {
                 "root": {
-                  "type": "text",
-                  "text": "Description"
+                  "type": "root",
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "Description"
+                        }
+                      ]
+                    }
+                  ]
                 }
               },
               "difficulty": "medium",
@@ -206,8 +236,18 @@
               "name": "two",
               "description": {
                 "root": {
-                  "type": "text",
-                  "text": "Description"
+                  "type": "root",
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "Description"
+                        }
+                      ]
+                    }
+                  ]
                 }
               },
               "difficulty": "medium",

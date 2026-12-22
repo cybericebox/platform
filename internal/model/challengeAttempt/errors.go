@@ -70,4 +70,4 @@ var ErrAttemptAlreadyDecided = err.ErrConflict.WithObjectCode(model.EventChallen
 // ErrAttemptLimitReached: the team used all its wrong attempts on the task (HTTP 409). It is returned before any
 // flag check, so the answer is neither compared nor stored.
 var ErrAttemptLimitReached = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("No flag attempts left for this task").WithDetailCode(39)
+	WithMessage("No attempts left for this task").WithDetailCode(39)

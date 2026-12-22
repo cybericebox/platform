@@ -32,7 +32,7 @@ func itVariants() []exerciseModel.Variant {
 		Tasks: []exerciseModel.Task{{
 			ID:          uuid.Must(uuid.NewV7()),
 			Name:        "Find the flag",
-			Description: json.RawMessage(`{"blocks":[]}`),
+			Description: json.RawMessage(`{"root":{"type":"root","children":[]}}`),
 			Difficulty:  exerciseModel.DifficultyEasy,
 			Check:       exerciseModel.FlagCheck("ICE{x}"),
 		}},

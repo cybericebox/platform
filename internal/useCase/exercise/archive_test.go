@@ -161,7 +161,7 @@ func TestImportExerciseArchive_PublishedDocumentImportsAsDraft(t *testing.T) {
 		`{"name":"Published"}`,
 		`[{"status":"published","variants":[{"tasks":[{
 		"name":"Test","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}},
-		"description":{"root":{"type":"text","text":"Description"}},
+		"description":{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}},
 		"hints":[{"text":"hint"}]}]}]}]`)
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
