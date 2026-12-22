@@ -63,6 +63,16 @@ export function filterMatrixTeams(teams: AnalyticsMatrix["Teams"], search: strin
     return needle ? teams.filter(team => team.Name.toLocaleLowerCase("uk").includes(needle)) : teams;
 }
 
+// Ascending: who solved it first, then who only tried (fewer attempts first); untouched always last.
+const TRIED_AFTER_SOLVED = 1e15;
+export function matrixSortValue(team: AnalyticsMatrix["Teams"][number], key: string, cell: (teamID: string, challengeID: string) => MatrixCell): string | number | null {
+    if (key === "team") return team.Name;
+    if (key === "points") return team.Points;
+    if (!key.startsWith("task.")) return null;
+    const item = cell(team.TeamID, key.slice("task.".length));
+    return item.kind === "untouched" ? null : item.solvedAt ? Date.parse(item.solvedAt) : TRIED_AFTER_SOLVED + item.attempts;
+}
+
 export const matrixHasData = (matrix: AnalyticsMatrix) => matrix.Tasks.length > 0 && matrix.Teams.length > 0;
 
 const hourLabel = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});

@@ -5,7 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
 const manager = vi.hoisted(() => ({canManage: true}));
 const router = vi.hoisted(() => ({replace: vi.fn()}));
-vi.mock("next/navigation", () => ({useRouter: () => router}));
+vi.mock("next/navigation", () => ({useRouter: () => router, useSearchParams: () => new URLSearchParams(window.location.search)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "01a0d498-32b3-7a38-8355-30cc209f56ab", Participation: 1, LogoURL: null}, canManage: manager.canManage})}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
@@ -44,7 +44,7 @@ function renderManager(view: "attempts" | "hints" = "attempts") {
 }
 
 describe("Attempts log", () => {
-    afterEach(() => { cleanup(); manager.canManage = true; router.replace.mockClear(); });
+    afterEach(() => { cleanup(); manager.canManage = true; router.replace.mockClear(); window.history.replaceState(null, "", "/"); });
 
     it("keeps the table headers and footer with the empty state inside the body", async () => {
         mockApi({Items: [], Total: 0});
@@ -54,7 +54,7 @@ describe("Attempts log", () => {
         await waitFor(() => expect(within(table).getByText("Спроб поки немає.")).toBeTruthy());
         expect(within(table).getByText("Спроб поки немає.").closest("tbody")).toBeTruthy();
         expect(screen.getByText("Сторінка 1 з 1")).toBeTruthy();
-        expect(screen.getByRole("button", {name: "Зараховані"}).closest(".ib-seg")).toBeTruthy();
+        expect(screen.getByRole("button", {name: "Фільтри"})).toBeTruthy();
     });
 
     it("shows how many attempts the team used out of the allowed ones", async () => {
@@ -81,10 +81,23 @@ describe("Attempts log", () => {
         expect(within(rows[2]).getByText("Не зараховано")).toBeTruthy();
         expect(within(rows[2]).getByText("—")).toBeTruthy();
         expect(calls.find(url => url.includes("/solution-attempts?"))).toContain("pageSize=25");
-        fireEvent.click(screen.getByRole("button", {name: "Не зараховані"}));
-        await waitFor(() => expect(calls.some(url => url.includes("correct=false"))).toBe(true));
         fireEvent.keyDown(rows[1], {key: "Enter"});
         expect(await screen.findByRole("button", {name: "Показати еталон"})).toBeTruthy();
+    });
+
+    it("asks the server for what the address names, and shows it as removable chips", async () => {
+        window.history.replaceState(null, "", `/manage/submissions?teamId=${ids.team}&challengeId=not-an-id&correct=0&from=2026-09-29T07:00:00Z`);
+        const calls = mockApi({Items: [], Total: 0});
+        renderManager();
+        await waitFor(() => expect(calls.some(url => url.includes("/solution-attempts?"))).toBe(true));
+        const url = new URL(calls.find(item => item.includes("/solution-attempts?"))!);
+        expect(url.searchParams.get("teamId")).toBe(ids.team);
+        expect(url.searchParams.get("challengeId")).toBeNull();
+        expect(url.searchParams.get("correct")).toBe("false");
+        expect(url.searchParams.get("from")).toBe("2026-09-29T07:00:00.000Z");
+        fireEvent.click(screen.getByRole("button", {name: "Прибрати фільтр «Результат: Не зараховані»"}));
+        await waitFor(() => expect(window.location.search).not.toContain("correct"));
+        expect(window.location.search).toContain(`teamId=${ids.team}`);
     });
 
     it("offers 'Cancel' next to 'Save decision', and it closes the attempt", async () => {

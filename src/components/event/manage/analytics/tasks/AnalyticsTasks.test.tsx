@@ -11,7 +11,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 
 import {AnalyticsTasks} from "./AnalyticsTasks";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
 const past = new Date(Date.now() - 3_600_000).toISOString();
 const future = new Date(Date.now() + 3_600_000).toISOString();
@@ -91,8 +91,20 @@ describe("Tasks", () => {
         fireEvent.change(screen.getByRole("searchbox", {name: "Пошук завдання"}), {target: {value: "zzz"}});
         const block = screen.getAllByRole("table")[0].closest("section") as HTMLElement;
         expect(await within(block).findByText("Немає завдань за цими фільтрами.")).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", {name: "Скинути"}));
+        fireEvent.click(screen.getByRole("button", {name: "Скинути фільтри"}));
         expect(await screen.findByText("Pwn 1")).toBeTruthy();
+    });
+
+    it("sorts by a column and keeps the choice in the address", async () => {
+        mockApi({sensitive: false});
+        renderTasks();
+        await screen.findByText("Pwn 1");
+        const table = screen.getAllByRole("table")[0];
+        const names = () => within(table).getAllByRole("row").slice(1).map(row => row.querySelector(".event-analytics-tasks__name > span")?.textContent);
+        fireEvent.click(within(table).getByRole("button", {name: "Завдання"}));
+        expect(names()).toEqual(["Pwn 1", "Rare", "Web 1"]);
+        expect(within(table).getByRole("columnheader", {name: /^Завдання/}).getAttribute("aria-sort")).toBe("ascending");
+        expect(window.location.search).toContain("sort=task");
     });
 
     it("opens the drawer of a task without the wrong answers for a read-only viewer", async () => {
