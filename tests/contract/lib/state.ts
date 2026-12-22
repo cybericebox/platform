@@ -5,6 +5,6 @@ export const state: {
     form?: {ID: string}; ruleID?: string;
     challenges: Record<string, {ID: string; EventChallengeID: string; Hints: {ID: string}[]}>;
     corrected: string; withdrawalID?: string;
-    reviewedName?: string; textName?: string;
+    textName?: string;
 } = {challenges: {}, corrected: ""};
 export const flagFor = (name: string) => "ICE{seed_" + name.toLowerCase().replace(/ /g, "_") + "}";

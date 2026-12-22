@@ -40,7 +40,7 @@ afterEach(() => {cleanup(); watched = []; api.submit.mockReset(); api.read.mockR
 
 const item = (id: string, text: string) => ({id, text});
 const base: OwnChallenge = {...fixtureChallenge, SolvedAt: null, Infrastructure: false, Lab: null, Points: 100, AttemptsLeft: null, Hints: [], Files: []};
-const task = (answer: object, extra: object = {}) => challengeSchema.parse({...base, ...extra, Snapshot: {...base.Snapshot, description: null, attachments: [], answer: {type: "text", input_hint: "", reviewed: false, accept_automatically: false, ...answer}}});
+const task = (answer: object, extra: object = {}) => challengeSchema.parse({...base, ...extra, Snapshot: {...base.Snapshot, description: null, attachments: [], answer: {type: "text", input_hint: "", ...answer}}});
 const options = [item("a", "Порт 22"), item("b", "Порт 80"), item("c", "Порт 443")];
 
 function open(challenge: OwnChallenge) {
@@ -52,7 +52,7 @@ const send = () => act(async () => {fireEvent.click(screen.getByRole("button", {
 
 describe("choice answers", () => {
     it("builds the answer only when it is complete", () => {
-        const match = {type: "match" as const, input_hint: "", reviewed: false, accept_automatically: false, left: [item("l1", "SSH"), item("l2", "HTTP")], right: [item("r1", "22"), item("r2", "80")]};
+        const match = {type: "match" as const, input_hint: "", left: [item("l1", "SSH"), item("l2", "HTTP")], right: [item("r1", "22"), item("r2", "80")]};
         expect(choiceInput(match, {options: [], matches: {l1: "r1"}})).toBeNull();
         expect(choiceInput(match, {options: [], matches: {l2: "r2", l1: "r1"}})).toEqual({Matches: [{Left: "l1", Right: "r1"}, {Left: "l2", Right: "r2"}]});
         expect(choiceInput({...match, type: "one", options}, noChoice)).toBeNull();

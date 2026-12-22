@@ -3,18 +3,16 @@ import {randomUUID} from "node:crypto";
 import {as, until, EVENT_ID as E} from "../lib/shim";
 import {state} from "../lib/state";
 import * as pc from "@/api/participantChallenges";
-import * as attempts from "@/api/manageAttempts";
 import * as stages from "@/api/manageStages";
 import * as run from "@/api/manageRun";
 
-// The kinds of answer the backend has: a flag, a text compared with a value, a text a person reviews.
+// The kinds of answer the backend has: a flag, a text compared with a value.
 const TEXT = "Name the city";
-const REVIEWED = "Write what you found";
 
 export function texts() {
     describe("answers that are texts", () => {
-        it("the seed has a text question and a reviewed one", () => {
-            state.textName = TEXT; state.reviewedName = REVIEWED;
+        it("the seed has a text question", () => {
+            state.textName = TEXT;
         });
 
         it("the second part begins by its button, with a countdown first", async () => {
@@ -35,54 +33,17 @@ export function texts() {
             as("p1");
             const board = await pc.getOwnBoard(E);
             const text = board.Challenges.find(item => item.Snapshot.name === TEXT)!;
-            const reviewed = board.Challenges.find(item => item.Snapshot.name === REVIEWED)!;
-            expect(text.Snapshot.answer).toMatchObject({type: "text", reviewed: false});
-            expect(reviewed.Snapshot.answer).toMatchObject({type: "text", input_hint: "Describe what you found", reviewed: true});
             state.challenges[TEXT] = {ID: text.ID, EventChallengeID: text.EventChallengeID, Hints: text.Hints};
-            state.challenges[REVIEWED] = {ID: reviewed.ID, EventChallengeID: reviewed.EventChallengeID, Hints: reviewed.Hints};
             // A text takes more than a flag: the limit is the server's, and the page shows it.
             expect(text.AnswerMaxBytes).toBe(8192);
-            expect(reviewed.AnswerMaxBytes).toBe(8192);
         });
 
         it("a text compared with a value is checked at once", async () => {
             as("p1");
             const wrong = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "Kyiv", randomUUID());
-            expect(wrong).toMatchObject({Correct: false, Pending: false});
+            expect(wrong.Correct).toBe(false);
             const right = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "Lviv", randomUUID());
             expect(right.Correct).toBe(true);
-        });
-
-        it("an answer a person reviews waits, comes back with the words of the checker, and is accepted", async () => {
-            as("p1");
-            const id = state.challenges[REVIEWED].EventChallengeID;
-            const text = "First I looked at the board.\nThen I tried the second row.";
-            const sent = await pc.submitChallenge(E, id, text, randomUUID());
-            expect(sent).toMatchObject({Correct: false, Pending: true});
-            let mine = (await pc.getOwnBoard(E)).Challenges.find(item => item.EventChallengeID === id)!;
-            expect(mine.ReviewPending).toBe(true);
-            expect(mine.LastAnswer?.Answer).toBe(text);
-
-            as("org");
-            const queue = await attempts.getReviewQueue(E);
-            const item = queue.Items.find(entry => entry.ChallengeName === REVIEWED)!;
-            expect(item).toBeTruthy();
-            expect(item.Answer).toBe(text);
-            await attempts.decideManageAttempt(E, item.ID, "rejected", "Add the steps", item.DecisionID);
-
-            as("p1");
-            mine = (await pc.getOwnBoard(E)).Challenges.find(entry => entry.EventChallengeID === id)!;
-            expect(mine.ReviewReturnReason).toBe("Add the steps");
-            expect(mine.ReviewPending).toBe(false);
-
-            const again = await pc.submitChallenge(E, id, text + "\nThird step.", randomUUID());
-            expect(again.Pending).toBe(true);
-            as("org");
-            const second = (await attempts.getReviewQueue(E)).Items.find(entry => entry.ChallengeName === REVIEWED)!;
-            await attempts.decideManageAttempt(E, second.ID, "accepted", "Good", second.DecisionID);
-            as("p1");
-            mine = (await pc.getOwnBoard(E)).Challenges.find(entry => entry.EventChallengeID === id)!;
-            expect(mine.SolvedAt).toBeTruthy();
         });
     });
 }

@@ -10,13 +10,13 @@ const reply = (Data: unknown) => ({ok: true, status: 200, headers: new Headers()
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 describe("answers as the server sends them", () => {
-    it("reads an answer to an ordinary question: the big task name is null", async () => {
+    it("reads an answer to an ordinary question: the nullable fields are null", async () => {
         const {getManageAttempts, emptyAttemptFilters} = await import("./manageAttempts");
         const item = {ID: uid(1), EventTeamID: uid(2), TeamName: "Alpha", TeamChallengeID: uid(3), EventChallengeID: uid(4), ChallengeName: "Q", EventExerciseID: uid(5), UserID: uid(6), ParticipantName: "A", Answer: "x", ExpectedFlag: null,
-            AutomaticCorrect: false, Decision: "automatic", DecisionReason: null, DecidedBy: null, DecidedAt: null, DecisionID: null, Correct: false, ReceivedAt: "2026-12-22T10:00:00Z", Points: null, AttemptsAllowed: null, AttemptsUsed: null, Reviewed: false, ReviewPending: false, QuestionText: null, BigTaskName: null};
+            AutomaticCorrect: false, Decision: "automatic", DecisionReason: null, DecidedBy: null, DecidedAt: null, DecisionID: null, Correct: false, ReceivedAt: "2026-12-22T10:00:00Z", Points: null, AttemptsAllowed: null, AttemptsUsed: null};
         fetchMock.mockResolvedValue(reply({Items: [item], Total: 1}));
         const page = await getManageAttempts("e", emptyAttemptFilters, null);
-        expect(page.Items[0].BigTaskName).toBe("");
+        expect(page.Items[0].Answer).toBe("x");
     });
 
     it("reads a list the server sends as null, and a decision it does not know", async () => {
@@ -24,7 +24,7 @@ describe("answers as the server sends them", () => {
         fetchMock.mockResolvedValue(reply({Items: null, Total: 0}));
         expect((await getManageAttempts("e", emptyAttemptFilters, null)).Items).toEqual([]);
         const item = {ID: uid(1), EventTeamID: uid(2), TeamName: "Alpha", TeamChallengeID: uid(3), EventChallengeID: uid(4), ChallengeName: "Q", EventExerciseID: uid(5), UserID: uid(6), ParticipantName: "A", Answer: "x", ExpectedFlag: null,
-            AutomaticCorrect: false, Decision: "annulled", DecisionReason: null, DecidedBy: null, DecidedAt: null, DecisionID: null, Correct: false, ReceivedAt: "2026-12-22T10:00:00Z", Points: null, AttemptsAllowed: null, AttemptsUsed: null, Reviewed: false, ReviewPending: false, QuestionText: null, BigTaskName: null};
+            AutomaticCorrect: false, Decision: "annulled", DecisionReason: null, DecidedBy: null, DecidedAt: null, DecisionID: null, Correct: false, ReceivedAt: "2026-12-22T10:00:00Z", Points: null, AttemptsAllowed: null, AttemptsUsed: null};
         fetchMock.mockResolvedValue(reply({Items: [item], Total: 1}));
         expect((await getManageAttempts("e", emptyAttemptFilters, null)).Items[0].Decision).toBe("automatic");
     });

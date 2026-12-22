@@ -41,8 +41,7 @@ export const placeholderSchema = z.object({
     access: z.string().optional(),
 });
 export type SnapshotPlaceholder = z.infer<typeof placeholderSchema>;
-// How the answer is typed: a flag is one line (ICE{...}); a text is several lines. A reviewed text waits for a person (unless the
-// question credits it at once); InputHint is the author's words for the empty field.
+// How the answer is typed: a flag is one line (ICE{...}); a text is several lines. InputHint is the author's words for the empty field.
 const answerItemSchema = z.object({id: z.string(), text: z.string()});
 export type AnswerItem = z.infer<typeof answerItemSchema>;
 export const answerOptionsSchema = z.object({
@@ -53,8 +52,6 @@ export const answerOptionsSchema = z.object({
     left: z.array(answerItemSchema).optional(),
     right: z.array(answerItemSchema).optional(),
     input_hint: z.string().nullish().transform(value => value ?? ""),
-    reviewed: z.boolean().nullish().transform(value => value ?? false),
-    accept_automatically: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnswerOptions = z.infer<typeof answerOptionsSchema>;
 // One block of a theory task. A video of a provider is named by provider and id, never by an address.
@@ -71,7 +68,7 @@ const snapshotSchema = z.object({
     // theory: only read, no answer and no points.
     kind: z.enum(["practice", "theory"]).optional().catch(undefined),
     content: z.array(contentBlockSchema).optional(),
-    answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: "", reviewed: false, accept_automatically: false}),
+    answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: ""}),
     description: z.unknown().optional(),
     difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]).catch("medium"),
     attachments: z.array(attachmentSchema).nullish().transform(value => value ?? []),
@@ -133,9 +130,6 @@ export const challengeSchema = z.object({
     // submissions or hints).
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().nullish().transform(value => value ?? false),
-    // A reviewed question: the answer waits for a person, or came back with the reviewer's words (null for accepted and annulled ones).
-    ReviewPending: z.boolean().nullish().transform(value => value ?? false),
-    ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
     // The organizers withdrew the question: its text stays readable, it takes no answers and no hints.
     Withdrawn: z.boolean().nullish().transform(value => value ?? false),
     // The longest answer in bytes the server takes for this question; null while the server does not say.
@@ -204,8 +198,6 @@ export const ownBoardSchema = z.object({
 });
 export const submissionSchema = z.object({
     Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
-    // The question is checked by a person and the answer waits for the verdict: not wrong, not accepted yet.
-    Pending: z.boolean().nullish().transform(value => value ?? false),
     LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });

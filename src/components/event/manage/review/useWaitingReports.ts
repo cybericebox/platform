@@ -14,7 +14,7 @@ const READ_KEY = "event.stats.sensitive.read";
 
 // Appeals and problem reports still without an answer. The rule of the page itself: whoever may not read them sends no
 // request. Without a list of keys (an older backend) the sensitive level of the analytics decides, as in the menu.
-// Quiet on failure, like the number of «На перевірці».
+// Quiet on failure.
 export function useWaitingReports(eventID: string, {enabled = true, keys}: {enabled?: boolean; keys?: string[]} = {}): Report[] {
     const context = useContext(ManagerContext);
     const held = keys ?? context?.keys;

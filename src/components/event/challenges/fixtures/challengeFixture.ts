@@ -60,7 +60,7 @@ export const fixtureChallenge: OwnChallenge = {
     EventExerciseID: exerciseID,
     Lab: runningLab,
     Snapshot: {
-        answer: {type: "flag", input_hint: "", reviewed: false, accept_automatically: false},
+        answer: {type: "flag", input_hint: ""},
         name: LONG_TITLE,
         description: fixtureDescription,
         difficulty: "hard",
@@ -74,7 +74,6 @@ export const fixtureChallenge: OwnChallenge = {
     GroupID: "44444444-4444-4444-8444-444444444444",
     GroupName: LONG_CATEGORY,
     GroupOrder: 1,
-    ReviewPending: false, ReviewReturnReason: null,
     AwardedPoints: null,
     HintPenalty: null,
     SolvedBy: null,

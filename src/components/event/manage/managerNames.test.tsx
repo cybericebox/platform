@@ -29,7 +29,6 @@ const pages: Record<string, [string, string]> = {
     "/manage/private-registries": ["RegistriesSection.tsx", "manage.registries.title"],
     "/manage/labs": ["../../../app/manage/labs/page.tsx", "manage.labs.title"],
     "/manage/resources": ["resources/ResourcesPage.tsx", "manage.resources.title"],
-    "/manage/answer-review": ["review/AnswerReview.tsx", "manage.nav.answerReview"],
     "/manage/submissions": ["AttemptsManager.tsx", "manage.journal.title"],
     "/manage/fairplay": ["fairplay/FairPlayPage.tsx", "manage.fairplay.title"],
     "/manage/analytics": ["analytics/run/AnalyticsRun.tsx", "manage.analytics.run.title"],

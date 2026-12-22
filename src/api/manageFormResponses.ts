@@ -13,6 +13,8 @@ export const genericFormSchema = z.object({
     CreatedAt: z.string(), UpdatedAt: z.string(),
     // The days after the event the answers to its sensitive questions are kept (0: it asks none).
     SensitiveRetentionDays: z.number().int().nullish().transform(value => value ?? 0),
+    // The days count from the acceptance of the application or a later answer: an event with no finish date.
+    SensitiveAfterAcceptance: z.boolean().nullish().transform(value => value ?? false),
 });
 const baseAnswerSchema = z.object({
     UserID: id, Name: z.string(), Email: z.string(), Answers: z.record(z.string(), z.unknown()),
