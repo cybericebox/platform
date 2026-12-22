@@ -81,12 +81,13 @@ describe("the stages block", () => {
     });
 
 
-    it("locks what a state does not allow: a closed stage keeps only its name", async () => {
+    it("locks what a state does not allow: a closed stage is one plain line", async () => {
         api.list.mockResolvedValue([stage(1, {State: "closed", First: true}), stage(2, {State: "open"}), stage(3, {Last: true})]);
         renderManager();
         await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         expect(within(row("Частина 1")).getByText("Закрито")).toBeTruthy();
-        expect((within(row("Частина 1")).getByRole("textbox", {name: /Назва/}) as HTMLInputElement).disabled).toBe(false);
+        expect(within(row("Частина 1")).queryByRole("textbox")).toBeNull();
+        expect(within(row("Частина 1")).queryByRole("button", {name: "Зберегти"})).toBeNull();
         // an open stage can be closed now but never deleted; an upcoming one can be deleted but not closed
         expect(within(row("Частина 2")).getByRole("button", {name: "Закрити зараз"})).toBeTruthy();
         expect(within(row("Частина 2")).queryByRole("button", {name: "Видалити"})).toBeNull();

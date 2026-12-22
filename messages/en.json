@@ -5284,7 +5284,7 @@
   "manage.stages.teams.saved": "Part teams saved",
   "manage.stages.teams.saveFailed": "Could not save the teams of the part",
   "manage.stages.teams.confirmTitle": "Remove teams from the open part “{name}”?",
-  "manage.stages.teams.confirmBody": "Teams that lose the part: {count}. {names}",
+  "manage.stages.teams.confirmBody": "Will lose access: {names}",
   "manage.stages.teams.confirmAction": "Remove",
   "manage.stages.extend": "Extend",
   "manage.stages.extend.title": "Extend part “{name}”?",
@@ -6171,5 +6171,8 @@
   "manage.live.screens.inUse": "The screen is on the page «{page}».",
   "manage.stages.plan.opens": "Planned start",
   "manage.stages.plan.closes": "Planned end",
-  "manage.stages.extend.newEnd": "New end: {time}"
+  "manage.stages.extend.newEnd": "New end: {time}",
+  "manage.stages.teams.confirmMore": "and {count} more",
+  "manage.stages.teams.search": "Search teams",
+  "manage.stages.teams.noMatch": "No such teams"
 }

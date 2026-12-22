@@ -5284,7 +5284,7 @@
   "manage.stages.teams.saved": "Команди частини збережено",
   "manage.stages.teams.saveFailed": "Не вдалося зберегти команди частини",
   "manage.stages.teams.confirmTitle": "Прибрати команди з відкритої частини «{name}»?",
-  "manage.stages.teams.confirmBody": "Команд, які втратять частину: {count}. {names}",
+  "manage.stages.teams.confirmBody": "Втратять доступ: {names}",
   "manage.stages.teams.confirmAction": "Прибрати",
   "manage.stages.extend": "Продовжити",
   "manage.stages.extend.title": "Продовжити частину «{name}»?",
@@ -6171,5 +6171,8 @@
   "manage.live.screens.inUse": "Екран стоїть на сторінці «{page}».",
   "manage.stages.plan.opens": "План початку",
   "manage.stages.plan.closes": "План завершення",
-  "manage.stages.extend.newEnd": "Новий кінець: {time}"
+  "manage.stages.extend.newEnd": "Новий кінець: {time}",
+  "manage.stages.teams.confirmMore": "і ще {count}",
+  "manage.stages.teams.search": "Пошук команди",
+  "manage.stages.teams.noMatch": "Таких команд немає"
 }
