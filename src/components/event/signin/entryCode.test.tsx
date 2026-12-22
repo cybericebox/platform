@@ -102,7 +102,7 @@ describe("the step of an unfinished account", () => {
         const lastName = await screen.findByLabelText("Прізвище");
         expect(screen.queryByLabelText("Імʼя")).toBeNull();
         expect(screen.getByRole("link", {name: "Умови користування"}).getAttribute("href")).toBe("https://example.test/terms");
-        expect(screen.queryByRole("link", {name: "Політику приватності"})).toBeNull();
+        expect(screen.queryByRole("link", {name: "Політику конфіденційності"})).toBeNull();
         expect(screen.getByRole("button", {name: "Вийти"})).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Продовжити"}));
         expect(lastName.getAttribute("aria-invalid")).toBe("true");
