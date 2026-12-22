@@ -209,14 +209,14 @@ func TestInvitation_ChangeEndAndWithdraw(t *testing.T) {
 }
 
 // The migration goes down and up again over a database that holds invitations and their journal rows.
-func TestMigration0285RoundTrip(t *testing.T) {
+func TestMigration0287RoundTrip(t *testing.T) {
 	f := newFixture(t)
 	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
 	require.NoError(t, err)
 	dir := "../../delivery/repository/postgres/migrations/"
-	down, err := os.ReadFile(dir + "0285_event_staff_invitations.down.sql")
+	down, err := os.ReadFile(dir + "0287_event_staff_invitations.down.sql")
 	require.NoError(t, err)
-	up, err := os.ReadFile(dir + "0285_event_staff_invitations.up.sql")
+	up, err := os.ReadFile(dir + "0287_event_staff_invitations.up.sql")
 	require.NoError(t, err)
 	_, err = f.db.Pool.Exec(context.Background(), string(down))
 	require.NoError(t, err)
