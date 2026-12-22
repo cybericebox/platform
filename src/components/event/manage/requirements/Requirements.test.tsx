@@ -185,12 +185,13 @@ describe("the moment of a new rule", () => {
     it("asks about those who are already there only for a signal trigger, on by default, and sends the choice", async () => {
         const dialog = await openDialog(1);
         fireEvent.click(screen.getByRole("menuitemradio", {name: "Після заявки"}));
+        expect(within(dialog).queryByRole("checkbox", {name: "Також для тих, хто прийде пізніше"})).toBeNull();
         const box = within(dialog).getByRole("checkbox", {name: "Видати й тим, хто вже подав заявку"}) as HTMLInputElement;
         expect(box.checked).toBe(true);
         fireEvent.click(box);
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
-        expect(api.create.mock.calls[0][2]).toMatchObject({Rule: {Trigger: "registration_approval_submitted"}, ForExisting: false});
+        expect(api.create.mock.calls[0][2]).toMatchObject({Rule: {Trigger: "registration_approval_submitted"}, IncludeFuture: true, ForExisting: false});
     });
 
     it("shows it only for a signal trigger and does not send it for a trigger that has nobody to catch up", async () => {
@@ -200,6 +201,7 @@ describe("the moment of a new rule", () => {
         fireEvent.keyDown(within(dialog).getByRole("button", {name: "Коли"}), {key: "Enter"});
         fireEvent.click(screen.getByRole("menuitemradio", {name: "Вручну"}));
         expect(within(dialog).queryByRole("checkbox", {name: /Видати й тим/})).toBeNull();
+        expect(within(dialog).getByRole("checkbox", {name: "Також для тих, хто прийде пізніше"})).toBeTruthy();
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
         expect(api.create.mock.calls[0][2]).not.toHaveProperty("ForExisting");
@@ -223,6 +225,15 @@ describe("a refused rule", () => {
         const dialog = await refuse({field: "Audience", reason: "audience_threshold_required"});
         expect(await within(dialog).findByText("Вкажіть ціле число від 1.")).toBeTruthy();
         expect(within(dialog).queryByText("Не вдалося додати правило")).toBeNull();
+        // The select of the audience says it is refused and is tied to the text.
+        const who = within(dialog).getByRole("button", {name: "Кому"});
+        expect(who.getAttribute("aria-invalid")).toBe("true");
+        expect(who.getAttribute("aria-describedby")).toBe("rule-audience-error");
+        // The refusal goes away when the audience changes.
+        fireEvent.keyDown(who, {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Усі капітани"}));
+        await waitFor(() => expect(within(dialog).queryByText("Вкажіть ціле число від 1.")).toBeNull());
+        expect(within(dialog).getByRole("button", {name: "Кому"}).getAttribute("aria-invalid")).toBeNull();
     });
 
     it("gives a reason it does not know as the text of the form", async () => {
