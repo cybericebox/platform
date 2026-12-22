@@ -121,7 +121,7 @@ export function NowPage() {
                     <dt>{t("manage.now.beginAt")}</dt><dd>{phase === "waiting" ? <>{t("manage.now.about")} </> : null}<span className="ib-num">{timeLabel(part.StartAt, serverNow)}</span></dd>
                     {endShown && <><dt>{t("manage.now.endsAt")}</dt><dd><span className="ib-num">{timeLabel(endShown, serverNow)}</span></dd></>}
                 </dl>
-                <p className="event-now__schedule"><Link href="/manage/schedule">{t("manage.nav.schedule")}</Link></p>
+                <p className="event-now__schedule"><Link className="ib-btn ib-btn--sm" href="/manage/schedule">{t("manage.nav.schedule")}</Link></p>
                 {phase === "waiting" && <>
                     {endChoices.length > 1 && <div className="ib-seg event-now__keep" role="group" aria-label={t("manage.now.endsAt")}>
                         <button type="button" aria-pressed={!keepEnd} onClick={() => setKeepEnd(false)}>{t("manage.now.keepDuration")}</button>
