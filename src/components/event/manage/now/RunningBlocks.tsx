@@ -2,7 +2,10 @@
 
 import {useState, type ReactNode} from "react";
 import Link from "next/link";
-import {useQueryClient} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {getEventExerciseAttachments, openEventExercise, type EventExerciseAttachment} from "@/api/manageChallenges";
+import {ManageApiError} from "@/api/manage";
+import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {recreateStand} from "@/api/manageLabs";
 import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
@@ -18,10 +21,18 @@ function Block({title, count, action, children}: {title: string; count: number; 
 const Row = ({title, detail, action}: {title: string; detail?: string; action?: ReactNode}) => <div className="event-now__row"><div><b>{title}</b>{detail && <small>{detail}</small>}</div>{action}</div>;
 
 // What the organizer acts on while the event runs, from the one pulse read. Every block shows only when it has something, with its one action.
-export function RunningBlocks({eventID, onAnnounce}: {eventID: string; onAnnounce: (text: string) => void}) {
+// `runs`: does the part of a task (null: the event) run now; the button works only then.
+export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID: string; onAnnounce: (text: string) => void; runs?: (stageID: string | null) => boolean}) {
     const queryClient = useQueryClient();
     const [rebuilding, setRebuilding] = useState<string | null>(null);
     const pulse = useRunPulse(eventID).data;
+    const attachmentsKey = ["event-now-button-tasks", eventID];
+    const attachments = useQuery({queryKey: attachmentsKey, queryFn: () => getEventExerciseAttachments(eventID), retry: false, refetchInterval: 15000, refetchOnWindowFocus: false}).data;
+    const [pressing, setPressing] = useState<EventExerciseAttachment | null>(null);
+    const [pressBusy, setPressBusy] = useState(false);
+    const [pressError, setPressError] = useState("");
+    // Big tasks that wait for the button and whose part runs now.
+    const waiting = (attachments ?? []).filter(item => item.Status === 0 && !item.SupersededAt && !item.DetachedAt && item.OpenMode === 2 && !item.OpenedAt && runs(item.StageID));
 
     // One row per team: its tasks and the reason (every lab of the team that fell).
     const stands = new Map<string, {team: string; tasks: string[]; reasons: string[]}>();
@@ -45,8 +56,26 @@ export function RunningBlocks({eventID, onAnnounce}: {eventID: string; onAnnounc
         catch (failure) { toastFailure(failure, t("manage.now.rebuildFailed")); }
         finally { setRebuilding(null); }
     }
-    if (!failed.length && !unopened.length && !stuck.length && !same.length) return null;
+    async function press(item: EventExerciseAttachment) {
+        if (pressBusy) return;
+        setPressBusy(true); setPressError("");
+        try {
+            const done = await openEventExercise(eventID, item.ID);
+            queryClient.setQueryData<EventExerciseAttachment[]>(attachmentsKey, list => list?.map(entry => entry.ID === item.ID ? {...entry, OpenedAt: done.OpenedAt ?? new Date().toISOString()} : entry));
+            void queryClient.invalidateQueries({queryKey: ["event-exercise-attachments", eventID]});
+            setPressing(null);
+        } catch (failure) {
+            const code = failure instanceof ManageApiError ? failure.code : undefined;
+            setPressError(t(code === 71819 ? "manage.now.button.notRunning" : "manage.now.button.failed"));
+            if (code === 71818) void queryClient.invalidateQueries({queryKey: attachmentsKey});
+        } finally { setPressBusy(false); }
+    }
+    if (!failed.length && !unopened.length && !stuck.length && !same.length && !waiting.length) return null;
     return <div className="event-now__blocks">
+        {waiting.length > 0 && <Block title={t("manage.now.block.button")} count={waiting.length}>
+            {waiting.map(item => <Row key={item.ID} title={item.ExerciseName} action={<EventButton className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => {setPressError(""); setPressing(item);}}>{t("manage.now.button.open")}</EventButton>} />)}
+        </Block>}
+        <ConfirmDialog open={!!pressing} onCancel={() => setPressing(null)} title={t("manage.now.button.title", {name: pressing?.ExerciseName ?? ""})} description={t("manage.now.button.body")} confirmLabel={t("manage.now.button.open")} busyLabel={t("common.busy.opening")} busy={pressBusy} error={pressError || undefined} onConfirm={() => pressing && void press(pressing)} />
         {failed.length > 0 && <Block title={t("manage.now.block.stands")} count={failedCount}>
             {failed.slice(0, SHOWN).map(([teamID, stand]) => <Row key={teamID} title={stand.team} detail={[...stand.tasks, ...stand.reasons].join(" · ")} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === teamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(teamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
         </Block>}

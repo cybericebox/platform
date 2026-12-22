@@ -6196,5 +6196,11 @@
   "manage.live.brand.imageHint": "PNG, JPEG, WebP або GIF · до 5 МБ",
   "content.results.closed": "Результати недоступні",
   "content.results.loadFailed": "Не вдалося завантажити результати.",
-  "manage.live.screens.inUse": "Екран стоїть на сторінці «{page}»."
+  "manage.live.screens.inUse": "Екран стоїть на сторінці «{page}».",
+  "manage.now.block.button": "Великі завдання за кнопкою",
+  "manage.now.button.open": "Відкрити",
+  "manage.now.button.title": "Відкрити «{name}» для команд?",
+  "manage.now.button.body": "Команди побачать завдання одразу. Забрати доступ неможливо.",
+  "manage.now.button.notRunning": "Захід або його частина зараз не йдуть",
+  "manage.now.button.failed": "Не вдалося відкрити завдання"
 }

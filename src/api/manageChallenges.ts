@@ -40,6 +40,10 @@ const attachmentSchema = z.object({
     DetachedAt: z.string().nullish().transform(value => value ?? null), CreatedAt: z.string(),
     // The stage the set belongs to; null lives for the whole event.
     StageID: id.nullish().transform(value => value ?? null),
+    // The place of the big task: OpenMode 0 with its part, 1 at OpenAt, 2 by the button (OpenedAt: the press, null until then).
+    OpenMode: z.number().int().default(0),
+    OpenAt: z.string().nullish().transform(value => value ?? null),
+    OpenedAt: z.string().nullish().transform(value => value ?? null),
     Scope: z.enum(["catalog", "event"]).catch("catalog"),
     // Catalog version ordinal: the “version N” label (Revision is the event's own counter).
     VersionNumber: z.number().int().default(0),
@@ -164,6 +168,8 @@ export const updateEventChallengeGroup = (eventID: string, groupID: string, Name
 export const reorderEventChallengeGroups = (eventID: string, groupIDs: string[]) => request(eventID, "challenge-groups/order", z.null(), "PUT", {GroupIDs: groupIDs});
 export const deleteEventChallengeGroup = (eventID: string, groupID: string) => request(eventID, `challenge-groups/${groupID}`, z.null(), "DELETE");
 export const getEventExerciseAttachments = (eventID: string) => request(eventID, "exercises", z.array(attachmentSchema));
+// The button of a big task: opens it for its teams once; nothing takes it back. A second press returns the same moment.
+export const openEventExercise = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/open`, z.object({OpenedAt: z.string().nullish().transform(value => value ?? null)}), "POST");
 export const getEventBoardChallenges = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/challenges`, z.array(challengeSchema));
 export const setEventChallengeGroup = (eventID: string, attachmentID: string, challenge: EventBoardChallenge, groupID: string | null) => request(eventID, `exercises/${attachmentID}/challenges/${challenge.ID}/relations`, z.null(), "PUT", {GroupID: groupID, PrerequisiteIDs: challenge.PrerequisiteIDs});
 // Complete order of one group's challenges across the event's sets (null = “No group”).

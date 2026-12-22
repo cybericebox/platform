@@ -6196,5 +6196,11 @@
   "manage.live.brand.imageHint": "PNG, JPEG, WebP or GIF · up to 5 MB",
   "content.results.closed": "The results are not available",
   "content.results.loadFailed": "The results could not be loaded.",
-  "manage.live.screens.inUse": "The screen is on the page «{page}»."
+  "manage.live.screens.inUse": "The screen is on the page «{page}».",
+  "manage.now.block.button": "Big tasks by the button",
+  "manage.now.button.open": "Open",
+  "manage.now.button.title": "Open “{name}” for the teams?",
+  "manage.now.button.body": "The teams will see the task at once. The access cannot be taken back.",
+  "manage.now.button.notRunning": "The event or its part is not running now",
+  "manage.now.button.failed": "Could not open the task"
 }

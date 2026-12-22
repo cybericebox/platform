@@ -135,7 +135,7 @@ export function NowPage() {
                 <EventButton className="ib-btn" disabled={!canManage || !part.EndAt} onClick={() => setExtending(true)}><Clock aria-hidden="true" />{t("manage.now.extend")}</EventButton>
                 <EventButton className="ib-btn" disabled={!canManage} onClick={() => setAnnouncing("")}><Megaphone aria-hidden="true" />{t("manage.now.announce")}</EventButton>
             </div>
-            <RunningBlocks eventID={eventID} onAnnounce={text => setAnnouncing(text)} />
+            <RunningBlocks eventID={eventID} onAnnounce={text => setAnnouncing(text)} runs={stageID => { const target = stageID ? run.Parts.find(item => item.PartID === stageID) : run.Event; return !!target && effectivePhase(target, serverNow) === "open"; }} />
         </>}
         {phase === "closed" && <EmptyState message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} />}
         {next && <p className="event-now__next">{t("manage.now.next", {name: next.Name})} <span className="ib-num">{timeLabel(next.StartAt, serverNow)}</span></p>}

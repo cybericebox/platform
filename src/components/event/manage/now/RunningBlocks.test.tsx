@@ -1,21 +1,28 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {RunPulseSchema} from "@/api/manageRun";
+import {EventExerciseAttachmentSchema} from "@/api/manageChallenges";
 
-const api = vi.hoisted(() => ({pulse: vi.fn(), recreate: vi.fn()}));
+const api = vi.hoisted(() => ({pulse: vi.fn(), recreate: vi.fn(), attachments: vi.fn(), open: vi.fn()}));
+vi.mock("@/api/manageChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: () => api.attachments(), openEventExercise: (...args: unknown[]) => api.open(...args)}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(), getRunPulse: () => api.pulse()}));
 vi.mock("@/api/manageLabs", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLabs")>(), recreateStand: (...args: unknown[]) => api.recreate(...args)}));
 
 const {RunningBlocks} = await import("./RunningBlocks");
 
+beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {this.open = true;};
+    HTMLDialogElement.prototype.close = function () {this.open = false;};
+});
 afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const pulse = (over: Record<string, unknown> = {}) => RunPulseSchema.parse({AsOf: "2026-10-01T10:00:00Z", Teams: {Active: 3, Total: 5}, Solves: 0, LastSolveAt: null, AnswersAllowed: true, ...over});
 const mount = (value: unknown, onAnnounce = vi.fn()) => {
     api.pulse.mockResolvedValue(value);
+    if (!api.attachments.getMockImplementation()) api.attachments.mockResolvedValue([]);
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><RunningBlocks eventID="e1" onAnnounce={onAnnounce} /></QueryClientProvider>);
     return onAnnounce;
 };
@@ -59,5 +66,27 @@ describe("RunningBlocks", () => {
         mount(pulse({SameWrongAnswers: answers, AnswersAllowed: false}));
         await waitFor(() => expect(api.pulse).toHaveBeenCalledTimes(2));
         expect(screen.queryByText("ICE{admin} · 11 команд")).toBeNull();
+    });
+    it("lists a big task that waits for the button and opens it after a confirmation", async () => {
+        const task = EventExerciseAttachmentSchema.parse({ID: ID(70), ExerciseID: ID(71), ExerciseName: "Нічна зміна", ExerciseVersionID: ID(72), VariantMode: 0, FixedVariantIndex: null, Revision: 1, Status: 0, CreatedAt: "2026-10-01T10:00:00Z", OpenMode: 2, StageID: null});
+        api.attachments.mockResolvedValue([task, {...task, ID: ID(73), ExerciseName: "Уже відкрите", OpenedAt: "2026-10-01T10:00:00Z"}]);
+        api.open.mockResolvedValue({OpenedAt: "2026-10-01T11:00:00Z"});
+        mount(pulse());
+        expect(await screen.findByText("Нічна зміна")).toBeTruthy();
+        expect(screen.queryByText("Уже відкрите")).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Відкрити"}));
+        expect(await screen.findByText("Відкрити «Нічна зміна» для команд?")).toBeTruthy();
+        expect(api.open).not.toHaveBeenCalled();
+        fireEvent.click(screen.getAllByRole("button", {name: "Відкрити"}).at(-1)!);
+        await waitFor(() => expect(api.open).toHaveBeenCalledWith("e1", ID(70)));
+        await waitFor(() => expect(screen.queryByText("Нічна зміна")).toBeNull());
+    });
+    it("hides the button of a task whose part does not run", async () => {
+        const task = EventExerciseAttachmentSchema.parse({ID: ID(70), ExerciseID: ID(71), ExerciseName: "Нічна зміна", ExerciseVersionID: ID(72), VariantMode: 0, FixedVariantIndex: null, Revision: 1, Status: 0, CreatedAt: "2026-10-01T10:00:00Z", OpenMode: 2, StageID: ID(80)});
+        api.attachments.mockResolvedValue([task]);
+        api.pulse.mockResolvedValue(pulse());
+        render(<QueryClientProvider client={new QueryClient()}><RunningBlocks eventID="e1" onAnnounce={vi.fn()} runs={() => false} /></QueryClientProvider>);
+        await waitFor(() => expect(api.attachments).toHaveBeenCalled());
+        expect(screen.queryByText("Нічна зміна")).toBeNull();
     });
 });
