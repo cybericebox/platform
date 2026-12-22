@@ -21,6 +21,13 @@ describe("TaskStatsSummary", () => {
         expect(container.innerHTML).toBe("");
     });
 
+    it("shows no categories or groups while the list view is chosen", () => {
+        render(<TaskStatsSummary sets={[{attachment: attachment(), challenges: [challenge("c1", {GroupID: "g1"})]}]} scoring={scoring} stages={[]} groups={[{ID: "g1", Name: "Веб", Order: 0, CreatedAt: ""}]} categories={false} />);
+        expect(screen.getByRole("group", {name: t("manage.exercises.stats.byDifficulty")})).toBeTruthy();
+        expect(screen.queryByRole("group", {name: t("manage.exercises.stats.byCategory")})).toBeNull();
+        expect(screen.queryByRole("group", {name: t("manage.exercises.stats.byGroup")})).toBeNull();
+    });
+
     it("shows the tiles and the chip rows; the infrastructure tile only when some task has it", () => {
         const sets = [{attachment: attachment(), challenges: [challenge("c1"), challenge("c2", {Published: false, Snapshot: {name: "c2", placeholders: []}})]}];
         const {rerender} = render(<TaskStatsSummary sets={sets} scoring={scoring} stages={[]} groups={[]} />);

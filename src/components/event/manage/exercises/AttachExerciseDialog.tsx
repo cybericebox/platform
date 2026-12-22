@@ -46,8 +46,8 @@ const emptyDraft: AttachDraft = {selected: [], variant: 0, variantMode: 0};
 // outside the list, so it survives search and filter changes.
 // Without event infrastructure, sets that need it are listed but disabled
 // (the filter starts at “Without”).
-export function AttachExerciseDialog({eventID, infrastructureAllowed, published = false, open, onClose, onAttached}: {
-    eventID: string; infrastructureAllowed: boolean; published?: boolean; open: boolean; onClose: () => void; onAttached: () => Promise<unknown>;
+export function AttachExerciseDialog({eventID, infrastructureAllowed, published = false, categories = true, open, onClose, onAttached}: {
+    eventID: string; infrastructureAllowed: boolean; published?: boolean; categories?: boolean; open: boolean; onClose: () => void; onAttached: () => Promise<unknown>;
 }) {
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
@@ -180,7 +180,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
             {/* The filters in one row of selects: several choices for tags and
                 difficulty, one for infrastructure and «already added». */}
             <div className="event-exercise-picker__filters">
-                <CatalogTagSelect eventID={eventID} value={tags} onChange={setTags} enabled={open} />
+                {categories && <CatalogTagSelect eventID={eventID} value={tags} onChange={setTags} enabled={open} />}
                 <EventMultiSelect ariaLabel={t("manage.exercises.attachDialog.difficultyFilter.label")} label={t("manage.exercises.attachDialog.difficultyFilter.label")}
                     emptyLabel={t("manage.exercises.attachDialog.difficultyFilter.any")} value={levels} onChange={next => setLevels(difficultyFilters.filter(level => next.includes(level)))}
                     options={difficultyFilters.map(level => ({value: level, label: level === "none" ? t("manage.exercises.attachDialog.difficultyFilter.none") : t(`manage.exercises.difficulty.${level}`)}))} />
@@ -216,7 +216,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
                             onChange={() => toggle(choice)} /><strong>{choice.Name}</strong>{choice.Infrastructure && <InfrastructureIcon interactive={false} />}</span>
                         {choice.Description && <span className="event-exercise-picker__desc">{choice.Description}</span>}
                         <span className="event-exercise-picker__tags">
-                            {choice.Tags.map(tag => <span key={tag} className="ib-tag ib-tag--sm ib-tag--category">{tag}</span>)}
+                            {categories && choice.Tags.map(tag => <span key={tag} className="ib-tag ib-tag--sm ib-tag--category">{tag}</span>)}
                             <span className="ib-tag ib-tag--sm">{t(choice.Scope === "event" ? "manage.exercises.scope.own" : "manage.exercises.scope.catalog")}</span>
                             {choice.Attached && <span className="ib-tag ib-tag--sm ib-tag--ok">{t("manage.exercises.attachDialog.attached")}</span>}
                             <ResourceHeavyTag show={choice.ResourceHeavy} />
