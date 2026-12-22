@@ -11043,6 +11043,253 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/fairplay/reports": {
+            "get": {
+                "description": "Problems (for the organisers) and appeals (for the jury); the open and the newest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The reports of the participants of an event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "problem or appeal",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "open or answered",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "reports of this team",
+                        "name": "teamId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-200, default 200",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.fairPlayReportResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/reports/{reportId}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "One report of a participant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "report ID",
+                        "name": "reportId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayReportResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/reports/{reportId}/answer": {
+            "post": {
+                "description": "The one answer. A problem is answered by an organiser (event.attempts.update), an appeal by the jury (event.verdicts.decide) and by another person than the one who decided the case when there is another. The team gets the answer as a message, once.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Answer a report",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "report ID",
+                        "name": "reportId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.answerFairPlayReportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayReportResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/reports/{reportId}/case": {
+            "post": {
+                "description": "A report never opens a case by itself: a person presses the button. The case has the team of the report as its subject and the report as its fact; nobody is told. Opening it twice gives the same case.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Open a case from a report",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "report ID",
+                        "name": "reportId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/fairplay/timeline": {
             "get": {
                 "description": "For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.",
@@ -20393,6 +20640,106 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/teams/fairplay/reports": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "The reports of the team and their answers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/eventself.ownFairPlayReportResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "One form on a task and on the results. The platform attaches the team, the task and the state of its machines. A problem goes to the organisers, an appeal to the jury; each gets one answer, no conversation. A team has at most five reports waiting for an answer. A suspended or excluded team can report too.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Report a problem or appeal against a decision",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the report",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventself.sendFairPlayReportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.ownFairPlayReportResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -35685,6 +36032,19 @@ const docTemplate = `{
                 }
             }
         },
+        "event.answerFairPlayReportRequest": {
+            "type": "object",
+            "required": [
+                "Answer"
+            ],
+            "properties": {
+                "Answer": {
+                    "description": "Answer is the one answer, 1 to 2000 characters; the team gets it as a message.",
+                    "type": "string",
+                    "maxLength": 4000
+                }
+            }
+        },
         "event.answerFileResponse": {
             "type": "object",
             "properties": {
@@ -37555,6 +37915,56 @@ const docTemplate = `{
                     "description": "Payload is a derived statement of fixed shape per kind; never an address.",
                     "type": "object",
                     "additionalProperties": {}
+                }
+            }
+        },
+        "event.fairPlayReportResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "AnsweredAt": {
+                    "type": "string"
+                },
+                "AnsweredBy": {
+                    "type": "string"
+                },
+                "Body": {
+                    "type": "string"
+                },
+                "CaseID": {
+                    "description": "CaseID is the case an appeal is against.",
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Context": {
+                    "description": "Context is what the platform attached when the report was sent: the team, the task, the state of the machines. No address.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "OpenedCaseID": {
+                    "type": "string"
+                },
+                "Status": {
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
                 }
             }
         },
@@ -44695,6 +45105,36 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.ownFairPlayReportResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "AnsweredAt": {
+                    "type": "string"
+                },
+                "Body": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Status": {
+                    "description": "Status is open or answered; there is one answer and no conversation.",
+                    "type": "string"
+                }
+            }
+        },
         "eventself.ownHintResponse": {
             "type": "object",
             "properties": {
@@ -45364,6 +45804,32 @@ const docTemplate = `{
                 },
                 "TeamName": {
                     "type": "string"
+                }
+            }
+        },
+        "eventself.sendFairPlayReportRequest": {
+            "type": "object",
+            "required": [
+                "Body",
+                "Kind"
+            ],
+            "properties": {
+                "Body": {
+                    "description": "Body is what the person writes, 1 to 2000 characters.",
+                    "type": "string",
+                    "maxLength": 4000
+                },
+                "ChallengeID": {
+                    "description": "ChallengeID is the task the problem is about; the platform attaches the state of its machines. Empty on the results page.",
+                    "type": "string"
+                },
+                "Kind": {
+                    "description": "Kind is \"problem\" (it goes to the organisers) or \"appeal\" (against the latest decision about the team; it goes to the jury).",
+                    "type": "string",
+                    "enum": [
+                        "problem",
+                        "appeal"
+                    ]
                 }
             }
         },

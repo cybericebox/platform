@@ -120,5 +120,18 @@ const (
 	MessageKeyAnswerAnnulled = "fairplay.answer_annulled"
 )
 
+// Reports of participants.
+const (
+	// ReportProblem goes to the organisers; ReportAppeal goes to the jury.
+	ReportProblem = "problem"
+	ReportAppeal  = "appeal"
+	// MaxOpenReports is how many reports of one team may wait for an answer at once.
+	MaxOpenReports = 5
+	// MaxReportLength is the longest text of a report or of an answer.
+	MaxReportLength = 2000
+	// FactReportFiled is the one fact of a case a person opened from a report.
+	FactReportFiled = "report_filed"
+)
+
 // MaxReasonLength is the longest reason a decision keeps.
 const MaxReasonLength = 1000

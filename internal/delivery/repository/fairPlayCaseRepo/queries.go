@@ -29,6 +29,10 @@ type Queries interface {
 	AnswerFairPlayReport(context.Context, postgres.AnswerFairPlayReportParams) (uuid.UUID, error)
 	LinkFairPlayReportCase(context.Context, postgres.LinkFairPlayReportCaseParams) (int64, error)
 	ListOwnFairPlayReports(context.Context, postgres.ListOwnFairPlayReportsParams) ([]postgres.ListOwnFairPlayReportsRow, error)
+	EventChallengeInEvent(context.Context, postgres.EventChallengeInEventParams) (bool, error)
+	GetLatestDecidedFairPlayCaseOfTeam(context.Context, postgres.GetLatestDecidedFairPlayCaseOfTeamParams) (postgres.GetLatestDecidedFairPlayCaseOfTeamRow, error)
+	ListEventWriteManagerIDsForFairPlay(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	GetEventTeamLabForChallenge(context.Context, postgres.GetEventTeamLabForChallengeParams) (postgres.EventTeamLab, error)
 	MarkFairPlayReportNotified(context.Context, postgres.MarkFairPlayReportNotifiedParams) (int64, error)
 	ReviseFairPlayCase(context.Context, postgres.ReviseFairPlayCaseParams) (uuid.UUID, error)
 	DeleteFairPlayCaseFacts(context.Context, uuid.UUID) error

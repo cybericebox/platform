@@ -453,3 +453,96 @@ func TestFairPlayDecisionTellsTheTeamOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0, f2.count(t, "SELECT count(*) FROM signal_outbox WHERE signal_type = 'participant.fair_play.decision'"))
 }
+
+// "Повідомити про проблему": a problem goes to the organisers with the state of the machines attached, a team has at most five waiting,
+// the answer is one and is told to the team once.
+func TestFairPlayReportsProblemAndAnswer(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	sent, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", ChallengeID: f.staticChallenge, Body: "  the page does not open  "})
+	require.NoError(t, err)
+	require.Equal(t, "the page does not open", sent.Body)
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: " "})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportInvalid.Err())
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", ChallengeID: uuid.Must(uuid.NewV7()), Body: "x"})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportInvalid.Err(), "a task of no event")
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "unfair"})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayNoDecision.Err(), "nothing to appeal against yet")
+	for i := 1; i < fairPlayCaseModel.MaxOpenReports; i++ {
+		_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "another"})
+		require.NoError(t, err)
+	}
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "one too many"})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportLimit.Err())
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.captainID, event.SendFairPlayReportInput{Kind: "problem", Body: "the other team has its own five"})
+	require.NoError(t, err)
+
+	reports, err := f.uc.ListFairPlayReports(ctx, f.eventID, event.FairPlayReportFilter{Kind: "problem", Status: "open", TeamID: f.redID}, 0)
+	require.NoError(t, err)
+	require.Len(t, reports, 5)
+	one, err := f.uc.GetFairPlayReport(ctx, f.eventID, sent.ID)
+	require.NoError(t, err)
+	require.Contains(t, string(one.Context), "machines", "the state of the machines is attached")
+	require.NotContains(t, string(one.Context), "ip", "no address")
+
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, sent.ID, "it is fixed", f.ownerID, false, true)
+	require.Error(t, err, "a problem is answered by an organiser, not by the jury alone")
+	answered, err := f.uc.AnswerFairPlayReport(ctx, f.eventID, sent.ID, "it is fixed", f.ownerID, true, false)
+	require.NoError(t, err)
+	require.Equal(t, "answered", answered.Status)
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, sent.ID, "once more", f.ownerID, true, true)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportAnswered.Err(), "one answer, no conversation")
+	require.Equal(t, 1, f.count(t, "SELECT count(*) FROM signal_outbox WHERE signal_type = 'participant.fair_play.answer'"))
+	require.Len(t, f.journal(t, event.JournalFilter{Action: "reports.answered"}), 1)
+	own, err := f.uc.ListOwnFairPlayReports(ctx, f.eventID, f.redCaptain)
+	require.NoError(t, err)
+	require.Len(t, own, 5)
+	require.Equal(t, "it is fixed", func() string {
+		for _, r := range own {
+			if r.ID == sent.ID {
+				return r.Answer
+			}
+		}
+		return ""
+	}())
+	otherTeam, err := f.uc.ListOwnFairPlayReports(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Len(t, otherTeam, 1, "a team reads only its own")
+
+	// a report opens no case by itself; a person opens one, once
+	require.Empty(t, f.cases(t, event.FairPlayCaseFilter{}))
+	opened, err := f.uc.OpenFairPlayCaseFromReport(ctx, f.eventID, sent.ID, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, "report", opened.Rule)
+	require.Len(t, opened.Teams, 1)
+	require.Equal(t, f.redID, opened.Teams[0].ID)
+	again, err := f.uc.OpenFairPlayCaseFromReport(ctx, f.eventID, sent.ID, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, opened.ID, again.ID, "the same case")
+	require.Len(t, f.cases(t, event.FairPlayCaseFilter{}), 1)
+	f.scan(t)
+	require.Equal(t, "open", f.cases(t, event.FairPlayCaseFilter{})[0].Status, "the pass leaves a case of a person alone")
+}
+
+// An appeal goes to the jury, against the latest decision about the team, and is answered by another person than the one who decided.
+func TestFairPlayAppealIsAnsweredByAnother(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	c := f.openCase(t, "ICE{blue-own-flag-0011}")
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "keep to the rules"}, f.ownerID)
+	require.NoError(t, err)
+	appeal, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "it was our own flag"})
+	require.NoError(t, err)
+
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.ownerID, true, false)
+	require.Error(t, err, "an appeal is the jury's")
+	var other uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "INSERT INTO users SELECT (jsonb_populate_record(NULL::users, to_jsonb(u) || jsonb_build_object('id', gen_random_uuid(), 'email', 'jury@fair.test'))).* FROM users u WHERE u.id = $1 RETURNING id", f.ownerID).Scan(&other))
+	_, err = f.db.Pool.Exec(ctx, "INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())", f.eventID, other)
+	require.NoError(t, err)
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.ownerID, false, true)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayAnswerBySameDecider.Err(), "another person can answer, so the one who decided does not")
+	answered, err := f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "the decision stands", other, false, true)
+	require.NoError(t, err)
+	require.Equal(t, "answered", answered.Status)
+}

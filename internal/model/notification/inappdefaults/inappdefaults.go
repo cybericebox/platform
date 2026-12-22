@@ -27,6 +27,7 @@ type Template struct {
 // the defaults skip them.
 var StartupSeeded = map[string]bool{
 	"exercise.elevation.requested": true, "exercise.elevation.approved": true, "exercise.elevation.rejected": true,
+	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
 }
 
 // All returns the copy of lang, one entry per type whose text is rewritten.

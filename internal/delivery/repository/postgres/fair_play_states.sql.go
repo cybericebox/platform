@@ -88,6 +88,52 @@ func (q *Queries) CreateFairPlayReport(ctx context.Context, arg CreateFairPlayRe
 	return err
 }
 
+const eventChallengeInEvent = `-- name: EventChallengeInEvent :one
+SELECT EXISTS (SELECT 1
+               FROM event_challenges c
+                        JOIN event_exercises ee ON ee.id = c.event_exercise_id
+               WHERE c.id = $1 AND ee.event_id = $2)::boolean AS found
+`
+
+type EventChallengeInEventParams struct {
+	ChallengeID uuid.UUID `json:"challenge_id"`
+	EventID     uuid.UUID `json:"event_id"`
+}
+
+func (q *Queries) EventChallengeInEvent(ctx context.Context, arg EventChallengeInEventParams) (bool, error) {
+	row := q.db.QueryRow(ctx, eventChallengeInEvent, arg.ChallengeID, arg.EventID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const getEventTeamStanding = `-- name: GetEventTeamStanding :one
+
+SELECT suspended_at, excluded_at
+FROM event_teams
+WHERE id = $1
+  AND event_id = $2
+`
+
+type GetEventTeamStandingParams struct {
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+type GetEventTeamStandingRow struct {
+	SuspendedAt pgtype.Timestamptz `json:"suspended_at"`
+	ExcludedAt  pgtype.Timestamptz `json:"excluded_at"`
+}
+
+// Fair play, step 2 (migration 0278): the standing of a team and the reports of participants.
+// The standing of one team, read by the single rule of task access.
+func (q *Queries) GetEventTeamStanding(ctx context.Context, arg GetEventTeamStandingParams) (GetEventTeamStandingRow, error) {
+	row := q.db.QueryRow(ctx, getEventTeamStanding, arg.ID, arg.EventID)
+	var i GetEventTeamStandingRow
+	err := row.Scan(&i.SuspendedAt, &i.ExcludedAt)
+	return i, err
+}
+
 const getFairPlayDecisionTargets = `-- name: GetFairPlayDecisionTargets :one
 SELECT id, kind, outcome, annul_team_id, annul_challenge_id, annulled_attempts, target_team_id, target_user_id, restore, notify_team_ids
 FROM fair_play_case_decisions
@@ -182,6 +228,33 @@ func (q *Queries) GetFairPlayReport(ctx context.Context, arg GetFairPlayReportPa
 	return i, err
 }
 
+const getLatestDecidedFairPlayCaseOfTeam = `-- name: GetLatestDecidedFairPlayCaseOfTeam :one
+SELECT c.id, c.decided_by
+FROM fair_play_cases c
+         JOIN fair_play_case_teams ct ON ct.case_id = c.id
+WHERE c.event_id = $1 AND ct.team_id = $2 AND c.status = 'decided' AND c.team_message <> ''
+ORDER BY c.decided_at DESC, c.id DESC
+LIMIT 1
+`
+
+type GetLatestDecidedFairPlayCaseOfTeamParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	TeamID  uuid.UUID `json:"team_id"`
+}
+
+type GetLatestDecidedFairPlayCaseOfTeamRow struct {
+	ID        uuid.UUID     `json:"id"`
+	DecidedBy uuid.NullUUID `json:"decided_by"`
+}
+
+// The latest decided case that concerns a team: what an appeal of the team is against.
+func (q *Queries) GetLatestDecidedFairPlayCaseOfTeam(ctx context.Context, arg GetLatestDecidedFairPlayCaseOfTeamParams) (GetLatestDecidedFairPlayCaseOfTeamRow, error) {
+	row := q.db.QueryRow(ctx, getLatestDecidedFairPlayCaseOfTeam, arg.EventID, arg.TeamID)
+	var i GetLatestDecidedFairPlayCaseOfTeamRow
+	err := row.Scan(&i.ID, &i.DecidedBy)
+	return i, err
+}
+
 const linkFairPlayReportCase = `-- name: LinkFairPlayReportCase :execrows
 UPDATE fair_play_reports SET opened_case_id = $1
 WHERE id = $2 AND event_id = $3 AND opened_case_id IS NULL
@@ -199,6 +272,30 @@ func (q *Queries) LinkFairPlayReportCase(ctx context.Context, arg LinkFairPlayRe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listEventWriteManagerIDsForFairPlay = `-- name: ListEventWriteManagerIDsForFairPlay :many
+SELECT user_id FROM event_managers WHERE event_id = $1
+`
+
+func (q *Queries) ListEventWriteManagerIDsForFairPlay(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventWriteManagerIDsForFairPlay, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFairPlayReports = `-- name: ListFairPlayReports :many
@@ -391,7 +488,6 @@ func (q *Queries) MarkFairPlayReportNotified(ctx context.Context, arg MarkFairPl
 }
 
 const setEventTeamStanding = `-- name: SetEventTeamStanding :execrows
-
 UPDATE event_teams
 SET suspended_at            = $1,
     excluded_at             = $2,
@@ -413,7 +509,6 @@ type SetEventTeamStandingParams struct {
 	EventID               uuid.UUID          `json:"event_id"`
 }
 
-// Fair play, step 2 (migration 0278): the standing of a team and the reports of participants.
 // The standing a decision of the jury gives a team: suspended and excluded; an excluded team is hidden too (hidden_before keeps the flag
 // it had). The moderators team has no standing.
 func (q *Queries) SetEventTeamStanding(ctx context.Context, arg SetEventTeamStandingParams) (int64, error) {

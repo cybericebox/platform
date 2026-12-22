@@ -322,26 +322,37 @@ func (h *Handler) requireEventKey(ctx *gin.Context, name string, key authz.Key) 
 	if !ok {
 		return
 	}
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	allowed, err := authz.Decide(ctx.Request.Context(), name, func() (bool, error) {
-		if claims.Role.HasPermission(rbac.PermEventsWrite) {
-			return true, nil
-		}
-		manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
-		if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
-			return false, manageErr
-		}
-		return manageErr == nil, nil
-	}, func(k authz.Holds) (bool, error) { return k.Event(key, eventID) })
+	allowed, err := h.holdsEventKey(ctx, eventID, name, key)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	if !allowed {
-		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
+		response.AbortWithError(ctx, eventManagerForbidden())
 	}
 }
+
+// holdsEventKey says whether the caller holds the key at the event: under AUTHZ_MODE keys the key decides, otherwise today's gate (a
+// platform write permission or a manager of the event).
+func (h *Handler) holdsEventKey(ctx *gin.Context, eventID uuid.UUID, name string, key authz.Key) (bool, error) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		return false, eventManagerModel.ErrEventManagementForbidden.Err()
+	}
+	return authz.Decide(ctx.Request.Context(), name, func() (bool, error) { return h.gateManages(ctx, eventID, claims) },
+		func(k authz.Holds) (bool, error) { return k.Event(key, eventID) })
+}
+
+// gateManages is today's gate of an organiser's write: the platform write permission or a manager of the event.
+func (h *Handler) gateManages(ctx *gin.Context, eventID uuid.UUID, claims rbac.Claims) (bool, error) {
+	if claims.Role.HasPermission(rbac.PermEventsWrite) {
+		return true, nil
+	}
+	manageErr := h.useCase.RequireManageEvent(ctx, eventID, claims.UserID)
+	if manageErr != nil && !errors.Is(manageErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		return false, manageErr
+	}
+	return manageErr == nil, nil
+}
+
+func eventManagerForbidden() error { return eventManagerModel.ErrEventManagementForbidden.Err() }

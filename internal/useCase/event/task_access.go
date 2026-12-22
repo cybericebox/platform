@@ -108,9 +108,9 @@ func (u *EventUseCase) loadTeamAccess(ctx context.Context, r taskAccessRepos, ev
 		}
 		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
 	}
-	team, err := r.teams.GetByID(ctx, eventID, *p.TeamID)
+	team, err := r.teams.Standing(ctx, eventID, *p.TeamID)
 	if err != nil {
-		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
+		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the standing of the event team").Err()
 	}
 	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), repos: r, at: at, Standing: standingOf(team)}
 	if access.Gates, access.Blocking, err = loadGates(ctx, r, eventID, userID, *p.TeamID); err != nil {

@@ -44,3 +44,7 @@ CREATE TABLE fair_play_reports
 );
 CREATE INDEX fair_play_reports_event_idx ON fair_play_reports (event_id, status, created_at DESC);
 CREATE INDEX fair_play_reports_team_idx ON fair_play_reports (team_id, status);
+
+-- A case a person opens from a report carries one fact: the report.
+ALTER TABLE fair_play_case_facts DROP CONSTRAINT fair_play_case_facts_kind_check;
+ALTER TABLE fair_play_case_facts ADD CONSTRAINT fair_play_case_facts_kind_check CHECK (kind IN ('foreign_flag_sent', 'rare_wrong_shared', 'report_filed'));

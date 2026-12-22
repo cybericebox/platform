@@ -33,6 +33,7 @@ type Queries interface {
 	FormAllEventTeams(ctx context.Context, arg postgres.FormAllEventTeamsParams) ([]uuid.UUID, error)
 	GetEventTeamVisible(ctx context.Context, arg postgres.GetEventTeamVisibleParams) (bool, error)
 	SetEventTeamStanding(ctx context.Context, arg postgres.SetEventTeamStandingParams) (int64, error)
+	GetEventTeamStanding(ctx context.Context, arg postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error)
 	SetEventTeamHidden(ctx context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	DeleteEventTeam(ctx context.Context, arg postgres.DeleteEventTeamParams) (int64, error)
@@ -301,6 +302,15 @@ func (r *Repository) SetStanding(ctx context.Context, eventID, teamID uuid.UUID,
 	affected, err := r.q.SetEventTeamStanding(ctx, postgres.SetEventTeamStandingParams{ID: teamID, EventID: eventID,
 		SuspendedAt: toTimestamptz(suspendedAt), ExcludedAt: toTimestamptz(excludedAt), Hidden: hidden, HiddenBeforeExclusion: before, UpdatedAt: now})
 	return affected > 0, err
+}
+
+// Standing reads the standing the jury gave a team; only SuspendedAt and ExcludedAt of the result are filled.
+func (r *Repository) Standing(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
+	row, err := r.q.GetEventTeamStanding(ctx, postgres.GetEventTeamStandingParams{ID: teamID, EventID: eventID})
+	if err != nil {
+		return eventTeamModel.EventTeam{}, err
+	}
+	return eventTeamModel.EventTeam{ID: teamID, EventID: eventID, SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt)}, nil
 }
 
 func ToDomain(row postgres.EventTeam) eventTeamModel.EventTeam {

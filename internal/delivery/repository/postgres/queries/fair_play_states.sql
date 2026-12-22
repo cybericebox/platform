@@ -1,5 +1,12 @@
 -- Fair play, step 2 (migration 0278): the standing of a team and the reports of participants.
 
+-- name: GetEventTeamStanding :one
+-- The standing of one team, read by the single rule of task access.
+SELECT suspended_at, excluded_at
+FROM event_teams
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id);
+
 -- name: SetEventTeamStanding :execrows
 -- The standing a decision of the jury gives a team: suspended and excluded; an excluded team is hidden too (hidden_before keeps the flag
 -- it had). The moderators team has no standing.
@@ -79,3 +86,21 @@ FROM fair_play_case_decisions
 WHERE case_id = sqlc.arg(case_id)
 ORDER BY decided_at DESC, id DESC
 LIMIT 1;
+
+-- name: EventChallengeInEvent :one
+SELECT EXISTS (SELECT 1
+               FROM event_challenges c
+                        JOIN event_exercises ee ON ee.id = c.event_exercise_id
+               WHERE c.id = sqlc.arg(challenge_id) AND ee.event_id = sqlc.arg(event_id))::boolean AS found;
+
+-- name: GetLatestDecidedFairPlayCaseOfTeam :one
+-- The latest decided case that concerns a team: what an appeal of the team is against.
+SELECT c.id, c.decided_by
+FROM fair_play_cases c
+         JOIN fair_play_case_teams ct ON ct.case_id = c.id
+WHERE c.event_id = sqlc.arg(event_id) AND ct.team_id = sqlc.arg(team_id) AND c.status = 'decided' AND c.team_message <> ''
+ORDER BY c.decided_at DESC, c.id DESC
+LIMIT 1;
+
+-- name: ListEventWriteManagerIDsForFairPlay :many
+SELECT user_id FROM event_managers WHERE event_id = sqlc.arg(event_id);

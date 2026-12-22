@@ -90,6 +90,7 @@ const (
 	ActionParticipantExcluded      = "participant.excluded"
 	ActionParticipantRestored      = "participant.restored"
 	ActionReportAnswered           = "reports.answered"
+	ActionCaseOpened               = "cases.opened"
 )
 
 // Object types of an entry.
@@ -106,6 +107,7 @@ const (
 	ObjectStand       = "stand"
 	ObjectStaff       = "staff"
 	ObjectCase        = "case"
+	ObjectReport      = "report"
 )
 
 // Limits of one entry.

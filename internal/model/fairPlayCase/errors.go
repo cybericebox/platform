@@ -20,6 +20,24 @@ var (
 	// ErrFairPlayReasonInvalid: a decision other than "nothing" needs a reason, and it is not longer than the log keeps.
 	ErrFairPlayReasonInvalid = err.ErrInvalidData.WithObjectCode(model.FairPlayObjectCode).
 					WithMessage("The reason is missing or too long").WithDetailCode(4)
+	// ErrFairPlayReportNotFound: no such report in this event.
+	ErrFairPlayReportNotFound = err.ErrObjectNotFound.WithObjectCode(model.FairPlayObjectCode).
+					WithMessage("Report not found").WithDetailCode(6)
+	// ErrFairPlayReportLimit: a team has at most MaxOpenReports reports waiting for an answer.
+	ErrFairPlayReportLimit = err.ErrConflict.WithObjectCode(model.FairPlayObjectCode).
+				WithMessage("The team has too many reports waiting for an answer").WithDetailCode(7)
+	// ErrFairPlayReportInvalid: the text is empty or too long, or the kind or the task is not one the team may report on.
+	ErrFairPlayReportInvalid = err.ErrInvalidData.WithObjectCode(model.FairPlayObjectCode).
+					WithMessage("The report is not valid").WithDetailCode(8)
+	// ErrFairPlayReportAnswered: a report is answered once; there is no conversation.
+	ErrFairPlayReportAnswered = err.ErrConflict.WithObjectCode(model.FairPlayObjectCode).
+					WithMessage("The report is answered already").WithDetailCode(9)
+	// ErrFairPlayNoDecision: there is no decision about the team to appeal against.
+	ErrFairPlayNoDecision = err.ErrConflict.WithObjectCode(model.FairPlayObjectCode).
+				WithMessage("There is no decision about the team to appeal against").WithDetailCode(10)
+	// ErrFairPlayAnswerBySameDecider: an appeal is answered by another person than the one who decided, where there is another.
+	ErrFairPlayAnswerBySameDecider = err.ErrConflict.WithObjectCode(model.FairPlayObjectCode).
+					WithMessage("An appeal is answered by someone other than the person who decided").WithDetailCode(11)
 	// ErrFairPlayTargetInvalid: annulling an answer names a team of the case and one of its tasks.
 	ErrFairPlayTargetInvalid = err.ErrInvalidData.WithObjectCode(model.FairPlayObjectCode).
 					WithMessage("The team and the task to annul must be given and the team must be in the case").WithDetailCode(5)
