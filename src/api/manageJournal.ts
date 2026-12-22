@@ -21,7 +21,8 @@ export const journalEntrySchema = z.object({
     Reason: z.string().default(""),
 });
 export type JournalEntry = z.infer<typeof journalEntrySchema>;
-const pageSchema = z.object({Items: z.array(journalEntrySchema).nullish().transform(value => value ?? []), NextCursor: id.nullish().transform(value => value ?? null)});
+// Labels: the server's names for the ids the entries mention (a team, a task, a person); an id without one was deleted.
+const pageSchema = z.object({Items: z.array(journalEntrySchema).nullish().transform(value => value ?? []), NextCursor: id.nullish().transform(value => value ?? null), Labels: z.record(z.string(), z.string()).nullish().transform(value => value ?? {})});
 export type JournalPage = z.infer<typeof pageSchema>;
 
 // Period bounds are the date-time picker's wall-clock values in the viewer's time zone; "" = no bound.

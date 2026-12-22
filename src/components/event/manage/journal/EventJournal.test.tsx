@@ -9,7 +9,7 @@ vi.mock("@/api/manageJournal", async importOriginal => ({...await importOriginal
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true})}));
 
 const {EventJournal} = await import("./EventJournal");
-const {changeText, factValue, journalChanges} = await import("./journalModel");
+const {changeText, journalChanges} = await import("./journalModel");
 
 afterEach(() => { cleanup(); api.journal.mockReset(); });
 
@@ -24,7 +24,7 @@ describe("EventJournal", () => {
         expect(await screen.findByText("Змінено видимість команди")).toBeTruthy();
         expect(screen.getByText("Марія")).toBeTruthy();
         expect(screen.getByText("Сьома зміна")).toBeTruthy();
-        expect(screen.getByText("приховано: ні → так")).toBeTruthy();
+        expect(screen.getByText("Приховано: ні → так")).toBeTruthy();
         expect(screen.getByText("Причина: Тестова команда")).toBeTruthy();
     });
     it("names the platform for a change nobody made, and shows an action the catalog does not know as it is", async () => {
@@ -55,6 +55,16 @@ describe("EventJournal", () => {
         await screen.findByText("Марія");
         expect(api.journal).toHaveBeenCalledWith("e1", expect.objectContaining({objectType: "participant", objectID: ID(5)}), null);
     });
+    it("picks the period in one choice, and names the filters inside", async () => {
+        api.journal.mockResolvedValue({Items: [entry(1)], NextCursor: null});
+        mount();
+        await screen.findByText("Марія");
+        expect(screen.getByRole("button", {name: "Період"}).textContent).toBe("Період: весь захід");
+        expect(screen.getByRole("button", {name: "Хто"}).textContent).toBe("Хто: усі");
+        fireEvent.pointerDown(screen.getByRole("button", {name: "Період"}), {button: 0, ctrlKey: false});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "сьогодні"}));
+        await waitFor(() => expect(api.journal).toHaveBeenLastCalledWith("e1", expect.objectContaining({from: expect.stringMatching(/T00:00$/)}), null));
+    });
     it("says the log is empty, quietly", async () => {
         api.journal.mockResolvedValue({Items: [], NextCursor: null});
         mount();
@@ -63,20 +73,27 @@ describe("EventJournal", () => {
 });
 
 describe("the journal model", () => {
-    it("lists only the facts that differ, and a fact that only the new state has as set", () => {
-        const changes = journalChanges({Before: {hidden: false, role: 1}, After: {hidden: false, role: 2, title: "A"}});
-        expect(changes.map(change => change.key)).toEqual(["role", "title"]);
-        expect(changeText(changes[0])).toBe("роль: 1 → 2");
-        expect(changeText(changes[1])).toBe("назва: A");
+    const text = (before: Record<string, unknown>, after: Record<string, unknown>, labels: Record<string, string> = {}) => journalChanges({Before: before, After: after}).map(change => changeText(change, labels));
+    it("lists only the facts that differ, in words, and a fact that only the new state has as set", () => {
+        expect(text({hidden: false, title: "A"}, {hidden: false, title: "B", enabled: true})).toEqual(["Назва: A → B", "Увімкнено: так"]);
     });
-    it("says a code of a closed list in words", () => {
-        expect(changeText(journalChanges({Before: {decision: "automatic"}, After: {decision: "rejected"}})[0])).toBe("рішення: автоматично → повернуто");
+    it("says a code of a closed list in words, and leaves out «nothing was set» before it", () => {
+        expect(text({decision: "automatic"}, {decision: "rejected"})).toEqual(["Рішення: повернуто"]);
+        expect(text({open_mode: 0}, {open_mode: 1})).toEqual(["Відкривається: разом із частиною → о визначеному часі"]);
+        expect(text({finish_at: "2026-10-01T10:00:00Z"}, {finish_at: "2026-10-01T11:00:00Z"})[0]).toMatch(/^Завершення: /);
     });
-    it("shows flags, times, ids and lists short", () => {
-        expect(factValue(true)).toBe("так");
-        expect(factValue(null)).toBe("—");
-        expect(factValue(ID(77))).toBe("00000000");
-        expect(factValue(["a", "b"])).toBe("a, b");
+    it("never shows a code it does not know raw: it says changed", () => {
+        expect(text({decision: "automatic"}, {decision: "brand_new"})).toEqual(["Рішення: змінено"]);
+        expect(text({role: 1}, {role: 2})).toEqual(["Роль: змінено"]);
+    });
+    it("names a team by the label of the server, and a deleted one as deleted", () => {
+        const a = ID(7), b = ID(8);
+        expect(text({team_id: a}, {team_id: b}, {[a]: "Сьома зміна"})).toEqual(["Команда: Сьома зміна → видалена команда"]);
+        expect(text({}, {person: ID(9)})).toEqual(["Людина: невідома людина"]);
+    });
+    it("shows flags and lists short", () => {
+        expect(text({}, {enabled: true})).toEqual(["Увімкнено: так"]);
+        expect(text({tasks: null}, {tasks: ["a", "b"]})).toEqual(["Завдання: — → a, b"]);
     });
     it("sends the filters the server knows", () => {
         const params = journalQueryParams({...emptyJournalFilters, actorID: ID(9), group: "team", objectType: "team", objectID: ID(5)}, ID(1), 50);

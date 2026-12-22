@@ -108,3 +108,7 @@ tr.is-locked{background:var(--ib-soft)}
   .event-manage-table.event-manage-table--cards{height:auto}
   .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
 }
+
+/* fit: the block is as tall as its rows, the page scrolls. */
+.event-manage-table.event-manage-table--fit{height:auto;min-height:0}
+.event-manage-table--fit .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}

@@ -46,7 +46,7 @@ export type ManageTableState = "loading" | "error" | "empty" | "ready";
 
 // The table, its header row and the footer always render; loading, error and
 // empty states fill the body area under the header, centered.
-export function ManageTable({event, state, loadingLabel, emptyMessage, errorMessage, onRetry, error, busy = false, cards = false, label, toolbar, footer, head, children}: {
+export function ManageTable({event, state, loadingLabel, emptyMessage, errorMessage, onRetry, error, busy = false, cards = false, fit = false, label, toolbar, footer, head, children}: {
     event: PublicEventInfo;
     state: ManageTableState;
     loadingLabel: string;
@@ -57,6 +57,8 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
     busy?: boolean;
     // On a narrow block every row becomes a card: each cell under its column name (see manageTable.css).
     cards?: boolean;
+    // The block is as tall as its rows (a log that grows) instead of filling the page: no empty field under the last row.
+    fit?: boolean;
     // Names the scroll region; the loading line stands in until a page gives its own.
     label?: string;
     toolbar?: ReactNode;
@@ -119,7 +121,7 @@ export function ManageTable({event, state, loadingLabel, emptyMessage, errorMess
             });
         }
     });
-    return <section ref={sectionRef} className={cards ? "event-manage-table event-manage-table--cards" : "event-manage-table"}>
+    return <section ref={sectionRef} className={`event-manage-table${cards ? " event-manage-table--cards" : ""}${fit ? " event-manage-table--fit" : ""}`}>
         {toolbar && <div className="event-manage-table__toolbar">{toolbar}</div>}
         <div ref={scrollRef} className="event-manage-table__scroll" role="region" tabIndex={0} aria-label={label ?? loadingLabel} aria-busy={state === "loading" || busy}>
             <table className={ready ? busy ? "is-busy" : undefined : "is-state"}>
