@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -497,6 +498,14 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, caseTeams); err != nil {
 		return FairPlayCaseDetailView{}, err
+	}
+	// The teams of the case are locked, in one order, before anything counts the decisions in force: two decisions about one team
+	// (a new one and a revision of another) go one after the other and each sees the other's result.
+	sort.Slice(caseTeams, func(a, b int) bool { return caseTeams[a].String() < caseTeams[b].String() })
+	for _, teamID := range caseTeams {
+		if _, lockErr := txRepo.LockEventTeamForReport(txCtx, postgres.LockEventTeamForReportParams{TeamID: teamID, EventID: eventID}); lockErr != nil && !repositoryTools.IsObjectNotFoundError(lockErr) && !errors.Is(lockErr, pgx.ErrNoRows) {
+			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(lockErr).WithMessage("Failed to lock the team of the case").Err()
+		}
 	}
 	var previous *postgres.GetFairPlayDecisionTargetsRow
 	restored := 0
