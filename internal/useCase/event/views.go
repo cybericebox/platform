@@ -303,6 +303,9 @@ type EventFormDeliveryView struct {
 	Overdue    bool
 	// AnsweredBy is who answered; for a requirement of a team, the member whose answer is the team's.
 	AnsweredBy *uuid.UUID
+	// TeamID and Members are set for a requirement of a team: the list has one row per team, not per member.
+	TeamID  *uuid.UUID
+	Members int
 }
 
 // EventContentView is the renderer-neutral response for landing and static

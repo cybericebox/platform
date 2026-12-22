@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -28,8 +30,16 @@ func (f *flagAttemptFixture) deliveryFor(t *testing.T, formID, userID uuid.UUID)
 	t.Helper()
 	list, err := f.uc.ListEventFormDeliveries(context.Background(), f.eventID, formID)
 	require.NoError(t, err)
+	// The list has one row per team for a requirement of a team: a member's delivery is shown by the row of the team.
+	var hasDelivery bool
+	var teamID *uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT EXISTS (SELECT 1 FROM event_form_deliveries d JOIN event_form_versions v ON v.id = d.form_version_id
+		WHERE v.form_id = $1 AND d.user_id = $2), (SELECT team_id FROM event_participants WHERE event_id = $3 AND user_id = $2)`, formID, userID, f.eventID).Scan(&hasDelivery, &teamID))
+	if !hasDelivery {
+		return event.EventFormDeliveryView{}, false
+	}
 	for _, d := range list {
-		if d.UserID == userID {
+		if d.UserID == userID || (d.TeamID != nil && teamID != nil && *d.TeamID == *teamID) {
 			return d, true
 		}
 	}
@@ -55,6 +65,12 @@ func TestRequirementTeam_AnAnswerAndADecisionAreTheTeams(t *testing.T) {
 	_, captainHas := f.deliveryFor(t, form.ID, f.captainID)
 	_, memberHas := f.deliveryFor(t, form.ID, member)
 	require.True(t, captainHas && memberHas, "every member of the team has the delivery")
+	list, err := f.uc.ListEventFormDeliveries(ctx, f.eventID, form.ID)
+	require.NoError(t, err)
+	require.Len(t, list, 1, "the organiser sees the team once")
+	require.NotNil(t, list[0].TeamID)
+	require.Equal(t, f.blueID, *list[0].TeamID)
+	require.Equal(t, 2, list[0].Members)
 
 	require.NoError(t, f.uc.SubmitEventFormResponse(ctx, f.eventID, form.ID, member, event.SubmitEventFormResponseInput{FormVersionID: form.CurrentVersionID, Answers: map[string]any{"link": "https://example.test/a"}}))
 	for _, user := range []uuid.UUID{f.captainID, member} {
@@ -132,4 +148,28 @@ func TestRequirement_AudienceByAnAnswerAndTheTriggerAfterApproval(t *testing.T) 
 
 	rule.Trigger = eventFormModel.TriggerAfterApproval
 	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule}), "made now, delivered when a person is approved")
+}
+
+// The trigger after approval: the signal of an approved registration delivers the form to that person only.
+func TestRequirementAfterApproval_TheSignalDeliversToTheApprovedPerson(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	form, err := f.uc.CreateEventForm(ctx, f.eventID, proofForm())
+	require.NoError(t, err)
+	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: eventFormModel.Assignment{
+		Trigger: eventFormModel.TriggerAfterApproval, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSignalSubject},
+		Presentation: eventFormModel.PresentationTask, Review: eventFormModel.ReviewOrganiser}}))
+	_, has := f.deliveryFor(t, form.ID, f.ownerID)
+	require.False(t, has, "nothing is delivered before the approval")
+
+	hook := event.NewFormDeliveryHook(event.NewFormDeliveryRepositoryStore(eventFormRepo.New(f.db.Queries), time.Now), signalModel.DefaultRegistry)
+	payload, err := json.Marshal(signalModel.ParticipantPayload{ScopeEventID: f.eventID, SubjectUserID: f.ownerID})
+	require.NoError(t, err)
+	require.NoError(t, hook.Handle(ctx, signalModel.Signal{ID: uuid.Must(uuid.NewV7()), Type: signalModel.TypeParticipantApprovalRegistrationApproved, Payload: payload}))
+
+	delivery, has := f.deliveryFor(t, form.ID, f.ownerID)
+	require.True(t, has, "the approved person gets the form")
+	require.Equal(t, eventFormModel.StatePending, delivery.State)
+	_, has = f.deliveryFor(t, form.ID, f.captainID)
+	require.False(t, has, "nobody else does")
 }

@@ -172,18 +172,62 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the assignments of the form").Err()
 	}
 	deadlines := make(map[uuid.UUID]*time.Time, len(assignments))
+	teamSubject := make(map[uuid.UUID]bool, len(assignments))
 	for _, assignment := range assignments {
 		deadlines[assignment.ID] = assignment.Rule.Deadline
+		teamSubject[assignment.ID] = assignment.Rule.Subject.ForTeam()
+	}
+	teamOf := map[uuid.UUID]uuid.UUID{}
+	for _, delivery := range deliveries {
+		if teamSubject[delivery.AssignmentID] {
+			candidates, cerr := u.forms.ListRecipientCandidates(ctx, eventID)
+			if cerr != nil {
+				return nil, model.ErrPlatform.WithError(cerr).WithMessage("Failed to list the teams of the deliveries").Err()
+			}
+			for _, candidate := range candidates {
+				if candidate.TeamID != nil {
+					teamOf[candidate.UserID] = *candidate.TeamID
+				}
+			}
+			break
+		}
 	}
 	now := time.Now().UTC()
 	result := make([]EventFormDeliveryView, 0, len(deliveries))
+	// A requirement of a team is one row per team: the delivery of the member who answered stands for it (the
+	// first one while nobody has), so the reviewer sees the team once; Members is how many people it covers.
+	type teamKey struct{ assignment, team uuid.UUID }
+	grouped := map[teamKey]int{}
 	for _, delivery := range deliveries {
 		deadline := deadlines[delivery.AssignmentID]
-		result = append(result, EventFormDeliveryView{DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt, AnsweredBy: delivery.AnsweredBy,
-			State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
-			ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason})
+		var teamID *uuid.UUID
+		if team, ok := teamOf[delivery.UserID]; ok && teamSubject[delivery.AssignmentID] {
+			teamID = &team
+			key := teamKey{delivery.AssignmentID, team}
+			if at, seen := grouped[key]; seen {
+				result[at].Members++
+				if delivery.AnsweredBy != nil && delivery.UserID == *delivery.AnsweredBy && result[at].UserID != *delivery.AnsweredBy {
+					members := result[at].Members
+					result[at] = toListedDeliveryView(delivery, deadline, teamID, now)
+					result[at].Members = members
+				}
+				continue
+			}
+			grouped[key] = len(result)
+		}
+		view := toListedDeliveryView(delivery, deadline, teamID, now)
+		if teamID != nil {
+			view.Members = 1
+		}
+		result = append(result, view)
 	}
 	return result, nil
+}
+
+func toListedDeliveryView(delivery eventFormRepo.Delivery, deadline *time.Time, teamID *uuid.UUID, now time.Time) EventFormDeliveryView {
+	return EventFormDeliveryView{TeamID: teamID, DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt, AnsweredBy: delivery.AnsweredBy,
+		State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
+		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason}
 }
 
 func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
