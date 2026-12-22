@@ -12,7 +12,7 @@ vi.mock("../GuestShell", () => ({useGuestEvent: () => state.event}));
 vi.mock("../ParticipantShell", () => ({useParticipantContext: () => state.participant}));
 vi.mock("../useStaffAccess", () => ({useStaffAccess: () => ({staff: state.staff, pending: false})}));
 vi.mock("../ParticipantPreview", () => ({useParticipantPreview: () => ({active: false}), previewResultsAvailability: vi.fn()}));
-vi.mock("../SignInRedirect", () => ({SignInRedirect: () => <p>sign-in</p>}));
+vi.mock("../signin/SignInGate", () => ({SignInPrompt: () => <p>sign-in</p>}));
 vi.mock("../content/ResultsBlock", () => ({ResultsBlock: ({builtin}: {builtin?: boolean}) => <div data-testid="table" data-builtin={String(!!builtin)} />}));
 
 const event = (extra: object = {}) => ({EventID: "e", Name: "Захід", Status: 2, CanViewResults: true, ResultsAvailability: "available", ResultsPage: "", ResultsPageOwn: false, ...extra});

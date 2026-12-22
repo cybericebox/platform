@@ -18,7 +18,7 @@ if (missing.length) throw new Error(`Missing required env: ${missing.join(", ")}
 // Optional installation settings (src/utils/settings.ts): empty or unset = not shown; a set value must follow the one rule (deploy/cfg-check.sh,
 // tests/cfg-vectors.json). The image build bakes placeholders, which are not checked here: the entrypoint checks the real values.
 const settingProblems = [
-    ...["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL"].map((name) => [name, urlSettingError]),
+    ...["NEXT_PUBLIC_MAIN_SITE_URL", "NEXT_PUBLIC_COOKIES_URL", "NEXT_PUBLIC_TERMS_URL", "NEXT_PUBLIC_PRIVACY_URL"].map((name) => [name, urlSettingError]),
     ["NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT", flagSettingError],
 ].flatMap(([name, rule]) => {
     const value = process.env[name] ?? "";

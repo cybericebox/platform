@@ -8,6 +8,8 @@ import {signInRedirectTarget} from "@/utils/signInRedirect";
 import {clearCachedBrand} from "@/utils/eventBrandCache";
 import {t} from "@/i18n/t";
 import {ErrorPage} from "./ErrorPage";
+import {SignInWindow} from "./signin/SignInWindow";
+import {useCodeSignIn} from "./signin/useCodeSignIn";
 
 // The one screen for an event the visitor cannot open: it does not exist, was deleted, is
 // unpublished, withdrawn or archived for this visitor, or is private and the visitor has no
@@ -26,10 +28,13 @@ export function EventUnavailableScreen() {
     // while a request that never got an answer (offline) offers the sign-in.
     const status = (user.error as {status?: unknown} | null)?.status;
     const signedOut = (user.isSuccess && !user.data) || (user.isError && typeof status !== "number");
-    return <ErrorPage mode="page" role="alert" platformBrand code={404}
+    const signIn = useCodeSignIn(signedOut);
+    return <><ErrorPage mode="page" role="alert" platformBrand code={404}
         title={[t("shell.eventUnavailable.line1"), t("shell.eventUnavailable.line2")]}
         text={t("shell.eventUnavailable.body")}>
         {signedOut && /* the return address is known only in the browser, so it is filled on click */
-            <a className="ib-btn" href={`${idOrigin}/sign-in`} onClick={e => {e.currentTarget.href = signInRedirectTarget(window.location.href);}}>{t("account.signIn")}</a>}
-    </ErrorPage>;
+            <a className="ib-btn" href={`${idOrigin}/sign-in`} onClick={e => {e.currentTarget.href = signInRedirectTarget(window.location.href); signIn.onClick(e);}}>{t("account.signIn")}</a>}
+    </ErrorPage>
+    {signIn.accountHref && <SignInWindow open onClose={signIn.close} accountHref={signIn.accountHref} />}
+    </>;
 }

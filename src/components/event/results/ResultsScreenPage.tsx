@@ -10,7 +10,7 @@ import {EventLoading} from "../EventLoading";
 import {useGuestEvent} from "../GuestShell";
 import {NotFoundScreen} from "../NotFoundScreen";
 import {useParticipantContext} from "../ParticipantShell";
-import {SignInRedirect} from "../SignInRedirect";
+import {SignInPrompt} from "../signin/SignInGate";
 import {eventStarted} from "../useLiveSchedule";
 import {useStaffAccess} from "../useStaffAccess";
 import {mayViewResults} from "./resultsEntry";
@@ -38,7 +38,7 @@ export function ResultsScreenPage() {
     if (!event || user.isPending || access.pending || viewer.pending || target) return <EventLoading event={event} label={t("live.loading")} />;
     if (own || !mayViewResults(viewer.availability, {staff, started: eventStarted(event)})) {
         // Signing in may open them: an own page for participants, or results for participants only.
-        if (!user.data && (own || viewer.availability === "participants_only")) return <SignInRedirect event={event} />;
+        if (!user.data && (own || viewer.availability === "participants_only")) return <SignInPrompt event={event} />;
         return <NotFoundScreen block title={t("content.results.closed")} body={t("results.page.unavailable")} />;
     }
     return <>

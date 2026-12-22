@@ -1,4 +1,5 @@
 import {idOrigin} from "@/utils/origins";
+import {createJoinIntent} from "@/utils/joinIntent";
 
 // Where an unauthenticated page (401) sends the visitor: the ID sign-in with the
 // current address as return_to, so sign-in lands back on the same page. When the
@@ -28,4 +29,13 @@ export function redirectToSecondFactor(): void {
     if (typeof window === "undefined") return;
     const target = secondFactorRedirectTarget(window.location.href);
     if (target !== "/") window.location.replace(target);
+}
+
+// The sign-in address for the current page. Registration continues by itself after the sign-in, but only for this
+// browser's own flow: the join page needs the nonce kept here (joinIntent.ts).
+export function signInHref(eventID: string | undefined, address: string): string {
+    const here = new URL(address);
+    here.searchParams.delete("continue");
+    if (here.pathname === "/join" && eventID) here.searchParams.set("continue", createJoinIntent(eventID));
+    return signInRedirectTarget(here.toString());
 }
