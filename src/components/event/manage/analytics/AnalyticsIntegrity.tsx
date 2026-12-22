@@ -270,7 +270,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
                                 {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                             </button>
                         </td>
-                        <td><Link href="/manage/teams">{item.TeamName}</Link></td>
+                        <td><Link href={`/manage/people?team=${encodeURIComponent(item.TeamID)}`}>{item.TeamName}</Link></td>
                         <td><span className="event-integrity__task"><strong>{item.ChallengeName}</strong><span className="ib-tag ib-tag--sm">{levelLabel(item.Level)}</span></span></td>
                         <td className="event-manage-table__nowrap">{item.Solved ? formatDateTime(item.At) : <span className="event-manage-table__dim">{t("manage.analytics.integrity.unsolved")}</span>}</td>
                         <td><div className="event-manage-table__tags">

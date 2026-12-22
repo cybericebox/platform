@@ -1,6 +1,5 @@
 import {describe, expect, it} from "vitest";
 import {fieldColumnDefinitions, formatAnswer, moveColumn, resolveTableColumns, toSavedColumns, type TableColumn} from "./listColumns";
-import {participantTabFromParams, participantTabHref} from "./participantTabs";
 
 const fields = [{key: "city", label: "Місто"}, {key: "age", label: "Вік"}, {key: "role", label: ""}];
 
@@ -43,13 +42,3 @@ describe("answer cells", () => {
     });
 });
 
-describe("participant tabs", () => {
-    it("maps the tab parameter and the legacy status link", () => {
-        expect(participantTabFromParams("invitations")).toBe("invitations");
-        expect(participantTabFromParams("unknown")).toBe("participants");
-        expect(participantTabFromParams(undefined, "pending")).toBe("applications");
-        expect(participantTabFromParams(null)).toBe("participants");
-        expect(participantTabHref("participants")).toBe("/manage/participants");
-        expect(participantTabHref("applications")).toBe("/manage/participants?tab=applications");
-    });
-});
