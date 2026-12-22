@@ -2952,6 +2952,8 @@
   "nav.mobile": "Mobile menu",
   "nav.more": "More",
   "nav.openMenu": "Open menu",
+  "nav.results": "Results",
+  "results.page.unavailable": "The results are not shown to you now.",
   "nav.participation": "Participation",
   "nav.pin.vpn": "VPN",
   "a11y.skipToContent": "Skip to content",
