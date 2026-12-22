@@ -5,6 +5,7 @@ import {Play} from "lucide-react";
 import type {ContentBlock} from "@/api/participantChallenges";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {t} from "@/i18n/t";
+import {cfg} from "@/utils/settings";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {embedProvider, embedSrc} from "./embed";
 import {playedShare, VIDEO_SEEN_SHARE} from "./theoryRead";
@@ -72,6 +73,8 @@ function Embed({block, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; 
     const src = embedSrc(block);
     const provider = embedProvider(block);
     const title = block.title || t("challenges.theory.video");
+    // Read in the browser: a task opens in a dialog that exists only there (no value: no link).
+    const policy = cfg("privacy-url");
     if (!src) return <p className="ib-cmodal__hint">{t("challenges.theory.videoUnavailable")}</p>;
     if (loaded) return <iframe className="event-theory__frame" src={src} title={title} allow="fullscreen; picture-in-picture" allowFullScreen
         sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />;
@@ -79,5 +82,6 @@ function Embed({block, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; 
         <button type="button" className="ib-btn ib-btn--primary" onClick={() => {setLoaded(true); onOpen();}}><Play aria-hidden="true" />{t("challenges.theory.play")}</button>
         <strong>{title}</strong>
         <small>{t("challenges.theory.consent", {provider})}</small>
+        {policy && <small><a className="ib-link" href={policy} target="_blank" rel="noopener noreferrer">{t("challenges.theory.privacyPolicy")}</a></small>}
     </div>;
 }
