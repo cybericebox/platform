@@ -18,7 +18,7 @@ export function FormRequirements({event, formID, canManage, tab, initialState}: 
     const [now] = useState(() => Date.now());
     const running = event.StartTime ? Date.parse(event.StartTime) <= now : false;
     return <div className="requirements">
-        {tab === "rules" && <RulesPanel eventID={event.EventID} formID={formID} canManage={canManage && has("event.forms.update")} running={running} teamEvent={event.Participation === 1}
+        {tab === "rules" && <RulesPanel eventID={event.EventID} formID={formID} canManage={canManage && has("event.forms.update")} running={running} teamEvent={event.Participation === 1} registrationMode={event.Registration}
             onChanged={() => void queryClient.invalidateQueries({queryKey: deliveriesKey(event.EventID, formID), exact: true})} />}
         {tab === "answers" && <DeliveriesPanel event={event} formID={formID} canDecide={has("event.requirements.review")} initialState={initialState} />}
     </div>;

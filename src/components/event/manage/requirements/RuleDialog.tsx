@@ -3,7 +3,8 @@
 import {useState, type FormEvent} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {apiErrorText} from "@/api/apiErrors";
+import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
+import {ManageApiError} from "@/api/manage";
 import {createFormRule} from "@/api/manageRequirements";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
 import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
@@ -16,15 +17,15 @@ import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {t} from "@/i18n/t";
 import {audienceReady} from "./requirementsModel";
+import {ruleRefusal, signalTriggers, triggersFor, type RuleSlot} from "./ruleTriggers";
 
-// What the organiser can pick here; the audiences of named users and teams come with their pickers.
-const triggerOptions: Trigger[] = ["manual", "registration_open_completed", "registration_approval_submitted", "after_approval", "at_time", "event_finished"];
+// What the organiser can pick here; the audiences of named users and teams come with their pickers. The triggers come from the event (triggersFor).
 const audienceOptions: AudienceKind[] = ["all_participants", "all_captains", "participants_without_team", "teams_below_size", "by_answer"];
 const presentationOptions: Presentation[] = ["task", "banner", "modal"];
 const opOptions: AnswerOp[] = ["equals", "not_equals", "present", "any"];
 
 // “New rule” of a requirement: when it appears, for whom, what it holds back, who checks it and until when.
-export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; onClose: () => void; onCreated: () => Promise<void> | void}) {
+export function RuleDialog({eventID, formID, running, teamEvent, registrationMode, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; registrationMode: number; onClose: () => void; onCreated: () => Promise<void> | void}) {
     const [trigger, setTrigger] = useState<Trigger>("manual");
     const [at, setAt] = useState("");
     const [kind, setKind] = useState<AudienceKind>("all_participants");
@@ -41,6 +42,8 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const [afterDeadline, setAfterDeadline] = useState<"mark" | "block">("mark");
     const [remind, setRemind] = useState(false);
     const [future, setFuture] = useState(true);
+    const [existing, setExisting] = useState(true);
+    const [refused, setRefused] = useState<Partial<Record<RuleSlot, string>>>({});
     const [touched, setTouched] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -49,6 +52,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const questions = formFields(registration.data?.Document.blocks).filter(field => !field.staffOnly && !(field as {sensitive?: boolean}).sensitive);
     const question = questions.find(field => field.key === answerKey);
 
+    const triggerOptions = triggersFor(registrationMode);
     const atMissing = trigger === "at_time" && !isoOf(at);
     const deadlineMissing = afterDeadline === "block" && !isoOf(deadline);
     const audienceOk = audienceReady(kind, belowSize, answerKey, op, value, values);
@@ -76,12 +80,18 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
         if (!valid || saving) return;
         setSaving(true);
         setError("");
+        setRefused({});
         try {
-            await createFormRule(eventID, formID, {Rule: rule(), IncludeFuture: future, Enabled: true});
+            await createFormRule(eventID, formID, {Rule: rule(), IncludeFuture: future, Enabled: true, ...(signalTriggers.includes(trigger) ? {ForExisting: existing} : {})});
             toast.success(t("manage.requirements.rule.created"));
             await onCreated();
             onClose();
-        } catch (failure) {setError(apiErrorText(failure, t("manage.requirements.rule.createFailed")));}
+        } catch (failure) {
+            // A refused rule names its field and the reason: the text goes beside that field; an unknown reason is the text of the form.
+            const refusal = failure instanceof ManageApiError && failure.code === ApiErrorCode.EventFormRuleInvalid ? ruleRefusal(failure.context) : null;
+            if (refusal) setRefused({[refusal.slot]: t(refusal.key)});
+            else setError(apiErrorText(failure, t("manage.requirements.rule.createFailed")));
+        }
         finally {setSaving(false);}
     }
 
@@ -102,9 +112,10 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
         <div className="requirements-form">
             {select(t("manage.requirements.rule.when"), trigger, triggerOptions, setTrigger, option => t(`manage.requirements.trigger.${option}`))}
             {trigger === "at_time" && <div className="event-manage-field"><label htmlFor="rule-at">{t("manage.requirements.rule.at")}</label>
-                <EventDateTimePicker id="rule-at" ariaLabel={t("manage.requirements.rule.at")} value={at} onChange={setAt} disabled={saving} aria-invalid={(touched && atMissing) || undefined} aria-describedby={touched && atMissing ? "rule-at-error" : undefined} />
-                {touched && atMissing && <p id="rule-at-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.atRequired")}</p>}</div>}
+                <EventDateTimePicker id="rule-at" ariaLabel={t("manage.requirements.rule.at")} value={at} onChange={setAt} disabled={saving} aria-invalid={(touched && atMissing) || !!refused.at || undefined} aria-describedby={(touched && atMissing) || refused.at ? "rule-at-error" : undefined} />
+                {((touched && atMissing) || refused.at) && <p id="rule-at-error" className="event-manage-validation" role="alert">{refused.at ?? t("manage.requirements.rule.atRequired")}</p>}</div>}
             {select(t("manage.requirements.rule.who"), kind, audienceOptions, setKind, option => t(`manage.requirements.audience.${option}`))}
+            {refused.audience && <p id="rule-audience-error" className="event-manage-validation" role="alert">{refused.audience}</p>}
             {kind === "teams_below_size" && <div className="event-manage-field"><label htmlFor="rule-below">{t("manage.requirements.rule.belowSize")}</label>
                 <input id="rule-below" className="event-manage-input requirements-narrow" type="number" min={1} step={1} value={Number.isFinite(belowSize) ? belowSize : ""} onChange={event => setBelowSize(event.target.value === "" ? Number.NaN : Number(event.target.value))}
                     aria-invalid={(touched && !audienceOk) || undefined} aria-describedby={touched && !audienceOk ? "rule-below-error" : undefined} />
@@ -130,11 +141,12 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
                 {held.length > 0 && running && <p className="requirements-note">{t("manage.requirements.rule.holdsRunning")}</p>}</div>
             {radio("rule-review", t("manage.requirements.rule.review"), review, ["auto", "organiser"] as ReviewMode[], setReview, option => t(`manage.requirements.review.${option}`))}
             <div className="event-manage-field"><label htmlFor="rule-deadline">{t("manage.requirements.rule.deadline")} <small className="requirements-optional">({t("manage.requirements.rule.optional")})</small></label>
-                <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={setDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || undefined} aria-describedby={touched && deadlineMissing ? "rule-deadline-error" : undefined} />
-                {touched && deadlineMissing && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.deadlineRequired")}</p>}</div>
+                <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={setDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || !!refused.deadline || undefined} aria-describedby={(touched && deadlineMissing) || refused.deadline ? "rule-deadline-error" : undefined} />
+                {((touched && deadlineMissing) || refused.deadline) && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{refused.deadline ?? t("manage.requirements.rule.deadlineRequired")}</p>}</div>
             {deadline && radio("rule-after", t("manage.requirements.rule.after"), afterDeadline, ["mark", "block"] as ("mark" | "block")[], setAfterDeadline, option => t(`manage.requirements.after.${option}`))}
             {deadline && <EventCheckbox checked={remind} onCheckedChange={setRemind} label={t("manage.requirements.rule.remind")} />}
             <EventCheckbox checked={future} onCheckedChange={setFuture} label={t("manage.requirements.rule.future")} />
+            {signalTriggers.includes(trigger) && <EventCheckbox checked={existing} onCheckedChange={setExisting} label={t(`manage.requirements.rule.existing.${trigger}`)} />}
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
         </div>
     </ManageDialog>;

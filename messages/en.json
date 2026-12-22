@@ -6609,5 +6609,10 @@
   "manage.results.see.team": "Own answers",
   "manage.results.see.team.minimal": "Result only",
   "manage.results.see.team.normal": "Last answer",
-  "manage.results.see.team.full": "Full history"
+  "manage.results.see.team.full": "Full history",
+  "manage.requirements.rule.deadlineRemindRequired": "To send reminders, set a deadline.",
+  "manage.requirements.rule.conditionInvalid": "Check the answer condition.",
+  "manage.requirements.rule.existing.registration_open_completed": "Also give it to those who are already registered",
+  "manage.requirements.rule.existing.registration_approval_submitted": "Also give it to those who have already applied",
+  "manage.requirements.rule.existing.after_approval": "Also give it to those who are already approved"
 }

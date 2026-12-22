@@ -94,6 +94,8 @@ export const ApiErrorCode = {
     RequirementTransition: 1332,
     RequirementReasonInvalid: 1333,
     RequirementImpactChanged: 1334,
+    // A delivery rule is refused: the context names the field and the reason (a closed list).
+    EventFormRuleInvalid: 1335,
     // Parts of the run: the unknown teams of a part, and the change that would take teams out of an open part (needs Confirm).
     StageTeamsUnknown: 1192,
     StageTeamsConfirm: 1193,

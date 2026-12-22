@@ -6609,5 +6609,10 @@
   "manage.results.see.team": "Власні відповіді",
   "manage.results.see.team.minimal": "Лише результат",
   "manage.results.see.team.normal": "Остання відповідь",
-  "manage.results.see.team.full": "Уся історія"
+  "manage.results.see.team.full": "Уся історія",
+  "manage.requirements.rule.deadlineRemindRequired": "Щоб нагадувати, вкажіть термін.",
+  "manage.requirements.rule.conditionInvalid": "Перевірте умову за відповіддю.",
+  "manage.requirements.rule.existing.registration_open_completed": "Видати й тим, хто вже зареєстрований",
+  "manage.requirements.rule.existing.registration_approval_submitted": "Видати й тим, хто вже подав заявку",
+  "manage.requirements.rule.existing.after_approval": "Видати й тим, кого вже схвалено"
 }
