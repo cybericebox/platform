@@ -1,4 +1,5 @@
 {
+  "manage.registration.tab.answers": "Відповіді",
   "manage.analytics.tasks.detail.hintLine": "Підказку відкрили команди: {opened}, з них розвʼязали: {solved}, медіана від підказки до розвʼязання: {time}",
   "manage.analytics.tasks.detail.hintLineSolo": "Підказку відкрили учасники: {opened}, з них розвʼязали: {solved}, медіана від підказки до розвʼязання: {time}",
   "manage.analytics.tasks.detail.hintLineNoTime": "Підказку відкрили команди: {opened}, з них розвʼязали: {solved}",
@@ -4205,8 +4206,6 @@
   "manage.analytics.people.answers.subtitle": "Відповіли на форму: {count}",
   "manage.analytics.people.answers.hint": "Розподіл відповідей за кожним питанням форми реєстрації. Вибір показано стовпцями, число гістограмою, дату лінією за днями, файл показує, чи його додано. Для тексту наведено лише значення, що повторюються.",
   "manage.analytics.people.answers.loading": "Завантажуємо відповіді",
-  "manage.analytics.people.answers.loadFailed": "Не вдалося завантажити відповіді",
-  "manage.analytics.people.answers.empty": "Форма реєстрації порожня або на неї ще ніхто не відповів",
   "manage.analytics.people.answers.answered": "Відповіли: {answered} з {asked}",
   "manage.analytics.people.answers.range": "від {min} до {max}, у середньому {avg}",
   "manage.analytics.people.answers.noAnswers": "Відповідей немає",
@@ -4240,7 +4239,6 @@
   "manage.analytics.tasks.filter.group": "Група",
   "manage.analytics.tasks.search": "Пошук завдання",
   "manage.analytics.tasks.points": "{points} балів",
-  "manage.analytics.tasks.hintsCell": "{count} · {points} б.",
   "manage.analytics.tasks.loading": "Завантажуємо завдання",
   "manage.analytics.tasks.loadFailed": "Не вдалося завантажити аналітику завдань",
   "manage.analytics.tasks.empty": "У заході ще немає опублікованих завдань.",

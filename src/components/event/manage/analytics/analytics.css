@@ -16,7 +16,15 @@
 .event-analytics-chart{display:flex;flex-direction:column;width:100%;padding:var(--ib-2) var(--ib-3)}
 .event-analytics-chart>.event-block-state{flex:1 1 auto}
 /* auto-fit: the tiles share the whole row, so a label like “Notifications sent” stays on one line */
-.event-analytics-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:var(--ib-3)}
+.event-analytics-stats{container:analytics-stats/inline-size}
+.event-analytics-stats__rows{display:flex;flex-wrap:wrap;gap:var(--ib-3)}
+/* A tile is at least 220px wide: the widths below fit two to six of them. */
+.event-analytics-stats__cell{--row:1;display:grid;flex:0 0 calc((100% - (var(--row) - 1) * var(--ib-3)) / var(--row) - .02px);min-width:0}
+@container analytics-stats (min-width:452px){.event-analytics-stats__cell{--row:var(--row-2)}}
+@container analytics-stats (min-width:684px){.event-analytics-stats__cell{--row:var(--row-3)}}
+@container analytics-stats (min-width:916px){.event-analytics-stats__cell{--row:var(--row-4)}}
+@container analytics-stats (min-width:1148px){.event-analytics-stats__cell{--row:var(--row-5)}}
+@container analytics-stats (min-width:1380px){.event-analytics-stats__cell{--row:var(--row-6)}}
 .event-analytics-stat{display:grid;gap:var(--ib-1);align-content:start;padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
 .event-analytics-stat__label{display:flex;align-items:center;gap:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13);min-width:0}
 .event-analytics-stat__label>span:not(.ib-tip){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

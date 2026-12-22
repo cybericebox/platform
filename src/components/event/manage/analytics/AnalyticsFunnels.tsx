@@ -4,6 +4,7 @@ import {CircleHelp} from "lucide-react";
 import type {AnalyticsFunnels as Funnels} from "@/api/manageAnalyticsPeople";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
+import {AnalyticsStatGrid} from "./AnalyticsStat";
 import {formatCount, formatDuration} from "./analyticsFormat";
 import {formatRate} from "./peopleModel";
 import "./analytics.css";
@@ -45,7 +46,7 @@ export function funnelCards(funnels: Funnels, teamMode = true): FunnelCard[] {
 }
 
 export function AnalyticsFunnels({funnels, teamMode = true}: {funnels: Funnels; teamMode?: boolean}) {
-    return <section className="event-analytics-stats" aria-label={t("manage.analytics.funnels.label")}>
+    return <AnalyticsStatGrid label={t("manage.analytics.funnels.label")}>
         {funnelCards(funnels, teamMode).map(card => <div key={card.key} className="event-analytics-stat event-analytics-funnel" data-testid={`funnel-${card.key}`}>
             <div className="event-analytics-stat__label">
                 <span>{card.title}</span>
@@ -58,5 +59,5 @@ export function AnalyticsFunnels({funnels, teamMode = true}: {funnels: Funnels; 
             {card.extra?.map(line => <small key={line} className="event-analytics-stat__note">{line}</small>)}
             {card.key !== "registration" && <small className="event-analytics-stat__note">{t("manage.analytics.funnels.median", {time: formatDuration(card.median)})}</small>}
         </div>)}
-    </section>;
+    </AnalyticsStatGrid>;
 }

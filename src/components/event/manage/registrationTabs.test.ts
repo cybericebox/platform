@@ -7,6 +7,12 @@ describe("registration section tabs", () => {
         expect(registrationTabs(true).map(tab => tab.value)).toEqual(["registration", "participant-fields", "team-fields"]);
     });
 
+    it("adds the answers beside the participant fields only when they are offered", () => {
+        expect(registrationTabs(true, true).map(tab => tab.value)).toEqual(["registration", "participant-fields", "answers", "team-fields"]);
+        expect(registrationTabFromParam("answers", true, true)).toBe("answers");
+        expect(registrationTabFromParam("answers", true)).toBe("registration");
+    });
+
     it("maps the tab parameter to an available tab", () => {
         expect(registrationTabFromParam("participant-fields", false)).toBe("participant-fields");
         expect(registrationTabFromParam("team-fields", false)).toBe("registration");

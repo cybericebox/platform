@@ -2,12 +2,9 @@
 
 import {useState} from "react";
 import {keepPreviousData, useQuery} from "@tanstack/react-query";
-import {getAnalyticsParticipants, type AnalyticsDropOff, type AnalyticsParticipants as Participants, type AnalyticsQuestion} from "@/api/manageAnalyticsPeople";
-import {EventLoadError} from "@/components/event/EventLoadError";
-import {EventLoading} from "@/components/event/EventLoading";
+import {getAnalyticsParticipants, type AnalyticsDropOff, type AnalyticsParticipants as Participants} from "@/api/manageAnalyticsPeople";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {MANAGE_PAGE_SIZES, ManageTable, ManageTablePagination, ManageTableSearch} from "@/components/event/manage/ManageTable";
-import {EmptyState} from "@/components/ui/EmptyState";
 import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
@@ -20,8 +17,7 @@ import {AnalyticsStat, AnalyticsStatGrid} from "./AnalyticsStat";
 import {wholeEvent, type AnalyticsPeriod} from "@/api/manageAnalytics";
 import {useModeText} from "./modeText";
 import {
-    bucketLabel, fillChartOption, fillHasData, funnelChartOption, funnelHasData, questionChartOption, questionHasData,
-    questionShape, registrationsChartOption, registrationsHaveData,
+    fillChartOption, fillHasData, funnelChartOption, funnelHasData, registrationsChartOption, registrationsHaveData,
 } from "./peopleModel";
 
 // Polls a little slower than the server's 10 s report cache; registrations
@@ -40,25 +36,6 @@ export function filterDropOff(rows: AnalyticsDropOff[], search: string): Analyti
 
 function chartState(pending: boolean, data: unknown, hasData: boolean): ChartState {
     return pending ? "loading" : !data ? "error" : hasData ? "ready" : "empty";
-}
-
-function QuestionCard({question, event, respondents}: {question: AnalyticsQuestion; event: ReturnType<typeof useManager>["event"]; respondents: number}) {
-    const list = questionShape(question) === "list";
-    const meta = t("manage.analytics.people.answers.answered", {answered: question.Answered, asked: question.Asked || respondents});
-    const numeric = question.Min !== null && question.Max !== null && question.Avg !== null;
-    return <article className="event-analytics-question">
-        <div className="event-analytics-question__head">
-            <h3>{question.Label}</h3>
-            <small>{meta}{numeric && ` · ${t("manage.analytics.people.answers.range", {min: number.format(question.Min ?? 0), max: number.format(question.Max ?? 0), avg: number.format(Math.round((question.Avg ?? 0) * 100) / 100)})}`}</small>
-        </div>
-        {list
-            ? <ul className="event-analytics-values" aria-label={question.Label}>
-                {question.Buckets.length === 0 && <EmptyState message={question.Distinct > 0 ? t("manage.analytics.people.answers.noRepeats", {count: question.Distinct}) : t("manage.analytics.people.answers.noAnswers")} />}
-                {question.Buckets.map(bucket => <li key={bucket.Label}><span>{bucketLabel(question, bucket)}</span><strong>{number.format(bucket.Count)}</strong></li>)}
-            </ul>
-            : <AnalyticsChart event={event} state={questionHasData(question) ? "ready" : "empty"} option={questionHasData(question) ? questionChartOption(question) : undefined} height={220}
-                ariaLabel={question.Label} loadingLabel={t("manage.analytics.chart.loading")} errorMessage={t("manage.analytics.chart.loadFailed")} emptyMessage={t("manage.analytics.people.answers.noAnswers")} />}
-    </article>;
 }
 
 function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: unknown; data?: Participants["DropOff"]; state: "loading" | "error" | "ready"; onRetry: () => void; period: AnalyticsPeriod; eventID: string}) {
@@ -131,7 +108,7 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
 }
 
 // Who came and where they stopped: the participation funnel, registrations per day and channel, team fill, the
-// registration form answers and the approved participants who never attempted a task. `tiles`: the counters on top
+// approved participants who never attempted a task. `tiles`: the counters on top
 // (after the finish the report has its own).
 export function ParticipantsSections({tiles}: {tiles: boolean}) {
     const {event} = useManager();
@@ -186,16 +163,6 @@ export function ParticipantsSections({tiles}: {tiles: boolean}) {
             </div>
             {data && <p className="event-analytics-people__note event-analytics-people__body">{t("manage.analytics.people.fill.summary", {pending: data.Teams.PendingInvitees, withoutTeam: data.Teams.WithoutTeam})}</p>}
         </AnalyticsBlock>}
-
-        <AnalyticsBlock title={t("manage.analytics.people.answers.title")} subtitle={data ? t("manage.analytics.people.answers.subtitle", {count: data.Answers.Respondents}) : undefined} hint={t("manage.analytics.people.answers.hint")}
-            actions={<AnalyticsTableExport eventID={eventID} section="participants" table="answers" period={period} disabled={!data || data.Answers.Questions.length === 0} />}>
-            {query.isPending && <div className="event-analytics-people__body" style={{minHeight: 240}}><EventLoading event={event} label={t("manage.analytics.people.answers.loading")} /></div>}
-            {!query.isPending && !data && <div className="event-analytics-people__body" style={{minHeight: 240}}><EventLoadError message={t("manage.analytics.people.answers.loadFailed")} error={query.error} onRetry={retry} /></div>}
-            {data && data.Answers.Questions.length === 0 && <div className="event-analytics-people__body" style={{minHeight: 240}}><EmptyState message={t("manage.analytics.people.answers.empty")} /></div>}
-            {data && data.Answers.Questions.length > 0 && <div className="event-analytics-questions">
-                {data.Answers.Questions.map(question => <QuestionCard key={question.Key} question={question} event={event} respondents={data.Answers.Respondents} />)}
-            </div>}
-        </AnalyticsBlock>
 
         <DropOffTable data={data?.DropOff} state={blockState} onRetry={retry} error={query.error} period={period} eventID={eventID} />
     </>;

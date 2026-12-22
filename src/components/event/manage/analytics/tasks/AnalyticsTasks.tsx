@@ -109,7 +109,7 @@ export function AnalyticsTasks() {
                 <td className="ib-num">{formatDuration(row.MedianSinceStartSeconds)}</td>
                 <td className="ib-num">{formatDuration(row.MedianSinceOpenSeconds)}</td>
                 <td>{row.FirstBloodTeam ? <span className="event-analytics-tasks__name"><span title={row.FirstBloodTeam}>{row.FirstBloodTeam}</span>{row.FirstBloodAt && <small>{solveTime.format(new Date(row.FirstBloodAt))}</small>}</span> : <span className="event-analytics-tasks__dim">—</span>}</td>
-                <td className="ib-num">{row.HintsOpened > 0 ? t("manage.analytics.tasks.hintsCell", {count: row.HintsOpened, points: row.HintPoints}) : "—"}</td>
+                <td className="ib-num">{row.HintsOpened > 0 ? number.format(row.HintsOpened) : "—"}</td>
             </tr>)}</tbody>
         </ManageTable>
 

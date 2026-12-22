@@ -10,6 +10,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 
 import {filterDropOff, ParticipantsSections} from "./AnalyticsParticipants";
 import {funnelRows} from "./peopleModel";
+import {RegistrationAnswers, useRegistrationAnswers} from "./RegistrationAnswers";
 
 afterEach(() => { cleanup(); event.Participation = 1; });
 
@@ -52,6 +53,40 @@ function renderWith(node: React.ReactNode) {
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider>);
 }
 
+// What the tab of the registration page does with the answer.
+function Answers() {
+    const {data, pending} = useRegistrationAnswers();
+    return data?.Questions.length ? <RegistrationAnswers answers={data} /> : <p>{pending ? "pending" : "none"}</p>;
+}
+
+describe("Registration answers", () => {
+    it("counts the answers per question for who reads the statistics", async () => {
+        const calls = mockApi(participants());
+        const load = globalThis.fetch;
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith("/analytics/access")
+            ? new Response(JSON.stringify({Status: {Code: 0}, Data: {Sections: true, Sensitive: false}}))
+            : load(input, init)) as typeof fetch;
+        renderWith(<Answers />);
+        const answers = await screen.findByRole("region", {name: "Відповіді на форму реєстрації"});
+        expect(within(answers).getByText("Місто")).toBeTruthy();
+        expect(within(answers).getAllByText("Відповіли: 4 з 4")).toHaveLength(2);
+        expect(within(answers).getByText("ace")).toBeTruthy();
+        expect(within(answers).getByText(/від 20 до 21, у середньому 20,33/)).toBeTruthy();
+        expect(calls.some(url => url.endsWith("/manage/analytics/participants"))).toBe(true);
+    });
+
+    it("asks for no answers without the right to the statistics", async () => {
+        const asked: string[] = [];
+        globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+            asked.push(String(input));
+            return new Response(JSON.stringify({Status: {Code: 1}}), {status: 403});
+        }) as typeof fetch;
+        renderWith(<Answers />);
+        expect(await screen.findByText("none")).toBeTruthy();
+        expect(asked.some(url => url.endsWith("/analytics/participants"))).toBe(false);
+    });
+});
+
 describe("Participants", () => {
     it("shows the funnel, registrations, team fill, answers and the drop-off list", async () => {
         const calls = mockApi(participants());
@@ -64,11 +99,7 @@ describe("Participants", () => {
         expect(within(fill).getByText("Alpha")).toBeTruthy();
         expect(within(fill).getByText("1 з 2")).toBeTruthy();
         expect(within(fill).getByText(/Запрошених до команд, які ще не приєдналися: 2/)).toBeTruthy();
-        const answers = screen.getByRole("region", {name: "Відповіді на форму реєстрації"});
-        expect(within(answers).getByText("Місто")).toBeTruthy();
-        expect(within(answers).getAllByText("Відповіли: 4 з 4")).toHaveLength(2);
-        expect(within(answers).getByText("ace")).toBeTruthy();
-        expect(within(answers).getByText(/від 20 до 21, у середньому 20,33/)).toBeTruthy();
+        expect(screen.queryByRole("region", {name: "Відповіді на форму реєстрації"})).toBeNull();
         const dropoff = screen.getByRole("region", {name: "Затверджені без жодної спроби"});
         expect(within(dropoff).getByText("Ірина Коваль")).toBeTruthy();
         expect(within(dropoff).getByText("bob@example.com")).toBeTruthy();
@@ -112,7 +143,6 @@ describe("Participants", () => {
         expect(within(funnel).getByText("Ще немає учасників")).toBeTruthy();
         expect(screen.queryByRole("region", {name: "Заповнення команд"})).toBeNull();
         expect(within(screen.getByRole("region", {name: "Затверджені без жодної спроби"})).queryByRole("columnheader", {name: "Команда"})).toBeNull();
-        expect(within(screen.getByRole("region", {name: "Відповіді на форму реєстрації"})).getByText("Форма реєстрації порожня або на неї ще ніхто не відповів")).toBeTruthy();
         expect(within(screen.getByRole("region", {name: "Затверджені без жодної спроби"})).getByText("Усі затверджені учасники вже пробували завдання")).toBeTruthy();
     });
 
