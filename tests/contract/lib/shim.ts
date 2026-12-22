@@ -2,7 +2,7 @@ import http from "node:http";
 import fs from "node:fs";
 import {execFileSync} from "node:child_process";
 
-// The settings of the run come from scripts/contract-stack.sh. The API answers only on its own host name and an event site
+// The settings of the run come from `mise run contract`. The API answers only on its own host name and an event site
 // is found by the Origin of the request, so the shim sends both and a session cookie of the actor.
 const env = (name: string) => { const value = process.env[name]; if (!value) throw new Error(name + " is not set: run through `mise run contract`"); return value; };
 export const EVENT_ID = env("CONTRACT_EVENT_ID");

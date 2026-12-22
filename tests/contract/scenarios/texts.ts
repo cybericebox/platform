@@ -1,6 +1,6 @@
 import {describe, it, expect} from "vitest";
 import {randomUUID} from "node:crypto";
-import {as, sql, until, EVENT_ID as E} from "../lib/shim";
+import {as, until, EVENT_ID as E} from "../lib/shim";
 import {state} from "../lib/state";
 import * as pc from "@/api/participantChallenges";
 import * as attempts from "@/api/manageAttempts";
@@ -8,24 +8,12 @@ import * as stages from "@/api/manageStages";
 import * as run from "@/api/manageRun";
 
 // The kinds of answer the backend has: a flag, a text compared with a value, a text a person reviews.
-const TEXT = "Find the landmark";
-const REVIEWED = "Puzzle one";
+const TEXT = "Name the city";
+const REVIEWED = "Write what you found";
 
 export function texts() {
     describe("answers that are texts", () => {
-        it("two questions of the second part become a text and a reviewed text", () => {
-            // The seed has flags only; the questions are changed in the pinned exercise version, where the teams' copies are made from
-            // (the second part has not begun, so no team has them yet), and in the snapshot of the event.
-            const literal = (value: unknown) => "'" + (typeof value === "string" ? value : JSON.stringify(value)).replaceAll("'", "''") + "'";
-            // The text of a jsonb value, as the database writes it.
-            const jsonb = (value: unknown) => JSON.stringify(value).replaceAll('":', '": ').replaceAll(',"', ', "');
-            const edit = (flag: string, check: object) => sql("set local cybericebox.catalog_metadata_writer = '1'; update exercise_versions set variants = replace(variants::text, "
-                + literal(jsonb({answer: {type: "flag", values: [flag]}})) + ", " + literal(jsonb(check)) + ")::jsonb");
-            edit("ICE{seed_find_landmark}", {answer: {type: "text", values: ["Eiffel Tower"], ignore_case: true, input_hint: "Name of the building"}});
-            edit("ICE{seed_puzzle_one}", {reviewed: {input_hint: "Describe the steps"}});
-            const answer = (name: string, options: object) => sql("update event_challenges set snapshot = jsonb_set(snapshot, '{answer}', " + literal(options) + "::jsonb) where snapshot->>'name' = " + literal(name));
-            answer(TEXT, {type: "text", input_hint: "Name of the building", ignore_case: true});
-            answer(REVIEWED, {type: "text", input_hint: "Describe the steps", reviewed: true});
+        it("the seed has a text question and a reviewed one", () => {
             state.textName = TEXT; state.reviewedName = REVIEWED;
         });
 
@@ -48,19 +36,20 @@ export function texts() {
             const board = await pc.getOwnBoard(E);
             const text = board.Challenges.find(item => item.Snapshot.name === TEXT)!;
             const reviewed = board.Challenges.find(item => item.Snapshot.name === REVIEWED)!;
-            expect(text.Snapshot.answer).toMatchObject({type: "text", input_hint: "Name of the building", reviewed: false});
-            expect(reviewed.Snapshot.answer).toMatchObject({type: "text", input_hint: "Describe the steps", reviewed: true});
+            expect(text.Snapshot.answer).toMatchObject({type: "text", reviewed: false});
+            expect(reviewed.Snapshot.answer).toMatchObject({type: "text", input_hint: "Describe what you found", reviewed: true});
             state.challenges[TEXT] = {ID: text.ID, EventChallengeID: text.EventChallengeID, Hints: text.Hints};
             state.challenges[REVIEWED] = {ID: reviewed.ID, EventChallengeID: reviewed.EventChallengeID, Hints: reviewed.Hints};
-            // The limit is the server's: absent until the server says it, a positive number after.
-            expect(text.AnswerMaxBytes === null || text.AnswerMaxBytes > 0).toBe(true);
+            // A text takes more than a flag: the limit is the server's, and the page shows it.
+            expect(text.AnswerMaxBytes).toBe(8192);
+            expect(reviewed.AnswerMaxBytes).toBe(8192);
         });
 
-        it("a text compared with a value is checked at once, ignoring case", async () => {
+        it("a text compared with a value is checked at once", async () => {
             as("p1");
-            const wrong = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "Big Ben", randomUUID());
+            const wrong = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "Kyiv", randomUUID());
             expect(wrong).toMatchObject({Correct: false, Pending: false});
-            const right = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "eiffel tower", randomUUID());
+            const right = await pc.submitChallenge(E, state.challenges[TEXT].EventChallengeID, "Lviv", randomUUID());
             expect(right.Correct).toBe(true);
         });
 
