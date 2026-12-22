@@ -578,20 +578,19 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 	// An account that can hold access gets the grant now; any other address (no account, not confirmed, blocked) gets an
 	// invitation, so the answer is the same for all of them.
 	target, found := uuid.Nil, false
-	if acc, accErr := repo.AccessUserByEmail(txCtx, addr); accErr == nil && acc.Status == string(userModel.UserStatusActive) {
-		target, found = acc.ID, true
-	} else if accErr != nil && !errors.Is(accErr, pgx.ErrNoRows) {
+	acc, accErr := repo.AccessUserByEmail(txCtx, addr)
+	switch {
+	case accErr == nil:
+		// The rules about the person hold for an account of any status, and the refusal does not say what the status is.
+		if err = u.personRule(txCtx, repo, eventID, fresh, acc.ID, in.Role); err != nil {
+			return result, err
+		}
+		target, found = acc.ID, acc.Status == string(userModel.UserStatusActive)
+	case !errors.Is(accErr, pgx.ErrNoRows):
 		return result, platformErr(accErr, "Failed to look the address up")
 	}
 	if !found {
 		return result, u.invite(txCtx, ctx, repo, unit, e, s.UserID, addr, in, role)
-	}
-	// The owner is never given another role here, whoever asks and whatever the role: they move only by the transfer. The one
-	// thing allowed is the owner giving themself the jury role (checkSelf below).
-	if isOwner, ownerErr := repo.HasLiveUserEventRole(txCtx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventOwner)}); ownerErr != nil {
-		return result, platformErr(ownerErr, "Failed to read the owner")
-	} else if isOwner && !(target == s.UserID && in.Role == authz.EventJury) {
-		return result, eventStaffModel.ErrOwnerProtected.Err()
 	}
 	self, err := u.checkSelf(txCtx, repo, eventID, s.UserID, target, in.Role)
 	if err != nil {
@@ -606,22 +605,6 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 		return result, accessGroupModel.ErrParticipantConflict.Err()
 	}
 	if observer, old := oldModel(in.Role); old {
-		// A moderator made an observer loses rights: a removal in part, which needs the delete key like a shorter end.
-		if observer {
-			wasModerator, modErr := repo.HasLiveUserEventRole(txCtx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventModerator)})
-			if modErr != nil {
-				return result, platformErr(modErr, "Failed to read the moderator")
-			}
-			if wasModerator {
-				ok, delErr := u.holdsAny(txCtx, fresh, eventID, authz.EventStaffDelete, authz.EventsStaffDelete)
-				if delErr != nil {
-					return result, delErr
-				}
-				if !ok {
-					return result, accessGroupModel.ErrNotHeld.Err()
-				}
-			}
-		}
 		// The old model: event_managers decides and writes its own journal entry, signal and lab access. The checks
 		// above ran under the lock of the event staff; the call below opens its own transaction.
 		if err = unit.Restore(); err != nil {
@@ -706,6 +689,35 @@ func shortensEnd(stored pgtype.Timestamptz, next *time.Time) bool {
 		return true
 	}
 	return next.Before(stored.Time)
+}
+
+// personRule is the rule about who a role may be given to, whatever the status of their account and whether it is asked at the
+// grant or at the claim of an invitation (then actor is the author): the owner is never given another role (the one exception
+// is the owner giving themself the jury role), and a moderator made an observer loses rights, which needs the delete key.
+func (u *Staff) personRule(ctx context.Context, repo Repository, eventID uuid.UUID, actor authz.Subject, target uuid.UUID, role authz.RoleName) error {
+	owner, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventOwner)})
+	if err != nil {
+		return platformErr(err, "Failed to read the owner")
+	}
+	if owner && !(target == actor.UserID && role == authz.EventJury) {
+		return eventStaffModel.ErrOwnerProtected.Err()
+	}
+	if role == authz.EventObserver {
+		wasModerator, err := repo.HasLiveUserEventRole(ctx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventModerator)})
+		if err != nil {
+			return platformErr(err, "Failed to read the moderator")
+		}
+		if wasModerator {
+			ok, err := u.holdsAny(ctx, actor, eventID, authz.EventStaffDelete, authz.EventsStaffDelete)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return accessGroupModel.ErrNotHeld.Err()
+			}
+		}
+	}
+	return nil
 }
 
 // authorize: the caller holds the staff key at the event and may give the role.
@@ -1154,8 +1166,16 @@ func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv pos
 	}
 	switch err = u.authorize(ctx, author, inv.EventID, role); {
 	case err == nil:
-		return true, nil
 	case errors.Is(err, accessGroupModel.ErrNotHeld.Err()):
+		return false, nil
+	default:
+		return false, err
+	}
+	// The person may have become the owner, or a moderator, since the invitation was written.
+	switch err = u.personRule(ctx, repo, inv.EventID, author, claimer, role.Name); {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, eventStaffModel.ErrOwnerProtected.Err()), errors.Is(err, accessGroupModel.ErrNotHeld.Err()):
 		return false, nil
 	}
 	return false, err

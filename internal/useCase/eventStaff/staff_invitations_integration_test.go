@@ -301,3 +301,45 @@ func TestInvite_TheLimits(t *testing.T) {
 		require.NoError(t, invite(fmt.Sprintf("p%d@x.test", i), authz.EventAnalyst))
 	}
 }
+
+// The rules about who a role may be given to hold whatever the status of the account and also when the invitation is claimed:
+// a blocked or unconfirmed owner is refused as an active one (and the answer does not say the account is blocked), a moderator
+// made an observer needs the delete key, and a person who became the owner after the invitation gets nothing from it.
+func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, f.owner)
+	for _, role := range []authz.RoleName{authz.EventModerator, authz.EventObserver, authz.EventManager, authz.EventJury} {
+		requireErr(t, f.give(f.givingManager(), "owner@x.test", role, nil), eventStaffModel.ErrOwnerProtected)
+	}
+	requireErr(t, f.give(f.givingManager(), "owner@x.test", authz.EventModerator, nil), eventStaffModel.ErrOwnerProtected)
+	require.Equal(t, 0, f.invitations())
+	f.exec(`UPDATE users SET status = 'active' WHERE id = $1`, f.owner)
+
+	// A blocked moderator made an observer by somebody without the delete key.
+	mod := f.user("mod@x.test", "active", "user")
+	require.NoError(t, f.give(ctx, "mod@x.test", authz.EventModerator, nil))
+	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, mod)
+	limited := f.withoutDeleteKey()
+	_, err := limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventObserver})
+	requireErr(t, err, accessGroupModel.ErrNotHeld)
+	require.Equal(t, 0, f.invitations())
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1 AND role = 1`, mod))
+
+	// An invitation made before the address became the owner is refused at the claim; so is a live moderator invited as an
+	// observer by an author without the delete key.
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-owner@x.test", Role: authz.EventAnalyst})
+	require.NoError(t, err)
+	_, err = limited.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late-mod@x.test", Role: authz.EventObserver})
+	require.NoError(t, err)
+	lateOwner := f.user("late-owner@x.test", "active", "user")
+	f.exec(`DELETE FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_owner'`, f.event.ID)
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'user', $2, 'event_owner')`, f.event.ID, lateOwner)
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), lateOwner))
+	require.False(t, f.roles(lateOwner)["event_analyst"])
+	lateMod := f.user("late-mod@x.test", "active", "user")
+	f.exec(`INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'user', $2, 'event_moderator')`, f.event.ID, lateMod)
+	require.NoError(t, limited.ClaimInvitations(context.Background(), lateMod))
+	require.False(t, f.roles(lateMod)["event_observer"])
+	require.Equal(t, 2, f.closedAs("refused"))
+}

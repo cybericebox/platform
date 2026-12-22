@@ -235,3 +235,10 @@ func (f *fixture) itemFor(ctx context.Context, role authz.RoleName, mail string)
 	}
 	return nil
 }
+
+// givingManager is a manager of the event who can give roles.
+func (f *fixture) givingManager() context.Context {
+	m := f.user("giver-"+uuid.Must(uuid.NewV4()).String()[:6]+"@x.test", "active", "user")
+	f.grantRow(f.event.ID, m, "event_manager", nil)
+	return f.as(m)
+}
