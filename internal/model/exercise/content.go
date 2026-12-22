@@ -16,6 +16,21 @@ const (
 	TaskKindTheory TaskKind = "theory"
 )
 
+// contentFileIDs are the files the content blocks of theory tasks name.
+func contentFileIDs(variants []Variant) []uuid.UUID {
+	var ids []uuid.UUID
+	for _, variant := range variants {
+		for _, task := range variant.Tasks {
+			for _, block := range task.Content {
+				if !block.FileID.IsNil() {
+					ids = append(ids, block.FileID)
+				}
+			}
+		}
+	}
+	return ids
+}
+
 // IsTheory reports whether the task is only read.
 func (t Task) IsTheory() bool { return t.Kind == TaskKindTheory }
 

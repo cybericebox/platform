@@ -39,6 +39,31 @@ func LockedSnapshot(snapshot json.RawMessage) (json.RawMessage, error) {
 	return json.Marshal(locked)
 }
 
+// SnapshotMedia reads the files of a pinned snapshot that are shown inside the page: the pictures and films of a
+// theory task. A practice task has none, whatever it attaches.
+func SnapshotMedia(snapshot json.RawMessage) ([]uuid.UUID, error) {
+	var value struct {
+		Kind    string `json:"kind"`
+		Content []struct {
+			Type   string    `json:"type"`
+			FileID uuid.UUID `json:"file_id"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(snapshot, &value); err != nil {
+		return nil, err
+	}
+	if value.Kind != "theory" {
+		return nil, nil
+	}
+	var ids []uuid.UUID
+	for _, block := range value.Content {
+		if (block.Type == "image" || block.Type == "video") && !block.FileID.IsNil() {
+			ids = append(ids, block.FileID)
+		}
+	}
+	return ids, nil
+}
+
 // SnapshotAttachments reads the attachment references of a pinned snapshot.
 func SnapshotAttachments(snapshot json.RawMessage) ([]Attachment, error) {
 	var value struct {

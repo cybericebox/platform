@@ -78,6 +78,7 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"GET /api/events/:id/teams/challenges/mine":                               eventSessionPath,
 	"GET /api/events/:id/teams/exercises/:exerciseID/cover":                   eventSessionPath,
 	"GET /api/events/:id/teams/challenges/:challengeID/files/:fileID":         eventSessionPath,
+	"GET /api/events/:id/teams/challenges/:challengeID/media/:fileID":         eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/open":                 eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/run-checks":           eventSessionPath,
 	"GET /api/events/:id/teams/challenges/:challengeID/solves":                eventSessionPath,

@@ -56,6 +56,44 @@ func (h *Handler) downloadChallengeAttachment(ctx *gin.Context) {
 	download.File(ctx, reader, file.SizeBytes, contentType)
 }
 
+// showChallengeMedia godoc
+// @Summary Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)
+// @Tags events-self
+// @Produce image/png,image/jpeg,image/webp,video/mp4,video/webm
+// @Param id path string true "event ID"
+// @Param challengeID path string true "event challenge ID"
+// @Param fileID path string true "file ID of a content block"
+// @Success 200 {file} file
+// @Success 206 {file} file
+// @Router /events/{id}/teams/challenges/{challengeID}/media/{fileID} [get]
+func (h *Handler) showChallengeMedia(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	challengeID, err := uuid.FromString(ctx.Param("challengeID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	fileID, err := uuid.FromString(ctx.Param("fileID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	content, file, err := h.useCase.StreamOwnChallengeMedia(ctx, eventID, claims.UserID, challengeID, fileID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer func() { _ = content.Close() }()
+	download.ShowInline(ctx, content, file.ContentHash)
+}
+
 // downloadBigTaskCover godoc
 // @Summary Download the cover picture of a big task on the participant's board
 // @Tags events-self
