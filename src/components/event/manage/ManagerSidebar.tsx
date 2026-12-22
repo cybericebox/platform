@@ -53,6 +53,7 @@ import {
   KeyRound,
   ShieldUser,
 } from "lucide-react";
+import {isJuryView} from "./managerContext";
 import type {ManagePage} from "@/api/manage";
 import type {AnalyticsAccess} from "@/api/manageAnalytics";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -163,7 +164,9 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
 }) {
     // The group holding the current page starts open; the reader can open others.
     const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
-    const showItem = (item: Item) => (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
+    // A juror who is no organiser sees the page of fair play only.
+    const jury = isJuryView(keys);
+    const showItem = (item: Item) => (!jury || item.href === "/manage/fairplay") && (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
@@ -182,8 +185,8 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
             <EventTooltip content={t("manage.shell.closeMenu")} silent>{() => <button className="ib-admin-side__close" type="button" aria-label={t("manage.shell.closeMenu")} onClick={onNavigate}><X size={18} /></button>}</EventTooltip>
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
-            <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>
-            {groups.filter(group => group.id !== "analytics" || analytics?.Sections).map(group => {
+            {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
+            {groups.filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
                 const isOpen = openGroupID === group.id;
                 const items = group.items.filter(showItem);
                 return <section className="ib-admin-side__section" key={group.id}>

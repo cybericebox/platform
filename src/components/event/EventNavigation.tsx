@@ -142,7 +142,7 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 
 // pinned: the participant's items sit in the bar (VPN, “My participation”) instead of the account menu.
 // Theme selection lives in the account menu on every authenticated page.
-export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean}) {
+export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean}) {
     // Managers land on “Requests” in /manage; participants see “All”.
     const manage = /^\/manage(\/|$)/.test(usePathname() ?? "");
     const preview = useParticipantPreview(event.EventID);
@@ -152,7 +152,7 @@ export function EventHeaderActions({event, authenticated, approved = false, pinn
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />;
+                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}

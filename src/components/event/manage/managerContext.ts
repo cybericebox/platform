@@ -19,3 +19,11 @@ export function useHasKey(): (key: string) => boolean {
 export function useCanExport(): boolean {
     return useContext(ManagerContext)?.canExport ?? false;
 }
+
+// The keys of the page of the jury (the entry, the cases, the decision): what a juror who is no organiser holds in the panel, and no
+// more. Such a caller sees that page and nothing else of it.
+const JURY_PAGE_KEYS = ["event.read", "event.stats.sensitive.read", "event.verdicts.decide"];
+export const JURY_HOME = "/manage/fairplay";
+export function isJuryView(keys: string[] | undefined): boolean {
+    return !!keys && keys.includes("event.verdicts.decide") && keys.every(key => JURY_PAGE_KEYS.includes(key));
+}
