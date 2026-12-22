@@ -15,10 +15,12 @@
 export const settingsAttrs = () => ({
     "data-cfg-main-site-url": process.env.NEXT_PUBLIC_MAIN_SITE_URL,
     "data-cfg-cookies-url": process.env.NEXT_PUBLIC_COOKIES_URL,
+    "data-cfg-terms-url": process.env.NEXT_PUBLIC_TERMS_URL,
+    "data-cfg-privacy-url": process.env.NEXT_PUBLIC_PRIVACY_URL,
     "data-cfg-ice-support": process.env.NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT,
 });
 
-export type SettingName = "main-site-url" | "cookies-url" | "ice-support";
+export type SettingName = "main-site-url" | "cookies-url" | "terms-url" | "privacy-url" | "ice-support";
 
 /**
  * The value of a setting, read from <html>. Only in event handlers, effects and validation, never while rendering (a render-time read

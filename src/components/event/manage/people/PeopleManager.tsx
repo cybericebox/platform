@@ -23,6 +23,9 @@ import {formatDateTime} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {useHasKey} from "../managerContext";
 import {ChangeEmailDialog, ReplaceMemberDialog} from "./PeopleDialogs";
+import {SignInCodeDialog} from "./SignInCodeDialog";
+import {signInCodeStatus} from "@/components/event/signin/useCodeSignIn";
+import {getCurrentUser} from "@/api/clientAuth";
 import {PersonAnswers, PersonStaffFields, TeamEditor, TeamResultsLine, TeamStaffFields} from "./PeopleExtras";
 import {
     admissionReasons, attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission,
@@ -34,7 +37,7 @@ type View = "people" | "teams";
 const views: View[] = ["people", "teams"];
 const filters: PeopleFilter[] = ["all", "attention", "noTeam", "notAdmitted"];
 
-type Dialog = {kind: "createTeams"} | {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
+type Dialog = {kind: "code"; person: Person} | {kind: "createTeams"} | {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
 type Confirm = {kind: "accept" | "revoke" | "remove" | "reject"; person: Person; team?: Team} | {kind: "form" | "deleteTeam"; team: Team; person?: undefined} | {kind: "formAll"; team?: undefined; person?: undefined} | null;
 
 function Status({tone, icon, children}: {tone: "ok" | "warn" | "bad" | "dim"; icon?: "check" | "clock" | "alert" | "lock"; children: string}) {
@@ -97,6 +100,12 @@ export function PeopleManager() {
     const [filter, setFilter] = useState<PeopleFilter>(() => filters.find(name => name === searchParams?.get("filter")) ?? "all");
     const [showAllAttention, setShowAllAttention] = useState(false);
     const [dialog, setDialog] = useState<Dialog>(null);
+    // «Код для входу»: the switch is on, the event is not over, and the person takes part (never oneself).
+    const codes = useQuery(signInCodeStatus);
+    const myID = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, enabled: false}).data?.ID;
+    const [openedAt] = useState(() => Date.now());
+    const codesOpen = may.person && codes.data === true && !(event.FinishTime && Date.parse(event.FinishTime) < openedAt);
+    const mayGetCode = (p: Person) => codesOpen && (p.state === "member" || p.state === "invited") && p.id !== myID;
     const [confirm, setConfirm] = useState<Confirm>(null);
     const [confirmBusy, setConfirmBusy] = useState(false);
     const [confirmError, setConfirmError] = useState("");
@@ -265,7 +274,7 @@ export function PeopleManager() {
 
     const shownAttention = showAllAttention ? issues : issues.slice(0, 4);
     const panel = !panelOpen ? null : <aside className="people-panel" aria-label={t("manage.people.panel")}>
-        {person ? <PersonPanel eventID={eventID} onSaved={refresh} may={may} onApprove={() => approve(person)} onReject={() => {setConfirmError(""); setConfirm({kind: "reject", person});}} person={person} team={person.teamID ? teamByID.get(person.teamID) ?? null : null} teams={teams} busy={busy.includes(person.id)}
+        {person ? <PersonPanel onCode={mayGetCode(person) ? () => setDialog({kind: "code", person}) : undefined} eventID={eventID} onSaved={refresh} may={may} onApprove={() => approve(person)} onReject={() => {setConfirmError(""); setConfirm({kind: "reject", person});}} person={person} team={person.teamID ? teamByID.get(person.teamID) ?? null : null} teams={teams} busy={busy.includes(person.id)}
             onClose={() => go({person: null})} onResend={() => resend(person)} onEmail={() => setDialog({kind: "email", person})} onMove={teamID => move(person, teamID)}
             onAccept={() => {setConfirmError(""); setConfirm({kind: "accept", person});}} onRevoke={() => {setConfirmError(""); setConfirm({kind: "revoke", person});}}
             onCaptain={team => makeCaptain(person, team)} onRemove={team => {setConfirmError(""); setConfirm({kind: "remove", person, team});}}
@@ -322,6 +331,7 @@ export function PeopleManager() {
         {dialog?.kind === "createTeams" && <CreateTeamDialog eventID={eventID} open onOpenChange={open => {if (!open) setDialog(null);}} onCreated={async () => {await refresh();}} />}
         {dialog?.kind === "add" && <InviteParticipantsDialog eventID={eventID} open onOpenChange={open => {if (!open) setDialog(null);}} team={dialog.team ? {ID: dialog.team.id, Name: dialog.team.name} : null} onSent={async () => {await refresh();}} />}
         {dialog?.kind === "email" && <ChangeEmailDialog eventID={eventID} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.emailChanged")); await refresh();}} />}
+        {dialog?.kind === "code" && <SignInCodeDialog event={event} userID={dialog.person.id} name={label(dialog.person)} onClose={() => setDialog(null)} />}
         {dialog?.kind === "replace" && <ReplaceMemberDialog eventID={eventID} team={dialog.team} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.replaced")); await refresh();}} />}
         <ConfirmDialog open={!!confirm} onCancel={() => setConfirm(null)} tone={confirm?.kind === "accept" || confirm?.kind === "form" || confirm?.kind === "formAll" ? "default" : "danger"} busy={confirmBusy} error={confirmError || undefined}
             title={confirmTexts?.title ?? ""} description={confirmTexts?.description} confirmLabel={confirmTexts?.confirmLabel ?? ""} busyLabel={confirmTexts?.busyLabel ?? ""} onConfirm={() => void confirmed()} />
@@ -330,8 +340,8 @@ export function PeopleManager() {
 
 type May = {person: boolean; revoke: boolean; team: boolean; teamRemove: boolean; journal: boolean; attempts: boolean};
 
-function PersonPanel({eventID, onSaved, person, team, teams, busy, teamMode, may, onApprove, onReject, onClose, onResend, onEmail, onMove, onAccept, onRevoke, onCaptain, onRemove, onReplace}: {
-    eventID: string; onSaved: () => Promise<void>; person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; may: May; onApprove: () => void; onReject: () => void; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
+function PersonPanel({onCode, eventID, onSaved, person, team, teams, busy, teamMode, may, onApprove, onReject, onClose, onResend, onEmail, onMove, onAccept, onRevoke, onCaptain, onRemove, onReplace}: {
+    onCode?: () => void; eventID: string; onSaved: () => Promise<void>; person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; may: May; onApprove: () => void; onReject: () => void; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
     onAccept: () => void; onRevoke: () => void; onCaptain: (team: Team) => void; onRemove: (team: Team) => void; onReplace: (team: Team) => void;
 }) {
     const invited = person.state === "invited";
@@ -358,6 +368,7 @@ function PersonPanel({eventID, onSaved, person, team, teams, busy, teamMode, may
                 {may.person && <button className="ib-btn" type="button" disabled={busy} onClick={onResend}>{t("manage.people.action.resend")}</button>}
                 {may.revoke && <button className="ib-btn" type="button" onClick={onRevoke}>{t("manage.people.action.revoke")}</button>}
             </div></div>}
+        {onCode && <div className="people-panel__block"><div className="people-acts"><button className="ib-btn" type="button" onClick={onCode}>{t("manage.signInCode.action")}</button></div></div>}
         {teamMode && <div className="people-panel__block"><h3>{t("manage.people.col.team")}</h3>
             <p className="people-strong">{team ? team.name : t("manage.people.noTeam")}{person.captain && <span className="ib-tag ib-tag--sm ib-tag--role">{t("manage.people.captain")}</span>}</p>
             {may.person && <div className="ib-field"><label className="ib-field__label">{t(team ? "manage.people.moveTo" : "manage.people.addTo")}</label>
