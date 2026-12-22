@@ -64,7 +64,7 @@ describe("Teams", () => {
         await screen.findByText("Blue", {selector: "strong"});
         expect(await within(rowOf("Blue")).findByText("5 хвилин тому")).toBeTruthy();
         expect(within(rowOf("Red")).getByText("Збій")).toBeTruthy();
-        expect(await within(rowOf("Red")).findByText("ще не було")).toBeTruthy();
+        expect(await within(rowOf("Red")).findByText("Ще не було")).toBeTruthy();
         expect(calls.some(url => url.includes("/progress/inactive?minutes=5"))).toBe(true);
     });
 
