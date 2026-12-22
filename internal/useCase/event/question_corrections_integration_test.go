@@ -493,3 +493,43 @@ func TestCorrection_AnswersDoNotWaitForOneAnotherOnTheQuestion(t *testing.T) {
 		t.Fatal("answers must not wait for an answer in flight on the same question")
 	}
 }
+
+func TestCorrection_TwoOrganizersCorrectingTheSameQuestionAtOnceOnlyOneWins(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	if _, err := f.submit(t, f.blue, "ICE{two}"); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := f.uc.PreviewAcceptAnswer(ctx, f.input("ICE{two}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirm := f.input("ICE{two}")
+	confirm.Fingerprint = preview.Fingerprint
+	var wg sync.WaitGroup
+	results := make([]error, 2)
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, results[i] = f.uc.AcceptAnswer(ctx, confirm)
+		}()
+	}
+	wg.Wait()
+	wins := 0
+	for _, err := range results {
+		switch {
+		case err == nil:
+			wins++
+		case errors.Is(err, eventChallengeModel.ErrCorrectionNotApplicable.Err()), errors.Is(err, eventChallengeModel.ErrCorrectionChanged.Err()):
+		default:
+			t.Fatalf("the loser = %v, want it told the correction does not apply or changed", err)
+		}
+	}
+	if wins != 1 {
+		t.Fatalf("winners = %d (%v), want exactly one", wins, results)
+	}
+	if f.count(t, `SELECT count(*) FROM event_question_corrections WHERE kind = 1`) != 1 || f.scores(t)[f.blueID].Solved != 1 {
+		t.Fatal("one correction stands and the answer counts once")
+	}
+}
