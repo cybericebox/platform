@@ -107,9 +107,9 @@ func setCORSHeaders(ctx *gin.Context, origin string) {
 	}
 	// Cross-origin JS may read only the headers listed here: the sign-in
 	// redirect URL, Content-Disposition (export archive filename) and
-	// Retry-After (flag submission rate limit) and X-Request-ID (shown on the error page so an admin can find
-	// the journal entry).
-	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID)
+	// Retry-After (flag submission rate limit), X-Request-ID (shown on the error page so an admin can find
+	// the journal entry) and X-Next-Cursor (the cursor of the next page of a paged list).
+	ctx.Header("Access-Control-Expose-Headers", protection.SignInURLHeader+", Content-Disposition, Retry-After, "+errjournal.HeaderRequestID+", X-Next-Cursor")
 }
 
 func setPreflightHeaders(ctx *gin.Context) {
