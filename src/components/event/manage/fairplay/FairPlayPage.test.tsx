@@ -36,6 +36,14 @@ describe("FairPlayPage", () => {
         expect(screen.getByText("Сильна ознака")).toBeTruthy();
         expect(document.body.textContent).not.toMatch(/винн/i);
     });
+    it("shows the shared empty state for a time line without rows", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]);
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        const empty = await screen.findByText("Розвʼязань і хибних відповідей немає");
+        expect(empty.closest("[data-empty-state]")).toBeTruthy();
+        expect(screen.queryByRole("region", {name: "Розвʼязання й хибні відповіді двох команд"})).toBeNull();
+    });
     it("shows deleted texts of an old case and reads nothing from its facts", async () => {
         const erased = caseDetailSchema.parse({...item, Status: "decided", TextsErased: true, TeamNotifiedAt: "2026-10-02T10:00:00Z", Facts: [{Kind: "rare_wrong_shared", ChallengeID: ID(30), At: "2026-10-01T10:00:00Z", Payload: {}}, {Kind: "report_filed", ChallengeID: null, At: "2026-10-01T10:00:00Z", Payload: {}}],
             Decisions: [{Kind: "decision", Outcome: 1, Reason: "", DecidedAt: "2026-10-02T10:00:00Z"}]});

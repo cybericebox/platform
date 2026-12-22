@@ -6382,6 +6382,7 @@
   "manage.fairplay.timeline": "Time line: {a} and {b}",
   "manage.fairplay.timelineLabel": "Solves and wrong answers of the two teams",
   "manage.fairplay.timelineFailed": "Could not load the time line",
+  "manage.fairplay.timelineEmpty": "No solves or wrong answers",
   "manage.fairplay.caseFailed": "Could not load the case",
   "manage.fairplay.decisions": "Decisions",
   "manage.fairplay.revision": "Revision",

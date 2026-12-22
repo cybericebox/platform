@@ -12,6 +12,7 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
+import {EmptyState} from "@/components/ui/EmptyState";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {t} from "@/i18n/t";
 import {durationText, factText, levelLabel, outcomeAction, outcomeLabel, ruleLabel, when} from "./fairplayModel";
@@ -99,6 +100,7 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                 </section>
                 {subject && related && <section aria-labelledby="fp-line"><h3 id="fp-line">{t("manage.fairplay.timeline", {a: subject.Name, b: related.Name})}</h3>
                     {timeline.isPending ? <EventLoading event={event} /> : timeline.isError ? <EventLoadError message={t("manage.fairplay.timelineFailed")} error={timeline.error} onRetry={() => void timeline.refetch()} /> :
+                    timeline.data.length === 0 ? <div className="event-fairplay__empty"><EmptyState message={t("manage.fairplay.timelineEmpty")} compact /></div> :
                     <div className="event-fairplay__table" role="region" tabIndex={0} aria-label={t("manage.fairplay.timelineLabel")}><table>
                         <thead><tr><th scope="col">{t("manage.fairplay.col.task")}</th><th scope="col">{subject.Name}</th><th scope="col">{related.Name}</th><th scope="col">{t("manage.fairplay.col.wrong")}</th><th scope="col">{t("manage.fairplay.col.gap")}</th></tr></thead>
                         <tbody>{timeline.data.map(row => <tr key={row.challenge_id}>
