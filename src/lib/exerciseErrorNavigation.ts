@@ -37,6 +37,8 @@ export function positionForDraftIssue(
   draft: DraftFormValues,
   path: PropertyKey[],
 ): EditorPosition {
+  // The module's cover and story are on the General tab.
+  if (path[0] === "Narrative") return { ...current, tab: "general" }
   if (path[0] !== "Variants") return current
   const variant = typeof path[1] === "number" && draft.Variants[path[1]] ? path[1] : 0
   if (path[2] === undefined || path[2] === "Weight" || path[2] === "LinkedTo" || path[2] === "ImageOverrides" || path[2] === "Note") {

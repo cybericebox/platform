@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { useEffect } from "react"
+import { FormProvider, useForm, type UseFormReturn } from "react-hook-form"
+
+vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
+vi.mock("@/api/client", () => ({ apiGetBlob: vi.fn() }))
+vi.mock("@/api/exercises/files", () => ({ uploadExerciseFile: vi.fn() }))
+
+import { apiGetBlob } from "@/api/client"
+import { uploadExerciseFile } from "@/api/exercises/files"
+import { emptyDraft, toSaveDraftInput, type DraftFormValues } from "@/lib/exerciseSchemas"
+import { NarrativeFields } from "./NarrativeFields"
+
+let form: UseFormReturn<DraftFormValues>
+function Harness({ cover = "", readOnly = false }: { cover?: string; readOnly?: boolean }) {
+  const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null } } })
+  useEffect(() => { form = own }, [own])
+  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} /></FormProvider>
+}
+const pick = (type: string, size = 10) => fireEvent.change(screen.getByTestId("cover-input"), { target: { files: [Object.defineProperty(new File(["x"], "c", { type }), "size", { value: size })] } })
+
+beforeEach(() => {
+  vi.mocked(apiGetBlob).mockResolvedValue({ blob: new Blob(["x"]) } as never)
+  URL.createObjectURL = vi.fn(() => "blob:cover")
+  URL.revokeObjectURL = vi.fn()
+})
+afterEach(() => { cleanup(); vi.resetAllMocks() })
+
+describe("the module's cover and story", () => {
+  it("uploads a picture, shows it, and saves its id", async () => {
+    vi.mocked(uploadExerciseFile).mockResolvedValue({ FileID: "c1", Name: "c", Size: 10 })
+    render(<Harness />)
+    pick("image/gif")
+    expect((await screen.findByRole("img", { name: "ed.a.general.cover.alt" })).getAttribute("src")).toBe("blob:cover")
+    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: "c1", Story: null })
+  })
+
+  it("refuses another type and a big picture beside the field, without uploading", () => {
+    render(<Harness />)
+    pick("image/svg+xml")
+    expect(screen.getByRole("alert").textContent).toContain("ed.a.general.cover.type")
+    pick("image/png", 6 * 1024 * 1024)
+    expect(screen.getByRole("alert").textContent).toContain("ed.a.general.cover.tooBig")
+    expect(uploadExerciseFile).not.toHaveBeenCalled()
+  })
+
+  it("removes the cover only after a confirmation, and the save then clears it", async () => {
+    render(<Harness cover="c1" />)
+    fireEvent.click(screen.getByRole("button", { name: "ed.a.general.cover.remove" }))
+    expect(form.getValues("Narrative.Cover")).toBe("c1")
+    const buttons = await screen.findAllByRole("button", { name: "ed.a.general.cover.remove" })
+    fireEvent.click(buttons[buttons.length - 1])
+    await waitFor(() => expect(form.getValues("Narrative.Cover")).toBe(""))
+    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: null, Story: null })
+  })
+
+  it("an empty document is no story", () => {
+    const draft = { ...emptyDraft(), Narrative: { Cover: "", Story: { root: { type: "root", children: [{ type: "paragraph", children: [] }] } } } }
+    expect(toSaveDraftInput(draft).Narrative).toEqual({ CoverFileID: null, Story: null })
+  })
+
+  it("reads without controls", () => {
+    render(<Harness readOnly />)
+    expect(screen.getByText("ed.a.general.cover.empty")).toBeTruthy()
+    expect(screen.getByText("ed.a.general.story.empty")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "ed.a.general.cover.upload" })).toBeNull()
+  })
+})

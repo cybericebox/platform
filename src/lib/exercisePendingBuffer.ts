@@ -732,5 +732,6 @@ export function mergePendingDraft(server: DraftFormValues, pending: DraftFormVal
       }
     })
 
-  return { ...pending, Variants: variants }
+  // A buffer written before the module had a cover and a story carries none: the server's stay.
+  return { ...pending, Narrative: pending.Narrative ?? server.Narrative, Variants: variants }
 }
