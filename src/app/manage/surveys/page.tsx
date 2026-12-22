@@ -2,8 +2,6 @@
 
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {notFound} from "next/navigation";
-import {EVENT_FORMS_ENABLED} from "@/utils/features";
 import {useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {ArrowDown, ArrowUp, Eye, Plus, Trash2, X} from "lucide-react";
@@ -135,6 +133,5 @@ function SurveysPage() {
 }
 
 export default function Page() {
-    if (!EVENT_FORMS_ENABLED) notFound();
     return <SurveysPage />;
 }

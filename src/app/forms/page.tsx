@@ -2,10 +2,8 @@
 
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {notFound} from "next/navigation";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
-import {EVENT_FORMS_ENABLED} from "@/utils/features";
 import {useRef, useState, useSyncExternalStore} from "react";
 import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -147,6 +145,5 @@ function FormsPage() {
 }
 
 export default function Page() {
-    if (!EVENT_FORMS_ENABLED) notFound();
     return <FormsPage />;
 }
