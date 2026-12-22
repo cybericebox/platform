@@ -79,6 +79,7 @@ const groups: Group[] = [
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},
         {href: "/manage/people", label: t("manage.nav.people"), icon: UsersRound},
+        {href: "/manage/surveys", label: t("manage.nav.surveys"), icon: ClipboardList},
     ]},
     {id: "challenges", label: t("manage.nav.group.challenges"), icon: Target, items: [
         {href: "/manage/exercises", label: t("manage.nav.exercises"), icon: Puzzle},

@@ -32,6 +32,7 @@ describe("participation navigation", () => {
 
     it("has one page of people for participants and teams, in an individual event too", () => {
         renderSidebar(0);
+        expect(screen.getByRole("link", {name: "Форми"}).getAttribute("href")).toBe("/manage/surveys");
         expect(screen.getByRole("link", {name: "Реєстрація"})).toBeTruthy();
         expect(screen.getByRole("link", {name: "Люди й команди"})).toBeTruthy();
         expect(screen.queryByRole("link", {name: "Учасники"})).toBeNull();

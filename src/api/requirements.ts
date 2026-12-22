@@ -34,6 +34,7 @@ export const answerConditionSchema = z.object({
     values: z.array(z.string()).nullish().transform(value => value ?? undefined),
 });
 export type AnswerCondition = z.infer<typeof answerConditionSchema>;
+export type AnswerConditionInput = {key: string; op: AnswerOp; value?: string | boolean; values?: string[]};
 
 // The keys of an audience are lower case on the wire.
 export const audienceSchema = z.object({
@@ -62,6 +63,6 @@ export const ruleSchema = z.object({
 export type Rule = z.infer<typeof ruleSchema>;
 // What is sent: the same keys, the audience in its own lower-case keys.
 export type RuleInput = {
-    Trigger: Trigger; Audience: {kind: AudienceKind; user_ids?: string[]; team_ids?: string[]; below_size?: number; answer?: AnswerCondition};
+    Trigger: Trigger; Audience: {kind: AudienceKind; user_ids?: string[]; team_ids?: string[]; below_size?: number; answer?: AnswerConditionInput};
     Presentation: Presentation; Dismissible: boolean; At?: string | null; Gates: Gate[]; Review: ReviewMode; Deadline?: string | null; AfterDeadline: AfterDeadline; Subject: Subject;
 };

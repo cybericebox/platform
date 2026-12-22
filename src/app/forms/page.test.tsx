@@ -7,7 +7,6 @@ import {ManageApiError} from "@/api/manage";
 const api = vi.hoisted(() => ({pending: vi.fn(), own: vi.fn(), submit: vi.fn()}));
 vi.mock("@/api/participantEventForms", async importOriginal => ({...await importOriginal<typeof import("@/api/participantEventForms")>(), getPendingEventForms: () => api.pending(), getOwnEventForm: (...a: unknown[]) => api.own(...a), submitEventForm: (...a: unknown[]) => api.submit(...a)}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => ({event: {EventID: "e1", Name: "Cup", LogoURL: ""}})}));
-vi.mock("@/utils/features", () => ({EVENT_FORMS_ENABLED: true}));
 
 const {default: Page} = await import("./page");
 afterEach(() => { cleanup(); sessionStorage.clear(); Object.values(api).forEach(mock => mock.mockReset()); });
