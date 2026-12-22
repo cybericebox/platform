@@ -10,6 +10,7 @@ import {
   Cog,
   FileDown,
   Flag,
+  History,
   Handshake,
   LayoutTemplate,
   ListChecks,
@@ -71,6 +72,7 @@ const groups: Group[] = [
         {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
         {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
         {href: "/manage/schedule", label: t("manage.nav.schedule"), icon: CalendarDays},
+        {href: "/manage/journal", label: t("manage.nav.eventJournal"), icon: History},
     ]},
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},

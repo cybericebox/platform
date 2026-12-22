@@ -8,11 +8,13 @@ import {t} from "@/i18n/t";
 // `group` names the block an option belongs to; consecutive options of one group share one heading.
 type Option = {value: string; label: string; disabled?: boolean; disabledReason?: string; group?: string};
 
-export function EventSelect({value, options, onValueChange, disabled = false, ariaLabel, placeholder = t("common.chooseValue"), className = "", emptyLabel = t("common.noOptions")}: {
+export function EventSelect({value, options, onValueChange, disabled = false, ariaLabel, placeholder = t("common.chooseValue"), className = "", emptyLabel = t("common.noOptions"), prefix}: {
     value: string; options: Option[]; onValueChange: (value: string) => void;
     disabled?: boolean; ariaLabel: string; placeholder?: string; className?: string;
     /** Shown inside the open menu when there is nothing to choose. */
     emptyLabel?: string;
+    /** A name inside the trigger before the value («Хто: усі»), so a row of filters needs no labels beside them. */
+    prefix?: string;
 }) {
     const selected = options.find(option => option.value === value);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -20,7 +22,7 @@ export function EventSelect({value, options, onValueChange, disabled = false, ar
     const [container, setContainer] = useState<HTMLElement | null>(null);
     return <DropdownMenu.Root onOpenChange={open => {if (open) setContainer(triggerRef.current?.closest("dialog") ?? null);}}>
         <DropdownMenu.Trigger ref={triggerRef} className={`event-select ib-select__trigger event-manage-input ${className}`} type="button" disabled={disabled} aria-label={ariaLabel}>
-            <span className={selected ? "" : "ib-select__ph"}>{selected?.label ?? placeholder}</span><ChevronDown size={16} aria-hidden="true" />
+            <span className={selected ? "" : "ib-select__ph"}>{prefix && <span className="event-select__prefix">{prefix}: </span>}{selected?.label ?? placeholder}</span><ChevronDown size={16} aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={container ?? undefined}><DropdownMenu.Content className={`ib-listbox event-select__menu${options.some(option => option.disabledReason) ? " event-select__menu--reasons" : ""}`} sideOffset={4} align="start" collisionPadding={8}>
             {options.length === 0 && <div className="event-select__empty" role="note">{emptyLabel}</div>}
