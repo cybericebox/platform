@@ -8,6 +8,7 @@ import { formatListDateTime } from "@/lib/locale"
 import { isUnsetEventDate } from "@/lib/eventDates"
 import { ExternalLink } from "lucide-react"
 import { EventAnalyticsTab } from "@/components/events/EventAnalyticsTab"
+import { EventHeadCard } from "@/components/events/EventHeadCard"
 import { EventManagersCard } from "@/components/events/EventManagersCard"
 import { EventSiteLink } from "@/components/events/EventSiteLink"
 import { EventStatusBadge } from "@/components/events/EventStatusBadge"
@@ -179,7 +180,7 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
     const submitted = payloadOf(draft)!
     try {
       const next = await updateEvent(event.ID, submitted)
-      setEvent(next)
+      setEvent({ ...next, Head: next.Head ?? event.Head })
       accept(formOf(next), submitted)
       toast.success(t("admin.events.details.saved"))
     } catch (error) {
@@ -256,6 +257,8 @@ export function EventAdminDetail({ id, initialTab }: { id: string; initialTab?: 
         {writable && <div className="flex justify-end"><SaveButton type="submit" dirty={isDirty} busy={saving}>{t("admin.events.dialog.submit")}</SaveButton></div>}
       </form>
     </CardContent></Card>
+
+    <EventHeadCard eventID={event.ID} head={event.Head} editable={writable} onChanged={() => { void load(); void loadManagers() }} />
 
     {managersLoading ? <LoadingArea label={t("admin.loading")} /> : managersError ? <Card><CardContent className="pt-5"><LoadError message={t("admin.events.access.loadError")} error={managersError.cause} onRetry={retryManagers} /></CardContent></Card> : <EventManagersCard
       eventID={event.ID}
