@@ -3007,7 +3007,7 @@
   "admin.platformAnalytics.period.compare": "Compare with the previous period",
   "admin.platformAnalytics.period.rangeError": "The end must not be before the start.",
   "consent.functional.title": "Functional",
-  "consent.functional.text": "Remember conveniences: that you are signed in, your last email address, read messages, form drafts, table layouts.",
+  "consent.functional.text": "Remember conveniences: that you are signed in, your last email address, read messages, table layouts.",
   "admin.notif.logs.search": "Search by recipient (name or email)",
   "admin.notif.logs.actions": "Actions",
   "admin.notif.logs.resend": "Resend",

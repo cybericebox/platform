@@ -3007,7 +3007,7 @@
   "admin.platformAnalytics.period.compare": "Порівняти з попереднім",
   "admin.platformAnalytics.period.rangeError": "Кінець має бути не раніше початку.",
   "consent.functional.title": "Функціональні",
-  "consent.functional.text": "Запамʼятовують зручності: що ви вже увійшли, останню адресу пошти, прочитані повідомлення, чернетки форм, вигляд таблиць.",
+  "consent.functional.text": "Запамʼятовують зручності: що ви вже увійшли, останню адресу пошти, прочитані повідомлення, вигляд таблиць.",
   "admin.notif.logs.search": "Пошук за одержувачем (імʼя або пошта)",
   "admin.notif.logs.actions": "Дії",
   "admin.notif.logs.resend": "Надіслати повторно",
