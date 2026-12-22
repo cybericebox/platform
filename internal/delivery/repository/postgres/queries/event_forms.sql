@@ -373,3 +373,16 @@ SET blocks_enabled = sqlc.arg(blocks_enabled),
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
   AND form_id = sqlc.arg(form_id);
+
+-- name: ListEventRegistrationSensitiveKeys :many
+-- The keys of the sensitive questions of every version of the registration form of the event.
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+JOIN event_forms form ON form.id = version.form_id
+WHERE version.event_id = sqlc.arg(event_id)
+  AND form.purpose = 'registration';
+
+-- name: ListEventTeamSensitiveKeys :many
+SELECT unnest(event_sensitive_keys(document))::text AS key
+FROM event_team_field_configs
+WHERE event_id = sqlc.arg(event_id);

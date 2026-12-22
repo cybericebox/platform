@@ -192,6 +192,8 @@ type (
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
+		SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		SensitiveTeamKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
 		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
 		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
 		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
@@ -1200,6 +1202,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, true, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listTeamsTable(ctx, id, search, fields, private)
 		return
@@ -1214,6 +1219,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 		items = append(items, toTeamResponse(team))
 	}
 	maskTeamEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, nil, items) {
+		return
+	}
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total))
 }
 
@@ -1473,6 +1481,7 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 	if !private {
 		for i := range values {
 			values[i].Email = dispatchModel.MaskEmail(values[i].Email)
+			values[i].Answers = eventContentModel.WithoutSensitiveAnswers(values[i].Answers, values[i].Document.SensitiveKeys())
 		}
 	}
 	response.AbortWithData(ctx, values)
@@ -2401,6 +2410,9 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, false, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listParticipantsTable(ctx, id, status, kind, search, fields, private)
 		return
@@ -2424,6 +2436,9 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 		items = append(items, toParticipantResponse(p))
 	}
 	maskParticipantEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, items, nil) {
+		return
+	}
 	response.AbortWithData(ctx, participantsPageResponse{
 		CursorPage: pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total),
 		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},

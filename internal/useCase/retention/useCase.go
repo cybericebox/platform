@@ -58,6 +58,9 @@ type (
 		PurgeFinishedSignals(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventAnalytics(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventFormAnswers(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveFormAnswers(ctx context.Context, before time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveTeamFields(ctx context.Context, before time.Time, batchSize int32) (int64, error)
+		PurgeSensitiveAnswerFiles(ctx context.Context, before time.Time, batchSize int32) (int64, error)
 		PurgeEventAnswerFiles(ctx context.Context, endedBefore, unusedBefore time.Time, batchSize int32) (int64, error)
 		PurgeDeletedAccounts(ctx context.Context, now time.Time, batchSize int32) (int64, error)
 		ClearReturnedInactivityWarnings(ctx context.Context) (int64, error)
@@ -190,6 +193,16 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	formAnswers := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeEventFormAnswers(ctx, cut.EventsEndedBefore, batch)
 	})
+	// Sensitive answers go much earlier than the rest: 30 days after the event ends or the application is rejected.
+	sensitiveAnswers := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveFormAnswers(ctx, cut.SensitiveBefore, batch)
+	})
+	sensitiveTeamFields := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveTeamFields(ctx, cut.SensitiveBefore, batch)
+	})
+	sensitiveFiles := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeSensitiveAnswerFiles(ctx, cut.SensitiveBefore, batch)
+	})
 	deletedAccounts := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeDeletedAccounts(ctx, started, batch)
 	})
@@ -250,6 +263,9 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("signals", signals).
 		Int64("event_analytics", analytics).
 		Int64("form_answers", formAnswers).
+		Int64("sensitive_answers", sensitiveAnswers).
+		Int64("sensitive_team_fields", sensitiveTeamFields).
+		Int64("sensitive_answer_files", sensitiveFiles).
 		Int64("answer_files", answerFiles).
 		Int64("deleted_accounts_purged", deletedAccounts).
 		Int64("lab_archive_chunks_scrubbed", scrubbedChunks).

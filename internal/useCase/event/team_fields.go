@@ -36,7 +36,7 @@ func (u *EventUseCase) GetTeamFields(ctx context.Context, eventID uuid.UUID) (Pa
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	return ParticipantFormView{UpdatedAt: at, Version: form.Version, Enabled: form.Enabled, Required: form.Required, Document: form.Document,
-		RequireExisting: form.RequireExisting, BlockSubmissions: form.BlockSubmissions, Answered: answered}, nil
+		RequireExisting: form.RequireExisting, BlockSubmissions: form.BlockSubmissions, Answered: answered, SensitiveRetentionDays: sensitiveDays(form.Document)}, nil
 }
 
 // validateTeamFieldAnswers checks team answers against the team fields and
@@ -155,5 +155,5 @@ func (u *EventUseCase) ConfigureTeamFields(ctx context.Context, eventID uuid.UUI
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count teams").Err()
 	}
 	return ParticipantFormView{UpdatedAt: at, Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
-		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered}, nil
+		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered, SensitiveRetentionDays: sensitiveDays(created.Document)}, nil
 }

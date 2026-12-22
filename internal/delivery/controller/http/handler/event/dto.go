@@ -243,9 +243,11 @@ type participantFormResponse struct {
 	Document eventContentModel.Document `json:"Document"`
 	// RequireExisting/BlockSubmissions: the policy for people who answered
 	// before a required field was added; Answered counts them.
-	RequireExisting  bool  `json:"RequireExisting"`
-	BlockSubmissions bool  `json:"BlockSubmissions"`
-	Answered         int64 `json:"Answered"`
+	// SensitiveRetentionDays: the days after the event the answers to sensitive questions are kept (0: none asked).
+	SensitiveRetentionDays int   `json:"SensitiveRetentionDays"`
+	RequireExisting        bool  `json:"RequireExisting"`
+	BlockSubmissions       bool  `json:"BlockSubmissions"`
+	Answered               int64 `json:"Answered"`
 }
 type configureParticipantFormRequest struct {
 	Enabled  bool                       `json:"Enabled"`
@@ -415,7 +417,7 @@ func (r configureParticipantFormRequest) toInput() eventUseCase.ConfigurePartici
 }
 func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFormResponse {
 	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document,
-		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered}
+		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
 	return participantFormAnswerResponse{UserID: v.UserID, Name: v.Name, Email: v.Email, FormVersion: v.FormVersion, Answers: v.Answers, Document: v.Document, SubmittedAt: v.SubmittedAt}

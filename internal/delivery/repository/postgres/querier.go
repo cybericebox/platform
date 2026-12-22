@@ -1364,6 +1364,8 @@ type Querier interface {
 	ListEventRegistrationDays(ctx context.Context, arg ListEventRegistrationDaysParams) ([]ListEventRegistrationDaysRow, error)
 	// Versions of the event's registration form (at most one form per event).
 	ListEventRegistrationFormVersions(ctx context.Context, eventID uuid.UUID) ([]ListEventRegistrationFormVersionsRow, error)
+	// The keys of the sensitive questions of every version of the registration form of the event.
+	ListEventRegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error)
 	ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]EventRegistrySecret, error)
 	// The secrets the periodic check covers: those of events that are not finished and not archived.
 	ListEventRegistrySecretsToCheck(ctx context.Context, now time.Time) ([]ListEventRegistrySecretsToCheckRow, error)
@@ -1430,6 +1432,7 @@ type Querier interface {
 	// averages from the sums, restarts, ready samples, last pod phase.
 	ListEventTeamLabUsageMinutes(ctx context.Context, arg ListEventTeamLabUsageMinutesParams) ([]ListEventTeamLabUsageMinutesRow, error)
 	ListEventTeamMembers(ctx context.Context, arg ListEventTeamMembersParams) ([]ListEventTeamMembersRow, error)
+	ListEventTeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error)
 	// Per VPN client (participant) and minute: traffic of the minute and the
 	// samples that saw the peer connected.
 	ListEventTeamVPNClientMinutes(ctx context.Context, arg ListEventTeamVPNClientMinutesParams) ([]ListEventTeamVPNClientMinutesRow, error)
@@ -2332,6 +2335,14 @@ type Querier interface {
 	PurgeSecondFactorPending(ctx context.Context, arg PurgeSecondFactorPendingParams) (int64, error)
 	// The counts of enrolment starts of a window that ended (the window is an hour long) hold nothing worth keeping.
 	PurgeSecondFactorStarts(ctx context.Context, arg PurgeSecondFactorStartsParams) (int64, error)
+	// The files uploaded to sensitive questions, on the same terms: the references go and media GC reclaims the blobs.
+	PurgeSensitiveAnswerFiles(ctx context.Context, arg PurgeSensitiveAnswerFilesParams) (int64, error)
+	// The answers to sensitive questions (a field block with "sensitive": true) of events that ended before the cutoff, and of
+	// applications rejected before it: the keys go from the answers, the rest of the answer stays. The end is the effective
+	// finish, as in PurgeEventFormAnswers. A row without a sensitive key left matches no more.
+	PurgeSensitiveFormAnswers(ctx context.Context, arg PurgeSensitiveFormAnswersParams) (int64, error)
+	// The same for the answers of the team fields.
+	PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensitiveTeamFieldsParams) (int64, error)
 	PurgeSignInAttempts(ctx context.Context, arg PurgeSignInAttemptsParams) (int64, error)
 	// Accounts whose registration was never finished (invited or self sign-up)
 	// whose creation and last (re)sent invitation are both before

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
 func TestOnSubmit(t *testing.T) {
@@ -147,5 +149,12 @@ func TestAssignmentDeadline(t *testing.T) {
 	a.AfterDeadline = "remind"
 	if err := a.Validate(); err == nil {
 		t.Fatal("remind is not offered")
+	}
+}
+
+func TestOnlyAQuestionCanBeSensitive(t *testing.T) {
+	f := Form{Version: 1, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{{ID: "t", Type: eventContentModel.BlockText, Sensitive: true}}}}
+	if err := f.Validate(); err == nil {
+		t.Fatal("a heading cannot be sensitive")
 	}
 }

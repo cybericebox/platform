@@ -30,6 +30,15 @@ type accessContractUC struct {
 	keys      []authz.Key
 }
 
+// No question of a form is sensitive in these fixtures.
+func (u *accessContractUC) SensitiveRegistrationKeys(context.Context, uuid.UUID) (map[string]bool, error) {
+	return nil, nil
+}
+
+func (u *accessContractUC) SensitiveTeamKeys(context.Context, uuid.UUID) (map[string]bool, error) {
+	return nil, nil
+}
+
 func (u *accessContractUC) EventKeys(context.Context, uuid.UUID, rbac.Claims) ([]authz.Key, error) {
 	return u.keys, nil
 }

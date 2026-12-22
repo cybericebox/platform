@@ -344,7 +344,8 @@ func toEventFormDeliveryView(delivery eventFormRepo.Delivery) EventFormDeliveryV
 }
 
 func toEventFormView(value eventFormRepo.Form) EventFormView {
-	return EventFormView{ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
+	return EventFormView{ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
+		SensitiveRetentionDays: sensitiveDays(value.Current.Form.Document)}
 }
 
 // validateSurveyForm checks a survey: file questions exist only in the

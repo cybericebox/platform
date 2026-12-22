@@ -1,3 +1,5 @@
+DROP FUNCTION IF EXISTS event_sensitive_keys(jsonb);
+
 DROP INDEX IF EXISTS event_form_deliveries_review_idx;
 
 ALTER TABLE event_form_deliveries

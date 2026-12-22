@@ -41,6 +41,8 @@ type Queries interface {
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
 	GetEventFormAssignmentReview(context.Context, uuid.UUID) (string, error)
+	ListEventRegistrationSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
+	ListEventTeamSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
 	ListEventFormAssignmentsOfForm(context.Context, postgres.ListEventFormAssignmentsOfFormParams) ([]postgres.EventFormAssignment, error)
 	GetEventFormAssignmentOfForm(context.Context, postgres.GetEventFormAssignmentOfFormParams) (postgres.EventFormAssignment, error)
 	CountEventFormAssignmentImpact(context.Context, uuid.UUID) (postgres.CountEventFormAssignmentImpactRow, error)
@@ -668,4 +670,27 @@ func (r *Repository) Impact(ctx context.Context, assignmentID uuid.UUID) (people
 func (r *Repository) SetBlocks(ctx context.Context, eventID, formID, id uuid.UUID, enabled bool, at time.Time) (bool, error) {
 	n, err := r.q.SetEventFormAssignmentBlocks(ctx, postgres.SetEventFormAssignmentBlocksParams{ID: id, EventID: eventID, FormID: formID, BlocksEnabled: enabled, UpdatedAt: at})
 	return n == 1, err
+}
+
+func keySet(keys []string) map[string]bool {
+	if len(keys) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		set[key] = true
+	}
+	return set
+}
+
+// RegistrationSensitiveKeys is the keys of the sensitive questions of the registration form (every version).
+func (r *Repository) RegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error) {
+	keys, err := r.q.ListEventRegistrationSensitiveKeys(ctx, eventID)
+	return keySet(keys), err
+}
+
+// TeamSensitiveKeys is the keys of the sensitive questions of the team fields.
+func (r *Repository) TeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error) {
+	keys, err := r.q.ListEventTeamSensitiveKeys(ctx, eventID)
+	return keySet(keys), err
 }

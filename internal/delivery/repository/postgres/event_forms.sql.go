@@ -1051,6 +1051,61 @@ func (q *Queries) ListEventForms(ctx context.Context, eventID uuid.UUID) ([]List
 	return items, nil
 }
 
+const listEventRegistrationSensitiveKeys = `-- name: ListEventRegistrationSensitiveKeys :many
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+JOIN event_forms form ON form.id = version.form_id
+WHERE version.event_id = $1
+  AND form.purpose = 'registration'
+`
+
+// The keys of the sensitive questions of every version of the registration form of the event.
+func (q *Queries) ListEventRegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEventRegistrationSensitiveKeys, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventTeamSensitiveKeys = `-- name: ListEventTeamSensitiveKeys :many
+SELECT unnest(event_sensitive_keys(document))::text AS key
+FROM event_team_field_configs
+WHERE event_id = $1
+`
+
+func (q *Queries) ListEventTeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEventTeamSensitiveKeys, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIncompleteRequiredEventFormGates = `-- name: ListIncompleteRequiredEventFormGates :many
 SELECT form.id AS form_id, form.title, delivery.gates
 FROM event_form_deliveries delivery

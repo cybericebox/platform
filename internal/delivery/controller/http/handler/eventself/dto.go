@@ -378,6 +378,8 @@ type participantFormResponse struct {
 	Enabled  bool  `json:"Enabled"`
 	Required bool  `json:"Required"`
 	Document any   `json:"Document"`
+	// SensitiveRetentionDays: the days after the event the answer to a sensitive question is kept (0: none asked).
+	SensitiveRetentionDays int `json:"SensitiveRetentionDays"`
 }
 
 // participantFormWithAnswersResponse adds the caller's stored answers
@@ -434,7 +436,7 @@ type participantFormAnswerResponse struct {
 // questions are removed here whatever the use case handed over.
 func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFormResponse {
 	v = v.ForParticipant()
-	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document}
+	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
 	return participantFormAnswerResponse{FormVersion: v.FormVersion, Answers: v.Answers, SubmittedAt: v.SubmittedAt}

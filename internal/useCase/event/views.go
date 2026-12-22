@@ -224,6 +224,8 @@ type ParticipantFormView struct {
 	// filled for the manager editor.
 	RequireExisting, BlockSubmissions bool
 	Answered                          int64
+	// SensitiveRetentionDays: see EventFormView.
+	SensitiveRetentionDays int
 }
 
 // ForParticipant is the form as a participant may see it: no staff-only
@@ -251,6 +253,8 @@ type EventFormView struct {
 	Version              int32
 	Document             eventContentModel.Document
 	CreatedAt, UpdatedAt time.Time
+	// SensitiveRetentionDays is how long after the event the answers to its sensitive questions are kept; 0 when it asks none.
+	SensitiveRetentionDays int
 }
 
 type PendingEventFormView struct {

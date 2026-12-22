@@ -43,3 +43,17 @@ ALTER TABLE event_form_deliveries
 CREATE INDEX event_form_deliveries_review_idx
     ON event_form_deliveries (form_version_id, submitted_at)
     WHERE state = 'submitted';
+
+-- The keys of the sensitive questions of a form document (a field block with "sensitive": true). The retention job removes
+-- the answers to them 30 days after the event, and the staff without the personal-data key never see them.
+CREATE FUNCTION event_sensitive_keys(p_document jsonb) RETURNS text[]
+    LANGUAGE sql
+    IMMUTABLE
+AS
+$$
+SELECT COALESCE(array_agg(block ->> 'key'), ARRAY[]::text[])
+FROM jsonb_array_elements(COALESCE(p_document -> 'blocks', '[]'::jsonb)) AS block
+WHERE block ->> 'type' = 'field'
+  AND COALESCE((block ->> 'sensitive')::boolean, false)
+  AND block ->> 'key' IS NOT NULL
+$$;

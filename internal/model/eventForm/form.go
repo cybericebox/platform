@@ -197,6 +197,9 @@ func (f Form) Validate() error {
 	fields := make(map[string]eventContentModel.Block)
 	for _, block := range f.Document.Blocks {
 		if block.Type != eventContentModel.BlockField {
+			if block.Sensitive {
+				return fmt.Errorf("only a question can be sensitive")
+			}
 			continue
 		}
 		if err := validateOptions(block); err != nil {

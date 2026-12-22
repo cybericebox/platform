@@ -59,6 +59,9 @@ func (h *Handler) getTeamProfile(ctx *gin.Context) {
 	out := teamProfileResponse{Team: toTeamResponse(profile.Team)}
 	teams := []teamResponse{out.Team}
 	maskTeamEmails(private, teams)
+	if !h.redactSensitive(ctx, eventID, private, nil, teams) {
+		return
+	}
 	out.Team = teams[0]
 	if profile.Results != nil {
 		results := toManageResultsTeamResponse(*profile.Results)

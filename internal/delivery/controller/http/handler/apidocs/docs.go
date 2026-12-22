@@ -37885,11 +37885,14 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "RequireExisting": {
-                    "description": "RequireExisting/BlockSubmissions: the policy for people who answered\nbefore a required field was added; Answered counts them.",
                     "type": "boolean"
                 },
                 "Required": {
                     "type": "boolean"
+                },
+                "SensitiveRetentionDays": {
+                    "description": "RequireExisting/BlockSubmissions: the policy for people who answered\nbefore a required field was added; Answered counts them.\nSensitiveRetentionDays: the days after the event the answers to sensitive questions are kept (0: none asked).",
+                    "type": "integer"
                 },
                 "Version": {
                     "type": "integer"
@@ -42759,6 +42762,10 @@ const docTemplate = `{
                 "secondaryAction": {
                     "$ref": "#/definitions/eventContentModel.BlockAction"
                 },
+                "sensitive": {
+                    "description": "Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it\nis never in an export, and it is deleted SensitiveRetentionDays after the event ends.",
+                    "type": "boolean"
+                },
                 "showFromDate": {
                     "type": "string"
                 },
@@ -44045,6 +44052,10 @@ const docTemplate = `{
                 },
                 "Required": {
                     "type": "boolean"
+                },
+                "SensitiveRetentionDays": {
+                    "description": "SensitiveRetentionDays: the days after the event the answer to a sensitive question is kept (0: none asked).",
+                    "type": "integer"
                 },
                 "Version": {
                     "type": "integer"

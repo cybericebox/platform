@@ -168,7 +168,7 @@ func (u *EventUseCase) ListParticipantFormAnswers(ctx context.Context, eventID u
 
 func toParticipantFormView(value eventFormRepo.Version) ParticipantFormView {
 	return ParticipantFormView{UpdatedAt: value.CreatedAt, Version: value.Form.Version, Enabled: value.Form.Enabled, Required: value.Form.Required, Document: value.Form.Document,
-		RequireExisting: value.Form.RequireExisting, BlockSubmissions: value.Form.BlockSubmissions}
+		RequireExisting: value.Form.RequireExisting, BlockSubmissions: value.Form.BlockSubmissions, SensitiveRetentionDays: sensitiveDays(value.Form.Document)}
 }
 
 // participantAnswersError maps what the form validation refuses to the API error: a missing required

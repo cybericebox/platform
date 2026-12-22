@@ -33,6 +33,9 @@ const (
 	// ClientAddresses is how long a client address is kept on a sign-in attempt, a flag attempt and an admin audit
 	// entry; then the address is erased (the sign-in attempt row goes). Fixed, not policy.
 	ClientAddresses = 90 * day
+	// SensitiveAfterEventEnd is how long after the end of the event (or after the rejection of an application) the answers
+	// to sensitive questions and the files uploaded to them are kept. Fixed, not policy: the form promises this number.
+	SensitiveAfterEventEnd = 30 * day
 )
 
 type (
@@ -108,6 +111,8 @@ type (
 		AnalyticsEventsEndedBefore time.Time
 		// ClientAddressesBefore: client addresses recorded before it are erased.
 		ClientAddressesBefore time.Time
+		// SensitiveBefore: answers to sensitive questions of events that ended, and of applications rejected, before it go.
+		SensitiveBefore time.Time
 	}
 )
 
@@ -168,6 +173,7 @@ func (p Policy) Cutoffs(now time.Time) Cutoffs {
 		SignalsCreatedBefore:           now.Add(-p.SignalHistory),
 		AnalyticsEventsEndedBefore:     now.Add(-p.EventAnalyticsAfterEnd),
 		ClientAddressesBefore:          now.Add(-ClientAddresses),
+		SensitiveBefore:                now.Add(-SensitiveAfterEventEnd),
 	}
 }
 

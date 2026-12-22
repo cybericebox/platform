@@ -10512,6 +10512,21 @@ func (mr *MockQuerierMockRecorder) ListEventRegistrationFormVersions(ctx, eventI
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationFormVersions", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationFormVersions), ctx, eventID)
 }
 
+// ListEventRegistrationSensitiveKeys mocks base method.
+func (m *MockQuerier) ListEventRegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventRegistrationSensitiveKeys", ctx, eventID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventRegistrationSensitiveKeys indicates an expected call of ListEventRegistrationSensitiveKeys.
+func (mr *MockQuerierMockRecorder) ListEventRegistrationSensitiveKeys(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationSensitiveKeys), ctx, eventID)
+}
+
 // ListEventRegistrySecrets mocks base method.
 func (m *MockQuerier) ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]postgres.EventRegistrySecret, error) {
 	m.ctrl.T.Helper()
@@ -10885,6 +10900,21 @@ func (m *MockQuerier) ListEventTeamMembers(ctx context.Context, arg postgres.Lis
 func (mr *MockQuerierMockRecorder) ListEventTeamMembers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventTeamMembers", reflect.TypeOf((*MockQuerier)(nil).ListEventTeamMembers), ctx, arg)
+}
+
+// ListEventTeamSensitiveKeys mocks base method.
+func (m *MockQuerier) ListEventTeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventTeamSensitiveKeys", ctx, eventID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventTeamSensitiveKeys indicates an expected call of ListEventTeamSensitiveKeys.
+func (mr *MockQuerierMockRecorder) ListEventTeamSensitiveKeys(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventTeamSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventTeamSensitiveKeys), ctx, eventID)
 }
 
 // ListEventTeamVPNClientMinutes mocks base method.
@@ -15755,6 +15785,51 @@ func (m *MockQuerier) PurgeSecondFactorStarts(ctx context.Context, arg postgres.
 func (mr *MockQuerierMockRecorder) PurgeSecondFactorStarts(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSecondFactorStarts", reflect.TypeOf((*MockQuerier)(nil).PurgeSecondFactorStarts), ctx, arg)
+}
+
+// PurgeSensitiveAnswerFiles mocks base method.
+func (m *MockQuerier) PurgeSensitiveAnswerFiles(ctx context.Context, arg postgres.PurgeSensitiveAnswerFilesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveAnswerFiles", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveAnswerFiles indicates an expected call of PurgeSensitiveAnswerFiles.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveAnswerFiles(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveAnswerFiles", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveAnswerFiles), ctx, arg)
+}
+
+// PurgeSensitiveFormAnswers mocks base method.
+func (m *MockQuerier) PurgeSensitiveFormAnswers(ctx context.Context, arg postgres.PurgeSensitiveFormAnswersParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveFormAnswers", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveFormAnswers indicates an expected call of PurgeSensitiveFormAnswers.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveFormAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveFormAnswers", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveFormAnswers), ctx, arg)
+}
+
+// PurgeSensitiveTeamFields mocks base method.
+func (m *MockQuerier) PurgeSensitiveTeamFields(ctx context.Context, arg postgres.PurgeSensitiveTeamFieldsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveTeamFields", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveTeamFields indicates an expected call of PurgeSensitiveTeamFields.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveTeamFields(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveTeamFields", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveTeamFields), ctx, arg)
 }
 
 // PurgeSignInAttempts mocks base method.
