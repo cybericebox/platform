@@ -419,16 +419,23 @@ const getEventRunRevision = `-- name: GetEventRunRevision :one
 SELECT clock_timestamp()::timestamptz AS now,
        e.updated_at                   AS event_updated_at,
        COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
-       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages,
+       -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
+       -- of it through the same stream.
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = $1
 `
 
 type GetEventRunRevisionRow struct {
-	Now             time.Time          `json:"now"`
-	EventUpdatedAt  pgtype.Timestamptz `json:"event_updated_at"`
-	StagesUpdatedAt time.Time          `json:"stages_updated_at"`
-	Stages          int64              `json:"stages"`
+	Now               time.Time          `json:"now"`
+	EventUpdatedAt    pgtype.Timestamptz `json:"event_updated_at"`
+	StagesUpdatedAt   time.Time          `json:"stages_updated_at"`
+	Stages            int64              `json:"stages"`
+	ExercisesOpenedAt time.Time          `json:"exercises_opened_at"`
+	Placement         string             `json:"placement"`
 }
 
 // One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
@@ -441,6 +448,8 @@ func (q *Queries) GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEve
 		&i.EventUpdatedAt,
 		&i.StagesUpdatedAt,
 		&i.Stages,
+		&i.ExercisesOpenedAt,
+		&i.Placement,
 	)
 	return i, err
 }

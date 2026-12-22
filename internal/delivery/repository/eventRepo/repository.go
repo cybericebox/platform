@@ -374,7 +374,7 @@ func (r *Repository) RunRevision(ctx context.Context, id uuid.UUID) (string, tim
 	if err != nil {
 		return "", time.Time{}, err
 	}
-	return fmt.Sprintf("%d.%d.%d", row.EventUpdatedAt.Time.UnixMicro(), row.StagesUpdatedAt.UnixMicro(), row.Stages), row.Now, nil
+	return fmt.Sprintf("%d.%d.%d.%d.%s", row.EventUpdatedAt.Time.UnixMicro(), row.StagesUpdatedAt.UnixMicro(), row.Stages, row.ExercisesOpenedAt.UnixMicro(), row.Placement), row.Now, nil
 }
 
 // DatabaseNow is the clock of the database.

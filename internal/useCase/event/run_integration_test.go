@@ -550,3 +550,34 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 		t.Fatalf("everybody again: %+v err=%v", all, err)
 	}
 }
+
+// The revision of the run moves when a big task is opened by the button or its place changes: the participants learn of it
+// through the stream of the run.
+func TestRun_RevisionCountsTheOpeningOfABigTask(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	set := f.setOf(t, f.staticChallenge)
+	repo := eventRepo.New(f.db.Queries)
+	revision := func() string {
+		t.Helper()
+		r, _, err := repo.RunRevision(ctx, f.eventID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	before := revision()
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_exercises SET open_mode = 2 WHERE id = $1`, set); err != nil {
+		t.Fatal(err)
+	}
+	byButton := revision()
+	if byButton == before {
+		t.Fatal("a change of the place of a big task must move the revision")
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_exercises SET opened_at = clock_timestamp() WHERE id = $1`, set); err != nil {
+		t.Fatal(err)
+	}
+	if revision() == byButton {
+		t.Fatal("the opening of a big task by the button must move the revision")
+	}
+}
