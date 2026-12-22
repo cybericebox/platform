@@ -52,10 +52,10 @@ func HintText(hints []Hint, id uuid.UUID) (string, bool) {
 	return "", false
 }
 
-// NewReviewed is the team's copy of a task whose answer a person reviews: there is no expected value, the stored one
-// stays empty.
-func NewReviewed(eventID, teamID, challengeID uuid.UUID, variantIndex int32, snapshot json.RawMessage, now time.Time) (TeamChallenge, error) {
-	value, err := New(eventID, teamID, challengeID, variantIndex, snapshot, "reviewed", now)
+// NewUnjudged is the team's copy of a task nothing is compared with (a person reviews the answer, or the task is only
+// read): there is no expected value, the stored one stays empty.
+func NewUnjudged(eventID, teamID, challengeID uuid.UUID, variantIndex int32, snapshot json.RawMessage, now time.Time) (TeamChallenge, error) {
+	value, err := New(eventID, teamID, challengeID, variantIndex, snapshot, "unjudged", now)
 	if err != nil {
 		return TeamChallenge{}, err
 	}

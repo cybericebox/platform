@@ -656,7 +656,8 @@ func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selectio
 		run = preview.NewRun(event, user, selection, now)
 		for _, task := range variant.Tasks {
 			// A lab pins the value of every answer task itself (the test lab checks them); a state task has none.
-			if (dynamic && task.Check.Answer != nil) || task.Check.Answer == nil {
+			// An answer judged by what the task lists has no value either.
+			if task.Check.Answer == nil || !task.Check.Answer.Pinned() || dynamic {
 				continue
 			}
 			flag, e := task.Check.Answer.Resolve(u.flagRandomBytes, rand.Reader)
@@ -842,8 +843,8 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		for _, task := range variant.Tasks {
 			// Explicit projection: never serialize the catalog Task, variant topology, flags or hint texts.
 			var answerShape *eventChallengeModel.SnapshotAnswer
-			if task.Check.Reviewed != nil {
-				// How the question is answered (never a value): the board shows a text box with its hint.
+			if task.Check.Reviewed != nil || task.Check.Answer != nil && !task.Check.Answer.Pinned() {
+				// How the question is answered (never a value): a text box with its hint, or the items to choose from.
 				shape := eventChallengeModel.SnapshotAnswerFor(task)
 				answerShape = &shape
 			}
@@ -853,10 +854,13 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 				Difficulty   exerciseModel.Difficulty            `json:"difficulty"`
 				Placeholders []exerciseModel.Placeholder         `json:"placeholders,omitempty"`
 				Answer       *eventChallengeModel.SnapshotAnswer `json:"answer,omitempty"`
-			}{task.Name, task.Description, task.Difficulty, task.Placeholders, answerShape})
+				Kind         exerciseModel.TaskKind              `json:"kind,omitempty"`
+				Content      []exerciseModel.ContentBlock        `json:"content,omitempty"`
+			}{task.Name, task.Description, task.Difficulty, task.Placeholders, answerShape, task.Kind, task.Content})
 			if e != nil {
 				return PreviewBoard{}, previewFailure(e)
 			}
+			snapshot = eventChallengeModel.OrderedFor(snapshot, selectionIdentity(selection, task.ID))
 			canStart := !variant.Topology.HasLab()
 			if !canStart && u.previewLabs != nil {
 				canStart, _ = u.previewLabs.CanStartEventPreview(ctx, event, item.ExerciseVersionID, item.VariantID)

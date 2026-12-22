@@ -224,6 +224,9 @@ func (u *EventUseCase) SyncTeamCopies(
 		}
 		differs := copyDiffers(task, row.Snapshot, row.Hints)
 		row.Snapshot, row.Hints = snapshot, teamHints(task)
+		if row.AnswerKey, err = eventChallengeModel.AnswerKeyFor(task); err != nil {
+			return TeamCopiesView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to pin the answer key").Err()
+		}
 		if _, err = teamChallenges.UpdateContent(txCtx, row, true, now); err != nil {
 			return TeamCopiesView{}, model.ErrPlatform.WithError(err).
 				WithMessage("Failed to refresh team challenge").

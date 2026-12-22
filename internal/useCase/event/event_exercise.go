@@ -800,6 +800,12 @@ func (u *EventUseCase) refreshTeamAssignments(ctx context.Context, repo IReposit
 				}
 			}
 		}
+		// The key is what the version says, not a draw: every unsolved copy takes it again.
+		if !row.Solved {
+			if row.AnswerKey, err = eventChallengeModel.AnswerKeyFor(task); err != nil {
+				return model.ErrPlatform.WithError(err).WithMessage("Failed to pin the answer key").Err()
+			}
+		}
 		row.VariantIndex, row.Snapshot, row.Hints = variantIndex, snapshot, hints
 		if _, err = teamChallenges.UpdateContent(ctx, row, changed, now); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to refresh team challenge").Err()
@@ -820,6 +826,22 @@ func deliveredIntoLab(
 	}
 	_, delivered := version.Variants[variant].DeliveredTaskKeys()[task.Key]
 	return delivered
+}
+
+// newTeamCopy is the team's copy of a task with what its answer is judged against: the value issued to the team, the
+// key of the task, or nothing (a person reviews the answer, or the task is only read).
+func newTeamCopy(eventID, teamID, challengeID uuid.UUID, variantIndex int32, task exerciseModel.Task, snapshot json.RawMessage, expected string, now time.Time) (teamChallengeModel.TeamChallenge, error) {
+	if task.IsTheory() || task.Check.Reviewed != nil {
+		return teamChallengeModel.NewUnjudged(eventID, teamID, challengeID, variantIndex, snapshot, now)
+	}
+	key, err := eventChallengeModel.AnswerKeyFor(task)
+	if err != nil {
+		return teamChallengeModel.TeamChallenge{}, err
+	}
+	if key != nil {
+		return teamChallengeModel.NewKeyed(eventID, teamID, challengeID, variantIndex, snapshot, key, now)
+	}
+	return teamChallengeModel.New(eventID, teamID, challengeID, variantIndex, snapshot, expected, now)
 }
 
 // sameAnswerSource: two tasks draw their value from the same answer (type and values).

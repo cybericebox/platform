@@ -567,13 +567,7 @@ func (u *EventUseCase) newTeamChallenge(ctx context.Context, repo *teamChallenge
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve team challenge flag").Err()
 	}
-	var value teamChallengeModel.TeamChallenge
-	if task.Check.Reviewed != nil {
-		// An answer a person reviews has no expected value.
-		value, err = teamChallengeModel.NewReviewed(eventID, teamID, challenge.ID, variantIndex, snapshot, now)
-	} else {
-		value, err = teamChallengeModel.New(eventID, teamID, challenge.ID, variantIndex, snapshot, expectedFlag, now)
-	}
+	value, err := newTeamCopy(eventID, teamID, challenge.ID, variantIndex, task, snapshot, expectedFlag, now)
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
