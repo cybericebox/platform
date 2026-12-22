@@ -115,12 +115,20 @@ func (h *Handler) report(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	access, ok := h.viewerAccess(ctx)
+	if !ok {
+		return
+	}
 	v, err := h.useCase.GetEventAnalyticsReport(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toReportResponse(v))
+	out := toReportResponse(v)
+	if !access.Traffic && out.Stands != nil {
+		out.Stands.withoutTraffic()
+	}
+	response.AbortWithData(ctx, out)
 }
 
 func toReportResponse(v eventAnalyticsUseCase.ReportView) reportResponse {

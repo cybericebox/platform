@@ -5977,6 +5977,7 @@ definitions:
       LabGroupName:
         type: string
       RxBytes:
+        description: Absent without Access.Traffic.
         type: integer
       Samples:
         type: integer
@@ -7084,6 +7085,7 @@ definitions:
       Unresolved:
         type: integer
       VPNRxBytes:
+        description: Absent without Access.Traffic, as a team's VPN bytes below.
         type: integer
       VPNSessions:
         type: integer
@@ -7274,6 +7276,8 @@ definitions:
   eventAnalytics.usageLabResponse:
     properties:
       Attempts:
+        description: 'Absent on a proxy row without Access.Traffic: there it counts
+          requests.'
         type: integer
       BytesIn:
         type: integer
@@ -7356,6 +7360,7 @@ definitions:
       ProxyUsers:
         type: integer
       RxBytes:
+        description: The traffic figures here and below are absent without Access.Traffic.
         type: integer
       Sessions:
         type: integer

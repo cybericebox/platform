@@ -20,9 +20,10 @@ func membership(role eventManagerModel.Role) *eventManagerModel.EventManager {
 // usage for those and every platform staff member, never a read-only moderator.
 func TestResolveAccess(t *testing.T) {
 	full := eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true}
+	platform := eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}
 	read := eventAnalyticsModel.Access{Sections: true}
 	// Platform staff see the people of every event, admin_viewer included (owner decision 2026-10-19).
-	staffRead := eventAnalyticsModel.Access{Sections: true, People: true}
+	staffRead := eventAnalyticsModel.Access{Sections: true, People: true, Traffic: true}
 	none := eventAnalyticsModel.Access{}
 	cases := []struct {
 		name       string
@@ -33,11 +34,11 @@ func TestResolveAccess(t *testing.T) {
 		{"owner", membership(eventManagerModel.RoleOwner), rbac.RoleUser, full},
 		{"write moderator", membership(eventManagerModel.RoleManager), rbac.RoleUser, full},
 		{"read-only moderator", membership(eventManagerModel.RoleViewer), rbac.RoleUser, read},
-		{"platform admin without a role in the event", nil, rbac.RoleAdmin, full},
-		{"super admin", nil, rbac.RoleSuperAdmin, full},
+		{"platform admin without a role in the event", nil, rbac.RoleAdmin, platform},
+		{"super admin", nil, rbac.RoleSuperAdmin, platform},
 		{"admin viewer", nil, rbac.RoleAdminViewer, staffRead},
-		{"admin viewer who is an event owner", membership(eventManagerModel.RoleOwner), rbac.RoleAdminViewer, full},
-		{"read-only moderator who is a platform admin", membership(eventManagerModel.RoleViewer), rbac.RoleAdmin, full},
+		{"admin viewer who is an event owner", membership(eventManagerModel.RoleOwner), rbac.RoleAdminViewer, platform},
+		{"read-only moderator who is a platform admin", membership(eventManagerModel.RoleViewer), rbac.RoleAdmin, platform},
 		{"participant", nil, rbac.RoleUser, none},
 	}
 	for _, tc := range cases {
