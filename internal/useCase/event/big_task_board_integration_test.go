@@ -98,7 +98,9 @@ func TestBigTaskBoard_WaitsForTheButton(t *testing.T) {
 	require.Nil(t, task.OpensAt, "a button has no time")
 	f.requireShut(t, task)
 
-	now := time.Now()
+	// the moment of the press is the clock of the database, as the button takes it (Go's clock may be ahead of it)
+	var now time.Time
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT now()`).Scan(&now))
 	f.setPlace(t, 2, nil, nil, &now)
 	task = f.mainBigTask(t)
 	require.Equal(t, "open", task.State)
