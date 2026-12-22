@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
@@ -19,7 +18,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -30,18 +28,6 @@ import (
 //
 // The rule behind it: an organiser never gets into an existing account. The participation is moved and nothing about the
 // account changes (no address, no session). Nothing here answers whether an address that is not yet in the event has an account.
-
-// staffInTransaction says whether the person is event staff, looking on the repository of the transaction.
-func staffInTransaction(ctx context.Context, repo IRepository, eventID, userID uuid.UUID) (bool, error) {
-	_, err := eventManagerRepo.New(repo).Get(ctx, eventID, userID)
-	if err == nil {
-		return true, nil
-	}
-	if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) || repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check event staff membership").Err()
-}
 
 // ReplaceMemberInput is the person who takes the place: the account is found or made by the address, as in an invitation.
 type ReplaceMemberInput struct {
@@ -168,7 +154,7 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 	if user.Status != userModel.UserStatusActive && user.Status != userModel.UserStatusIncomplete {
 		return ReplaceMemberResult{}, participantModel.ErrInvitationRequired.Err()
 	}
-	if staff, staffErr := staffInTransaction(txCtx, txRepo, eventID, user.ID); staffErr != nil {
+	if staff, staffErr := lockedIsStaff(txCtx, txRepo, eventID, user.ID); staffErr != nil {
 		return ReplaceMemberResult{}, staffErr
 	} else if staff {
 		return ReplaceMemberResult{}, registerError(ReasonStaff)

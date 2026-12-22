@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
@@ -78,11 +80,6 @@ func (u *EventUseCase) JoinEvent(ctx context.Context, eventID, userID uuid.UUID)
 		return JoinInfoView{}, err
 	}
 	if ok {
-		if createSolo && u.signalPublishers == nil {
-			if err = u.createIndividualTeam(ctx, eventID, userID); err != nil {
-				return JoinInfoView{}, err
-			}
-		}
 		return JoinInfoView{Status: created.Status}, nil
 	}
 	// A row already existed for (eventID, userID) — re-read it to decide
@@ -116,14 +113,37 @@ func registerError(reason ParticipationReason) error {
 // membership (owner, manager or viewer): staff run the event and never
 // compete in it; the hidden moderators team is how they try it out.
 func (u *EventUseCase) isEventStaff(ctx context.Context, eventID, userID uuid.UUID) (bool, error) {
-	_, err := u.managers.Get(ctx, eventID, userID)
+	return isEventStaffVia(ctx, u.managers, eventID, userID)
+}
+
+// lockedIsStaff reports whether the person is event staff, after taking the lock that serialises the grant of staff
+// access to them at this event with their becoming a participant (write skew: both checks pass, both writes land).
+// It must run on the repository of the transaction that writes the participation, so the lock is held until it ends.
+// Every path that creates or approves a participation calls it: joining, approving, accepting an invitation (by the
+// person or for them), inviting, moving an invitation, the batch of teams.
+func lockedIsStaff(ctx context.Context, repo IRepository, eventID, userID uuid.UUID) (bool, error) {
+	managers := eventManagerRepo.New(repo)
+	if err := managers.LockUser(ctx, eventID, userID); err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the participant").Err()
+	}
+	return isEventStaffVia(ctx, managers, eventID, userID)
+}
+
+func isEventStaffVia(ctx context.Context, managers *eventManagerRepo.Repository, eventID, userID uuid.UUID) (bool, error) {
+	_, err := managers.Get(ctx, eventID, userID)
 	if err == nil {
 		return true, nil
 	}
-	if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) || repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+	if !errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) && !repositoryTools.IsObjectNotFoundError(err) && !errors.Is(err, pgx.ErrNoRows) {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check event staff membership").Err()
 	}
-	return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check event staff membership").Err()
+	// A staff role granted only through the access grants, to the person or to a group they are in, makes them staff too
+	// (access groups, spec §5.1: staff cannot register). event_managers does not see it.
+	held, err := managers.HasLiveGrant(ctx, eventID, userID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check event staff grants").Err()
+	}
+	return held, nil
 }
 
 func (u *EventUseCase) requireParticipantForm(ctx context.Context, eventID, userID uuid.UUID) error {
@@ -162,13 +182,6 @@ func (u *EventUseCase) joinParticipant(
 	registration eventConfigModel.Registration,
 	createSolo bool,
 ) (participantModel.Participant, bool, error) {
-	if u.signalPublishers == nil {
-		created, ok, err := u.participants.Upsert(ctx, participant)
-		if err != nil {
-			return participantModel.Participant{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to join event").Err()
-		}
-		return created, ok, nil
-	}
 	if u.uow == nil {
 		return participantModel.Participant{}, false, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -177,6 +190,12 @@ func (u *EventUseCase) joinParticipant(
 		return participantModel.Participant{}, false, err
 	}
 	defer unit.Restore()
+	// Under the lock of the grant of staff access: a person who becomes staff while they register is not let in.
+	if staff, staffErr := lockedIsStaff(txCtx, txRepo, e.ID, participant.UserID); staffErr != nil {
+		return participantModel.Participant{}, false, staffErr
+	} else if staff {
+		return participantModel.Participant{}, false, participantModel.ErrStaffCannotParticipate.Err()
+	}
 	created, ok, err := participantRepo.New(txRepo).Upsert(txCtx, participant)
 	if err != nil {
 		return participantModel.Participant{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to join event").Err()
@@ -187,8 +206,10 @@ func (u *EventUseCase) joinParticipant(
 				return participantModel.Participant{}, false, err
 			}
 		}
-		if err := u.publishParticipantJoinSignals(txCtx, txRepo, e, created, registration); err != nil {
-			return participantModel.Participant{}, false, err
+		if u.signalPublishers != nil {
+			if err := u.publishParticipantJoinSignals(txCtx, txRepo, e, created, registration); err != nil {
+				return participantModel.Participant{}, false, err
+			}
 		}
 	}
 	if err := unit.Save(); err != nil {
@@ -438,7 +459,20 @@ func (u *EventUseCase) SetIndividualParticipantHidden(ctx context.Context, event
 // ApproveParticipant transitions a pending request to approved. Route gate:
 // events.write (or a dedicated moderation permission).
 func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error {
-	if err := u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationApproved, true, eventJournalModel.ActionParticipantApproved, func(p *participantModel.Participant, now time.Time) error {
+	// A person who became staff after they registered (a grant, their own or a group's) is not approved as a participant.
+	// The check runs in the transaction of the approval, under the lock the grant of staff access takes too, so the two
+	// cannot both pass (write skew).
+	notStaff := func(ctx context.Context, repo IRepository) error {
+		staff, err := lockedIsStaff(ctx, repo, eventID, userID)
+		if err != nil {
+			return err
+		}
+		if staff {
+			return participantModel.ErrStaffCannotParticipate.Err()
+		}
+		return nil
+	}
+	if err := u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationApproved, true, eventJournalModel.ActionParticipantApproved, notStaff, func(p *participantModel.Participant, now time.Time) error {
 		if p.Invited {
 			return participantModel.ErrInvitationRequired.Err()
 		}
@@ -446,25 +480,13 @@ func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, 
 	}); err != nil {
 		return err
 	}
-	// With signals configured, the solo team is created in the same transaction
-	// as the approval. The direct path is retained for signal-free use cases.
-	if u.signalPublishers != nil {
-		return nil
-	}
-	cfg, err := u.GetEventConfig(ctx, eventID)
-	if err != nil {
-		return err
-	}
-	if cfg.Participation == nil || *cfg.Participation != eventConfigModel.ParticipationIndividual {
-		return nil
-	}
-	return u.createIndividualTeam(ctx, eventID, userID)
+	return nil
 }
 
 // RejectParticipant transitions a pending request to rejected. Route gate:
 // events.write (or a dedicated moderation permission).
 func (u *EventUseCase) RejectParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error {
-	return u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationRejected, false, eventJournalModel.ActionParticipantRejected, func(p *participantModel.Participant, now time.Time) error {
+	return u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationRejected, false, eventJournalModel.ActionParticipantRejected, nil, func(p *participantModel.Participant, now time.Time) error {
 		return p.Reject(now, by)
 	})
 }
@@ -475,13 +497,9 @@ func (u *EventUseCase) decideParticipantWithSignal(
 	decisionType signalModel.Type,
 	enroll bool,
 	action string,
+	guard func(context.Context, IRepository) error,
 	decide func(*participantModel.Participant, time.Time) error,
 ) error {
-	if u.signalPublishers == nil {
-		return u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
-			return tx.decideParticipant(txCtx, eventID, userID, action, decide)
-		})
-	}
 	if u.uow == nil {
 		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
@@ -490,6 +508,11 @@ func (u *EventUseCase) decideParticipantWithSignal(
 		return err
 	}
 	defer unit.Restore()
+	if guard != nil {
+		if err = guard(txCtx, txRepo); err != nil {
+			return err
+		}
+	}
 	participants := participantRepo.New(txRepo)
 	p, err := participants.Get(txCtx, eventID, userID)
 	if err != nil {
@@ -523,6 +546,12 @@ func (u *EventUseCase) decideParticipantWithSignal(
 			}
 		}
 	}
+	if u.signalPublishers == nil {
+		if err = unit.Save(); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
+		}
+		return nil
+	}
 	e, err := eventRepo.New(txRepo).GetByID(txCtx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for participant signal").Err()
@@ -548,32 +577,6 @@ func (u *EventUseCase) decideParticipantWithSignal(
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
 	}
 	return nil
-}
-
-// decideParticipant is the shared fetch -> domain decision -> write path for
-// Approve/Reject: no optimistic lock is needed (the write is a single
-// primary-keyed UPDATE, not a whole-aggregate write competing on updated_at),
-// but a zero-rows write still means the row vanished between Get and Update.
-func (u *EventUseCase) decideParticipant(ctx context.Context, eventID, userID uuid.UUID, action string, decide func(*participantModel.Participant, time.Time) error) error {
-	p, err := u.participants.Get(ctx, eventID, userID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return participantModel.ErrParticipantNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
-	}
-	previous := p.Status
-	if err = decide(&p, time.Now()); err != nil {
-		return err
-	}
-	affected, err := u.participants.Update(ctx, p)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
-	}
-	if affected == 0 {
-		return participantModel.ErrParticipantNotFound.Err()
-	}
-	return u.journalParticipantDecision(ctx, eventID, userID, action, previous, p.Status)
 }
 
 // journalParticipantDecision logs an approval or a rejection of a registration.

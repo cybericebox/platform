@@ -187,7 +187,7 @@ func (u *EventUseCase) inviteParticipant(ctx context.Context, eventID uuid.UUID,
 	if user.Status != userModel.UserStatusActive && user.Status != userModel.UserStatusIncomplete {
 		return uuid.Nil, participantModel.ErrInvitationRequired.WithMessage("This account cannot be invited").Err()
 	}
-	if staff, staffErr := u.isEventStaff(txCtx, eventID, user.ID); staffErr != nil {
+	if staff, staffErr := lockedIsStaff(txCtx, txRepo, eventID, user.ID); staffErr != nil {
 		return uuid.Nil, staffErr
 	} else if staff {
 		return uuid.Nil, registerError(ReasonStaff)
@@ -497,7 +497,7 @@ func (u *EventUseCase) planInvitationMove(
 		return move, participantModel.ErrInvitationRequired.WithMessage("This account cannot be invited").
 			Err()
 	}
-	if staff, staffErr := u.isEventStaff(ctx, eventID, user.ID); staffErr != nil {
+	if staff, staffErr := lockedIsStaff(ctx, repo, eventID, user.ID); staffErr != nil {
 		return move, staffErr
 	} else if staff {
 		return move, registerError(ReasonStaff)
@@ -841,7 +841,7 @@ func (u *EventUseCase) pendingInvitationOf(
 	if err != nil {
 		return p, e, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	if staff, staffErr := u.isEventStaff(ctx, eventID, userID); staffErr != nil {
+	if staff, staffErr := lockedIsStaff(ctx, repo, eventID, userID); staffErr != nil {
 		return p, e, staffErr
 	} else if staff {
 		return p, e, registerError(ReasonStaff)

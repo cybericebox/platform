@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
@@ -89,6 +90,16 @@ func (u *EventUseCase) SetEventManager(ctx context.Context, eventID uuid.UUID, i
 	}
 	defer unit.Restore()
 	managers := eventManagerRepo.New(txRepo)
+	// The same lock the approval of a participant takes: a person approved at the same moment is not made staff too.
+	// The first check above runs without it and only saves the work; this one decides.
+	if err = managers.LockUser(txCtx, eventID, in.UserID); err != nil {
+		return EventManagerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the person").Err()
+	}
+	if current, getErr := participantRepo.New(txRepo).Get(txCtx, eventID, in.UserID); getErr == nil && current.Status == participantModel.StatusApproved {
+		return EventManagerView{}, eventManagerModel.ErrEventManagerIsParticipant.Err()
+	} else if getErr != nil && !repositoryTools.IsObjectNotFoundError(getErr) {
+		return EventManagerView{}, model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event participant").Err()
+	}
 	old, err := managers.Get(txCtx, eventID, in.UserID)
 	if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) && !repositoryTools.IsObjectNotFoundError(err) {
 		return EventManagerView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event manager").Err()
