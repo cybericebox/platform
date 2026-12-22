@@ -63,10 +63,18 @@ func TestUnitOfWorkOverAcquireLimitedJoinsRiverInsert(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer mainPool.Close()
+	// The connection is opened before the test starts, and the unit of work waits for it as long as it takes: only the
+	// probe beside the open unit of work is about a short timeout (it must be refused, never wait for the connection).
+	if warm, werr := mainPool.Acquire(ctx); werr != nil {
+		t.Fatal(werr)
+	} else {
+		warm.Release()
+	}
 	limited := postgres.NewAcquireLimited(mainPool, 100*time.Millisecond)
+	patientDB := postgres.NewAcquireLimited(mainPool, time.Minute)
 	// River on its own pool (the job pool).
 	jobs := insertOnlyRiver(t, db.Pool)
-	worker := postgres.NewUnitOfWorker[postgres.Querier](postgres.NewUoWFactory(limited))
+	worker := postgres.NewUnitOfWorker[postgres.Querier](postgres.NewUoWFactory(patientDB))
 
 	for want, commit := range []bool{false, true} {
 		txCtx, _, uow, uerr := worker.UnitOfWork(ctx)
