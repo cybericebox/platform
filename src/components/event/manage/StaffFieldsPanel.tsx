@@ -37,12 +37,13 @@ export function changedStaffValues(saved: ParticipantAnswers, draft: Participant
 // Staff-only fields of one participant or team, filled by organizers in the
 // row's dialog. `answers` are the row's other answers (staff-only conditions
 // may depend on them). Participants never receive these values.
-export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, canManage, onSaved}: {
+export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, erased, canManage, onSaved}: {
     eventID: string;
     scope: StaffScope;
     subjectID: string;
     form: ParticipantForm;
     answers: Record<string, unknown>;
+    erased?: readonly string[];
     canManage: boolean;
     onSaved: () => Promise<void> | void;
 }) {
@@ -80,7 +81,7 @@ export function StaffFieldsPanel({eventID, scope, subjectID, form, answers, canM
     return <section className="event-manage-staff-fields" aria-label={t("manage.staffFields.title")}>
         <h3>{t("manage.staffFields.title")}</h3>
         <p className="event-manage-staff-fields__note">{t("manage.staffFields.note")}</p>
-        <TeamFieldsInputs form={staffForm} staffOnly answers={{...answers, ...draft} as ParticipantAnswers} disabled={!canManage}
+        <TeamFieldsInputs form={staffForm} staffOnly erased={erased} answers={{...answers, ...draft} as ParticipantAnswers} disabled={!canManage}
             onChange={(key, value) => setEdited({...draft, [key]: value})} />
         <small className="event-manage-staff-fields__change">{change
             ? t("manage.staffFields.changed", {name: change.ActorName || t("manage.staffFields.unknownActor"), date: changedAt.format(new Date(change.At))})

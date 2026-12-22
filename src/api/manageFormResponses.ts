@@ -19,6 +19,8 @@ export const genericFormSchema = z.object({
 const baseAnswerSchema = z.object({
     UserID: id, Name: z.string(), Email: z.string(), Answers: z.record(z.string(), z.unknown()),
     Document: formDocumentSchema, SubmittedAt: z.string(),
+    // ErasedAnswers: questions whose answers were removed after their retention period; they read «deleted» and are not asked again.
+    ErasedAnswers: z.array(z.string()).nullish(),
 });
 const genericAnswerSchema = baseAnswerSchema.extend({FormVersionID: id, Version: z.number().int()});
 
