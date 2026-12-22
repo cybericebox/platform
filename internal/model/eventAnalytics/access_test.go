@@ -23,7 +23,7 @@ func TestResolveAccess(t *testing.T) {
 	platform := eventAnalyticsModel.Access{Sections: true, Sensitive: true, Export: true, People: true, Traffic: true}
 	read := eventAnalyticsModel.Access{Sections: true}
 	// Platform staff see the people of every event, admin_viewer included (owner decision 2026-10-19).
-	staffRead := eventAnalyticsModel.Access{Sections: true, People: true}
+	staffRead := eventAnalyticsModel.Access{Sections: true, People: true, Traffic: true}
 	none := eventAnalyticsModel.Access{}
 	cases := []struct {
 		name       string
@@ -37,7 +37,7 @@ func TestResolveAccess(t *testing.T) {
 		{"platform admin without a role in the event", nil, rbac.RoleAdmin, platform},
 		{"super admin", nil, rbac.RoleSuperAdmin, platform},
 		{"admin viewer", nil, rbac.RoleAdminViewer, staffRead},
-		{"admin viewer who is an event owner", membership(eventManagerModel.RoleOwner), rbac.RoleAdminViewer, full},
+		{"admin viewer who is an event owner", membership(eventManagerModel.RoleOwner), rbac.RoleAdminViewer, platform},
 		{"read-only moderator who is a platform admin", membership(eventManagerModel.RoleViewer), rbac.RoleAdmin, platform},
 		{"participant", nil, rbac.RoleUser, none},
 	}

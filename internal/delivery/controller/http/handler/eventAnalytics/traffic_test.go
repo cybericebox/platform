@@ -84,6 +84,8 @@ func TestTrafficFiguresAreForThePlatformOnly(t *testing.T) {
 		{"event owner", eventAnalyticsModel.ResolveAccess(role(eventManagerModel.RoleOwner), rbac.RoleUser), false},
 		{"event moderator", eventAnalyticsModel.ResolveAccess(role(eventManagerModel.RoleManager), rbac.RoleUser), false},
 		{"platform admin", eventAnalyticsModel.ResolveAccess(nil, rbac.RoleAdmin), true},
+		// Every platform reader keeps the figures, as before.
+		{"admin viewer", eventAnalyticsModel.ResolveAccess(nil, rbac.RoleAdminViewer), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// JSON: every traffic key is there for the platform (zero included) and absent for the event's staff.
