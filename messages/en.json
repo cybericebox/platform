@@ -3420,7 +3420,7 @@
   "manage.challenges.scoring.force": "Apply to all tasks",
   "manage.challenges.scoring.forceNote": "Tasks keep their own scoring, but it does not apply while this is on.",
   "manage.challenges.scoring.bonus": "Bonus for the first solves",
-  "manage.challenges.scoring.bonusNote": "Extra points for the first three to solve a task: a percent of its maximum.",
+  "manage.challenges.scoring.bonusNote": "Extra points for the first three to solve a flag task: a percent of its maximum.",
   "manage.challenges.scoring.bonusFirst": "1st place, %",
   "manage.challenges.scoring.bonusSecond": "2nd place, %",
   "manage.challenges.scoring.bonusThird": "3rd place, %",

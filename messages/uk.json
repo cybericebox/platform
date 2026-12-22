@@ -3420,7 +3420,7 @@
   "manage.challenges.scoring.force": "Застосувати до всіх завдань",
   "manage.challenges.scoring.forceNote": "Власне оцінювання завдань зберігається, але не діє, поки перемикач увімкнено.",
   "manage.challenges.scoring.bonus": "Бонус за перші розвʼязання",
-  "manage.challenges.scoring.bonusNote": "Додаткові очки першим трьом, хто розвʼязав завдання: відсоток від його максимуму.",
+  "manage.challenges.scoring.bonusNote": "Додаткові бали першим трьом, хто розвʼязав завдання з прапором: відсоток від його максимуму.",
   "manage.challenges.scoring.bonusFirst": "1-ше місце, %",
   "manage.challenges.scoring.bonusSecond": "2-ге місце, %",
   "manage.challenges.scoring.bonusThird": "3-тє місце, %",
