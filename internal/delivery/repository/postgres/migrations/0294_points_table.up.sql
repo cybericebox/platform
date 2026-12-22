@@ -8,6 +8,12 @@ UPDATE event_challenges
 SET points_manual = true
 WHERE points <> 100;
 
+-- "One value for all tasks" (static_points) is now a choice of the organizers: without it a static event scores each
+-- task by its own value, so the table applies. An event that has the value keeps it.
+ALTER TABLE events
+    DROP CONSTRAINT events_static_points_required_check,
+    ALTER COLUMN static_points DROP DEFAULT;
+
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
     LANGUAGE sql

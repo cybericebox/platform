@@ -88,8 +88,8 @@ func TestUpdateScoringProfileStaticPoints(t *testing.T) {
 	if e.StaticPoints == nil || *e.StaticPoints != 100 || !e.ForceEventScoring || !e.UpdatedAt.Equal(fixedNow) {
 		t.Fatalf("unexpected event: %+v", e)
 	}
-	if err := e.UpdateScoringProfile(ScoringProfile{Mode: ScoringStatic}, false, nil, uuid.Nil, fixedNow); err == nil {
-		t.Fatal("static scoring without points must be rejected")
+	if err := e.UpdateScoringProfile(ScoringProfile{Mode: ScoringStatic}, false, nil, uuid.Nil, fixedNow); err != nil || e.StaticPoints != nil {
+		t.Fatalf("without one value for all each task has its own: err=%v points=%v", err, e.StaticPoints)
 	}
 	dynamic := ScoringProfile{Mode: ScoringPopularityCurve, MinPoints: 10, MaxPoints: 100, FloorAtPercent: 50}
 	if err := e.UpdateScoringProfile(dynamic, false, nil, uuid.Nil, fixedNow); err != nil || e.StaticPoints != nil {

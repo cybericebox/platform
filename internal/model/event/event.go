@@ -247,8 +247,7 @@ func (e *Event) UpdateScoringProfile(profile ScoringProfile, force bool, staticP
 	// values and active static scoring must fit the current per-task bounds.
 	unchangedDormantStatic := profile.Mode != ScoringStatic && staticPoints != nil &&
 		e.StaticPoints != nil && *staticPoints == *e.StaticPoints
-	if (profile.Mode == ScoringStatic && staticPoints == nil) ||
-		(staticPoints != nil && (*staticPoints <= 0 || (*staticPoints > MaxTaskPoints && !unchangedDormantStatic))) {
+	if staticPoints != nil && (*staticPoints <= 0 || (*staticPoints > MaxTaskPoints && !unchangedDormantStatic)) {
 		return ErrEventStaticPointsInvalid.Err()
 	}
 	e.ScoringProfile = profile

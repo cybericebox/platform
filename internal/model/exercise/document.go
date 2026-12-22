@@ -294,19 +294,6 @@ func validateChecksAcross(variants []Variant) error {
 	return nil
 }
 
-// RequireEventKinds refuses a version with something an event cannot yet show or judge: a theory task, a choice or a
-// matching table, a text with accepted spellings or a pattern.
-func (v *ExerciseVersion) RequireEventKinds() error {
-	for _, variant := range v.Variants {
-		for _, task := range variant.Tasks {
-			if task.IsTheory() || task.Check.Answer != nil && !task.Check.Answer.Pinned() {
-				return forTask(ErrTaskKindNotForEvent, task).Err()
-			}
-		}
-	}
-	return nil
-}
-
 // StateTasks lists the tasks of the variant that are checked by a lab state.
 func (v Variant) StateTasks() []Task {
 	var out []Task

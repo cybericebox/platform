@@ -133,10 +133,6 @@ func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versio
 			return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
 		}
 	}
-	// Whatever the way in: a board cannot show or judge these yet.
-	if err = version.RequireEventKinds(); err != nil {
-		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
-	}
 	if err = u.requireInfrastructureForVersion(ctx, eventID, version); err != nil {
 		return exerciseModel.ExerciseVersion{}, exerciseModel.Exercise{}, err
 	}

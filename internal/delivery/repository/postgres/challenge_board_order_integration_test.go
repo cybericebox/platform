@@ -230,15 +230,13 @@ func TestStaticPointsRequiredMigrationKeepsScores(t *testing.T) {
 	common1 := boardChallenge(t, q, link, 0, "one", 200)
 	common2 := boardChallenge(t, q, link, 1, "two", 200)
 	other := boardChallenge(t, q, link, 2, "other", 50)
-	if _, err := db.Pool.Exec(ctx, `UPDATE events SET static_points = NULL WHERE id = $1`, event.ID); err == nil {
-		t.Fatal("static scoring without static points must be rejected")
-	}
+	// Migration 0103 is checked on its own: a later one made the value optional again.
 	empty := mustSeedEventForParticipants(t, db, "staticmigrationempty")
 	up, err := os.ReadFile("migrations/0103_event_static_points_required.up.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Pool.Exec(ctx, `ALTER TABLE events DROP CONSTRAINT events_static_points_required_check`); err != nil {
+	if _, err = db.Pool.Exec(ctx, `ALTER TABLE events DROP CONSTRAINT IF EXISTS events_static_points_required_check`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = db.Pool.Exec(ctx, `UPDATE events SET static_points = NULL WHERE id IN ($1, $2)`, event.ID, empty.ID); err != nil {

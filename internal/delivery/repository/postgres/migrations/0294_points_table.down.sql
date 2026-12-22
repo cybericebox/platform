@@ -121,5 +121,9 @@ WHERE unlock.event_id = p_event_id
                   WHERE refund.team_challenge_id = unlock.team_challenge_id AND refund.hint_id = unlock.hint_id)
   AND (p_cutoff IS NULL OR unlock.unlocked_at < p_cutoff OR unlock.event_team_id = p_include_team)
 $$;
+UPDATE events SET static_points = 100 WHERE scoring_mode = 0 AND static_points IS NULL;
+ALTER TABLE events
+    ALTER COLUMN static_points SET DEFAULT 100,
+    ADD CONSTRAINT events_static_points_required_check CHECK (scoring_mode <> 0 OR static_points IS NOT NULL);
 ALTER TABLE event_challenges DROP COLUMN points_manual;
 ALTER TABLE events DROP COLUMN points_by_difficulty;
