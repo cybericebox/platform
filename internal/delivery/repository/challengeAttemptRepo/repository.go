@@ -297,6 +297,9 @@ type SolutionAttempt struct {
 	AttemptsUsed    int64
 	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
 	Reviewed, ReviewPending bool
+	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document, empty for other
+	// answers) and BigTaskName the name of its big task.
+	QuestionText, BigTaskName string
 }
 
 func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt, error) {
@@ -310,7 +313,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	}
 	out := make([]SolutionAttempt, 0, len(rows))
 	for _, row := range rows {
-		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending}
+		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
 		item.AttemptsAllowed, item.AttemptsUsed = limitState(row.AttemptsAllowed, row.AttemptsUsed, false).Max, row.AttemptsUsed
 		if row.Scored {
 			points := row.Points
@@ -318,6 +321,9 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 		}
 		if row.LatestDecisionID != uuid.Nil {
 			reason, decidedBy, decidedAt := row.DecisionReason, row.DecidedBy, row.DecidedAt
+			if reason == challengeAttempt.NoReason {
+				reason = ""
+			}
 			item.DecisionReason, item.DecidedBy, item.DecidedAt = &reason, &decidedBy, &decidedAt
 			decisionID := row.LatestDecisionID
 			item.DecisionID = &decisionID

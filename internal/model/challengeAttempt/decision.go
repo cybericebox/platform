@@ -58,6 +58,9 @@ func (d Decision) EffectiveCorrect(automatic bool) bool {
 	}
 }
 
+// NoReason is what the table keeps for an accepted answer given without a reason (the table refuses an empty one).
+const NoReason = "(no reason)"
+
 // MaxDecisionReasonRunes is the longest reason of a verdict. When a reviewed answer is returned the team reads it, and the
 // log of the organizers' actions keeps it, so it is a short note.
 const MaxDecisionReasonRunes = 1000
@@ -77,6 +80,10 @@ func NewManualDecision(attemptID uuid.UUID, decision Decision, reason string, de
 	reason = strings.TrimSpace(reason)
 	if attemptID == uuid.Nil || decidedBy == uuid.Nil || decidedAt.IsZero() || !decision.Valid() {
 		return ManualDecision{}, ErrDecisionInvalid.Err()
+	}
+	if reason == "" && decision == DecisionAccepted {
+		// Accepting needs no words: the table keeps a mark, and readers show the reason as empty.
+		reason = NoReason
 	}
 	if reason == "" {
 		return ManualDecision{}, ErrDecisionReasonRequired.Err()

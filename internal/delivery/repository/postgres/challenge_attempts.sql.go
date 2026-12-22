@@ -565,6 +565,10 @@ SELECT ca.id,
        raw.reviewed AS reviewed,
        (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
        AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
+       -- What the reviewer needs beside a reviewed answer: the text of the question as the participant reads it (the pinned
+       -- description, no answers) and the name of the big task.
+       COALESCE(CASE WHEN raw.reviewed THEN ec.snapshot->>'description' END, '')::text AS question_text,
+       COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
@@ -638,6 +642,8 @@ type ListEventSolutionAttemptsRow struct {
 	ReceivedAt       time.Time   `json:"received_at"`
 	Reviewed         bool        `json:"reviewed"`
 	ReviewPending    bool        `json:"review_pending"`
+	QuestionText     string      `json:"question_text"`
+	BigTaskName      string      `json:"big_task_name"`
 	Scored           bool        `json:"scored"`
 	Points           int32       `json:"points"`
 	AttemptsAllowed  pgtype.Int4 `json:"attempts_allowed"`
@@ -688,6 +694,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.ReceivedAt,
 			&i.Reviewed,
 			&i.ReviewPending,
+			&i.QuestionText,
+			&i.BigTaskName,
 			&i.Scored,
 			&i.Points,
 			&i.AttemptsAllowed,
