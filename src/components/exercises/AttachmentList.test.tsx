@@ -156,7 +156,7 @@ it('downloads through its own button, without exposing the route', async () => {
     fireEvent.click(screen.getByText('notes.pdf'))
     const input = screen.getByDisplayValue('notes.pdf') as HTMLInputElement
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5])
-    for (const [value, key] of [['', 'admin.exFiles.nameRequired'], ['a/b.pdf', 'admin.exFiles.nameSlash'], ['DUMP.bin', 'admin.exFiles.nameDuplicate']]) {
+    for (const [value, key] of [['', 'admin.exFiles.nameRequired'], ['a/b.pdf', 'admin.exFiles.nameSlash'], ['a\u0007.pdf', 'admin.exFiles.nameControl'], [`${'x'.repeat(256)}`, 'admin.exFiles.nameTooLong'], ['DUMP.bin', 'admin.exFiles.nameDuplicate']]) {
       fireEvent.change(input, { target: { value } })
       fireEvent.keyDown(input, { key: 'Enter' })
       expect(input).toHaveAttribute('aria-invalid', 'true')

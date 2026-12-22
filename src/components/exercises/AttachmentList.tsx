@@ -23,11 +23,14 @@ import { useExerciseId } from "./ExerciseIdContext"
  */
 export type AttachmentListHandle = { upload: (file: File) => Promise<void> }
 
-/** Why a file name cannot be used, or null: not empty, no slashes, not another file's name in this subtask. */
+/** Why a file name cannot be used, or null: not empty, no slashes or control characters, up to 255 characters (the rules of an archive),
+ *  and not another file's name in this list. */
 export function attachmentNameError(name: string, others: string[]): string | null {
   const value = name.trim()
   if (!value) return t("admin.exFiles.nameRequired")
   if (/[/\\]/.test(value)) return t("admin.exFiles.nameSlash")
+  if (/\p{Cc}/u.test(value)) return t("admin.exFiles.nameControl")
+  if ([...value].length > 255) return t("admin.exFiles.nameTooLong")
   if (others.some((other) => other.trim().toLowerCase() === value.toLowerCase())) return t("admin.exFiles.nameDuplicate")
   return null
 }
