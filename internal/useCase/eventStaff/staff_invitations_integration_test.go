@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -285,7 +286,7 @@ func TestInvite_TheLimits(t *testing.T) {
 	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
 	// The pause passes.
-	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
+	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours', last_attempt_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
 	require.NoError(t, invite("a@x.test", authz.EventJury))
 	require.Len(t, f.mail.sent, 2)
 	// The cap: three wait, a fourth address is refused until one is withdrawn.
@@ -342,4 +343,45 @@ func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.
 	require.NoError(t, limited.ClaimInvitations(context.Background(), lateMod))
 	require.False(t, f.roles(lateMod)["event_observer"])
 	require.Equal(t, 2, f.closedAs("refused"))
+}
+
+// The pause is read from the attempt, which is stamped inside the locked transaction before the letter: two requests at once,
+// a letter that failed, and a withdrawal followed by a new invitation do not get round it.
+func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
+	f := newFixture(t)
+	uc := eventStaff.New(eventStaff.Dependencies{
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
+		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: time.Hour,
+	})
+	ctx := f.as(f.owner)
+	invite := func(addr string) error {
+		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: addr, Role: authz.EventJury})
+		return err
+	}
+	// Two at once: one letter, one refusal.
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Add(1)
+		go func() { defer wg.Done(); errs[i] = invite("both@x.test") }()
+	}
+	wg.Wait()
+	refused := 0
+	for _, err := range errs {
+		if err != nil {
+			requireErr(t, err, eventStaffModel.ErrInvitationTooSoon)
+			refused++
+		}
+	}
+	require.Equal(t, 1, refused)
+	require.Len(t, f.mail.sent, 1)
+	// A letter that failed still counts as an attempt.
+	f.mail.fail = true
+	require.NoError(t, invite("failing@x.test"))
+	f.mail.fail = false
+	requireErr(t, invite("failing@x.test"), eventStaffModel.ErrInvitationTooSoon)
+	// Withdrawn and invited again, also after a failed letter.
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "failing@x.test").ID))
+	requireErr(t, invite("failing@x.test"), eventStaffModel.ErrInvitationTooSoon)
+	require.Len(t, f.mail.sent, 1)
 }

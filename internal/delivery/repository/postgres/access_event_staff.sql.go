@@ -485,7 +485,7 @@ func (q *Queries) MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) e
 const staffInvitationLimits = `-- name: StaffInvitationLimits :one
 SELECT (SELECT count(*) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.closed_at IS NULL AND i.valid_until > now())::bigint AS waiting,
        EXISTS (SELECT 1 FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text AND i.role_key = $3::text AND i.closed_at IS NULL AND i.valid_until > now())::boolean AS renews,
-       coalesce((SELECT max(i.mailed_at) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text AND i.mailed_at IS NOT NULL), 'epoch'::timestamptz)::timestamptz AS last_mailed
+       coalesce((SELECT max(i.last_attempt_at) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text), 'epoch'::timestamptz)::timestamptz AS last_attempt
 `
 
 type StaffInvitationLimitsParams struct {
@@ -495,18 +495,18 @@ type StaffInvitationLimitsParams struct {
 }
 
 type StaffInvitationLimitsRow struct {
-	Waiting    int64     `json:"waiting"`
-	Renews     bool      `json:"renews"`
-	LastMailed time.Time `json:"last_mailed"`
+	Waiting     int64     `json:"waiting"`
+	Renews      bool      `json:"renews"`
+	LastAttempt time.Time `json:"last_attempt"`
 }
 
 // What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
-// invitation (address and role) is one of them, and when this address was last written to in this event, by any
-// invitation, open or closed.
+// invitation (address and role) is one of them, and when a letter was last tried for this address in this event, by any
+// invitation, open or closed (the attempt, not the delivery).
 func (q *Queries) StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error) {
 	row := q.db.QueryRow(ctx, staffInvitationLimits, arg.EventID, arg.Email, arg.RoleKey)
 	var i StaffInvitationLimitsRow
-	err := row.Scan(&i.Waiting, &i.Renews, &i.LastMailed)
+	err := row.Scan(&i.Waiting, &i.Renews, &i.LastAttempt)
 	return i, err
 }
 
@@ -561,6 +561,7 @@ ON CONFLICT (event_id, email, role_key) WHERE closed_at IS NULL DO UPDATE SET ex
                                                                               invited_by  = EXCLUDED.invited_by,
                                                                               created_at  = now(),
                                                                               valid_until = EXCLUDED.valid_until,
+                                                                              last_attempt_at = now(),
                                                                               mailed_at   = NULL
 RETURNING id
 `

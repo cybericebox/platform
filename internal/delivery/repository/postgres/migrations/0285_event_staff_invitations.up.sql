@@ -14,6 +14,9 @@ CREATE TABLE event_staff_invitations
     invited_by    uuid REFERENCES users (id) ON DELETE SET NULL,
     created_at    timestamptz NOT NULL DEFAULT now(),
     valid_until   timestamptz NOT NULL,
+    -- When a letter was last tried for this address in this event, stamped in the locked transaction of the invitation before the
+    -- letter is sent and never cleared: the pause and the cap are read from it. mailed_at is only what the page shows.
+    last_attempt_at timestamptz NOT NULL DEFAULT now(),
     mailed_at     timestamptz,
     closed_at     timestamptz,
     closed_reason text CHECK (closed_reason IN ('claimed', 'withdrawn', 'refused')),

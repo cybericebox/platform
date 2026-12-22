@@ -54,7 +54,7 @@ const (
 	// DefaultMaxOpenInvitations is how many invitations may wait in one event: the route writes to any address.
 	DefaultMaxOpenInvitations = 100
 	// DefaultInvitationPause is how long the same address waits for a second letter in one event.
-	DefaultInvitationPause = 10 * time.Minute
+	DefaultInvitationPause = 2 * time.Minute
 )
 
 // Repository is what the use case reads and writes: a part of the sqlc queries. A transaction hands out the same
@@ -763,7 +763,7 @@ func (u *Staff) checkInvitationLimits(ctx context.Context, repo Repository, even
 	if err != nil {
 		return platformErr(err, "Failed to read the limits of the invitations")
 	}
-	if u.pause > 0 && l.LastMailed.Year() > 1970 && u.now().Sub(l.LastMailed) < u.pause {
+	if u.pause > 0 && l.LastAttempt.Year() > 1970 && u.now().Sub(l.LastAttempt) < u.pause {
 		return eventStaffModel.ErrInvitationTooSoon.Err()
 	}
 	if !l.Renews && l.Waiting >= int64(u.maxOpen) {

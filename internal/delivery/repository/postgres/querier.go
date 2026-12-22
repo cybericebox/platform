@@ -2800,8 +2800,8 @@ type Querier interface {
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
 	// What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
-	// invitation (address and role) is one of them, and when this address was last written to in this event, by any
-	// invitation, open or closed.
+	// invitation (address and role) is one of them, and when a letter was last tried for this address in this event, by any
+	// invitation, open or closed (the attempt, not the delivery).
 	StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error)
 	StartErrorNotification(ctx context.Context, arg StartErrorNotificationParams) error
 	// Background imports of task archives with device images (the import job aggregate: one row per source).
