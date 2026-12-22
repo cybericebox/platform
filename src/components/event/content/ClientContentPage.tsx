@@ -8,6 +8,7 @@ import {getManageContent, getManagePage, ManageApiError} from "@/api/manage";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
 import {EventPageContentSchema, type EventPageContent} from "@/types/eventContent";
 import {ContentBlocks} from "./ContentBlocks";
+import {BlockingPageConfirm} from "../BlockingPageConfirm";
 import {EventLoading} from "../EventLoading";
 import {NotFoundScreen} from "../NotFoundScreen";
 import {requireApiOrigin} from "@/utils/origins";
@@ -56,5 +57,7 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
         if (!missing) return <EventLoadError message={t("content.page.failed")} error={page.error} onRetry={() => void page.refetch()} />;
         return <NotFoundScreen block title={t("content.page.missing")} body={t("content.page.missingDescription")} />;
     }
-    return <ContentBlocks document={page.data.Page.Document} variables={page.data.Variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} />;
+    const awaits = !preview.active && "AwaitsConfirmation" in page.data && page.data.AwaitsConfirmation === true;
+    const blocks = <ContentBlocks document={page.data.Page.Document} variables={page.data.Variables} title={page.data.Page.Title} coverImage={privateEvent?.PreviewPicture} eventID={eventID} />;
+    return awaits ? <>{blocks}<BlockingPageConfirm eventID={eventID} slug={slug} /></> : blocks;
 }

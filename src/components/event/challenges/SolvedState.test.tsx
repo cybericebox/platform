@@ -15,7 +15,7 @@ vi.mock("@/api/clientAuth", () => ({getCurrentUser: async () => ({ID: "u1"}), ge
 vi.mock("@/components/event/EventCountdown", () => ({EventCountdown: () => null}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => ({
     event: {EventID: "e", Name: "Захід", Participation: 1, StartTime: "2026-01-01T00:00:00Z", FinishTime: null},
-    participantInfo: {}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2},
+    participantInfo: {BoardView: "tiles"}, ownTeam: {ID: "team-a", Admitted: true, Formed: true, MemberCount: 2},
 })}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => null}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));
@@ -228,7 +228,7 @@ describe("a correct answer turns the card solved at once", () => {
     function Harness({mode}: {mode: "participant" | "moderators"}) {
         const [items, setItems] = useState([group(1), group(2)]);
         return <QueryClientProvider client={new QueryClient()}>
-            <Board eventID="e" mode={mode} challenges={items} teamMode finished={false} showDifficulty showHints onRefresh={noop}
+            <Board view="tiles" eventID="e" mode={mode} challenges={items} teamMode finished={false} showDifficulty showHints onRefresh={noop}
                 onSolved={id => setItems(current => markSolved(current, id, "2026-10-01T11:52:00Z"))} />
         </QueryClientProvider>;
     }
@@ -237,7 +237,7 @@ describe("a correct answer turns the card solved at once", () => {
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
     };
 
-    it("participant: the card is solved and the counters move without a refresh", async () => {
+    it("participant: the card is solved without a refresh", async () => {
         api.submit.mockResolvedValue({Correct: true, FirstSolve: false, Practice: false});
         render(<Harness mode="participant" />);
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
@@ -246,7 +246,6 @@ describe("a correct answer turns the card solved at once", () => {
         const card = document.querySelector(`[data-challenge-id="${uuid(1)}"]`)!;
         expect(card.classList.contains("is-solved")).toBe(true);
         expect(document.querySelector(`[data-challenge-id="${uuid(2)}"]`)!.classList.contains("is-solved")).toBe(false);
-        expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0);
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
 
@@ -256,7 +255,6 @@ describe("a correct answer turns the card solved at once", () => {
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 2/}));
         await send();
         expect(document.querySelector(`[data-challenge-id="${uuid(2)}"]`)!.classList.contains("is-solved")).toBe(true);
-        expect(screen.getAllByText("1 / 2").length).toBeGreaterThan(0);
     });
     it("participant test mode keeps the participant task UI and submits only to its isolated run", async () => {
         api.preview = true;

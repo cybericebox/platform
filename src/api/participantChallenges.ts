@@ -98,7 +98,42 @@ export const challengeSchema = z.object({
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().default(false),
     Practice: z.boolean().default(false),
+    // A reviewed question: the answer waits for a person, or came back with the reviewer's words (null for accepted and annulled ones).
+    ReviewPending: z.boolean().default(false),
+    ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
 });
+// A big task of the board (the exercise of the event): where it stands, what keeps it closed and how far the team is.
+// A closed task sends no story and no questions; Total may be null then, so nothing is given away.
+export const BIG_TASK_STATES = ["open", "closed", "over"] as const;
+export const BIG_TASK_REASONS = ["", "time", "button", "dependency", "confirmation", "part"] as const;
+export const bigTaskSchema = z.object({
+    ID: id, Name: z.string(),
+    Story: z.unknown().nullish().transform(value => value ?? null),
+    // A path of the API (/api/events/{e}/teams/exercises/{id}/cover): the address of the API goes in front. Only here, never on a question.
+    CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
+    Order: z.number().int().default(0),
+    State: z.enum(BIG_TASK_STATES).catch("open"),
+    Reason: z.enum(BIG_TASK_REASONS).catch(""),
+    OpensAt: z.string().nullish().transform(value => value ?? null),
+    ClosesAt: z.string().nullish().transform(value => value ?? null),
+    After: z.array(z.object({ID: id, Name: z.string()})).nullish().transform(value => value ?? []),
+    Total: z.number().int().nullish().transform(value => value ?? null),
+    Solved: z.number().int().default(0),
+});
+export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
+// A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
+// tasks), challenge.submit (answers and hints), lab.access (machines and VPN).
+export const BLOCKS_VIEW = "challenge.view";
+export const BLOCKS_SUBMIT = "challenge.submit";
+export const BLOCKS_LAB = "lab.access";
+export const blockingSchema = z.object({
+    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().default(""), Slug: z.string().default(""), Title: z.string().default(""),
+    Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
+});
+export type BoardBlocking = z.infer<typeof blockingSchema>;
+export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? "/forms" : `/${blocking.Slug}`;
+// The items that hold one capability back.
+export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({
     ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean().default(false),
@@ -116,6 +151,8 @@ export const ownBoardSchema = z.object({
     Challenges: z.array(challengeSchema).nullish().transform(value => value ?? []),
     Stages: z.array(boardStageSchema).nullish().transform(value => value ?? []),
     ServerNow: z.string(),
+    BigTasks: z.array(bigTaskSchema).nullish().transform(value => value ?? []),
+    Blocking: z.array(blockingSchema).nullish().transform(value => value ?? []),
     CurrentStage: currentStageSchema.nullish().transform(value => value ?? null),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,

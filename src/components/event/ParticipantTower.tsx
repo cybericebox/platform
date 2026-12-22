@@ -1,0 +1,130 @@
+"use client";
+
+import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
+import Link from "next/link";
+import {usePathname} from "next/navigation";
+import {useQuery} from "@tanstack/react-query";
+import {ChevronLeft, ChevronRight, FileText, Flag, Menu, UsersRound, X} from "lucide-react";
+import type {PublicEventInfo} from "@/api/publicEventInfo";
+import {getNavigationPages} from "@/api/navigationPages";
+import {t} from "@/i18n/t";
+import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
+import {EventBrandLogo} from "./EventBrandLogo";
+import {AccountMenu} from "./EventNavigation";
+import {InboxButton} from "./InboxButton";
+import {VpnTowerItem} from "./vpn/EventVpn";
+import {comparePageOrder} from "./content/pageNavigationOrder";
+import {useDrawerContract} from "./manage/useDrawerContract";
+import type {ParticipantContextValue} from "./ParticipantShell";
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+// Time left until the finish while the event runs; nothing before the start, after the finish or without a finish.
+export function towerClock(event: Pick<PublicEventInfo, "StartTime" | "FinishTime">, now: number): string | null {
+    const start = Date.parse(event.StartTime);
+    const finish = event.FinishTime ? Date.parse(event.FinishTime) : NaN;
+    if (!Number.isFinite(finish) || now >= finish || (Number.isFinite(start) && now < start)) return null;
+    const total = Math.floor((finish - now) / 1000);
+    return `${pad(Math.floor(total / 3600))}:${pad(Math.floor(total / 60) % 60)}:${pad(total % 60)}`;
+}
+
+function TowerClock({event}: {event: PublicEventInfo}) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(id);
+    }, []);
+    const time = towerClock(event, now);
+    if (!time) return null;
+    return <div className="ib-tower__live"><span className="ib-tower__clock" role="timer" aria-live="off" aria-label={t("tower.clock", {time})}>{time}</span></div>;
+}
+
+const collapsedListeners = new Set<() => void>();
+function readCollapsed() {
+    try { return window.localStorage.getItem(STORAGE_TOWER_COLLAPSED) === "1"; } catch { return false; }
+}
+function useCollapsed(): [boolean, (next: boolean) => void] {
+    const value = useSyncExternalStore(listener => { collapsedListeners.add(listener); return () => { collapsedListeners.delete(listener); }; }, readCollapsed, () => false);
+    const set = useCallback((next: boolean) => {
+        try { window.localStorage.setItem(STORAGE_TOWER_COLLAPSED, next ? "1" : "0"); } catch { /* The rail still collapses for this visit when storage is blocked. */ }
+        collapsedListeners.forEach(listener => listener());
+    }, []);
+    return [value, set];
+}
+
+// The participant's frame: the brand sidebar (the tower) and the page. On a phone the sidebar is an overlay
+// that opens from under the top bar (AGENTS.md «Mobile menu»): the bar stays, the page behind is inert, and
+// Esc, a tap outside or a link closes it.
+export function ParticipantFrame({event, participant, children}: {event: PublicEventInfo; participant: ParticipantContextValue; children: ReactNode}) {
+    const path = usePathname() ?? "";
+    const [open, setOpen] = useState(false);
+    const [collapsed, setCollapsed] = useCollapsed();
+    const towerRef = useRef<HTMLElement>(null);
+    const menuRef = useRef<HTMLButtonElement>(null);
+    const mainRef = useRef<HTMLElement>(null);
+    const close = useCallback(() => setOpen(false), []);
+    useDrawerContract({open, onClose: close, drawer: towerRef, opener: menuRef, behind: mainRef});
+    useEffect(() => {
+        if (!open) return;
+        const outside = (pointer: PointerEvent) => {
+            if (pointer.target instanceof Node && (towerRef.current?.contains(pointer.target) || menuRef.current?.contains(pointer.target))) return;
+            close();
+        };
+        const desktop = window.matchMedia?.("(min-width: 768px)");
+        const onWide = () => { if (desktop?.matches) close(); };
+        document.addEventListener("pointerdown", outside, true);
+        desktop?.addEventListener?.("change", onWide);
+        return () => {
+            document.removeEventListener("pointerdown", outside, true);
+            desktop?.removeEventListener?.("change", onWide);
+        };
+    }, [open, close]);
+    const pages = useQuery({
+        queryKey: ["event-navigation-pages", event.EventID, true],
+        queryFn: () => getNavigationPages(event.EventID),
+        retry: false, refetchOnWindowFocus: false,
+    });
+    const organizerPages = useMemo(() => [...(pages.data ?? [])].sort(comparePageOrder), [pages.data]);
+    const teamMode = participant.participantInfo.Participation === 1;
+    const link = (href: string, label: string, icon: ReactNode) => <Link className="ib-tower__item" href={href} aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined} onClick={close}>{icon}<span className="ib-tower__label">{label}</span></Link>;
+    return <div className={`ib-event-shell event-participant-shell${collapsed ? " is-collapsed" : ""}${open ? " is-drawer-open" : ""}`}>
+        <div className="ib-event-shell__layout">
+            <header className="ib-event-shell__mbar ib-mass ib-mass-waves">
+                <button ref={menuRef} className="ib-event-shell__mbtn" type="button" aria-label={open ? t("nav.closeMenu") : t("nav.openMenu")} aria-expanded={open} aria-controls="event-tower" onClick={() => setOpen(value => !value)}>{open ? <X className="ib-icon" aria-hidden="true" /> : <Menu className="ib-icon" aria-hidden="true" />}</button>
+                <span className="ib-event-shell__mname">{event.Name}</span>
+                <MobileClock event={event} />
+            </header>
+            <aside id="event-tower" ref={towerRef} className="ib-tower ib-mass ib-mass-waves" aria-label={t("tower.menu")}>
+                <div className="ib-tower__head">
+                    <Link href="/" className="event-tower__brand" aria-label={t("nav.brand", {name: event.Name})} onClick={close}><EventBrandLogo event={event} className="ib-tower__crest" /></Link>
+                    <div className="ib-tower__title"><b className="ib-tower__event">{event.Name}</b></div>
+                    <button className="event-tower__collapse" type="button" aria-label={t(collapsed ? "tower.expand" : "tower.collapse")} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronRight className="ib-icon" aria-hidden="true" /> : <ChevronLeft className="ib-icon" aria-hidden="true" />}</button>
+                </div>
+                <TowerClock event={event} />
+                <nav className="ib-tower__nav" aria-label={t("nav.sections")}>
+                    {link("/challenges", t("nav.challenges"), <Flag className="ib-icon" aria-hidden="true" />)}
+                    <hr className="ib-tower__sep" />
+                    {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
+                    {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
+                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />
+                </nav>
+                <div className="ib-tower__foot">
+                    <VpnTowerItem />
+                    <div className="ib-tower__me"><AccountMenu event={event} approved pinned theme tower={{team: participant.ownTeam?.Name ?? null}} /></div>
+                </div>
+            </aside>
+            <main ref={mainRef} id="main" tabIndex={-1} className="ib-event-shell__main event-guest-main">{children}</main>
+        </div>
+        <button className="ib-event-shell__backdrop" type="button" tabIndex={-1} aria-label={t("nav.closeMenu")} onClick={close} />
+    </div>;
+}
+
+function MobileClock({event}: {event: PublicEventInfo}) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(id);
+    }, []);
+    const time = towerClock(event, now);
+    return time ? <span className="ib-event-shell__mclock" role="timer" aria-live="off" aria-label={t("tower.clock", {time})}>{time}</span> : null;
+}

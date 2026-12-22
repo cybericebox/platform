@@ -50,7 +50,8 @@ function identityHref(path: string, event: PublicEventInfo) {
 // Unified account menu (utils/accountMenu): the same name/email header, entries, labels and
 // icons as in every app; the event's own items follow the platform links.
 
-function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean}) {
+// tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
+export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {
     const [open, setOpen] = useState(false);
     const [signOutError, setSignOutError] = useState(false);
     const router = useRouter();
@@ -99,12 +100,12 @@ function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "eve
     };
     const leave = () => navigate(() => void performLeave());
     return <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild><button className="event-account__trigger" type="button" aria-label={t("account.menu")} aria-expanded={open}><span className="event-account__avatar" aria-hidden="true">{picture ? (
+        <PopoverTrigger asChild><button className={tower ? "ib-tower__who" : "event-account__trigger"} type="button" aria-label={t("account.menu")} aria-expanded={open}><span className={tower ? "ib-tower__avatar" : "event-account__avatar"} aria-hidden="true">{picture ? (
             // The API returns an origin-specific media URL; this app is statically exported.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={picture} alt="" width={32} height={32} referrerPolicy="no-referrer" />
-        ) : avatarInitials || <UserRound size={18} />}</span></button></PopoverTrigger>
-        <PopoverContent align="end" sideOffset={8} collisionPadding={12} className="event-account__menu">
+        ) : avatarInitials || <UserRound size={18} />}</span>{tower && <span className="ib-tower__person"><b>{`${profile.data?.FirstName ?? ""} ${profile.data?.LastName ?? ""}`.trim() || profile.data?.Email}</b>{tower.team && <small>{tower.team}</small>}</span>}</button></PopoverTrigger>
+        <PopoverContent align={tower ? "start" : "end"} side={tower ? "top" : "bottom"} sideOffset={8} collisionPadding={12} className="event-account__menu">
             {profile.data && <div className="event-account__head">
                 <b>{`${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email}</b>
                 <span>{profile.data.Email}</span>
@@ -127,7 +128,7 @@ function AccountMenu({event, approved, pinned, theme}: Required<Pick<Props, "eve
             <a href={COOKIE_POLICY_HREF} data-manual-draft-navigation aria-label={t(ACCOUNT_MENU_LABELS.cookiesAria)} onClick={e => {
                 e.preventDefault(); setOpen(false); window.setTimeout(openConsentSettings, 0);
             }}><ACCOUNT_MENU_ICONS.cookies {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.cookies)}</a>
-            {inManage && <FeedbackLink app={t("feedback.appEvent", {name: event.Name})}><MessageSquare {...ACCOUNT_MENU_ICON_PROPS} />{t("feedback.link")}</FeedbackLink>}
+            {(inManage || tower) && <FeedbackLink app={t("feedback.appEvent", {name: event.Name})}><MessageSquare {...ACCOUNT_MENU_ICON_PROPS} />{t("feedback.link")}</FeedbackLink>}
             <hr className="event-account__sep" />
             <button type="button" onClick={() => void leave()}><ACCOUNT_MENU_ICONS.signOut {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.signOut)}</button>
             {signOutError && <p className="event-account__error" role="alert">{t("account.signOutFailed")}</p>}

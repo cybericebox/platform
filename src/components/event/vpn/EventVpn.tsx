@@ -143,6 +143,18 @@ export function VpnHeaderButton() {
     </button>}</EventTooltip>;
 }
 
+// The participant sidebar entry: «VPN» while connected, «VPN not connected» otherwise; the full status is the tooltip.
+export function VpnTowerItem() {
+    const {available, ready, connected, checkFailed, openVpn} = useEventVpn();
+    if (!available) return null;
+    const state = vpnConnectionState(ready, connected);
+    const status = t(!ready && checkFailed ? "vpn.header.checkFailed" : ready && connected === null ? "vpn.header.unknown" : `vpn.header.${state}`);
+    return <button type="button" className={`ib-tower__item event-tower-vpn is-${state}`} aria-label={status} title={status} onClick={openVpn}>
+        <VpnConnectionIcon ready={ready} connected={connected} />
+        <span className="ib-tower__label">{t(connected === true ? "nav.pin.vpn" : "tower.vpnOff")}</span>
+    </button>;
+}
+
 export function vpnConnectionState(ready: boolean, connected: boolean | null): "pending" | "available" | "connected" {
     return !ready ? "pending" : connected === true ? "connected" : "available";
 }

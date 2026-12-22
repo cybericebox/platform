@@ -36,6 +36,12 @@ describe("HintsBlock", () => {
         expect(screen.getAllByRole("button", {name: /^Відкрити підказку/})).toHaveLength(2);
     });
 
+    it("keeps the hints shut while a page holds back the answers", () => {
+        render(<HintsBlock challenge={challenge} eventID="e" moderators={false} chargeMode="reward" locked onUnlocked={() => {}} />);
+        expect(screen.getByText("Дивіться у заголовки")).toBeTruthy();
+        expect(screen.queryByRole("button", {name: /^Відкрити підказку/})).toBeNull();
+    });
+
     it("confirms a paid hint with the mode effect before unlocking", async () => {
         unlock.mockResolvedValue({});
         const onUnlocked = vi.fn();

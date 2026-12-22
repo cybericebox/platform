@@ -4,6 +4,7 @@
 export const STORAGE_INBOX_READ = "cib_inbox_read";
 export const STORAGE_RETURN_ADMIN = "cib_return_admin";
 export const STORAGE_TEAM_JOIN_CODE = "cib_team_join_code";
+export const STORAGE_TOWER_COLLAPSED = "cib_tower_collapsed";
 const SITE_BANNER_DISMISSED = "cib_site_banner_dismissed";
 const MANAGE_SETS_OPEN = "cib_manage_sets_open";
 const INTEGRITY_THRESHOLDS = "cib_integrity_thresholds";

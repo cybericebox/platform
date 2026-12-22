@@ -31,7 +31,7 @@ function mount(challenge: OwnChallenge = task, mode: BoardMode = "participant", 
     api.preview = mode === "preview";
     const actual = mode === "preview" ? {...challenge, Lab: null, PreviewSelectionID: "selection", PreviewDynamic: true, PreviewCanStart: true, PreviewRunID: "run"} : challenge;
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
-    const renderBoard = (value = actual) => <QueryClientProvider client={client}><Board challenges={[value]} eventID="event" mode={mode} teamMode={false} finished={finished} showDifficulty showHints onRefresh={() => {}} /></QueryClientProvider>;
+    const renderBoard = (value = actual) => <QueryClientProvider client={client}><Board view="tiles" challenges={[value]} eventID="event" mode={mode} teamMode={false} finished={finished} showDifficulty showHints onRefresh={() => {}} /></QueryClientProvider>;
     const view = render(renderBoard());
     const key = ["event-challenge-lab", mode, "event", actual.EventChallengeID];
     return {...view, client, key, actual, update: (value: OwnChallenge) => view.rerender(renderBoard(value)), tile: () => view.container.querySelector<HTMLButtonElement>("[data-challenge-id]")!};

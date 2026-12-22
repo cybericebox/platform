@@ -30,7 +30,7 @@ function task(n: number, group: number, extra: Partial<OwnChallenge> = {}): OwnC
 
 function renderBoard(challenges: OwnChallenge[], stages: BoardStage[], nextOpensAt: string | null = null) {
     return render(<QueryClientProvider client={new QueryClient()}>
-        <Board eventID="e" mode="participant" challenges={challenges} stages={stages} nextOpensAt={nextOpensAt} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
+        <Board view="tiles" eventID="e" mode="participant" challenges={challenges} stages={stages} nextOpensAt={nextOpensAt} teamMode finished={false} showDifficulty showHints onRefresh={() => {}} />
     </QueryClientProvider>);
 }
 const names = () => screen.queryAllByRole("button").map(button => button.getAttribute("data-challenge-id") ? button.querySelector(".ib-tile__name")?.textContent : null).filter(Boolean);
@@ -128,7 +128,7 @@ it("keeps fully solved groups as one quiet line under Open, counting practice as
     renderBoard([task(1, 1, {SolvedAt: "2026-10-01T09:00:00Z", AwardedPoints: 75}), task(2, 1, {Practice: true}), task(3, 2)], []);
     fireEvent.click(status("Відкриті"));
     const done=screen.getByRole("region",{name:"Група 1"});
-    expect(done.textContent).toContain("2 / 2"); expect(done.querySelector(".ib-tiles")).toBeNull();
+    expect(done.textContent).toBe("Група 1"); expect(done.querySelector(".ib-tiles")).toBeNull();
     expect(names()).toEqual(["Завдання 3"]);
 });
 it("the multi-group menu keeps choices open, searches above its scrolling options and shares repeated URL parameters", async () => {

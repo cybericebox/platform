@@ -3,12 +3,12 @@ import {afterEach, expect, it, vi} from "vitest";
 import {cleanup, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
-import {ParticipantShell} from "./ParticipantShell";
 import {GuestShell} from "./GuestShell";
 
 const route = vi.hoisted(() => ({pathname: "/p/rules"}));
-vi.mock("next/navigation", () => ({usePathname: () => route.pathname}));
-vi.mock("./EventNavigation", () => ({EventNavbar: () => <nav aria-label="Event navigation" />}));
+vi.mock("next/navigation", () => ({usePathname: () => route.pathname, useRouter: () => ({push: vi.fn()})}));
+vi.mock("./EventNavigation", () => ({EventNavbar: () => <nav aria-label="Event navigation" />, AccountMenu: () => <button type="button">Account</button>}));
+vi.mock("./InboxButton", () => ({InboxButton: () => <button type="button">Inbox</button>}));
 
 const event = {
     EventID: "01900000-0000-7000-8000-000000000001", Tag: "test", Name: "Test",
@@ -51,9 +51,9 @@ it.each(["guest", "participant"])("places announcements before navigation in the
     const content = <p>Page content</p>;
     render(<QueryClientProvider client={client}>{kind === "guest"
         ? <GuestShell event={event} authenticated={false}>{content}</GuestShell>
-        : <ParticipantShell event={event} participantInfo={{HasInfrastructureChallenges: false} as never} ownTeam={null}>{content}</ParticipantShell>}
+        : <GuestShell event={event} authenticated participant={{event, participantInfo: {HasInfrastructureChallenges: false} as never, ownTeam: null}}>{content}</GuestShell>}
     </QueryClientProvider>);
     const announcement = await screen.findByText("Announcement");
-    const navigation = screen.getByRole("navigation", {name: "Event navigation"});
+    const navigation = kind === "guest" ? screen.getByRole("navigation", {name: "Event navigation"}) : screen.getByRole("complementary");
     expect(announcement.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
