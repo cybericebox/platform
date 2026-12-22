@@ -13,6 +13,13 @@ import {liveLogoURL} from "./liveLayout";
 export const liveShadeMax = 90;
 export const liveShadeDefault = 50;
 
+// Over a picture the muted text is stronger: it lies on a place the organizer cannot see from the settings.
+const derivedOverImage = {
+    "--live-dim": "color-mix(in srgb, var(--live-bg), var(--live-ink) 88%)",
+    "--live-faint": "color-mix(in srgb, var(--live-bg), var(--live-ink) 74%)",
+};
+export const liveImageFaint = 0.74;
+
 // Lines, dimmed text and tiles are the text colour mixed into the background.
 const derived = {
     "--live-dim": "color-mix(in srgb, var(--live-bg), var(--live-ink) 76%)",
@@ -58,6 +65,7 @@ export function liveBrandStyle(brand: LiveBrand | undefined, mode: LiveLayout["t
         const shade = Math.min(liveShadeMax, Math.max(0, brand.shade ?? liveShadeDefault)) / 100;
         const veil = `color-mix(in srgb, ${background} ${Math.round(shade * 100)}%, transparent)`;
         const panel = liveImagePanel(background, text, shade);
+        Object.assign(style, derivedOverImage);
         style["--live-panel"] = `${Math.round(panel.alpha * 100)}%`;
         style.backgroundImage = `linear-gradient(${veil}, ${veil}), url("${image.replace(/["\\\n]/g, "")}")`;
         style.backgroundSize = "cover";
@@ -67,7 +75,7 @@ export function liveBrandStyle(brand: LiveBrand | undefined, mode: LiveLayout["t
 }
 
 // A block over a picture lies on a layer of the background colour (“panel”), as thick as the text needs: the dimmed
-// text (--live-dim, 76% of the text colour) must keep 4.5:1 to the worst place under the veil, the lightest,
+// text (--live-faint, the weakest, 74% of the text colour over a picture) must keep 4.5:1 to the worst place under the veil, the lightest,
 // the darkest and the middle one. A picture that cannot be made readable even under the thickest layer is warned about.
 export const livePanelMax = 0.85;
 // Thicker than this hides most of the picture.
@@ -86,7 +94,7 @@ function blend(top: string, bottom: string, part: number): string {
 
 // The layer (0..livePanelMax) a block needs over a picture, and whether it is enough.
 export function liveImagePanel(background: string, text: string, shade: number): {alpha: number; enough: boolean} {
-    const dim = blend(text, background, 0.76);
+    const dim = blend(text, background, liveImageFaint);
     const veiled = ["#FFFFFF", "#808080", "#000000"].map(pixel => blend(background, pixel, shade));
     for (let alpha = 0; alpha <= livePanelMax + 1e-9; alpha += 0.05) {
         if (veiled.every(under => (colorContrast(dim, blend(background, under, alpha)) ?? 21) >= liveTextContrastMin)) return {alpha: Math.round(alpha * 100) / 100, enough: true};
