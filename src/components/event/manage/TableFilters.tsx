@@ -24,6 +24,9 @@ function FilterControl({spec, draft, onChange}: {spec: FilterSpec; draft: Filter
                 aria-label={t("manage.table.filters.containsLabel", {label: spec.label})} onChange={event => onChange({op, text: event.target.value})} />}
         </div>;
     }
+    case "one":
+        return <EventSelect ariaLabel={spec.label} value={draft.values?.[0] ?? ""} onValueChange={value => onChange({values: value ? [value] : []})}
+            options={[{value: "", label: t("manage.table.filters.any")}, ...(spec.options ?? [])]} />;
     case "any":
         return <div className="event-table-filters__options">{(spec.options ?? []).map(option => <EventCheckbox key={option.value} label={option.label} checked={!!draft.values?.includes(option.value)}
             onCheckedChange={checked => onChange({values: checked ? [...(draft.values ?? []), option.value] : (draft.values ?? []).filter(value => value !== option.value)})} />)}</div>;
@@ -87,11 +90,12 @@ export function TableFilterChips({specs, drafts, onChange, onReset, extra}: {spe
 }
 
 // A sortable column header: click toggles asc/desc, aria-sort reflects it.
-export function SortHeader({columnKey, label, sort, onSort, sortable = true, children}: {columnKey: string; label: string; sort: TableSort; onSort: (sort: TableSort) => void; sortable?: boolean; children?: ReactNode}) {
-    if (!sortable) return <th scope="col">{label}{children}</th>;
+export function SortHeader({columnKey, label, sort, onSort, sortable = true, numeric = false, className, children}: {columnKey: string; label: string; sort: TableSort; onSort: (sort: TableSort) => void; sortable?: boolean; numeric?: boolean; className?: string; children?: ReactNode}) {
+    const classes = [numeric ? "ib-num" : "", className ?? ""].filter(Boolean).join(" ") || undefined;
+    if (!sortable) return <th scope="col" className={classes}>{label}{children}</th>;
     const active = sort.key === columnKey;
     const Icon = !active ? ArrowUpDown : sort.desc ? ArrowDown : ArrowUp;
-    return <th scope="col" aria-sort={active ? sort.desc ? "descending" : "ascending" : "none"}>
+    return <th scope="col" className={classes} aria-sort={active ? sort.desc ? "descending" : "ascending" : "none"}>
         <button type="button" className={`event-table-filters__sort${active ? " is-active" : ""}`} onClick={() => onSort(nextSort(sort, columnKey))}>{label}<Icon size={14} aria-hidden="true" /></button>
         {children}
     </th>;
