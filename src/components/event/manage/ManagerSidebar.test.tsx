@@ -73,7 +73,7 @@ describe("participation navigation", () => {
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
             ["Перелік завдань", "/manage/exercises"],
             ["Групи й порядок", "/manage/exercise-groups"],
-            ["Налаштування", "/manage/challenge-settings"],
+            ["Оцінювання й підказки", "/manage/challenge-settings"],
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],
             ["Ресурси", "/manage/resources"],
@@ -94,7 +94,7 @@ describe("participation navigation", () => {
     it("lists the settings page and the sending journal under notifications", () => {
         renderSidebar(0);
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
-        expect(screen.getByRole("link", {name: "Налаштування"}).getAttribute("href")).toBe("/manage/mail");
+        expect(screen.getByRole("link", {name: "Відправник листів"}).getAttribute("href")).toBe("/manage/mail");
         expect(screen.getByRole("link", {name: "Журнал надсилання"}).getAttribute("href")).toBe("/manage/mail-journal");
     });
 
@@ -137,7 +137,7 @@ describe("participation navigation", () => {
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
         const group = document.getElementById("event-manage-group-notifications")!;
         const order = Array.from(group.children).map(node => node.tagName === "HR" ? "|" : node.textContent?.trim());
-        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Налаштування", "|", "Журнал надсилання"]);
+        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Відправник листів", "|", "Журнал надсилання"]);
         expect(group.querySelector('a[href="/manage/mail"]')).toBeTruthy();
     });
 

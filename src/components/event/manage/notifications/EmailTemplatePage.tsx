@@ -156,7 +156,7 @@ export function EmailTemplatePage({signal, versionID}: {signal: string; versionI
     // One orange notice under the header: the untouched platform template, or a read-only copy (published/older version). A draft has none.
     const readOnlyHint = templateReadOnlyHint(mode, canManage);
     return <div className="event-manage-settings event-template-page">
-        <TemplateHeader backHref={BASE} backLabel={t("manage.email.title")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
+        <TemplateHeader backHref={BASE} backLabel={t("manage.nav.emailTemplates")} title={label.title} tag={<TemplateStatusTag status={mode === "platform" || mode === "none" ? "platform" : template!.Status} />}
             actions={<>
                 {subscription && <EventSwitch checked={subscription.Enabled} disabled={!canManage || subscription.Required} ariaLabel={t("manage.notifications.switchHeadLabel")} label={t("manage.notifications.switchShort")} onCheckedChange={toggle} />}
                 {canManage && template && <EventButton className="ib-btn" type="button" disabled={testing || busy} busy={testing} busyLabel={t("common.busy.sending")} onClick={() => void sendTest()}><Send size={15} /> {t("manage.email.sendTest")}</EventButton>}

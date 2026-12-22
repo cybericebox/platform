@@ -129,7 +129,7 @@ export function ChallengeSettings() {
     }
 
     return <div className="event-manage-settings event-manage-general event-challenge-settings">
-        <header className="event-manage-heading"><div><h1>{t("manage.challenges.settings.title")}</h1><p>{t("manage.challenges.settings.subtitle")}</p></div></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.challengeSettings")}</h1><p>{t("manage.challenges.settings.subtitle")}</p></div></header>
         <form className="event-manage-section" aria-labelledby="scoring-title" onSubmit={save}>
             <div className="event-manage-section__head"><h2 id="scoring-title">{t("manage.challenges.scoring.title")}</h2><p>{t("manage.challenges.scoring.subtitle")}</p></div>
             <fieldset className="event-challenge-settings__kind" disabled={disabled}>

@@ -8,7 +8,7 @@ describe("manager location titles", () => {
     });
 
     it("keeps the list and journal titles", () => {
-        expect(managerLocationTitle("/manage/email", [])).toBe("Електронні листи");
+        expect(managerLocationTitle("/manage/email", [])).toBe("Шаблони листів");
         expect(managerLocationTitle("/manage/mail-journal", [])).toBe("Журнал надсилання");
     });
 

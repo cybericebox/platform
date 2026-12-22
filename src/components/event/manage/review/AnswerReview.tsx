@@ -49,7 +49,7 @@ export function AnswerReview() {
     if (queue.isError && !queue.data) return <EventLoadError message={t("manage.review.loadFailed")} error={queue.error} onRetry={() => void queue.refetch()} />;
     if (!queue.data) return <EventLoading event={event} />;
     return <div className="event-manage-settings event-review">
-        <header className="event-manage-heading"><div className="event-review__title"><h1>{t("manage.review.title")}</h1>{queue.data.Total > 0 && <span className="ib-counter ib-counter--quiet" aria-label={t("manage.review.waiting", {count: queue.data.Total})}>{queue.data.Total}</span>}</div></header>
+        <header className="event-manage-heading"><div className="event-review__title"><h1>{t("manage.nav.answerReview")}</h1>{queue.data.Total > 0 && <span className="ib-counter ib-counter--quiet" aria-label={t("manage.review.waiting", {count: queue.data.Total})}>{queue.data.Total}</span>}</div></header>
         {conflict && <p className="ib-form__error event-review__conflict" role="alert">{conflict.by && conflict.by === me?.ID ? t("manage.review.decidedByYou", {time: decisionTime(conflict.at)}) : conflict.byName ? t("manage.review.decidedByName", {name: conflict.byName, time: decisionTime(conflict.at)}) : t("manage.review.decidedByOther", {time: decisionTime(conflict.at)})}</p>}
         {!current ? <section className="event-manage-section event-review__empty"><EmptyState message={t("manage.review.empty")} /></section>
             : <div className="event-review__grid">

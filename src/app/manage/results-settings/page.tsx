@@ -76,7 +76,7 @@ export default function ResultsSettingsPage() {
     const freezeHint = !inRange(value.FreezeMinutes, 1, 1440) ? t("manage.results.settings.freezeMinutesRange")
         : freezeAt && event.FinishTime ? t("manage.results.settings.freezeAt", {freeze: clockLabel(freezeAt), finish: clockLabel(event.FinishTime)}) : t("manage.results.settings.freezeDependsOnFinish");
     return <form className="event-manage-settings event-manage-general event-results-settings" onSubmit={save}>
-        <header className="event-manage-heading"><div><h1>{t("manage.results.settings.title")}</h1><p>{t("manage.results.settings.subtitle")}</p></div></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.resultsSettings")}</h1><p>{t("manage.results.settings.subtitle")}</p></div></header>
         {!canManage && <div className="event-manage-notice" role="status"><Info size={18} aria-hidden="true" />{t("manage.results.settings.readOnly")}</div>}
 
         <section className="event-manage-section" aria-labelledby="results-access-title">
