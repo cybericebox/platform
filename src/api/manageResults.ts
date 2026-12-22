@@ -130,9 +130,17 @@ const settingsSchema = z.object({
     FreezeBannerText: z.string().nullish().transform(value => value ?? ""), FreezeBannerLevel: z.enum(bannerLevels).default("warning"),
     ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(),
     OpenedAt: z.string().nullable(), Freeze: freezeSchema,
+    // What participants see; each takes effect at once on the server and is saved apart from the rest of the form.
+    SolvesVisibility: z.enum(["names", "count", "hidden"]).catch("names"),
+    ShowOwnPoints: z.boolean().nullish().transform(value => value ?? true),
+    ResultsDetail: z.enum(["full", "totals"]).catch("full"),
+    TeamDetail: z.enum(["minimal", "normal", "full"]).catch("normal"),
 });
 export type ResultsSettings = z.infer<typeof settingsSchema>;
-export type ResultsSettingsInput = Omit<ResultsSettings, "OpenedAt" | "Freeze">;
+export const VISIBILITY_KEYS = ["SolvesVisibility", "ShowOwnPoints", "ResultsDetail", "TeamDetail"] as const;
+export type ResultsVisibility = Pick<ResultsSettings, (typeof VISIBILITY_KEYS)[number]>;
+// The form of the page saves all but what participants see: a field left out keeps its saved value on the server.
+export type ResultsSettingsInput = Omit<ResultsSettings, "OpenedAt" | "Freeze" | (typeof VISIBILITY_KEYS)[number]>;
 
 export function resultsSettingsInput(settings: ResultsSettings): ResultsSettingsInput {
     const {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode = "at_finish", FreezeBannerText = "", FreezeBannerLevel = "warning", LiveFreeze, ChartEnabled, ChartTeams, RowsLimit} = settings;
@@ -158,7 +166,7 @@ export async function getResultsSettings(eventID: string): Promise<ResultsSettin
     return manageRequest(eventID, "results-settings", settingsSchema);
 }
 
-export async function putResultsSettings(eventID: string, input: ResultsSettingsInput): Promise<ResultsSettings> {
+export async function putResultsSettings(eventID: string, input: ResultsSettingsInput & Partial<ResultsVisibility>): Promise<ResultsSettings> {
     return manageRequest(eventID, "results-settings", settingsSchema, "PUT", input);
 }
 

@@ -20,6 +20,7 @@ import {freezeBannerData} from "@/utils/freezeBanner";
 import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSwitch} from "@/components/ui/EventSwitch";
+import {ResultsVisibilityChoices} from "@/components/event/manage/ResultsVisibility";
 import "@/components/event/manage/results.css";
 
 function inRange(value: number, min: number, max: number) {
@@ -86,6 +87,8 @@ export default function ResultsSettingsPage() {
                 <small className="event-results-settings__hint">{t("manage.results.settings.staffAlways")}</small>
             </div>
         </section>
+
+        {settings && <ResultsVisibilityChoices eventID={eventID} settings={settings} disabled={disabled} />}
 
         <section className="event-manage-section" aria-labelledby="results-freeze-title">
             <div className="event-manage-section__head"><h2 id="results-freeze-title">{t("manage.results.settings.freeze")}</h2><p>{t("manage.results.settings.freezeSectionHelp")}</p></div>

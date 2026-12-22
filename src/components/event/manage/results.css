@@ -20,3 +20,4 @@
 .event-results-table__solves .ib-num{text-align:right}
 .event-results-settings__select{max-width:160px}
 .event-results-settings__hint{color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular,400)}
+.event-manage-fields-two>.event-manage-field>.ib-seg{justify-self:start}

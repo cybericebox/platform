@@ -6595,5 +6595,19 @@
   "manage.now.startOverlap": "Another part still runs. Close it or change the time.",
   "manage.corrections.notify": "Tell the teams",
   "manage.people.standing.suspended": "Suspended",
-  "manage.people.standing.excluded": "Excluded"
+  "manage.people.standing.excluded": "Excluded",
+  "manage.results.see.title": "What participants see",
+  "manage.results.see.saveFailed": "The choice was not saved",
+  "manage.results.see.solves": "Task solves",
+  "manage.results.see.solves.names": "Who and when",
+  "manage.results.see.solves.count": "Count only",
+  "manage.results.see.solves.hidden": "Nothing",
+  "manage.results.see.table": "Results table",
+  "manage.results.see.table.full": "Full",
+  "manage.results.see.table.totals": "Place and sum only",
+  "manage.results.see.own": "Own points and place",
+  "manage.results.see.team": "Own answers",
+  "manage.results.see.team.minimal": "Result only",
+  "manage.results.see.team.normal": "Last answer",
+  "manage.results.see.team.full": "Full history"
 }

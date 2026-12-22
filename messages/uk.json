@@ -6595,5 +6595,19 @@
   "manage.now.startOverlap": "Ще триває інша частина. Закрийте її або змініть час.",
   "manage.corrections.notify": "Повідомити команди",
   "manage.people.standing.suspended": "Призупинено",
-  "manage.people.standing.excluded": "Виключено"
+  "manage.people.standing.excluded": "Виключено",
+  "manage.results.see.title": "Що бачать учасники",
+  "manage.results.see.saveFailed": "Не вдалося зберегти вибір",
+  "manage.results.see.solves": "Розвʼязки завдань",
+  "manage.results.see.solves.names": "Хто і коли",
+  "manage.results.see.solves.count": "Лише кількість",
+  "manage.results.see.solves.hidden": "Нічого",
+  "manage.results.see.table": "Таблиця результатів",
+  "manage.results.see.table.full": "Повна",
+  "manage.results.see.table.totals": "Лише місце і сума",
+  "manage.results.see.own": "Власні бали й місце",
+  "manage.results.see.team": "Власні відповіді",
+  "manage.results.see.team.minimal": "Лише результат",
+  "manage.results.see.team.normal": "Остання відповідь",
+  "manage.results.see.team.full": "Уся історія"
 }
