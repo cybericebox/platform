@@ -1638,7 +1638,8 @@ type Querier interface {
 	// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
 	// chose) shows. Computed on the open of the page; nothing is kept.
 	ListFairPlayTimeline(ctx context.Context, arg ListFairPlayTimelineParams) ([]ListFairPlayTimelineRow, error)
-	// Pairs of teams of the event whose play also matches: the same wrong answer (normalized, at least 6 characters) to the
+	// Pairs of teams of the event whose play also matches: the same wrong answer (judged wrong: an answer that waits for a person,
+	// is credited or is returned is none; normalized, at least 6 characters) to the
 	// same task, or solves of the same task within 60 seconds (the signals of anti-cheat.md). team_a < team_b. Bounded: only
 	// what happened after since, and at most 1000 pairs of each kind.
 	ListFairplayBehaviourPairs(ctx context.Context, arg ListFairplayBehaviourPairsParams) ([]ListFairplayBehaviourPairsRow, error)

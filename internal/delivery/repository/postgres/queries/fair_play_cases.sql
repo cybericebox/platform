@@ -76,7 +76,7 @@ WITH wrong AS (SELECT a.event_team_id                      AS team_id,
                    AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
                JOIN team_challenges tc ON tc.id = a.team_challenge_id
                WHERE a.event_id = sqlc.arg(event_id)
-                 AND NOT a.effective_correct
+                 AND a.judged_wrong
                  AND btrim(a.answer) <> ''
                GROUP BY a.event_team_id, tc.event_challenge_id, left(lower(btrim(a.answer)), 200)),
      shared AS (SELECT challenge_id, value
@@ -196,7 +196,7 @@ SELECT tc.event_team_id::uuid                                        AS team_id,
        COALESCE(c.snapshot ->> 'name', '')::text                     AS challenge_name,
        s.solved_at::timestamptz                                      AS solved_at,
        (SELECT count(*) FROM effective_challenge_attempts a
-        WHERE a.team_challenge_id = tc.id AND NOT a.effective_correct)::int AS wrong_attempts
+        WHERE a.team_challenge_id = tc.id AND a.judged_wrong)::int AS wrong_attempts
 FROM team_challenges tc
 JOIN team_challenge_solves s ON s.team_challenge_id = tc.id
 LEFT JOIN event_challenges c ON c.id = tc.event_challenge_id

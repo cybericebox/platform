@@ -115,7 +115,7 @@ WITH eligible AS (
              JOIN tasks ON tasks.event_exercise_id = ec.event_exercise_id
              JOIN teams ON teams.id = a.event_team_id
              LEFT JOIN solves so ON so.event_exercise_id = ec.event_exercise_id AND so.team_id = a.event_team_id
-    WHERE NOT a.effective_correct
+    WHERE a.judged_wrong
       AND a.received_at < sqlc.arg(as_of)::timestamptz
       AND (so.solved IS NULL OR so.solved < tasks.subtasks OR a.received_at <= so.done_at)
     GROUP BY ec.event_exercise_id, a.event_team_id

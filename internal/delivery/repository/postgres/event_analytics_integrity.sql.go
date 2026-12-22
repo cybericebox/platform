@@ -147,6 +147,7 @@ SELECT a.id,
        a.user_id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
+       a.reviewed                                                                   AS reviewed,
        a.received_at
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id
@@ -167,6 +168,7 @@ type ListEventIntegrityAttemptsRow struct {
 	UserID          uuid.UUID `json:"user_id"`
 	Answer          string    `json:"answer"`
 	Correct         bool      `json:"correct"`
+	Reviewed        bool      `json:"reviewed"`
 	ReceivedAt      time.Time `json:"received_at"`
 }
 
@@ -194,6 +196,7 @@ func (q *Queries) ListEventIntegrityAttempts(ctx context.Context, eventID uuid.U
 			&i.UserID,
 			&i.Answer,
 			&i.Correct,
+			&i.Reviewed,
 			&i.ReceivedAt,
 		); err != nil {
 			return nil, err

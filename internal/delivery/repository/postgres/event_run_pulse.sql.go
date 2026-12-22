@@ -121,7 +121,7 @@ JOIN team_challenges tc ON tc.id = a.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = $1 AND ee.status <> 2
 WHERE a.event_id = $1
-  AND NOT a.effective_correct
+  AND a.judged_wrong
   AND a.received_at <= $2::timestamptz
 GROUP BY ec.id, ec.snapshot ->> 'name', lower(btrim(left(a.answer, 200)))
 HAVING count(DISTINCT a.event_team_id) >= $3::bigint
@@ -239,7 +239,7 @@ SELECT teams.id AS team_id,
        COALESCE(counting.since, 'epoch'::timestamptz)::timestamptz AS counting_since,
        counting.has_unsolved::boolean AS has_unsolved,
        (SELECT count(*) FROM effective_challenge_attempts a
-        WHERE a.event_id = $1 AND a.event_team_id = teams.id AND NOT a.effective_correct
+        WHERE a.event_id = $1 AND a.event_team_id = teams.id AND a.judged_wrong
           AND a.received_at > GREATEST(COALESCE(last_solve.at, 'epoch'::timestamptz), COALESCE(counting.since, 'epoch'::timestamptz))
           AND a.received_at <= $2::timestamptz)::bigint AS wrong_attempts,
        COALESCE((SELECT max(x.at) FROM (

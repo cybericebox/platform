@@ -234,6 +234,13 @@ func TestSharedWrong(t *testing.T) {
 		same.Attempts = []m.IntegrityAttempt{igAttempt(a, "ICE{flag}", true, 3*time.Hour), igAttempt(b, "ICE{flag}", true, 4*time.Hour)}
 		require.Empty(t, igDetect(same))
 	})
+	t.Run("a reviewed answer is never a wrong answer: waiting, credited or returned, it is not shared", func(t *testing.T) {
+		reviewed := facts
+		first, second := igAttempt(a, "A text two teams both wrote", false, 2*time.Hour), igAttempt(b, "A text two teams both wrote", false, 3*time.Hour)
+		first.Reviewed, second.Reviewed = true, true
+		reviewed.Attempts = []m.IntegrityAttempt{first, igAttempt(a, "ICE{done}", true, 3*time.Hour), second, igAttempt(b, "ICE{done2}", true, 4*time.Hour)}
+		require.Empty(t, igDetect(reviewed))
+	})
 	t.Run("one team repeating itself is not sharing", func(t *testing.T) {
 		alone := m.IntegrityFacts{Solves: []m.IntegritySolve{a}, Attempts: []m.IntegrityAttempt{
 			igAttempt(a, "ICE{repeat}", false, time.Hour), igAttempt(a, "ICE{repeat}", false, 2*time.Hour)}}
