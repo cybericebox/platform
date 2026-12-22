@@ -318,45 +318,6 @@ func sameIDSet(current, proposed []uuid.UUID) bool {
 	return len(known) == 0
 }
 
-// SetEventExerciseVisibility shows or hides a whole set on the participant
-// board: its tasks share one infrastructure, so a set is all-or-nothing.
-func (u *EventUseCase) SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error {
-	link, err := u.activeAttachment(ctx, eventID, eventExerciseID)
-	if err != nil {
-		return err
-	}
-	board, err := u.eventChallenges.List(ctx, link.ID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
-	}
-	changed := false
-	for _, challenge := range board {
-		changed = changed || challenge.Published != published
-	}
-	if !changed {
-		return nil
-	}
-	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
-		if setErr := tx.eventChallenges.SetPublishedForExercise(txCtx, link.ID, published); setErr != nil {
-			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to update set visibility").Err()
-		}
-		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionExerciseVisibility,
-			ObjectType: eventJournalModel.ObjectTask, ObjectID: eventExerciseID,
-			Before: eventJournalModel.Facts{"published": !published}, After: eventJournalModel.Facts{"published": published, "tasks": len(board)}})
-	}); err != nil {
-		return err
-	}
-	if published {
-		if err = u.publishReadyBoardChallenge(ctx, eventID, link.ID); err != nil {
-			return err
-		}
-	}
-	if u.supportsLabAccessPolicy() {
-		return u.RequestEventLabAccessSyncs(ctx, eventID)
-	}
-	return nil
-}
-
 func sameChallengeSet(current []eventChallengeModel.EventChallenge, proposed []uuid.UUID) bool {
 	if len(current) != len(proposed) {
 		return false

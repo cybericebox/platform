@@ -663,9 +663,8 @@ type participantEventInfoResponse struct {
 	TeamAdmitted        *bool      `json:"TeamAdmitted"`
 	MinTeamSize         int32      `json:"MinTeamSize"`
 	MaxTeamSize         int32      `json:"MaxTeamSize"`
-	// ShowDifficulty and HintsDisabled (hints hidden for every task).
+	// ShowDifficulty.
 	ShowDifficulty bool `json:"ShowDifficulty"`
-	HintsDisabled  bool `json:"HintsDisabled"`
 	// HasInfrastructureChallenges: infrastructure allowed AND an active
 	// exercise has a lab topology.
 	HasInfrastructureChallenges bool `json:"HasInfrastructureChallenges"`
@@ -690,7 +689,7 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		Participation: participation, RealName: v.RealName, Pseudonym: v.Pseudonym, DisplayName: v.DisplayName,
 		AllowPseudonyms: v.AllowPseudonyms, PseudonymEditable: v.PseudonymEditable, TeamID: v.TeamID, TeamAdmitted: v.TeamAdmitted,
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
-		ShowDifficulty: v.ShowDifficulty, HintsDisabled: v.HintsDisabled, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
+		ShowDifficulty: v.ShowDifficulty, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
 		HintChargeMode: hintChargeModeName(v.HintChargeMode),
 		BoardView:      v.BoardView.String(),
 	}

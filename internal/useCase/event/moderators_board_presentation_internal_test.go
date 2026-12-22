@@ -18,18 +18,17 @@ func TestModeratorsBoardHonoursTheEventPresentationSettings(t *testing.T) {
 		}
 	}
 
-	shown := applyBoardPresentation(board(), true, false)
+	shown := applyBoardPresentation(board(), true)
 	require.JSONEq(t, `{"name":"Web","difficulty":2}`, string(shown[0].Snapshot))
 	require.True(t, shown[0].HintsEnabled)
 	require.Len(t, shown[0].Hints, 1)
 
-	hidden := applyBoardPresentation(board(), false, true)
+	hidden := applyBoardPresentation(board(), false)
 	require.JSONEq(
 		t,
 		`{"name":"Web"}`,
 		string(hidden[0].Snapshot),
 		"the difficulty is hidden like on the participants' board",
 	)
-	require.False(t, hidden[0].HintsEnabled)
-	require.Empty(t, hidden[0].Hints)
+	require.True(t, hidden[0].HintsEnabled, "hints are decided on the task alone")
 }

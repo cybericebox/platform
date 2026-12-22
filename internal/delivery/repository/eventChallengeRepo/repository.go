@@ -45,6 +45,11 @@ type Queries interface {
 	DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error
 	DeleteEventChallengesByIDs(ctx context.Context, arg postgres.DeleteEventChallengesByIDsParams) error
 	UnpublishEventExerciseChallenges(ctx context.Context, eventExerciseID uuid.UUID) error
+	CountEventTaskHints(ctx context.Context, eventID uuid.UUID) (postgres.CountEventTaskHintsRow, error)
+	SetEventHintsEnabled(ctx context.Context, arg postgres.SetEventHintsEnabledParams) (int64, error)
+	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventModuleShowingRow, error)
+	MarkEventModuleNotice(ctx context.Context, arg postgres.MarkEventModuleNoticeParams) (int64, error)
+	ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 	SetEventExerciseChallengesPublished(ctx context.Context, arg postgres.SetEventExerciseChallengesPublishedParams) error
 	MaxEventChallengeOrder(ctx context.Context, eventExerciseID uuid.UUID) (int32, error)
 	ListUnpublishedEventChallenges(
@@ -151,7 +156,7 @@ func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([
 	out := make([]BigTaskQuestion, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID,
-			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: optionalTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: optionalTime(row.CloseAt),
+			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: knownTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: knownTime(row.CloseAt),
 			Stage: eventModel.StagePhase(row.StagePhase), StageChosen: row.StageChosen, At: row.At})
 	}
 	return out, nil

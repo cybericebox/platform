@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"fmt"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	"testing"
 	"time"
 
@@ -156,8 +157,8 @@ func TestBoardNeverTakesBackWhatATeamWasShown(t *testing.T) {
 	require.NoError(t, err)
 	check("stand recreated")
 
-	require.NoError(t, f.uc.SetEventExerciseVisibility(ctx, f.eventID, set.exerciseID, false))
-	require.NoError(t, f.uc.SetEventExerciseVisibility(ctx, f.eventID, set.exerciseID, true))
+	require.NoError(t, showModule(ctx, f.uc, f.eventID, set.exerciseID, eventExerciseModel.OpenNotChosen))
+	require.NoError(t, showModule(ctx, f.uc, f.eventID, set.exerciseID, eventExerciseModel.OpenWithPart))
 	check("hidden and published again")
 
 	synced, err := f.uc.SyncTeamCopies(ctx, f.eventID, set.exerciseID)
