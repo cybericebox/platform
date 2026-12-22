@@ -50,7 +50,7 @@ var ErrAnswerTooLong = err.ErrInvalidData.WithObjectCode(model.EventChallengeObj
 // ErrAnswerInvalid: the chosen items do not answer the question (an unknown item, one used twice, or the wrong number
 // of them). Nothing is stored and no attempt is spent.
 var ErrAnswerInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("The chosen answer does not fit the question").WithDetailCode(42)
+	WithMessage("The chosen answer does not fit the task").WithDetailCode(42)
 
 // ErrTooManyAttempts: the flag submission rate limit was hit (HTTP 429); the
 // Retry-After header carries the wait in seconds.
