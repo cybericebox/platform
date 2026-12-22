@@ -17714,6 +17714,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/run/finish": {
+            "post": {
+                "description": "The finish is the clock of the server; answers in flight count, later ones are refused. Only while the event runs (409 otherwise). A second call after a finish by hand changes nothing. There is no way back.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Finish the running event now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runStateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/run/live": {
             "get": {
                 "description": "A signal only: \"run-changed\" with a revision and the clock of the database, at once and then each time the run changes. Read the run state again when it comes. One poller per event reads the revision; a client never polls the database.",
@@ -38494,6 +38541,10 @@ const docTemplate = `{
                 },
                 "JoinPolicy": {
                     "type": "integer"
+                },
+                "ManualFinishAt": {
+                    "description": "ManualFinishAt: finished by hand at this moment (FinishAt stays the schedule).",
+                    "type": "string"
                 },
                 "PlannedFinishAt": {
                     "type": "string"

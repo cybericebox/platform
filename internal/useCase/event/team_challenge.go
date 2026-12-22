@@ -96,6 +96,10 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, err
 	}
 	defer unit.Restore()
+	// Before anything is read: a finish by hand that is being made is waited for, and this answer is judged against it.
+	if err = eventRepo.New(txRepo).LockAnswersShared(txCtx, eventID); err != nil {
+		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the finish of the event").Err()
+	}
 	// The question first, shared with the other answers: a withdrawal or an accepted answer that is being made is waited for,
 	// and the lab and team rows below are taken after it, in the order a correction takes them.
 	if err = eventCorrectionRepo.New(txRepo).LockShared(txCtx, challengeID); err != nil {

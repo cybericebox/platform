@@ -1005,6 +1005,27 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 	return items, nil
 }
 
+const lockEventAnswersShared = `-- name: LockEventAnswersShared :exec
+SELECT pg_advisory_xact_lock_shared(hashtextextended('event-finish:' || $1::uuid::text, 0))
+`
+
+// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+// in flight, and those after it read the finish. An advisory lock, so a stream of answers cannot starve the finish and no
+// autosave of the event waits for them.
+func (q *Queries) LockEventAnswersShared(ctx context.Context, eventID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockEventAnswersShared, eventID)
+	return err
+}
+
+const lockEventFinish = `-- name: LockEventFinish :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || $1::uuid::text, 0))
+`
+
+func (q *Queries) LockEventFinish(ctx context.Context, eventID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockEventFinish, eventID)
+	return err
+}
+
 const lockEventForTeamChange = `-- name: LockEventForTeamChange :one
 SELECT id
 FROM events
@@ -1270,7 +1291,7 @@ WHERE id = $9
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
   -- An extension of what is over writes nothing: the end must be ahead by the same clock.
   AND (NOT $12::boolean
-       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()))
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp() AND manual_finished_at IS NULL))
 `
 
 type UpdateEventRunParams struct {

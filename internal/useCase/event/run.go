@@ -89,6 +89,14 @@ type RunStateView struct {
 	ReservationConflict bool
 }
 
+// closeRunPart shows a part of an event finished by hand: closed, with no button left.
+func closeRunPart(p *RunPartView, at time.Time) {
+	p.Phase, p.Press, p.CanCancel = RunClosed, nil, false
+	if p.EndAt == nil || at.Before(*p.EndAt) {
+		p.EndAt = &at
+	}
+}
+
 // RunPressInput presses the button of the event (PartID nil) or of one part.
 type RunPressInput struct {
 	PartID *uuid.UUID
@@ -159,12 +167,20 @@ func (u *EventUseCase) GetRunState(ctx context.Context, eventID uuid.UUID) (RunS
 		return RunStateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
 	view := RunStateView{Now: now, Parts: []RunPartView{}}
+	// Finished by hand: the event and every part are closed at that moment, whatever their schedule says.
+	finishedByHand := e.Lifecycle.ManualFinishAt
 	if e.Lifecycle.Configured {
 		view.Event = partView(nil, e.Name, eventModel.StageKindTasks, e.Lifecycle.RunWindow(), now)
 	}
 	for _, s := range stages {
 		id := s.ID
 		view.Parts = append(view.Parts, partView(&id, s.Name, s.Kind, s.Window(), now))
+	}
+	if finishedByHand != nil {
+		closeRunPart(&view.Event, *finishedByHand)
+		for i := range view.Parts {
+			closeRunPart(&view.Parts[i], *finishedByHand)
+		}
 	}
 	if view.Readiness, err = u.runReadiness(ctx, eventID, nil, false); err != nil {
 		return RunStateView{}, err
@@ -567,6 +583,9 @@ func (u *EventUseCase) ExtendRun(ctx context.Context, eventID uuid.UUID, in RunE
 		}
 		if !t.e.Lifecycle.Configured {
 			return RunStateView{}, eventModel.ErrEventRunNotStartable.Err()
+		}
+		if t.e.Lifecycle.ManualFinishAt != nil {
+			return RunStateView{}, eventModel.ErrEventRunEnded.Err()
 		}
 		next, err := t.window.PlanExtend(t.now, in.Minutes)
 		if err != nil {

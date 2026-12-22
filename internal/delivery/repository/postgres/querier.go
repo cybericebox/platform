@@ -2189,6 +2189,10 @@ type Querier interface {
 	// the rest of the transaction, so the caps are checked against every earlier
 	// upload (CreateWithinCaps).
 	LockEventAnswerFileUploads(ctx context.Context, uploadedBy uuid.UUID) error
+	// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+	// in flight, and those after it read the finish. An advisory lock, so a stream of answers cannot starve the finish and no
+	// autosave of the event waits for them.
+	LockEventAnswersShared(ctx context.Context, eventID uuid.UUID) error
 	// Corrections of one question go one at a time; the answer options are read under the same lock.
 	LockEventChallengeForCorrection(ctx context.Context, arg LockEventChallengeForCorrectionParams) (LockEventChallengeForCorrectionRow, error)
 	// An answer or a hint takes this before it reads whether the question is withdrawn or which answers are accepted too, and
@@ -2202,6 +2206,7 @@ type Querier interface {
 	LockEventExerciseVariantPick(ctx context.Context, eventExerciseID uuid.UUID) error
 	// Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
 	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	LockEventFinish(ctx context.Context, eventID uuid.UUID) error
 	// Serialize roster creation/change without blocking the KEY SHARE locks of
 	// concurrent answer inserts while we wait for their team admission locks.
 	LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)

@@ -43,8 +43,12 @@ func eventPreviewValues(e eventModel.Event, eventDomain string) map[string]strin
 		"user_email":      "participant@" + e.Tag + "." + eventDomain,
 		"team_name":       usertext.PreviewTeamName,
 	}
-	if e.Lifecycle.FinishAt != nil {
-		values["finish_at"] = kyivTime(*e.Lifecycle.FinishAt)
+	finish := e.Lifecycle.EffectiveFinishAt()
+	if finish == nil {
+		finish = e.Lifecycle.FinishAt // an unscheduled draft has no effective finish yet
+	}
+	if finish != nil {
+		values["finish_at"] = kyivTime(*finish)
 	}
 	return values
 }

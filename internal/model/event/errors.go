@@ -163,6 +163,9 @@ var (
 	// ErrEventRunEnded: what is over is not reopened by an extension.
 	ErrEventRunEnded = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("The event or part has ended or has no end to move").WithDetailCode(85)
+	// ErrEventRunNotRunning: only a running event is finished by hand.
+	ErrEventRunNotRunning = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The event is not running").WithDetailCode(98)
 	// ErrEventRunNotReady: the machines are not ready; the answer lists what is missing.
 	ErrEventRunNotReady = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Machines are not ready: start anyway to open the tasks as they are").WithDetailCode(86)

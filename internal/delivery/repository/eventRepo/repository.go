@@ -34,6 +34,8 @@ type Queries interface {
 	UpdateEventLifecycle(ctx context.Context, arg postgres.UpdateEventLifecycleParams) (int64, error)
 	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
 	GetEventClock(ctx context.Context) (time.Time, error)
+	LockEventAnswersShared(ctx context.Context, eventID uuid.UUID) error
+	LockEventFinish(ctx context.Context, eventID uuid.UUID) error
 	GetEventRunRevision(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionRow, error)
 	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionForParticipantsRow, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
@@ -389,6 +391,16 @@ func (r *Repository) RunRevisionForParticipants(ctx context.Context, id uuid.UUI
 }
 
 // DatabaseNow is the clock of the database.
+// LockAnswersShared is taken by an answer or a hint before anything is read (see LockFinish).
+func (r *Repository) LockAnswersShared(ctx context.Context, eventID uuid.UUID) error {
+	return r.q.LockEventAnswersShared(ctx, eventID)
+}
+
+// LockFinish waits for the answers in flight and holds back the new ones until the transaction ends.
+func (r *Repository) LockFinish(ctx context.Context, eventID uuid.UUID) error {
+	return r.q.LockEventFinish(ctx, eventID)
+}
+
 func (r *Repository) DatabaseNow(ctx context.Context) (time.Time, error) {
 	return r.q.GetEventClock(ctx)
 }
