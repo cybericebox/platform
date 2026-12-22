@@ -230,7 +230,7 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 	if err != nil {
 		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the event journal").Err()
 	}
-	page := JournalPage{Items: make([]JournalEntryView, 0, min(len(rows), pageSize))}
+	page := JournalPage{Items: make([]JournalEntryView, 0, len(rows))}
 	for i, row := range rows {
 		if i == pageSize {
 			page.NextCursor = rows[i-1].ID
