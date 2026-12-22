@@ -6,7 +6,7 @@ import type {ReactNode} from "react";
 
 const api = vi.hoisted(() => ({config: vi.fn(), attachments: vi.fn()}));
 const base = {EventID: "e1", Participation: 1, Registration: 1, ScoreboardVisibility: 2, ParticipantsVisibility: 1, PreviewDescription: "", PreviewPicture: "",
-    MaxTeamSize: 4, MinTeamSize: null, MaxTeams: null as number | null, InfrastructureAllowed: true, AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false,
+    MaxTeamSize: 4, MinTeamSize: null, MaxTeams: null as number | null, InfrastructureAllowed: true, AllowPseudonyms: false, ShowDifficulty: true,
     HintChargeMode: "reward", MaxFlagAttempts: null, TaskRevealMode: "all_ready", Theme: {Brand: "#211A52", Accent: "", Version: 1}, UpdatedAt: ""};
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Event", LogoURL: null}, canManage: true})}));
 vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}));

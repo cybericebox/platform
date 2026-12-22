@@ -6,6 +6,7 @@ import {setEventExerciseVisibility, updateEventBoardChallenge, type EventBoardCh
 import {t} from "@/i18n/t";
 import {attachmentActionError} from "./attachmentModel";
 import type {BoardSet} from "./challengeOrder";
+import {hiddenTasksKey, hintsSwitchKey} from "./taskFlagKeys";
 
 // Saves of one event run one after another, whichever component started them.
 const queues = new Map<string, Promise<void>>();
@@ -41,7 +42,10 @@ export function useBoardMutations(eventID: string) {
 
     function setPublished(attachmentID: string, published: boolean) {
         patchSets(set => set.attachment.ID === attachmentID ? {...set, challenges: set.challenges.map(challenge => ({...challenge, Published: published}))} : set);
-        enqueue(async () => {await setEventExerciseVisibility(eventID, attachmentID, published);}, t("manage.challenges.set.visibilityFailed"));
+        enqueue(async () => {
+            await setEventExerciseVisibility(eventID, attachmentID, published);
+            void queryClient.invalidateQueries({queryKey: hiddenTasksKey(eventID)});
+        }, t("manage.challenges.set.visibilityFailed"));
     }
 
     // One task's PUT: the board cache already shows the change; the PUT carries the task's current board fields
@@ -54,6 +58,7 @@ export function useBoardMutations(eventID: string) {
             const current = find();
             if (!current) return;
             const saved = await updateEventBoardChallenge(eventID, attachmentID, challengeID, {Points: current.Points, HintsEnabled: current.HintsEnabled, MaxFlagAttempts: current.MaxFlagAttempts});
+            void queryClient.invalidateQueries({queryKey: hintsSwitchKey(eventID)});
             const shown = find();
             // Apply the answer only when no newer save waits and it differs from what is shown.
             if ((waiting.get(eventID) ?? 0) <= 1 && shown && JSON.stringify(saved) !== JSON.stringify(shown as EventBoardChallenge)) {

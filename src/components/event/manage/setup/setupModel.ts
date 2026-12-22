@@ -59,7 +59,7 @@ export function buildSetupSteps({config, lifecycle, attachments, content, mail, 
                     ? {id: "challenges", status: "todo", href: "/manage/exercises", detail: "challengesHidden", vars: {count: hidden}}
                     : {id: "challenges", status: "done", href: "/manage/exercises", detail: "challengesReady", vars: {count: active.length}});
         const unseen = (challenges ?? []).filter(challenge => challenge.Hints.length > 0
-            && (config.HintsDisabled || !challenge.HintsEnabled || challenge.Hints.every(hint => hint.Cost === 0))).length;
+            && (!challenge.HintsEnabled || challenge.Hints.every(hint => hint.Cost === 0))).length;
         if (unseen > 0) steps[steps.length - 1].warning = {detail: "challengesHints", vars: {count: unseen}};
 
         // Lab tasks need a reservation the platform administrator makes.

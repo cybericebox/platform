@@ -178,7 +178,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
     const window = chartWindow(event.StartTime, event.FinishTime, now, lastAt);
     const tiles = statTiles({
         solves: data?.Solved ?? 0, firstBloods: data?.Team.FirstBloods ?? 0, hints: data?.Team.Hints ?? 0,
-        hintsEnabled: (simulation.active ? simulation.config?.HintsDisabled : info?.HintsDisabled) === false,
+        hintsEnabled: (data?.Team.Hints ?? 0) > 0,
         attempts: data?.Team.Attempts ?? 0, correct: data?.Team.CorrectAttempts ?? 0, scope: "team",
     }).map(tile => data ? tile : {...tile, value: "—", note: undefined});
     return <div className="event-pp">

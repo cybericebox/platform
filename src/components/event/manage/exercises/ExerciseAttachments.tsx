@@ -37,6 +37,7 @@ import {TaskStatsSummary} from "./TaskStatsSummary";
 import {AverageDifficulty, SubtaskCount} from "./CatalogStats";
 import {InfrastructurePopover, ScoringPopover} from "./SetCardPopovers";
 import {BulkSelectionBar} from "./BulkSelectionBar";
+import {HintsSwitch} from "./HintsSwitch";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {useSetOpenState} from "./useSetOpenState";
 import {useBoardSets} from "./useBoardSets";
@@ -150,6 +151,7 @@ export function ExerciseAttachments() {
         <TaskStatsSummary sets={sets} stages={stages} groups={board.groups.data ?? []} categories={configQuery.data.BoardView === "tiles"} />
         {scoringQuery.data.ForceEventScoring && <p className="event-manage-notice">{t("manage.challenges.task.scoringForcedNotice")}</p>}
         <ResourcePlanSummary eventID={eventID} attachments={sets.map(set => set.attachment)} />
+        <HintsSwitch eventID={eventID} running={lifecycleQuery.data.Status === "started"} canManage={canManage} onSwitched={board.refreshSets} />
         <section className="event-manage-section event-sets" aria-label={t("manage.exercises.sets")}>
             {canManage && sets.length > 0 && <div className="event-bulk-select">
                 <label className="event-bulk-select__all"><input type="checkbox" checked={selected.length > 0 && selected.length === sets.length}
@@ -168,7 +170,7 @@ export function ExerciseAttachments() {
                 const name = attachment.ExerciseName || t("manage.exercises.set");
                 const flagRepeat = flagRepeatText(attachment.FlagsRepeat, name);
                 const stands = challenges.map(challenge => attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null);
-                const summary = setSummary(challenges, configQuery.data.HintsDisabled, stands);
+                const summary = setSummary(challenges, stands);
                 const mismatch = infrastructureMismatch(attachment, configQuery.data.InfrastructureAllowed);
                 const status = setStatus(challenges, mismatch);
                 const shown = challenges.some(challenge => challenge.Published);
@@ -244,7 +246,7 @@ export function ExerciseAttachments() {
                         </div>}
                         {challenges.length === 0 ? <EmptyState compact message={t("manage.exercises.setEmpty")} /> : <ul className="event-task-list">
                             {challenges.map(challenge => <TaskRow key={challenge.ID} eventID={eventID} attachment={attachment} challenge={challenge}
-                                scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} hintsDisabled={configQuery.data.HintsDisabled} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
+                                scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
                                 canManage={canManage} eventAttempts={configQuery.data.MaxFlagAttempts} eventChoiceAttempts={configQuery.data.MaxChoiceAttempts} onSaved={board.refreshSets} onHintsEnabled={(challengeID, enabled) => mutations.setHintsEnabled(attachment.ID, challengeID, enabled)}
                                 onMaxAttempts={(challengeID, limit) => mutations.setMaxFlagAttempts(attachment.ID, challengeID, limit)} />)}
                         </ul>}

@@ -101,7 +101,6 @@ describe("event setup steps", () => {
         const hint = (Cost: number) => ({Cost});
         expect(warning(base({challenges: [{HintsEnabled: true, Hints: [hint(5)]}]}))?.warning).toBeUndefined();
         expect(warning(base({challenges: [{HintsEnabled: false, Hints: [hint(5)]}, {HintsEnabled: true, Hints: [hint(0), hint(0)]}, {HintsEnabled: false, Hints: []}]}))?.warning).toEqual({detail: "challengesHints", vars: {count: 2}});
-        expect(warning(base({config: {...config, HintsDisabled: true}, challenges: [{HintsEnabled: true, Hints: [hint(5)]}]}))?.warning?.vars).toEqual({count: 1});
         expect(warning(base({challenges: [{HintsEnabled: false, Hints: [hint(5)]}]}))?.status).toBe("done");
     });
 });

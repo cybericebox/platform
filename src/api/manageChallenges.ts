@@ -243,3 +243,15 @@ export const updateEventChallengeScoring = (eventID: string, attachmentID: strin
 // Cost null clears the event's price (the hint becomes free).
 export const updateEventChallengeHintCosts = (eventID: string, attachmentID: string, challengeID: string, costs: HintCostInput[]) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/hints`, challengeSchema, "PUT", {Costs: costs});
 export const getHintUnlocks = (eventID: string) => request(eventID, "hint-unlocks", z.array(hintUnlockSchema).nullable().transform(value => value ?? []));
+
+// The strip of the organisers: the tasks participants will not see.
+const hiddenTasksSchema = z.object({Total: z.number().int(), Hidden: z.number().int(), Intended: z.boolean(), Finished: z.boolean()});
+export type HiddenTasks = z.infer<typeof hiddenTasksSchema>;
+export const getHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks", hiddenTasksSchema);
+export const showHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks/show", hiddenTasksSchema, "PUT");
+export const intendHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks/intended", hiddenTasksSchema, "PUT");
+// The one switch of hints: Enabled of the WithHints tasks show them.
+const hintsSwitchSchema = z.object({WithHints: z.number().int(), Enabled: z.number().int()});
+export type HintsSwitch = z.infer<typeof hintsSwitchSchema>;
+export const getEventHints = (eventID: string) => request(eventID, "hints", hintsSwitchSchema);
+export const setEventHints = (eventID: string, enabled: boolean) => request(eventID, "hints", hintsSwitchSchema, "PUT", {Enabled: enabled});

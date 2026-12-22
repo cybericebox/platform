@@ -13,7 +13,7 @@ vi.mock("@/api/manageChallenges", () => ({
 }));
 vi.mock("@/api/manage", async () => ({
     ...(await vi.importActual<typeof import("@/api/manage")>("@/api/manage")),
-    getManageConfig: async () => ({HintsDisabled: false, InfrastructureAllowed: true, MaxFlagAttempts: null}),
+    getManageConfig: async () => ({InfrastructureAllowed: true, MaxFlagAttempts: null}),
     getManageLifecycle: async () => ({Status: manager.status, JoinPolicy: 0, FinishAt: null}),
     getManageScoring: async () => ({ForceEventScoring: false}),
 }));

@@ -53,11 +53,10 @@ export function setStatus(challenges: Array<Pick<EventBoardChallenge, "Published
 export type HintIndicator = {count: number; shown: boolean; tooltip: string};
 
 // The collapsed row's hint indicator: shown only when the task has hints;
-// hidden (muted) when the task has them off or the event disables them all.
-export function hintIndicator(challenge: Pick<EventBoardChallenge, "HintsEnabled" | "Hints">, hintsDisabled: boolean): HintIndicator | null {
+// hidden (muted) when the task has them off.
+export function hintIndicator(challenge: Pick<EventBoardChallenge, "HintsEnabled" | "Hints">): HintIndicator | null {
     const count = challenge.Hints.length;
     if (count === 0) return null;
-    if (hintsDisabled) return {count, shown: false, tooltip: t("manage.challenges.task.hintsOffEvent", {count})};
     if (!challenge.HintsEnabled) return {count, shown: false, tooltip: t("manage.challenges.task.hintsOffTask", {count})};
     return {count, shown: true, tooltip: t("manage.challenges.task.hintsShown", {count})};
 }
@@ -67,14 +66,13 @@ export type SetSummary = {hints: HintIndicator | null; ownScoring: boolean; stan
 // A collapsed set's header: tasks with hints (muted when participants see
 // hints in none of them), whether any task has its own scoring, and stand
 // readiness over the tasks that have labs.
-export function setSummary(challenges: Array<Pick<EventBoardChallenge, "HintsEnabled" | "Hints" | "ScoringOverride">>, hintsDisabled: boolean, stands: Array<StandReadiness | null>): SetSummary {
+export function setSummary(challenges: Array<Pick<EventBoardChallenge, "HintsEnabled" | "Hints" | "ScoringOverride">>, stands: Array<StandReadiness | null>): SetSummary {
     const withHints = challenges.filter(challenge => challenge.Hints.length > 0);
-    const shown = hintsDisabled ? 0 : withHints.filter(challenge => challenge.HintsEnabled).length;
+    const shown = withHints.filter(challenge => challenge.HintsEnabled).length;
     const count = withHints.length;
     const hints = count === 0 ? null : {
         count, shown: shown > 0,
-        tooltip: hintsDisabled ? t("manage.challenges.set.hintsOffEvent", {count})
-            : shown === 0 ? t("manage.challenges.set.hintsOffTasks", {count})
+        tooltip: shown === 0 ? t("manage.challenges.set.hintsOffTasks", {count})
             : t("manage.challenges.set.hintsShown", {count, shown}),
     };
     const planned = stands.filter((stand): stand is StandReadiness => stand !== null);
