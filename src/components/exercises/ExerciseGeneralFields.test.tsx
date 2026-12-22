@@ -41,7 +41,8 @@ describe("ExerciseGeneralFields", () => {
 
   it("reads natural selectable values without a duplicate Name or disabled form", () => {
     render(<Harness disabled />)
-    expect(screen.queryByText("Web 101")).not.toBeInTheDocument()
+    // The name is read in the page header; here it is only written on the drawn cover.
+    expect(screen.queryByText("Web 101", { ignore: ".ib-autocover__title" })).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(screen.getByText("About")).toBeInTheDocument()
     expect(screen.getByText("Day one")).toBeInTheDocument()
@@ -51,7 +52,8 @@ describe("ExerciseGeneralFields", () => {
   it("shows every read field in the same outlined box as its edit field, never as loose text", () => {
     render(<Harness disabled />)
     for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).toHaveClass("general-read-box")
-    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(5)
+    // The cover is a picture, uploaded or drawn, not a read field.
+    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(4)
   })
 
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {

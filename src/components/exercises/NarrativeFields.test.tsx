@@ -17,7 +17,7 @@ let form: UseFormReturn<DraftFormValues>
 function Harness({ cover = "", readOnly = false }: { cover?: string; readOnly?: boolean }) {
   const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null } } })
   useEffect(() => { form = own }, [own])
-  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} /></FormProvider>
+  return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" /></FormProvider>
 }
 const pick = (type: string, size = 10) => fireEvent.change(screen.getByTestId("cover-input"), { target: { files: [Object.defineProperty(new File(["x"], "c", { type }), "size", { value: size })] } })
 
@@ -61,9 +61,19 @@ describe("the module's cover and story", () => {
     expect(toSaveDraftInput(draft).Narrative).toEqual({ CoverFileID: null, Story: null })
   })
 
+  it("shows the drawn cover until a picture is uploaded", async () => {
+    vi.mocked(uploadExerciseFile).mockResolvedValue({ FileID: "c1", Name: "c", Size: 10 })
+    render(<Harness />)
+    expect(screen.getByTestId("auto-cover").textContent).toContain("Трафік Пекіну")
+    expect(screen.getByTestId("auto-cover").textContent).toContain("ed.a.general.cover.auto")
+    pick("image/png")
+    await screen.findByRole("img", { name: "ed.a.general.cover.alt" })
+    expect(screen.queryByTestId("auto-cover")).toBeNull()
+  })
+
   it("reads without controls", () => {
     render(<Harness readOnly />)
-    expect(screen.getByText("ed.a.general.cover.empty")).toBeTruthy()
+    expect(screen.getByText("ed.a.general.cover.auto")).toBeTruthy()
     expect(screen.getByText("ed.a.general.story.empty")).toBeTruthy()
     expect(screen.queryByRole("button", { name: "ed.a.general.cover.upload" })).toBeNull()
   })
