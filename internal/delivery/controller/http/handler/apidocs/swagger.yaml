@@ -25523,9 +25523,19 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: last dispatch ID from the previous page
+      - description: last dispatch ID from the previous page; with sortBy the NextCursor
+          of the previous page
         in: query
         name: cursor
+        type: string
+      - description: time | recipient | type | status | attempts | transport (of the
+          target of channel)
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc (default desc), with sortBy
+        in: query
+        name: sortDir
         type: string
       produces:
       - application/json
@@ -28573,7 +28583,8 @@ paths:
         in: query
         name: to
         type: string
-      - description: last solution attempt ID; an unknown ID is 400
+      - description: last solution attempt ID; with sortBy the NextCursor of the previous
+          page; an unknown one is 400
         in: query
         name: cursor
         type: string
@@ -28581,6 +28592,15 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - description: time | team | participant | challenge | result | points; anything
+          else is 400
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc (default desc), with sortBy
+        in: query
+        name: sortDir
+        type: string
       produces:
       - application/json
       responses:

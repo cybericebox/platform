@@ -9869,6 +9869,21 @@ func (mr *MockQuerierMockRecorder) ListDirtyEventTeamLabs(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDirtyEventTeamLabs", reflect.TypeOf((*MockQuerier)(nil).ListDirtyEventTeamLabs), ctx, arg)
 }
 
+// ListDispatchSortKeys mocks base method.
+func (m *MockQuerier) ListDispatchSortKeys(ctx context.Context, arg postgres.ListDispatchSortKeysParams) ([]postgres.ListDispatchSortKeysRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDispatchSortKeys", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListDispatchSortKeysRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDispatchSortKeys indicates an expected call of ListDispatchSortKeys.
+func (mr *MockQuerierMockRecorder) ListDispatchSortKeys(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDispatchSortKeys", reflect.TypeOf((*MockQuerier)(nil).ListDispatchSortKeys), ctx, arg)
+}
+
 // ListDispatchTargets mocks base method.
 func (m *MockQuerier) ListDispatchTargets(ctx context.Context, dispatchID uuid.UUID) ([]postgres.NotificationDispatchTarget, error) {
 	m.ctrl.T.Helper()
@@ -11577,6 +11592,21 @@ func (m *MockQuerier) ListEventScoreboard(ctx context.Context, arg postgres.List
 func (mr *MockQuerierMockRecorder) ListEventScoreboard(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventScoreboard", reflect.TypeOf((*MockQuerier)(nil).ListEventScoreboard), ctx, arg)
+}
+
+// ListEventSolutionAttemptSortKeys mocks base method.
+func (m *MockQuerier) ListEventSolutionAttemptSortKeys(ctx context.Context, arg postgres.ListEventSolutionAttemptSortKeysParams) ([]postgres.ListEventSolutionAttemptSortKeysRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventSolutionAttemptSortKeys", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventSolutionAttemptSortKeysRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventSolutionAttemptSortKeys indicates an expected call of ListEventSolutionAttemptSortKeys.
+func (mr *MockQuerierMockRecorder) ListEventSolutionAttemptSortKeys(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventSolutionAttemptSortKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventSolutionAttemptSortKeys), ctx, arg)
 }
 
 // ListEventSolutionAttempts mocks base method.

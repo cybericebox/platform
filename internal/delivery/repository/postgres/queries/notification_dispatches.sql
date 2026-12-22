@@ -63,6 +63,8 @@ WHERE (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_f
   AND (sqlc.arg(cursor_filter)::text = '' OR (d.created_at, d.id) < (
     SELECT created_at, id FROM notification_dispatches WHERE id = NULLIF(sqlc.arg(cursor_filter)::text, '')::uuid
   ))
+  -- the rows of one sorted page of an event journal (ListDispatchSortKeys chose them)
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR d.id = ANY(sqlc.narg(ids)::uuid[]))
 ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'type' AND sqlc.arg(sort_dir)::text = 'asc' THEN d.notification_type END ASC,
   CASE WHEN sqlc.arg(sort_by)::text = 'type' AND sqlc.arg(sort_dir)::text = 'desc' THEN d.notification_type END DESC,
@@ -75,6 +77,53 @@ ORDER BY
   CASE WHEN sqlc.arg(sort_by)::text = 'created' AND sqlc.arg(sort_dir)::text = 'asc' THEN d.created_at END ASC,
   d.created_at DESC, d.id DESC
 LIMIT sqlc.arg(limit_val) OFFSET sqlc.arg(offset_val);
+
+-- name: ListDispatchSortKeys :many
+-- One page of an event's sending log sorted by a chosen column: the ids in order with their sort keys (text for every
+-- column, so one keyset (key, id) pages all of them). Time, status, attempts and transport are those of the target of
+-- the shown channel, as the log shows them; the recipient sorts by the address only for a reader who sees it. The
+-- filters are those of ListDispatches; event_filter is always set.
+SELECT page.id, page.sort_key
+FROM (
+    SELECT d.id,
+           (CASE sqlc.arg(sort_by)::text
+                WHEN 'time' THEN to_char(COALESCE(shown.updated_at, d.created_at) AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'recipient' THEN lower(btrim(COALESCE(u.first_name || ' ' || u.last_name, '')))
+                    || CASE WHEN sqlc.arg(with_address)::bool THEN ' ' || lower(COALESCE(u.email, '')) ELSE '' END
+                WHEN 'type' THEN d.notification_type
+                WHEN 'status' THEN COALESCE(shown.status, '')
+                WHEN 'attempts' THEN lpad(COALESCE(shown.attempts, 0)::text, 12, '0')
+                WHEN 'transport' THEN CASE WHEN shown.transport = 'env' THEN 'platform' ELSE COALESCE(shown.transport, '') END
+                ELSE '' END)::text AS sort_key
+    FROM notification_dispatches d
+    LEFT JOIN users u ON u.id = d.recipient_user_id
+    LEFT JOIN notification_dispatch_targets shown ON shown.dispatch_id = d.id AND shown.channel = sqlc.arg(shown_channel)::text
+    WHERE d.scope_event_id = sqlc.arg(event_id)::uuid
+      AND (sqlc.arg(type_filter)::text = '' OR d.notification_type = sqlc.arg(type_filter)::text)
+      AND (sqlc.arg(status_filter)::text = '' OR d.status = sqlc.arg(status_filter)::text)
+      AND (sqlc.arg(user_filter)::text = '' OR d.recipient_user_id = sqlc.arg(user_filter)::uuid)
+      AND (sqlc.arg(from_filter)::text = '' OR d.created_at >= NULLIF(sqlc.arg(from_filter)::text, '')::timestamptz)
+      AND (sqlc.arg(to_filter)::text = '' OR d.created_at < NULLIF(sqlc.arg(to_filter)::text, '')::timestamptz)
+      AND (sqlc.arg(recipient_filter)::text = '' OR EXISTS (
+        SELECT 1 FROM users ru
+        WHERE ru.id = d.recipient_user_id
+          AND (strpos(lower(ru.email), lower(sqlc.arg(recipient_filter)::text)) > 0
+               OR strpos(lower(btrim(ru.first_name || ' ' || ru.last_name)), lower(sqlc.arg(recipient_filter)::text)) > 0)))
+      AND (sqlc.arg(channel_filter)::text = '' AND sqlc.arg(result_filter)::text = '' AND sqlc.arg(transport_filter)::text = ''
+           OR EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id
+                        AND (sqlc.arg(channel_filter)::text = '' OR t.channel = sqlc.arg(channel_filter)::text)
+                        AND (sqlc.arg(result_filter)::text = '' OR t.status = sqlc.arg(result_filter)::text)
+                        AND (sqlc.arg(transport_filter)::text = '' OR t.transport = ANY(string_to_array(sqlc.arg(transport_filter)::text, ',')))))
+) page
+WHERE sqlc.arg(first_page)::bool
+   OR (sqlc.arg(descending)::bool AND (page.sort_key, page.id) < (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
+   OR (NOT sqlc.arg(descending)::bool AND (page.sort_key, page.id) > (sqlc.arg(after_key)::text, sqlc.arg(after_id)::uuid))
+ORDER BY CASE WHEN sqlc.arg(descending)::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.sort_key END ASC,
+         CASE WHEN sqlc.arg(descending)::bool THEN page.id END DESC,
+         CASE WHEN NOT sqlc.arg(descending)::bool THEN page.id END ASC
+LIMIT sqlc.arg(limit_val);
 
 -- name: CountDispatches :one
 SELECT count(*)

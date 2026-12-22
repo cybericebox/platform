@@ -49,8 +49,10 @@ func (h *Handler) listSolutionAttempts(ctx *gin.Context) {
 // @Param correct query bool false "correctness"
 // @Param from query string false "RFC3339 inclusive lower time bound"
 // @Param to query string false "RFC3339 exclusive upper time bound"
-// @Param cursor query string false "last solution attempt ID; an unknown ID is 400"
+// @Param cursor query string false "last solution attempt ID; with sortBy the NextCursor of the previous page; an unknown one is 400"
 // @Param pageSize query int false "page size"
+// @Param sortBy query string false "time | team | participant | challenge | result | points; anything else is 400"
+// @Param sortDir query string false "asc | desc (default desc), with sortBy"
 // @Success 200 {object} response.Response{data=pagination.CursorPage[solutionAttemptResponse]}
 // @Router /events/{id}/manage/solution-attempts [get]
 func (h *Handler) listManageSolutionAttempts(ctx *gin.Context) {
@@ -78,17 +80,15 @@ func (h *Handler) writeSolutionAttempts(ctx *gin.Context, withAnswers bool) {
 	if !ok {
 		return
 	}
-	page, err := utils.GetCursorPaginationParams(ctx)
-	if err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
 	filter, err := solutionAttemptsFilter(ctx, eventID)
 	if err != nil {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	filter.Cursor, filter.PageSize = page.Cursor, page.PageSize
+	if err = solutionAttemptsPaging(ctx, &filter); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
 	result, err := h.useCase.ListSolutionAttempts(ctx, filter)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -98,7 +98,58 @@ func (h *Handler) writeSolutionAttempts(ctx *gin.Context, withAnswers bool) {
 	for _, item := range result.Items {
 		items = append(items, toSolutionAttemptResponse(item, withAnswers))
 	}
-	response.AbortWithData(ctx, pagination.NewCursorPage(items, result.HasMore, result.NextCursor, result.Total))
+	if filter.SortBy != "" {
+		response.AbortWithData(
+			ctx,
+			pagination.NewSortedPage(items, result.NextSortCursor, result.Total),
+		)
+		return
+	}
+	response.AbortWithData(
+		ctx,
+		pagination.NewCursorPage(items, result.HasMore, result.NextCursor, result.Total),
+	)
+}
+
+// solutionAttemptSorts are the columns the attempts log can be sorted by.
+var solutionAttemptSorts = map[string]bool{
+	"time":        true,
+	"team":        true,
+	"participant": true,
+	"challenge":   true,
+	"result":      true,
+	"points":      true,
+}
+
+// solutionAttemptsPaging reads the page of the log: by default newest first with an id cursor; with sortBy (and
+// sortDir, desc when absent) the chosen column with its own opaque cursor. Anything else is refused.
+func solutionAttemptsPaging(
+	ctx *gin.Context,
+	filter *eventUseCase.ListSolutionAttemptsFilter,
+) error {
+	sortBy, sortDir := ctx.Query("sortBy"), ctx.Query("sortDir")
+	if sortBy == "" {
+		if sortDir != "" {
+			return errors.New("sortDir needs sortBy")
+		}
+		page, err := utils.GetCursorPaginationParams(ctx)
+		filter.Cursor, filter.PageSize = page.Cursor, page.PageSize
+		return err
+	}
+	if !solutionAttemptSorts[sortBy] || sortDir != "" && sortDir != "asc" && sortDir != "desc" {
+		return errors.New("sortBy or sortDir is not valid")
+	}
+	if raw := ctx.Query("pageSize"); raw != "" {
+		size, err := strconv.Atoi(raw)
+		if err != nil || size < 1 || size > pagination.MaxPageSize {
+			return pagination.ErrInvalidPageSize
+		}
+		filter.PageSize = size
+	}
+	filter.SortBy, filter.SortDesc, filter.SortCursor = sortBy, sortDir != "asc", ctx.Query(
+		"cursor",
+	)
+	return nil
 }
 
 // decideSolutionAttempt godoc
@@ -136,7 +187,17 @@ func (h *Handler) decideSolutionAttempt(ctx *gin.Context) {
 		response.AbortWithError(ctx, challengeAttemptModel.ErrDecisionInvalid.Err())
 		return
 	}
-	v, err := h.useCase.DecideSolutionAttempt(ctx, eventID, attemptID, eventUseCase.DecideSolutionAttemptInput{Decision: decision, Reason: req.Reason, DecidedBy: claims.UserID, SeenDecisionID: req.SeenDecisionID})
+	v, err := h.useCase.DecideSolutionAttempt(
+		ctx,
+		eventID,
+		attemptID,
+		eventUseCase.DecideSolutionAttemptInput{
+			Decision:       decision,
+			Reason:         req.Reason,
+			DecidedBy:      claims.UserID,
+			SeenDecisionID: req.SeenDecisionID,
+		},
+	)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -146,7 +207,10 @@ func (h *Handler) decideSolutionAttempt(ctx *gin.Context) {
 
 // solutionAttemptsFilter reads the journal filters shared by the list and the
 // CSV export.
-func solutionAttemptsFilter(ctx *gin.Context, eventID uuid.UUID) (eventUseCase.ListSolutionAttemptsFilter, error) {
+func solutionAttemptsFilter(
+	ctx *gin.Context,
+	eventID uuid.UUID,
+) (eventUseCase.ListSolutionAttemptsFilter, error) {
 	filter := eventUseCase.ListSolutionAttemptsFilter{EventID: eventID}
 	var err error
 	if filter.TeamID, err = optionalUUIDQuery(ctx, "teamId"); err != nil {

@@ -28,6 +28,9 @@ type fakeRepo struct {
 func (f *fakeRepo) GetDispatch(ctx context.Context, id uuid.UUID) (postgres.GetDispatchRow, error) {
 	return f.getDispatch(ctx, id)
 }
+func (f *fakeRepo) ListDispatchSortKeys(context.Context, postgres.ListDispatchSortKeysParams) ([]postgres.ListDispatchSortKeysRow, error) {
+	return nil, nil
+}
 func (f *fakeRepo) ListDispatches(ctx context.Context, a postgres.ListDispatchesParams) ([]postgres.ListDispatchesRow, error) {
 	return f.listDispatches(ctx, a)
 }
