@@ -54,6 +54,13 @@ describe("buildCsp", () => {
         expect(buildCsp("n", prod)).not.toContain("unsafe-eval");
     });
 
+    // A theory task: its film comes from the API (https), a provider's video in a frame of exactly the two hosts.
+    it("lets a theory film play from the API and frames only the two video hosts", () => {
+        const csp = buildCsp("n", prod);
+        expect(directive(csp, "media-src")).toBe("media-src 'self' blob: https:");
+        expect(directive(csp, "frame-src")).toBe("frame-src https://www.youtube-nocookie.com https://player.vimeo.com");
+    });
+
     it("keeps remote images, blob and data for organizer content and QR codes", () => {
         expect(directive(buildCsp("n", prod), "img-src")).toBe("img-src 'self' data: blob: https:");
     });
