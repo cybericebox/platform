@@ -35,9 +35,9 @@ const rule = (extra = {}) => ({Trigger: "manual", Audience: {kind: "all_particip
 const assignment = (n: number, extra = {}, ruleExtra = {}) => ({ID: id(n), FormID: FORM, Rule: rule(ruleExtra), BlocksEnabled: false, BlocksNow: false, CreatedAt: "2026-12-20T10:00:00Z", ...extra});
 const delivery = (n: number, State: string, extra = {}) => ({FormVersionID: id(800), UserID: id(n), AssignmentID: id(1), Presentation: "task", Dismissible: false, Gates: [], CompletedAt: null, CreatedAt: "2026-12-20T10:00:00Z", State,
     SubmittedAt: null, ReviewedAt: null, WaivedAt: null, ReviewedBy: null, WaivedBy: null, ReturnReason: "", WaiveReason: "", DeadlineAt: null, Overdue: false, AnsweredBy: null, TeamID: null, Members: 0, ...extra});
-const event = {EventID: id(1), StartTime: "2026-12-21T10:00:00Z"} as PublicEventInfo;
 
-function renderPanel(keys: string[] | undefined = ["event.forms.update", "event.requirements.review"], tab: "rules" | "answers" = "answers") {
+function renderPanel(keys: string[] | undefined = ["event.forms.update", "event.requirements.review"], tab: "rules" | "answers" = "answers", registration = 2) {
+    const event = {EventID: id(1), StartTime: "2026-12-21T10:00:00Z", Registration: registration} as PublicEventInfo;
     api.people.mockResolvedValue({participants: [{UserID: id(11), Name: "Ірина", Email: "i@example.test", DisplayName: ""}, {UserID: id(12), Name: "Петро", Email: "p@example.test", DisplayName: ""}], teams: [{ID: id(50), Name: "Альфа"}]});
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><ManagerContext.Provider value={{event, canManage: true, canExport: false, keys}}>
         <FormRequirements event={event} formID={FORM} canManage tab={tab} /></ManagerContext.Provider></QueryClientProvider>);
@@ -156,6 +156,90 @@ describe("a new rule", () => {
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
         expect(api.create.mock.calls[0][2]).toMatchObject({IncludeFuture: true, Enabled: true, Rule: {Trigger: "manual", Gates: ["challenge.submit"], Review: "organiser", Subject: "person", Audience: {kind: "by_answer", answer: {key: "age", op: "equals", value: "17"}}}});
+    });
+});
+
+describe("the moment of a new rule", () => {
+    async function openDialog(registration: number) {
+        api.rules.mockResolvedValue([]);
+        api.rows.mockResolvedValue([]);
+        api.create.mockResolvedValue(undefined);
+        renderPanel(undefined, "rules", registration);
+        fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Коли"}), {key: "Enter"});
+        return dialog;
+    }
+    const options = () => screen.getAllByRole("menuitemradio").map(item => item.textContent);
+
+    it("offers only the triggers that can happen: an open registration has no application", async () => {
+        await openDialog(2);
+        expect(options()).toEqual(["Вручну", "Після реєстрації", "У час", "Після завершення заходу"]);
+    });
+
+    it("offers the application and the approval when the registration is with approval", async () => {
+        await openDialog(1);
+        expect(options()).toEqual(["Вручну", "Після заявки", "Після схвалення", "У час", "Після завершення заходу"]);
+    });
+
+    it("asks about those who are already there only for a signal trigger, on by default, and sends the choice", async () => {
+        const dialog = await openDialog(1);
+        fireEvent.click(screen.getByRole("menuitemradio", {name: "Після заявки"}));
+        expect(within(dialog).queryByRole("checkbox", {name: "Також для тих, хто прийде пізніше"})).toBeNull();
+        const box = within(dialog).getByRole("checkbox", {name: "Видати й тим, хто вже подав заявку"}) as HTMLInputElement;
+        expect(box.checked).toBe(true);
+        fireEvent.click(box);
+        fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
+        await waitFor(() => expect(api.create).toHaveBeenCalled());
+        expect(api.create.mock.calls[0][2]).toMatchObject({Rule: {Trigger: "registration_approval_submitted"}, IncludeFuture: true, ForExisting: false});
+    });
+
+    it("shows it only for a signal trigger and does not send it for a trigger that has nobody to catch up", async () => {
+        const dialog = await openDialog(2);
+        fireEvent.click(screen.getByRole("menuitemradio", {name: "Після реєстрації"}));
+        expect(within(dialog).getByRole("checkbox", {name: "Видати й тим, хто вже зареєстрований"})).toBeTruthy();
+        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Коли"}), {key: "Enter"});
+        fireEvent.click(screen.getByRole("menuitemradio", {name: "Вручну"}));
+        expect(within(dialog).queryByRole("checkbox", {name: /Видати й тим/})).toBeNull();
+        expect(within(dialog).getByRole("checkbox", {name: "Також для тих, хто прийде пізніше"})).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
+        await waitFor(() => expect(api.create).toHaveBeenCalled());
+        expect(api.create.mock.calls[0][2]).not.toHaveProperty("ForExisting");
+    });
+});
+
+describe("a refused rule", () => {
+    async function refuse(context: Record<string, unknown>) {
+        api.rules.mockResolvedValue([]);
+        api.rows.mockResolvedValue([]);
+        api.create.mockRejectedValue(new ManageApiError(422, 1335, undefined, context));
+        renderPanel(undefined, "rules");
+        fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
+        await waitFor(() => expect(api.create).toHaveBeenCalled());
+        return dialog;
+    }
+
+    it("puts the text of a known reason beside its field", async () => {
+        const dialog = await refuse({field: "Audience", reason: "audience_threshold_required"});
+        expect(await within(dialog).findByText("Вкажіть ціле число від 1.")).toBeTruthy();
+        expect(within(dialog).queryByText("Не вдалося додати правило")).toBeNull();
+        // The select of the audience says it is refused and is tied to the text.
+        const who = within(dialog).getByRole("button", {name: "Кому"});
+        expect(who.getAttribute("aria-invalid")).toBe("true");
+        expect(who.getAttribute("aria-describedby")).toBe("rule-audience-error");
+        // The refusal goes away when the audience changes.
+        fireEvent.keyDown(who, {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Усі капітани"}));
+        await waitFor(() => expect(within(dialog).queryByText("Вкажіть ціле число від 1.")).toBeNull());
+        expect(within(dialog).getByRole("button", {name: "Кому"}).getAttribute("aria-invalid")).toBeNull();
+    });
+
+    it("gives a reason it does not know as the text of the form", async () => {
+        const dialog = await refuse({field: "Trigger", reason: "something_new"});
+        expect(await within(dialog).findByRole("alert")).toBeTruthy();
+        expect(within(dialog).queryByText("Вкажіть ціле число від 1.")).toBeNull();
     });
 });
 

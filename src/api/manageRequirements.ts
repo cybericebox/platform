@@ -56,7 +56,8 @@ export async function getFormDeliveriesPage(eventID: string, formID: string, cur
 }
 export const getAssignmentImpact = (eventID: string, formID: string, assignmentID: string) => call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/impact`, impactSchema);
 
-export type NewRule = {Rule: RuleInput; IncludeFuture: boolean; Enabled: boolean; BlocksEnabled?: boolean};
+// ForExisting: the people who already passed the moment of a signal trigger get the form now (the server's default is yes).
+export type NewRule = {Rule: RuleInput; IncludeFuture: boolean; Enabled: boolean; BlocksEnabled?: boolean; ForExisting?: boolean};
 export const createFormRule = (eventID: string, formID: string, input: NewRule) => call(eventID, `${formPath(formID)}/deliveries`, z.unknown(), "POST", input).then(() => undefined);
 
 // Switching on carries the number of people the organiser saw in the impact; a changed number is refused (71334, context people and teams).
