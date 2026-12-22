@@ -491,10 +491,37 @@
     "archiveAnswerV2": {
       "additionalProperties": false,
       "properties": {
+        "accept": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "distractors": {
+          "items": {
+            "$ref": "#/$defs/archiveItemV2"
+          },
+          "type": "array"
+        },
         "ignore_case": {
           "type": "boolean"
         },
         "input_hint": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/archiveOptionV2"
+          },
+          "type": "array"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/archivePairV2"
+          },
+          "type": "array"
+        },
+        "pattern": {
           "type": "string"
         },
         "trim": {
@@ -503,7 +530,10 @@
         "type": {
           "enum": [
             "flag",
-            "text"
+            "text",
+            "one",
+            "many",
+            "match"
           ],
           "type": "string"
         },
@@ -658,6 +688,45 @@
       "required": [
         "endpoints"
       ],
+      "type": "object"
+    },
+    "archiveContentV2": {
+      "additionalProperties": false,
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "doc": {},
+        "file": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "enum": [
+            "youtube",
+            "vimeo"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "text",
+            "image",
+            "video",
+            "embed",
+            "file"
+          ],
+          "type": "string"
+        },
+        "video_id": {
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "archiveCustomCheckV2": {
@@ -837,7 +906,10 @@
           "$ref": "#/$defs/archiveExerciseV2"
         },
         "schema": {
-          "const": "cib-exercise/1.0"
+          "enum": [
+            "cib-exercise/1.0",
+            "cib-exercise/2.0"
+          ]
         },
         "versions": {
           "items": {
@@ -994,6 +1066,18 @@
       ],
       "type": "object"
     },
+    "archiveItemV2": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "archiveNarrativeV2": {
       "additionalProperties": false,
       "properties": {
@@ -1001,6 +1085,39 @@
           "type": "string"
         },
         "story": {}
+      },
+      "type": "object"
+    },
+    "archiveOptionV2": {
+      "additionalProperties": false,
+      "properties": {
+        "correct": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "archivePairV2": {
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "type": "string"
+        },
+        "left_id": {
+          "type": "string"
+        },
+        "right": {
+          "type": "string"
+        },
+        "right_id": {
+          "type": "string"
+        }
       },
       "type": "object"
     },
@@ -1061,6 +1178,12 @@
         "check": {
           "$ref": "#/$defs/archiveCheckV2"
         },
+        "content": {
+          "items": {
+            "$ref": "#/$defs/archiveContentV2"
+          },
+          "type": "array"
+        },
         "description": {},
         "difficulty": {
           "enum": [
@@ -1083,6 +1206,13 @@
           "type": "string"
         },
         "key": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "practice",
+            "theory"
+          ],
           "type": "string"
         },
         "name": {

@@ -83,9 +83,10 @@ func TestArchive_WritesSchema10(t *testing.T) {
 	assert.Equal(t, "pc1", again.Versions[0].Variants[0].Opponents[0].Seat)
 }
 
-// Only cib-exercise/1.0 is read: version 1 evolves in place, so any other version string is refused.
+// cib-exercise/1.0 and 2.0 are read; any other version string is refused.
 func TestArchive_UnsupportedSchemaNames10(t *testing.T) {
-	for _, other := range []string{"cib-exercise/1", "cib-exercise/1.2", "cib-exercise/2.0"} {
+	require.NoError(t, probeArchiveSchema([]byte(`{"schema":"cib-exercise/2.0"}`)))
+	for _, other := range []string{"cib-exercise/1", "cib-exercise/1.2", "cib-exercise/2.1"} {
 		err := probeArchiveSchema([]byte(`{"schema":"` + other + `"}`))
 		require.ErrorIs(t, err, exerciseModel.ErrArchiveSchemaUnsupported.Err(), other)
 		assert.Equal(t, archiveSchema, publicContext(t, err)["expected"])

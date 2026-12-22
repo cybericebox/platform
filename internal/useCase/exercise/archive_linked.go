@@ -158,9 +158,11 @@ func (v archiveVariantV2) toLinkedDomain(path string, position int, variants []a
 		}
 		mapped := exerciseModel.Task{ID: id}
 		if task.Check != nil && task.Check.Answer != nil {
-			mapped.Check = exerciseModel.Check{
-				Answer: &exerciseModel.AnswerCheck{Values: task.Check.Answer.Values},
+			answer := &exerciseModel.AnswerCheck{Values: task.Check.Answer.Values}
+			if err := task.Check.Answer.choicesToDomain(taskPath+".check.answer", answer); err != nil {
+				return exerciseModel.Variant{}, err
 			}
+			mapped.Check = exerciseModel.Check{Answer: answer}
 		}
 		for ai, attachment := range task.Attachments {
 			ref, linkErr := links.attachment(fmt.Sprintf("%s.attachments[%d]", taskPath, ai+1), attachment)
@@ -271,7 +273,7 @@ func exportLinkedVariantV2(variant exerciseModel.Variant, variants []exerciseMod
 		}
 		if task.Check.Answer != nil {
 			linkedTask.Check = &archiveCheckV2{
-				Answer: &archiveAnswerV2{Values: task.Check.Answer.Values},
+				Answer: linkedAnswer(*task.Check.Answer),
 			}
 		}
 		out.Tasks = append(out.Tasks, linkedTask)
@@ -299,7 +301,12 @@ type (
 		Answer archiveLinkedAnswerOut `json:"answer"`
 	}
 	archiveLinkedAnswerOut struct {
-		Values []string `json:"values,omitempty"`
+		Values      []string          `json:"values,omitempty"`
+		Accept      []string          `json:"accept,omitempty"`
+		Pattern     string            `json:"pattern,omitempty"`
+		Options     []archiveOptionV2 `json:"options,omitempty"`
+		Pairs       []archivePairV2   `json:"pairs,omitempty"`
+		Distractors []archiveItemV2   `json:"distractors,omitempty"`
 	}
 )
 
@@ -314,7 +321,8 @@ func (v archiveVariantV2) MarshalJSON() ([]byte, error) {
 			linkedTask := archiveLinkedTaskOutV2{ID: task.ID, Attachments: task.Attachments}
 			if task.Check != nil && task.Check.Answer != nil {
 				linkedTask.Check = &archiveLinkedCheckOut{
-					Answer: archiveLinkedAnswerOut{Values: task.Check.Answer.Values},
+					Answer: archiveLinkedAnswerOut{Values: task.Check.Answer.Values, Accept: task.Check.Answer.Accept, Pattern: task.Check.Answer.Pattern,
+						Options: task.Check.Answer.Options, Pairs: task.Check.Answer.Pairs, Distractors: task.Check.Answer.Distractors},
 				}
 			}
 			out.Tasks = append(out.Tasks, linkedTask)

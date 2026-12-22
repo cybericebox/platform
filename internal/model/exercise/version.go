@@ -351,6 +351,9 @@ func validateTaskShape(variantIndex int, task, canonical Task) error {
 		(canonical.ID == uuid.Nil && task.ID != uuid.Nil) {
 		return forTask(ErrTaskIdentityMismatch, task).Err()
 	}
+	if variantIndex > 0 && task.IsTheory() != canonical.IsTheory() {
+		return forTask(ErrTaskKindInvalid, task).WithPublicContext("field", "kind").Err()
+	}
 	if variantIndex > 0 && task.Difficulty != canonical.Difficulty {
 		return forTask(ErrTaskDifficultyMismatch, task).Err()
 	}
@@ -358,7 +361,7 @@ func validateTaskShape(variantIndex int, task, canonical Task) error {
 	if n := utf8.RuneCountInString(name); n < nameMinLen || n > nameMaxLen {
 		return forTask(ErrTaskNameInvalid, task).WithPublicContext("field", "name").Err()
 	}
-	if !task.Difficulty.Valid() {
+	if !task.IsTheory() && !task.Difficulty.Valid() {
 		return forTask(ErrTaskDifficultyInvalid, task).Err()
 	}
 	if err := validateHints(task, canonical); err != nil {
@@ -484,6 +487,12 @@ func validateVariantForPublish(variant Variant) error {
 	}
 	delivered := variant.DeliveredTaskKeys()
 	for _, task := range variant.Tasks {
+		if task.IsTheory() {
+			if !hasTheoryContent(task.Content) {
+				return forTask(ErrTheoryContentInvalid, task).WithPublicContext("field", "content").Err()
+			}
+			continue
+		}
 		if !hasTaskDescriptionContent(task.Description) {
 			return forTask(ErrTaskDescriptionRequired, task).WithPublicContext("field", "description").Err()
 		}
@@ -510,7 +519,7 @@ func validateVariantForPublish(variant Variant) error {
 // {{task.<key>}}) has exactly one fixed value, because the participant has no way to learn which one is theirs.
 func requireSingleValueWithoutDelivery(task Task, delivered map[string]struct{}) error {
 	answer := task.Check.Answer
-	if answer == nil {
+	if answer == nil || !answer.Pinned() {
 		return nil
 	}
 	if _, ok := delivered[task.Key]; ok {
@@ -553,7 +562,7 @@ func UsesConsole(variants []Variant) bool {
 // UsesConsole reports whether any variant of the version has a console.
 func (v *ExerciseVersion) UsesConsole() bool { return UsesConsole(v.Variants) }
 
-// CollectFileIDs returns every file id across a variant set (task attachments and the source files of device
+// CollectFileIDs returns every file id across a variant set (task attachments, theory content and the source files of device
 // bootstraps) — consumed by the media reference sync on draft save.
 func CollectFileIDs(variants []Variant) []uuid.UUID {
 	var ids []uuid.UUID
@@ -569,6 +578,15 @@ func (v *Variant) EachFileRef(fn func(*AttachmentRef)) {
 	for ti := range v.Tasks {
 		for ai := range v.Tasks[ti].Attachments {
 			fn(&v.Tasks[ti].Attachments[ai])
+		}
+		for bi := range v.Tasks[ti].Content {
+			block := &v.Tasks[ti].Content[bi]
+			if block.FileID == uuid.Nil {
+				continue
+			}
+			ref := AttachmentRef{FileID: block.FileID, Name: block.Name}
+			fn(&ref)
+			block.FileID, block.Name = ref.FileID, ref.Name
 		}
 	}
 	for di := range v.Topology.Devices {

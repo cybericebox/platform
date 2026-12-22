@@ -104,8 +104,8 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 		}
 		for ti := 0; ti < min(len(sourceCopy.Variants[vi].Tasks), len(targetCopy.Variants[vi].Tasks)); ti++ {
 			if !slices.Equal(
-				sourceCopy.Variants[vi].Tasks[ti].Check.AnswerValues(),
-				targetCopy.Variants[vi].Tasks[ti].Check.AnswerValues(),
+				sourceCopy.Variants[vi].Tasks[ti].Check.AnswerKey(),
+				targetCopy.Variants[vi].Tasks[ti].Check.AnswerKey(),
 			) {
 				summary.FlagsChanged++
 			}

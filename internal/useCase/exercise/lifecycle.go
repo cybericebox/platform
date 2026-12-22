@@ -595,6 +595,26 @@ func inheritTaskKeys(tasks, first []exerciseModel.Task) {
 	}
 }
 
+// assignItemIDs gives every option and matching item without one a random id: not a time-ordered one, which would tell
+// the order the author listed them in.
+func assignItemIDs(answer *exerciseModel.AnswerCheck) {
+	give := func(id *uuid.UUID) {
+		if *id == uuid.Nil {
+			*id = uuid.Must(uuid.NewV4())
+		}
+	}
+	for i := range answer.Options {
+		give(&answer.Options[i].ID)
+	}
+	for i := range answer.Pairs {
+		give(&answer.Pairs[i].LeftID)
+		give(&answer.Pairs[i].RightID)
+	}
+	for i := range answer.Distractors {
+		give(&answer.Distractors[i].ID)
+	}
+}
+
 func normalizeContentIDs(variants []exerciseModel.Variant) {
 	for vi := range variants {
 		if variants[vi].ID == uuid.Nil {
@@ -617,6 +637,9 @@ func normalizeContentIDs(variants []exerciseModel.Variant) {
 				} else {
 					hint.ID = uuid.Must(uuid.NewV7())
 				}
+			}
+			if answer := variants[vi].Tasks[ti].Check.Answer; answer != nil {
+				assignItemIDs(answer)
 			}
 			for pi := range variants[vi].Tasks[ti].Placeholders {
 				placeholder := &variants[vi].Tasks[ti].Placeholders[pi]

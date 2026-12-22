@@ -254,17 +254,17 @@ func validAnswerShape(a AnswerCheck) string {
 		strings.ContainsFunc(a.InputHint, unicode.IsControl) {
 		return "input_hint"
 	}
+	if field := keyFields(a); field != "" {
+		return field
+	}
 	if a.Type == AnswerTypeFlag {
-		if a.IgnoreCase {
-			return "ignore_case"
-		}
-		if a.Trim != nil {
-			return "trim"
-		}
 		if !validFlag(a.Values) {
 			return "values"
 		}
 		return ""
+	}
+	if a.Type != AnswerTypeText || !a.Pinned() {
+		return validListedShape(a)
 	}
 	if len(a.Values) == 0 || len(a.Values) > MaxAnswerValues {
 		return "values"
@@ -415,8 +415,7 @@ func validConditionShape(c Condition) string {
 // itself is not changed.
 func (t Task) WithoutSolution() Task {
 	if t.Check.Answer != nil {
-		answer := *t.Check.Answer
-		answer.Values = nil
+		answer := t.Check.Answer.redacted()
 		t.Check.Answer = &answer
 	}
 	if t.Check.State != nil {

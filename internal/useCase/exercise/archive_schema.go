@@ -19,7 +19,7 @@ import (
 // without. The rules that need the whole task (a check on every task, a resolving device graph, a single flag, names and limits, no
 // secret without a value at publish) are checked by the platform on import and publish, not here; testdata/brain/create/README.md
 // lists them. The output is deterministic (generate it with `go generate ./internal/useCase/exercise`; a test fails on drift).
-// It is the schema of the one version the import reads, cib-exercise/1.0.
+// It covers both versions the import reads, cib-exercise/1.0 and 2.0 (which adds theory tasks and more answer kinds).
 func ArchiveDocumentSchema() ([]byte, error) {
 	g := &schemaGenerator{defs: map[string]any{}, names: map[reflect.Type]string{}}
 	root := g.ref(reflect.TypeFor[archiveDocV2]())
@@ -74,8 +74,17 @@ var schemaEnums = map[reflect.Type][]string{
 	reflect.TypeFor[exerciseModel.HintLevel](): {
 		string(exerciseModel.HintLevelNudge), string(exerciseModel.HintLevelDirection), string(exerciseModel.HintLevelSteps), string(exerciseModel.HintLevelNearSolution),
 	},
-	reflect.TypeFor[exerciseModel.AnswerType](): {string(exerciseModel.AnswerTypeFlag), string(exerciseModel.AnswerTypeText)},
-	reflect.TypeFor[exerciseModel.StateMode]():  {string(exerciseModel.StateModeOnce), string(exerciseModel.StateModeContinuous)},
+	reflect.TypeFor[exerciseModel.AnswerType](): {
+		string(exerciseModel.AnswerTypeFlag), string(exerciseModel.AnswerTypeText), string(exerciseModel.AnswerTypeOne),
+		string(exerciseModel.AnswerTypeMany), string(exerciseModel.AnswerTypeMatch),
+	},
+	reflect.TypeFor[exerciseModel.TaskKind](): {string(exerciseModel.TaskKindPractice), string(exerciseModel.TaskKindTheory)},
+	reflect.TypeFor[exerciseModel.ContentType](): {
+		string(exerciseModel.ContentText), string(exerciseModel.ContentImage), string(exerciseModel.ContentVideo),
+		string(exerciseModel.ContentEmbed), string(exerciseModel.ContentFile),
+	},
+	reflect.TypeFor[exerciseModel.EmbedProvider](): {string(exerciseModel.EmbedYouTube), string(exerciseModel.EmbedVimeo)},
+	reflect.TypeFor[exerciseModel.StateMode]():     {string(exerciseModel.StateModeOnce), string(exerciseModel.StateModeContinuous)},
 	reflect.TypeFor[exerciseModel.DeviceType](): {
 		string(exerciseModel.DeviceTypeNode), string(exerciseModel.DeviceTypeContainer), string(exerciseModel.DeviceTypeUnmanagedSwitch),
 		string(exerciseModel.DeviceTypeHub), string(exerciseModel.DeviceTypeVPNGateway), string(exerciseModel.DeviceTypeInternetGateway),
@@ -138,7 +147,7 @@ func (g *schemaGenerator) object(t reflect.Type, name string) map[string]any {
 		}
 		property := g.of(field.Type)
 		if name == "archiveDocV2" && key == "schema" {
-			property = map[string]any{"const": archiveSchema}
+			property = map[string]any{"enum": []any{archiveSchema, archiveSchemaTheory}}
 		}
 		properties[key] = property
 	}

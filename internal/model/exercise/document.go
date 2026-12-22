@@ -61,6 +61,15 @@ func (v Variant) ValidateDocument() error {
 		keys[task.Key] = i
 	}
 	for _, task := range v.Tasks {
+		if err := validateKind(task); err != nil {
+			return err
+		}
+		// Theory blocks nothing: no task waits for it, as it is never done.
+		for _, key := range task.Requires {
+			if i, known := keys[key]; known && v.Tasks[i].IsTheory() {
+				return forTask(ErrTaskRequiresInvalid, task).WithPublicContext("key", key).Err()
+			}
+		}
 		if err := validateTaskTexts(task); err != nil {
 			return err
 		}
@@ -202,11 +211,11 @@ func requiresCycle(tasks []Task, keys map[string]int) error {
 	return nil
 }
 
-// RequireChecks is the publish rule: every task has exactly one of answer, state and reviewed. A draft may leave a task
+// RequireChecks is the publish rule: every practice task has exactly one of answer, state and reviewed. A draft may leave a task
 // without one.
 func (v Variant) RequireChecks() error {
 	for _, task := range v.Tasks {
-		if task.Check.Kind() == "" {
+		if !task.IsTheory() && task.Check.Kind() == "" {
 			return forTask(ErrTaskCheckInvalid, task).Err()
 		}
 	}
@@ -279,6 +288,19 @@ func validateChecksAcross(variants []Variant) error {
 			if task.Check.Kind() != base.Kind() ||
 				(task.Check.Answer != nil && base.Answer != nil && task.Check.Answer.Type != base.Answer.Type) {
 				return InVariant(forTask(ErrTaskCheckInvalid, task).Err(), variantIndex+2)
+			}
+		}
+	}
+	return nil
+}
+
+// RequireEventKinds refuses a version with something an event cannot yet show or judge: a theory task, a choice or a
+// matching table, a text with accepted spellings or a pattern.
+func (v *ExerciseVersion) RequireEventKinds() error {
+	for _, variant := range v.Variants {
+		for _, task := range variant.Tasks {
+			if task.IsTheory() || task.Check.Answer != nil && !task.Check.Answer.Pinned() {
+				return forTask(ErrTaskKindNotForEvent, task).Err()
 			}
 		}
 	}

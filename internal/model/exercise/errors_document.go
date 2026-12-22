@@ -93,6 +93,19 @@ var (
 	ErrStateTaskNotForEvent = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A task checked by the state of the lab cannot be used in an event").
 				WithDetailCode(13)
+	// ErrTaskKindInvalid: the kind of a task is unknown, differs between variants, or the task carries what its kind does
+	// not take; field names it.
+	ErrTaskKindInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The task carries something its kind does not take").
+				WithDetailCode(41)
+	// ErrTheoryContentInvalid: a block of a theory task is wrong or the content is empty at publish; field names it.
+	ErrTheoryContentInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The content of the theory task is invalid").
+				WithDetailCode(42)
+	// ErrTaskKindNotForEvent: theory and the answer kinds an event cannot judge yet.
+	ErrTaskKindNotForEvent = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("Theory, choices, matching tables and accepted spellings cannot be used in an event yet").
+				WithDetailCode(43)
 	// ErrTaskLocked: the task waits for other tasks (requires) that are not done; waits_for names them.
 	ErrTaskLocked = err.ErrConflict.WithObjectCode(model.ExerciseDocumentObjectCode).
 			WithMessage("This task opens after the tasks it waits for are done").

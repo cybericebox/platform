@@ -58,7 +58,7 @@ func (v Variant) RequireLabSupported() error {
 func (v Variant) AnswerTasks() []Task {
 	var out []Task
 	for _, task := range v.Tasks {
-		if task.Check.Answer != nil {
+		if task.Check.Answer != nil && task.Check.Answer.Pinned() {
 			out = append(out, task)
 		}
 	}

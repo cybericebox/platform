@@ -59,7 +59,7 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 		for taskIndex := range rebuilt.Tasks {
 			rebuilt.Tasks[taskIndex].Attachments = nil
 			if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil {
-				answer.Values = nil
+				answer.takeKey(AnswerCheck{})
 			}
 			if own, ok := matchLinkedTask(
 				linked.Tasks,
@@ -68,7 +68,7 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 			); ok {
 				if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil &&
 					own.Check.Answer != nil {
-					answer.Values = own.Check.Answer.Values
+					answer.takeKey(*own.Check.Answer)
 				}
 				rebuilt.Tasks[taskIndex].Attachments = own.Attachments
 			}
@@ -244,7 +244,7 @@ func validateLinkedVariant(number int, linked, base Variant) error {
 		if len(baseTask.Attachments) > 0 && len(own.Attachments) == 0 {
 			return forTask(ErrLinkedAttachmentMissing.WithPublicContext("variant", number), baseTask).Err()
 		}
-		if len(own.Attachments) > 0 || !slices.Equal(own.Check.values(), baseTask.Check.values()) {
+		if len(own.Attachments) > 0 || !slices.Equal(own.Check.AnswerKey(), baseTask.Check.AnswerKey()) {
 			differs = true
 		}
 	}
