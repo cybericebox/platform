@@ -61,7 +61,7 @@ describe("RunningBlocks", () => {
         const answers = [{ChallengeID: ID(5), Name: "Redirect", Answer: "ICE{admin}", Teams: 11, Attempts: 14}];
         mount(pulse({SameWrongAnswers: answers}));
         expect(await screen.findByText("ICE{admin} · 11 команд")).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Перевірити"}).getAttribute("href")).toBe("/manage/submissions");
+        expect(screen.getByRole("link", {name: "Перевірити"}).getAttribute("href")).toBe(`/manage/submissions?challengeId=${answers[0].ChallengeID}`);
         cleanup();
         mount(pulse({SameWrongAnswers: answers, AnswersAllowed: false}));
         await waitFor(() => expect(api.pulse).toHaveBeenCalledTimes(2));

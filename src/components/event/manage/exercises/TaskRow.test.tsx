@@ -5,6 +5,9 @@ import type {EventBoardChallenge, EventExerciseAttachment} from "@/api/manageCha
 import type {ManageLifecycle, ManageScoring} from "@/api/manage";
 import {TaskRow} from "./TaskRow";
 
+vi.mock("@/components/event/manage/corrections/QuestionCorrectionDialog", () => ({QuestionCorrectionDialog: ({eventID, challengeID, challengeName, onClose}: {eventID: string; challengeID: string; challengeName: string; onClose: () => void}) =>
+    <div role="dialog">{eventID} {challengeID} {challengeName}<button type="button" onClick={onClose}>close</button></div>}));
+
 afterEach(cleanup);
 
 const challenge = {
@@ -23,7 +26,7 @@ function renderRow(patch: Partial<ManageScoring> = {}, hintsDisabled = false, ex
 }
 
 describe("TaskRow", () => {
-    it("shows name, first description line and badges, but no actions: a set is handled as a whole", () => {
+    it("shows name, first description line and badges; the only action is to correct the question", () => {
         renderRow();
         const row = screen.getByRole("button", {expanded: false}).closest(".event-task__row")!;
         expect(row.textContent).toContain("SQL injection");
@@ -33,7 +36,7 @@ describe("TaskRow", () => {
         expect(row.textContent).toContain("Підказок: 1. Учасники їх бачать.");
         expect(row.querySelector(".event-task__hints.is-hidden")).toBeNull();
         expect(row.textContent).toContain("Стенд не готовий");
-        expect(within(row as HTMLElement).getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual(["Розгорнути підзавдання SQL injection"]);
+        expect(within(row as HTMLElement).getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual(["Розгорнути підзавдання SQL injection", "Виправити питання «SQL injection»"]);
     });
 
     it("expands into scoring, hints and attempts only", () => {
@@ -149,4 +152,16 @@ it("keeps legacy task points visible and blocks values over 999 with a field err
     fireEvent.change(field, {target: {value: "999"}});
     expect(field.getAttribute("aria-invalid")).toBe("false");
     expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", false);
+});
+
+describe("correcting a question from the card of the task", () => {
+    it("opens the correction of exactly this question and keeps the row closed", () => {
+        renderRow();
+        expect(screen.queryByRole("dialog")).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Виправити питання «SQL injection»"}));
+        expect(screen.getByRole("dialog").textContent).toContain(`e ${challenge.ID} SQL injection`);
+        expect(screen.getByRole("button", {name: /Розгорнути/}).getAttribute("aria-expanded")).toBe("false");
+        fireEvent.click(screen.getByRole("button", {name: "close"}));
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
 });

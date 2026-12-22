@@ -86,8 +86,9 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
         {failed.length > 0 && <Block title={t("manage.now.block.stands")} count={failedCount}>
             {failed.slice(0, SHOWN).map(([teamID, stand]) => <Row key={teamID} title={stand.team} detail={[...stand.tasks, ...stand.reasons].join(" · ")} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === teamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(teamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
         </Block>}
-        {same.length > 0 && <Block title={t("manage.now.block.same")} count={same.length} action={<Link className="ib-btn ib-btn--sm" href="/manage/submissions">{t("manage.now.check")}</Link>}>
-            {same.map(item => <Row key={item.ChallengeID + item.Answer} title={item.Name} detail={`${item.Answer} · ${tPlural("manage.now.teamsCount", item.Teams)}`} />)}
+        {same.length > 0 && <Block title={t("manage.now.block.same")} count={same.length}>
+            {same.map(item => <Row key={item.ChallengeID + item.Answer} title={item.Name} detail={`${item.Answer} · ${tPlural("manage.now.teamsCount", item.Teams)}`}
+                action={<Link className="ib-btn ib-btn--sm" href={`/manage/submissions?challengeId=${encodeURIComponent(item.ChallengeID)}`}>{t("manage.now.check")}</Link>} />)}
         </Block>}
         {stuck.length > 0 && <Block title={t("manage.now.block.stuck", {minutes: STUCK_MINUTES})} count={pulse?.StuckTotal ?? stuck.length} action={<Link className="ib-btn ib-btn--sm" href="/manage/analytics/progress">{t("manage.now.all")}</Link>}>
             {stuck.map(team => <Row key={team.TeamID} title={team.Name} detail={team.WrongAttempts > 0 ? t("manage.now.stuckWrong", {minutes: team.MinutesWithoutSolve, wrong: team.WrongAttempts}) : t("manage.now.stuck", {minutes: team.MinutesWithoutSolve})} />)}

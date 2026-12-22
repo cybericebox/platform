@@ -2208,6 +2208,7 @@
   "manage.eventJournal.value.blocks.challenge.submit": "відповіді",
   "manage.eventJournal.value.blocks.lab.access": "стенди",
   "manage.corrections.open": "Виправити питання",
+  "manage.corrections.openFor": "Виправити питання «{name}»",
   "manage.corrections.title": "Виправити питання",
   "manage.corrections.kind.answer": "Прийняти ще одну відповідь",
   "manage.corrections.kind.answerNote": "Хто вже її надіслав, отримає залік",

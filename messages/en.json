@@ -2208,6 +2208,7 @@
   "manage.eventJournal.value.blocks.challenge.submit": "answers",
   "manage.eventJournal.value.blocks.lab.access": "stands",
   "manage.corrections.open": "Correct the question",
+  "manage.corrections.openFor": "Correct the question “{name}”",
   "manage.corrections.title": "Correct the question",
   "manage.corrections.kind.answer": "Accept one more answer",
   "manage.corrections.kind.answerNote": "Teams that already sent it are credited",
