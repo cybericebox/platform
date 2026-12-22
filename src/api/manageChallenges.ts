@@ -102,6 +102,9 @@ const catalogChoiceSchema = z.object({
     AvgDifficulty: z.number().nullish().transform(value => value ?? null),
     TaskCount: z.number().int().nullish().transform(value => value ?? null),
     TaskNames: z.array(z.string()).nullish().transform(value => value ?? []),
+    // What the set fits (by its published version) and, for a mixed one, the subtasks not answered by a flag.
+    Suitability: z.string().nullish().transform(value => value ?? ""),
+    WithoutFlag: z.number().int().nullish().transform(value => value ?? 0),
     // The same on every row: how many exercises match the filters (the list stops at 100) and how many the event may attach at all.
     MatchedCount: z.number().int().nullish().transform(value => value ?? null),
     AvailableCount: z.number().int().nullish().transform(value => value ?? null),
@@ -150,17 +153,20 @@ export type CatalogFilter = {
     // Rounded average difficulty levels; "none" = a set without one.
     difficulties?: CatalogDifficulty[];
     attached?: AttachedFilter;
+    suitability?: SuitabilityFilter;
 };
+export type SuitabilityFilter = "all" | "competition" | "mixed" | "not_for_events";
 export type CatalogDifficulty = "elementary" | "trivial" | "easy" | "medium" | "hard" | "insane" | "none";
 export type AttachedFilter = "all" | "no" | "yes";
 
-const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficulties = [], attached = "all"}: CatalogFilter) => {
+const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficulties = [], attached = "all", suitability = "all"}: CatalogFilter) => {
     const query = new URLSearchParams({search});
     if (infrastructure !== "all") query.set("infrastructure", infrastructure);
     // Repeated `tags` / `difficulty`: the server keeps exercises with any of them.
     for (const tag of tags) query.append("tags", tag);
     for (const difficulty of difficulties) query.append("difficulty", difficulty);
     if (attached !== "all") query.set("attached", attached);
+    if (suitability !== "all") query.set("suitability", suitability);
     return query.toString();
 };
 
