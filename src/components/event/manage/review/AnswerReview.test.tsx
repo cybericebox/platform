@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import {afterEach, describe, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {ManageApiError} from "@/api/manage";
+
+const api = vi.hoisted(() => ({queue: vi.fn(), decide: vi.fn(), me: vi.fn()}));
+vi.mock("@/api/manageAttempts", async importOriginal => ({...await importOriginal<typeof import("@/api/manageAttempts")>(), getReviewQueue: () => api.queue(), decideManageAttempt: (...args: unknown[]) => api.decide(...args)}));
+vi.mock("@/api/clientAuth", async importOriginal => ({...await importOriginal<typeof import("@/api/clientAuth")>(), getCurrentUser: () => api.me()}));
+vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
+
+const {AnswerReview} = await import("./AnswerReview");
+
+afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const item = (n: number, team: string, over: Record<string, unknown> = {}) => ({ID: ID(n), EventTeamID: ID(100 + n), TeamName: team, TeamChallengeID: ID(200 + n), EventChallengeID: ID(300 + n), ChallengeName: "Звіт", EventExerciseID: ID(400 + n), UserID: ID(500 + n), ParticipantName: "Іван", Answer: `answer of ${team}`, ExpectedFlag: null, AutomaticCorrect: false, Decision: "automatic", DecisionReason: null, DecidedBy: null, DecidedAt: null, Correct: false, ReceivedAt: `2026-10-01T10:0${n}:00Z`, Reviewed: true, ReviewPending: true, DecisionID: null, ...over});
+const page = (...items: unknown[]) => ({Items: items, Total: items.length});
+const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AnswerReview /></QueryClientProvider>);
+
+describe("AnswerReview", () => {
+    it("shows the oldest answer first and opens the next one by itself after a verdict", async () => {
+        api.queue.mockResolvedValue(page(item(2, "Second"), item(1, "First")));
+        api.decide.mockResolvedValue({});
+        mount();
+        expect(await screen.findByRole("heading", {level: 2, name: "First"})).toBeTruthy();
+        expect(screen.getByText("answer of First")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", {name: "Прийняти"}));
+        await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(1), "accepted", "Прийнято", null));
+        expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+    });
+    it("returns an answer only with a reason, shown beside its field, and tells that the team reads it", async () => {
+        api.queue.mockResolvedValue(page(item(1, "First")));
+        api.decide.mockResolvedValue({});
+        mount();
+        await screen.findByText("answer of First");
+        expect(screen.getByText("Причину побачить команда")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", {name: "Повернути"}));
+        expect(await screen.findByText("Напишіть причину")).toBeTruthy();
+        expect(screen.getByRole("textbox").getAttribute("aria-invalid")).toBe("true");
+        expect(api.decide).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByRole("textbox"), {target: {value: "  Додайте хеш  "}});
+        fireEvent.click(screen.getByRole("button", {name: "Повернути"}));
+        await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(1), "rejected", "Додайте хеш", null));
+    });
+    it("says another reviewer decided first, with the time, and moves on", async () => {
+        api.queue.mockResolvedValueOnce(page(item(1, "First"), item(2, "Second"))).mockResolvedValue(page(item(2, "Second")));
+        api.me.mockResolvedValue({ID: ID(900)});
+        api.decide.mockRejectedValue(new ManageApiError(409, 71960, undefined, {decided_by: ID(901), decided_at: "2026-10-01T10:30:00Z"}));
+        mount();
+        await screen.findByText("answer of First");
+        fireEvent.click(screen.getByRole("button", {name: "Прийняти"}));
+        expect((await screen.findByRole("alert")).textContent).toMatch(/^Цю відповідь уже вирішив інший перевіряючий о \d{2}:\d{2}$/);
+        expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+    });
+    it("is a plain empty state when nothing waits", async () => {
+        api.queue.mockResolvedValue(page());
+        mount();
+        expect(await screen.findByText("Немає відповідей на перевірку")).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Прийняти"})).toBeNull();
+    });
+    it("lets the reviewer pick another waiting answer from the queue", async () => {
+        api.queue.mockResolvedValue(page(item(1, "First"), item(2, "Second")));
+        mount();
+        await screen.findByText("answer of First");
+        fireEvent.click(screen.getByRole("button", {name: /Second/}));
+        expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+    });
+});

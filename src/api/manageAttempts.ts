@@ -17,9 +17,14 @@ const attemptSchema = z.object({
     // The task's flag attempt limit for the team (null = unlimited) and the team's wrong submissions counted against it.
     AttemptsAllowed: z.number().int().nullish().transform(value => value ?? null),
     AttemptsUsed: z.number().int().default(0),
+    // The latest verdict (null while there is none): sent back as SeenDecisionID when deciding.
+    DecisionID: id.nullish().transform(value => value ?? null),
+    // The answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue).
+    Reviewed: z.boolean().default(false),
+    ReviewPending: z.boolean().default(false),
 });
 const pageSchema = z.object({Items: z.array(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
-const decisionSchema = z.object({AttemptID: id, Decision: z.enum(["automatic", "accepted", "rejected"]), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
+const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
 
 export type ManageAttempt = z.infer<typeof attemptSchema>;
 export type ManageAttemptsPage = z.infer<typeof pageSchema>;
@@ -88,6 +93,14 @@ export function attemptsLiveURL(eventID: string): string | null {
     return apiOrigin ? `${apiOrigin}/api/events/${encodeURIComponent(eventID)}/manage/solution-attempts/live` : null;
 }
 
-export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string) {
-    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, Reason: reason});
+// seenDecisionID: the DecisionID of the answer as the person saw it; another verdict meanwhile is a 409 whose context
+// says who gave it (decided_by) and when (decided_at). Left out, a reviewed answer must still have no verdict.
+export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string, seenDecisionID?: string | null) {
+    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, Reason: reason, ...(seenDecisionID ? {SeenDecisionID: seenDecisionID} : {})});
 }
+
+// The queue of the reviewer: answers to reviewed questions that have no verdict yet.
+export const REVIEW_QUEUE_PAGE = 50;
+export const getReviewQueue = (eventID: string) => request(eventID, `solution-attempts?reviewPending=true&pageSize=${REVIEW_QUEUE_PAGE}`, pageSchema);
+// The number for the menu: one row asked for, the total counted by the server.
+export const getReviewCount = async (eventID: string) => (await request(eventID, "solution-attempts?reviewPending=true&pageSize=1", pageSchema)).Total;
