@@ -18,6 +18,8 @@ export const factLabel = (key: string) => upperFirst(known(`manage.eventJournal.
 // Facts whose value is a code of a closed list, and the codes the backend writes for each: every one has its word in the
 // catalog (a test holds it). A code that is not listed is shown as «changed», never raw.
 export const CODE_VALUES: Record<string, string[]> = {
+    // Not a name of the backend: «mode» of an entry that is about scoring (see journalChanges).
+    scoring_mode: ["0", "1", "2", "3"],
     review: ["auto", "organiser"],
     state: ["pending", "submitted", "accepted", "returned", "waived", "declined"],
     participation: [
@@ -128,6 +130,8 @@ const UNKNOWN = Symbol("unknown");
 
 // One value in words, or UNKNOWN for a code the catalog has no word for. "" is the catalog's «nothing was set».
 function valueWord(key: string, value: unknown, labels: Labels): string | typeof UNKNOWN {
+    // A task without its own scoring follows the event's.
+    if (key === "scoring_mode" && value === null) return t("manage.eventJournal.value.scoring_mode.event");
     if (value === null || value === undefined || value === "") return t("manage.eventJournal.none");
     if (OPAQUE_KEYS.has(key)) return UNKNOWN;
     // «Automatic» is the answer before any verdict: nothing was set.
@@ -155,9 +159,14 @@ export type JournalChange = {key: string; name: string; before: unknown; after: 
 // What changed: the facts whose value differs; a fact that only the new state has is shown as set.
 export function journalChanges(entry: Pick<JournalEntry, "Before" | "After">): JournalChange[] {
     const keys = [...new Set([...Object.keys(entry.Before), ...Object.keys(entry.After)])];
+    // «mode» is a stage's mode or a scoring mode; only an entry about scoring has the minimum beside it.
+    const scoring = keys.includes("min_percent");
     return keys
         .filter(key => JSON.stringify(entry.Before[key]) !== JSON.stringify(entry.After[key]))
-        .map(key => ({key, name: factLabel(key), before: entry.Before[key], after: entry.After[key], hasBefore: key in entry.Before}));
+        .map(key => {
+            const fact = scoring && key === "mode" ? "scoring_mode" : key;
+            return {key: fact, name: factLabel(fact), before: entry.Before[key], after: entry.After[key], hasBefore: key in entry.Before};
+        });
 }
 
 export function changeText(change: JournalChange, labels: Labels = {}): string {
