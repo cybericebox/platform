@@ -58,6 +58,17 @@ describe("dashboard", () => {
     expect(screen.queryByRole("link", { name: "admin.dashboard.action.createEvent" })).not.toBeInTheDocument()
   })
 
+  it("leaves out a series the person may not see, whether it comes empty or null", async () => {
+    for (const hidden of [[], null]) {
+      api.get.mockResolvedValue({ ...wire, Trends7d: { ...wire.Trends7d, Solves: hidden } })
+      const { unmount } = render(<Page />)
+      expect(await screen.findByText("admin.dashboard.trend.signups")).toBeInTheDocument()
+      expect(screen.queryByText("admin.dashboard.trend.solves")).not.toBeInTheDocument()
+      expect(screen.getAllByRole("img", { name: /admin.dashboard.trendLabel/ })).toHaveLength(2)
+      unmount()
+    }
+  })
+
   it("offers a retry when the first load fails and keeps the page when a refresh fails", async () => {
     api.get.mockRejectedValueOnce(new Error("offline"))
     render(<Page />)

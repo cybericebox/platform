@@ -40,7 +40,8 @@ type WireEvent = { EventID: string; Name: string; Tag: string; StartAt?: string 
 type WireDashboard = {
   Attention?: WireAttention[] | null
   CurrentAndUpcoming?: WireEvent[] | null
-  Trends7d?: { Days: string[]; Registrations: number[]; ActiveUsers: number[]; Solves: number[] } | null
+  // A series the caller has no right to is empty (an older backend sent null).
+  Trends7d?: { Days?: string[] | null; Registrations?: number[] | null; ActiveUsers?: number[] | null; Solves?: number[] | null } | null
   Infrastructure?: { CPUAllocatableMillicores: number; CPUReservedMillicores: number; MemoryAllocatableBytes: number; MemoryReservedBytes: number; Agents: number; ActiveStands: number; FailedStands: number } | null
 }
 
@@ -55,7 +56,7 @@ export function mapDashboard(wire: WireDashboard): DashboardSummary {
     })),
     // null when the caller may not see events (the block is hidden); the wire sends an empty list then, so an empty list stays «nothing now».
     Events: wire.CurrentAndUpcoming == null ? null : wire.CurrentAndUpcoming.map((event) => ({ ID: event.EventID, Name: event.Name, Tag: event.Tag, StartAt: event.StartAt, FinishAt: event.FinishAt, Running: event.Running, Participants: event.Participants, Teams: event.Teams, StandsReady: event.StandsReady, StandsTotal: event.StandsTotal })),
-    Trends: wire.Trends7d ? { Days: wire.Trends7d.Days, Signups: wire.Trends7d.Registrations, ActiveUsers: wire.Trends7d.ActiveUsers, Solves: wire.Trends7d.Solves } : null,
+    Trends: wire.Trends7d ? { Days: wire.Trends7d.Days ?? [], Signups: wire.Trends7d.Registrations ?? [], ActiveUsers: wire.Trends7d.ActiveUsers ?? [], Solves: wire.Trends7d.Solves ?? [] } : null,
     Infra: wire.Infrastructure ? {
       CPUPercent: percent(wire.Infrastructure.CPUReservedMillicores, wire.Infrastructure.CPUAllocatableMillicores),
       MemoryPercent: percent(wire.Infrastructure.MemoryReservedBytes, wire.Infrastructure.MemoryAllocatableBytes),
