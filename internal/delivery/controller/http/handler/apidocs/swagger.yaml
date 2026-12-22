@@ -8194,6 +8194,11 @@ definitions:
         type: string
       CoverURL:
         type: string
+      Files:
+        description: Files are the files of the whole module; empty while it is closed.
+        items:
+          $ref: '#/definitions/eventself.challengeFileResponse'
+        type: array
       ID:
         type: string
       Name:
@@ -11631,6 +11636,11 @@ definitions:
     properties:
       CoverFileID:
         type: string
+      Files:
+        description: Files are the files of the whole module.
+        items:
+          $ref: '#/definitions/exercise.attachmentDTO'
+        type: array
       Story:
         type: object
     type: object
@@ -27637,6 +27647,32 @@ paths:
       summary: Download the cover of the big task of a preview selection
       tags:
       - participant-preview
+  /events/{id}/manage/participant-preview/selections/{selectionID}/files/{fileID}:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: selectionID
+        in: path
+        name: selectionID
+        required: true
+        type: string
+      - description: fileID
+        in: path
+        name: fileID
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download a file of the whole module of a preview selection
+      tags:
+      - participant-preview
   /events/{id}/manage/participant-preview/selections/{selectionID}/lab:
     get:
       parameters:
@@ -31256,6 +31292,7 @@ paths:
       produces:
       - image/png
       - image/jpeg
+      - image/gif
       - image/webp
       - video/mp4
       - video/webm
@@ -31269,7 +31306,7 @@ paths:
           schema:
             type: file
       summary: Show a picture or film of a theory task inside the page (byte ranges;
-        png, jpeg, webp, mp4, webm only)
+        png, jpeg, gif, webp, mp4, webm only)
       tags:
       - events-self
   /events/{id}/teams/challenges/{challengeID}/open:
@@ -31481,6 +31518,34 @@ paths:
           schema:
             type: file
       summary: Download the cover picture of a big task on the participant's board
+      tags:
+      - events-self
+  /events/{id}/teams/exercises/{exerciseID}/files/{fileID}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: big task (event exercise) ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      - description: file ID
+        in: path
+        name: fileID
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download a file of a whole module open to the participant's team
       tags:
       - events-self
   /events/{id}/teams/fairplay/reports:
@@ -34523,6 +34588,7 @@ paths:
       produces:
       - image/png
       - image/jpeg
+      - image/gif
       - image/webp
       - video/mp4
       - video/webm
@@ -34536,7 +34602,7 @@ paths:
           schema:
             type: file
       summary: Show a stored picture or film inside a page (byte ranges; png, jpeg,
-        webp, mp4, webm only)
+        gif, webp, mp4, webm only)
       tags:
       - exercises
   /exercises/files/{fileID}/meta:

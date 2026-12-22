@@ -93,6 +93,7 @@ func TestValidateContentMedia(t *testing.T) {
 		"archive as picture": {image, 1, zip, ErrTheoryMediaType.Err()},
 		"video as picture":   {image, 1, mp4, ErrTheoryMediaType.Err()},
 		"picture as video":   {video, 1, png, ErrTheoryMediaType.Err()},
+		"animated picture":   {image, 1, "GIF89a....", ErrTheoryMediaType.Err()},
 	} {
 		changed := maps.Clone(files)
 		changed[c.id] = struct {

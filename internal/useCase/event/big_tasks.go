@@ -9,9 +9,12 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
+	"github.com/cybericebox/backend/internal/model"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	"io"
+	"slices"
 )
 
 // BigTaskAfterView is a big task the team has to finish before another one opens.
@@ -32,6 +35,8 @@ type BigTaskView struct {
 	CoverFileID *uuid.UUID
 	// CoverURL is the address of the cover; nil when the task has none.
 	CoverURL *string
+	// Files are the files of the whole module; empty while the task is closed.
+	Files []ChallengeFileView
 	// State is open | closed | over. Reason is "" | time | button | dependency | confirmation.
 	State  string
 	Reason string
@@ -76,12 +81,64 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 		view.CoverFileID = task.Narrative.CoverFileID
 		if decision.State != taskAccessModel.BigTaskClosed {
 			view.Story = task.Narrative.Story
+			view.Files = narrativeFiles(task.Narrative)
 			total, solved := task.Total, task.Solved
 			view.Total, view.Solved = &total, &solved
 		}
 		out = append(out, view)
 	}
 	return out, places
+}
+
+// narrativeFiles lists the files of a module for the board; sizes are filled by the caller.
+func narrativeFiles(narrative exerciseModel.Narrative) []ChallengeFileView {
+	files := make([]ChallengeFileView, 0, len(narrative.Files))
+	for _, file := range narrative.Files {
+		files = append(files, ChallengeFileView{FileID: file.FileID, Name: file.Name})
+	}
+	return files
+}
+
+// fillModuleFileSizes gives the files of the modules their sizes.
+func (u *EventUseCase) fillModuleFileSizes(ctx context.Context, lists ...[]ChallengeFileView) error {
+	var ids []uuid.UUID
+	for _, files := range lists {
+		for _, file := range files {
+			ids = append(ids, file.FileID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	sizes, err := u.teamChallenges.FileSizes(ctx, ids)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the sizes of the module files").Err()
+	}
+	for _, files := range lists {
+		for i := range files {
+			files[i].Size = sizes[files[i].FileID]
+		}
+	}
+	return nil
+}
+
+// StreamOwnBigTaskFile opens a file of the whole module. The access is that of the files of a task: the board of the
+// team is shown and the module is open to it; anything else answers as a missing file.
+func (u *EventUseCase) StreamOwnBigTaskFile(ctx context.Context, eventID, userID, exerciseID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	board, err := u.ownBoardAccess(ctx, eventID, userID, false)
+	if err != nil {
+		return nil, mediaModel.File{}, err
+	}
+	for _, task := range board.BigTasks {
+		if task.ID != exerciseID || !slices.ContainsFunc(task.Files, func(file ChallengeFileView) bool { return file.FileID == fileID }) {
+			continue
+		}
+		if u.brandMedia == nil {
+			return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
+		}
+		return u.brandMedia.StreamFile(ctx, fileID)
+	}
+	return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
 }
 
 // BigTaskCoverURL is the address of a big task's cover: one relative path on the whole platform, the client knows the address

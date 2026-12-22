@@ -544,6 +544,13 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the big tasks of the team").Err()
 	}
 	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
+	moduleFiles := make([][]ChallengeFileView, len(result.BigTasks))
+	for i := range result.BigTasks {
+		moduleFiles[i] = result.BigTasks[i].Files
+	}
+	if err = u.fillModuleFileSizes(ctx, moduleFiles...); err != nil {
+		return ownBoardResult{}, err
+	}
 	for i := range result.BigTasks {
 		if result.BigTasks[i].CoverFileID != nil {
 			cover := BigTaskCoverURL(eventID, result.BigTasks[i].ID)

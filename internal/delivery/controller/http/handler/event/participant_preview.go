@@ -47,6 +47,7 @@ type previewUseCase interface {
 	PreviewSolves(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.ChallengeSolvesPage, error)
 	StreamPreviewFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	StreamPreviewCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
+	StreamPreviewModuleFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	PreviewLabStatus(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (exerciseModel.LabDeployStatus, error)
 	PreviewVPNConfig(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (string, error)
 	PreviewProxyLink(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, int32) (labaccess.Link, error)
@@ -75,6 +76,7 @@ func (h *Handler) initPreviewAPI(router *gin.RouterGroup) {
 	preview.GET("selections/:selectionID/tasks/:taskID/solves", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewSolves)
 	preview.POST("selections/:selectionID/tasks/:taskID/hints/:hintID/unlock", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewHint)
 	preview.GET("selections/:selectionID/cover", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewCover)
+	preview.GET("selections/:selectionID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewModuleFile)
 	preview.GET("selections/:selectionID/tasks/:taskID/files/:fileID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPreviewParticipant), nil), h.requireManage, h.previewFile)
 }
 func previewUser(ctx *gin.Context) uuid.UUID {
@@ -402,6 +404,37 @@ func (h *Handler) previewCover(ctx *gin.Context) {
 		return
 	}
 	stream, file, err := h.useCase.StreamPreviewCover(ctx.Request.Context(), event, user, selection)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer stream.Close()
+	ctx.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
+	ctx.Header("X-Content-Type-Options", "nosniff")
+	download.ExtendDeadline(ctx)
+	ctx.Header("Cache-Control", "private, no-store")
+	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	download.File(ctx, stream, file.SizeBytes, file.ContentType)
+}
+
+// previewModuleFile godoc
+// @Summary Download a file of the whole module of a preview selection
+// @Tags participant-preview
+// @Param id path string true "Event ID"
+// @Param selectionID path string true "selectionID"
+// @Param fileID path string true "fileID"
+// @Success 200 {file} file
+// @Router /events/{id}/manage/participant-preview/selections/{selectionID}/files/{fileID} [get]
+func (h *Handler) previewModuleFile(ctx *gin.Context) {
+	event, user, selection, ok := previewIDs(ctx)
+	if !ok {
+		return
+	}
+	fileID, ok := previewParam(ctx, "fileID")
+	if !ok {
+		return
+	}
+	stream, file, err := h.useCase.StreamPreviewModuleFile(ctx.Request.Context(), event, user, selection, fileID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

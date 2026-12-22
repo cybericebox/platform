@@ -6,7 +6,7 @@ import "bytes"
 const InlineHeadBytes = 64
 
 // InlineType is the media type a browser may show inside a page, read from the first bytes of the content (never from
-// the name or the type the uploader gave): PNG, JPEG, WebP, MP4 and WebM. Everything else, SVG included, is ok=false
+// the name or the type the uploader gave): PNG, JPEG, GIF, WebP, MP4 and WebM. Everything else, SVG included, is ok=false
 // and is only ever downloaded.
 func InlineType(head []byte) (contentType string, ok bool) {
 	switch {
@@ -14,6 +14,8 @@ func InlineType(head []byte) (contentType string, ok bool) {
 		return "image/png", true
 	case bytes.HasPrefix(head, []byte{0xff, 0xd8, 0xff}):
 		return "image/jpeg", true
+	case bytes.HasPrefix(head, []byte("GIF87a")) || bytes.HasPrefix(head, []byte("GIF89a")):
+		return "image/gif", true
 	case len(head) >= 12 && string(head[:4]) == "RIFF" && string(head[8:12]) == "WEBP":
 		return "image/webp", true
 	case len(head) >= 12 && string(head[4:8]) == "ftyp" && isMP4Brand(string(head[8:12])):

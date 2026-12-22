@@ -109,6 +109,7 @@ POST   /api/events/:id/manage/pages/:pageID/publish | event(:id) | :pageID
 GET    /api/events/:id/manage/pages/:slug | event(:id) | :slug
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | event(:id) | :deployID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | event(:id) | :selectionID
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | event(:id) | :selectionID,:fileID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | event(:id) | :selectionID
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | event(:id) | :selectionID
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | event(:id) | :selectionID
@@ -174,6 +175,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | event(:id) | :
 GET    /api/events/:id/teams/challenges/:challengeID/solves | event(:id) | :challengeID
 POST   /api/events/:id/teams/challenges/:challengeID/submit | event(:id) | :challengeID
 GET    /api/events/:id/teams/exercises/:exerciseID/cover | event(:id) | :exerciseID
+GET    /api/events/:id/teams/exercises/:exerciseID/files/:fileID | event(:id) | :exerciseID,:fileID
 GET    /api/events/:id/teams/labs/:labID | event(:id) | :labID
 POST   /api/events/:id/teams/labs/:labID/restart | event(:id) | :labID
 POST   /api/events/:id/teams/labs/:labID/stop | event(:id) | :labID

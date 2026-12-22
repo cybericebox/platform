@@ -121,6 +121,7 @@ type (
 		GetOwnStandStatus(ctx context.Context, eventID, userID uuid.UUID) (eventStandModel.Status, error)
 		ConfirmEventPage(ctx context.Context, eventID, userID uuid.UUID, slug string) error
 		StreamOwnBigTaskCover(ctx context.Context, eventID, userID, exerciseID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
+		StreamOwnBigTaskFile(ctx context.Context, eventID, userID, exerciseID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	}
 )
 
@@ -187,6 +188,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		teams.GET("fairplay/reports", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnFairPlayReports)
 		teams.GET("challenges/mine", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnChallenges)
 		teams.GET("exercises/:exerciseID/cover", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskCover)
+		teams.GET("exercises/:exerciseID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskFile)
 		teams.GET("challenges/:challengeID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadChallengeAttachment)
 		teams.GET("challenges/:challengeID/media/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), middleware.SameSiteResource, h.showChallengeMedia)
 		teams.POST("challenges/:challengeID/read", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.markTheoryRead)
