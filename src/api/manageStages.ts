@@ -47,7 +47,7 @@ export const deleteManageStage = (eventID: string, stageID: string) => request(e
 // The stage of an exercise set; null puts it back on the whole event. The answer is the set as the server now has it.
 export const setExerciseStage = (eventID: string, attachmentID: string, stageID: string | null) => request(eventID, `exercises/${encodeURIComponent(attachmentID)}/stage`, EventExerciseAttachmentSchema, "PUT", {StageID: stageID});
 
-// Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part.
+// Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part | top_of_rating.
 export const StageTeamsSchema = z.object({
     Mode: z.number().int(), Count: z.number().int().default(0),
     Teams: z.array(z.object({TeamID: id, Name: z.string(), ReasonCode: z.string().default("manual")})).nullish().transform(value => value ?? []),
@@ -55,8 +55,27 @@ export const StageTeamsSchema = z.object({
 export type StageTeams = z.infer<typeof StageTeamsSchema>;
 export const getStageTeams = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema);
 // Without Confirm the server refuses (409, ApiErrorCode.StageTeamsConfirm, context {teams, names}) a change that takes teams out of an open part.
-export const setStageTeams = (eventID: string, stageID: string, input: {Mode: number; TeamIDs: string[]; Confirm?: boolean}) =>
+export const setStageTeams = (eventID: string, stageID: string, input: {Mode: number; TeamIDs: string[]; Confirm?: boolean; ReasonCode?: string}) =>
     request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema, "PUT", {Note: "", Confirm: false, ...input});
+// Who goes on from the rating: the first N places, or everybody from a minimal rating, of the whole event or of a part. Nothing
+// is saved: the answer is a list to look at, the teams just outside the cut with an equal rating are only named.
+const previewTeam = z.object({Place: z.number().int(), TeamID: id, Name: z.string(), Rating: z.number(), Points: z.number().int()});
+export const RatingPreviewSchema = z.object({
+    FromPartID: id.nullish().transform(value => value ?? null),
+    Teams: z.array(previewTeam).nullish().transform(value => value ?? []),
+    TiedAtBoundary: z.array(previewTeam).nullish().transform(value => value ?? []),
+    Total: z.number().int().default(0),
+    // The results are frozen for the participants: this list is as of now, not as of the freeze.
+    ResultsFrozen: z.boolean().default(false),
+});
+export type RatingPreview = z.infer<typeof RatingPreviewSchema>;
+export type RatingPreviewTeam = RatingPreview["Teams"][number];
+export const previewStageTeams = (eventID: string, stageID: string, input: {from: string; top?: number; minRating?: number}) => {
+    const query = new URLSearchParams({from: input.from});
+    if (input.top !== undefined) query.set("top", String(input.top));
+    if (input.minRating !== undefined) query.set("min_rating", String(input.minRating));
+    return request(eventID, `stages/${encodeURIComponent(stageID)}/teams/preview?${query}`, RatingPreviewSchema);
+};
 export const copyStageTeams = (eventID: string, stageID: string, input: {FromPartID: string; TookPartOnly: boolean; Confirm?: boolean}) =>
     request(eventID, `stages/${encodeURIComponent(stageID)}/teams/copy`, StageTeamsSchema, "POST", {Note: "", Confirm: false, ...input});
 // Moves the end of the open part later for everybody (1..720 minutes); the answer is the run state, which the screen does not need.
