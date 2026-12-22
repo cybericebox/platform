@@ -1,9 +1,10 @@
 "use client";
 
-import {useState, type FormEvent} from "react";
+import {useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {ManageApiError} from "@/api/manage";
+import {apiErrorText} from "@/api/apiErrors";
 import {applyCorrection, correctionError, listCorrections, MAX_CORRECTION_REASON, previewCorrection, type Correction, type CorrectionKind, type CorrectionMode, type CorrectionPreview, type CorrectionRequest} from "@/api/manageCorrections";
 import {DialogModal} from "@/components/event/DialogModal";
 import {EventButton} from "@/components/ui/EventButton";
@@ -13,6 +14,9 @@ import "./corrections.css";
 
 type Fields = {answer?: string; mode?: string; reason?: string};
 const codeOf = (error: unknown) => error instanceof ManageApiError ? error.code : undefined;
+const pause = (seconds: number) => new Promise<void>(resolve => setTimeout(resolve, seconds * 1000));
+// The wait before the one automatic retry of a preview the server refused with a 429: what Retry-After says, within reason.
+const retryDelay = (retryAfter: number | undefined) => Math.min(Math.max(retryAfter ?? 2, 1), 15);
 
 // «Виправити питання»: two steps in one window. First what to do (accept one more answer, withdraw the question, undo an
 // earlier correction); then what changes (the table of places) with the reason and the confirmation.
@@ -29,12 +33,29 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const [busy, setBusy] = useState<"" | "preview" | "apply">("");
     const [errors, setErrors] = useState<Fields>({});
     const [notice, setNotice] = useState("");
+    // A calm line (not an error) while the preview waits for its one retry.
+    const [waiting, setWaiting] = useState("");
+    const closedRef = useRef(false);
     const history = useQuery({queryKey: ["event-question-corrections", eventID, challengeID], queryFn: () => listCorrections(eventID, challengeID), enabled: open, retry: false, refetchOnWindowFocus: false});
     // Only a correction that still stands can be undone.
     const earlier = (history.data ?? []).filter(item => item.Kind !== "undo" && item.Standing);
 
     const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind === "answer" ? {Answer: answer.trim()} : {}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undoID} : {})});
 
+    // The preview is the heavy read of the server: it answers 429 when another one runs or when it takes too long. Ask once more after
+    // the time the server names; a second refusal goes to the caller as the error it is.
+    async function previewWithRetry(next: CorrectionRequest): Promise<CorrectionPreview> {
+        try { return await previewCorrection(eventID, next); }
+        catch (failure) {
+            if (!(failure instanceof ManageApiError) || failure.status !== 429 || closedRef.current) throw failure;
+            setWaiting(t("manage.corrections.previewRetrying"));
+            try {
+                await pause(retryDelay(failure.retryAfter));
+                if (closedRef.current) throw failure;
+                return await previewCorrection(eventID, next);
+            } finally { setWaiting(""); }
+        }
+    }
     function fieldProblems(failure: unknown): boolean {
         const code = codeOf(failure);
         if (code === correctionError.answer) { setErrors({answer: t("manage.corrections.answerInvalid")}); return true; }
@@ -49,11 +70,13 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
         if (kind === "undo" && !undoID) next.answer = t("manage.corrections.pickOne");
         setErrors(next); setNotice("");
         if (Object.keys(next).length) return;
+        closedRef.current = false;
         setBusy("preview");
-        try { setPreview(await previewCorrection(eventID, request())); }
+        try { setPreview(await previewWithRetry(request())); }
         catch (failure) {
             const code = codeOf(failure);
-            if (!fieldProblems(failure)) setNotice(code === correctionError.withdrawn ? t("manage.corrections.withdrawn") : code === correctionError.notApplicable || code === correctionError.none ? t("manage.corrections.notApplicable") : t("manage.corrections.previewFailed"));
+            if (failure instanceof ManageApiError && failure.status === 429) setNotice(apiErrorText(failure, t("manage.corrections.previewFailed")));
+            else if (!fieldProblems(failure)) setNotice(code === correctionError.withdrawn ? t("manage.corrections.withdrawn") : code === correctionError.notApplicable || code === correctionError.none ? t("manage.corrections.notApplicable") : t("manage.corrections.previewFailed"));
         } finally { setBusy(""); }
     }
     async function confirm(event: FormEvent) {
@@ -71,13 +94,14 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
             if (code === correctionError.resultsChanged) {
                 // The results moved while the window was open: show the new table and ask again.
                 setNotice(t("manage.corrections.changed"));
-                try { setPreview(await previewCorrection(eventID, request())); } catch { setPreview(null); }
+                try { setPreview(await previewWithRetry(request())); } catch { setPreview(null); }
             } else if (code === correctionError.reason) setErrors({reason: t("manage.corrections.reasonInvalid")});
             else if (!fieldProblems(failure)) setNotice(code === correctionError.withdrawn ? t("manage.corrections.withdrawn") : code === correctionError.notApplicable ? t("manage.corrections.notApplicable") : t("manage.corrections.applyFailed"));
         } finally { setBusy(""); }
     }
     function close() {
         if (busy) return;
+        closedRef.current = true;
         setPreview(null); setReason(""); setAnswer(""); setErrors({}); setNotice(""); setKind("answer"); setMode("keep"); setUndoID(""); setNotify(true);
         onClose();
     }
@@ -95,6 +119,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
 
     return <DialogModal open={open} onClose={close} size="lg" title={t("manage.corrections.title")} description={challengeName} footer={footer}>
         {notice && <p className="ib-form__error" role="alert">{notice}</p>}
+        {waiting && <p className="event-correction__nothing" role="status">{waiting}</p>}
         {!preview ? <form id="correction-choose" className="event-correction" onSubmit={event => void toPreview(event)} noValidate>
             <fieldset className="event-correction__kinds">
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.title")}</legend>

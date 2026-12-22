@@ -44,6 +44,8 @@ export const ApiErrorCode = {
     ExerciseNoForkSource: 1812,
     // A running stage: its prepared teams' stands are recreated only on confirmation.
     ExerciseStandsRunning: 1813,
+    // A big task may wait only for a big task of its own part or of a part for everybody that does not begin later: shown at the part field.
+    ExerciseAfterPart: 1820,
     ResultsHidden: 1213,
     ResultsParticipantsOnly: 1214,
     ResultsNotStarted: 1215,
