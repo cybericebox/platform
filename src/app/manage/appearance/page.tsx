@@ -7,7 +7,8 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
 import {RotateCcw} from "lucide-react";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {getManageConfig, ManageApiError, putManageAppearance} from "@/api/manage";
 import {BrandDraftField, useBrandDraft} from "@/components/event/manage/BrandDraftField";
 import {paletteFromLogo} from "@/components/event/manage/paletteFromLogo";
@@ -92,7 +93,8 @@ export default function ManageAppearancePage() {
             root.style.setProperty("--ev-accent-live", result.Config.Theme.AccentLive);
             toast.success(t("manage.appearance.saved"));
         } catch (error) {
-            toastFailure(error, error instanceof ManageApiError && error.status === 409 ? t("manage.appearance.conflict") : t("manage.appearance.saveFailed"));
+            if (isVersionConflict(error)) toastConflict(t("manage.appearance.conflict"), () => {setEdit(null); setFooterEdit(null); void configQuery.refetch();});
+            else toastFailure(error, error instanceof ManageApiError && error.status === 409 ? t("manage.appearance.conflict") : t("manage.appearance.saveFailed"));
         } finally {setSaving(false);}
     }
 

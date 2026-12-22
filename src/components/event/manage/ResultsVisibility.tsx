@@ -4,6 +4,7 @@ import {useRef} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {putResultsSettings, resultsSettingsInput, VISIBILITY_KEYS, type ResultsSettings, type ResultsVisibility} from "@/api/manageResults";
+import {forgetVersion} from "@/api/versioned";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
 
@@ -40,6 +41,7 @@ export function ResultsVisibilityChoices({eventID, settings, disabled}: {eventID
             try {
                 // Only what was chosen goes with the fields the server requires: what is left out keeps its saved value.
                 const saved = await putResultsSettings(eventID, {...resultsSettingsInput(queryClient.getQueryData<ResultsSettings>(key) ?? current), ...patch});
+                forgetVersion(eventID, "config");
                 const shown = queryClient.getQueryData<ResultsSettings>(key);
                 if (mine === version.current && shown && VISIBILITY_KEYS.some(name => shown[name] !== saved[name])) queryClient.setQueryData<ResultsSettings>(key, {...shown, ...Object.fromEntries(VISIBILITY_KEYS.map(name => [name, saved[name]]))});
             } catch (failure) {

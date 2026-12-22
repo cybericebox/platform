@@ -5,6 +5,7 @@ import {EventThemeSchema} from "@/types/eventTheme";
 import {ContentDocumentSchema, ContentValueSchema, ContentRichTextSchema, type ContentDocument} from "@/types/eventContent";
 import {ContentVariableCatalogSchema} from "@/components/event/content/variableCatalog";
 import {requireApiOrigin} from "@/utils/origins";
+import {forgetVersion, rememberVersion, versionedRead, versionedWrite, versionOfTime} from "@/api/versioned";
 import {redirectToSecondFactor, SECOND_FACTOR_ENROLMENT_REQUIRED} from "@/utils/signInRedirect";
 import {list} from "@/api/wire";
 
@@ -157,17 +158,28 @@ const nameSchema = z.object({Name: z.string()});
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
+    const send = (version: Record<string, string> = {}) => fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
         method,
         credentials: "include",
         cache: "no-store",
-        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"})},
+        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"}), ...version},
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
+    const scope = versionScope(path, method);
+    const response = !scope ? await send() : method === "GET" ? await versionedRead(eventID, scope, send) : await versionedWrite(eventID, scope, send);
     if (!response.ok) throw await manageApiError(response);
     if (response.status === 204) return schema.parse(undefined);
     const envelope = z.object({Data: schema}).parse(await response.json());
     return envelope.Data;
+}
+
+// Which versioned object a path reads or writes; the server keeps the schedule and the scoring on the event itself, and the
+// general, appearance and theme saves on the config. A page is read by its address and written by its id (see getManagePage).
+function versionScope(path: string, method: string): string | undefined {
+    if (path === "config" || path === "theme" || path === "general" || path === "appearance") return "config";
+    if (path === "lifecycle" || path === "scoring" || path === "name") return "event";
+    const page = method === "GET" ? null : /^pages\/([^/]+)(\/publish|\/draft)?$/.exec(path);
+    return page ? `page:${decodeURIComponent(page[1])}` : undefined;
 }
 
 export const getManageAccess = (eventID: string) => request(eventID, "access", accessSchema);
@@ -179,8 +191,18 @@ export const putManageTheme = (eventID: string, theme: ManageThemeInput) => requ
 
 const generalResultSchema = z.object({Name: z.string(), Config: ManageConfigSchema});
 const appearanceResultSchema = z.object({Config: ManageConfigSchema, LogoURL: z.string(), FaviconURL: z.string()});
-export const putManageGeneral = (eventID: string, input: ManageGeneralInput) => request(eventID, "general", generalResultSchema, "PUT", input);
-export const putManageAppearance = (eventID: string, input: ManageAppearanceInput) => request(eventID, "appearance", appearanceResultSchema, "PUT", input);
+// These two answer with the config inside and no ETag. The general save also renames the event.
+export const putManageGeneral = async (eventID: string, input: ManageGeneralInput) => {
+    const result = await request(eventID, "general", generalResultSchema, "PUT", input);
+    rememberVersion(eventID, "config", versionOfTime(result.Config.UpdatedAt));
+    forgetVersion(eventID, "event");
+    return result;
+};
+export const putManageAppearance = async (eventID: string, input: ManageAppearanceInput) => {
+    const result = await request(eventID, "appearance", appearanceResultSchema, "PUT", input);
+    rememberVersion(eventID, "config", versionOfTime(result.Config.UpdatedAt));
+    return result;
+};
 
 export async function uploadManageBrandDraft(eventID: string, kind: "preview" | "logo" | "favicon", file: File): Promise<string> {
     const api = requireApiOrigin();
@@ -244,6 +266,7 @@ export async function removeManagePreviewPicture(eventID: string): Promise<void>
         method: "DELETE", credentials: "include", cache: "no-store",
     });
     if (!response.ok) throw await manageApiError(response);
+    forgetVersion(eventID, "config");
 }
 export const getManageLifecycle = (eventID: string) => request(eventID, "lifecycle", ManageLifecycleSchema);
 export const putManageLifecycle = (eventID: string, input: ManageLifecycleInput) => request(eventID, "lifecycle", ManageLifecycleSchema, "PUT", input);
@@ -251,7 +274,15 @@ export const getManageScoring = (eventID: string) => request(eventID, "scoring",
 export const putManageScoring = (eventID: string, input: ManageScoringInput) => request(eventID, "scoring", ManageScoringSchema, "PUT", input);
 export const getManageContent = (eventID: string) => request(eventID, "content", ManageContentSchema);
 export const getManageContentVariables = (eventID: string) => request(eventID, "content/variables", ContentVariableCatalogSchema);
-export const getManagePage = (eventID: string, slug: string) => request(eventID, `pages/${encodeURIComponent(slug)}`, ManagePageSchema);
+export const getManagePage = async (eventID: string, slug: string) => {
+    const api = requireApiOrigin();
+    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/pages/${encodeURIComponent(slug)}`, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+    if (!response.ok) throw await manageApiError(response);
+    const version = response.headers?.get("ETag") ?? "";
+    const page = z.object({Data: ManagePageSchema}).parse(await response.json()).Data;
+    rememberVersion(eventID, `page:${page.ID}`, version);
+    return page;
+};
 export const getManagePages = (eventID: string) => request(eventID, "pages", list(ManagePageSchema));
 // Create and save store a draft; only publish makes the page (with its settings
 // and navbar place) public.

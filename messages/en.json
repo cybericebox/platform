@@ -1088,6 +1088,7 @@
   "manage.content.page.afterHelp": "The page position in the menu. Applied on publishing.\n• First — before standard and extra pages.\n• After “Challenges” — before results.\n• After “Results” — if results are shown for this event.\n• After an extra page — right after it.",
   "manage.content.page.afterLabel": "After which menu page",
   "manage.content.page.afterPage": "After “{title}”",
+  "manage.conflict.load": "Load current",
   "manage.content.page.conflict": "The address is taken or the page was changed in another tab. Reload the page.",
   "manage.content.page.created": "Page created as a draft",
   "manage.content.page.delete": "Delete page",
