@@ -75,9 +75,9 @@ var (
 	// ErrCorrectionReasonInvalid: a correction needs a reason.
 	ErrCorrectionReasonInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("A correction needs a reason").WithDetailCode(61)
-	// ErrCorrectionAnswerInvalid: the accepted answer is empty or too long.
+	// ErrCorrectionAnswerInvalid: the accepted answer is empty or too long, or the set is not one of the variant's items.
 	ErrCorrectionAnswerInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-					WithMessage("The answer to accept is empty or too long").WithDetailCode(62)
+					WithMessage("The answer to accept is empty, too long or does not fit the question").WithDetailCode(62)
 	// ErrCorrectionNotApplicable: the question cannot be corrected this way (it is not checked by an answer the same for
 	// every team, it is withdrawn, or the answer is accepted already).
 	ErrCorrectionNotApplicable = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).

@@ -17203,6 +17203,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/question-corrections/choices": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The items and right answers of a choice or a matching question, per variant, to accept another answer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the question",
+                        "name": "challengeID",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionChoicesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/question-corrections/preview": {
             "post": {
                 "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).",
@@ -37572,6 +37619,45 @@ const docTemplate = `{
                 }
             }
         },
+        "event.choiceDTO": {
+            "type": "object",
+            "properties": {
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceMatchDTO"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "event.choiceItemResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.choiceMatchDTO": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "event.configResponse": {
             "type": "object",
             "properties": {
@@ -37713,11 +37799,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Answer": {
-                    "description": "Answer is null for a reader without the right to read answers.",
+                    "description": "Answer, or Choice with VariantIndex for a choice or a matching question, is what was accepted too; all are null\nfor a reader without the right to read answers.",
                     "type": "string"
                 },
                 "ChallengeID": {
                     "type": "string"
+                },
+                "Choice": {
+                    "$ref": "#/definitions/event.choiceDTO"
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -37752,6 +37841,9 @@ const docTemplate = `{
                 },
                 "UndoesID": {
                     "type": "string"
+                },
+                "VariantIndex": {
+                    "type": "integer"
                 }
             }
         },
@@ -40665,6 +40757,63 @@ const docTemplate = `{
                 }
             }
         },
+        "event.questionChoiceVariantResponse": {
+            "type": "object",
+            "properties": {
+                "Accepted": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceDTO"
+                    }
+                },
+                "Key": {
+                    "$ref": "#/definitions/event.choiceDTO"
+                },
+                "Left": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "VariantIndex": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.questionChoicesResponse": {
+            "type": "object",
+            "properties": {
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                },
+                "Variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.questionChoiceVariantResponse"
+                    }
+                }
+            }
+        },
         "event.questionCorrectionPreviewResponse": {
             "type": "object",
             "properties": {
@@ -40707,6 +40856,9 @@ const docTemplate = `{
                 "ChallengeID": {
                     "type": "string"
                 },
+                "Choice": {
+                    "$ref": "#/definitions/event.choiceDTO"
+                },
                 "CorrectionID": {
                     "type": "string"
                 },
@@ -40734,6 +40886,9 @@ const docTemplate = `{
                 },
                 "Reason": {
                     "type": "string"
+                },
+                "VariantIndex": {
+                    "type": "integer"
                 }
             }
         },

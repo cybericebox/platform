@@ -225,7 +225,7 @@
   "21941": "Challenge prerequisites form a cycle",
   "21942": "The chosen answer does not fit the question",
   "21961": "A correction needs a reason",
-  "21962": "The answer to accept is empty or too long",
+  "21962": "The answer to accept is empty, too long or does not fit the question",
   "21967": "Say whether the solvers keep their points or nobody has them",
   "21968": "Challenge attempt decision reason is too long",
   "22002": "Laboratory deploy lead must be 5-1440 minutes and teardown delay 0-10080 minutes",

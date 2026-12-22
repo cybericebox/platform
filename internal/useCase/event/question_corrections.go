@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -87,8 +88,11 @@ func (p *CorrectionPreview) touch(teamID uuid.UUID) {
 // QuestionCorrectionInput is a correction asked for.
 type QuestionCorrectionInput struct {
 	EventID, EventChallengeID uuid.UUID
-	// Answer is the value accepted too (accepting an answer).
+	// Answer is the value accepted too (accepting an answer to a typed question).
 	Answer string
+	// Choice is the set of options or pairs accepted too and Variant the variant it is for (a choice or a matching).
+	Choice  eventChallengeModel.Choice
+	Variant *int32
 	// Mode is what happens to the points of the solvers (withdrawing).
 	Mode   eventChallengeModel.WithdrawMode
 	Reason string
@@ -170,7 +174,7 @@ type correctionTarget struct {
 type correctionPlan struct {
 	challenge eventCorrectionRepo.Challenge
 	answer    eventChallengeModel.SnapshotAnswer
-	// value is the answer accepted too, as compared.
+	// value is the answer accepted too, as compared (the stored form of AcceptedChoice for a choice).
 	value   string
 	targets []correctionTarget
 	// withdrawal is the correction an undo takes back.
@@ -498,15 +502,18 @@ func (u *EventUseCase) planCorrection(ctx context.Context, repo IRepository, cor
 }
 
 func (u *EventUseCase) planAcceptAnswer(ctx context.Context, corrections *eventCorrectionRepo.Repository, plan correctionPlan, spec correctionSpec, withdrawn bool) (correctionPlan, error) {
-	value := strings.TrimSpace(spec.in.Answer)
-	if value == "" || len(value) > eventChallengeModel.MaxCorrectionAnswerBytes {
-		return plan, eventChallengeModel.ErrCorrectionAnswerInvalid.Err()
-	}
 	var holder struct {
 		Answer *eventChallengeModel.SnapshotAnswer `json:"answer"`
 	}
-	if json.Unmarshal(plan.challenge.Snapshot, &holder) != nil || holder.Answer == nil || holder.Answer.Reviewed || eventChallengeModel.IsChoice(holder.Answer.Type) || withdrawn {
+	if json.Unmarshal(plan.challenge.Snapshot, &holder) != nil || holder.Answer == nil || holder.Answer.Reviewed || withdrawn {
 		return plan, eventChallengeModel.ErrCorrectionNotApplicable.Err()
+	}
+	if eventChallengeModel.IsChoice(holder.Answer.Type) {
+		return u.planAcceptChoice(ctx, corrections, plan, spec)
+	}
+	value := strings.TrimSpace(spec.in.Answer)
+	if value == "" || len(value) > eventChallengeModel.MaxCorrectionAnswerBytes {
+		return plan, eventChallengeModel.ErrCorrectionAnswerInvalid.Err()
 	}
 	plan.answer, plan.value = *holder.Answer, value
 	different, expected, err := corrections.ExpectedValues(ctx, plan.challenge.ID)
@@ -533,6 +540,63 @@ func (u *EventUseCase) planAcceptAnswer(ctx context.Context, corrections *eventC
 	matching := make([]eventCorrectionRepo.Attempt, 0)
 	for _, attempt := range attempts {
 		if plan.answer.Matches(value, strings.TrimSpace(attempt.Answer), attempt.Answer) {
+			matching = append(matching, attempt)
+		}
+	}
+	plan.targets = groupByTeamChallenge(matching)
+	return plan, nil
+}
+
+// planAcceptChoice plans one more right set of options or pairs for one variant. It adds beside the key: what was
+// right stays right, so no result goes down.
+func (u *EventUseCase) planAcceptChoice(ctx context.Context, corrections *eventCorrectionRepo.Repository, plan correctionPlan, spec correctionSpec) (correctionPlan, error) {
+	invalid := eventChallengeModel.ErrCorrectionAnswerInvalid.Err()
+	if spec.in.Variant == nil || spec.in.Choice.Empty() || spec.in.Choice.TooLong() {
+		return plan, invalid
+	}
+	variants, err := corrections.Variants(ctx, plan.challenge.ID)
+	if err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to read the variants of the question").Err()
+	}
+	index := slices.IndexFunc(variants, func(v eventCorrectionRepo.Variant) bool { return v.Index == *spec.in.Variant })
+	if index < 0 {
+		return plan, invalid
+	}
+	variant := variants[index]
+	plan.answer = eventChallengeModel.AnswerOfSnapshot(variant.Snapshot)
+	canonical, err := plan.answer.CanonicalChoice(spec.in.Choice)
+	if err != nil {
+		return plan, invalid
+	}
+	// What the key accepts already needs no correction.
+	already, _, err := plan.answer.Judge(variant.AnswerKey, "", canonical, canonical)
+	if err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
+	}
+	if already {
+		return plan, eventChallengeModel.ErrCorrectionNotApplicable.Err()
+	}
+	accepted := eventChallengeModel.AcceptedChoice{Variant: variant.Index}
+	if err = json.Unmarshal([]byte(canonical), &accepted.Choice); err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to read the choice").Err()
+	}
+	if plan.value, err = accepted.Value(); err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to encode the choice").Err()
+	}
+	standing, err := corrections.StandingAnswers(ctx, plan.challenge.ID)
+	if err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to read the accepted answers").Err()
+	}
+	if slices.ContainsFunc(standing, func(s eventCorrectionRepo.StandingAnswer) bool { return s.Value == plan.value }) {
+		return plan, eventChallengeModel.ErrCorrectionNotApplicable.Err()
+	}
+	attempts, err := corrections.AttemptsToRejudge(ctx, plan.challenge.ID, canonical)
+	if err != nil {
+		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to list the answers to judge again").Err()
+	}
+	matching := make([]eventCorrectionRepo.Attempt, 0)
+	for _, attempt := range attempts {
+		if accepted.Accepts(attempt.Variant, attempt.Answer) {
 			matching = append(matching, attempt)
 		}
 	}
@@ -578,7 +642,7 @@ func lockCorrectionTargets(ctx context.Context, repo IRepository, eventID, chall
 // corrections that stand.
 func correctionFingerprint(spec correctionSpec, before []scoreboardRepo.Entry, plan correctionPlan) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%d|%s|%s|%s|%d\n", spec.kind, plan.challenge.ID, strings.TrimSpace(spec.in.Answer), spec.undoes, spec.in.Mode)
+	fmt.Fprintf(h, "%d|%s|%s|%s|%d\n", spec.kind, plan.challenge.ID, plan.value, spec.undoes, spec.in.Mode)
 	for _, row := range before {
 		fmt.Fprintf(h, "t|%s|%d|%d\n", row.TeamID, row.Points, row.Solved)
 	}

@@ -14339,6 +14339,21 @@ func (mr *MockQuerierMockRecorder) ListQuestionOpeners(ctx, eventChallengeID any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuestionOpeners", reflect.TypeOf((*MockQuerier)(nil).ListQuestionOpeners), ctx, eventChallengeID)
 }
 
+// ListQuestionVariants mocks base method.
+func (m *MockQuerier) ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]postgres.ListQuestionVariantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListQuestionVariants", ctx, eventChallengeID)
+	ret0, _ := ret[0].([]postgres.ListQuestionVariantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListQuestionVariants indicates an expected call of ListQuestionVariants.
+func (mr *MockQuerierMockRecorder) ListQuestionVariants(ctx, eventChallengeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuestionVariants", reflect.TypeOf((*MockQuerier)(nil).ListQuestionVariants), ctx, eventChallengeID)
+}
+
 // ListRecentAssistantRunAnswers mocks base method.
 func (m *MockQuerier) ListRecentAssistantRunAnswers(ctx context.Context, arg postgres.ListRecentAssistantRunAnswersParams) ([]postgres.ListRecentAssistantRunAnswersRow, error) {
 	m.ctrl.T.Helper()

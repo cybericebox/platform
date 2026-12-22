@@ -396,6 +396,7 @@ POST   /api/events/:id/manage/participants/invitations | keys: event.participant
 DELETE /api/events/:id/manage/preview-picture | keys: event.settings.update @ event(:id) | data: - | A.3 #346
 POST   /api/events/:id/manage/preview-picture | keys: event.settings.update @ event(:id) | data: - | A.3 #347
 GET    /api/events/:id/manage/question-corrections | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | A.3 #N67
+GET    /api/events/:id/manage/question-corrections/choices | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | not in A.3; override: the items and right answers of a choice question, to accept another answer; the access of the list of corrections, and the answers need the answers key
 POST   /api/events/:id/manage/question-corrections | keys: event.attempts.update @ event(:id) | data: - | A.3 #N68
 POST   /api/events/:id/manage/question-corrections/preview | keys: event.attempts.update @ event(:id) | data: - | A.3 #N69
 GET    /api/events/:id/manage/readiness | keys: event.read @ event(:id) | data: event.tasks.read | A.3 #348

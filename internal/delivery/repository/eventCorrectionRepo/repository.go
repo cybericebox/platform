@@ -25,6 +25,7 @@ type Queries interface {
 	LockEventChallengeForCorrection(context.Context, postgres.LockEventChallengeForCorrectionParams) (postgres.LockEventChallengeForCorrectionRow, error)
 	ListQuestionAttemptsToRejudge(context.Context, postgres.ListQuestionAttemptsToRejudgeParams) ([]postgres.ListQuestionAttemptsToRejudgeRow, error)
 	GetQuestionExpectedValues(context.Context, uuid.UUID) (postgres.GetQuestionExpectedValuesRow, error)
+	ListQuestionVariants(context.Context, uuid.UUID) ([]postgres.ListQuestionVariantsRow, error)
 	SetCorrectionPreviewSnapshot(context.Context) error
 	SetCorrectionPreviewTimeout(context.Context, string) error
 	ListCorrectionStandingDecisions(context.Context, uuid.NullUUID) ([]postgres.ListCorrectionStandingDecisionsRow, error)
@@ -185,6 +186,28 @@ type Attempt struct {
 	ID, TeamID, TeamChallengeID uuid.UUID
 	Answer                      string
 	ReceivedAt                  time.Time
+	// Variant is the variant the team answered (set by AttemptsToRejudge).
+	Variant int32
+}
+
+// Variant is one variant of a question as the teams hold it.
+type Variant struct {
+	Index               int32
+	Snapshot, AnswerKey []byte
+	Teams               int64
+}
+
+// Variants lists the variants of a question the teams hold, by index.
+func (r *Repository) Variants(ctx context.Context, eventChallengeID uuid.UUID) ([]Variant, error) {
+	rows, err := r.q.ListQuestionVariants(ctx, eventChallengeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Variant, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Variant{Index: row.VariantIndex, Snapshot: row.Snapshot, AnswerKey: row.AnswerKey, Teams: row.Teams})
+	}
+	return out, nil
 }
 
 // AttemptsToRejudge lists the answers of a question that may be the value (the comparison under the options of the
@@ -196,7 +219,7 @@ func (r *Repository) AttemptsToRejudge(ctx context.Context, eventChallengeID uui
 	}
 	out := make([]Attempt, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Attempt{ID: row.ID, TeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, Answer: row.Answer, ReceivedAt: row.ReceivedAt})
+		out = append(out, Attempt{ID: row.ID, TeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, Answer: row.Answer, ReceivedAt: row.ReceivedAt, Variant: row.VariantIndex})
 	}
 	return out, nil
 }

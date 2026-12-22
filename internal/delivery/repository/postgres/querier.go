@@ -2076,6 +2076,8 @@ type Querier interface {
 	ListQuestionCorrections(ctx context.Context, arg ListQuestionCorrectionsParams) ([]ListQuestionCorrectionsRow, error)
 	// The teams that opened a question (a lab, a hint, an answer): who is told when it is withdrawn.
 	ListQuestionOpeners(ctx context.Context, eventChallengeID uuid.UUID) ([]uuid.UUID, error)
+	// The variants of a question the teams hold: the items each shows, the key that judges it and how many teams have it.
+	ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]ListQuestionVariantsRow, error)
 	// The judged answers of the run since a moment, oldest first (the answer rate limit).
 	ListRecentAssistantRunAnswers(ctx context.Context, arg ListRecentAssistantRunAnswersParams) ([]ListRecentAssistantRunAnswersRow, error)
 	// Open alarms first, then the resolved ones, newest first; only_open leaves the resolved out.

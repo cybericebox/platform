@@ -384,6 +384,7 @@ DELETE /api/events/:id/manage/preview-picture | refused
 POST /api/events/:id/manage/preview-picture | refused
 GET /api/events/:id/manage/question-corrections | refused
 POST /api/events/:id/manage/question-corrections | refused
+GET /api/events/:id/manage/question-corrections/choices | refused
 POST /api/events/:id/manage/question-corrections/preview | refused
 GET /api/events/:id/manage/readiness | refused
 GET /api/events/:id/manage/registry-secrets | refused
