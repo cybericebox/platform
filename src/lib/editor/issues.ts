@@ -7,6 +7,7 @@ import { t } from "@/i18n/t"
 import { richTextHasContent } from "@/lib/hintText"
 import { MIN_OPTIONS } from "@/api/exercises/model"
 import { draftSchema, type DraftFormValues } from "@/lib/exerciseSchemas"
+import { inheritedLists } from "@/lib/linkedVariants"
 
 export type EditorIssue = {
   /** Form path of the invalid field. */
@@ -102,6 +103,9 @@ export function draftIssues(values: DraftFormValues): EditorIssue[] {
     if (!richTextHasContent(task.Description)) at(["Description"], t("admin.ex.err.taskDescriptionRequired"))
     if (task.Check.Kind !== "answer") return
     const answer = task.Check.Answer
+    // What a linked variant takes from its base is checked at the base.
+    const base = variant.LinkedTo ? values.Variants.find((candidate) => candidate.ID === variant.LinkedTo) : undefined
+    if (inheritedLists(answer, base?.Tasks[ti]?.Check.Answer)) return
     for (const issue of answerIssues(answer)) at(["Check", "Answer", ...issue.path], issue.message)
   }))
   const seen = new Set<string>()

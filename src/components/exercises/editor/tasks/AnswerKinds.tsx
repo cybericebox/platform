@@ -15,30 +15,42 @@ import { SectionAddButton } from "@/components/exercises/SectionAddButton"
 import { MAX_ACCEPT, MAX_ITEM_TEXT, MAX_OPTIONS, MAX_OPTION_TEXT, MAX_PATTERN, MAX_RIGHT_ITEMS, MIN_OPTIONS, MAX_ANSWER_VALUE_LEN } from "@/api/exercises/model"
 import { itemId, type AnswerFormValues } from "@/lib/editor/schemas/task"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
+import { inheritedLists } from "@/lib/linkedVariants"
 import { useEditor } from "../context"
 import { FieldError, fieldProps, useFieldError } from "../fieldErrors"
 import { TextControl } from "./fields"
 
 type Props = { variantIndex: number; taskIndex: number }
 
-/** The answer of a task in this variant, with the writes into its form fields. */
+/**
+ * The answer of a task in this variant, with the writes into its form fields. A linked variant that lists nothing of its
+ * own takes the base's spellings, pattern, options or pairs: then the base's answer is what is shown, read only, until
+ * the variant is given lists of its own.
+ */
 function useAnswer({ variantIndex, taskIndex }: Props) {
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
-  const path = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.Answer` as const
-  const answer = useWatch({ control: form.control, name: path })
-  const baseAnswer = baseIndex >= 0 ? form.getValues(`Variants.${baseIndex}.Tasks.${taskIndex}.Check.Answer`) : null
-  const set = <K extends keyof AnswerFormValues>(key: K, value: AnswerFormValues[K]) => form.setValue(`${path}.${key}` as never, value as never, { shouldDirty: true })
-  return { path, answer, baseAnswer, disabled, linked: baseIndex >= 0, set }
+  const own = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.Answer` as const
+  const fromBase = `Variants.${Math.max(baseIndex, 0)}.Tasks.${taskIndex}.Check.Answer` as const
+  const ownAnswer = useWatch({ control: form.control, name: own })
+  const baseAnswer = useWatch({ control: form.control, name: fromBase })
+  // A spelling row being typed (even an empty one) is already the variant's own.
+  const inherited = baseIndex >= 0 && !ownAnswer.Accept.length && inheritedLists(ownAnswer, baseAnswer) !== null
+  const set = <K extends keyof AnswerFormValues>(key: K, value: AnswerFormValues[K]) => form.setValue(`${own}.${key}` as never, value as never, { shouldDirty: true })
+  return { path: inherited ? fromBase : own, answer: inherited ? baseAnswer : ownAnswer, disabled: disabled || inherited, inherited, baseNumber: baseIndex + 1, readOnly: disabled, set }
 }
 
-/** A linked variant never takes the base's answer (only the files of the device images): while it has none, the base's can
- *  be copied to start from. */
-const CopyBase = ({ onClick }: { onClick: () => void }) => <Button type="button" size="sm" variant="outline" onClick={onClick}>{t("ed.b.answer.copyBase")}</Button>
+/** Says whose lists these are, with the way to give the variant its own (a copy of the base's to start from). */
+function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boolean; onSetOwn: () => void }) {
+  return <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+    <span>{t("ed.b.answer.inherited", { n: base })}</span>
+    {!readOnly && <Button type="button" size="sm" variant="outline" onClick={onSetOwn}>{t("ed.b.answer.setOwn")}</Button>}
+  </div>
+}
 
 /** “One” and “several”: a row per option, the right ones marked in the left column (a dot for one, a box for several). */
 export function ChoiceOptions(props: Props) {
-  const { path, answer, baseAnswer, disabled, linked, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Options`)
   const options = answer.Options
   const one = answer.Type === "one"
@@ -60,14 +72,14 @@ export function ChoiceOptions(props: Props) {
     <FieldError path={`${path}.Options`} />
     {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
       <SectionAddButton label={t("ed.b.options.add")} onClick={() => set("Options", [...options, { ID: itemId(), Text: "", Correct: false }])} blockedReason={options.length >= MAX_OPTIONS ? t("ed.b.val.optionsMax", { max: MAX_OPTIONS }) : null} />
-      {linked && options.length === 0 && <CopyBase onClick={() => set("Options", structuredClone(baseAnswer?.Options ?? []))} />}
     </div>}
+    {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => set("Options", options.map((option) => ({ ...option, ID: itemId() })))} />}
   </div>
 }
 
 /** “Matching”: pairs side by side (one under the other on a phone) and extra items of the right column. */
 export function MatchPairs(props: Props) {
-  const { path, answer, baseAnswer, disabled, linked, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Pairs`)
   const { Pairs: pairs, Distractors: extra } = answer
   const right = pairs.length + extra.length
@@ -93,14 +105,17 @@ export function MatchPairs(props: Props) {
     {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
       <SectionAddButton label={t("ed.b.pairs.add")} onClick={() => set("Pairs", [...pairs, { LeftID: itemId(), Left: "", RightID: itemId(), Right: "" }])} blockedReason={pairs.length >= MAX_OPTIONS ? t("ed.b.val.pairsMax", { max: MAX_OPTIONS }) : right >= MAX_RIGHT_ITEMS ? t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) : null} />
       <SectionAddButton label={t("ed.b.pairs.addExtra")} onClick={() => set("Distractors", [...extra, { ID: itemId(), Text: "" }])} blockedReason={right >= MAX_RIGHT_ITEMS ? t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) : null} />
-      {linked && pairs.length === 0 && <CopyBase onClick={() => { set("Pairs", structuredClone(baseAnswer?.Pairs ?? [])); set("Distractors", structuredClone(baseAnswer?.Distractors ?? [])) }} />}
     </div>}
+    {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => {
+      set("Pairs", pairs.map((pair) => ({ ...pair, LeftID: itemId(), RightID: itemId() })))
+      set("Distractors", extra.map((item) => ({ ...item, ID: itemId() })))
+    }} />}
   </div>
 }
 
 /** A short text checked by its right spellings and/or a regular expression the whole answer must match. */
 export function AcceptedSpellings(props: Props) {
-  const { path, answer, baseAnswer, disabled, linked, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Accept`)
   const accept = answer.Accept
   const shown = disabled || accept.length ? accept : [""]
@@ -116,7 +131,6 @@ export function AcceptedSpellings(props: Props) {
       <FieldError path={`${path}.Accept`} />
       {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
         <SectionAddButton label={t("ed.b.accept.add")} onClick={() => set("Accept", [...shown, ""])} blockedReason={accept.length >= MAX_ACCEPT ? t("ed.b.val.answerMax", { max: MAX_ACCEPT }) : null} />
-        {linked && accept.length === 0 && !answer.Pattern && <CopyBase onClick={() => { set("Accept", [...(baseAnswer?.Accept ?? [])]); set("Pattern", baseAnswer?.Pattern ?? "") }} />}
       </div>}
     </div>
     <div className="space-y-1">
@@ -124,6 +138,7 @@ export function AcceptedSpellings(props: Props) {
       <TextControl path={`${path}.Pattern`} disabled={disabled} mono maxLength={MAX_PATTERN} />
       <FieldError path={`${path}.Pattern`} />
     </div>
+    {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => { set("Accept", accept.length ? [...accept] : [""]); set("Pattern", answer.Pattern) }} />}
     {!disabled && <SpellingTester answer={answer} />}
   </div>
 }

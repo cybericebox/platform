@@ -122,7 +122,7 @@ describe("CheckSection: answer values", () => {
     expect(screen.queryByRole("button", { name: /ed.b.answer.modeN/ })).toBeNull()
   })
 
-  it("a linked variant starts a choice from a copy of the base's when asked", () => {
+  it("a linked variant shows the base's options read only until it is given its own", () => {
     const choice = (options: { ID: string; Text: string; Correct: boolean }[]) => {
       const task = flagTask("task_1", "First")
       return { ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, Type: "one" as const, Options: options } } }
@@ -131,10 +131,15 @@ describe("CheckSection: answer values", () => {
       variantIndex: 1,
       variants: [{ tasks: [choice([{ ID: "o1", Text: "ARP", Correct: true }, { ID: "o2", Text: "DNS", Correct: false }])] }, { linkedTo: "v1", tasks: [choice([])] }],
     })
-    expect(screen.queryByRole("textbox", { name: /ed\.b\.options\.text/ })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.copyBase" }))
-    expect(values().Variants[1].Tasks[0].Check.Answer.Options.map((option) => option.Text)).toEqual(["ARP", "DNS"])
-    expect(screen.queryByRole("button", { name: "ed.b.answer.copyBase" })).toBeNull()
+    const fields = () => screen.getAllByRole("textbox", { name: /ed\.b\.options\.text/ })
+    expect(fields().every((field) => field.hasAttribute("disabled"))).toBe(true)
+    expect(values().Variants[1].Tasks[0].Check.Answer.Options).toEqual([])
+    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.setOwn" }))
+    const own = values().Variants[1].Tasks[0].Check.Answer.Options
+    expect(own.map((option) => option.Text)).toEqual(["ARP", "DNS"])
+    expect(own.map((option) => option.ID)).not.toContain("o1")
+    expect(fields().some((field) => field.hasAttribute("disabled"))).toBe(false)
+    expect(screen.queryByRole("button", { name: "ed.b.answer.setOwn" })).toBeNull()
   })
 })
 

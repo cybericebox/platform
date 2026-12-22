@@ -30,7 +30,7 @@ describe("CatalogTable", () => {
   it("gives every column but the unset name its own width; the name takes the rest, the filler none", () => {
     const { container } = table()
     const cols = [...container.querySelectorAll("col")]
-    expect(cols.slice(0, -1).map((col) => col.style.width)).toEqual(["44px", "", "124px", "104px", "150px", "120px", "120px", "124px"])
+    expect(cols.slice(0, -1).map((col) => col.style.width)).toEqual(["44px", "", "124px", "136px", "150px", "120px", "120px", "124px"])
     expect(cols.at(-1)).toHaveAttribute("data-catalog-filler")
     expect(cols.at(-1)!.style.width).toBe("0px")
     expect(container.querySelector("thead .catalog-filler")).toHaveAttribute("aria-hidden", "true")
@@ -38,7 +38,7 @@ describe("CatalogTable", () => {
     const data = container.querySelector("table")!
     expect(data).toHaveClass("catalog-data")
     // The sum of the columns with the name at its least (fits a 1280px screen's table block); the table scrolls sideways only below that.
-    expect(data.style.minWidth).toBe(`${44 + 200 + 124 + 104 + 150 + 120 + 120 + 124}px`)
+    expect(data.style.minWidth).toBe(`${44 + 200 + 124 + 136 + 150 + 120 + 120 + 124}px`)
     // Every column, the name included, has a resize handle.
     expect(screen.getAllByRole("separator")).toHaveLength(7)
     expect(screen.getByRole("link", { name: LONG })).toHaveClass("catalog-task-link")
