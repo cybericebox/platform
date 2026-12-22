@@ -753,22 +753,11 @@ func (u *EventUseCase) applyCorrection(ctx context.Context, repo IRepository, co
 		if effErr != nil {
 			return model.ErrPlatform.WithError(effErr).WithMessage("Failed to calculate challenge result").Err()
 		}
-		var award *int32
-		if effective.Solved {
-			if award, err = fixedAward(ctx, attempts, target.teamChallengeID, effective.SolvedAt); err != nil {
-				return model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge award").Err()
-			}
-		}
-		if _, _, err = attempts.RefreshSolvedProjectionValue(ctx, target.teamChallengeID, effective, award); err != nil {
+		if _, _, err = attempts.RefreshSolvedProjectionValue(ctx, target.teamChallengeID, effective); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to recalculate challenge result").Err()
 		}
 		movedEarlier := effective.Solved && before.SolvedAt != nil && effective.SolvedAt.Before(*before.SolvedAt)
 		movedLater := effective.Solved && before.SolvedAt != nil && effective.SolvedAt.After(*before.SolvedAt)
-		if award != nil && (movedEarlier || movedLater) {
-			if err = corrections.SetSolveAward(ctx, target.teamChallengeID, *award); err != nil {
-				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the award of the solve").Err()
-			}
-		}
 		if effective.Solved != (before.SolvedAt != nil) || movedEarlier || movedLater {
 			preview.touch(target.teamID)
 		}

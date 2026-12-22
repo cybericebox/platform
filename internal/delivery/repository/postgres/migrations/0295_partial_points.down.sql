@@ -1,3 +1,9 @@
+ALTER TABLE team_challenge_solves
+    ADD COLUMN awarded_points integer;
+ALTER TABLE team_challenge_solves
+    ADD CONSTRAINT team_challenge_solves_awarded_points_check
+        CHECK (awarded_points IS NULL OR awarded_points > 0);
+
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
     LANGUAGE sql
@@ -127,3 +133,4 @@ $$;
 
 DROP TABLE team_challenge_partials;
 ALTER TABLE event_configs DROP COLUMN partial_points;
+ALTER TABLE event_stages DROP COLUMN closed_early_from;

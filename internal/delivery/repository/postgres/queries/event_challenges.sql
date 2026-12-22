@@ -262,4 +262,6 @@ WHERE ec.event_exercise_id = ee.id
   AND ee.status <> 2
   AND NOT ec.points_manual
   AND (sqlc.narg(ids)::uuid[] IS NULL OR ec.id = ANY (sqlc.narg(ids)::uuid[]))
-  AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL;
+  AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
+  -- only what moves is written, so the count says whether any value changed
+  AND ec.points IS DISTINCT FROM (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer;

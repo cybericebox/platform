@@ -618,20 +618,3 @@ func (q *Queries) SetCorrectionPreviewTimeout(ctx context.Context, milliseconds 
 	_, err := q.db.Exec(ctx, setCorrectionPreviewTimeout, milliseconds)
 	return err
 }
-
-const updateTeamChallengeSolveAward = `-- name: UpdateTeamChallengeSolveAward :exec
-UPDATE team_challenge_solves
-SET awarded_points = $1
-WHERE team_challenge_id = $2
-`
-
-type UpdateTeamChallengeSolveAwardParams struct {
-	AwardedPoints   pgtype.Int4 `json:"awarded_points"`
-	TeamChallengeID uuid.UUID   `json:"team_challenge_id"`
-}
-
-// A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-func (q *Queries) UpdateTeamChallengeSolveAward(ctx context.Context, arg UpdateTeamChallengeSolveAwardParams) error {
-	_, err := q.db.Exec(ctx, updateTeamChallengeSolveAward, arg.AwardedPoints, arg.TeamChallengeID)
-	return err
-}

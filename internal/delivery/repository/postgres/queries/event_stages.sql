@@ -30,6 +30,7 @@ SET lab_retention_minutes=sqlc.narg(lab_retention_minutes),name       = sqlc.arg
     started_at = sqlc.narg(started_at),
     planned_opens_at = sqlc.narg(planned_opens_at),
     planned_closes_at = sqlc.narg(planned_closes_at),
+    closed_early_from = sqlc.narg(closed_early_from),
     countdown_seconds = sqlc.arg(countdown_seconds),
     keep_readable = sqlc.arg(keep_readable),
     rating_weight = sqlc.arg(rating_weight),

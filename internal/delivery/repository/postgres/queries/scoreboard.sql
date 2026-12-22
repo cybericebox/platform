@@ -25,7 +25,7 @@ SELECT score.event_team_id::uuid AS event_team_id, score.event_challenge_id::uui
        COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,
        score.points::integer AS points, score.solved_at::timestamptz AS solved_at,
        score.team_challenge_id::uuid AS team_challenge_id,
-       (NOT score.solve AND score.points > 0)::boolean AS partial
+       (NOT score.solve AND score.points >= 0)::boolean AS partial
 FROM event_solved_scores_at(sqlc.arg(event_id)::uuid, sqlc.narg(cutoff)::timestamptz, sqlc.narg(include_team)::uuid) score
 JOIN event_teams team ON team.id = score.event_team_id
 LEFT JOIN event_challenges challenge ON challenge.id = score.event_challenge_id
@@ -37,7 +37,7 @@ ORDER BY 5 ASC, 6 ASC;
 -- total matches the scoreboard.
 SELECT score.event_challenge_id::uuid AS event_challenge_id, score.points::integer AS points,
        score.solved_at::timestamptz AS solved_at, score.team_challenge_id::uuid AS team_challenge_id,
-       (NOT score.solve AND score.points > 0)::boolean AS partial
+       (NOT score.solve AND score.points >= 0)::boolean AS partial
 FROM event_teams team
 CROSS JOIN LATERAL event_solved_scores_at(team.event_id, NULL, NULL) score
 WHERE team.id = sqlc.arg(event_team_id)

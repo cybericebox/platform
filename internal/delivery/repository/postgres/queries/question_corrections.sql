@@ -124,12 +124,6 @@ SELECT sqlc.arg(correction_id)::uuid, score.team_challenge_id::uuid, score.point
 FROM event_solved_scores_at(sqlc.arg(event_id)::uuid, NULL::timestamptz, NULL::uuid) score
 WHERE score.event_challenge_id::uuid = sqlc.arg(event_challenge_id)::uuid AND (score.solve OR score.points > 0);
 
--- name: UpdateTeamChallengeSolveAward :exec
--- A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-UPDATE team_challenge_solves
-SET awarded_points = sqlc.arg(awarded_points)
-WHERE team_challenge_id = sqlc.arg(team_challenge_id);
-
 -- name: ListTeamsMemberUserIDs :many
 -- The approved people of the given teams of an event: who a correction is told to.
 SELECT DISTINCT user_id

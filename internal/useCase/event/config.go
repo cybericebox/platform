@@ -209,17 +209,8 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 				return err
 			}
 		}
-		if in.PartialPoints != nil && *in.PartialPoints != cfg.PartialPoints {
-			event, eventErr := u.events.GetByID(ctx, eventID)
-			if eventErr != nil {
-				if repositoryTools.IsObjectNotFoundError(eventErr) {
-					return eventModel.ErrEventNotFound.Err()
-				}
-				return model.ErrPlatform.WithError(eventErr).WithMessage("Failed to get event").Err()
-			}
-			if err := cfg.SetPartialPoints(*in.PartialPoints, event.Lifecycle.HasStarted(now), now, by); err != nil {
-				return err
-			}
+		if in.PartialPoints != nil {
+			cfg.SetPartialPoints(*in.PartialPoints, now, by)
 		}
 		if in.TaskRevealMode != nil {
 			started := false

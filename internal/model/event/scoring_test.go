@@ -87,9 +87,3 @@ func TestScoringProfileBounds(t *testing.T) {
 		t.Error("an unknown mode is taken")
 	}
 }
-
-func TestStaticScoringAwardsTheTaskPoints(t *testing.T) {
-	if got := AwardPoints(ScoringProfile{Mode: ScoringStatic}, 250, 1, 1, 0, 0, time.Hour); got != 250 {
-		t.Fatalf("static award = %d, want 250", got)
-	}
-}

@@ -997,6 +997,10 @@ type OwnScoreTimelineEntryView struct {
 	Partial bool
 }
 
+// IsSolve tells a solve from the other lines of a timeline: partial credit, and the penalty of a hint in the balance
+// mode (negative points).
+func (v OwnScoreTimelineEntryView) IsSolve() bool { return !v.Partial && v.Points >= 0 }
+
 type EventScoreTimelineEntryView struct {
 	EventTeamID      uuid.UUID
 	EventChallengeID uuid.UUID
@@ -1006,6 +1010,9 @@ type EventScoreTimelineEntryView struct {
 	// Partial: points of a question that is not solved.
 	Partial bool
 }
+
+// IsSolve is OwnScoreTimelineEntryView.IsSolve for a line of the event's timeline.
+func (v EventScoreTimelineEntryView) IsSolve() bool { return !v.Partial && v.Points >= 0 }
 
 // ResultsFactsView: how many solves, how many tasks are solved, the first solve.
 type ResultsFactsView struct {

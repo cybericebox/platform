@@ -626,13 +626,7 @@ func (u *EventUseCase) restoreSolveIn(txCtx context.Context, txRepo IRepository,
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge result").Err()
 	}
-	var award *int32
-	if effective.Solved {
-		if award, err = fixedAward(txCtx, attempts, teamChallengeID, effective.SolvedAt); err != nil {
-			return model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge award").Err()
-		}
-	}
-	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective, award); err != nil {
+	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to recalculate challenge result").Err()
 	}
 	if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {

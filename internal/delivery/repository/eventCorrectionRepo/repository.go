@@ -32,7 +32,6 @@ type Queries interface {
 	CreateCorrectionHintRefund(context.Context, postgres.CreateCorrectionHintRefundParams) error
 	ListHintUnlocksAfter(context.Context, postgres.ListHintUnlocksAfterParams) ([]postgres.ListHintUnlocksAfterRow, error)
 	CreateCorrectionFrozenPoints(context.Context, postgres.CreateCorrectionFrozenPointsParams) error
-	UpdateTeamChallengeSolveAward(context.Context, postgres.UpdateTeamChallengeSolveAwardParams) error
 	ListQuestionOpeners(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ListTeamsMemberUserIDs(context.Context, postgres.ListTeamsMemberUserIDsParams) ([]uuid.UUID, error)
 }
@@ -279,9 +278,6 @@ func (r *Repository) FreezePoints(ctx context.Context, correctionID, eventID, ev
 	return r.q.CreateCorrectionFrozenPoints(ctx, postgres.CreateCorrectionFrozenPointsParams{CorrectionID: correctionID, EventID: eventID, EventChallengeID: eventChallengeID})
 }
 
-func (r *Repository) SetSolveAward(ctx context.Context, teamChallengeID uuid.UUID, points int32) error {
-	return r.q.UpdateTeamChallengeSolveAward(ctx, postgres.UpdateTeamChallengeSolveAwardParams{TeamChallengeID: teamChallengeID, AwardedPoints: pgtype.Int4{Int32: points, Valid: true}})
-}
 
 // Members are the approved people of the given teams.
 func (r *Repository) Members(ctx context.Context, eventID uuid.UUID, teamIDs []uuid.UUID) ([]uuid.UUID, error) {

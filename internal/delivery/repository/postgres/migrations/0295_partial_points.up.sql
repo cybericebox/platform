@@ -1,4 +1,5 @@
--- Partial points for choice and matching questions: a setting of the event, off unless turned on.
+-- Scores follow from the solves alone, so every scoring setting may change at any time; and partial points for choice and
+-- matching questions, a setting of the event, off unless turned on.
 ALTER TABLE event_configs
     ADD COLUMN partial_points boolean NOT NULL DEFAULT false;
 
@@ -11,6 +12,10 @@ CREATE TABLE team_challenge_partials
     reached_at        timestamptz NOT NULL,
     PRIMARY KEY (team_challenge_id, credit)
 );
+
+-- "Close now" moves closes_at; time decay keeps running over the window that was planned.
+ALTER TABLE event_stages
+    ADD COLUMN closed_early_from timestamptz;
 
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
@@ -37,8 +42,12 @@ WITH charge AS (
     SELECT count(*) AS teams FROM event_teams WHERE event_id = p_event_id AND NOT hidden
 ), solves AS (
     SELECT tc.event_id, tc.event_team_id, tc.id AS team_challenge_id,
-           tc.event_challenge_id, solved.solved_at, solved.awarded_points,
+           tc.event_challenge_id, solved.solved_at,
            team.hidden,
+           -- time decay runs over the window of the stage of the set, else of the event, to the PLANNED finish: a finish
+           -- by hand has its own column, and the archive (which moves finish_at) keeps the plan in its snapshot
+           COALESCE(stage.opens_at, e.start_at) AS decay_from,
+           COALESCE(stage.closed_early_from, stage.closes_at, archived.finish_at, e.finish_at) AS decay_to,
            ec.points AS task_points,
            -- only a task answered by a flag scores dynamically; every other one has the value of the task
            CASE WHEN ec.task_type <> 0 THEN 0
@@ -79,6 +88,8 @@ WITH charge AS (
     JOIN event_challenges ec ON ec.id = tc.event_challenge_id
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
     JOIN events e ON e.id = tc.event_id
+    LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+    LEFT JOIN event_archive_snapshots archived ON archived.event_id = e.id
     CROSS JOIN bonus_setting
     LEFT JOIN placed_teams placed ON placed.id = tc.event_team_id
     LEFT JOIN event_scoring_populations population ON population.event_id = e.id
@@ -92,7 +103,12 @@ WITH charge AS (
     SELECT solves.*,
            least(1::numeric, visible_solve_count::numeric /
                  greatest(1::numeric, population::numeric * floor_percent::numeric / 100)) AS popularity_progress,
-           ceil(population::numeric * floor_percent::numeric / 100) AS ladder_floor_units
+           ceil(population::numeric * floor_percent::numeric / 100) AS ladder_floor_units,
+           -- NULL without a window: the task is then worth its minimum
+           CASE WHEN decay_to > decay_from THEN
+               least(1::numeric, greatest(0::numeric,
+                     extract(epoch FROM solved_at - decay_from) / extract(epoch FROM decay_to - decay_from)))
+           END AS time_progress
     FROM solves
 ), ranked AS (
     SELECT progress.*,
@@ -117,7 +133,11 @@ SELECT event_id, event_team_id, team_challenge_id, event_challenge_id, solved_at
                 CASE WHEN ladder_floor_units <= 1 THEN min_points
                      ELSE round(max_points - (max_points - min_points) *
                           power(ladder_progress, 2) * (3 - 2 * ladder_progress))::integer END
-            ELSE COALESCE(awarded_points, task_points) END) - hint_cost))::integer AS points,
+            WHEN scoring_mode = 3 THEN
+                CASE WHEN time_progress IS NULL THEN min_points
+                     ELSE round(max_points - (max_points - min_points) *
+                          power(time_progress, 2) * (3 - 2 * time_progress))::integer END
+            ELSE task_points END) - hint_cost))::integer AS points,
        true AS solve,
        -- the frozen points of a withdrawn question already hold the bonus: it is never added twice
        least(bonus, COALESCE(frozen_points, bonus))::integer AS bonus
@@ -169,3 +189,7 @@ WHERE COALESCE(withdrawal.withdraw_mode, 0) <> 2
                   WHERE solved.team_challenge_id = tc.id
                     AND (p_cutoff IS NULL OR solved.solved_at < p_cutoff OR tc.event_team_id = p_include_team))
 $$;
+
+-- The points of a solve are not kept: the function above computes them when they are read.
+ALTER TABLE team_challenge_solves
+    DROP COLUMN awarded_points;

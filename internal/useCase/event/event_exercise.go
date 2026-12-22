@@ -16,7 +16,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
@@ -699,7 +698,7 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 	}); err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}
-	if err = applyPointsAfterSwitch(ctx, repo, eventID, addedIDs, now); err != nil {
+	if err = u.applyPointsAfterSwitch(ctx, repo, eventID, link.ID, board, now); err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}
 	if err = u.refreshTeamAssignments(ctx, repo, link, previous, version, board, match.Repointed, terminalLabs, now); err != nil {
@@ -1043,25 +1042,43 @@ func detachEntry(ctx context.Context, attachments *eventExerciseRepo.Repository,
 	return entry, nil
 }
 
-// applyPointsAfterSwitch gives tasks their value from the event's table after a version switch. Before the start every
-// task not valued by hand follows its difficulty; after it only the added ones do, so that a task teams may have solved
-// keeps its value whatever the new version says.
-func applyPointsAfterSwitch(ctx context.Context, repo IRepository, eventID uuid.UUID, added []uuid.UUID, now time.Time) error {
-	e, err := eventRepo.New(repo).GetByID(ctx, eventID)
+// applyPointsAfterSwitch gives every task of the event not valued by hand the value its difficulty has in the event's
+// table. The points of earlier solves follow, so a task of the switched set whose value moved is logged and readers of
+// the results load them again. board is the set as it was before the switch.
+func (u *EventUseCase) applyPointsAfterSwitch(ctx context.Context, repo IRepository, eventID, linkID uuid.UUID, board []eventChallengeModel.EventChallenge, now time.Time) error {
+	challenges := eventChallengeRepo.New(repo)
+	changed, err := challenges.ApplyPointsTable(ctx, eventID)
 	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
-	var only []uuid.UUID
-	if e.Lifecycle.HasStarted(now) {
-		if len(added) == 0 {
-			return nil
-		}
-		only = added
-	}
-	if _, err = eventChallengeRepo.New(repo).ApplyPointsTable(ctx, eventID, only...); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
 	}
-	return nil
+	if changed == 0 {
+		return nil
+	}
+	after, err := challenges.List(ctx, linkID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
+	}
+	old := make(map[uuid.UUID]int32, len(board))
+	for _, challenge := range board {
+		old[challenge.ID] = challenge.Points
+	}
+	moved := false
+	for _, challenge := range after {
+		points, existed := old[challenge.ID]
+		if !existed || points == challenge.Points {
+			continue
+		}
+		moved = true
+		if err = u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challenge.ID,
+			Before: eventJournalModel.Facts{"points": int(points)}, After: eventJournalModel.Facts{"points": int(challenge.Points)}}); err != nil {
+			return err
+		}
+	}
+	if !moved {
+		return nil
+	}
+	return u.announceScoreboardReloadIn(ctx, repo, eventID, now)
 }
 
 // materializeChallenges creates the board challenges of a new attachment from

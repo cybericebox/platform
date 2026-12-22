@@ -3,7 +3,6 @@ package event_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"testing"
 	"time"
 
@@ -46,6 +45,9 @@ func TestUpdateEventScoringProfileWritesFullProfile(t *testing.T) {
 		}
 		return 1, nil
 	})
+	// A change of the profile moves results: readers load them again.
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
 	v, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringFirstSolvesLadder, MinPercent: 10, FloorAtPercent: 50}, ForceEventScoring: true}, actor)
 	if err != nil {
 		t.Fatalf("UpdateEventScoringProfile: %v", err)
@@ -55,28 +57,21 @@ func TestUpdateEventScoringProfileWritesFullProfile(t *testing.T) {
 	}
 }
 
-// Points of a solve are kept with it, so the table is fixed once the event has started; sending the saved one is fine.
-func TestThePointsTableIsFixedAfterTheStart(t *testing.T) {
-	for name, hard := range map[string]int32{"the saved table": eventModel.DefaultPointsTable().Hard, "another table": 600} {
-		t.Run(name, func(t *testing.T) {
-			q := newFormGateMock(gomock.NewController(t))
-			uc := newUC(q)
-			id := uuid.Must(uuid.NewV7())
-			e := startedEvent(id, time.Now())
-			q.EXPECT().GetEventByID(gomock.Any(), id).Return(e, nil)
-			table := eventModel.DefaultPointsTable()
-			same := hard == table.Hard
-			table.Hard = hard
-			if same {
-				q.EXPECT().UpdateEventScoringProfile(gomock.Any(), gomock.Any()).Return(int64(1), nil)
-			}
-			_, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{
-				Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringStatic}, PointsByDifficulty: &table,
-			}, uuid.Must(uuid.NewV7()))
-			if same && err != nil || !same && !errors.Is(err, eventModel.ErrEventPointsTableLocked.Err()) {
-				t.Fatalf("table after the start: %v", err)
-			}
-		})
+// Points are computed from the solves, so the table may change in a running event; its readers load the results again.
+func TestThePointsTableMayChangeAfterTheStart(t *testing.T) {
+	q := newFormGateMock(gomock.NewController(t))
+	uc := newUC(q)
+	id := uuid.Must(uuid.NewV7())
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(startedEvent(id, time.Now()), nil).AnyTimes()
+	q.EXPECT().UpdateEventScoringProfile(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
+	table := eventModel.DefaultPointsTable()
+	table.Hard = 600
+	if _, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{
+		Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringStatic}, PointsByDifficulty: &table,
+	}, uuid.Must(uuid.NewV7())); err != nil {
+		t.Fatal(err)
 	}
 }
 

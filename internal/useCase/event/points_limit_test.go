@@ -32,6 +32,8 @@ func TestEventTaskPointsLimit(t *testing.T) {
 					}
 					return postgres.EventChallenge{ID: challengeID, Points: arg.Points}, nil
 				})
+				q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+				q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
 			}
 			view, err := uc.UpdateEventChallenge(context.Background(), eventID, attachmentID, challengeID, event.UpdateEventChallengeInput{Points: points})
 			if points == 1000 {

@@ -20589,20 +20589,6 @@ func (mr *MockQuerierMockRecorder) UpdateTeamChallengeReadiness(ctx, arg any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTeamChallengeReadiness", reflect.TypeOf((*MockQuerier)(nil).UpdateTeamChallengeReadiness), ctx, arg)
 }
 
-// UpdateTeamChallengeSolveAward mocks base method.
-func (m *MockQuerier) UpdateTeamChallengeSolveAward(ctx context.Context, arg postgres.UpdateTeamChallengeSolveAwardParams) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateTeamChallengeSolveAward", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UpdateTeamChallengeSolveAward indicates an expected call of UpdateTeamChallengeSolveAward.
-func (mr *MockQuerierMockRecorder) UpdateTeamChallengeSolveAward(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTeamChallengeSolveAward", reflect.TypeOf((*MockQuerier)(nil).UpdateTeamChallengeSolveAward), ctx, arg)
-}
-
 // UpdateUser mocks base method.
 func (m *MockQuerier) UpdateUser(ctx context.Context, arg postgres.UpdateUserParams) (int64, error) {
 	m.ctrl.T.Helper()

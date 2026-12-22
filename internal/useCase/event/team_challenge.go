@@ -246,7 +246,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	var before *time.Time
 	wasSolved := false
 	if correct {
-		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID, nil)
+		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -300,14 +300,11 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		if refreshErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge result").Err()
 		}
-		var award *int32
-		if effective.Solved && !wasSolved {
-			award, refreshErr = fixedAward(txCtx, attempts, tc.ID, effective.SolvedAt)
-			if refreshErr != nil {
-				return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge award").Err()
-			}
+		movesOthers, refreshErr := solveMovesOthers(txCtx, attempts, tc.ID)
+		if refreshErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to read the scoring of the challenge").Err()
 		}
-		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective, award)
+		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -324,7 +321,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 		switch {
 		case !visible:
-		case award == nil && afterSolved && !wasSolved:
+		case movesOthers && afterSolved && !wasSolved:
 			err = recordScoreboardRecalculation(txCtx, txRepo, eventID)
 		default:
 			err = recordResultChange(txCtx, txRepo, eventID, teamID, tc.EventChallengeID, before, after)

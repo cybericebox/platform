@@ -42,10 +42,10 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 			}
 		}
 	}
-	// The solve lists and facts count solves only; a partly credited answer (Partial) is points, not a solve.
+	// The solve lists and facts count solves only; partial credit and a hint penalty are points, not solves.
 	order := make([]int, 0, len(timeline))
 	for index, item := range timeline {
-		if !item.Partial {
+		if item.IsSolve() {
 			order = append(order, index)
 		}
 	}
@@ -58,7 +58,7 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	if needs.SolvesFirst > 0 {
 		firsts := map[uuid.UUID]int{}
 		for index, item := range timeline {
-			if item.Partial {
+			if !item.IsSolve() {
 				continue
 			}
 			if at, ok := firsts[item.EventChallengeID]; !ok || item.SolvedAt.Before(timeline[at].SolvedAt) {

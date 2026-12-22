@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -49,7 +48,7 @@ func TestListEventSolutionAttemptsPointsOnSolvingAttempt(t *testing.T) {
 		}
 	}
 	if err = db.Queries.UpsertTeamChallengeSolve(ctx, postgres.UpsertTeamChallengeSolveParams{
-		TeamChallengeID: teamChallenge.ID, SolvedAt: attempts["solve"], AwardedPoints: pgtype.Int4{Int32: 100, Valid: true},
+		TeamChallengeID: teamChallenge.ID, SolvedAt: attempts["solve"],
 	}); err != nil {
 		t.Fatalf("store solve: %v", err)
 	}

@@ -214,8 +214,6 @@ func TestUpdateEventExercise_SwitchesInPlaceKeepingOverrides(t *testing.T) {
 	})
 	q.EXPECT().SetEventChallengeHintCosts(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	q.EXPECT().MaxEventChallengeOrder(gomock.Any(), attachmentID).Return(int32(3), nil)
-	// After a switch the started state decides which tasks take the value of the points table.
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 	q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), gomock.Any()).Return(nil).AnyTimes() // taken before the refresh row locks
 	q.EXPECT().ListTeamChallengesForRefresh(gomock.Any(), []uuid.UUID{challengeID}).Return([]postgres.ListTeamChallengesForRefreshRow{{
 		ID: teamChallengeID, EventChallengeID: challengeID, VariantIndex: 0, Snapshot: []byte(`{"name":"Old task","difficulty":"easy"}`), Hints: []byte(`[]`), ExpectedFlag: "ICE{same}"}}, nil)
@@ -331,6 +329,9 @@ func TestUpdateEventChallenge_ChangesOnlyActiveRevision(t *testing.T) {
 			}
 			return postgres.EventChallenge{ID: arg.ID, EventExerciseID: arg.EventExerciseID, TaskID: taskID, Points: arg.Points, HintsEnabled: arg.HintsEnabled, Published: arg.Published, CreatedAt: now}, nil
 		})
+	// The new value moves the points earned for the task.
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any())
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any())
 	view, err := uc.UpdateEventChallenge(context.Background(), eventID, attachmentID, challengeID, event.UpdateEventChallengeInput{Points: 250, HintsEnabled: true})
 	if err != nil {
 		t.Fatalf("UpdateEventChallenge: %v", err)
@@ -454,7 +455,7 @@ func TestSubmitChallenge_RecordsFirstCorrectSolve(t *testing.T) {
 	q.EXPECT().DeleteTeamChallengeSolve(gomock.Any(), teamChallengeID).Return(nil)
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: true, SolvedAt: now}, nil)
 	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{EventID: eventID, EventChallengeID: challengeID, TaskPoints: 100, FlagAnswer: true, EventScoringMode: 0, StartAt: now}, nil)
-	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now, AwardedPoints: pgtype.Int4{Int32: 100, Valid: true}}).Return(nil)
+	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now}).Return(nil)
 	q.EXPECT().GetEventTeamVisible(gomock.Any(), postgres.GetEventTeamVisibleParams{ID: teamID, EventID: eventID}).Return(true, nil)
 	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).Return(postgres.AdvanceEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).Return(postgres.EventResultChange{EventID: eventID, Revision: 1, Kind: "team_challenge_solved", CreatedAt: now}, nil)

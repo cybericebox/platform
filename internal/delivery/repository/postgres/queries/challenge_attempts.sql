@@ -280,11 +280,10 @@ LEFT JOIN event_scoring_populations population ON population.event_id = e.id
 WHERE tc.id = sqlc.arg(team_challenge_id);
 
 -- name: UpsertTeamChallengeSolve :exec
-INSERT INTO team_challenge_solves (team_challenge_id, solved_at, awarded_points)
-VALUES (sqlc.arg(team_challenge_id), sqlc.arg(solved_at), sqlc.narg(awarded_points))
+INSERT INTO team_challenge_solves (team_challenge_id, solved_at)
+VALUES (sqlc.arg(team_challenge_id), sqlc.arg(solved_at))
 ON CONFLICT (team_challenge_id) DO UPDATE
-SET solved_at = EXCLUDED.solved_at,
-    awarded_points = COALESCE(team_challenge_solves.awarded_points, EXCLUDED.awarded_points);
+SET solved_at = EXCLUDED.solved_at;
 
 -- name: DeleteTeamChallengeSolve :exec
 DELETE FROM team_challenge_solves

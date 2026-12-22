@@ -403,11 +403,14 @@ func (u *EventUseCase) unrankedOwnResults(ctx context.Context, eventID, userID, 
 	entry := ScoreboardEntryView{TeamID: team.ID, TeamName: name}
 	for _, item := range timeline {
 		entry.Points += int64(item.Points)
-		if !item.Partial {
+		if item.IsSolve() {
 			entry.Solved++
 		}
-		solvedAt := item.SolvedAt
-		entry.LastSolveAt = &solvedAt
+		// The tie-break moment of the public table: the last time points were gained.
+		if item.IsSolve() || item.Points > 0 {
+			solvedAt := item.SolvedAt
+			entry.LastSolveAt = &solvedAt
+		}
 	}
 	return OwnResultsView{Entry: entry, Timeline: timeline}, nil
 }

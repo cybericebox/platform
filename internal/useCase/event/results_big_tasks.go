@@ -72,7 +72,7 @@ func (u *EventUseCase) attachBigTaskProgress(ctx context.Context, eventID uuid.U
 	teams := map[uuid.UUID]*progress{}
 	for _, item := range timeline {
 		index, ok := owner[item.EventChallengeID]
-		if !ok || item.Partial {
+		if !ok || !item.IsSolve() {
 			continue
 		}
 		team := teams[item.EventTeamID]

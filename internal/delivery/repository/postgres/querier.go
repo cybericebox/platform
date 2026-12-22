@@ -3034,8 +3034,6 @@ type Querier interface {
 	// content_changed marks a participant-visible change ("Updated").
 	UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeamChallengeContentParams) (int64, error)
 	UpdateTeamChallengeReadiness(ctx context.Context, arg UpdateTeamChallengeReadinessParams) (int64, error)
-	// A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-	UpdateTeamChallengeSolveAward(ctx context.Context, arg UpdateTeamChallengeSolveAwardParams) error
 	// Whole-aggregate write for the User entity: the repository maps the full
 	// domain model here. Deliberately excludes last_seen (owned by the async
 	// touch hot path — including it would race and lose updates) and created_at

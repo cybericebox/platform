@@ -682,6 +682,7 @@ type EventStage struct {
 	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
 	TeamDetail          pgtype.Text        `json:"team_detail"`
 	RatingWeight        int16              `json:"rating_weight"`
+	ClosedEarlyFrom     pgtype.Timestamptz `json:"closed_early_from"`
 }
 
 type EventStageLabRuntimeMembership struct {

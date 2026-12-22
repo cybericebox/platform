@@ -351,6 +351,12 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 		Before: stageFacts(stages[index]), After: stageFacts(edited)}); err != nil {
 		return EventStageView{}, err
 	}
+	// Time decay runs over the window of the part: moving it moves points already earned.
+	if !edited.OpensAt.Equal(stages[index].OpensAt) || !edited.ClosesAt.Equal(stages[index].ClosesAt) {
+		if err = u.announceScoreboardReloadIn(txCtx, txRepo, eventID, now); err != nil {
+			return EventStageView{}, err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return EventStageView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event stage").Err()
 	}
@@ -540,6 +546,10 @@ func (u *EventUseCase) SetEventExerciseStage(ctx context.Context, eventID, event
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, eventID, now); err != nil {
 			return EventExerciseView{}, err
 		}
+	}
+	// The tasks of the set now decay over another window.
+	if err = u.announceScoreboardReloadIn(txCtx, txRepo, eventID, now); err != nil {
+		return EventExerciseView{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return EventExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set the stage of the event exercise").Err()

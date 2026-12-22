@@ -55,10 +55,8 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		}
 	}
 	tableChanged := table != e.PointsByDifficulty
-	// Points of a solve are kept with it: after the start a new table would give teams different points for one task.
-	if tableChanged && e.Lifecycle.HasStarted(now) {
-		return EventScoringProfileView{}, eventModel.ErrEventPointsTableLocked.Err()
-	}
+	// Points are computed from the solves when they are read: any change of the profile moves results at once.
+	scoringChanged := tableChanged || e.ScoringProfile != profileBefore || e.ForceEventScoring != forcedBefore || e.FirstSolveBonus != bonusBefore
 	var affected int64
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var updateErr error
@@ -73,8 +71,8 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
 			}
 		}
-		// The bonus and the values of the tasks are part of every table: its readers load the results again.
-		if e.FirstSolveBonus != bonusBefore || tableChanged {
+		// Readers of the results load them again.
+		if scoringChanged {
 			if err := tx.announceScoreboardReload(txCtx, id, now); err != nil {
 				return err
 			}
