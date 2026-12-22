@@ -23,6 +23,7 @@ import {NotParticipant} from "@/components/event/participation/NotParticipant";
 import {useParticipation} from "@/components/event/participation/participationRules";
 import {BoardFilterBar} from "./BoardFilterBar";
 import {EventLoading} from "@/components/event/EventLoading";
+import {TeamNotice} from "@/components/event/fairplay/TeamNotice";
 import {EventBanner} from "@/components/event/EventBanner";
 import {EventVpnProvider} from "@/components/event/vpn/EventVpn";
 import {TilesBoard} from "./ChallengeBoards";
@@ -286,6 +287,6 @@ export function ChallengesBoard() {
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
         showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
         view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking}
-        onRefresh={() => void challenges.refetch()} banners={finishedBanner || undefined} countdown={countdown}
+        onRefresh={() => void challenges.refetch()} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;
 }

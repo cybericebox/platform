@@ -13,6 +13,8 @@ export const ownTeamSchema = z.object({
     MissingFields: z.array(z.string()).nullish(), BlockingFields: z.boolean().optional(),
     // The roster is closed for good (FormedAt says when); only a formed team gets tasks.
     Formed: z.boolean().optional(), FormedAt: z.string().nullish(),
+    // One neutral line when the jury suspended or excluded the team; empty otherwise.
+    Notice: z.string().nullish(),
 });
 export type OwnTeam = z.infer<typeof ownTeamSchema>;
 
