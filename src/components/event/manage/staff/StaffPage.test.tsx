@@ -138,7 +138,7 @@ describe("StaffPage", () => {
         await screen.findByText("Іван П");
         fireEvent.keyDown(screen.getByRole("button", {name: "Дії для Іван П"}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitem", {name: "Прибрати"}));
-        const confirm = (await screen.findByText("Прибрати зі складу?")).closest("dialog") as HTMLElement;
+        const confirm = (await screen.findByText("Прибрати роль?")).closest("dialog") as HTMLElement;
         expect(api.remove).not.toHaveBeenCalled();
         fireEvent.click(within(confirm).getByRole("button", {name: "Прибрати"}));
         await waitFor(() => expect(api.remove).toHaveBeenCalledWith("e1", ID(2)));

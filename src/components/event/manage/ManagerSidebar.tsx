@@ -2,7 +2,8 @@
 
 import {Fragment, useEffect, useState, type RefObject} from "react";
 import Link from "next/link";
-import {Activity,
+import {
+  Activity,
   ArrowLeft,
   Bell,
   BellRing,

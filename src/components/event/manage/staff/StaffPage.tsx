@@ -79,11 +79,11 @@ export function StaffPage() {
                         {item.Kind === "group" && <span className="ib-tag ib-tag--sm">{t("manage.staff.group")}</span>}
                         {item.Kind === "invitation" && (item.Expired ? <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.staff.invitationExpired")}</span>
                             : item.Mailed ? <span className="ib-tag ib-tag--sm">{t("manage.staff.invited")}</span> : <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.staff.notSent")}</span>)}
+                        {canChange && item.Kind === "invitation" && !item.Mailed && !item.Expired && <EventButton className="ib-btn ib-btn--sm" type="button" busy={sending === item.ID} busyLabel={t("common.busy.sending")} onClick={() => void resend(item)}>{t("manage.staff.resend")}</EventButton>}
                     </div></td>
                     <td data-label={t("manage.staff.col.role")}>{roleLabel(item.Role)}</td>
                     <td data-label={t("manage.staff.col.until")}>{item.Until ? <span className="staff-until">{untilText(item.Until)}{item.Expired && item.Kind !== "invitation" && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.staff.ended")}</span>}</span> : <span aria-label={t("manage.staff.noEnd")}>—</span>}</td>
                     <td className="event-manage-table__actions-col"><div className="event-manage-table__actions">
-                        {canChange && item.Kind === "invitation" && !item.Mailed && !item.Expired && <EventButton className="ib-btn ib-btn--sm" type="button" busy={sending === item.ID} busyLabel={t("common.busy.sending")} onClick={() => void resend(item)}>{t("manage.staff.resend")}</EventButton>}
                         {menu && <DropdownMenu.Root>
                             <DropdownMenu.Trigger className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.staff.menu", {name: who})}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
                             <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox" sideOffset={6} align="end" collisionPadding={16}>
