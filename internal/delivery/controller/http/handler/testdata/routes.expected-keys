@@ -395,7 +395,7 @@ POST   /api/events/:id/manage/preview-picture | keys: event.settings.update @ ev
 GET    /api/events/:id/manage/question-corrections | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | A.3 #N67
 POST   /api/events/:id/manage/question-corrections | keys: event.attempts.update @ event(:id) | data: - | A.3 #N68
 POST   /api/events/:id/manage/question-corrections/preview | keys: event.attempts.update @ event(:id) | data: - | A.3 #N69
-GET    /api/events/:id/manage/readiness | keys: event.read @ event(:id) | data: - | A.3 #348
+GET    /api/events/:id/manage/readiness | keys: event.read @ event(:id) | data: event.tasks.read | A.3 #348; override: hostile review 2026-12-23: the list of sets with a short flag template is a fact about the tasks
 GET    /api/events/:id/manage/registry-secrets | keys: event.registry.read @ event(:id) | data: - | A.3 #349
 POST   /api/events/:id/manage/registry-secrets | keys: event.registry.update @ event(:id) | data: - | A.3 #350
 DELETE /api/events/:id/manage/registry-secrets/:secretId | keys: event.registry.delete @ event(:id) | data: - | A.3 #351
