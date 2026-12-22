@@ -29,7 +29,8 @@ import {QuestionCorrectionDialog} from "./corrections/QuestionCorrectionDialog";
 import {LiveStatus, type DataFreshness} from "./LiveStatus";
 import {journalViews, type JournalView} from "./journalViews";
 import {journalID, journalTime, useJournalFilterSpecs} from "./journalShared";
-import {TableToolbar} from "./TableFilters";
+import {SortHeader, TableToolbar} from "./TableFilters";
+import {newestFirst, serverSort} from "./journalSort";
 import {useTableState} from "./useTableState";
 import {t} from "@/i18n/t";
 import {EventButton} from "@/components/ui/EventButton";
@@ -73,6 +74,9 @@ export function AttemptsManager({initialView = "attempts"}: {initialView?: Journ
         const params = new URLSearchParams(window.location.search);
         params.set("tab", next);
         params.delete("page");
+        // Each view has columns of its own.
+        params.delete("sort");
+        params.delete("dir");
         router.replace(`/manage/submissions?${params}`, {scroll: false});
     }
 
@@ -100,6 +104,7 @@ function MarkerFor({flags, attempt}: {flags: ReturnType<typeof useIntegrityFlags
 }
 
 const ATTEMPTS_POLL_SECONDS = 10;
+const sortColumns = ["time", "team", "participant", "challenge", "result", "points"];
 
 // The journal's one live connection, shared by both views.
 export type JournalLive = {stream: StreamMode; aliveAt: number};
@@ -118,10 +123,11 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
     const [saving, setSaving] = useState(false);
     const shared = useJournalFilterSpecs();
     const specs: FilterSpec[] = [...shared.slice(0, -1), {key: "correct", param: "correct", kind: "bool", label: t("manage.attempts.col.result"), yes: t("manage.attempts.filter.correct"), no: t("manage.attempts.filter.incorrect")}, ...shared.slice(-1)];
-    const table = useTableState(specs, {key: "", desc: false});
+    const table = useTableState(specs, newestFirst);
+    const sort = serverSort(table.sort, sortColumns);
     const filters: AttemptFilters = {teamID: journalID(table.drafts, "teamId"), participantID: journalID(table.drafts, "participantId"), challengeID: journalID(table.drafts, "challengeId"), correct: table.drafts.correct?.flag ?? null, from: table.drafts.at?.from ?? "", to: table.drafts.at?.to ?? ""};
-    // Another filter is another list: its first page.
-    const filtersKey = JSON.stringify(filters);
+    // Another filter or order is another list: its first page.
+    const filtersKey = JSON.stringify([filters, sort]);
     const [listed, setListed] = useState(filtersKey);
     if (listed !== filtersKey) {setListed(filtersKey); pages.reset();}
     const challengeName = specs.find(spec => spec.key === "challengeId")?.options?.find(item => item.value === filters.challengeID)?.label ?? "";
@@ -130,7 +136,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
     const [exporting, setExporting] = useState(false);
     const [correcting, setCorrecting] = useState(false);
     // Realtime: the stream says "changed", the page refetches; polling when SSE fails.
-    const pageQuery = useQuery({queryKey: ["event-manage-attempts", eventID, filters, pages.cursor, pages.pageSize], queryFn: () => getManageAttempts(eventID, filters, pages.cursor, pages.pageSize), refetchOnWindowFocus: false, refetchInterval: stream === "fallback" ? ATTEMPTS_POLL_SECONDS * 1000 : false, placeholderData: previous => previous});
+    const pageQuery = useQuery({queryKey: ["event-manage-attempts", eventID, filters, sort, pages.cursor, pages.pageSize], queryFn: () => getManageAttempts(eventID, filters, pages.cursor, pages.pageSize, sort), refetchOnWindowFocus: false, refetchInterval: stream === "fallback" ? ATTEMPTS_POLL_SECONDS * 1000 : false, placeholderData: previous => previous});
     const updatedAt = Math.max(pageQuery.dataUpdatedAt, aliveAt);
     const failing = pageQuery.isError;
     useEffect(() => {onStatus({freshness: {kind: "stream", mode: stream, pollSeconds: ATTEMPTS_POLL_SECONDS, failing}, updatedAt});}, [onStatus, stream, failing, updatedAt]);
@@ -147,6 +153,8 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
     const busy = pageQuery.isFetching && !!pageQuery.data;
     const state = pageQuery.isPending && !pageQuery.data ? "loading" : pageQuery.isError && !pageQuery.data ? "error" : items.length === 0 ? "empty" : "ready";
     const who = (attempt: ManageAttempt) => teamMode ? attempt.TeamName || t("manage.attempts.team") : attempt.ParticipantName || t("manage.attempts.participant");
+
+    const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={sort} onSort={table.setSort} />;
 
     function open(attempt: ManageAttempt) {
         setSelectedID(attempt.ID);
@@ -213,11 +221,11 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus}: {live: JournalLive; on
         <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.attempts.loading")} emptyMessage={filtered ? t("manage.attempts.emptyFiltered") : t("manage.attempts.empty")} errorMessage={t("manage.attempts.loadFailed")} onRetry={() => void pageQuery.refetch()} error={pageQuery.error}
             toolbar={toolbar}
             head={<tr>
-                <th scope="col">{t("manage.attempts.col.time", {offset})}</th>
-                <th scope="col">{teamMode ? t("manage.attempts.col.team") : t("manage.attempts.col.participant")}</th>
-                <th scope="col">{t("manage.attempts.col.challenge")}</th>
-                <th scope="col">{t("manage.attempts.col.result")}</th>
-                <th scope="col" className="ib-num">{t("manage.attempts.col.points")}</th>
+                {head("time", t("manage.attempts.col.time", {offset}))}
+                {head(teamMode ? "team" : "participant", teamMode ? t("manage.attempts.col.team") : t("manage.attempts.col.participant"))}
+                {head("challenge", t("manage.attempts.col.challenge"))}
+                {head("result", t("manage.attempts.col.result"))}
+                {head("points", t("manage.attempts.col.points"), true)}
                 <th scope="col" className="ib-num">{t("manage.attempts.col.attempts")}</th>
                 {canManage && <th scope="col">{t("manage.attempts.col.answer")}</th>}
             </tr>}

@@ -4,6 +4,8 @@ import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {parseNumberInput} from "@/components/ui/EventNumberInput";
 import {list} from "@/api/wire";
+import {addSortParams} from "@/components/event/manage/journalSort";
+import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 // W7 “Mail”: event sender and reply-to identity, start reminder,
 // optional event SMTP and the delivery journal (spec 2026-09-29 §6).
@@ -292,7 +294,9 @@ export async function testEventMailSMTP(eventID: string, input: SMTPInput | null
     return request(eventID, "mail/smtp/test", testResultSchema, "POST", input ?? {});
 }
 
-export async function getEventMailJournal(eventID: string, filters: MailJournalFilters, cursor: string | null, limit = mailJournalPageSize): Promise<MailJournalPage> {
-    const query = mailJournalQueryParams(filters, cursor, limit).toString();
+export async function getEventMailJournal(eventID: string, filters: MailJournalFilters, cursor: string | null, limit = mailJournalPageSize, sort?: TableSort): Promise<MailJournalPage> {
+    const params = mailJournalQueryParams(filters, cursor, limit);
+    addSortParams(params, sort);
+    const query = params.toString();
     return request(eventID, `mail/journal?${query}`, journalPageSchema);
 }
