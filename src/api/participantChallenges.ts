@@ -152,6 +152,8 @@ export const bigTaskSchema = z.object({
     After: z.array(z.object({ID: id, Name: z.string()})).nullish().transform(value => value ?? []),
     Total: z.number().int().nullish().transform(value => value ?? null),
     Solved: z.number().int().nullish().transform(value => value ?? 0),
+    // The files of the whole module; none while it is closed.
+    Files: z.array(fileSchema).nullish().transform(value => value ?? []),
 });
 export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
 // A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
@@ -228,6 +230,10 @@ export class ParticipantChallengeError extends Error {
 // Files with sizes; responses from before W3 carry only the snapshot names.
 export function challengeFiles(challenge: OwnChallenge): ChallengeFile[] {
     return challenge.Files ?? challenge.Snapshot.attachments.map(file => ({FileID: file.file_id, Name: file.name, Size: 0}));
+}
+
+export function moduleFileUrl(eventID: string, moduleID: string, fileID: string): string {
+    return `${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/teams/exercises/${encodeURIComponent(moduleID)}/files/${encodeURIComponent(fileID)}`;
 }
 
 function baseUrl(eventID: string): string {

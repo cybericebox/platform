@@ -72,7 +72,7 @@ describe("bulk actions on the event's tasks", () => {
         api.showing.mockResolvedValue(undefined);
         const bar = await selectAll();
         fireEvent.click(within(bar).getByRole("button", {name: "Показ"}));
-        const dialog = await screen.findByRole("alertdialog", {name: "Коли показувати?"});
+        const dialog = await screen.findByRole("dialog", {name: "Коли показувати?"});
         expect(api.showing).not.toHaveBeenCalled();
         await act(async () => {fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));});
         expect(api.showing).toHaveBeenCalledTimes(1);

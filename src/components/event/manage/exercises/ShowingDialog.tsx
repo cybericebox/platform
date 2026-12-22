@@ -1,7 +1,8 @@
 "use client";
 
 import {useState} from "react";
-import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
+import {DialogModal} from "@/components/event/DialogModal";
+import {EventButton} from "@/components/ui/EventButton";
 import {EventDateTimePicker} from "@/components/ui/EventDateTimePicker";
 import {EventNumberInput} from "@/components/ui/EventNumberInput";
 import {EventSelect} from "@/components/ui/EventSelect";
@@ -37,8 +38,11 @@ export function ShowingDialog({initial, subject, inPart, busy, error, onCancel, 
         || (chosen && until === "at" && !value.CloseAt) || (chosen && until === "after" && !value.CloseAfterSeconds);
     const order = !!value.OpenAt && !!value.CloseAt && value.OpenAt >= value.CloseAt;
 
-    return <ConfirmDialog open onCancel={onCancel} busy={busy} disabled={incomplete || order} error={error ?? (order ? t("manage.showing.order") : undefined)}
-        title={t("manage.showing.title")} subject={subject} confirmLabel={t("common.save")} busyLabel={t("common.busy.saving")} onConfirm={() => onSave(value)}>
+    const problem = error ?? (order ? t("manage.showing.order") : "");
+
+    return <DialogModal open onClose={() => {if (!busy) onCancel();}} size="sm" title={t("manage.showing.title")} description={subject}
+        footer={<><button className="ib-btn" type="button" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>
+            <EventButton className="ib-btn ib-btn--primary" type="button" disabled={incomplete || order} busy={busy} busyLabel={t("common.busy.saving")} onClick={() => onSave(value)}>{t("common.save")}</EventButton></>}>
         <div className="event-showing">
             <div className="event-manage-field">{t("manage.showing.label")}
                 <EventSelect ariaLabel={t("manage.showing.label")} value={String(mode)} onValueChange={next => setMode(Number(next))} options={[
@@ -63,5 +67,6 @@ export function ShowingDialog({initial, subject, inPart, busy, error, onCancel, 
             {chosen && until === "at" && <div className="event-manage-field">{t("manage.showing.untilDate")}
                 <EventDateTimePicker ariaLabel={t("manage.showing.untilDate")} value={closeAt} onChange={setCloseAt} /></div>}
         </div>
-    </ConfirmDialog>;
+        {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
+    </DialogModal>;
 }
