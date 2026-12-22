@@ -557,6 +557,10 @@ WITH batch AS (
     DELETE FROM fairplay_address_evidence WHERE user_id IN (SELECT id FROM batch)
 ), fairplay_footprints AS (
     DELETE FROM fairplay_address_footprints WHERE user_id IN (SELECT id FROM batch)
+), theory_reads AS (
+    DELETE FROM event_theory_reads WHERE user_id IN (SELECT id FROM batch)
+), entry_codes AS (
+    DELETE FROM event_sign_in_codes WHERE user_id IN (SELECT id FROM batch)
 ), fairplay_findings AS (
     UPDATE fairplay_address_findings f
     -- The subject key of a finding can hold the person's id: it becomes a finding-local pseudonym.
@@ -840,6 +844,30 @@ func (q *Queries) PurgeEventLabUsageMinutes(ctx context.Context, arg PurgeEventL
 	return result.RowsAffected(), nil
 }
 
+const purgeEventSignInFailures = `-- name: PurgeEventSignInFailures :execrows
+DELETE FROM event_sign_in_failures
+WHERE ctid IN (SELECT f.ctid
+               FROM event_sign_in_failures f
+               WHERE f.created_at <= $1
+               LIMIT $2
+               FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeEventSignInFailuresParams struct {
+	CreatedBefore time.Time `json:"created_before"`
+	BatchSize     int32     `json:"batch_size"`
+}
+
+// Wrong tries older than the window they are counted over hold nothing the limits need. A try of the event deletes them
+// too; this covers an event where nobody tries again.
+func (q *Queries) PurgeEventSignInFailures(ctx context.Context, arg PurgeEventSignInFailuresParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeEventSignInFailures, arg.CreatedBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeEventStandTransitions = `-- name: PurgeEventStandTransitions :execrows
 DELETE FROM event_stand_transitions
 WHERE id IN (SELECT t.id
@@ -946,6 +974,29 @@ func (q *Queries) PurgeExpiredEventInvitations(ctx context.Context, arg PurgeExp
 	return result.RowsAffected(), nil
 }
 
+const purgeExpiredEventSignInCodes = `-- name: PurgeExpiredEventSignInCodes :execrows
+DELETE FROM event_sign_in_codes
+WHERE ctid IN (SELECT c.ctid
+               FROM event_sign_in_codes c
+               WHERE c.expires_at <= $1
+               LIMIT $2
+               FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeExpiredEventSignInCodesParams struct {
+	ExpiredBefore time.Time `json:"expired_before"`
+	BatchSize     int32     `json:"batch_size"`
+}
+
+// A code that nobody used is dead after its validity: its hash goes with the next run.
+func (q *Queries) PurgeExpiredEventSignInCodes(ctx context.Context, arg PurgeExpiredEventSignInCodesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeExpiredEventSignInCodes, arg.ExpiredBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeExpiredSessions = `-- name: PurgeExpiredSessions :execrows
 
 DELETE FROM sessions
@@ -992,6 +1043,33 @@ type PurgeExpiredTemporalCodesParams struct {
 // change code holds an address, so none stays longer than needed.
 func (q *Queries) PurgeExpiredTemporalCodes(ctx context.Context, arg PurgeExpiredTemporalCodesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeExpiredTemporalCodes, arg.ExpiredBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeFairplayScanState = `-- name: PurgeFairplayScanState :execrows
+DELETE FROM fairplay_scan_state
+WHERE event_id IN (SELECT s.event_id
+                   FROM fairplay_scan_state s
+                            JOIN events e ON e.id = s.event_id
+                   WHERE e.lifecycle_configured
+                     AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+                     AND s.scanned_at < $1::timestamptz
+                   LIMIT $2
+                   FOR UPDATE OF s SKIP LOCKED)
+`
+
+type PurgeFairplayScanStateParams struct {
+	FinishedBefore time.Time `json:"finished_before"`
+	BatchSize      int32     `json:"batch_size"`
+}
+
+// The scan state of an event that finished so long ago that the addresses it was read from are gone (the attempts have lost
+// theirs, the footprints are deleted): even an event opened again could count nothing twice.
+func (q *Queries) PurgeFairplayScanState(ctx context.Context, arg PurgeFairplayScanStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeFairplayScanState, arg.FinishedBefore, arg.BatchSize)
 	if err != nil {
 		return 0, err
 	}

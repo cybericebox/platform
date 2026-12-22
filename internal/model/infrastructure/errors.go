@@ -103,7 +103,7 @@ var (
 	// the resource, what it asks for and the largest limit among the agents, never an agent. The event's
 	// readiness alarm reports it.
 	ErrNoAgentFitsTask = err.ErrConflict.WithObjectCode(model.InfrastructureObjectCode).
-				WithMessage("No laboratory can run this task within its resource limits").
+				WithMessage("No laboratory can run this module within its resource limits").
 				WithDetailCode(19)
 
 	// ErrAgentFeatureUnavailable: the operation needs a feature the laboratory agent of the group does not report

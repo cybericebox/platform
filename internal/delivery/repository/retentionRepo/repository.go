@@ -71,6 +71,9 @@ type Queries interface {
 	MarkInactivityWarned(context.Context, postgres.MarkInactivityWarnedParams) (int64, error)
 	ListInactiveAccountsToDelete(context.Context, postgres.ListInactiveAccountsToDeleteParams) ([]postgres.ListInactiveAccountsToDeleteRow, error)
 	PurgeExpiredEventInvitations(context.Context, postgres.PurgeExpiredEventInvitationsParams) (int64, error)
+	PurgeExpiredEventSignInCodes(context.Context, postgres.PurgeExpiredEventSignInCodesParams) (int64, error)
+	PurgeEventSignInFailures(context.Context, postgres.PurgeEventSignInFailuresParams) (int64, error)
+	PurgeFairplayScanState(context.Context, postgres.PurgeFairplayScanStateParams) (int64, error)
 	PurgeStaffLetterAttempts(context.Context, postgres.PurgeStaffLetterAttemptsParams) (int64, error)
 	PurgeStaffInvitations(context.Context, postgres.PurgeStaffInvitationsParams) (int64, error)
 	PurgeExpiredTemporalCodes(context.Context, postgres.PurgeExpiredTemporalCodesParams) (int64, error)
@@ -125,6 +128,21 @@ func (r *Repository) PurgeFairplayAddresses(ctx context.Context, seenBefore time
 	}
 	venues, err := r.q.PurgeFairplayVenueNetworks(ctx, postgres.PurgeFairplayVenueNetworksParams{FoundBefore: seenBefore, BatchSize: batchSize})
 	return max(evidence, footprints, findings, venues), err
+}
+
+// PurgeExpiredEventSignInCodes deletes the entry codes that expired unused.
+func (r *Repository) PurgeExpiredEventSignInCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeExpiredEventSignInCodes(ctx, postgres.PurgeExpiredEventSignInCodesParams{ExpiredBefore: expiredBefore, BatchSize: batchSize})
+}
+
+// PurgeEventSignInFailures deletes the wrong entry code tries made before createdBefore.
+func (r *Repository) PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeEventSignInFailures(ctx, postgres.PurgeEventSignInFailuresParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// PurgeFairplayScanState deletes the scan state of events that finished before finishedBefore.
+func (r *Repository) PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeFairplayScanState(ctx, postgres.PurgeFairplayScanStateParams{FinishedBefore: finishedBefore, BatchSize: batchSize})
 }
 
 func (r *Repository) PurgeEventLabObservations(ctx context.Context, observedBefore time.Time, batchSize int32) (int64, error) {

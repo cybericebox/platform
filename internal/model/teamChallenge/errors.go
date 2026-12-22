@@ -6,10 +6,10 @@ import (
 )
 
 var ErrTeamChallengeInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Team challenge materialization data is invalid").WithDetailCode(9)
+	WithMessage("Team task materialization data is invalid").WithDetailCode(9)
 
 var ErrTeamChallengeTransition = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Team challenge readiness transition is invalid").WithDetailCode(10)
+	WithMessage("Team task readiness transition is invalid").WithDetailCode(10)
 
 var ErrTeamChallengePrerequisites = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-	WithMessage("Challenge prerequisites are not solved").WithDetailCode(12)
+	WithMessage("Task prerequisites are not solved").WithDetailCode(12)

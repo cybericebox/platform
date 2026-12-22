@@ -81,7 +81,7 @@ var (
 	// ErrCorrectionNotApplicable: the question cannot be corrected this way (it is not checked by an answer the same for
 	// every team, it is withdrawn, or the answer is accepted already).
 	ErrCorrectionNotApplicable = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-					WithMessage("This correction does not apply to the question").WithDetailCode(63)
+					WithMessage("This correction does not apply to the task").WithDetailCode(63)
 	// ErrCorrectionChanged: the results moved since the organizer looked at the preview; he looks again.
 	ErrCorrectionChanged = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
 				WithMessage("The results changed since the preview, look at it again").WithDetailCode(64)
@@ -98,7 +98,7 @@ var (
 				WithMessage("Correction not found").WithDetailCode(65)
 	// ErrQuestionWithdrawn: the question was withdrawn; it takes no answers and no hints.
 	ErrQuestionWithdrawn = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-				WithMessage("This question was withdrawn").WithDetailCode(66)
+				WithMessage("This task was withdrawn").WithDetailCode(66)
 	// ErrWithdrawModeInvalid: a withdrawal says whether solvers keep their points or nobody has them.
 	ErrWithdrawModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 				WithMessage("Say whether the solvers keep their points or nobody has them").WithDetailCode(67)

@@ -228,7 +228,7 @@ var builtinRoleDefs = []roleDef{
 		EventExercisesList, EventExercisesRead, EventFlagsRead, EventAttemptsAnswersRead, EventPersonalDataRead,
 		EventRegistryRead, EventStatsSensitiveRead, EventStatsPeopleRead, EventAccessAuditRead, EventJournalRead,
 	)},
-	{EventTaskAuthor, "Creates and attaches the event's tasks", ScopeEvent, []Key{
+	{EventTaskAuthor, "Creates and attaches the event's modules", ScopeEvent, []Key{
 		EventRead, EventExercisesList, EventExercisesRead, EventExercisesCreate, EventExercisesUpdate,
 		EventTasksList, EventTasksRead, EventTasksUpdate, EventTasksDelete, EventRegistryImagesRead, ExercisesTestlabStart,
 	}},

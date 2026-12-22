@@ -11,6 +11,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
@@ -178,6 +179,15 @@ func (s *fakeStore) PurgeDeletedAccounts(_ context.Context, at time.Time, _ int3
 }
 func (s *fakeStore) PurgeExpiredEventInvitations(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("invitations", before)
+}
+func (s *fakeStore) PurgeExpiredEventSignInCodes(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sign_in_codes", before)
+}
+func (s *fakeStore) PurgeEventSignInFailures(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sign_in_failures", before)
+}
+func (s *fakeStore) PurgeFairplayScanState(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("fairplay_scan_states", before)
 }
 func (s *fakeStore) PurgeStaffLetterAttempts(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("staff_attempts", before)
@@ -375,6 +385,7 @@ func TestEnforceDataRetention_DrainsBatchesWithPolicyCutoffs(t *testing.T) {
 		"invitations": want.InvitationsExpiredBefore, "pending": want.PendingAccountsCreatedBefore,
 		"answer_files": want.EventsEndedBefore, "sensitive_answers": want.SensitiveBefore, "sensitive_team_fields": want.SensitiveBefore, "sensitive_files": want.SensitiveBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
 		"sign_in_attempts": want.ClientAddressesBefore, "attempt_addresses": want.ClientAddressesBefore, "audit_addresses": want.ClientAddressesBefore, "lab_client_addresses": want.ClientAddressesBefore, "fairplay_addresses": want.ClientAddressesBefore,
+		"sign_in_codes": now, "sign_in_failures": now.Add(-authModel.EntryCodeWindow), "fairplay_scan_states": want.ClientAddressesBefore,
 	} {
 		if !store.cutoffs[name].Equal(cutoff) {
 			t.Errorf("%s cutoff: got %s, want %s", name, store.cutoffs[name], cutoff)

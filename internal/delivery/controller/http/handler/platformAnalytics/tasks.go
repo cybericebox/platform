@@ -206,7 +206,7 @@ func (h *Handler) exportTasks(ctx *gin.Context) {
 		rows = all.Rows
 	}
 	w := startCSV(ctx, "tasks-"+table)
-	_ = w.Write([]string{usertext.ColTask, usertext.ColSubtask, usertext.ColLevel, usertext.ColCategories, usertext.ColEvents, usertext.ColAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpenedOrTried, usertext.ColSolveCount,
+	_ = w.Write([]string{usertext.ColModule, usertext.ColTask, usertext.ColLevel, usertext.ColCategories, usertext.ColEvents, usertext.ColAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpenedOrTried, usertext.ColSolveCount,
 		usertext.ColSolveShare, usertext.ColMedianSolveSeconds, usertext.ColTeamsWithHint, usertext.ColHintShare, usertext.ColCalibration})
 	for _, t := range rows {
 		median := ""

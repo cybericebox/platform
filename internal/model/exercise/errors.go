@@ -17,14 +17,14 @@ var (
 	// discrimination (row gone) — one public "not found" fact shared across
 	// catalog, useCase, and lifecycle flows.
 	ErrExerciseNotFound = err.ErrObjectNotFound.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise not found").WithDetailCode(1)
+				WithMessage("Module not found").WithDetailCode(1)
 	// multi-site: covers rollback-source-missing and get-version missing-or-foreign;
 	// foreign ownership is deliberately indistinguishable from absence (anti-IDOR).
 	ErrExerciseVersionNotFound = err.ErrObjectNotFound.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Exercise version not found").WithDetailCode(2)
+					WithMessage("Module version not found").WithDetailCode(2)
 
 	ErrExerciseExists = err.ErrObjectExists.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise with this name already exists").WithDetailCode(3)
+				WithMessage("Module with this name already exists").WithDetailCode(3)
 	ErrTestDeployNotFound = err.ErrObjectNotFound.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("Test deployment not found").WithDetailCode(37)
 	// ErrTestDeployNoLab: a variant without devices is static, there is no laboratory to test.
@@ -50,12 +50,12 @@ var (
 	// ErrExerciseModified: optimistic-lock guard on the identity UPDATE hit 0
 	// rows while the row still exists. 409: the client reloads and retries.
 	ErrExerciseModified = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise was modified concurrently").WithDetailCode(4)
+				WithMessage("Module was modified concurrently").WithDetailCode(4)
 	// ErrDraftModified: the writer started from a revision of the working copy that is no longer the current one (someone
 	// saved, created or discarded it meanwhile). 409; the public context names the current revision and who saved it when.
 	// One call site: the use case helper that every draft writer goes through.
 	ErrDraftModified = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("The working copy was changed by someone else").WithDetailCode(22)
+				WithMessage("The module's working copy was changed by someone else").WithDetailCode(22)
 	// ErrDraftRevisionInvalid: the revision sent back is not one the platform issued.
 	ErrDraftRevisionInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("The working copy revision is not valid").WithDetailCode(23)
@@ -63,9 +63,9 @@ var (
 	// publish-vs-concurrent-discard race, and checkpoint without a draft or
 	// published version to snapshot — one public "no draft" fact.
 	ErrNoDraft = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-			WithMessage("Exercise has no draft version").WithDetailCode(5)
+			WithMessage("Module has no draft version").WithDetailCode(5)
 	ErrDraftAlreadyExists = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise already has a draft version").WithDetailCode(6)
+				WithMessage("Module already has a draft version").WithDetailCode(6)
 	// ErrSecretsNotConfigured: a secret env-var value was submitted but the
 	// platform has no EXERCISE_SECRETS_KEY configured.
 	ErrSecretsNotConfigured = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
@@ -74,21 +74,21 @@ var (
 	// and frozen. Raised only by Exercise.EnsureNotArchived, which every
 	// content/identity mutation and every event attach/replace calls.
 	ErrExerciseArchived = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise is archived").WithDetailCode(48)
+				WithMessage("Module is archived").WithDetailCode(48)
 	// ErrExerciseInUse: delete refused — at least one event (active or
 	// archived) references a version of the exercise. Raised only by
 	// EnsureNotInUse; the "events" context names them (server logs), clients
 	// list them via GET :id/usage.
 	ErrExerciseInUse = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise is used by events").WithDetailCode(49)
+				WithMessage("Module is used by events").WithDetailCode(49)
 
 	// ── identity validation ──
 	ErrExerciseNameInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise name must be 3-50 characters").WithDetailCode(8)
+				WithMessage("Module name must be 3-50 characters").WithDetailCode(8)
 	ErrExerciseDescriptionTooLong = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Exercise description must be at most 2000 characters").WithDetailCode(9)
+					WithMessage("Module description must be at most 2000 characters").WithDetailCode(9)
 	ErrExerciseTagsInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise tags must be 1-30 characters each, at most 20 tags").WithDetailCode(10)
+				WithMessage("Module tags must be 1-30 characters each, at most 20 tags").WithDetailCode(10)
 
 	// ── version structural validation (call sites in version.go, Task 3) ──
 	ErrVersionNoVariants = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
@@ -172,19 +172,19 @@ var (
 
 	// ── scope, access and proposals (W4) ──
 	ErrExerciseInfrastructureNotAllowed = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-						WithMessage("The owner event does not allow exercises with infrastructure").WithDetailCode(52)
+						WithMessage("The owner event does not allow modules with infrastructure").WithDetailCode(52)
 	ErrExerciseAccessInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Access level applies to catalog exercises and needs events for the selected level").WithDetailCode(53)
+					WithMessage("Access level applies to catalog modules and needs events for the selected level").WithDetailCode(53)
 	ErrExerciseProposalNotFound = err.ErrObjectNotFound.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Exercise proposal not found").WithDetailCode(54)
+					WithMessage("Module proposal not found").WithDetailCode(54)
 	ErrExerciseProposalInvalid = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Only a published event exercise without a pending proposal can be proposed").WithDetailCode(55)
+					WithMessage("Only a published event module without a pending proposal can be proposed").WithDetailCode(55)
 	ErrExerciseProposalDecided = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Exercise proposal was already decided").WithDetailCode(56)
+					WithMessage("Module proposal was already decided").WithDetailCode(56)
 	// category B — data-dependent authorization guard (event membership or
 	// catalog access), always 403; the reason goes to server logs only.
 	ErrExerciseForbidden = err.ErrForbidden.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Not allowed to access this exercise").WithDetailCode(57)
+				WithMessage("Not allowed to access this module").WithDetailCode(57)
 
 	// ── placeholder validation (call sites in placeholder.go, Task 5) ──
 	ErrPlaceholderInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
@@ -214,7 +214,7 @@ var (
 				WithMessage("No device needs a resource elevation").WithDetailCode(69)
 	// ErrElevationPending: an exercise has one open elevation request at a time.
 	ErrElevationPending = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("The exercise already has a pending resource elevation request").WithDetailCode(70)
+				WithMessage("The module already has a pending resource elevation request").WithDetailCode(70)
 	ErrElevationDecided = err.ErrConflict.WithObjectCode(model.ExerciseObjectCode).
 				WithMessage("The resource elevation request was already decided").WithDetailCode(71)
 	// ErrElevationInvalid: approved blocks must name requested devices, be sizes the platform offers and be no
@@ -237,7 +237,7 @@ var (
 	// ErrArchiveInvalid: the exercise archive document breaks the schema. One public fact: the
 	// `reason` context says what and where (a key, a 1-based path), so the author can fix the file.
 	ErrArchiveInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("Exercise archive is invalid").WithDetailCode(80)
+				WithMessage("Module archive is invalid").WithDetailCode(80)
 	// ErrArchiveImageFileUnsupported: a device image file (the {file: ...} form) reached the synchronous import, which
 	// does not push images (archives naming image files import in the background); the context names the device.
 	ErrArchiveImageFileUnsupported = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
@@ -252,7 +252,7 @@ var (
 				WithMessage("The archive is over the size limits").WithDetailCode(91)
 	// ErrArchiveBothDocuments: a task folder holds exercise.json and exercise.yaml at once.
 	ErrArchiveBothDocuments = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-				WithMessage("A task folder holds both exercise.json and exercise.yaml").WithDetailCode(81)
+				WithMessage("A module folder holds both exercise.json and exercise.yaml").WithDetailCode(81)
 	// ErrArchiveFileUnlinked: a file in the archive that no task folder holds, or that nothing in its task
 	// folder's exercise.* links to; the context `file` names it.
 	ErrArchiveFileUnlinked = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).

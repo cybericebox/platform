@@ -269,7 +269,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()
 	}
 	if acceptedBy != nil {
-		verdict, verdictErr := challengeAttempt.NewManualDecision(a.ID, challengeAttempt.DecisionAccepted, "Accepted by a correction of the question", acceptedBy.By, in.ReceivedAt)
+		verdict, verdictErr := challengeAttempt.NewManualDecision(a.ID, challengeAttempt.DecisionAccepted, "Accepted by a correction of the task", acceptedBy.By, in.ReceivedAt)
 		if verdictErr != nil {
 			return SubmitChallengeResult{}, verdictErr
 		}

@@ -25,7 +25,13 @@ type DataExport struct {
 	LabClientAddresses []ExportLabClientAddress
 	// FairPlayFindings are the fair play findings that name the person (addresses compared by the system to warn the
 	// organizers of shared or mismatched addresses), with the addresses behind them. Staff notes are not included.
-	FairPlayFindings     []ExportFairPlayFinding
+	FairPlayFindings []ExportFairPlayFinding
+	// TheoryReads are the theory tasks the person was marked as having read.
+	TheoryReads []ExportTheoryRead
+	// FairPlayReports are the problem reports and appeals the person wrote, with the answer their team page shows.
+	FairPlayReports []ExportFairPlayReport
+	// FairPlayDecisions are the decisions of the jury the person was told of: the outcome and the message, never the reason.
+	FairPlayDecisions    []ExportFairPlayDecision
 	Participations       []ExportParticipation
 	EventStaffRoles      []ExportEventRole
 	FlagSubmissions      []ExportFlagSubmission
@@ -178,4 +184,34 @@ type ExportTableView struct {
 	Table     string
 	Prefs     json.RawMessage
 	UpdatedAt time.Time
+}
+
+type ExportTheoryRead struct {
+	EventID   uuid.UUID
+	EventName string
+	TaskName  string
+	ReadAt    time.Time
+}
+
+type ExportFairPlayReport struct {
+	EventID   uuid.UUID
+	EventName string
+	// Kind is "problem" or "appeal".
+	Kind       string
+	Body       string
+	Status     string
+	Answer     string `json:",omitempty"`
+	AnsweredAt *time.Time
+	CreatedAt  time.Time
+}
+
+type ExportFairPlayDecision struct {
+	EventID   uuid.UUID
+	EventName string
+	// Kind is "decision" or "revision" (the jury changed an earlier one).
+	Kind string
+	// Outcome is "nothing", "warning", "answer_annulled", "team_suspended", "team_excluded" or "person_excluded".
+	Outcome   string
+	Message   string
+	DecidedAt time.Time
 }

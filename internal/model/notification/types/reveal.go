@@ -12,7 +12,7 @@ type labRevealTimeoutPayload struct {
 	ScopeEventID   string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
 	EventTag       string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
 	EventName      string `var:"event_name" desc:"Event public name" default:"Cyber ICE Box CTF"`
-	TaskName       string `var:"task_name" desc:"Task whose tasks were shown" default:"Web server"`
+	TaskName       string `var:"task_name" desc:"Module whose tasks were shown" default:"Web server"`
 	Teams          string `var:"teams" desc:"The teams still waiting for a ready lab, comma separated" default:"Blue Team, Red Team"`
 	Count          string `var:"count" desc:"How many teams still wait" default:"2"`
 	TimeoutMinutes string `var:"timeout_minutes" desc:"The reveal timeout, minutes" default:"5"`
