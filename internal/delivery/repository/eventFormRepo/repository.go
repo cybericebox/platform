@@ -37,6 +37,7 @@ type Queries interface {
 	ListPendingEventFormDeliveries(context.Context, postgres.ListPendingEventFormDeliveriesParams) ([]postgres.ListPendingEventFormDeliveriesRow, error)
 	CompleteEventFormDelivery(context.Context, postgres.CompleteEventFormDeliveryParams) (int64, error)
 	SubmitEventFormDelivery(context.Context, postgres.SubmitEventFormDeliveryParams) (int64, error)
+	LockEventFormDeliveryGroup(context.Context, postgres.LockEventFormDeliveryGroupParams) error
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -494,6 +495,12 @@ func (r *Repository) ListPendingDeliveries(ctx context.Context, eventID, userID 
 			Deadline: timestamptzPtr(row.DeadlineAt), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), BlocksEnabled: row.BlocksEnabled})
 	}
 	return out, nil
+}
+
+// LockDeliveryGroup locks the delivery of a person and, for a requirement of a team, of every member of the team (in the
+// order of user_id) until the end of the transaction: the answer and the decision on it never overlap.
+func (r *Repository) LockDeliveryGroup(ctx context.Context, eventID, assignmentID, userID uuid.UUID, forTeam bool) error {
+	return r.q.LockEventFormDeliveryGroup(ctx, postgres.LockEventFormDeliveryGroupParams{AssignmentID: assignmentID, UserID: userID, ForTeam: forTeam, EventID: eventID})
 }
 
 func (r *Repository) CompleteDelivery(ctx context.Context, formVersionID, userID uuid.UUID, completedAt time.Time) (bool, error) {

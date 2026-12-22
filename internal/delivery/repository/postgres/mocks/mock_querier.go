@@ -14409,6 +14409,20 @@ func (mr *MockQuerierMockRecorder) LockEventForTeamChange(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventForTeamChange", reflect.TypeOf((*MockQuerier)(nil).LockEventForTeamChange), ctx, id)
 }
 
+// LockEventFormDeliveryGroup mocks base method.
+func (m *MockQuerier) LockEventFormDeliveryGroup(ctx context.Context, arg postgres.LockEventFormDeliveryGroupParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventFormDeliveryGroup", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventFormDeliveryGroup indicates an expected call of LockEventFormDeliveryGroup.
+func (mr *MockQuerierMockRecorder) LockEventFormDeliveryGroup(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventFormDeliveryGroup", reflect.TypeOf((*MockQuerier)(nil).LockEventFormDeliveryGroup), ctx, arg)
+}
+
 // LockEventPreviewOwner mocks base method.
 func (m *MockQuerier) LockEventPreviewOwner(ctx context.Context, lockKey string) error {
 	m.ctrl.T.Helper()

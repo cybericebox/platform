@@ -183,6 +183,24 @@ WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
   AND completed_at IS NULL;
 
+-- name: LockEventFormDeliveryGroup :exec
+-- Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
+-- deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
+SELECT d.user_id
+FROM event_form_deliveries d
+WHERE d.assignment_id = sqlc.arg(assignment_id)
+  AND (d.user_id = sqlc.arg(user_id)
+    OR (sqlc.arg(for_team)::boolean
+        AND EXISTS (SELECT 1
+                    FROM event_participants me
+                             JOIN event_participants mate ON mate.event_id = me.event_id AND mate.team_id = me.team_id
+                    WHERE me.event_id = sqlc.arg(event_id)
+                      AND me.user_id = sqlc.arg(user_id)
+                      AND me.team_id IS NOT NULL
+                      AND mate.user_id = d.user_id)))
+ORDER BY d.user_id
+FOR UPDATE OF d;
+
 -- name: SubmitEventFormDelivery :execrows
 -- An answer that waits for the organizer: it still holds what the form blocks.
 UPDATE event_form_deliveries

@@ -1345,6 +1345,42 @@ func (q *Queries) ListPendingEventFormDeliveries(ctx context.Context, arg ListPe
 	return items, nil
 }
 
+const lockEventFormDeliveryGroup = `-- name: LockEventFormDeliveryGroup :exec
+SELECT d.user_id
+FROM event_form_deliveries d
+WHERE d.assignment_id = $1
+  AND (d.user_id = $2
+    OR ($3::boolean
+        AND EXISTS (SELECT 1
+                    FROM event_participants me
+                             JOIN event_participants mate ON mate.event_id = me.event_id AND mate.team_id = me.team_id
+                    WHERE me.event_id = $4
+                      AND me.user_id = $2
+                      AND me.team_id IS NOT NULL
+                      AND mate.user_id = d.user_id)))
+ORDER BY d.user_id
+FOR UPDATE OF d
+`
+
+type LockEventFormDeliveryGroupParams struct {
+	AssignmentID uuid.UUID `json:"assignment_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	ForTeam      bool      `json:"for_team"`
+	EventID      uuid.UUID `json:"event_id"`
+}
+
+// Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
+// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
+func (q *Queries) LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error {
+	_, err := q.db.Exec(ctx, lockEventFormDeliveryGroup,
+		arg.AssignmentID,
+		arg.UserID,
+		arg.ForTeam,
+		arg.EventID,
+	)
+	return err
+}
+
 const markEventFormAssignmentMaterialized = `-- name: MarkEventFormAssignmentMaterialized :execrows
 UPDATE event_form_assignments
 SET materialized_at = $1,

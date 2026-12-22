@@ -2120,6 +2120,9 @@ type Querier interface {
 	LockEventForLiveScreenChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Serializes team creation inside one event while the surrounding UoW is open.
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
+	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
+	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
 	LockEventPreviewOwner(ctx context.Context, lockKey string) error
 	LockEventStageRuntimeSelection(ctx context.Context, arg LockEventStageRuntimeSelectionParams) (EventStageLabRuntimeMembership, error)
 	// Locks one team challenge so an annulment serializes with submission-time

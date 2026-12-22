@@ -282,12 +282,39 @@ func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userI
 }
 
 func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, formID, userID uuid.UUID, in SubmitEventFormResponseInput) error {
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		return tx.submitEventFormResponse(ctx, eventID, formID, userID, in)
+	})
+}
+
+// lockedDelivery reads the delivery of a person and takes the row locks of an answer or a decision on it (for a requirement
+// of a team, the deliveries of the whole team, in the order of user_id), then reads it again: the state it returns is the one
+// nobody else can change until the end of the transaction.
+func (u *EventUseCase) lockedDelivery(ctx context.Context, eventID, formID, userID uuid.UUID) (eventFormRepo.Delivery, error) {
 	delivery, err := u.forms.GetDelivery(ctx, eventID, formID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return participantModel.ErrEventFormNotFoundForAnswer.Err()
+			return eventFormRepo.Delivery{}, participantModel.ErrEventFormNotFoundForAnswer.Err()
 		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+	}
+	subject, err := u.forms.SubjectOf(ctx, delivery.AssignmentID)
+	if err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read who the form is for").Err()
+	}
+	if err = u.forms.LockDeliveryGroup(ctx, eventID, delivery.AssignmentID, userID, subject.ForTeam()); err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form delivery").Err()
+	}
+	if delivery, err = u.forms.GetDelivery(ctx, eventID, formID, userID); err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+	}
+	return delivery, nil
+}
+
+func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, formID, userID uuid.UUID, in SubmitEventFormResponseInput) error {
+	delivery, err := u.lockedDelivery(ctx, eventID, formID, userID)
+	if err != nil {
+		return err
 	}
 	if delivery.FormVersionID != in.FormVersionID {
 		return model.ErrPlatform.WithMessage("Event form version does not match its delivery").Err()
@@ -318,12 +345,18 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 	if err = bound.attach(ctx, u.answerFiles, eventID, eventFormModel.AnswerScopeForm, eventFormModel.FormAnswerOwner(formID, userID)); err != nil {
 		return err
 	}
+	var changed bool
 	if next == eventFormModel.StateSubmitted {
-		if _, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
+		if changed, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to hand the event form response in for a check").Err()
 		}
-	} else if _, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
+	} else if changed, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to complete event form delivery").Err()
+	}
+	// An answer without a check may be corrected after it was accepted: nothing changes in the delivery then.
+	if !changed && !(next == eventFormModel.StateAccepted && delivery.State == eventFormModel.StateAccepted) {
+		// The delivery moved on between the read and the write: the answer is not kept (the transaction is rolled back).
+		return participantModel.ErrEventFormAnswerLocked.Err()
 	}
 	return u.followTeam(ctx, delivery.AssignmentID, version.ID, userID)
 }
@@ -369,12 +402,9 @@ func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, for
 	}
 	var view EventFormDeliveryView
 	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
-		delivery, getErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
+		delivery, getErr := tx.lockedDelivery(ctx, eventID, formID, userID)
 		if getErr != nil {
-			if repositoryTools.IsObjectNotFoundError(getErr) {
-				return participantModel.ErrEventFormNotFoundForAnswer.Err()
-			}
-			return model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event form delivery").Err()
+			return getErr
 		}
 		now := time.Now().UTC()
 		var (
