@@ -40464,6 +40464,14 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/event.runPulseUnopenedResponse"
                     }
+                },
+                "WaitingChecks": {
+                    "description": "WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.runPulseWaitingChecksResponse"
+                        }
+                    ]
                 }
             }
         },
@@ -40511,6 +40519,19 @@ const docTemplate = `{
                 },
                 "OpenedForMinutes": {
                     "type": "integer"
+                }
+            }
+        },
+        "event.runPulseWaitingChecksResponse": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "description": "Count: the answers to forms that wait for an organiser (a team counts once); OldestSince: since when the oldest waits.",
+                    "type": "integer"
+                },
+                "OldestSince": {
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },

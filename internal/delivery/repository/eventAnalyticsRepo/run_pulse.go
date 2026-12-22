@@ -16,6 +16,7 @@ type RunPulseQueries interface {
 	ListRunPulseSameWrongAnswers(context.Context, postgres.ListRunPulseSameWrongAnswersParams) ([]postgres.ListRunPulseSameWrongAnswersRow, error)
 	ListRunPulseUnopened(context.Context, postgres.ListRunPulseUnopenedParams) ([]postgres.ListRunPulseUnopenedRow, error)
 	ListRunPulseFailedStands(context.Context, postgres.ListRunPulseFailedStandsParams) ([]postgres.ListRunPulseFailedStandsRow, error)
+	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
 }
 
 type (
@@ -131,4 +132,23 @@ func (r *Repository) PulseFailedStands(ctx context.Context, eventID uuid.UUID, a
 		out = append(out, PulseFailedStand{TeamID: row.TeamID, TeamName: row.TeamName, ChallengeID: row.ChallengeID, ChallengeName: row.ChallengeName, Reason: row.FailureReason, FailedAt: epochToNil(row.FailedAt)})
 	}
 	return out, nil
+}
+
+// PulseWaitingChecks counts the answers of the event's forms that wait for an organiser (a team once) and says since when the
+// oldest does (nil when none waits).
+func (r *Repository) PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) (int, *time.Time, error) {
+	rows, err := r.q.ListEventFormWaitingChecks(ctx, eventID)
+	if err != nil {
+		return 0, nil, err
+	}
+	count := 0
+	var oldest *time.Time
+	for _, row := range rows {
+		count += int(row.Waiting)
+		if oldest == nil || row.OldestSince.Before(*oldest) {
+			since := row.OldestSince
+			oldest = &since
+		}
+	}
+	return count, oldest, nil
 }
