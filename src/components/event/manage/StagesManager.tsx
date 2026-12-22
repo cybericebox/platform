@@ -42,13 +42,13 @@ function stageFailureFields(failure: unknown): StageFieldErrors | null {
 
 const stateTag = (state: ManageStage["State"]) => <span className={`ib-tag ib-tag--sm${state === "open" ? " ib-tag--ok" : ""}`}>{t(`manage.stages.state.${state}`)}</span>;
 
-function StageBoundaryField({id, title, help, value, bound, eventDate, disabled, opening, onChange, onBoundChange, error}: {
-    id: string; title: string; help: string; value: string; bound: boolean; eventDate: string | null;
+function StageBoundaryField({id, title, help, value, bound, eventDate, disabled, opening, plan = false, onChange, onBoundChange, error}: {
+    id: string; title: string; plan?: boolean; help: string; value: string; bound: boolean; eventDate: string | null;
     disabled: boolean; opening: boolean; error?: string; onChange: (value: string) => void; onBoundChange: (bound: boolean) => void;
 }) {
     const missingFinish = !opening && !eventDate && !disabled;
     return <div className="event-stage__boundary">
-        <ManageDateField id={id} title={title} help={help} value={value} onChange={onChange} disabled={disabled || bound} required error={error} />
+        <ManageDateField id={id} title={title} help={help} value={value} onChange={onChange} disabled={disabled || bound} required={!plan} error={error} />
         <div className="event-stage__date-source" role="radiogroup" aria-label={t(opening ? "manage.stages.opensSource" : "manage.stages.closesSource")} aria-describedby={missingFinish ? `${id}-unavailable` : undefined}>
             <label><input type="radio" name={`${id}-source`} checked={!bound} disabled={disabled} onChange={() => onBoundChange(false)} /><span>{t("manage.stages.source.custom")}</span></label>
             <label><input type="radio" name={`${id}-source`} checked={bound} disabled={disabled || !eventDate} onChange={() => onBoundChange(true)} /><span>{t(opening ? "manage.stages.source.eventStart" : "manage.stages.source.eventFinish")}</span></label>
@@ -67,6 +67,8 @@ function StageRow({eventID, stage, stages, lifecycle, canManage}: {
     // Drafts saved before source selection existed inherit the server's migrated source choices.
     const draft = edit?.stageID === stage.ID ? {...draftOfStage(stage), ...edit.value} : draftOfStage(stage);
     const dirty = stageDirty(stage, draft);
+    // The dates are only a plan until the button is pressed.
+    const planned = draft.StartMode === START_BY_BUTTON && !stage.StartedAt;
     const countdownOk = draft.StartMode !== START_BY_BUTTON || countdownValid(draft.CountdownSeconds);
     useDraftDirty(`stage-${stage.ID}`, dirty);
     const [saving, setSaving] = useState(false);
@@ -133,10 +135,10 @@ function StageRow({eventID, stage, stages, lifecycle, canManage}: {
             <StageStartField id={`stage-start-${stage.ID}`} mode={draft.StartMode} countdown={draft.CountdownSeconds} disabled={disabled || locks.opens}
                 onMode={StartMode => setEdit({stageID: stage.ID, value: {...draft, StartMode}})} onCountdown={CountdownSeconds => setEdit({stageID: stage.ID, value: {...draft, CountdownSeconds}})} />
             <div className="event-manage-fields-two">
-                <StageBoundaryField error={fieldErrors.opens} id={`stage-opens-${stage.ID}`} title={t("manage.stages.opens")} help={stage.State === "upcoming" ? t("manage.stages.windowHelp") : t("manage.stages.openedLocked")}
+                <StageBoundaryField error={fieldErrors.opens} id={`stage-opens-${stage.ID}`} title={t(planned ? "manage.stages.plan.opens" : "manage.stages.opens")} plan={planned} help={stage.State === "upcoming" ? t("manage.stages.windowHelp") : t("manage.stages.openedLocked")}
                     value={locks.opens ? localDateTime(stage.OpensAt) : draft.OpensWithEvent ? localDateTime(lifecycle.StartAt) : draft.OpensAt} bound={!!draft.OpensWithEvent} eventDate={lifecycle.StartAt} opening
                     onChange={value => {setFieldErrors(current => ({...current, opens: undefined})); setEdit({stageID: stage.ID, value: {...draft, OpensAt: value}});}} onBoundChange={bound => setEdit({stageID: stage.ID, value: {...draft, OpensWithEvent: bound}})} disabled={disabled || locks.opens} />
-                <StageBoundaryField error={fieldErrors.closes} id={`stage-closes-${stage.ID}`} title={t("manage.stages.closes")} help={stage.State === "closed" ? t("manage.stages.closedLocked") : t("manage.stages.windowHelp")}
+                <StageBoundaryField error={fieldErrors.closes} id={`stage-closes-${stage.ID}`} title={t(planned ? "manage.stages.plan.closes" : "manage.stages.closes")} plan={planned} help={stage.State === "closed" ? t("manage.stages.closedLocked") : t("manage.stages.windowHelp")}
                     value={locks.closes ? localDateTime(stage.ClosesAt) : draft.ClosesWithEvent ? localDateTime(lifecycle.FinishAt) : draft.ClosesAt} bound={!!draft.ClosesWithEvent} eventDate={lifecycle.FinishAt} opening={false}
                     onChange={value => {setFieldErrors(current => ({...current, closes: undefined})); setEdit({stageID: stage.ID, value: {...draft, ClosesAt: value}});}} onBoundChange={bound => setEdit({stageID: stage.ID, value: {...draft, ClosesWithEvent: bound}})} disabled={disabled || locks.closes} />
             </div>
@@ -171,15 +173,18 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
     const [fieldErrors, setFieldErrors] = useState<StageFieldErrors>({});
     const opensISO = opensWithEvent ? lifecycle.StartAt : isoOf(opens);
     const closesISO = closesWithEvent ? lifecycle.FinishAt : isoOf(closes);
-    const valid = !!name.trim() && !!opensISO && !!closesISO && Date.parse(opensISO) < Date.parse(closesISO) && (startMode !== START_BY_BUTTON || countdownValid(countdown));
+    // By the button the dates are only the plan: both may stay empty, but not one of them.
+    const planned = startMode === START_BY_BUTTON;
+    const datesOk = planned && !opensISO && !closesISO || !!opensISO && !!closesISO && Date.parse(opensISO) < Date.parse(closesISO);
+    const valid = !!name.trim() && datesOk && (!planned || countdownValid(countdown));
 
     async function submit(submitEvent: FormEvent) {
         submitEvent.preventDefault();
-        if (!valid || !canManage || saving || !opensISO || !closesISO) return;
+        if (!valid || !canManage || saving) return;
         setSaving(true);
         setFieldErrors({});
         try {
-            await createManageStage(eventID, {Name: name.trim(), OpensAt: opensISO, ClosesAt: closesISO, ...(startMode === START_BY_BUTTON ? {StartMode: startMode, CountdownSeconds: countdown} : {}), OpensWithEvent: opensWithEvent, ClosesWithEvent: closesWithEvent});
+            await createManageStage(eventID, {Name: name.trim(), ...(opensISO && closesISO ? {OpensAt: opensISO, ClosesAt: closesISO} : {}), ...(startMode === START_BY_BUTTON ? {StartMode: startMode, CountdownSeconds: countdown} : {}), OpensWithEvent: opensWithEvent, ClosesWithEvent: closesWithEvent});
             await queryClient.invalidateQueries({queryKey: stagesKey(eventID), exact: true});
             setName("");
             setOpens("");
@@ -212,9 +217,9 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
                 <input aria-invalid={!!fieldErrors.name || undefined} aria-describedby={fieldErrors.name ? "new-stage-name-error" : undefined} id="new-stage-name" className="event-manage-input" value={name} maxLength={100} required disabled={!canManage || saving} onChange={change => {setName(change.target.value); setFieldErrors(current => ({...current, name: undefined}));}} />{fieldErrors.name && <p id="new-stage-name-error" className="event-manage-validation" role="alert">{fieldErrors.name}</p>}</div>
         <StageStartField id="new-stage-start" mode={startMode} countdown={countdown} disabled={!canManage || saving} onMode={setStartMode} onCountdown={setCountdown} />
         <div className="event-manage-fields-two">
-            <StageBoundaryField error={fieldErrors.opens} id="new-stage-opens" title={t("manage.stages.opens")} help={t("manage.stages.windowHelp")}
+            <StageBoundaryField error={fieldErrors.opens} id="new-stage-opens" plan={startMode === START_BY_BUTTON} title={t(startMode === START_BY_BUTTON ? "manage.stages.plan.opens" : "manage.stages.opens")} help={t("manage.stages.windowHelp")}
                 value={opensWithEvent ? localDateTime(lifecycle.StartAt) : opens} bound={opensWithEvent} eventDate={lifecycle.StartAt} opening onChange={value => {setOpens(value); setFieldErrors(current => ({...current, opens: undefined}));}} onBoundChange={setOpensWithEvent} disabled={!canManage || saving} />
-            <StageBoundaryField error={fieldErrors.closes} id="new-stage-closes" title={t("manage.stages.closes")} help={t("manage.stages.windowHelp")}
+            <StageBoundaryField error={fieldErrors.closes} id="new-stage-closes" plan={startMode === START_BY_BUTTON} title={t(startMode === START_BY_BUTTON ? "manage.stages.plan.closes" : "manage.stages.closes")} help={t("manage.stages.windowHelp")}
                 value={closesWithEvent ? localDateTime(lifecycle.FinishAt) : closes} bound={closesWithEvent} eventDate={lifecycle.FinishAt} opening={false} onChange={value => {setCloses(value); setFieldErrors(current => ({...current, closes: undefined}));}} onBoundChange={setClosesWithEvent} disabled={!canManage || saving} />
         </div>
         <div className="event-stage__foot">

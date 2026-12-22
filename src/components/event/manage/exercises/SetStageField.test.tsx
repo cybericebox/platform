@@ -19,7 +19,7 @@ afterEach(() => {cleanup(); api.set.mockReset(); api.fetchAll.mockReset(); api.t
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stage = (n: number, extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: id(n), Name: `Етап ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
+    ID: id(n), Name: `Частина ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 const attachment = (extra: Partial<EventExerciseAttachment> = {}) => ({ID: id(100), ExerciseName: "Веб", StageID: null, ...extra}) as EventExerciseAttachment;
 
@@ -30,7 +30,7 @@ function Host({initial, stages, canManage = true}: {initial: EventExerciseAttach
 function renderField(initial: EventExerciseAttachment, stages: ManageStage[], canManage = true) {
     return render(<QueryClientProvider client={new QueryClient()}><Host initial={initial} stages={stages} canManage={canManage} /></QueryClientProvider>);
 }
-const trigger = () => screen.getByRole("button", {name: /Етап: Веб/});
+const trigger = () => screen.getByRole("button", {name: /Частина: Веб/});
 
 describe("the stage of a set", () => {
     it("shows the whole event for a set without a stage and the stage name otherwise", () => {
@@ -38,13 +38,13 @@ describe("the stage of a set", () => {
         expect(trigger().textContent).toContain("Весь захід");
         cleanup();
         renderField(attachment({StageID: id(1)}), [stage(1)]);
-        expect(trigger().textContent).toContain("Етап 1");
+        expect(trigger().textContent).toContain("Частина 1");
     });
 
     it("is locked once the set's stage has opened: nothing leaves an opened stage", () => {
         renderField(attachment({StageID: id(1)}), [stage(1, {State: "open"})]);
         expect((trigger() as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByText("Завдання в етапі, що вже почався: прибрати його звідти не можна.")).toBeTruthy();
+        expect(screen.getByText("Завдання в частині, що вже почалася: прибрати його звідти не можна.")).toBeTruthy();
         // the open stage's note: the labs deploy now
         expect(screen.getByText("Лаби розгорнуться зараз; завдання зʼявляться за правилом показу заходу.")).toBeTruthy();
     });
@@ -63,10 +63,10 @@ describe("the stage of a set", () => {
         api.set.mockRejectedValue(new ManageApiError(409, 1148));
         renderField(attachment(), [stage(1)]);
         fireEvent.pointerDown(trigger(), {button: 0, ctrlKey: false});
-        const option = await screen.findByRole("menuitemradio", {name: "Етап 1"});
+        const option = await screen.findByRole("menuitemradio", {name: "Частина 1"});
         fireEvent.click(option);
         await waitFor(() => expect(api.set).toHaveBeenCalledWith("e1", id(100), id(1)));
-        await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Етап закрито, його не можна змінювати"));
+        await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Частину закрито, її не можна змінювати"));
     });
 });
 
@@ -75,7 +75,7 @@ function Two({initial, stages}: {initial: EventExerciseAttachment[]; stages: Man
     return <>{query.data.map(item => <SetStageField key={item.ID} eventID="e1" attachment={item} stages={stages} canManage />)}</>;
 }
 const renderTwo = (initial: EventExerciseAttachment[], stages: ManageStage[]) => render(<QueryClientProvider client={new QueryClient()}><Two initial={initial} stages={stages} /></QueryClientProvider>);
-const triggerOf = (name: string) => screen.getByRole("button", {name: new RegExp(`Етап: ${name}`)});
+const triggerOf = (name: string) => screen.getByRole("button", {name: new RegExp(`Частина: ${name}`)});
 async function pick(name: string, option: string) {
     fireEvent.pointerDown(triggerOf(name), {button: 0, ctrlKey: false});
     fireEvent.click(await screen.findByRole("menuitemradio", {name: option}));
@@ -88,11 +88,11 @@ describe("several sets", () => {
     it("keeps both selectors right when set A and then set B change", async () => {
         api.set.mockImplementation(async (_event: string, setID: string, stageID: string | null) => answer(setID, stageID));
         renderTwo(two(), [stage(1), stage(2)]);
-        await pick("Веб", "Етап 1");
-        await pick("Мережа", "Етап 2");
+        await pick("Веб", "Частина 1");
+        await pick("Мережа", "Частина 2");
         await waitFor(() => expect(api.set).toHaveBeenCalledTimes(2));
-        expect(triggerOf("Веб").textContent).toContain("Етап 1");
-        expect(triggerOf("Мережа").textContent).toContain("Етап 2");
+        expect(triggerOf("Веб").textContent).toContain("Частина 1");
+        expect(triggerOf("Мережа").textContent).toContain("Частина 2");
     });
 
     it("saves the sets one after another, never in parallel", async () => {
@@ -100,12 +100,12 @@ describe("several sets", () => {
         api.set.mockImplementationOnce(() => new Promise(resolve => {release = () => resolve(answer(id(100), id(1)));}));
         api.set.mockImplementation(async (_event: string, setID: string, stageID: string | null) => answer(setID, stageID));
         renderTwo(two(), [stage(1), stage(2)]);
-        await pick("Веб", "Етап 1");
-        await pick("Мережа", "Етап 2");
+        await pick("Веб", "Частина 1");
+        await pick("Мережа", "Частина 2");
         expect(api.set).toHaveBeenCalledTimes(1);
         // the selectors stay enabled and show the choices while the first save is pending
         expect((triggerOf("Мережа") as HTMLButtonElement).disabled).toBe(false);
-        expect(triggerOf("Мережа").textContent).toContain("Етап 2");
+        expect(triggerOf("Мережа").textContent).toContain("Частина 2");
         release();
         await waitFor(() => expect(api.set).toHaveBeenCalledTimes(2));
     });
@@ -113,8 +113,8 @@ describe("several sets", () => {
     it("takes the server's answer when it changed the set", async () => {
         api.set.mockImplementation(async (_event: string, setID: string) => answer(setID, id(2)));
         renderTwo(two(), [stage(1), stage(2)]);
-        await pick("Веб", "Етап 1");
-        await waitFor(() => expect(triggerOf("Веб").textContent).toContain("Етап 2"));
+        await pick("Веб", "Частина 1");
+        await waitFor(() => expect(triggerOf("Веб").textContent).toContain("Частина 2"));
         expect(triggerOf("Мережа").textContent).toContain("Весь захід");
     });
 
@@ -125,11 +125,11 @@ describe("several sets", () => {
         });
         api.fetchAll.mockResolvedValue(two());
         renderTwo(two(), [stage(1), stage(2)]);
-        await pick("Веб", "Етап 1");
-        await pick("Мережа", "Етап 2");
-        await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Етап закрито, його не можна змінювати"));
+        await pick("Веб", "Частина 1");
+        await pick("Мережа", "Частина 2");
+        await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Частину закрито, її не можна змінювати"));
         await waitFor(() => expect(triggerOf("Веб").textContent).toContain("Весь захід"));
-        expect(triggerOf("Мережа").textContent).toContain("Етап 2");
+        expect(triggerOf("Мережа").textContent).toContain("Частина 2");
     });
 });
 
@@ -143,10 +143,10 @@ describe("a set copied from the board", () => {
     it("shows the stage chosen on it after a change of a sibling set, whatever else is toggled", async () => {
         api.set.mockImplementation(async (_event: string, setID: string, stageID: string | null) => answer(setID, stageID));
         render(<QueryClientProvider client={new QueryClient()}><Stale board={two()} stages={[stage(1), stage(2)]} /></QueryClientProvider>);
-        await pick("Веб", "Етап 1");
-        await pick("Мережа", "Етап 2");
+        await pick("Веб", "Частина 1");
+        await pick("Мережа", "Частина 2");
         await waitFor(() => expect(api.set).toHaveBeenCalledTimes(2));
-        expect(triggerOf("Веб").textContent).toContain("Етап 1");
-        expect(triggerOf("Мережа").textContent).toContain("Етап 2");
+        expect(triggerOf("Веб").textContent).toContain("Частина 1");
+        expect(triggerOf("Мережа").textContent).toContain("Частина 2");
     });
 });

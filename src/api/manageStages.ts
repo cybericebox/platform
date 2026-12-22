@@ -22,7 +22,7 @@ export const StageSchema = z.object({
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
-export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
+export type StageCreateInput = {Name: string; OpensAt?: string; ClosesAt?: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
 export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean}>;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {

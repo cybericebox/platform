@@ -73,7 +73,7 @@ describe("the board filters", () => {
 
     it("hides the stage filter on an event without stages", () => {
         renderBoard([task(1, 1), task(2, 1)], []);
-        expect(screen.queryByRole("button", {name: "Етап"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Частина"})).toBeNull();
         expect(status("Усі")).toBeTruthy();
         expect(names()).toEqual(["Завдання 1", "Завдання 2"]);
     });
@@ -81,7 +81,7 @@ describe("the board filters", () => {
     it("during a break with nothing active shows the break message in the centered empty state, and 'All' still works", () => {
         renderBoard([task(3, 2, {StageID: closed.ID, Closed: true})], [closed], "2026-10-01T10:30:00Z");
         fireEvent.click(status("Відкриті"));
-        expect(screen.getByText(/^Перерва до \d{2}:\d{2}\. Завдання наступного етапу зʼявляться після її завершення\.$/)).toBeTruthy();
+        expect(screen.getByText(/^Перерва до \d{2}:\d{2}\. Завдання наступної частини зʼявляться після її завершення\.$/)).toBeTruthy();
         expect(document.querySelector("[data-empty-state]")).toBeTruthy();
         fireEvent.click(status("Усі"));
         expect(names()).toEqual(["Завдання 3"]);

@@ -34,7 +34,7 @@ afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset())
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stage = (n: number, extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: id(n), Name: `Етап ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: `2026-10-0${n}T10:00:00Z`, ClosesAt: `2026-10-0${n}T12:00:00Z`,
+    ID: id(n), Name: `Частина ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: `2026-10-0${n}T10:00:00Z`, ClosesAt: `2026-10-0${n}T12:00:00Z`,
     LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 const lifecycle = {Configured: true, StartAt: "2026-10-01T10:00:00Z", FinishAt: "2026-10-03T12:00:00Z"} as ManageLifecycle;
@@ -46,7 +46,7 @@ function renderManager() {
         <StagesManager eventID="e1" lifecycle={lifecycle} canManage />
     </ManagerContext.Provider></QueryClientProvider>);
 }
-const row = (n: number) => screen.getByRole("listitem", {name: `Етап «Етап ${n}»`});
+const row = (n: number) => screen.getByRole("listitem", {name: `Частина «Частина ${n}»`});
 const teamPage = {Items: [{ID: id(101), Name: "Альфа"}, {ID: id(102), Name: "Бета"}], Total: 2};
 
 describe("start of a stage", () => {
@@ -54,22 +54,36 @@ describe("start of a stage", () => {
         api.list.mockResolvedValue([]);
         api.create.mockResolvedValue(stage(1));
         renderManager();
-        fireEvent.click(await screen.findByRole("button", {name: "Додати етап"}));
-        const form = await screen.findByRole("form", {name: "Новий етап"});
+        fireEvent.click(await screen.findByRole("button", {name: "Додати частину"}));
+        const form = await screen.findByRole("form", {name: "Нова частина"});
         fireEvent.change(within(form).getByRole("textbox", {name: /Назва/}), {target: {value: "Фінал"}});
         fireEvent.change(within(form).getByLabelText("Відкривається"), {target: {value: "2026-10-01T13:00"}});
         fireEvent.change(within(form).getByLabelText("Закривається"), {target: {value: "2026-10-01T14:00"}});
         expect(within(form).queryByLabelText("Відлік перед стартом, с")).toBeNull();
         fireEvent.click(within(form).getByRole("radio", {name: "За кнопкою"}));
         fireEvent.change(within(form).getByLabelText("Відлік перед стартом, с"), {target: {value: "30"}});
-        fireEvent.click(within(form).getByRole("button", {name: "Додати етап"}));
+        fireEvent.click(within(form).getByRole("button", {name: "Додати частину"}));
         await waitFor(() => expect(api.create).toHaveBeenCalledWith("e1", expect.objectContaining({Name: "Фінал", StartMode: 1, CountdownSeconds: 30})));
+    });
+
+    it("labels the dates of a stage started by its button as the plan and lets both stay empty", async () => {
+        api.list.mockResolvedValue([]);
+        api.create.mockResolvedValue(stage(1));
+        renderManager();
+        fireEvent.click(await screen.findByRole("button", {name: "Додати частину"}));
+        const form = await screen.findByRole("form", {name: "Нова частина"});
+        fireEvent.change(within(form).getByRole("textbox", {name: /Назва/}), {target: {value: "Фінал"}});
+        fireEvent.click(within(form).getByRole("radio", {name: "За кнопкою"}));
+        expect(within(form).getByLabelText("План початку")).toBeTruthy();
+        expect(within(form).getByLabelText("План завершення")).toBeTruthy();
+        fireEvent.click(within(form).getByRole("button", {name: "Додати частину"}));
+        await waitFor(() => expect(api.create).toHaveBeenCalledWith("e1", {Name: "Фінал", StartMode: 1, CountdownSeconds: 10, OpensWithEvent: false, ClosesWithEvent: false}));
     });
 
     it("refuses a countdown outside 0..120 next to the field", async () => {
         api.list.mockResolvedValue([stage(1, {First: true, Last: true, StartMode: 1})]);
         renderManager();
-        const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         fireEvent.change(within(first).getByLabelText("Відлік перед стартом, с"), {target: {value: "500"}});
         expect(within(first).getByText(/від 0 до 120/)).toBeTruthy();
         expect((within(first).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement).disabled).toBe(true);
@@ -79,7 +93,7 @@ describe("start of a stage", () => {
         api.list.mockResolvedValue([stage(1, {First: true}), stage(2, {State: "open", Last: true})]);
         api.update.mockResolvedValue(stage(1, {StartMode: 1}));
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         expect((within(row(2)).getByRole("radio", {name: "За кнопкою"}) as HTMLInputElement).disabled).toBe(true);
         fireEvent.click(within(row(1)).getByRole("radio", {name: "За кнопкою"}));
         fireEvent.click(within(row(1)).getByRole("button", {name: "Зберегти"}));
@@ -92,7 +106,7 @@ describe("teams of a stage", () => {
         api.list.mockResolvedValue([stage(1, {First: true}), stage(2, {Last: true})]);
         api.teams.mockImplementation(async (_event: string, stageID: string) => stageID === id(1) ? everybody : {Mode: 1, Count: 2, Teams: []});
         renderManager();
-        expect(await within(await screen.findByRole("listitem", {name: "Етап «Етап 1»"})).findByText("Беруть участь: усі команди")).toBeTruthy();
+        expect(await within(await screen.findByRole("listitem", {name: "Частина «Частина 1»"})).findByText("Беруть участь: усі команди")).toBeTruthy();
         expect(await within(row(2)).findByText("Беруть участь: обрані команди (2)")).toBeTruthy();
     });
 
@@ -102,7 +116,7 @@ describe("teams of a stage", () => {
         api.allTeams.mockResolvedValue(teamPage);
         api.setTeams.mockResolvedValue({Mode: 1, Count: 1, Teams: [{TeamID: id(102), Name: "Бета", ReasonCode: "manual"}]});
         renderManager();
-        const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         fireEvent.click(await within(first).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
@@ -119,12 +133,12 @@ describe("teams of a stage", () => {
         api.allTeams.mockResolvedValue(teamPage);
         api.setTeams.mockRejectedValueOnce(new ManageApiError(409, 1193, undefined, {teams: 1, names: ["Бета"]})).mockResolvedValueOnce({Mode: 1, Count: 1, Teams: [{TeamID: id(101), Name: "Альфа", ReasonCode: "manual"}]});
         renderManager();
-        const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         fireEvent.click(await within(first).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(await within(dialog).findByRole("checkbox", {name: "Бета"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));
-        expect(await screen.findByText(/Команд, які втратять етап: 1\. Бета/)).toBeTruthy();
+        expect(await screen.findByText(/Команд, які втратять частину: 1\. Бета/)).toBeTruthy();
         expect(api.setTeams).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole("button", {name: "Прибрати"}));
         await waitFor(() => expect(api.setTeams).toHaveBeenLastCalledWith("e1", id(1), {Mode: 1, TeamIDs: [id(101)], Confirm: true}));
@@ -136,12 +150,12 @@ describe("teams of a stage", () => {
         api.allTeams.mockResolvedValue(teamPage);
         api.copyTeams.mockResolvedValue({Mode: 1, Count: 1, Teams: [{TeamID: id(101), Name: "Альфа", ReasonCode: "took_part"}]});
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 2»"});
+        await screen.findByRole("listitem", {name: "Частина «Частина 2»"});
         fireEvent.click(await within(row(2)).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
-        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Взяти з етапу"}), {key: "Enter"});
-        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Етап 1"}));
+        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Взяти з частини"}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
         fireEvent.click(within(dialog).getByRole("checkbox", {name: "Лише ті, що надсилали відповіді"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Взяти"}));
         await waitFor(() => expect(api.copyTeams).toHaveBeenCalledWith("e1", id(2), {FromPartID: id(1), TookPartOnly: true, Confirm: false}));
@@ -154,7 +168,7 @@ describe("extending an open stage", () => {
         api.teams.mockResolvedValue(everybody);
         api.extend.mockResolvedValue(undefined);
         renderManager();
-        const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         fireEvent.click(within(first).getByRole("button", {name: "Продовжити"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.change(within(dialog).getByLabelText("На скільки хвилин"), {target: {value: "0"}});
@@ -162,6 +176,7 @@ describe("extending an open stage", () => {
         expect(within(dialog).getByText(/від 1 до 720/)).toBeTruthy();
         expect(api.extend).not.toHaveBeenCalled();
         fireEvent.change(within(dialog).getByLabelText("На скільки хвилин"), {target: {value: "30"}});
+        expect(within(dialog).getByText(/Новий кінець:/)).toBeTruthy();
         fireEvent.click(within(dialog).getByRole("button", {name: "Продовжити"}));
         await waitFor(() => expect(api.extend).toHaveBeenCalledWith("e1", id(1), 30));
     });
@@ -170,7 +185,7 @@ describe("extending an open stage", () => {
         api.list.mockResolvedValue([stage(1, {First: true, Last: true})]);
         api.teams.mockResolvedValue(everybody);
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         expect(screen.queryByRole("button", {name: "Продовжити"})).toBeNull();
     });
 });

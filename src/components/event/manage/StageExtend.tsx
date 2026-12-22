@@ -7,6 +7,7 @@ import {extendStage, type ManageStage} from "@/api/manageStages";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {EventButton} from "@/components/ui/EventButton";
 import {t} from "@/i18n/t";
+import {formatDateTime} from "@/utils/dateTime";
 
 export const MAX_EXTEND_MINUTES = 720;
 
@@ -48,6 +49,7 @@ export function StageExtend({eventID, stage, onDone}: {eventID: string; stage: M
                     aria-invalid={(touched && !valid) || undefined} aria-describedby={touched && !valid ? `stage-extend-${stage.ID}-error` : undefined} onChange={change => setMinutes(change.target.value)} />
                 {touched && !valid && <p id={`stage-extend-${stage.ID}-error`} className="event-manage-validation" role="alert">{t("manage.stages.extend.invalid", {max: MAX_EXTEND_MINUTES})}</p>}
             </div>
+            {valid && Number.isFinite(Date.parse(stage.ClosesAt)) && <p className="event-stage__lead" role="status">{t("manage.stages.extend.newEnd", {time: formatDateTime(Date.parse(stage.ClosesAt) + value * 60_000)})}</p>}
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
         </ManageDialog>}
     </>;

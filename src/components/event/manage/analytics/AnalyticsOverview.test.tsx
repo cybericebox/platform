@@ -99,7 +99,7 @@ describe("Overview", () => {
         const registration = await screen.findByRole("region", {name: "Реєстрація"});
         expect(within(registration).getByText("Очікують рішення")).toBeTruthy();
         expect(within(registration).getByText("Запрошені")).toBeTruthy();
-        expect(screen.queryByLabelText("Етапи підготовки")).toBeNull();
+        expect(screen.queryByLabelText("Частини підготовки")).toBeNull();
         expect(screen.queryByTestId("chart")).toBeNull();
     });
 

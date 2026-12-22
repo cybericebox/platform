@@ -91,11 +91,11 @@ describe("bulk actions on the event's tasks", () => {
 
     it("keeps going after a refused set and lists it with the reason", async () => {
         api.visibility.mockResolvedValue({Changed: 2, Skipped: 1, Results: [
-            {ID: ID(1), Changed: true}, {ID: ID(2), Changed: false, Code: 99999, Message: "Етап уже відкрито"}, {ID: ID(3), Changed: true}]});
+            {ID: ID(1), Changed: true}, {ID: ID(2), Changed: false, Code: 99999, Message: "Частина уже відкрито"}, {ID: ID(3), Changed: true}]});
         const bar = await selectAll();
         await act(async () => {fireEvent.click(within(bar).getByRole("button", {name: /Показати учасникам/}));});
         expect(await within(bar).findByText("Змінено 2. Пропущено 1.")).toBeTruthy();
-        expect(within(bar).getByText("«Set 2»: Етап уже відкрито")).toBeTruthy();
+        expect(within(bar).getByText("«Set 2»: Частина уже відкрито")).toBeTruthy();
     });
 
     it("applies one scoring to every selected set from the scoring dialog", async () => {

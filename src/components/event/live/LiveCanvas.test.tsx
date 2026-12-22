@@ -133,9 +133,9 @@ describe("live canvas widgets", () => {
     });
 
     it("names the current stage and counts to its end", async () => {
-        const stages = [{Name: "Етап 1", OpensAt: new Date(now - 600_000).toISOString(), ClosesAt: new Date(now + 1800_000).toISOString()}];
+        const stages = [{Name: "Частина 1", OpensAt: new Date(now - 600_000).toISOString(), ClosesAt: new Date(now + 1800_000).toISOString()}];
         const {container} = await mount(only({type: "timer"}), false, {stages});
-        expect(container.querySelector(".live-timer small")?.textContent).toBe("До кінця: Етап 1");
+        expect(container.querySelector(".live-timer small")?.textContent).toBe("До кінця: Частина 1");
         expect(container.querySelector(".live-timer strong")?.textContent).toMatch(/^29:5\d$/);
     });
 
@@ -247,9 +247,9 @@ describe("live canvas blocks of step 2", () => {
 
     it("lists the stages with the running one marked, and can drop the done ones", async () => {
         const stages = [
-            {Name: "Етап 1", OpensAt: new Date(now - 7200_000).toISOString(), ClosesAt: new Date(now - 3600_000).toISOString()},
-            {Name: "Етап 2", OpensAt: new Date(now - 600_000).toISOString(), ClosesAt: new Date(now + 1800_000).toISOString()},
-            {Name: "Етап 3", OpensAt: new Date(now + 3600_000).toISOString(), ClosesAt: new Date(now + 7200_000).toISOString()},
+            {Name: "Частина 1", OpensAt: new Date(now - 7200_000).toISOString(), ClosesAt: new Date(now - 3600_000).toISOString()},
+            {Name: "Частина 2", OpensAt: new Date(now - 600_000).toISOString(), ClosesAt: new Date(now + 1800_000).toISOString()},
+            {Name: "Частина 3", OpensAt: new Date(now + 3600_000).toISOString(), ClosesAt: new Date(now + 7200_000).toISOString()},
         ];
         const all = await mount(only({type: "stages", w: 4, h: 4}), false, {stages});
         expect([...all.container.querySelectorAll(".live-stages li")].map(item => item.className)).toEqual(["is-done", "is-now", "is-next"]);
@@ -381,7 +381,7 @@ describe("live canvas blocks of step 2", () => {
 
     it("keeps the stage time line at the caption floor with many stages", async () => {
         stubBoxes(400, 400);
-        const stages = Array.from({length: 8}, (_, index) => ({Name: `Етап ${index + 1}`, OpensAt: new Date(now + index * 3600_000).toISOString(), ClosesAt: new Date(now + (index + 0.9) * 3600_000).toISOString()}));
+        const stages = Array.from({length: 8}, (_, index) => ({Name: `Частина ${index + 1}`, OpensAt: new Date(now + index * 3600_000).toISOString(), ClosesAt: new Date(now + (index + 0.9) * 3600_000).toISOString()}));
         const {container} = await mount(only({type: "stages", w: 4, h: 6}), false, {stages});
         const lines = [...container.querySelectorAll(".live-stages small")] as HTMLElement[];
         expect(lines).toHaveLength(8);
