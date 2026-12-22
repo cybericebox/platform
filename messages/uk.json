@@ -6370,5 +6370,20 @@
   "fairplay.report.failed": "Не вдалося надіслати звернення",
   "fairplay.report.kind.problem": "Проблема",
   "fairplay.report.kind.appeal": "Незгода",
-  "fairplay.notice.title": "Рішення журі"
+  "fairplay.notice.title": "Рішення журі",
+  "forms.state.submitted": "Чекає на перевірку",
+  "forms.state.returned": "Повернено на доопрацювання",
+  "forms.state.overdue": "Прострочено",
+  "forms.deadline": "До {date}",
+  "forms.blocksNow": "Обмежує доступ, доки не буде виконано",
+  "forms.returnedBy": "Повернув організатор:",
+  "forms.waits.title": "Відповідь на перевірці",
+  "forms.waits.body": "Організатор перевіряє вашу відповідь. Якщо потрібно, її повернуть із поясненням.",
+  "forms.alreadySent": "Відповідь уже надіслано або прийнято.",
+  "forms.sensitiveRetention.one": "Видалимо через {count} день після заходу",
+  "forms.sensitiveRetention.few": "Видалимо через {count} дні після заходу",
+  "forms.sensitiveRetention.many": "Видалимо через {count} днів після заходу",
+  "forms.backToList": "До списку форм",
+  "forms.deadlineToday": "Сьогодні до {time}",
+  "forms.deadlineTomorrow": "Завтра до {time}"
 }

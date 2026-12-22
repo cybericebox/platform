@@ -6370,5 +6370,20 @@
   "fairplay.report.failed": "Could not send the report",
   "fairplay.report.kind.problem": "Problem",
   "fairplay.report.kind.appeal": "Disagreement",
-  "fairplay.notice.title": "Jury decision"
+  "fairplay.notice.title": "Jury decision",
+  "forms.state.submitted": "Waiting for review",
+  "forms.state.returned": "Returned for rework",
+  "forms.state.overdue": "Overdue",
+  "forms.deadline": "Until {date}",
+  "forms.blocksNow": "Limits access until it is done",
+  "forms.returnedBy": "Returned by the organiser:",
+  "forms.waits.title": "The answer is being reviewed",
+  "forms.waits.body": "The organiser is checking your answer. If needed, it will be returned with an explanation.",
+  "forms.alreadySent": "The answer is already sent or accepted.",
+  "forms.sensitiveRetention.one": "Deleted {count} day after the event",
+  "forms.sensitiveRetention.few": "Deleted {count} days after the event",
+  "forms.sensitiveRetention.many": "Deleted {count} days after the event",
+  "forms.backToList": "Back to the forms",
+  "forms.deadlineToday": "Today until {time}",
+  "forms.deadlineTomorrow": "Tomorrow until {time}"
 }
