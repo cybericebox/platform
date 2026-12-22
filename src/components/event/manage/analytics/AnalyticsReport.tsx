@@ -57,7 +57,7 @@ function RankingTable({rows}: {rows: ReportRank[]}) {
     const {tm} = useModeText();
     const {sorted, head} = useSorted(rows, "rank.", (row, key) => key === "rank" ? row.Rank : key === "name" ? row.Name : key === "points" ? row.Points
         : key === "solved" ? row.Solved : key === "attempts" ? row.Attempts : key === "lastSolve" ? row.LastSolveAt : null);
-    return <ManageTable event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
+    return <ManageTable cards event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
         emptyMessage={tm("manage.analytics.report.ranking.empty")} onRetry={() => undefined}
         head={<tr>
             {head("rank", t("manage.analytics.report.col.rank"))}
@@ -84,7 +84,7 @@ function TasksTable({rows}: {rows: ReportTask[]}) {
     const {sorted, head} = useSorted(rows, "tasks.", (row, key) => key === "name" ? row.Name : key === "points" ? row.Points : key === "tried" ? row.TeamsAttempted
         : key === "solves" ? row.Solves : key === "rate" ? row.TeamsAttempted > 0 ? row.SolveRate : null : key === "attempts" ? row.Attempts
         : key === "hints" ? row.HintsUnlocked : key === "firstBlood" ? row.FirstSolveAt : null);
-    return <ManageTable event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
+    return <ManageTable cards event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
         emptyMessage={t("manage.analytics.report.tasks.empty")} onRetry={() => undefined}
         head={<tr>
             {head("name", t("manage.analytics.report.col.task"))}
