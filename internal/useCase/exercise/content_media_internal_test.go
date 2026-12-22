@@ -34,9 +34,14 @@ func TestRequireContentMedia(t *testing.T) {
 	u := &ExerciseUseCase{files: contentStore{picture: "\x89PNG\r\n\x1a\n", archive: "PK\x03\x04"}}
 	variants := func(id uuid.UUID) []exerciseModel.Variant {
 		return []exerciseModel.Variant{{Tasks: []exerciseModel.Task{{Kind: exerciseModel.TaskKindTheory, Content: []exerciseModel.ContentBlock{
-			{Type: exerciseModel.ContentImage, FileID: id},
+			{Type: exerciseModel.ContentImage, FileID: id, Name: "a.png"},
 		}}}}}
 	}
 	require.NoError(t, u.requireContentMedia(context.Background(), variants(picture)))
 	require.ErrorIs(t, u.requireContentMedia(context.Background(), variants(archive)), exerciseModel.ErrTheoryMediaType.Err())
+
+	// the publish gate runs the same check on what the draft holds
+	version := &exerciseModel.ExerciseVersion{Name: "Read", Variants: variants(archive)}
+	version.Variants[0].Tasks[0].Name, version.Variants[0].Tasks[0].Key = "Read first", "read"
+	require.ErrorIs(t, u.requirePublishable(context.Background(), exerciseModel.Exercise{}, version), exerciseModel.ErrTheoryMediaType.Err())
 }

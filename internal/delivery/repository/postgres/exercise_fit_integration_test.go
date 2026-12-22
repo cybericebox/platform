@@ -12,7 +12,7 @@ import (
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
-// The fit of a module (migration 0294) comes from its published version: the catalog, the card and the organiser's
+// The fit of a module (migration 0291) comes from its published version: the catalog, the card and the organiser's
 // picker show it and filter by it.
 func TestExerciseFit(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)

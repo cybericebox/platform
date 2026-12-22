@@ -11,7 +11,7 @@ import (
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 )
 
-// requireContentMedia refuses, at a draft save, a picture or a film of a theory task over its limit or of another type.
+// requireContentMedia refuses, at a draft save and at publish, a picture or a film of a theory task over its limit or of another type.
 // It reads the file store, so it is called before the transaction (a stored file never changes).
 func (u *ExerciseUseCase) requireContentMedia(ctx context.Context, variants []exerciseModel.Variant) error {
 	if u.files == nil {
