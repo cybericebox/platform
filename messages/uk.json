@@ -2762,6 +2762,8 @@
   "manage.shell.tabTitle": "{tab} · Панель заходу · {name}",
   "manage.shell.entry": "Панель заходу",
   "manage.shell.forbiddenTitle": "Немає доступу до панелі заходу",
+  "manage.shell.juryForbiddenTitle": "Немає доступу до цієї сторінки",
+  "manage.shell.juryHome": "До чесної гри",
   "manage.shell.loadFailedBody": "Дані заходу залишилися без змін. Повторіть запит, коли зʼєднання відновиться.",
   "manage.shell.loadFailedTitle": "Не вдалося завантажити панель заходу",
   "manage.shell.loadingEvent": "Завантажуємо панель заходу…",

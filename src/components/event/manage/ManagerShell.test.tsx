@@ -89,7 +89,9 @@ describe("ManagerShell for a juror who is no organiser", () => {
         getManageAccess.mockResolvedValue(juryAccess);
         nav.path = "/manage/people";
         renderShell();
-        expect(await screen.findByRole("heading", {name: "Немає доступу до панелі заходу"})).toBeTruthy();
+        expect(await screen.findByRole("heading", {name: "Немає доступу до цієї сторінки"})).toBeTruthy();
+        expect(screen.getByRole("link", {name: "До чесної гри"}).getAttribute("href")).toBe("/manage/fairplay");
+        expect(screen.queryByRole("button", {name: "Увійти іншим обліковим записом"})).toBeNull();
         expect(screen.queryByText("page")).toBeNull();
         expect(nav.replace).not.toHaveBeenCalled();
     });
