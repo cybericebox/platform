@@ -117,14 +117,15 @@ func TestLiveDeltasBelowTheRowLimitBecomeAReload(t *testing.T) {
 	for _, c := range replay.Changes {
 		kinds = append(kinds, c.Kind)
 	}
-	if len(kinds) != 2 || kinds[0] != "team_challenge_solved" || kinds[1] != "scoreboard_recalculated" {
+	// A reader of a results block is cut: it hears only that the board was recalculated.
+	if len(kinds) != 1 || kinds[0] != "scoreboard_recalculated" {
 		t.Fatalf("the team below the limit is not shown, the client reloads instead: %v", kinds)
 	}
 	if replay.Changes[0].Revision != 6 {
-		t.Fatalf("the top team's delta is kept: %+v", replay.Changes[0])
+		t.Fatalf("the recalculation carries the last revision: %+v", replay.Changes[0])
 	}
-	// Without a row limit every visible team's delta is sent and no reload is forced.
-	if replay = replayWith(t, 0, board, low, top); len(replay.Changes) != 2 || replay.Changes[1].Kind != "team_challenge_solved" {
+	// Without a row limit it is the same: a cut reader is never told which team solved what.
+	if replay = replayWith(t, 0, board, low, top); len(replay.Changes) != 1 || replay.Changes[0].Kind != "scoreboard_recalculated" {
 		t.Fatalf("no limit: %+v", replay.Changes)
 	}
 }

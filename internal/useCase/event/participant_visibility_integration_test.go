@@ -328,9 +328,11 @@ func TestParticipantVisibilityOnTheChangeStream(t *testing.T) {
 			require.NoError(t, err)
 			after := current.Revision
 			advance()
-			require.Equal(t, tc.want, kinds(reader, after), "participant")
+			// A cut reader (a results block, a screen link) is never told who solved what:
+			// it hears that the board was recalculated and reloads its own cut snapshot.
+			require.Equal(t, []string{reload}, kinds(reader, after), "participant")
 			require.Equal(t, []string{solved}, kinds(staff, after), "staff")
-			require.Equal(t, []string{solved}, kinds(screen, after), "live screen")
+			require.Equal(t, []string{reload}, kinds(screen, after), "live screen")
 		})
 	}
 }

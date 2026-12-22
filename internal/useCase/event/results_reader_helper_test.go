@@ -49,7 +49,11 @@ func resultsViaScreenLink(q *postgresMocks.MockQuerier, eventID uuid.UUID) event
 }
 
 func expectDefaultScreen(q *postgresMocks.MockQuerier, eventID, screenID uuid.UUID) {
-	layout, err := json.Marshal(eventContentModel.DefaultLiveLayout())
+	// A chart of twenty lines and the team count: places and solves, no task counts.
+	screenLayout := eventContentModel.DefaultLiveLayout()
+	screenLayout.Widgets = []eventContentModel.LiveWidget{{ID: "chart", Type: "chart", X: 1, Y: 1, W: 8, H: 6, Props: map[string]json.RawMessage{"lines": json.RawMessage("20")}},
+		{ID: "facts", Type: "facts", X: 9, Y: 1, W: 4, H: 2, Props: map[string]json.RawMessage{"items": json.RawMessage(`["teams"]`)}}}
+	layout, err := json.Marshal(screenLayout)
 	if err != nil {
 		panic(err)
 	}
