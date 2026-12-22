@@ -16,6 +16,8 @@ type Session struct {
 	LastSeen  time.Time
 	CreatedAt time.Time
 	Metadata  SessionMetadata
+	// EventID limits the session to one event (sign-in with an entry code); uuid.Nil: a normal session.
+	EventID uuid.UUID
 }
 
 type SessionMetadata struct {

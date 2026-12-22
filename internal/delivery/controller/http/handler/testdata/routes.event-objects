@@ -125,6 +125,7 @@ POST   /api/events/:id/manage/participants/:userID/invitation/accept | event(:id
 PUT    /api/events/:id/manage/participants/:userID/invitation/email | event(:id) | :userID
 POST   /api/events/:id/manage/participants/:userID/invitation/resend | event(:id) | :userID
 POST   /api/events/:id/manage/participants/:userID/reject | event(:id) | :userID
+POST   /api/events/:id/manage/participants/:userID/sign-in-code | event(:id) | :userID
 GET    /api/events/:id/manage/participants/:userID/staff-fields | event(:id) | :userID
 PUT    /api/events/:id/manage/participants/:userID/staff-fields | event(:id) | :userID
 PUT    /api/events/:id/manage/participants/:userID/team/:teamID | event(:id) | :userID,:teamID

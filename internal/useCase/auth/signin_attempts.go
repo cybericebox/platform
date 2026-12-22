@@ -17,6 +17,7 @@ import (
 const (
 	attemptMethodPassword     = "password"
 	attemptMethodRecoveryCode = "recovery-code"
+	attemptMethodEventCode    = "event-code"
 
 	attemptSuccess = "success"
 	attemptInvalid = "invalid"
@@ -82,7 +83,8 @@ func (u *AuthUseCase) trackSignIn(method string, meta authModel.SessionMetadata)
 		case errors.Is(err, authModel.ErrAuthTooManyRequests.Err()):
 			outcome = attemptLocked
 		case errors.Is(err, authModel.ErrAuthInvalidUserCredentials.Err()),
-			errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()):
+			errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()),
+			errors.Is(err, authModel.ErrAuthEntryCodeInvalid.Err()):
 			outcome = attemptInvalid
 		default:
 			return

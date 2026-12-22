@@ -5171,6 +5171,19 @@ definitions:
           characters).
         type: string
     type: object
+  event.signInCodeResponse:
+    properties:
+      Code:
+        description: Code is shown once, as two groups of four.
+        type: string
+      ExpiresAt:
+        type: string
+    type: object
+  event.signInCodeSetting:
+    properties:
+      Enabled:
+        type: boolean
+    type: object
   event.solutionAttemptDecisionResponse:
     properties:
       AttemptID:
@@ -5850,6 +5863,13 @@ definitions:
         type: integer
       Mode:
         type: integer
+    type: object
+  event.updateSignInCodeRequest:
+    properties:
+      Enabled:
+        type: boolean
+    required:
+    - Enabled
     type: object
   event.updateStaffFieldsRequest:
     properties:
@@ -8013,6 +8033,21 @@ definitions:
         - hidden
         type: string
     type: object
+  eventself.completeProfileStepRequest:
+    properties:
+      AcceptedDocuments:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+      FirstName:
+        description: FirstName and LastName fill only an empty name.
+        maxLength: 100
+        type: string
+      LastName:
+        maxLength: 100
+        type: string
+    type: object
   eventself.createTeamRequest:
     properties:
       Fields:
@@ -8739,6 +8774,21 @@ definitions:
       TeamName:
         type: string
     type: object
+  eventself.profileStepResponse:
+    properties:
+      Documents:
+        description: 'Documents are the documents to accept: "terms", "privacy".'
+        items:
+          type: string
+        type: array
+      FirstName:
+        type: string
+      LastName:
+        type: string
+      Required:
+        description: 'Required: the event opens only after the step.'
+        type: boolean
+    type: object
   eventself.publicEventInfoResponse:
     properties:
       CanViewParticipants:
@@ -9051,6 +9101,20 @@ definitions:
     properties:
       Pseudonym:
         type: string
+    type: object
+  eventself.signInByCodeRequest:
+    properties:
+      Code:
+        description: 'Code as typed: any case, the dash optional.'
+        maxLength: 32
+        type: string
+    required:
+    - Code
+    type: object
+  eventself.signInCodeStatusResponse:
+    properties:
+      Enabled:
+        type: boolean
     type: object
   eventself.solverResponse:
     properties:
@@ -27349,6 +27413,40 @@ paths:
       summary: Resend a pending participant invitation email
       tags:
       - events
+  /events/{id}/manage/participants/{userID}/sign-in-code:
+    post:
+      description: The code works once, for 15 minutes, and replaces the one before.
+        Staff and platform roles get none.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: user ID
+        in: path
+        name: userID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.signInCodeResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Issue an entry code for a participant or invited person
+      tags:
+      - events
   /events/{id}/manage/participants/{userID}/staff-fields:
     get:
       parameters:
@@ -28299,6 +28397,55 @@ paths:
                   $ref: '#/definitions/event.scoringProfileResponse'
               type: object
       summary: Update the event default scoring profile
+      tags:
+      - events
+  /events/{id}/manage/sign-in-code:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.signInCodeSetting'
+              type: object
+      summary: Read whether participants of the event may sign in with an entry code
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: Off deletes the live codes and ends every session they opened.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.updateSignInCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Switch the sign-in by entry code of the event on or off
       tags:
       - events
   /events/{id}/manage/solution-attempts:
@@ -31188,6 +31335,48 @@ paths:
         finish)
       tags:
       - events-self
+  /events/self/profile-step:
+    get:
+      description: For a session opened with an entry code; 404 for any other.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.profileStepResponse'
+              type: object
+      summary: What the event asks of an unfinished account before it opens
+      tags:
+      - events-self
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: name and accepted documents
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventself.completeProfileStepRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Give the name and accept the documents before the event opens
+      tags:
+      - events-self
   /events/self/pseudonym:
     put:
       consumes:
@@ -31254,6 +31443,55 @@ paths:
                   $ref: '#/definitions/eventself.eventRenderGrantResponse'
               type: object
       summary: Issue a 60-second host-bound common-page staff preview grant
+      tags:
+      - events-self
+  /events/self/sign-in-code:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.signInCodeStatusResponse'
+              type: object
+      summary: Whether the event of the site takes an entry code instead of the account
+        sign-in
+      tags:
+      - events-self
+    post:
+      consumes:
+      - application/json
+      description: Opens a session limited to the event. 400 for a wrong, used or
+        expired code (one answer), 409 when the switch is off, 429 with Retry-After
+        after too many wrong codes.
+      parameters:
+      - description: code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventself.signInByCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Sign in to this event with an entry code from the organizer
       tags:
       - events-self
   /exercises:

@@ -386,6 +386,7 @@ POST   /api/events/:id/manage/participants/:userID/invitation/accept | keys: eve
 PUT    /api/events/:id/manage/participants/:userID/invitation/email | keys: event.participants.update @ event(:id) | data: - | A.3 #338
 POST   /api/events/:id/manage/participants/:userID/invitation/resend | keys: event.participants.update @ event(:id) | data: - | A.3 #339
 POST   /api/events/:id/manage/participants/:userID/reject | keys: event.participants.delete @ event(:id) | data: - | A.3 #340
+POST   /api/events/:id/manage/participants/:userID/sign-in-code | keys: event.participants.update @ event(:id) | data: - | not in A.3; override: sign-in by entry code: the organizer issues a code for a participant who is not staff
 GET    /api/events/:id/manage/participants/:userID/staff-fields | keys: event.participants.read @ event(:id) | data: event.personal-data.read | A.3 #341
 PUT    /api/events/:id/manage/participants/:userID/staff-fields | keys: event.participants.update @ event(:id) | data: - | A.3 #342
 PUT    /api/events/:id/manage/participants/:userID/team/:teamID | keys: event.participants.update @ event(:id) | data: - | A.3 #343
@@ -419,6 +420,8 @@ POST   /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) |
 POST   /api/events/:id/manage/run/start/cancel | keys: event.run.control @ event(:id) | data: - | A.3 #N48
 GET    /api/events/:id/manage/scoring | keys: event.settings.read @ event(:id) | data: - | A.3 #362
 PUT    /api/events/:id/manage/scoring | keys: event.settings.update @ event(:id) | data: - | A.3 #363
+GET    /api/events/:id/manage/sign-in-code | keys: event.settings.read @ event(:id) | data: - | not in A.3; override: sign-in by entry code at events on the spot: the switch of the event
+PUT    /api/events/:id/manage/sign-in-code | keys: event.settings.update @ event(:id) | data: - | not in A.3; override: sign-in by entry code: switching it off ends the sessions it opened
 GET    /api/events/:id/manage/solution-attempts | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | A.3 #364
 PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | keys: event.attempts.update @ event(:id) | data: - | A.3 #365
 POST   /api/events/:id/manage/solution-attempts/annul | keys: event.verdicts.decide @ event(:id) | data: - | A.3 #366
@@ -526,9 +529,13 @@ PUT    /api/events/self/participant-answers | keys: self @ tenant | data: - | A.
 GET    /api/events/self/participant-form | keys: self @ tenant | data: - | A.3 #441
 POST   /api/events/self/participant-form | keys: self @ tenant | data: - | A.3 #442
 GET    /api/events/self/participant-info | keys: (participant) @ tenant | data: - | A.3 #443
+GET    /api/events/self/profile-step | keys: self @ tenant | data: - | not in A.3; override: sign-in by entry code: what an unfinished account is asked before the event opens
+POST   /api/events/self/profile-step | keys: self @ tenant | data: - | not in A.3; override: sign-in by entry code: the name, if empty, and the accepted documents
 PUT    /api/events/self/pseudonym | keys: self @ tenant | data: - | A.3 #444
 GET    /api/events/self/public-info | keys: - @ public(pages) | data: - | A.3 #445
 POST   /api/events/self/render-grant | keys: event.read @ tenant | data: - | A.3 #446
+GET    /api/events/self/sign-in-code | keys: - @ public | data: - | not in A.3; override: whether the event of the site takes an entry code; asked before any session exists
+POST   /api/events/self/sign-in-code | keys: - @ public | data: - | not in A.3; override: sign-in by entry code: the single-use code is the credential, wrong tries limited
 GET    /api/events/self/team-fields | keys: self @ tenant | data: - | A.3 #447
 GET    /api/exercises | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | data: - | A.3 #448; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
 POST   /api/exercises | keys: anyOf(exercises.create,event.exercises.create) @ catalog | data: - | A.3 #449; override: owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open
