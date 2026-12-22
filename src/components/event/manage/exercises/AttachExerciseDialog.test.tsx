@@ -22,7 +22,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 beforeEach(() => sessionStorage.clear());
 
-const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], MatchedCount: null, AvailableCount: null}) as PublishedExerciseChoice;
+const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, MatchedCount: null, AvailableCount: null}) as PublishedExerciseChoice;
 
 // The filters are selects: open one, then pick an option (a radio item for one choice, a check for several).
 async function pick(label: string, option: string) {
@@ -35,7 +35,7 @@ async function check(label: string, option: string) {
 }
 const infra = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.infrastructure"), t(`manage.exercises.attachDialog.infrastructureChoice.${option}`));
 const added = (option: "all" | "yes" | "no") => pick(t("manage.exercises.attachDialog.attachedFilter.label"), t(`manage.exercises.attachDialog.attachedChoice.${option}`));
-const filterCall = (patch: Record<string, unknown> = {}) => ({search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", ...patch});
+const filterCall = (patch: Record<string, unknown> = {}) => ({search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all", ...patch});
 
 function renderDialog(infrastructureAllowed: boolean, withDrafts = false) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
@@ -64,10 +64,42 @@ describe("AttachExerciseDialog", () => {
         await waitFor(() => expect(Object.keys(sessionStorage).filter(key => key.includes("exercise-attachment"))).toEqual([]));
     });
 
+    it("marks what a set fits and never picks one the laboratory checks", async () => {
+        api.choices.mockResolvedValue([
+            {...choice("66666666-6666-4666-8666-666666666666", "Flags", false), Suitability: "competition"},
+            {...choice("77777777-7777-4777-8777-777777777777", "Lab", false), Suitability: "not_for_events"},
+        ]);
+        renderDialog(true);
+        const lab = await screen.findByRole("checkbox", {name: /Lab/});
+        expect((lab as HTMLInputElement).disabled).toBe(true);
+        expect(document.getElementById(lab.getAttribute("aria-describedby")!)?.textContent).toBe(t("manage.exercises.attachDialog.labChecked"));
+        const flags = screen.getByRole("checkbox", {name: /Flags/}).closest("label")!;
+        expect(within(flags).getByText(t("manage.exercises.attachDialog.forCompetition"))).toBeTruthy();
+        await pick(t("manage.exercises.attachDialog.suitabilityFilter.label"), t("manage.exercises.attachDialog.suitabilityChoice.competition"));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", filterCall({suitability: "competition"})));
+    });
+
+    it("asks once, with the sum, before adding sets with answers other than a flag", async () => {
+        api.choices.mockResolvedValue([
+            {...choice("88888888-8888-4888-8888-888888888888", "Quiz", false), Suitability: "mixed", WithoutFlag: 2},
+            {...choice("99999999-9999-4999-8999-999999999999", "Survey", false), Suitability: "mixed", WithoutFlag: 3},
+        ]);
+        api.attach.mockResolvedValue(undefined);
+        renderDialog(true);
+        fireEvent.click(await screen.findByRole("checkbox", {name: /Quiz/}));
+        fireEvent.click(screen.getByRole("checkbox", {name: /Survey/}));
+        fireEvent.click(screen.getByRole("button", {name: t("common.add")}));
+        const confirm = screen.getByRole("alertdialog");
+        expect(confirm.textContent).toContain(t("manage.exercises.attachDialog.withoutFlag", {count: 5}));
+        expect(api.attach).not.toHaveBeenCalled();
+        fireEvent.click(within(confirm).getByRole("button", {name: t("common.add")}));
+        await waitFor(() => expect(api.attach).toHaveBeenCalledTimes(2));
+    });
+
     it("starts at 'None' and disables sets that need infrastructure when the event has none", async () => {
         api.choices.mockResolvedValue([choice("11111111-1111-4111-8111-111111111111", "Test", true)]);
         renderDialog(false);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "no", tags: [], difficulties: [], attached: "all", suitability: "all"});
         const item = await screen.findByRole("checkbox", {name: /Test/});
         expect((item as HTMLInputElement).disabled).toBe(true);
         expect(item.closest("label")!.textContent).toContain("Потрібна інфраструктура — у заходу її вимкнено");
@@ -96,7 +128,7 @@ describe("AttachExerciseDialog", () => {
         api.preview.mockResolvedValue({ID: "22222222-2222-4222-8222-222222222222", Name: "Web", Description: "", VersionID: "v", VariantCount: 1, Variant: 0, Tasks: []});
         api.attach.mockRejectedValue(new ManageApiError(409, 1808));
         renderDialog(true);
-        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all"});
+        expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all"});
         fireEvent.click(await screen.findByRole("checkbox", {name: /Web/}));
         fireEvent.click(await screen.findByRole("button", {name: "Додати"}));
         await waitFor(() => expect(screen.getByText("Завдання потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
@@ -146,7 +178,7 @@ describe("AttachExerciseDialog", () => {
         fireEvent.click(await screen.findByRole("menuitemcheckbox", {name: /web/}));
         // A list with several choices stays open while picking; Esc closes it.
         fireEvent.keyDown(document.activeElement ?? document.body, {key: "Escape"});
-        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all"}));
+        await waitFor(() => expect(api.choices).toHaveBeenLastCalledWith("e", {search: "", infrastructure: "all", tags: ["web"], difficulties: [], attached: "all", suitability: "all"}));
         // The previous list stays on screen while the filtered one loads.
         expect(screen.getByRole("checkbox", {name: /Tagged/})).toBeTruthy();
     });

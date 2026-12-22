@@ -42,6 +42,8 @@ export const ManageConfigSchema = z.object({
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),
     // Wrong flag submissions allowed per team and task; null = unlimited. A task can override it.
     MaxFlagAttempts: attemptLimit,
+    // The same for choice and matching tasks, where guessing is cheap (1 on a new event). A task can override it.
+    MaxChoiceAttempts: attemptLimit,
     // all_ready (competition): a task shows once ready for every team; as_ready (training): per team. Locked after the start.
     TaskRevealMode: z.enum(["all_ready", "as_ready"]).catch("all_ready"),
     // Participant countdown to the start, and to the finish during its last N minutes.
@@ -70,7 +72,7 @@ export function manageConfigInput(config: ManageConfig): ManageConfigInput {
         PreviewDescription: config.PreviewDescription, PreviewPicture: config.PreviewPicture,
         MaxTeamSize: config.MaxTeamSize, MinTeamSize: config.MinTeamSize, MaxTeams: config.MaxTeams,
         AllowPseudonyms: config.AllowPseudonyms,
-        ShowDifficulty: config.ShowDifficulty, HintsDisabled: config.HintsDisabled, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, TaskRevealMode: config.TaskRevealMode,
+        ShowDifficulty: config.ShowDifficulty, HintsDisabled: config.HintsDisabled, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, MaxChoiceAttempts: config.MaxChoiceAttempts, TaskRevealMode: config.TaskRevealMode,
     };
 }
 export type ManageThemeInput = Pick<ManageConfig["Theme"], "Brand" | "Accent">;
@@ -92,12 +94,19 @@ export const ManageLifecycleSchema = z.object({
 export type ManageLifecycle = z.infer<typeof ManageLifecycleSchema>;
 export type ManageLifecycleInput = Pick<ManageLifecycle, "JoinPolicy" | "PublishAt" | "StartAt" | "FinishAt" | "WithdrawAt">;
 
+// The difficulties of the points table, easiest first.
+export const POINTS_LEVELS = ["elementary", "trivial", "easy", "medium", "hard", "insane"] as const;
+const points = z.number().int();
+export const PointsTableSchema = z.object({elementary: points, trivial: points, easy: points, medium: points, hard: points, insane: points});
+export type PointsTable = z.infer<typeof PointsTableSchema>;
+
 export const ManageScoringSchema = z.object({
     Mode: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
-    MinPoints: z.number().int(), MaxPoints: z.number().int(), FloorAtPercent: z.number().int(),
+    // Dynamic scoring goes from the task's points down to this percent of them.
+    MinPercent: z.number().int(), FloorAtPercent: z.number().int(),
     ForceEventScoring: z.boolean(),
-    // Static scoring's one value; null = each task's own points.
-    StaticPoints: z.number().int().nullish().transform(value => value ?? null),
+    // What an added task is worth by its difficulty; locked once the event has started.
+    PointsByDifficulty: PointsTableSchema,
     // Percent of a task's maximum for the first, second and third solve; all zero is off. Absent from an older backend.
     FirstSolveBonus: z.tuple([z.number().int(), z.number().int(), z.number().int()]).optional(),
     UpdatedAt: z.string(),

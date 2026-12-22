@@ -147,7 +147,7 @@ export function ExerciseAttachments() {
     // Infrastructure can be enabled only before publication.
     const published = lifecycleQuery.data.Status !== "not_published";
     return <>
-        <TaskStatsSummary sets={sets} scoring={scoringQuery.data} stages={stages} groups={board.groups.data ?? []} categories={configQuery.data.BoardView === "tiles"} />
+        <TaskStatsSummary sets={sets} stages={stages} groups={board.groups.data ?? []} categories={configQuery.data.BoardView === "tiles"} />
         {scoringQuery.data.ForceEventScoring && <p className="event-manage-notice">{t("manage.challenges.task.scoringForcedNotice")}</p>}
         <ResourcePlanSummary eventID={eventID} attachments={sets.map(set => set.attachment)} />
         <section className="event-manage-section event-sets" aria-label={t("manage.exercises.sets")}>
@@ -245,7 +245,7 @@ export function ExerciseAttachments() {
                         {challenges.length === 0 ? <EmptyState compact message={t("manage.exercises.setEmpty")} /> : <ul className="event-task-list">
                             {challenges.map(challenge => <TaskRow key={challenge.ID} eventID={eventID} attachment={attachment} challenge={challenge}
                                 scoring={scoringQuery.data} lifecycle={lifecycleQuery.data} hintsDisabled={configQuery.data.HintsDisabled} stand={attachment.Infrastructure ? standReadiness(challenge.ID, labsQuery.data) : null}
-                                canManage={canManage} eventAttempts={configQuery.data.MaxFlagAttempts} onSaved={board.refreshSets} onHintsEnabled={(challengeID, enabled) => mutations.setHintsEnabled(attachment.ID, challengeID, enabled)}
+                                canManage={canManage} eventAttempts={configQuery.data.MaxFlagAttempts} eventChoiceAttempts={configQuery.data.MaxChoiceAttempts} onSaved={board.refreshSets} onHintsEnabled={(challengeID, enabled) => mutations.setHintsEnabled(attachment.ID, challengeID, enabled)}
                                 onMaxAttempts={(challengeID, limit) => mutations.setMaxFlagAttempts(attachment.ID, challengeID, limit)} />)}
                         </ul>}
                     </div>}

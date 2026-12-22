@@ -12,6 +12,7 @@ import * as people from "@/api/manageParticipants";
 import * as manageTeams from "@/api/manageTeams";
 import * as teams from "@/api/eventTeams";
 import * as pform from "@/api/manageParticipantForm";
+import {pointsBeforeStart} from "./scoring";
 
 // The organizer builds the event through the API; the people come after the form and its rule exist.
 export function setup() {
@@ -98,6 +99,8 @@ export function setup() {
             await requirements.setAssignmentBlocks(E, state.form!.ID, state.ruleID!, true, impact.People);
             expect((await requirements.getFormAssignments(E, state.form!.ID))[0].BlocksEnabled).toBe(true);
         });
+
+        pointsBeforeStart();
 
         it("the event starts", async () => {
             as("org");

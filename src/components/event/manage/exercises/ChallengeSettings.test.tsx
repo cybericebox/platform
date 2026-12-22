@@ -3,17 +3,18 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
-const server = vi.hoisted(() => ({status: "published", mode: "all_ready", attempts: null as number | null, staticPoints: 100, scoringMode: 0, bonus: undefined as [number, number, number] | undefined, putScoring: vi.fn(), put: vi.fn(), policy: null as {SnapshotMode: "skip" | "required"; MaxActiveLabsPerTeam: number | null; RetentionMinutes: number} | null, gate: null as null | (() => void)}));
+const server = vi.hoisted(() => ({status: "published", mode: "all_ready", attempts: null as number | null, scoringMode: 0, bonus: undefined as [number, number, number] | undefined, putScoring: vi.fn(), put: vi.fn(), policy: null as {SnapshotMode: "skip" | "required"; MaxActiveLabsPerTeam: number | null; RetentionMinutes: number} | null, gate: null as null | (() => void)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "3f1c2d4e-0000-4000-8000-000000000001", Name: "CTF", Participation: 0, LogoURL: null}, canManage: true})}));
 vi.mock("@/api/manage", async original => ({
     ...(await original() as object),
     getManageConfig: async () => ({
         LabPolicy: server.policy, EventID: "3f1c2d4e-0000-4000-8000-000000000001", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
         PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, TaskRevealMode: server.mode,
+        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, MaxChoiceAttempts: 1, TaskRevealMode: server.mode,
     }),
     getManageLifecycle: async () => ({Configured: true, Status: server.status, JoinPolicy: 0}),
-    getManageScoring: async () => ({Mode: server.scoringMode, MinPoints: server.scoringMode ? 100 : 0, MaxPoints: server.scoringMode ? 500 : 0, FloorAtPercent: server.scoringMode ? 50 : 0, StaticPoints: server.staticPoints, ForceEventScoring: false, FirstSolveBonus: server.bonus}),
+    getManageScoring: async () => ({Mode: server.scoringMode, MinPercent: 20, FloorAtPercent: server.scoringMode ? 50 : 0, ForceEventScoring: false, FirstSolveBonus: server.bonus,
+        PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}}),
     putManageScoring: server.putScoring,
     putManageConfig: server.put,
 }));
@@ -88,6 +89,16 @@ describe("Attempts", () => {
         expect((await field()).value).toBe("5");
     });
 
+    it("saves the limit for choice and matching tasks on its own", async () => {
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const choice = await screen.findByRole("spinbutton", {name: "Максимум спроб для вибору варіантів і відповідностей"}) as HTMLInputElement;
+        expect(choice.value).toBe("1");
+        fireEvent.change(choice, {target: {value: "3"}});
+        fireEvent.blur(choice);
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({MaxChoiceAttempts: 3, MaxFlagAttempts: null})));
+    });
+
     it("clears the limit with an empty field and refuses a value out of range", async () => {
         server.attempts = 4;
         server.put.mockImplementation(() => new Promise(() => undefined));
@@ -144,70 +155,64 @@ describe("lifecycle policy optimistic save queue", () => {
     });
 });
 
-describe("per-task points ceiling in event defaults", () => {
-    afterEach(() => {cleanup(); server.staticPoints = 100; server.putScoring.mockReset();});
-    it("preserves a saved value above 999, validates beside the field and refuses submission", async () => {
-        server.staticPoints = 1200; renderPage();
-        const input = await screen.findByRole("spinbutton", {name: /Бали за завдання/}) as HTMLInputElement;
-        expect(input.value).toBe("1200"); expect(input.max).toBe("999");
-        fireEvent.change(input, {target: {value: "1000"}});
-        expect(input.value).toBe("1000"); expect(input.getAttribute("aria-invalid")).toBe("true");
-        expect(input.parentElement?.querySelector("#static-points-error")?.textContent).toContain("від 1 до 999");
-        fireEvent.submit(input.closest("form")!); expect(server.putScoring).not.toHaveBeenCalled();
-        fireEvent.change(input, {target: {value: "999"}});
-        expect(input.getAttribute("aria-invalid")).toBe("false");
-        expect(input.closest("form")?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
-    });
-    it("applies the same ceiling separately to both dynamic point bounds", async () => {
-        renderPage(); await screen.findByRole("spinbutton", {name: /Бали за завдання/});
-        fireEvent.click(screen.getByLabelText(/^Динамічне/));
-        const max = screen.getByRole("spinbutton", {name: /^Максимум балів/}) as HTMLInputElement;
-        const min = screen.getByRole("spinbutton", {name: /^Мінімум балів/}) as HTMLInputElement;
-        expect(max.max).toBe("999"); expect(min.max).toBe("999");
-        fireEvent.change(max, {target: {value: "1001"}}); fireEvent.change(min, {target: {value: "1000"}});
-        expect(max.value).toBe("1001"); expect(min.value).toBe("1000");
-        expect(document.getElementById(max.getAttribute("aria-describedby")!)?.textContent).toBe("Ціле число від 1 до 999.");
-        expect(document.getElementById(min.getAttribute("aria-describedby")!)?.textContent).toBe("Ціле число від 0 до 999.");
-        fireEvent.submit(max.closest("form")!); expect(server.putScoring).not.toHaveBeenCalled();
-    });
-});
+describe("points table", () => {
+    afterEach(() => {cleanup(); sessionStorage.clear(); server.status = "published"; server.scoringMode = 0; server.putScoring.mockReset();});
+    const field = (name: string) => screen.getByRole("spinbutton", {name}) as HTMLInputElement;
 
-it.each([100,1200])("uses persisted dormant static points (%s) after switching away from an invalid static draft", async saved => {
-    server.staticPoints=saved;
-    server.putScoring.mockImplementation(async (_eventID,input) => ({...input,UpdatedAt:""}));
-    try {
-        renderPage(); const input=await screen.findByRole("spinbutton",{name:/Бали за завдання/});
-        if(saved===100) fireEvent.change(input,{target:{value:"1000"}});
-        fireEvent.click(screen.getByLabelText(/^Динамічне/));
-        fireEvent.click(screen.getByLabelText(/^Статичне/));
-        expect(screen.getByRole("spinbutton",{name:/Бали за завдання/})).toHaveProperty("value",saved===100?"1000":"1200");
-        fireEvent.click(screen.getByLabelText(/^Динамічне/));
-        fireEvent.submit(screen.getByRole("spinbutton",{name:/Максимум балів/}).closest("form")!);
-        await waitFor(()=>expect(server.putScoring).toHaveBeenCalledWith(expect.any(String),expect.objectContaining({Mode:1,StaticPoints:saved,MinPoints:100,MaxPoints:500})));
-    } finally {cleanup();server.staticPoints=100;server.putScoring.mockReset();}
-});
-
-describe("dormant static draft under the real manual-draft provider", () => {
-    beforeEach(() => {sessionStorage.clear(); server.scoringMode=1; server.staticPoints=100; server.putScoring.mockReset();});
-    afterEach(() => {cleanup();sessionStorage.clear();server.scoringMode=0;});
-    it.each(["250","1000"])("retains typed %s when the unchanged dynamic request is not dirty", async typed=>{
-        const first=renderPage(true);
-        await screen.findByRole("spinbutton",{name:/Максимум балів/});
-        fireEvent.click(screen.getByLabelText(/^Статичне/));
-        fireEvent.change(screen.getByRole("spinbutton",{name:/Бали за завдання/}),{target:{value:typed}});
-        fireEvent.click(screen.getByLabelText(/^Динамічне/));
-        expect(screen.getByRole("button",{name:"Зберегти"})).toHaveProperty("disabled",true);
-        fireEvent.submit(screen.getByRole("spinbutton",{name:/Максимум балів/}).closest("form")!);
+    it("shows the saved table, validates each field and saves it with the mode", async () => {
+        server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        renderPage();
+        await screen.findByRole("spinbutton", {name: "Легка"});
+        expect(field("Легка").value).toBe("100");
+        fireEvent.change(field("Легка"), {target: {value: "1000"}});
+        expect(document.getElementById(field("Легка").getAttribute("aria-describedby")!)?.textContent).toBe("Ціле число від 1 до 999.");
+        fireEvent.submit(field("Легка").closest("form")!);
         expect(server.putScoring).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByLabelText(/^Статичне/));
-        const field=screen.getByRole("spinbutton",{name:/Бали за завдання/});
-        expect(field).toHaveProperty("value",typed);
-        expect(field.getAttribute("aria-invalid")).toBe(String(typed==="1000"));
+        fireEvent.change(field("Легка"), {target: {value: "150"}});
+        fireEvent.submit(field("Легка").closest("form")!);
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({Mode: 0, MinPercent: 20, PointsByDifficulty: expect.objectContaining({easy: 150, insane: 500})})));
+    });
+
+    it("re-reads the cached boards after a new table, so the task list opened next has the new points", async () => {
+        server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: 60_000}}});
+        const key = ["event-exercise-boards", "3f1c2d4e-0000-4000-8000-000000000001", "a:1"];
+        let points = 100;
+        const read = vi.fn(async () => points);
+        await client.prefetchQuery({queryKey: key, queryFn: read});
+        render(<QueryClientProvider client={client}><ChallengeSettings /></QueryClientProvider>);
+        await screen.findByRole("spinbutton", {name: "Легка"});
+        // Another setting leaves the points alone: nothing is read again.
         fireEvent.click(screen.getByLabelText(/^Динамічне/));
-        first.unmount();renderPage(true);
-        await screen.findByRole("spinbutton",{name:/Максимум балів/});
-        fireEvent.click(screen.getByLabelText(/^Статичне/));
-        expect(screen.getByRole("spinbutton",{name:/Бали за завдання/})).toHaveProperty("value",typed);
+        fireEvent.submit(field("Легка").closest("form")!);
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledTimes(1));
+        expect(read).toHaveBeenCalledTimes(1);
+        points = 150;
+        await waitFor(() => expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", true));
+        fireEvent.change(field("Легка"), {target: {value: "150"}});
+        fireEvent.submit(field("Легка").closest("form")!);
+        await waitFor(() => expect(client.getQueryData(key)).toBe(150));
+        expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it("is read-only once the event has started", async () => {
+        server.status = "started";
+        renderPage();
+        expect((await screen.findByRole("spinbutton", {name: "Легка"})).matches(":disabled")).toBe(true);
+    });
+
+    it("takes the minimum as a percent of the maximum in dynamic scoring", async () => {
+        server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        renderPage(); await screen.findByRole("spinbutton", {name: "Легка"});
+        fireEvent.click(screen.getByLabelText(/^Динамічне/));
+        const min = screen.getByRole("spinbutton", {name: /^Мінімум, % від максимуму/}) as HTMLInputElement;
+        expect(min.value).toBe("20");
+        fireEvent.change(min, {target: {value: "101"}});
+        fireEvent.submit(min.closest("form")!);
+        expect(server.putScoring).not.toHaveBeenCalled();
+        fireEvent.change(min, {target: {value: "30"}});
+        fireEvent.submit(min.closest("form")!);
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({Mode: 1, MinPercent: 30, FloorAtPercent: 50})));
     });
 });
 

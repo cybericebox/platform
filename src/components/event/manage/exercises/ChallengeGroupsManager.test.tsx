@@ -26,12 +26,12 @@ const attachment: EventExerciseAttachment = {
 const config: ManageConfig = {
     EventID: "e1", LabPolicy: null, Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
     PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-    AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: null,
+    AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, MaxChoiceAttempts: 1, HintChargeMode: "reward", MaxFlagAttempts: null,
     TaskRevealMode: "all_ready", ShowStartCountdown: true, ShowFinishCountdown: true, FinishCountdownMinutes: 10, FinishCountdownMode: "before_end",
     Theme: {Brand: "#112233", Accent: "", AccentLight: "#112233", AccentDark: "#112233", AccentLive: "#112233", Version: 1}, UpdatedAt: "",
 };
 const task = (id: string, groupID: string | null = null): EventBoardChallenge => ({
-    ID: id, TaskID: id, GroupID: groupID, PrerequisiteIDs: [], Order: 0, Points: 100, EffectivePoints: 100, ScoringOverride: null,
+    ID: id, TaskID: id, GroupID: groupID, PrerequisiteIDs: [], Order: 0, Points: 100, PointsManual: false, ScoringOverride: null,
     HintsEnabled: true, Published: true, MaxFlagAttempts: null, BoardOrder: null, Snapshot: {name: id, placeholders: []}, Hints: [],
 });
 
@@ -91,12 +91,12 @@ describe("ChallengeGroupsManager group sidebar", () => {
 describe("ChallengeGroupsManager task rows", () => {
     it("show the difficulty and the points of each task", () => {
         const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
-        const sets = [{attachment, challenges: [{...task("Рахунок директора"), EffectivePoints: 22, Snapshot: {name: "Рахунок директора", difficulty: "medium", placeholders: []}}]}];
+        const sets = [{attachment, challenges: [{...task("Рахунок директора"), Points: 22, Snapshot: {name: "Рахунок директора", difficulty: "medium", placeholders: []}}]}];
         client.setQueryData(["event-exercise-attachments", "e1"], sets.map(set => set.attachment));
         client.setQueryData(["event-challenge-groups", "e1"], []);
         client.setQueryData(["event-exercise-boards", "e1", sets.map(set => `${set.attachment.ID}:${set.attachment.Revision}`).join("|")], sets);
         client.setQueryData(["event-management-config", "e1"], config);
-        client.setQueryData(["event-management-scoring", "e1"], {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0, ForceEventScoring: false, StaticPoints: null, UpdatedAt: ""});
+        client.setQueryData(["event-management-scoring", "e1"], {Mode: 0, MinPercent: 20, FloorAtPercent: 0, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}, UpdatedAt: ""});
         render(<QueryClientProvider client={client}><ChallengeGroupsManager /></QueryClientProvider>);
         const row = screen.getByText("Рахунок директора").closest(".event-group-order__task")!;
         expect(row.querySelector(".event-group-order__meta")?.textContent).toBe("Середня22 бали");
