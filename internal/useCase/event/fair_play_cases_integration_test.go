@@ -422,3 +422,34 @@ func TestFairPlayPersonExcluded(t *testing.T) {
 	require.Equal(t, second, captain, "the captaincy stays with whoever took it")
 	require.Equal(t, 2, members)
 }
+
+// The team hears once per decision, in the transaction of the decision; "nothing" says nothing; a revision tells that it changed.
+func TestFairPlayDecisionTellsTheTeamOnce(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	told := func() int {
+		return f.count(t, "SELECT count(*) FROM signal_outbox WHERE signal_type = 'participant.fair_play.decision'")
+	}
+	c := f.openCase(t, "ICE{blue-own-flag-0009}")
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning}, f.ownerID)
+	require.Error(t, err, "a warning needs a reason")
+	require.Equal(t, 0, told(), "a refused decision tells nobody")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "keep to the rules"}, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, 1, told(), "the one person of the team who sent it")
+	var payload string
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT payload::text FROM signal_outbox WHERE signal_type = 'participant.fair_play.decision'").Scan(&payload))
+	require.NotContains(t, payload, "flag", "the message names no rule")
+	require.Equal(t, 1, f.count(t, "SELECT count(*) FROM fair_play_cases WHERE id = $1 AND team_notified_at IS NOT NULL", c.ID))
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "a mistake"}, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, 2, told(), "the revision is told once more")
+
+	// a case decided as "nothing" from the start says nothing
+	f2 := newFairPlayFixture(t)
+	c2 := f2.openCase(t, "ICE{blue-own-flag-0010}")
+	_, err = f2.uc.DecideFairPlayCase(ctx, f2.eventID, c2.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing}, f2.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, 0, f2.count(t, "SELECT count(*) FROM signal_outbox WHERE signal_type = 'participant.fair_play.decision'"))
+}

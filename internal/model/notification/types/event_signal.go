@@ -117,6 +117,13 @@ func init() {
 	descriptorsByType[finishedType] = append(descriptorsByType[finishedType], VariableDescriptor{
 		Name: "finish_at", Description: "Event finish (Kyiv time)", Default: "01.10.2026 18:00",
 	})
+	// A message of fair play carries its own neutral text.
+	for _, typ := range []signalModel.Type{signalModel.TypeParticipantFairPlayDecision, signalModel.TypeParticipantFairPlayAnswer} {
+		noticeType := NotificationType(typ)
+		descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+			VariableDescriptor{Name: "message", Description: "The text of the message to the team", Default: "The jury has looked at the course of the event."},
+		)
+	}
 	teamInvitationType := NotificationType(signalModel.TypeParticipantTeamInvitationSent)
 	descriptorsByType[teamInvitationType] = append(descriptorsByType[teamInvitationType],
 		VariableDescriptor{Name: "invite_url", Description: "Team invitation acceptance link", Default: "https://example.org/join"},

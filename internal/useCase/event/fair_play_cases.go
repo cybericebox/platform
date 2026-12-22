@@ -16,14 +16,17 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
+	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	"github.com/cybericebox/backend/internal/model/usertext"
 )
 
@@ -534,6 +537,20 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	if err = txRepo.CreateFairPlayDecision(txCtx, decision); err != nil {
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to keep the decision").Err()
 	}
+	// The team is told once, in the transaction of the decision: the mark and the queueing go together. "Nothing" has no message.
+	if message != "" && len(decision.NotifyTeamIds) > 0 && tx.signalPublishers != nil {
+		if marked, markErr := txRepo.MarkFairPlayCaseNotified(txCtx, postgres.MarkFairPlayCaseNotifiedParams{ID: caseID, Now: pgtype.Timestamptz{Time: now, Valid: true}}); markErr != nil {
+			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(markErr).WithMessage("Failed to mark the case as told").Err()
+		} else if marked > 0 {
+			var extra []uuid.UUID
+			if decision.TargetUserID.Valid {
+				extra = append(extra, decision.TargetUserID.UUID)
+			}
+			if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayDecision, decision.NotifyTeamIds, extra, message, by); err != nil {
+				return FairPlayCaseDetailView{}, err
+			}
+		}
+	}
 	entry := eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionCaseDecided, ObjectType: eventJournalModel.ObjectCase, ObjectID: caseID,
 		Reason: reason, Before: eventJournalModel.Facts{"status": current.Status},
 		After: eventJournalModel.Facts{"status": string(fairPlayCaseModel.StatusDecided), "outcome": int(in.Outcome), "rule": current.Rule}}
@@ -662,4 +679,36 @@ func standingMessage(o fairPlayCaseModel.Outcome) string {
 		return usertext.FairPlayPersonExcluded
 	}
 	return ""
+}
+
+// queueFairPlayNotice publishes one signal per person of the teams (and the people named in extra): each one gets one message, through
+// the notifications of the event. It runs in the transaction of the change it announces.
+func (u *EventUseCase) queueFairPlayNotice(ctx context.Context, repo IRepository, eventID uuid.UUID, typ signalModel.Type, teamIDs, extra []uuid.UUID, message string, by uuid.UUID) error {
+	e, err := eventRepo.New(repo).GetByID(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for the message").Err()
+	}
+	recipients := map[uuid.UUID]uuid.UUID{} // user to team
+	if len(teamIDs) > 0 {
+		members, memberErr := participantRepo.New(repo).TeamMembers(ctx, eventID, teamIDs)
+		if memberErr != nil {
+			return model.ErrPlatform.WithError(memberErr).WithMessage("Failed to list the people to tell").Err()
+		}
+		for _, m := range members {
+			recipients[m.UserID] = m.TeamID
+		}
+	}
+	for _, id := range extra {
+		if _, ok := recipients[id]; !ok {
+			recipients[id] = uuid.Nil
+		}
+	}
+	publisher := u.signalPublishers(repo)
+	for userID, teamID := range recipients {
+		payload := signalModel.FairPlayNoticePayload{ScopeEventID: eventID, ActorUserID: by, SubjectUserID: userID, TeamID: teamID, EventTag: e.Tag, EventName: e.Name, Message: message}
+		if err = publisher.Publish(ctx, typ, &payload); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to queue the message").Err()
+		}
+	}
+	return nil
 }
