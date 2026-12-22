@@ -204,8 +204,8 @@
 .live-table__legend{display:inline-block;width:.55em;height:.55em;margin-right:.45em;border-radius:50%;vertical-align:.08em}
 /* “Points bars”: a thin bar under the name, as long as the share of the maximum. */
 .live-table td.live-table__name{position:relative}
-.live-table__bar{position:absolute;left:calc(var(--live-row-font) * .45);right:calc(var(--live-row-font) * .45);bottom:.12em;height:.14em;border-radius:999px;background:var(--live-line);pointer-events:none}
-.live-table__bar>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table__bar{position:absolute;overflow:hidden;left:calc(var(--live-row-font) * .45);right:calc(var(--live-row-font) * .45);bottom:.12em;height:.14em;border-radius:999px;background:var(--live-line);pointer-events:none}
+.live-table__bar>i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--live-accent);transform:translateX(calc((var(--live-bar) - 1) * 100%));transition:transform .6s}
 .live-table--medals tr.is-place-1 .live-table__bar>i{background:var(--live-place-1)}
 .live-table--medals tr.is-place-2 .live-table__bar>i{background:var(--live-place-2)}
 .live-table--medals tr.is-place-3 .live-table__bar>i{background:var(--live-place-3)}
@@ -348,7 +348,7 @@
 .live-table__line svg{flex:none;width:1em;height:1em;color:var(--live-faint)}
 .live-table__line b{margin-left:auto;font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .live-table__track{display:block;height:calc(var(--live-row-font) * .32);border-radius:calc(var(--live-row-font) * .16);background:var(--live-line);overflow:hidden}
-.live-table__track>i{display:block;width:calc(var(--live-bar) * 100%);height:100%;border-radius:inherit;background:var(--live-accent);transition:width .6s}
+.live-table__track>i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--live-accent);transform:translateX(calc((var(--live-bar) - 1) * 100%));transition:transform .6s}
 .live-table__flags{display:flex;justify-content:space-between;align-items:center}
 .live-table__flags>i{flex:none;background:var(--live-line);transition:background-color .6s}
 .live-table__flags>i.is-done{background:var(--live-accent)}
