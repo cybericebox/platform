@@ -45,6 +45,8 @@ const (
 	ActionFormCreated              = "forms.created"
 	ActionFormUpdated              = "forms.updated"
 	ActionRequirementBlocks        = "requirements.blocks_updated"
+	ActionRequirementRuleDeleted   = "requirements.rule_deleted"
+	ActionRequirementReminded      = "requirements.reminded"
 	ActionRequirementAccepted      = "requirements.accepted"
 	ActionRequirementReturned      = "requirements.returned"
 	ActionRequirementWaived        = "requirements.waived"

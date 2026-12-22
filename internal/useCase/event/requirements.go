@@ -135,3 +135,40 @@ func (u *EventUseCase) SetEventFormAssignmentBlocks(ctx context.Context, eventID
 	})
 	return view, err
 }
+
+// DeleteEventFormAssignment takes a rule away. Deliveries nobody has answered are withdrawn; the answered ones stay for the
+// organiser to read and hold nobody. One transaction, under the locks of the form and of the deliveries of the rule, so an
+// answer that comes at the same moment is either taken before (and stays) or finds nothing to answer.
+func (u *EventUseCase) DeleteEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) error {
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		if err := tx.forms.LockForm(ctx, eventID, formID); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+		}
+		form, err := tx.forms.GetForm(ctx, eventID, formID)
+		if err != nil {
+			return err
+		}
+		assignment, err := tx.assignmentOfForm(ctx, tx.forms, eventID, formID, assignmentID)
+		if err != nil {
+			return err
+		}
+		if err = tx.forms.LockAssignmentDeliveries(ctx, assignmentID); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the deliveries of the rule").Err()
+		}
+		withdrawn, err := tx.forms.WithdrawAssignmentDeliveries(ctx, assignmentID)
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to withdraw the deliveries of the rule").Err()
+		}
+		deleted, err := tx.forms.DeleteAssignment(ctx, eventID, formID, assignmentID, time.Now().UTC())
+		if err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to delete the rule").Err()
+		}
+		if !deleted {
+			return participantModel.ErrEventFormNotFoundForAnswer.Err()
+		}
+		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionRequirementRuleDeleted,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: form.Title,
+			Before: eventJournalModel.Facts{"trigger": string(assignment.Rule.Trigger), "review": string(assignment.Rule.Review), "blocks": assignment.BlocksEnabled},
+			After:  eventJournalModel.Facts{"withdrawn": withdrawn}})
+	})
+}

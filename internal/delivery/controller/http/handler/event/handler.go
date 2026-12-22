@@ -200,6 +200,7 @@ type (
 		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
 		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
 		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
+	DeleteEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) error
 		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
@@ -441,6 +442,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/assignments", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormAssignments)
 		manage.GET("forms/:formID/assignments/:assignmentID/impact", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.formAssignmentImpact)
 		manage.PUT("forms/:formID/assignments/:assignmentID/blocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentBlocks)
+	manage.DELETE("forms/:formID/assignments/:assignmentID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.deleteFormAssignment)
 		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
 		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
 		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
@@ -1667,6 +1669,33 @@ func (h *Handler) setFormAssignmentBlocks(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, value)
+}
+
+// deleteFormAssignment godoc
+// @Summary Delete a delivery rule of a form
+// @Description The rule is gone: deliveries nobody answered are withdrawn, the answered ones stay readable and hold nobody.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID} [delete]
+func (h *Handler) deleteFormAssignment(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.DeleteEventFormAssignment(ctx, id, formID, assignmentID, claims.UserID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"ok": true})
 }
 
 // reviewFormDelivery decides on the delivery of one person: accept an answer, return it with a reason, or waive the form.

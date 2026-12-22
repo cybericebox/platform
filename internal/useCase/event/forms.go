@@ -326,6 +326,10 @@ func (u *EventUseCase) lockedDelivery(ctx context.Context, eventID, formID, user
 		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form delivery").Err()
 	}
 	if delivery, err = u.forms.GetDelivery(ctx, eventID, formID, userID); err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			// Withdrawn between the read and the lock (the rule was deleted).
+			return eventFormRepo.Delivery{}, participantModel.ErrEventFormNotFoundForAnswer.Err()
+		}
 		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
 	}
 	return delivery, nil
@@ -335,6 +339,13 @@ func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, for
 	delivery, err := u.lockedDelivery(ctx, eventID, formID, userID)
 	if err != nil {
 		return err
+	}
+	if live, liveErr := u.forms.AssignmentLive(ctx, delivery.AssignmentID); liveErr != nil || !live {
+		// The rule was deleted: there is nothing to answer any more.
+		if liveErr != nil {
+			return model.ErrPlatform.WithError(liveErr).WithMessage("Failed to read the rule of the delivery").Err()
+		}
+		return participantModel.ErrEventFormNotFoundForAnswer.Err()
 	}
 	if delivery.FormVersionID != in.FormVersionID {
 		return model.ErrPlatform.WithMessage("Event form version does not match its delivery").Err()
@@ -378,7 +389,18 @@ func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, for
 		// The delivery moved on between the read and the write: the answer is not kept (the transaction is rolled back).
 		return participantModel.ErrEventFormAnswerLocked.Err()
 	}
-	return u.followTeam(ctx, delivery.AssignmentID, version.ID, userID)
+	if err = u.followTeam(ctx, delivery.AssignmentID, version.ID, userID); err != nil {
+		return err
+	}
+	return u.settleSuperseded(ctx, version.ID, now)
+}
+
+// settleSuperseded lets go of the older versions of a form once a newer one is finished.
+func (u *EventUseCase) settleSuperseded(ctx context.Context, versionID uuid.UUID, at time.Time) error {
+	if err := u.forms.SettleSuperseded(ctx, versionID, at); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to finish the older versions of the form").Err()
+	}
+	return nil
 }
 
 // followTeam gives the other members of the team the state of the delivery of one member when the requirement is of a team as a
@@ -466,6 +488,11 @@ func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, for
 		}
 		if followErr := tx.followTeam(ctx, delivery.AssignmentID, delivery.FormVersionID, userID); followErr != nil {
 			return followErr
+		}
+		if next.Done() {
+			if settleErr := tx.settleSuperseded(ctx, delivery.FormVersionID, now); settleErr != nil {
+				return settleErr
+			}
 		}
 		updated, readErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
 		if readErr != nil {
