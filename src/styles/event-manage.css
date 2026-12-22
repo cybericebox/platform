@@ -94,6 +94,8 @@
 .event-manage-heading h1{font-size:var(--ib-fs-24)}
 .event-manage-heading p:not(.event-manage-eyebrow){margin-top:var(--ib-2);color:var(--ib-dim)}
 .event-manage-heading__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ib-2)}
+/* The line under the title of the results table is long: it wraps beside the actions instead of pushing them down. */
+.event-manage-results .event-manage-heading>div:first-child{flex:1 1 320px}
 .event-manage-icon-action{display:grid;place-items:center;width:var(--ib-control-h);height:var(--ib-control-h);padding:0}
 .event-manage-eyebrow{margin-bottom:var(--ib-2);color:var(--ib-accent);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
 .event-manage-planned{max-width:880px;margin:0 auto}
@@ -941,12 +943,12 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 
 /* sidebar leftovers that are not in the DS: tooltip wrapper, add-page link, pages error line */
 .event-manage-sidebar__tip{flex:1;min-width:0}
-.event-manage-sidebar__add{color:var(--ib-on-brand-3)}
-.event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
 /* A long page name takes a second line: the list stays as wide as the menu and the name is never cut. */
 .event-manage-shell .ib-admin-side__items{grid-template-columns:minmax(0,1fr)}
 .event-manage-shell .ib-admin-side__items .ib-admin-side__item{padding-right:var(--ib-2)}
 .event-manage-shell .ib-admin-side__items .ib-admin-side__label{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.event-manage-sidebar__add{color:var(--ib-on-brand-3)}
+.event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
 .event-manage-sidebar__error button{padding:0;border:0;background:none;color:var(--ib-on-brand);font:inherit;text-decoration:underline;cursor:pointer}
 .ib-admin-side__foot .ib-tip{display:flex}
 .ib-admin-side__foot .ib-tip>.ib-admin-side__item{flex:1;min-width:0}
