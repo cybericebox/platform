@@ -8,7 +8,7 @@ import {getResultsBlockScreen} from "@/api/manageLive";
 import {ManageApiError} from "@/api/manage";
 import {LiveCanvas} from "@/components/event/live/LiveCanvas";
 import {useLiveResults} from "@/components/event/live/useLiveResults";
-import {useLiveSceneState} from "@/components/event/live/LiveScreen";
+import {liveResultsForScene, useLiveSceneState} from "@/components/event/live/LiveScreen";
 import {liveSceneLayout} from "@/components/event/live/liveScenes";
 import {livePhoneWidth} from "@/components/event/live/liveText";
 import {useElementSize} from "@/components/event/live/LiveParts";
@@ -45,7 +45,7 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
     const ratio = `${layout.screen.width} / ${layout.screen.height}`;
     return <div className="ib-block-results" data-theme-screen={layout.theme}>
         <div ref={boxRef} className={`ib-block-results__screen${stack ? " is-stacked" : ""}`} style={stack ? undefined : {aspectRatio: ratio}}>
-            <LiveCanvas layout={layout} event={event} stack={stack} stages={screen.data.Stages} results={results.data} />
+            <LiveCanvas layout={layout} event={event} stack={stack} stages={screen.data.Stages} results={liveResultsForScene(results.data, state)} />
         </div>
     </div>;
 }

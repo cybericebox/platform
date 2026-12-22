@@ -28,6 +28,8 @@ export const resultsSnapshotSchema = z.object({
     MaxPoints: z.number().int().optional(),
     // Ready numbers about the solves for a reader who gets no solve list (a screen or a results block).
     Facts: z.object({Solves: z.number().int(), SolvedTasks: z.number().int(), FirstSolve: timelineEntrySchema.nullish()}).nullish(),
+    // The event state the cut was made for (a screen shows its own screen per state); absent for staff.
+    Scene: z.enum(["before", "running", "frozen", "finished"]).optional(),
     Freeze: freezeSchema.default(noFreeze),
     Display: displaySchema.default({ChartEnabled: true, ChartTeams: 10, RowsLimit: null}),
 }).transform(value => ({...value, TotalTeams: value.TotalTeams ?? value.Scoreboard.length}));

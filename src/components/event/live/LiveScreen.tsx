@@ -124,6 +124,12 @@ function useBurnInShift(enabled: boolean): readonly [number, number] {
 // the state re-renders the screen (the canvas keeps its own clock); null
 // until the first check, so no scene is picked before the time is known.
 // `serverNow`: a server-rendered first paint already shows the state's screen.
+// The results are cut for the screen of one event state. Until the server has moved on to the state this
+// clock already shows (or the other way round), the data is not for this screen: loading, not an empty board.
+export function liveResultsForScene<T extends {Scene?: string}>(results: T | undefined, scene: string): T | undefined {
+    return results && results.Scene && results.Scene !== scene ? undefined : results;
+}
+
 export function useLiveSceneState(event: PublicEventInfo, freeze: Parameters<typeof liveSceneState>[1], serverNow?: number): LiveSceneKey | null {
     const [state, setState] = useState<LiveSceneKey | null>(() => serverNow ? liveSceneState(event, freeze, serverNow) : null);
     useEffect(() => {
@@ -236,7 +242,7 @@ export function LiveScreen({event, token, link, serverNow}: {event: PublicEventI
     const areaStyle = {padding: `${safe.y}px ${safe.x}px`, transform: shift[0] || shift[1] ? `translate(${shift[0]}px, ${shift[1]}px)` : undefined} as CSSProperties;
     return <main className={`live-fullscreen live-fullscreen--${layout.theme}${anchored ? " live-fullscreen--anchor" : ""}${stack ? " live-fullscreen--stack" : ""}${idle ? " is-idle" : ""}`} style={style}>
         <div className="live-area" style={areaStyle}>
-            <LiveCanvas layout={layout} event={event} stack={stack} stages={stages} results={shownResults} sample={preview} offlineSince={lostAt} startClock={serverNow} />
+            <LiveCanvas layout={layout} event={event} stack={stack} stages={stages} results={liveResultsForScene(shownResults, sceneState)} sample={preview} offlineSince={lostAt} startClock={serverNow} />
             {testing && <LiveScreenTest layout={layout} />}
         </div>
         <div className="live-controls" aria-label={t("live.controls")}>

@@ -11,7 +11,7 @@ import {liveSampleResults} from "@/components/event/live/liveSample";
 const api = vi.hoisted(() => ({screen: vi.fn(), useResults: vi.fn()}));
 vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), getResultsBlockScreen: api.screen}));
 vi.mock("@/components/event/live/useLiveResults", () => ({useLiveResults: api.useResults}));
-vi.mock("@/components/event/live/LiveCanvas", () => ({LiveCanvas: ({layout, stack}: {layout: {brand?: {background?: string}}; stack?: boolean}) => <div data-testid="canvas" data-stack={String(!!stack)} data-bg={layout.brand?.background ?? ""} />}));
+vi.mock("@/components/event/live/LiveCanvas", () => ({LiveCanvas: ({layout, stack, results}: {layout: {brand?: {background?: string}}; stack?: boolean; results?: unknown}) => <div data-testid="canvas" data-stack={String(!!stack)} data-results={String(!!results)} data-bg={layout.brand?.background ?? ""} />}));
 import {ResultsBlock} from "./ResultsBlock";
 
 afterEach(() => {cleanup(); vi.clearAllMocks();});
@@ -37,6 +37,18 @@ describe("ResultsBlock", () => {
         expect(api.screen).toHaveBeenCalledWith("e", {page: "results", block: "res"});
         expect(api.useResults).toHaveBeenLastCalledWith("e", true, expect.objectContaining({block: {page: "results", block: "res"}}));
         expect(JSON.stringify(answer)).not.toContain("Token");
+    });
+
+    it("shows loading, not an empty board, while the data is cut for another state of the event", async () => {
+        const answer: LiveScreenByLink = {Event: event, Layout: defaultLiveLayout, Screen: {ID: "s", Name: "Main"}, Stages: []};
+        api.screen.mockResolvedValue(answer);
+        api.useResults.mockReturnValue({results: {data: {...liveSampleResults(Date.now()), Scene: "before"}, isError: false}, stream: "open"});
+        mount();
+        expect((await screen.findByTestId("canvas")).dataset.results).toBe("false");
+        api.useResults.mockReturnValue({results: {data: {...liveSampleResults(Date.now()), Scene: "running"}, isError: false}, stream: "open"});
+        cleanup();
+        mount();
+        expect((await screen.findByTestId("canvas")).dataset.results).toBe("true");
     });
 
     it("says nothing is shown when the page or the results are closed", async () => {
