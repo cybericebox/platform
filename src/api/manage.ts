@@ -98,6 +98,8 @@ export const ManageScoringSchema = z.object({
     ForceEventScoring: z.boolean(),
     // Static scoring's one value; null = each task's own points.
     StaticPoints: z.number().int().nullish().transform(value => value ?? null),
+    // Percent of a task's maximum for the first, second and third solve; all zero is off. Absent from an older backend.
+    FirstSolveBonus: z.tuple([z.number().int(), z.number().int(), z.number().int()]).optional(),
     UpdatedAt: z.string(),
 });
 export type ManageScoring = z.infer<typeof ManageScoringSchema>;

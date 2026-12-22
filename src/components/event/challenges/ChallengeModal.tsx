@@ -133,6 +133,7 @@ function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
         <span className="event-cmodal__solved-main">
             <b>{t("challenges.modal.solved")}</b>
             <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>
+            {(challenge.FirstSolveBonus ?? 0) > 0 && <small>{t("challenges.modal.solvedBonus", {bonus: challenge.FirstSolveBonus!})}</small>}
             {when && <small>{when}</small>}
         </span>
     </div>;
