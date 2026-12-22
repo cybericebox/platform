@@ -116,8 +116,8 @@ func NewExercise(name, description string, tags []string, createdBy uuid.UUID, n
 	e := Exercise{
 		ID:          uuid.Must(uuid.NewV7()),
 		AccessLevel: AccessNone,
-		CreatedAt: now,
-		CreatedBy: uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
+		CreatedAt:   now,
+		CreatedBy:   uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
 	}
 	if err := e.UpdateIdentity(name, description, tags, createdBy, now); err != nil {
 		return Exercise{}, err

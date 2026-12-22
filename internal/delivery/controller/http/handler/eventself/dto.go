@@ -161,9 +161,11 @@ type bigTaskResponse struct {
 	Name     string          `json:"Name"`
 	Story    json.RawMessage `json:"Story" swaggertype:"object"`
 	CoverURL *string         `json:"CoverURL"`
-	Order    int32           `json:"Order"`
-	State    string          `json:"State"`
-	Reason   string          `json:"Reason"`
+	// Files are the files of the whole module; empty while it is closed.
+	Files  []challengeFileResponse `json:"Files"`
+	Order  int32                   `json:"Order"`
+	State  string                  `json:"State"`
+	Reason string                  `json:"Reason"`
 	// OpensAt is set only for the reason "time".
 	OpensAt  *time.Time `json:"OpensAt"`
 	ClosesAt *time.Time `json:"ClosesAt"`
@@ -194,7 +196,11 @@ func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 		for _, item := range task.After {
 			after = append(after, bigTaskAfterResponse{ID: item.ID, Name: item.Name})
 		}
-		out.BigTasks = append(out.BigTasks, bigTaskResponse{ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+		files := make([]challengeFileResponse, 0, len(task.Files))
+		for _, f := range task.Files {
+			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
+		}
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Files: files, ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
 			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
 	}
 	for _, item := range v.Blocking {
@@ -663,9 +669,8 @@ type participantEventInfoResponse struct {
 	TeamAdmitted        *bool      `json:"TeamAdmitted"`
 	MinTeamSize         int32      `json:"MinTeamSize"`
 	MaxTeamSize         int32      `json:"MaxTeamSize"`
-	// ShowDifficulty and HintsDisabled (hints hidden for every task).
+	// ShowDifficulty.
 	ShowDifficulty bool `json:"ShowDifficulty"`
-	HintsDisabled  bool `json:"HintsDisabled"`
 	// HasInfrastructureChallenges: infrastructure allowed AND an active
 	// exercise has a lab topology.
 	HasInfrastructureChallenges bool `json:"HasInfrastructureChallenges"`
@@ -690,7 +695,7 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		Participation: participation, RealName: v.RealName, Pseudonym: v.Pseudonym, DisplayName: v.DisplayName,
 		AllowPseudonyms: v.AllowPseudonyms, PseudonymEditable: v.PseudonymEditable, TeamID: v.TeamID, TeamAdmitted: v.TeamAdmitted,
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
-		ShowDifficulty: v.ShowDifficulty, HintsDisabled: v.HintsDisabled, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
+		ShowDifficulty: v.ShowDifficulty, HasInfrastructureChallenges: v.HasInfrastructureChallenges,
 		HintChargeMode: hintChargeModeName(v.HintChargeMode),
 		BoardView:      v.BoardView.String(),
 	}

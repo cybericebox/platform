@@ -113,6 +113,9 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 
 (`check.state` and `narrative` are part of 1.0 too.)
 
+* `narrative.files[]` (2.0 only): files of the whole module, written like the attachments of a task
+  (`{file, name?}`). A participant gets them where the module opens, only while it is open to them.
+
 ### Rules the import holds that the schema does not say
 
 * The example must be a ZIP with every file the document names and no other file.

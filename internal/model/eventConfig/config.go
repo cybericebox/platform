@@ -84,12 +84,10 @@ type EventConfig struct {
 	MinTeamSize            *int32
 	MaxTeams               *int32
 	AllowPseudonyms        bool
-	// ShowDifficulty is a participant presentation toggle. HintsDisabled hides
-	// hints of every task (it can only hide them; each task decides otherwise).
+	// ShowDifficulty is a participant presentation toggle.
 	ShowDifficulty bool
 	// BoardView is read with the row; it is written by its own query, not by Update.
-	BoardView     BoardView
-	HintsDisabled bool
+	BoardView BoardView
 	// HintChargeMode: how unlocked hint costs are charged (W4).
 	HintChargeMode HintChargeMode
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
@@ -148,7 +146,6 @@ type ConfigInput struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
-	HintsDisabled          bool
 	HintChargeMode         HintChargeMode
 	MaxFlagAttempts        *int32
 	MaxChoiceAttempts      *int32
@@ -285,7 +282,6 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	c.MaxTeams = cloneLimit(in.MaxTeams)
 	c.AllowPseudonyms = in.AllowPseudonyms
 	c.ShowDifficulty = in.ShowDifficulty
-	c.HintsDisabled = in.HintsDisabled
 	if !in.HintChargeMode.Valid() {
 		return ErrHintChargeModeInvalid.Err()
 	}

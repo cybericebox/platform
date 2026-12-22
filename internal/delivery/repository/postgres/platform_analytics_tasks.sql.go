@@ -28,7 +28,7 @@ WITH evs AS (
     FROM event_exercises ee
     JOIN exercises ex ON ex.id = ee.exercise_id AND ex.scope = 0
     JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6
+    JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ee.open_mode <> 4 AND ec.task_type <> 6
     WHERE ee.event_id IN (SELECT id FROM evs)
       AND ee.status <> 2
       AND ($4::text IS NULL OR $4::text = ANY (pinned.tags))

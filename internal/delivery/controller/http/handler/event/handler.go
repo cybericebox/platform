@@ -25,6 +25,7 @@ import (
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
@@ -244,10 +245,12 @@ type (
 		UpdateChallengeGroup(ctx context.Context, eventID, groupID uuid.UUID, in eventUseCase.UpdateChallengeGroupInput) (eventUseCase.ChallengeGroupView, error)
 		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
 		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
-		SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error
 		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
 		PreviewStageTeamsFromRating(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.RatingPreviewInput) (eventUseCase.RatingPreviewView, error)
-		BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error)
+		GetModuleShowing(ctx context.Context, eventID uuid.UUID) (eventUseCase.ModuleShowingView, error)
+		SetModulesShowing(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, showing eventExerciseModel.Showing) (int, error)
+		GetEventHints(ctx context.Context, eventID uuid.UUID) (eventUseCase.HintsSwitchView, error)
+		SetEventHints(ctx context.Context, eventID uuid.UUID, enabled bool) (eventUseCase.HintsSwitchView, error)
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
 		SetEventExerciseStage(ctx context.Context, eventID, eventExerciseID uuid.UUID, stageID *uuid.UUID) (eventUseCase.EventExerciseView, error)
@@ -568,7 +571,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("exercises/:exerciseID/revert", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.revertEventExercise)
 		manage.DELETE("exercises/:exerciseID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.detachEventExercise)
 		manage.PUT("exercises/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseOrder)
-		manage.PUT("exercises/bulk/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkSetEventExerciseVisibility)
+		manage.GET("showing", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead), nil), h.requireRead, h.getModuleShowing)
+		manage.PUT("exercises/bulk/showing", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkSetEventExerciseShowing)
+		manage.GET("hints", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksRead), nil), h.requireRead, h.getEventHints)
+		manage.PUT("hints", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventHints)
 		manage.PUT("exercises/bulk/scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkSetEventExerciseScoring)
 		manage.POST("exercises/bulk/detach", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.bulkDetachEventExercises)
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID/hints", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateChallengeHintCosts)
@@ -580,7 +586,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("exercises/:exerciseID/challenges/scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.bulkUpdateChallengeScoring)
 		manage.PUT("exercises/:exerciseID/challenges/:challengeID/relations", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateEventChallengeRelations)
 		manage.PUT("exercises/:exerciseID/challenges/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderEventChallenges)
-		manage.PUT("exercises/:exerciseID/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseVisibility)
 		manage.PUT("exercises/:exerciseID/stage", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseStage)
 		manage.PUT("exercises/:exerciseID/placement", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExercisePlacement)
 		manage.GET("stages", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.listEventStages)
@@ -1031,33 +1036,6 @@ func (h *Handler) reorderGroupChallenges(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, nil)
-}
-
-// setEventExerciseVisibility godoc
-// @Summary Show or hide every task of one set on the participant board (a set is all-or-nothing)
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param exerciseID path string true "event exercise attachment ID"
-// @Param body body setEventExerciseVisibilityRequest true "visibility"
-// @Success 200 {object} response.Response
-// @Router /events/{id}/manage/exercises/{exerciseID}/visibility [put]
-func (h *Handler) setEventExerciseVisibility(ctx *gin.Context) {
-	eventID, exerciseID, _, ok := parseEventExerciseParams(ctx)
-	if !ok {
-		return
-	}
-	var req setEventExerciseVisibilityRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	if err := h.useCase.SetEventExerciseVisibility(ctx, eventID, exerciseID, req.Published); err != nil {
-		response.AbortWithError(ctx, err)
-		return
-	}
-	response.AbortWithSuccess(ctx)
 }
 
 // listChallengeGroups godoc

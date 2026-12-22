@@ -199,7 +199,7 @@ func TestEventInfoSeparatesApplicantFromApprovedParticipant(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"UseVPN":true`) || strings.Contains(w.Body.String(), `"Infrastructure":`) {
 		t.Fatalf("approved projection mismatch: %d %s", w.Code, w.Body.String())
 	}
-	for _, expected := range []string{`"ShowDifficulty":false`, `"HintsDisabled":false`, `"HasInfrastructureChallenges":false`} {
+	for _, expected := range []string{`"ShowDifficulty":false`, `"HasInfrastructureChallenges":false`} {
 		if !strings.Contains(w.Body.String(), expected) {
 			t.Fatalf("participant info misses %s: %s", expected, w.Body.String())
 		}
@@ -609,6 +609,10 @@ func TestLivePollIntervalUsesBoundedOptionalSeconds(t *testing.T) {
 func (fakeUseCase) OwnStandVPNReady(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
 }
+func (fakeUseCase) StreamOwnBigTaskFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, nil
+}
+
 func (fakeUseCase) StreamOwnBigTaskCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
 	return nil, mediaModel.File{}, nil
 }

@@ -30,6 +30,7 @@ type Queries interface {
 	ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error)
 	ListEventCatalogTags(ctx context.Context, arg postgres.ListEventCatalogTagsParams) ([]postgres.ListEventCatalogTagsRow, error)
 	UpdateEventExercisePlacement(ctx context.Context, arg postgres.UpdateEventExercisePlacementParams) (postgres.EventExercise, error)
+	SetEventExerciseShowing(ctx context.Context, arg postgres.SetEventExerciseShowingParams) (int64, error)
 	OpenEventExercise(ctx context.Context, arg postgres.OpenEventExerciseParams) (postgres.EventExercise, error)
 	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseAfterRow, error)
@@ -48,6 +49,7 @@ func (r *Repository) Create(ctx context.Context, value eventExerciseModel.EventE
 		ID: value.ID, EventID: value.EventID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID,
 		VariantMode: int16(value.VariantMode), FixedVariantIndex: nullableInt32(value.FixedVariantIndex), Revision: value.Revision,
 		Status: int16(value.Status), ReplacesEventExerciseID: nullableUUID(value.ReplacesID), CreatedAt: value.CreatedAt, CreatedBy: value.CreatedBy,
+		OpenMode: int16(value.OpenMode),
 	})
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, err
@@ -121,7 +123,8 @@ func ToDomain(row postgres.EventExercise) eventExerciseModel.EventExercise {
 		detachedAt = &value
 	}
 	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID),
-		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt)}
+		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt),
+		OpenAfterSeconds: secondsFromDB(row.OpenAfterSeconds), CloseAfterSeconds: secondsFromDB(row.CloseAfterSeconds)}
 }
 
 func stageIDFromDB(value uuid.NullUUID) *uuid.UUID {
@@ -210,7 +213,9 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 		link := ToDomain(postgres.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: row.VariantMode,
 			FixedVariantIndex: row.FixedVariantIndex, Revision: row.Revision, Status: row.Status, ReplacesEventExerciseID: row.ReplacesEventExerciseID,
 			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID,
-			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt})
+			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt,
+			OpenAfterSeconds: row.OpenAfterSeconds, CloseAfterSeconds: row.CloseAfterSeconds})
+		link.ShownAt = knownTime(row.ShownAt)
 		out = append(out, Detail{AfterIDs: row.AfterIds, NarrativeJSON: row.Narrative, EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
 			VersionNumber: row.VersionNumber, LatestVersionNumber: row.LatestVersionNumber, ForkedFromExerciseID: row.ForkedFromExerciseID,
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,
@@ -340,6 +345,35 @@ func (r *Repository) CatalogTags(ctx context.Context, eventID uuid.UUID, prefix 
 	return out, nil
 }
 
+// knownTime reads a moment a query answers with the epoch when it is not known.
+func knownTime(value time.Time) *time.Time {
+	if value.Unix() <= 0 {
+		return nil
+	}
+	return &value
+}
+
+func secondsFromDB(value pgtype.Int4) *int32 {
+	if !value.Valid {
+		return nil
+	}
+	v := value.Int32
+	return &v
+}
+
+func seconds(value *int32) pgtype.Int4 {
+	if value == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: *value, Valid: true}
+}
+
+// SetShowing gives active modules one "show" setting; returns how many changed.
+func (r *Repository) SetShowing(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, s eventExerciseModel.Showing) (int64, error) {
+	return r.q.SetEventExerciseShowing(ctx, postgres.SetEventExerciseShowingParams{EventID: eventID, Ids: ids, OpenMode: int16(s.OpenMode),
+		OpenAt: timestamptz(s.OpenAt), OpenAfterSeconds: seconds(s.OpenAfterSeconds), CloseAt: timestamptz(s.CloseAt), CloseAfterSeconds: seconds(s.CloseAfterSeconds)})
+}
+
 func timeFromDB(value pgtype.Timestamptz) *time.Time {
 	if !value.Valid {
 		return nil
@@ -357,7 +391,8 @@ func timestamptz(value *time.Time) pgtype.Timestamptz {
 
 // SetPlacement stores the order, the way of opening and the times of an active attachment; ErrNoRows when it is not active.
 func (r *Repository) SetPlacement(ctx context.Context, eventID, id uuid.UUID, p eventExerciseModel.Placement) (eventExerciseModel.EventExercise, error) {
-	row, err := r.q.UpdateEventExercisePlacement(ctx, postgres.UpdateEventExercisePlacementParams{ID: id, EventID: eventID, SortOrder: p.SortOrder, OpenMode: int16(p.OpenMode), OpenAt: timestamptz(p.OpenAt), CloseAt: timestamptz(p.CloseAt)})
+	row, err := r.q.UpdateEventExercisePlacement(ctx, postgres.UpdateEventExercisePlacementParams{ID: id, EventID: eventID, SortOrder: p.SortOrder, OpenMode: int16(p.OpenMode), OpenAt: timestamptz(p.OpenAt), CloseAt: timestamptz(p.CloseAt),
+		OpenAfterSeconds: seconds(p.OpenAfterSeconds), CloseAfterSeconds: seconds(p.CloseAfterSeconds)})
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}

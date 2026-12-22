@@ -141,7 +141,8 @@ func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versio
 
 func toEventExerciseView(value eventExerciseModel.EventExercise) EventExerciseView {
 	return EventExerciseView{ID: value.ID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID, VariantMode: value.VariantMode, FixedVariantIndex: value.FixedVariantIndex, Revision: value.Revision, Status: value.Status, ReplacesID: value.ReplacesID, SupersededAt: value.SupersededAt, DetachedAt: value.DetachedAt, CreatedAt: value.CreatedAt, StageID: value.StageID,
-		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, OpenedAt: value.OpenedAt, After: []uuid.UUID{}}
+		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, OpenedAt: value.OpenedAt, After: []uuid.UUID{},
+		OpenAfterSeconds: value.OpenAfterSeconds, CloseAfterSeconds: value.CloseAfterSeconds, ShownAt: value.ShownAt}
 }
 
 // ListEventExercises returns every attachment with names, catalog version
@@ -615,10 +616,6 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
 	}
-	setShown := false
-	for _, challenge := range board {
-		setShown = setShown || challenge.Published
-	}
 	// A challenge stays whenever the new version has the same task (by id, or by name when a re-import re-issued
 	// the ids): its row, group, order, points, publication and team copies are kept, only the content is refreshed.
 	match := matchBoardTasks(board, tasks)
@@ -676,8 +673,6 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 		if newErr != nil {
 			return eventExerciseModel.EventExercise{}, newErr
 		}
-		// A new task follows its set's visibility (a set is all-or-nothing).
-		challenge.SetPublished(setShown)
 		addedIDs = append(addedIDs, challenge.ID)
 		if _, err = challenges.Create(ctx, challenge); err != nil {
 			return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to materialize event challenge").Err()

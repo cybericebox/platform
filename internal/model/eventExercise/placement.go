@@ -16,10 +16,39 @@ const (
 	OpenAtTime
 	// OpenByButton: the organizer opens it by the button (the button itself comes with the start of a part).
 	OpenByButton
+	// OpenAfterStart: it opens OpenAfterSeconds after the start of its part (or of the event).
+	OpenAfterStart
+	// OpenNotChosen: nobody chose when it shows, so it does not. A module is attached like that.
+	OpenNotChosen
 )
 
+// MaxShowingSeconds bounds the relative times of a module.
+const MaxShowingSeconds = 366 * 24 * 60 * 60
+
 // Valid reports a known mode.
-func (m OpenMode) Valid() bool { return m == OpenWithPart || m == OpenAtTime || m == OpenByButton }
+func (m OpenMode) Valid() bool { return m >= OpenWithPart && m <= OpenNotChosen }
+
+// Showing is the one setting of when a module shows and until when it lives.
+type Showing struct {
+	OpenMode OpenMode
+	// OpenAt is set exactly for OpenAtTime, OpenAfterSeconds exactly for OpenAfterStart.
+	OpenAt           *time.Time
+	OpenAfterSeconds *int32
+	// At most one of CloseAt and CloseAfterSeconds (after it showed); neither: to the end of the event.
+	CloseAt           *time.Time
+	CloseAfterSeconds *int32
+}
+
+// Validate checks the setting on its own.
+func (s Showing) Validate() error {
+	seconds := func(v *int32) bool { return v == nil || (*v > 0 && *v <= MaxShowingSeconds) }
+	if !s.OpenMode.Valid() || (s.OpenMode == OpenAtTime) != (s.OpenAt != nil) ||
+		(s.OpenMode == OpenAfterStart) != (s.OpenAfterSeconds != nil) || !seconds(s.OpenAfterSeconds) || !seconds(s.CloseAfterSeconds) ||
+		(s.CloseAt != nil && s.CloseAfterSeconds != nil) || (s.OpenAt != nil && s.CloseAt != nil && !s.OpenAt.Before(*s.CloseAt)) {
+		return ErrEventExercisePlacementInvalid.Err()
+	}
+	return nil
+}
 
 const (
 	// MaxAfter bounds the big tasks one big task comes after.
@@ -28,15 +57,11 @@ const (
 	MaxSortOrder = 10000
 )
 
-// Placement is where a big task stands in the event: its order, how it opens, when it closes (optional) and the big tasks
-// it comes after (it opens for a team once the team finished all of them).
+// Placement is where a big task stands in the event: its order, when it shows and the big tasks it comes after (it
+// opens for a team once the team finished all of them).
 type Placement struct {
 	SortOrder int32
-	OpenMode  OpenMode
-	// OpenAt is set exactly for OpenAtTime.
-	OpenAt *time.Time
-	// CloseAt is optional, after OpenAt when both are set.
-	CloseAt *time.Time
+	Showing
 	// After are the other big tasks of the same event this one comes after.
 	After []uuid.UUID
 }
@@ -45,14 +70,11 @@ type Placement struct {
 // the tasks it comes after (no repeat, not itself, at most MaxAfter). That the tasks belong to the event and that the
 // list makes no cycle are checked where the other tasks are known (AfterCycle).
 func (p Placement) Validate(id uuid.UUID) error {
-	if !p.OpenMode.Valid() || p.SortOrder < 0 || p.SortOrder > MaxSortOrder {
+	if p.SortOrder < 0 || p.SortOrder > MaxSortOrder {
 		return ErrEventExercisePlacementInvalid.Err()
 	}
-	if (p.OpenMode == OpenAtTime) != (p.OpenAt != nil) {
-		return ErrEventExercisePlacementInvalid.Err()
-	}
-	if p.OpenAt != nil && p.CloseAt != nil && !p.OpenAt.Before(*p.CloseAt) {
-		return ErrEventExercisePlacementInvalid.Err()
+	if err := p.Showing.Validate(); err != nil {
+		return err
 	}
 	if len(p.After) > MaxAfter {
 		return ErrEventExerciseAfterInvalid.Err()
@@ -110,14 +132,16 @@ func (e EventExercise) CanPress() error {
 }
 
 // IsOpen is the read rule: is the big task open for the teams at now. By the button it is open when OpenedAt is set and
-// not in the future; at a time, when OpenAt has come; with its part it is open as far as this task goes (the part
+// not in the future; at a time or after the start, when OpenAt (as the read counted it) has come; not chosen, never; with its part it is open as far as this task goes (the part
 // decides). The closing time and the "after" links are not part of this rule.
 func (e EventExercise) IsOpen(now time.Time) bool {
 	switch e.OpenMode {
 	case OpenByButton:
 		return e.OpenedAt != nil && !e.OpenedAt.After(now)
-	case OpenAtTime:
+	case OpenAtTime, OpenAfterStart:
 		return e.OpenAt != nil && !e.OpenAt.After(now)
+	case OpenNotChosen:
+		return false
 	default:
 		return true
 	}

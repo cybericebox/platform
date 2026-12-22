@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
@@ -59,47 +58,8 @@ func TestReorderGroupChallenges_RejectsIncompleteOrder(t *testing.T) {
 	}
 }
 
-func TestSetEventExerciseVisibility_ShowsTheWholeSet(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
-	eventID, attachmentID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	now := time.Now()
-	q.EXPECT().GetEventExerciseByID(gomock.Any(), postgres.GetEventExerciseByIDParams{ID: attachmentID, EventID: eventID}).
-		Return(postgres.EventExercise{ID: attachmentID, EventID: eventID, Status: int16(eventExerciseModel.StatusActive), CreatedAt: now}, nil)
-	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{
-		{ID: uuid.Must(uuid.NewV7()), EventExerciseID: attachmentID, Published: true, CreatedAt: now},
-		{ID: uuid.Must(uuid.NewV7()), EventExerciseID: attachmentID, Published: false, CreatedAt: now},
-	}, nil)
-	q.EXPECT().SetEventExerciseChallengesPublished(gomock.Any(), postgres.SetEventExerciseChallengesPublishedParams{Published: true, EventExerciseID: attachmentID}).Return(nil)
-	// Newly shown tasks open at once where their assignment is ready (the
-	// stand rule: before the strict barrier only static ones).
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true, CreatedAt: now, AvailableFrom: now}, nil)
-	q.EXPECT().GetEventStandRollout(gomock.Any(), eventID).Return(postgres.EventStandRollout{}, pgx.ErrNoRows)
-	q.EXPECT().PublishAvailableTeamChallenges(gomock.Any(), postgres.PublishAvailableTeamChallengesParams{EventID: eventID, LabsOpen: false}).Return(nil, nil)
-
-	if err := uc.SetEventExerciseVisibility(context.Background(), eventID, attachmentID, true); err != nil {
-		t.Fatalf("SetEventExerciseVisibility: %v", err)
-	}
-}
-
-func TestSetEventExerciseVisibility_NoChangeWritesNothing(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
-	eventID, attachmentID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	now := time.Now()
-	q.EXPECT().GetEventExerciseByID(gomock.Any(), gomock.Any()).
-		Return(postgres.EventExercise{ID: attachmentID, EventID: eventID, Status: int16(eventExerciseModel.StatusActive), CreatedAt: now}, nil)
-	q.EXPECT().ListEventChallenges(gomock.Any(), attachmentID).Return([]postgres.EventChallenge{{ID: uuid.Must(uuid.NewV7()), EventExerciseID: attachmentID, CreatedAt: now}}, nil)
-
-	if err := uc.SetEventExerciseVisibility(context.Background(), eventID, attachmentID, false); err != nil {
-		t.Fatalf("SetEventExerciseVisibility: %v", err)
-	}
-}
-
-// A task the new version adds follows its set's visibility.
-func TestUpdateEventExercise_NewTaskFollowsSetVisibility(t *testing.T) {
+// A task the new version adds is seen together with its module.
+func TestUpdateEventExercise_NewTaskIsSeenWithItsModule(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
 	unit := &testUoW{}

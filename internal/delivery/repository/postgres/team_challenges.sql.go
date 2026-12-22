@@ -359,8 +359,9 @@ SELECT tc.id,
                WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
-       ee.open_at,
-       ee.close_at,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
        ee.opened_at,
        COALESCE(NOT EXISTS (SELECT 1
                             FROM event_exercise_after a
@@ -398,8 +399,8 @@ type GetTeamTaskAccessFactsRow struct {
 	Withdrawn           bool               `json:"withdrawn"`
 	EventExerciseID     uuid.UUID          `json:"event_exercise_id"`
 	OpenMode            int16              `json:"open_mode"`
-	OpenAt              pgtype.Timestamptz `json:"open_at"`
-	CloseAt             pgtype.Timestamptz `json:"close_at"`
+	OpenAt              time.Time          `json:"open_at"`
+	CloseAt             time.Time          `json:"close_at"`
 	OpenedAt            pgtype.Timestamptz `json:"opened_at"`
 	AfterDone           bool               `json:"after_done"`
 	StagePhase          int16              `json:"stage_phase"`
@@ -725,8 +726,9 @@ const listTeamBigTasks = `-- name: ListTeamBigTasks :many
 SELECT ee.id,
        ee.sort_order,
        ee.open_mode,
-       ee.open_at,
-       ee.close_at,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
        ee.opened_at,
        pinned.name::text AS name,
        pinned.narrative AS narrative,
@@ -766,8 +768,8 @@ type ListTeamBigTasksRow struct {
 	ID         uuid.UUID          `json:"id"`
 	SortOrder  int32              `json:"sort_order"`
 	OpenMode   int16              `json:"open_mode"`
-	OpenAt     pgtype.Timestamptz `json:"open_at"`
-	CloseAt    pgtype.Timestamptz `json:"close_at"`
+	OpenAt     time.Time          `json:"open_at"`
+	CloseAt    time.Time          `json:"close_at"`
 	OpenedAt   pgtype.Timestamptz `json:"opened_at"`
 	Name       string             `json:"name"`
 	Narrative  []byte             `json:"narrative"`

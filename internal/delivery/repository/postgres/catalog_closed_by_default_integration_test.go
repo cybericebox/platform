@@ -34,7 +34,7 @@ func TestCatalogClosedByDefault(t *testing.T) {
 	m, err := migrate.NewWithDatabaseInstance("file://migrations", "postgres", driver)
 	require.NoError(t, err)
 	defer func() { _, _ = m.Close() }()
-	require.NoError(t, m.Migrate(300))
+	require.NoError(t, m.Migrate(301))
 
 	now := time.Now()
 	event := func(tag, name string, startedAgo time.Duration) uuid.UUID {

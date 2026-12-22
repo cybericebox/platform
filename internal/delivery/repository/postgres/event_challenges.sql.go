@@ -315,14 +315,14 @@ func (q *Queries) GetEventChallengeForEvent(ctx context.Context, arg GetEventCha
 const getEventContentStatistics = `-- name: GetEventContentStatistics :one
 WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
-           count(*) FILTER (WHERE ec.published)::bigint AS published_challenge_count,
+           count(*) FILTER (WHERE ec.published AND ee.open_mode <> 4)::bigint AS published_challenge_count,
            COALESCE(sum(
                ec.points
                -- plus the bonus of the first place, where the task can give it
                + CASE WHEN e.scoring_mode IN (0, 1) AND ec.task_type = 0
                            AND (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) IN (0, 1)
                       THEN round(ec.points * e.first_solve_bonus_1 / 100.0)::integer
-                      ELSE 0 END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
+                      ELSE 0 END) FILTER (WHERE ec.published AND ee.open_mode <> 4), 0)::bigint AS published_max_points
     FROM event_challenges ec
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
     JOIN events e ON e.id = ee.event_id

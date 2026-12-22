@@ -103,6 +103,8 @@ type PreviewBigTask struct {
 	Name     string          `json:"Name"`
 	Story    json.RawMessage `json:"Story" swaggertype:"object"`
 	CoverURL *string         `json:"CoverURL"`
+	// Files are the files of the whole module.
+	Files []ChallengeFileView `json:"Files"`
 }
 
 type PreviewBoard struct {
@@ -234,6 +236,7 @@ func (u *EventUseCase) validatePreviewSelections(ctx context.Context, event uuid
 	}
 	return stored, views, nil
 }
+
 // inPreviewSample reports whether the platform sample holds this version.
 func (u *EventUseCase) inPreviewSample(ctx context.Context, versionID uuid.UUID) (bool, error) {
 	sample, err := u.storedPreviewDefaults(ctx)
@@ -875,7 +878,10 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			continue
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
-		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story}
+		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story, Files: narrativeFiles(version.Narrative)}
+		if e = u.fillModuleFileSizes(ctx, bigTask.Files); e != nil {
+			return PreviewBoard{}, e
+		}
 		if version.Narrative.CoverFileID != nil {
 			cover := fmt.Sprintf("/api/events/%s/manage/participant-preview/selections/%s/cover", event, selection)
 			bigTask.CoverURL = &cover
@@ -1067,6 +1073,31 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 		return nil, mediaModel.File{}, previewUnavailable()
 	}
 	return u.brandMedia.StreamFile(ctx, fileID)
+}
+
+// StreamPreviewModuleFile opens a file of the whole module of a selection of the preview.
+func (u *EventUseCase) StreamPreviewModuleFile(ctx context.Context, event, user, selection, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+		return nil, mediaModel.File{}, err
+	}
+	items, _, err := u.previewSelections(ctx, event)
+	if err != nil {
+		return nil, mediaModel.File{}, previewFailure(err)
+	}
+	for _, item := range items {
+		if selectionIdentity(item.ExerciseVersionID, item.VariantID) != selection {
+			continue
+		}
+		version, _, _, versionErr := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+		if versionErr != nil {
+			return nil, mediaModel.File{}, versionErr
+		}
+		if u.brandMedia == nil || !slices.ContainsFunc(version.Narrative.Files, func(file exerciseModel.AttachmentRef) bool { return file.FileID == fileID }) {
+			return nil, mediaModel.File{}, previewUnavailable()
+		}
+		return u.brandMedia.StreamFile(ctx, fileID)
+	}
+	return nil, mediaModel.File{}, previewUnavailable()
 }
 
 // StreamPreviewCover opens the cover of the big task of a selection of the preview, for a person who may preview.

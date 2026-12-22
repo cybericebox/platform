@@ -451,22 +451,18 @@ func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUI
 			return nil, err
 		}
 	}
-	return applyBoardPresentation(views, config.ShowDifficulty, config.HintsDisabled), nil
+	return applyBoardPresentation(views, config.ShowDifficulty), nil
 }
 
 // applyBoardPresentation makes the moderators board show what the participants' board shows: "show difficulty"
-// off hides the difficulty of every task, "hints" off hides the hints.
+// off hides the difficulty of every task.
 func applyBoardPresentation(
 	views []OwnChallengeView,
-	showDifficulty, hintsDisabled bool,
+	showDifficulty bool,
 ) []OwnChallengeView {
 	for i := range views {
 		if !showDifficulty {
 			views[i].Snapshot = withoutDifficulty(views[i].Snapshot)
-		}
-		if hintsDisabled {
-			views[i].HintsEnabled = false
-			views[i].Hints = nil
 		}
 	}
 	return views
@@ -557,6 +553,13 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the big tasks of the team").Err()
 	}
 	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
+	moduleFiles := make([][]ChallengeFileView, len(result.BigTasks))
+	for i := range result.BigTasks {
+		moduleFiles[i] = result.BigTasks[i].Files
+	}
+	if err = u.fillModuleFileSizes(ctx, moduleFiles...); err != nil {
+		return ownBoardResult{}, err
+	}
 	for i := range result.BigTasks {
 		if result.BigTasks[i].CoverFileID != nil {
 			cover := BigTaskCoverURL(eventID, result.BigTasks[i].ID)
@@ -575,17 +578,6 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	if withHints {
 		if unlocks, err = u.teamUnlocks(ctx, access.TeamID); err != nil {
 			return ownBoardResult{}, err
-		}
-		// Hints show only where the task enables them and the event does not
-		// disable them for every task.
-		config, configErr := u.configs.Get(ctx, eventID)
-		if configErr != nil {
-			return ownBoardResult{}, model.ErrPlatform.WithError(configErr).WithMessage("Failed to get event config").Err()
-		}
-		if config.HintsDisabled {
-			for i := range rows {
-				rows[i].HintsEnabled = false
-			}
 		}
 	}
 	onBoard := func(r teamChallengeModel.Readiness) bool { return r == teamChallengeModel.ReadinessPublished }

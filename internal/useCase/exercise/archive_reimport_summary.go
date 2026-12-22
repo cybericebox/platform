@@ -67,7 +67,8 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 	if narrativeChanged(source.Narrative, target.Narrative, sourceHashes, targetHashes) {
 		summary.MetadataChanged = true
 	}
-	oldFiles, newFiles := importFiles(targetCopy.Variants, targetHashes), importFiles(sourceCopy.Variants, sourceHashes)
+	oldFiles := importFiles(exerciseModel.WithNarrativeFiles(targetCopy.Variants, target.Narrative), targetHashes)
+	newFiles := importFiles(exerciseModel.WithNarrativeFiles(sourceCopy.Variants, source.Narrative), sourceHashes)
 	for file := range newFiles {
 		if !oldFiles[file] {
 			summary.Files.Added++
@@ -114,11 +115,16 @@ func (u *ExerciseUseCase) importSummary(ctx context.Context, parsed ParsedExerci
 	return summary, nil
 }
 
-// narrativeChanged compares the cover (by the hash of its bytes), and the story of two versions.
+// narrativeChanged compares the story, the cover and the files (by the hash of their bytes) of two versions.
 func narrativeChanged(source, target exerciseModel.Narrative, sourceHashes, targetHashes map[uuid.UUID]string) bool {
 	source, target = source.Normalize(), target.Normalize()
-	if !bytes.Equal(source.Story, target.Story) {
+	if !bytes.Equal(source.Story, target.Story) || len(source.Files) != len(target.Files) {
 		return true
+	}
+	for i, file := range source.Files {
+		if importFileIdentity(file.FileID, file.Name, sourceHashes) != importFileIdentity(target.Files[i].FileID, target.Files[i].Name, targetHashes) {
+			return true
+		}
 	}
 	switch {
 	case source.CoverFileID == nil && target.CoverFileID == nil:

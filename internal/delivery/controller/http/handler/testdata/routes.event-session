@@ -239,10 +239,9 @@ GET /api/events/:id/manage/exercises/:exerciseID/team-copies | refused
 POST /api/events/:id/manage/exercises/:exerciseID/team-copies/sync | refused
 POST /api/events/:id/manage/exercises/:exerciseID/update | refused
 POST /api/events/:id/manage/exercises/:exerciseID/update/preview | refused
-PUT /api/events/:id/manage/exercises/:exerciseID/visibility | refused
 POST /api/events/:id/manage/exercises/bulk/detach | refused
 PUT /api/events/:id/manage/exercises/bulk/scoring | refused
-PUT /api/events/:id/manage/exercises/bulk/visibility | refused
+PUT /api/events/:id/manage/exercises/bulk/showing | refused
 PUT /api/events/:id/manage/exercises/order | refused
 GET /api/events/:id/manage/fairplay/cases | refused
 GET /api/events/:id/manage/fairplay/cases/:caseId | refused
@@ -272,6 +271,8 @@ POST /api/events/:id/manage/forms/:formID/deliveries/:userID/return | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | refused
 PUT /api/events/:id/manage/general | refused
 GET /api/events/:id/manage/hint-unlocks | refused
+GET /api/events/:id/manage/hints | refused
+PUT /api/events/:id/manage/hints | refused
 GET /api/events/:id/manage/images/availability | refused
 GET /api/events/:id/manage/journal | refused
 GET /api/events/:id/manage/labs | refused
@@ -356,6 +357,7 @@ GET /api/events/:id/manage/participant-preview/catalog | refused
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | refused
 DELETE /api/events/:id/manage/participant-preview/runs | refused
 GET /api/events/:id/manage/participant-preview/selections/:selectionID/cover | refused
+GET /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | refused
 GET /api/events/:id/manage/participant-preview/selections/:selectionID/lab | refused
 POST /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | refused
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | refused
@@ -411,6 +413,7 @@ POST /api/events/:id/manage/run/start | refused
 POST /api/events/:id/manage/run/start/cancel | refused
 GET /api/events/:id/manage/scoring | refused
 PUT /api/events/:id/manage/scoring | refused
+GET /api/events/:id/manage/showing | refused
 GET /api/events/:id/manage/sign-in-code | refused
 PUT /api/events/:id/manage/sign-in-code | refused
 GET /api/events/:id/manage/solution-attempts | refused
@@ -487,6 +490,7 @@ GET /api/events/:id/teams/challenges/:challengeID/solves | event
 POST /api/events/:id/teams/challenges/:challengeID/submit | event
 GET /api/events/:id/teams/challenges/mine | event
 GET /api/events/:id/teams/exercises/:exerciseID/cover | event
+GET /api/events/:id/teams/exercises/:exerciseID/files/:fileID | event
 GET /api/events/:id/teams/fairplay/reports | event
 POST /api/events/:id/teams/fairplay/reports | event
 POST /api/events/:id/teams/join | event
