@@ -136,6 +136,6 @@ export function AnalyticsTasks() {
             </div>
         </SectionBlock>}
 
-        <TaskDrawer eventID={eventID} challengeID={openID} period={filter.period} onClose={() => setOpenID(null)} />
+        <TaskDrawer eventID={eventID} challengeID={openID} period={filter.period} groups={tiles} onClose={() => setOpenID(null)} />
     </AnalyticsPage>;
 }

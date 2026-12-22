@@ -104,7 +104,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
 // The drawer of one task (§6.3): the effect of hints, the
 // teams that tried and failed and, for the sensitive access, the most common
 // wrong answers. It has its own loading and error states, centred in the panel.
-export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: string; challengeID: string | null; period: AnalyticsPeriod; onClose: () => void}) {
+export function TaskDrawer({eventID, challengeID, period, groups, onClose}: {eventID: string; challengeID: string | null; period: AnalyticsPeriod; groups: boolean; onClose: () => void}) {
     const {event} = useManager();
     const detail = useQuery({
         queryKey: ["event-analytics-task", eventID, challengeID, period.from, period.to],
@@ -120,7 +120,7 @@ export function TaskDrawer({eventID, challengeID, period, onClose}: {eventID: st
                         <div>
                             <DialogPrimitive.Title className="ib-modal__title">{task?.Name ?? t("manage.analytics.tasks.detail.title")}</DialogPrimitive.Title>
                             {task && <div className="event-analytics-drawer__meta">
-                                <span className="ib-tag ib-tag--category">{groupName(task)}</span>
+                                {groups && <span className="ib-tag ib-tag--category">{groupName(task)}</span>}
                                 <span className="ib-tag">{difficultyLabel(task.Difficulty)}</span>
                                 <span className="ib-tag">{t("manage.analytics.tasks.points", {points: task.Points})}</span>
                             </div>}

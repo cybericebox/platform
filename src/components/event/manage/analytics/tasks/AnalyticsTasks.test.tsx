@@ -106,6 +106,10 @@ describe("Tasks", () => {
         expect(screen.queryByRole("region", {name: "Групи завдань"})).toBeNull();
         expect(screen.queryByRole("button", {name: "Фільтри"})).toBeNull();
         expect(screen.queryByText(/Без групи/)).toBeNull();
+        fireEvent.click(within(screen.getByRole("table")).getByText("Web 1"));
+        const drawer = await screen.findByRole("dialog");
+        expect(await within(drawer).findByText("Пробували, але не розвʼязали")).toBeTruthy();
+        expect(within(drawer).queryByText("Web")).toBeNull();
         board.view = "tiles";
     });
 
