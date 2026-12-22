@@ -70,25 +70,3 @@ export async function loadPeople(eventID: string, withTeams: boolean): Promise<P
     }
     return {participants, teams};
 }
-
-const journalEntrySchema = z.object({
-    ID: z.string().uuid(), At: z.string(), ActorID: z.string().uuid().nullish().transform(value => value ?? null),
-    ActorName: z.string().nullish().transform(value => value ?? ""), Action: z.string(), ObjectType: z.string(),
-    ObjectID: z.string().uuid().nullish().transform(value => value ?? null), ObjectLabel: z.string().nullish().transform(value => value ?? ""),
-    Before: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
-    After: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
-    Reason: z.string().nullish().transform(value => value ?? ""),
-});
-const journalSchema = z.object({Items: z.array(journalEntrySchema), NextCursor: z.string().uuid().nullish().transform(value => value ?? null)});
-export type PeopleJournalEntry = z.infer<typeof journalEntrySchema>;
-export type PeopleJournalPage = z.infer<typeof journalSchema>;
-
-// The log of the organisers' actions about people and teams, newest first (the event journal, key event.journal.read).
-export async function getPeopleJournal(eventID: string, objectType: "participant" | "team", cursor: string | null, size = 50): Promise<PeopleJournalPage> {
-    const api = requireApiOrigin();
-    const params = new URLSearchParams({objectType, pageSize: String(size)});
-    if (cursor) params.set("cursor", cursor);
-    const response = await fetch(`${api}/api/events/${part(eventID)}/manage/journal?${params}`, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
-    if (!response.ok) throw await manageApiError(response);
-    return z.object({Data: journalSchema}).parse(await response.json()).Data;
-}

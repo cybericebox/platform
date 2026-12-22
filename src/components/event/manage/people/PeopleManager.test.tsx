@@ -21,10 +21,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Participation: 1}, canManage: true})}));
 vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}));
 
-const api = vi.hoisted(() => ({decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn(), journal: vi.fn()}));
+const api = vi.hoisted(() => ({decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn()}));
 vi.mock("@/api/managePeople", () => ({
     loadPeople: (...args: unknown[]) => api.load(...args), moveParticipantToTeam: (...args: unknown[]) => api.move(...args), acceptInvitationFor: (...args: unknown[]) => api.accept(...args),
-    changeInvitationEmail: (...args: unknown[]) => api.email(...args), replaceTeamMember: (...args: unknown[]) => api.replace(...args), getPeopleJournal: (...args: unknown[]) => api.journal(...args),
+    changeInvitationEmail: (...args: unknown[]) => api.email(...args), replaceTeamMember: (...args: unknown[]) => api.replace(...args),
 }));
 vi.mock("@/api/manageParticipants", async original => ({...(await original() as object), resendManageInvitation: (...args: unknown[]) => api.resend(...args), revokeManageInvitation: vi.fn(), decideManageParticipant: (...args: unknown[]) => api.decide(...args)}));
 vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn(), formManageTeam: (...args: unknown[]) => api.form(...args)}));
@@ -74,7 +74,7 @@ describe("page of people", () => {
         expect(screen.queryByRole("button", {name: "Змінити пошту"})).toBeNull();
         expect(screen.queryByRole("button", {name: "Додати людину"})).toBeNull();
         expect(screen.queryByRole("button", {name: "Додати"})).toBeNull();
-        expect(screen.queryByRole("button", {name: "Журнал дій"})).toBeNull();
+        expect(screen.queryByRole("link", {name: "Журнал дій"})).toBeNull();
         expect(screen.getByRole("searchbox", {name: "Пошук людей і команд"})).toBeTruthy();
     });
 
@@ -146,13 +146,6 @@ describe("page of people", () => {
         await waitFor(() => expect(api.admit).toHaveBeenCalledWith("e1", T2, true));
     });
 
-    it("reads the log of actions from the journal and says so when it is not there", async () => {
-        api.journal.mockRejectedValue(new Error("not found"));
-        nav.set("view=log");
-        renderPage();
-        await screen.findByText("Не вдалося завантажити журнал дій");
-        expect(api.journal).toHaveBeenCalledWith("e1", "participant", null);
-    });
 
     it("says only what is not normal: no label for members or admitted teams, a reason for a team that is not admitted", async () => {
         api.load.mockResolvedValue({

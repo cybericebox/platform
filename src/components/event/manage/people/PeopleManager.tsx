@@ -1,6 +1,7 @@
 "use client";
 
 import {useMemo, useRef, useState} from "react";
+import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {AlertCircle, Check, Clock, Lock, Plus, Search, X} from "lucide-react";
@@ -20,7 +21,6 @@ import {InviteParticipantsDialog} from "../InviteParticipantsDialog";
 import {formatDateTime} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {useHasKey} from "../managerContext";
-import {PeopleJournal} from "./PeopleJournal";
 import {ChangeEmailDialog, ReplaceMemberDialog} from "./PeopleDialogs";
 import {
     admissionReasons, attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission,
@@ -28,8 +28,8 @@ import {
 } from "./peopleModel";
 import "./people.css";
 
-type View = "people" | "teams" | "log";
-const views: View[] = ["people", "teams", "log"];
+type View = "people" | "teams";
+const views: View[] = ["people", "teams"];
 const filters: PeopleFilter[] = ["all", "attention", "noTeam", "notAdmitted"];
 
 type Dialog = {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
@@ -87,7 +87,7 @@ export function PeopleManager() {
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const viewParam = searchParams?.get("view");
-    const view: View = views.includes(viewParam as View) && (teamMode || viewParam !== "teams") && (may.journal || viewParam !== "log") ? viewParam as View : "people";
+    const view: View = views.includes(viewParam as View) && (teamMode || viewParam !== "teams") ? viewParam as View : "people";
     const openedPerson = searchParams?.get("person") || null;
     const openedTeam = searchParams?.get("team") || null;
     const [text, setText] = useState("");
@@ -183,7 +183,7 @@ export function PeopleManager() {
     const admittedTeams = teams.filter(team => teamAdmission(team) !== "not").length;
     const person = openedPerson ? personByID.get(openedPerson) ?? null : null;
     const team = openedTeam ? teamByID.get(openedTeam) ?? null : null;
-    const panelOpen = view !== "log" && (!!person || !!team);
+    const panelOpen = !!person || !!team;
 
     function quickAction(p: Person) {
         if (!may.person) return null;
@@ -280,11 +280,11 @@ export function PeopleManager() {
                 {teamMode && <p>{t("manage.people.subtitleTeams", {admitted: admittedTeams, teams: teams.length})}</p>}
             </div>
             <div className="people-head-actions">
-                {may.journal && <button className="ib-btn" type="button" aria-pressed={view === "log"} onClick={() => go({view: view === "log" ? null : "log", person: null, team: null})}>{t("manage.people.log.open")}</button>}
+                {may.journal && <Link className="ib-btn" href="/manage/journal?objectType=participant">{t("manage.people.log.open")}</Link>}
                 {may.person && <button className="ib-btn ib-btn--primary" type="button" onClick={() => setDialog({kind: "add", team: null})}><Plus size={16} aria-hidden="true" />{t("manage.people.add")}</button>}
             </div>
         </header>
-        {view === "log" ? <PeopleJournal teamMode={teamMode} /> : state === "loading" ? <div className="people-box people-box--tall"><div className="people-fill"><EventLoading event={event} compact label={t("manage.people.loading")} /></div></div>
+        {state === "loading" ? <div className="people-box people-box--tall"><div className="people-fill"><EventLoading event={event} compact label={t("manage.people.loading")} /></div></div>
             : state === "error" ? <div className="people-box people-box--tall"><div className="people-fill"><EventLoadError message={t("manage.people.loadError")} onRetry={() => void query.refetch()} error={query.error} compact /></div></div>
                 : <div className={`people-work${panel ? " has-panel" : ""}`}>
                     <div className="people-list">
