@@ -192,13 +192,16 @@ func TestInvitation_ChangeEndAndWithdraw(t *testing.T) {
 	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
 	require.NoError(t, err)
 	inv := f.itemFor(ctx, authz.EventJury, "late@x.test")
-	require.NoError(t, f.uc.ChangeUntil(f.as(manager), f.event.ID, inv.ID, future(time.Hour)))
+	// A manager appoints no jury, so changes no end of its invitation either; the owner does.
+	requireErr(t, f.uc.ChangeUntil(f.as(manager), f.event.ID, inv.ID, future(time.Hour)), accessGroupModel.ErrNotHeld)
+	require.NoError(t, f.uc.ChangeUntil(ctx, f.event.ID, inv.ID, future(time.Hour)))
 	require.NotNil(t, f.itemFor(ctx, authz.EventJury, "late@x.test").Until)
 	// An observer-level reader cannot withdraw.
 	obs := f.user("obs@x.test", "active", "user")
 	f.makeManager(2, obs)
 	requireErr(t, f.uc.RemoveStaff(f.as(obs), f.event.ID, inv.ID), accessGroupModel.ErrNotHeld)
-	require.NoError(t, f.uc.RemoveStaff(f.as(manager), f.event.ID, inv.ID))
+	requireErr(t, f.uc.RemoveStaff(f.as(manager), f.event.ID, inv.ID), accessGroupModel.ErrNotHeld)
+	require.NoError(t, f.uc.RemoveStaff(ctx, f.event.ID, inv.ID))
 	require.Equal(t, 0, f.invitations())
 	// A row that is gone, and one that never was.
 	requireErr(t, f.uc.RemoveStaff(ctx, f.event.ID, inv.ID), eventStaffModel.ErrStaffNotFound)
@@ -231,7 +234,7 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 	manager := f.user("manager@x.test", "active", "user")
 	f.grantRow(f.event.ID, manager, "event_manager", nil)
 	for _, a := range []string{"one@x.test", "two@x.test", "three@x.test"} {
-		_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventAnalyst})
 		require.NoError(t, err)
 	}
 	_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
@@ -311,7 +314,7 @@ func TestInvite_TheRulesAboutThePersonHoldForAnyAccountAndAtTheClaim(t *testing.
 	f := newFixture(t)
 	ctx := f.as(f.owner)
 	f.exec(`UPDATE users SET status = 'blocked' WHERE id = $1`, f.owner)
-	for _, role := range []authz.RoleName{authz.EventModerator, authz.EventObserver, authz.EventManager, authz.EventJury} {
+	for _, role := range []authz.RoleName{authz.EventModerator, authz.EventObserver, authz.EventManager} {
 		requireErr(t, f.give(f.givingManager(), "owner@x.test", role, nil), eventStaffModel.ErrOwnerProtected)
 	}
 	requireErr(t, f.give(f.givingManager(), "owner@x.test", authz.EventModerator, nil), eventStaffModel.ErrOwnerProtected)

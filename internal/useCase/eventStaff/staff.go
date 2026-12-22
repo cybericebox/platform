@@ -3,8 +3,9 @@
 //
 // The rules live here, not in the route gate, because they depend on the body and on the person:
 //   - a role is given and taken away only by someone who holds every key of it at the event (the delegation rule), with
-//     ONE exception, written as its own rule (mayGive): a holder of event.staff.update gives the jury role though they
-//     do not hold event.verdicts.decide, which the owner and the manager do not hold by default;
+//     ONE exception, written as its own rule (mayGive): the jury role is given and taken away by the owner of the event and by a
+//     platform holder of events.staff.update, though they do not hold event.verdicts.decide, which the owner does not hold by
+//     default; no other holder of event.staff.update, a manager included, appoints a jury;
 //   - nobody changes their own roles; the one exception is the owner, who may give the jury role to themself (the event
 //     journal records it as such);
 //   - the owner moves only by the transfer of ownership, so no row of the owner is changed here;
@@ -333,6 +334,16 @@ func offered() []authz.Role {
 func (u *Staff) mayGive(ctx context.Context, s authz.Subject, role authz.Role, eventID uuid.UUID) error {
 	var except []authz.Key
 	if role.Name == authz.EventJury {
+		// The jury takes the decisions of fair play from the organisers, so only the owner of the event and a platform holder of
+		// events.staff.update appoint it and remove it: not a manager, nor any other holder of event.staff.update (a juror of
+		// their own would stall the organisers). The owner is who holds the key to transfer the ownership.
+		appoints, err := u.holdsAny(ctx, s, eventID, authz.EventOwnerTransfer, authz.EventsStaffUpdate)
+		if err != nil {
+			return err
+		}
+		if !appoints {
+			return accessGroupModel.ErrNotHeld.Err()
+		}
 		except = append(except, authz.EventVerdictsDecide)
 	}
 	_, ok, err := authz.MissingKey(ctx, u.authz, s, role, authz.EventScope(eventID), except...)
