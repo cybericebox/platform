@@ -96,40 +96,55 @@ type Assignment struct {
 	Remind bool
 }
 
+// RuleError is a refusal of a delivery rule: Field names the field of the rule it is about and Code says what is wrong with it
+// (a closed list, the frontend writes the text), Message is the sentence for logs.
+type RuleError struct {
+	Field, Code, Message string
+}
+
+func (e *RuleError) Error() string { return e.Message }
+
+func ruleError(field, code, format string, args ...any) error {
+	return &RuleError{Field: field, Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
 func (a Assignment) Validate() error {
 	if !validTrigger(a.Trigger) {
-		return fmt.Errorf("unsupported form trigger %q", a.Trigger)
+		return ruleError("Trigger", "trigger_unsupported", "unsupported form trigger %q", a.Trigger)
 	}
 	if a.Trigger == TriggerAtTime && a.At == nil {
-		return errors.New("timed form assignment requires a time")
+		return ruleError("At", "time_required", "timed form assignment requires a time")
 	}
 	if a.Trigger != TriggerAtTime && a.At != nil {
-		return errors.New("only timed form assignment may have a time")
+		return ruleError("At", "time_only_for_timed", "only timed form assignment may have a time")
 	}
 	if !validAudience(a.Audience.Kind) {
-		return fmt.Errorf("unsupported form audience %q", a.Audience.Kind)
+		return ruleError("Audience", "audience_unsupported", "unsupported form audience %q", a.Audience.Kind)
 	}
 	if err := a.Audience.Validate(); err != nil {
 		return err
 	}
 	if !validPresentation(a.Presentation) {
-		return fmt.Errorf("unsupported form presentation %q", a.Presentation)
+		return ruleError("Presentation", "presentation_unsupported", "unsupported form presentation %q", a.Presentation)
 	}
 	if a.Subject != "" && !a.Subject.Valid() {
-		return fmt.Errorf("unsupported form subject %q", a.Subject)
+		return ruleError("Subject", "subject_unsupported", "unsupported form subject %q", a.Subject)
 	}
 	if a.AfterDeadline != "" && !a.AfterDeadline.Valid() {
-		return fmt.Errorf("unsupported after-deadline behaviour %q", a.AfterDeadline)
+		return ruleError("AfterDeadline", "after_deadline_unsupported", "unsupported after-deadline behaviour %q", a.AfterDeadline)
 	}
 	if a.AfterDeadline == AfterDeadlineBlock && a.Deadline == nil {
-		return errors.New("blocking at the deadline requires a deadline")
+		return ruleError("Deadline", "deadline_required_to_block", "blocking at the deadline requires a deadline")
+	}
+	if a.Remind && a.Deadline == nil {
+		return ruleError("Deadline", "deadline_required_to_remind", "the automatic reminders need a deadline")
 	}
 	if a.Review != "" && !a.Review.Valid() {
-		return fmt.Errorf("unsupported form review %q", a.Review)
+		return ruleError("Review", "review_unsupported", "unsupported form review %q", a.Review)
 	}
 	for _, capability := range a.Gates {
 		if !validCapability(capability) {
-			return fmt.Errorf("unsupported form capability %q", capability)
+			return ruleError("Gates", "gate_unsupported", "unsupported form capability %q", capability)
 		}
 	}
 	return nil
@@ -139,21 +154,23 @@ func (a Audience) Validate() error {
 	switch a.Kind {
 	case AudienceSelectedUsers:
 		if len(a.UserIDs) == 0 {
-			return errors.New("selected-users audience requires users")
+			return ruleError("Audience", "audience_users_required", "selected-users audience requires users")
 		}
 	case AudienceSelectedTeams:
 		if len(a.TeamIDs) == 0 {
-			return errors.New("selected-teams audience requires teams")
+			return ruleError("Audience", "audience_teams_required", "selected-teams audience requires teams")
 		}
 	case AudienceTeamsBelowSize:
 		if a.BelowSize == nil || *a.BelowSize < 1 {
-			return errors.New("teams-below-size audience requires a positive threshold")
+			return ruleError("Audience", "audience_threshold_required", "teams-below-size audience requires a positive threshold")
 		}
 	case AudienceByAnswer:
 		if a.Answer == nil {
-			return errors.New("by-answer audience requires a condition")
+			return ruleError("Audience", "audience_condition_required", "by-answer audience requires a condition")
 		}
-		return a.Answer.Validate()
+		if err := a.Answer.Validate(); err != nil {
+			return ruleError("Audience", "audience_condition_invalid", "%s", err.Error())
+		}
 	}
 	return nil
 }

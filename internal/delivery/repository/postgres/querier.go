@@ -1301,6 +1301,8 @@ type Querier interface {
 	// submitted (the registration form is answered without a delivery).
 	ListEventFormCompletion(ctx context.Context, arg ListEventFormCompletionParams) ([]ListEventFormCompletionRow, error)
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
+	// The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+	ListEventFormPassedSubjects(ctx context.Context, arg ListEventFormPassedSubjectsParams) ([]uuid.UUID, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
 	// The keys of the sensitive questions of every version of one form.
 	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)

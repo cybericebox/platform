@@ -10326,6 +10326,21 @@ func (mr *MockQuerierMockRecorder) ListEventFormDeliveries(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormDeliveries", reflect.TypeOf((*MockQuerier)(nil).ListEventFormDeliveries), ctx, arg)
 }
 
+// ListEventFormPassedSubjects mocks base method.
+func (m *MockQuerier) ListEventFormPassedSubjects(ctx context.Context, arg postgres.ListEventFormPassedSubjectsParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormPassedSubjects", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormPassedSubjects indicates an expected call of ListEventFormPassedSubjects.
+func (mr *MockQuerierMockRecorder) ListEventFormPassedSubjects(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormPassedSubjects", reflect.TypeOf((*MockQuerier)(nil).ListEventFormPassedSubjects), ctx, arg)
+}
+
 // ListEventFormRecipientCandidates mocks base method.
 func (m *MockQuerier) ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventFormRecipientCandidatesRow, error) {
 	m.ctrl.T.Helper()

@@ -181,6 +181,7 @@
   "21327": "A required form field is not filled in",
   "21328": "The form is invalid",
   "21333": "A reason of up to 1000 characters is required",
+  "21335": "The delivery rule of the form is not valid",
   "21402": "Lab binding data is invalid",
   "21409": "The infrastructure agent settings are invalid",
   "21414": "The agent rejected the enrollment token",

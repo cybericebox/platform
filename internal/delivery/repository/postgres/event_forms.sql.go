@@ -1306,6 +1306,40 @@ func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventForm
 	return items, nil
 }
 
+const listEventFormPassedSubjects = `-- name: ListEventFormPassedSubjects :many
+SELECT user_id
+FROM event_participants
+WHERE event_id = $1
+  AND status = ANY ($2::int[])
+ORDER BY user_id
+`
+
+type ListEventFormPassedSubjectsParams struct {
+	EventID  uuid.UUID `json:"event_id"`
+	Statuses []int32   `json:"statuses"`
+}
+
+// The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+func (q *Queries) ListEventFormPassedSubjects(ctx context.Context, arg ListEventFormPassedSubjectsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventFormPassedSubjects, arg.EventID, arg.Statuses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventFormRecipientCandidates = `-- name: ListEventFormRecipientCandidates :many
 SELECT participant.user_id, participant.team_id, participant.team_role,
        COALESCE(team.member_count, 0)::int AS team_member_count
