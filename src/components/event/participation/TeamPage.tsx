@@ -200,7 +200,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
             {data ? <RatioBar correct={data.Team.CorrectAttempts} attempts={data.Team.Attempts} /> : <RatioBar correct={0} attempts={0} />}
         </Card>
         <SolvesTable event={event} state={teamState} solves={solves} now={now} showSolver error={stats.error} onRetry={stats.retry} title={t("participation.solves.teamTitle")} />
-        {teamFieldForm?.Enabled && <AnswersCard scope="team" title={t("participation.team.fieldsTitle")} note={t("participation.team.fieldsNote")} form={teamFieldForm} answers={team.ExtraFields as ParticipantAnswers}
+        {teamFieldForm?.Enabled && <AnswersCard scope="team" erased={team.ErasedFields} title={t("participation.team.fieldsTitle")} note={t("participation.team.fieldsNote")} form={teamFieldForm} answers={team.ExtraFields as ParticipantAnswers}
             missing={team.MissingFields ?? []} canEdit={captain && (participation?.EditAnswers?.Allowed ?? !finished)} whyReadOnly={finished ? t("participation.form.finished") : t("participation.team.fieldsCaptainOnly")}
             onSave={async draft => {
                 await run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, ExtraFields: draft}})) : updateOwnTeamFields(event.EventID, team.ID, changedEditableAnswers(teamFieldForm, team.ExtraFields as ParticipantAnswers, draft, team.MissingFields ?? [])).then(() => undefined), t("participation.team.fieldsSaved"), t("participation.team.fieldsSaveFailed"), true)();

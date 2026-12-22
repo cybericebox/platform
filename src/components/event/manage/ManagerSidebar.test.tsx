@@ -5,6 +5,9 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 vi.mock("@/utils/origins", async original => ({...(await original() as object), adminOrigin: "https://admin.example.org"}));
 import {ManagerSidebar} from "./ManagerSidebar";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 afterEach(() => {cleanup(); window.sessionStorage.clear(); window.history.replaceState(null, "", "/");});
 
 const event = {

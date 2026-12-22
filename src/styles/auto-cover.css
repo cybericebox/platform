@@ -1,0 +1,11 @@
+/* The drawn cover of a module (see autoCover). Flat tint and cubes: no shadows, no gradients. */
+.ib-autocover{display:block;position:relative;container-type:inline-size;width:100%;aspect-ratio:120/68;box-sizing:border-box;overflow:hidden;border:1px solid var(--ib-line);border-radius:var(--ib-r);background:color-mix(in srgb,var(--ib-surface),var(--cover-hue) 9%);color:var(--ib-ink);line-height:var(--ib-lh-tight);text-align:left}
+.ib-autocover__cubes{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(3,11cqi);gap:2.4cqi}
+.ib-autocover__cubes i{display:block;width:11cqi;height:11cqi;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--cover-hue),transparent 55%);border-radius:1.6cqi}
+.ib-autocover__cubes i[data-on]{border-color:var(--cover-hue);background:var(--cover-hue)}
+.ib-autocover__title{display:none}
+@container (min-width:200px){
+  .ib-autocover__cubes{left:auto;right:6cqi;top:6cqi;transform:none;grid-template-columns:repeat(3,5.5cqi);gap:1.2cqi}
+  .ib-autocover__cubes i{width:5.5cqi;height:5.5cqi;border-radius:1cqi}
+  .ib-autocover__title{position:absolute;left:7cqi;right:7cqi;bottom:6cqi;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:break-word;hyphens:auto;font-size:clamp(var(--ib-fs-14),8.5cqi,28px);font-weight:var(--ib-w-semibold)}
+}

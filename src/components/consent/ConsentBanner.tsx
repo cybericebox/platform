@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent} f
 import {t} from "@/i18n/t";
 import {
     ACCEPT_ALL,
+    NECESSARY_ONLY,
     CONSENT_CHANGE_EVENT,
     CONSENT_OPEN_EVENT,
     POLICY_LINK_ATTRS,
@@ -20,7 +21,7 @@ function subscribe(onChange: () => void) {
 // A primitive snapshot: "none" = no choice yet; "ssr" = server render, cookie unknown (render nothing).
 const snapshot = () => {
     const prefs = readConsent();
-    return prefs ? (prefs.analytics ? "granted" : "denied") : "none";
+    return prefs ? `${prefs.analytics ? "a" : "-"}${prefs.functional ? "f" : "-"}` : "none";
 };
 const serverSnapshot = () => "ssr";
 
@@ -33,16 +34,18 @@ function withLink(key: string, href: string | undefined) {
 }
 
 // Cookie consent in two layers, fixed to the bottom, non-blocking.
-// 1. Banner: a general line, “Configure” and “Accept all”.
-// 2. Panel: categories (Necessary — always on; Analytics — off by default),
+// 1. Banner: a general line with the policy link and "Customize" (opens the panel), then two equal buttons:
+//    "Necessary only" and "Accept all" (refusing takes one step, like accepting).
+// 2. Panel: categories (Necessary — always on; Functional and Analytics — off by default; Analytics only when GA is configured),
 //    “Save choice” and “Accept all”.
-// Shown when GA is configured and no choice exists; “Cookie settings” opens the panel.
+// Shown until a choice exists; “Cookie settings” opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: string}) {
     const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
     // null = follow the stored choice; "panel" = preferences open.
     const [layer, setLayer] = useState<"banner" | "panel" | null>(null);
     const [analytics, setAnalytics] = useState(false);
+    const [functional, setFunctional] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
     const returnToRef = useRef<HTMLElement | null>(null);
 
@@ -50,6 +53,7 @@ export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: s
         const onOpen = () => {
             returnToRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             setAnalytics(readConsent()?.analytics ?? false);
+            setFunctional(readConsent()?.functional ?? false);
             setLayer("panel");
         };
         window.addEventListener(CONSENT_OPEN_EVENT, onOpen);
@@ -58,7 +62,8 @@ export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: s
 
     // The panel was opened on request: move focus into it. Shown on load: leave focus where it is.
     useEffect(() => {
-        if (layer === "panel") rootRef.current?.focus();
+        // stepping from the panel back to the banner keeps focus inside the consent UI
+        if (layer === "panel" || layer === "banner") rootRef.current?.focus();
     }, [layer]);
 
     const close = () => {
@@ -72,7 +77,7 @@ export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: s
     };
 
     if (stored === "ssr") return null;
-    const asking = shouldShowBanner(gaId, stored === "none" ? null : {analytics: stored === "granted"});
+    const asking = shouldShowBanner(stored === "none" ? null : {analytics: stored[0] === "a", functional: stored[1] === "f"});
     const shown = layer ?? (asking ? "banner" : null);
     if (!shown) return null;
 
@@ -83,13 +88,29 @@ export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: s
     };
 
     if (shown === "banner") {
-        return <div ref={rootRef} className="cb-consent" role="region" aria-label={t("consent.label")} tabIndex={-1}>
-            <p className="cb-consent__text">{withLink("consent.text", policyHref)}</p>
-            <div className="cb-consent__actions">
-                <button type="button" className="ib-btn ib-btn--sm" onClick={() => setLayer("panel")}>{t("consent.customize")}</button>
-                <button type="button" className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</button>
+        // phones: one short line; the policy link is its first words
+        const policyLinkShort = (
+            <a href={policyHref} className="cfg-cookies" {...POLICY_LINK_ATTRS} aria-label={t("consent.policyLinkShortNewTab")} onClick={(e) => e.stopPropagation()}>
+                {t("consent.policyLinkShort")}
+            </a>
+        );
+        const [shortBefore, shortAfter = ""] = t("consent.textShort").split("{link}");
+        return (
+            <div ref={rootRef} className="cb-consent" role="dialog" aria-modal="false" aria-label={t("consent.label")} aria-live="polite" tabIndex={-1}>
+                <p className="cb-consent__text">
+                    <span className="cb-consent__full">{withLink("consent.text", policyHref)}</span>
+                    <span className="cb-consent__short">{shortBefore}{policyLinkShort}{shortAfter}</span>
+                    <span className="cb-consent__sep" aria-hidden="true">·</span>
+                    <button type="button" className="cb-consent__more" onClick={() => setLayer("panel")}>
+                        {t("consent.customize")}
+                    </button>
+                </p>
+                <div className="cb-consent__actions">
+                    <button type="button" className="ib-btn ib-btn--primary" onClick={() => choose(NECESSARY_ONLY)}>{t("consent.necessaryOnly")}</button>
+                    <button type="button" className="ib-btn ib-btn--primary" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</button>
+                </div>
             </div>
-        </div>;
+        );
     }
 
     return <div
@@ -115,16 +136,25 @@ export function ConsentBanner({gaId, policyHref}: {gaId?: string; policyHref?: s
             <li>
                 <label className="cb-consent__cat">
                     <span>
+                        <span className="cb-consent__name">{t("consent.functional.title")}</span>
+                        <span className="cb-consent__desc">{t("consent.functional.text")}</span>
+                    </span>
+                    <input type="checkbox" role="switch" className="cb-switch" checked={functional} onChange={(e) => setFunctional(e.target.checked)} />
+                </label>
+            </li>
+            {gaId && <li>
+                <label className="cb-consent__cat">
+                    <span>
                         <span className="cb-consent__name">{t("consent.analytics.title")}</span>
                         <span className="cb-consent__desc">{t("consent.analytics.text")}</span>
                     </span>
                     <input type="checkbox" role="switch" className="cb-switch" checked={analytics} onChange={(e) => setAnalytics(e.target.checked)} />
                 </label>
-            </li>
+            </li>}
         </ul>
         <p className="cb-consent__policy cfg-cookies">{withLink("consent.policy", policyHref)}</p>
         <div className="cb-consent__actions cb-consent__actions--panel">
-            <button type="button" className="ib-btn ib-btn--sm" onClick={() => choose({analytics})}>{t("consent.saveChoice")}</button>
+            <button type="button" className="ib-btn ib-btn--sm" onClick={() => choose({functional, analytics: Boolean(gaId) && analytics})}>{t("consent.saveChoice")}</button>
             <button type="button" className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</button>
         </div>
     </div>;
