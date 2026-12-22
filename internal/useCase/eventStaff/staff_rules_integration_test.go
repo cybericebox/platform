@@ -464,3 +464,33 @@ func TestGrant_ModeratorToObserverNeedsTheDeleteKey(t *testing.T) {
 	require.NoError(t, f.give(f.as(f.owner), "mod@x.test", authz.EventObserver, nil))
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, mod))
 }
+
+// Only a jury that can decide counts: an active account, a group that is not archived and has an active member. An empty
+// group or a blocked person leaves nobody to decide, so the organisers keep deciding.
+func TestJury_OnlyAJuryThatCanDecideCounts(t *testing.T) {
+	f := newFixture(t)
+	jury := func() bool {
+		j, _, err := f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
+		require.NoError(t, err)
+		return j
+	}
+	require.False(t, jury())
+	blocked := f.user("blocked@x.test", "blocked", "user")
+	f.grantRow(f.event.ID, blocked, "event_jury", nil)
+	require.False(t, jury(), "a blocked person decides nothing")
+	f.exec(`UPDATE users SET status = 'active' WHERE id = $1`, blocked)
+	require.True(t, jury())
+	f.exec(`DELETE FROM event_access_grants WHERE role_key = 'event_jury'`)
+
+	empty := f.group("empty")
+	f.groupGrant(empty, f.event.ID, "event_jury")
+	require.False(t, jury(), "an empty group decides nothing")
+	gone := f.user("gone@x.test", "blocked", "user")
+	f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, empty, gone)
+	require.False(t, jury(), "a group of blocked people decides nothing")
+	active := f.user("active@x.test", "active", "user")
+	f.exec(`INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)`, empty, active)
+	require.True(t, jury())
+	f.exec(`UPDATE access_groups SET archived_at = now() WHERE id = $1`, empty)
+	require.False(t, jury(), "an archived group decides nothing")
+}

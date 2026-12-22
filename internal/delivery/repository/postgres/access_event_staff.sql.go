@@ -97,6 +97,7 @@ func (q *Queries) DeleteEventStaffGrant(ctx context.Context, arg DeleteEventStaf
 const eventHasLiveJury = `-- name: EventHasLiveJury :one
 SELECT (EXISTS (SELECT 1
                 FROM event_access_grants g
+                         JOIN users u ON u.id = g.subject_id AND u.status = 'active' AND u.deleted_at IS NULL
                 WHERE g.event_id = $1
                   AND g.role_key = 'event_jury'
                   AND g.subject_type = 'user'
@@ -104,13 +105,17 @@ SELECT (EXISTS (SELECT 1
     OR EXISTS (SELECT 1
                FROM event_access_grants g
                         JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
+                        JOIN access_group_members m ON m.group_id = ag.id
+                        JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.deleted_at IS NULL
                WHERE g.event_id = $1
                  AND g.role_key = 'event_jury'
                  AND g.subject_type = 'group'
                  AND (g.expires_at IS NULL OR g.expires_at > now())))::boolean AS held
 `
 
-// Whether the event has a live grant of the jury role, to a person or to a group that is not archived.
+// Whether the event has a jury that can decide: a live grant of the jury role to an active account, or to a group that is
+// not archived and has at least one active member. An empty group or a blocked person leaves nobody to decide, so the
+// organisers keep deciding until there is somebody.
 func (q *Queries) EventHasLiveJury(ctx context.Context, eventID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, eventHasLiveJury, eventID)
 	var held bool

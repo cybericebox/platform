@@ -556,7 +556,9 @@ type Querier interface {
 	// Whether an active attachment of the event already uses the exercise, a fork
 	// of it, or the source it was forked from.
 	EventHasActiveExerciseFamily(ctx context.Context, arg EventHasActiveExerciseFamilyParams) (bool, error)
-	// Whether the event has a live grant of the jury role, to a person or to a group that is not archived.
+	// Whether the event has a jury that can decide: a live grant of the jury role to an active account, or to a group that is
+	// not archived and has at least one active member. An empty group or a blocked person leaves nobody to decide, so the
+	// organisers keep deciding until there is somebody.
 	EventHasLiveJury(ctx context.Context, eventID uuid.UUID) (bool, error)
 	// Whether any event (archived included) carries the tag. Deleted events are gone
 	// from the table, so this is "the tag belongs to an event that still exists".
