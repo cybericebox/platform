@@ -16,6 +16,9 @@ export type Person = {
 export type Team = {
     id: string; name: string; captainID: string; members: Person[]; pending: Person[]; seats: number; min: number | null;
     admitted: boolean; admittedManually: boolean;
+    // What the server says about the team: the captain is an invitee who has not accepted, required team fields are unfilled,
+    // the roster is closed (formed).
+    captainPending: boolean; fieldsMissing: number; formed: boolean;
 };
 
 export type AttentionKind = "mailFailed" | "mailNone" | "stale" | "teamSmall";
@@ -55,6 +58,7 @@ export function buildTeams(teams: ManageTeam[], people: Person[], fallbackMin: n
         return {
             id: team.ID, name: team.Name, captainID: team.CaptainID, members, pending, seats: team.MemberCount,
             min: team.MinTeamSize ?? fallbackMin, admitted: team.Admitted, admittedManually: team.AdmittedManually,
+            captainPending: team.CaptainPending, fieldsMissing: team.FieldsMissing, formed: !!team.Formed,
         };
     });
 }
@@ -85,6 +89,19 @@ export function personHasAttention(person: Person, teams: Map<string, Team>): bo
     return !!team && missingPeople(team) > 0 && !team.admittedManually;
 }
 
+// Why a team is not admitted, from what the server returned, most important first; empty when none of it applies.
+export type AdmissionReason = {kind: "size"; count: number} | {kind: "captain"} | {kind: "fields"} | {kind: "invitees"; count: number};
+export function admissionReasons(team: Team): AdmissionReason[] {
+    if (team.admitted || team.admittedManually) return [];
+    const out: AdmissionReason[] = [];
+    const need = missingPeople(team);
+    if (need > 0) out.push({kind: "size", count: need});
+    if (team.captainPending) out.push({kind: "captain"});
+    if (team.fieldsMissing > 0) out.push({kind: "fields"});
+    if (team.pending.length > 0 && !team.captainPending) out.push({kind: "invitees", count: team.pending.length});
+    return out;
+}
+
 export const teamAdmission = (team: Team): "admitted" | "manual" | "not" => team.admittedManually ? "manual" : team.admitted ? "admitted" : "not";
 
 const norm = (value: string) => value.toLowerCase().normalize("NFKC");
@@ -101,15 +118,17 @@ export function matchTeam(team: Team, query: string): boolean {
 
 export type PeopleFilter = "all" | "attention" | "noTeam" | "notAdmitted";
 
-// Problems first (a failed letter, an invitation, no team, a team that is not admitted), then the rest in the order given.
-export function sortAndFilter(people: Person[], teams: Team[], filter: PeopleFilter, teamMode: boolean): Person[] {
+// The list goes by team, then by name; problems are not lifted (the block of attention and the filter are for them).
+export function sortAndFilter(people: Person[], teams: Team[], filter: PeopleFilter): Person[] {
     const byTeam = new Map(teams.map(team => [team.id, team]));
-    const rank = (person: Person) => person.mail === "failed" ? 0 : person.state === "invited" ? 1 : teamMode && !person.teamID ? 2
-        : person.teamID && teamAdmission(byTeam.get(person.teamID) ?? {admitted: true, admittedManually: false} as Team) === "not" ? 3 : 4;
     const keep = (person: Person) => filter === "all" ? true
         : filter === "attention" ? personHasAttention(person, byTeam)
             : filter === "noTeam" ? !person.teamID
                 : !!person.teamID && byTeam.has(person.teamID) && teamAdmission(byTeam.get(person.teamID)!) === "not";
-    return people.map((person, index) => ({person, index, rank: rank(person)})).filter(item => keep(item.person))
-        .sort((a, b) => a.rank - b.rank || a.index - b.index).map(item => item.person);
+    const collator = new Intl.Collator("uk");
+    const nameOf = (person: Person) => person.name || person.email;
+    return people.filter(keep).sort((a, b) => {
+        if (!a.teamName !== !b.teamName) return a.teamName ? -1 : 1;
+        return collator.compare(a.teamName, b.teamName) || collator.compare(nameOf(a), nameOf(b));
+    });
 }

@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import type {ManageParticipant} from "@/api/manageParticipants";
 import type {ManageTeam} from "@/api/manageTeams";
-import {attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission} from "./peopleModel";
+import {admissionReasons, attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission} from "./peopleModel";
 
 const now = Date.parse("2026-12-22T12:00:00Z");
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -86,11 +86,23 @@ describe("people of the event", () => {
         expect(matchPerson(by(7), "  ")).toBe(true);
     });
 
-    it("puts the problems first and filters", () => {
+    it("lists by team, then by name, and filters", () => {
         const teams = buildTeams([t1, team(2, {Admitted: false, MemberCount: 1})], people);
-        const sorted = sortAndFilter(people, teams, "all", true);
-        expect(sorted[0].id).toBe(uid(3));
-        expect(sortAndFilter(people, teams, "noTeam", true).map(person => person.id)).toEqual([uid(4), uid(5), uid(7)]);
-        expect(sortAndFilter(people, teams, "attention", true).map(person => person.id)).toEqual(expect.arrayContaining([uid(3), uid(4)]));
+        const sorted = sortAndFilter(people, teams, "all");
+        expect(sorted.map(person => person.id)).toEqual([uid(3), uid(1), uid(2), uid(4), uid(5), uid(7)]);
+        expect(sortAndFilter(people, teams, "noTeam").map(person => person.id)).toEqual([uid(4), uid(5), uid(7)]);
+        expect(sortAndFilter(people, teams, "attention").map(person => person.id)).toEqual(expect.arrayContaining([uid(3), uid(4)]));
+    });
+
+    it("says why a team is not admitted from what the server returned", () => {
+        const [short, captain, fields, none, ok] = buildTeams([
+            team(1, {Admitted: false, MemberCount: 1}), team(2, {Admitted: false, CaptainPending: true}), team(3, {Admitted: false, FieldsMissing: 2}),
+            team(4, {Admitted: false}), team(5),
+        ], []);
+        expect(admissionReasons(short)).toEqual([{kind: "size", count: 1}]);
+        expect(admissionReasons(captain)).toEqual([{kind: "captain"}]);
+        expect(admissionReasons(fields)).toEqual([{kind: "fields"}]);
+        expect(admissionReasons(none)).toEqual([]);
+        expect(admissionReasons(ok)).toEqual([]);
     });
 });

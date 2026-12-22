@@ -21,13 +21,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Participation: 1}, canManage: true})}));
 vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}));
 
-const api = vi.hoisted(() => ({load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn(), journal: vi.fn()}));
+const api = vi.hoisted(() => ({decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn(), journal: vi.fn()}));
 vi.mock("@/api/managePeople", () => ({
     loadPeople: (...args: unknown[]) => api.load(...args), moveParticipantToTeam: (...args: unknown[]) => api.move(...args), acceptInvitationFor: (...args: unknown[]) => api.accept(...args),
     changeInvitationEmail: (...args: unknown[]) => api.email(...args), replaceTeamMember: (...args: unknown[]) => api.replace(...args), getPeopleJournal: (...args: unknown[]) => api.journal(...args),
 }));
-vi.mock("@/api/manageParticipants", async original => ({...(await original() as object), resendManageInvitation: (...args: unknown[]) => api.resend(...args), revokeManageInvitation: vi.fn()}));
-vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn()}));
+vi.mock("@/api/manageParticipants", async original => ({...(await original() as object), resendManageInvitation: (...args: unknown[]) => api.resend(...args), revokeManageInvitation: vi.fn(), decideManageParticipant: (...args: unknown[]) => api.decide(...args)}));
+vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn(), formManageTeam: (...args: unknown[]) => api.form(...args)}));
 vi.mock("../InviteParticipantsDialog", () => ({InviteParticipantsDialog: () => null}));
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -43,6 +43,8 @@ const team = (id: string, name: string, extra: Partial<ManageTeam> = {}): Manage
 });
 
 beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {this.setAttribute("open", "");};
+    HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {this.removeAttribute("open");};
     for (const mock of Object.values(api)) mock.mockReset();
     api.load.mockResolvedValue({
         participants: [
@@ -52,7 +54,7 @@ beforeEach(() => {
         ],
         teams: [team(T1, "Alpha"), team(T2, "Beta", {MemberCount: 1})],
     });
-    for (const mock of [api.resend, api.move, api.captain, api.admit, api.accept, api.email, api.replace]) mock.mockResolvedValue({});
+    for (const mock of [api.decide, api.form, api.resend, api.move, api.captain, api.admit, api.accept, api.email, api.replace]) mock.mockResolvedValue({});
     nav.set("");
     window.history.replaceState(null, "", "/manage/people");
 });
@@ -150,5 +152,31 @@ describe("page of people", () => {
         renderPage();
         await screen.findByText("Не вдалося завантажити журнал дій");
         expect(api.journal).toHaveBeenCalledWith("e1", "participant", null);
+    });
+
+    it("says only what is not normal: no label for members or admitted teams, a reason for a team that is not admitted", async () => {
+        api.load.mockResolvedValue({
+            participants: [person(1, {TeamID: T1, TeamName: "Alpha"}), person(2, {TeamID: T1, TeamName: "Alpha"}), person(3, {TeamID: T2, TeamName: "Beta"})],
+            teams: [team(T1, "Alpha"), team(T2, "Beta", {Admitted: false, MemberCount: 1})],
+        });
+        nav.set("view=teams");
+        renderPage();
+        await screen.findAllByText("Не допущена");
+        expect(screen.queryByText("Допущена")).toBeNull();
+        expect(screen.queryByText("Учасник")).toBeNull();
+        expect(screen.getAllByText("Потрібна ще 1 людина").length).toBeGreaterThan(0);
+    });
+
+    it("approves an application in one step and forms a team after a confirmation", async () => {
+        api.load.mockResolvedValue({participants: [person(1, {TeamID: T1, TeamName: "Alpha"}), person(9, {Status: 1, Name: "Applicant"})], teams: [team(T1, "Alpha")]});
+        renderPage();
+        fireEvent.click((await screen.findAllByRole("button", {name: "Схвалити"}))[0]);
+        await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", uid(9), "approve"));
+        cleanup();
+        nav.set(`team=${T1}`);
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", {name: "Сформувати команду"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Сформувати"}));
+        await waitFor(() => expect(api.form).toHaveBeenCalledWith("e1", T1));
     });
 });

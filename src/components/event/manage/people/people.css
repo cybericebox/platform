@@ -24,11 +24,13 @@
 .people-table tbody tr:last-child td{border-bottom:0}
 .people-table tbody tr:hover{background:var(--ib-hover)}
 .people-table tbody tr.is-selected{background:var(--ib-soft)}
-.people-table small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3;overflow-wrap:anywhere}
+.people-table small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3}
 .people-nowrap{white-space:nowrap}
 .people-end{text-align:right;white-space:nowrap}
-.people-table td:first-child{min-width:11rem}
-.people-name{padding:0;border:0;background:none;font:inherit;font-weight:var(--ib-w-medium);color:var(--ib-ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.people-table td:first-child{min-width:11rem;max-width:20rem}
+/* With the panel open the mail column and the row button go: the panel holds them, and the address is cut, not broken. */
+.people-table.is-compact .people-hide-narrow,.people-table.is-compact .people-end{display:none}
+.people-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:none;font:inherit;font-weight:var(--ib-w-medium);color:var(--ib-ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .people-name:hover{text-decoration:underline}
 .people-line{white-space:nowrap}
 .people-st{display:inline-flex;align-items:center;gap:var(--ib-1);font-size:var(--ib-fs-13);color:var(--ib-dim)}
@@ -61,7 +63,7 @@
   .people-panel{position:fixed;left:0;right:0;bottom:0;top:var(--ib-topbar-h);z-index:50;border-radius:0;border-width:1px 0 0;overflow:auto}
   .people-att__row{flex-wrap:wrap}.people-att__text{flex-basis:100%}
   .people-search{max-width:none;flex-basis:100%}
-  .people-tools .ib-seg{overflow:auto;max-width:100%}
+  .people-tools .ib-seg{flex-wrap:wrap;max-width:100%;height:auto}
   .people-hide-narrow{display:none}
   .people-table thead{display:none}
   .people-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ib-1) var(--ib-3);padding:var(--ib-3);border-bottom:1px solid var(--ib-line)}
