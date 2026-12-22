@@ -316,7 +316,7 @@
   "challenges.locked.after": "Unlocks after: {names}",
   "challenges.preview.startingInfra": "Starting infrastructure…",
   "challenges.locked.later": "Unlocks later",
-  "challenges.modal.attemptsExhausted": "No attempts left: you can no longer submit a flag for this task.",
+  "challenges.modal.attemptsExhausted": "No attempts left for this task.",
   "challenges.modal.attemptsLeft": "Attempts left: {count}",
   "challenges.modal.files": "Files",
   "challenges.modal.finished": "{strong} Answers are no longer accepted.",
