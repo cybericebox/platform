@@ -7,7 +7,7 @@ import en from "../../../../../messages/editor/a.en.json"
 const here = import.meta.dirname
 const sources = [
   ...fs.readdirSync(here).filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name)).map((name) => path.join(here, name)),
-  path.join(here, "../../ExerciseGeneralFields.tsx"), path.join(here, "../../NarrativeFields.tsx"), path.join(here, "../../ExportDialog.tsx"), path.join(here, "../../ImportDialog.tsx"),
+  path.join(here, "../../ExerciseGeneralFields.tsx"), path.join(here, "../../NarrativeFields.tsx"), path.join(here, "../../AttachmentList.tsx"), path.join(here, "../../ExportDialog.tsx"), path.join(here, "../../ImportDialog.tsx"),
   path.join(here, "../../../../lib/publishWarningText.ts"), path.join(here, "../../../../lib/exerciseSchemas.ts"),
 ]
 

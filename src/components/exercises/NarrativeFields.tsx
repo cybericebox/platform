@@ -7,6 +7,7 @@ import { Controller, useFormState, useWatch, type UseFormReturn } from "react-ho
 import { apiGetBlob } from "@/api/client"
 import { uploadExerciseFile } from "@/api/exercises/files"
 import RichTextEditor from "@/components/editor/RichTextEditor"
+import { AttachmentList } from "@/components/exercises/AttachmentList"
 import { AutoCover } from "@/components/exercises/AutoCover"
 import { FieldError, fieldProps } from "@/components/exercises/editor/fieldErrors"
 import { TaskRichTextView } from "@/components/exercises/TaskRichTextView"
@@ -76,6 +77,7 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
   const [removing, setRemoving] = useState(false)
   const coverError = refused || errors.Narrative?.Cover?.message
   const storyError = errors.Narrative?.Story?.message as string | undefined
+  const filesError = errors.Narrative?.Files?.message
 
   const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
 
@@ -128,6 +130,10 @@ export function NarrativeFields({ draftForm, disabled, readOnly, name }: { draft
           </div>
           <FieldError path="Narrative.Story" message={storyError} />
         </>}
+    </div>
+    <div className="general-field">
+      <div {...fieldProps("Narrative.Files", filesError)} tabIndex={-1}><AttachmentList module disabled={disabled || readOnly} /></div>
+      {!readOnly && <FieldError path="Narrative.Files" message={filesError} />}
     </div>
   </>
 }

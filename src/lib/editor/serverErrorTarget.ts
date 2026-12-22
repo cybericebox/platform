@@ -36,7 +36,7 @@ export function serverFieldTargets(error: unknown, draft: Pick<DraftFormValues, 
   // The module's own story and cover belong to no variant. A text that is not a document of the editor is the story's
   // when no task is named; a task's description, hint or theory block is placed with the task below.
   if (code === ERR.richText && field === "story") return [["Narrative", "Story"]]
-  if (code === ERR.narrative) return field === "story" ? [["Narrative", "Story"]] : field === "cover" ? [["Narrative", "Cover"]] : null
+  if (code === ERR.narrative) return field === "story" ? [["Narrative", "Story"]] : field === "cover" ? [["Narrative", "Cover"]] : field.startsWith("files[") ? [["Narrative", "Files"]] : null
   const out: Path[] = []
   const named = variantRef === undefined ? -1 : variantIndexOf(variantRef, draft)
   // A named variant that is not in the form cannot be placed; an unnamed one falls back to who owns the field.
