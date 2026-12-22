@@ -145,7 +145,7 @@ describe("banners admin page", () => {
     }
     fireEvent.click(edit)
     fireEvent.click(screen.getByRole("radio", { name: "На обраних сайтах" }))
-    for (const name of ["Головний сайт", "Сайт облікового запису", "Панель платформи", "Каталог завдань", "Сайти заходів"]) expect(screen.getByRole("checkbox", { name })).toBeInTheDocument()
+    for (const name of ["Головний сайт", "Сайт облікового запису", "Панель платформи", "Каталог модулів", "Сайти заходів"]) expect(screen.getByRole("checkbox", { name })).toBeInTheDocument()
     expect(screen.queryByText("Окремі заходи", { exact: true })).not.toBeInTheDocument()
     expect(screen.getByRole("searchbox", { name: "Пошук заходів" })).toBeInTheDocument()
   })

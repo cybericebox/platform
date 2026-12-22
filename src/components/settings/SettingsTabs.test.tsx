@@ -10,7 +10,7 @@ describe("SettingsTabs", () => {
   it("links the four sections in order and marks the active one", () => {
     render(<SettingsTabs />)
     const links = screen.getAllByRole("link")
-    expect(links.map((link) => link.textContent)).toEqual(["Загальні", "Пошта", "Завдання", "Зберігання даних"])
+    expect(links.map((link) => link.textContent)).toEqual(["Загальні", "Пошта", "Модулі", "Зберігання даних"])
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/settings", "/settings/mail", "/settings/tasks", "/settings/data-retention"])
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, null, "page", null])
   })

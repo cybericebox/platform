@@ -91,7 +91,7 @@ describe("platform analytics: task catalog", () => {
     expect(tableCalls()[0]).toMatch(/page=1.*pageSize=25.*sortBy=eventsUsed.*sortDir=desc/)
     fireEvent.click(within(usage).getByRole("button", { name: /Спроби/ }))
     await waitFor(() => expect(tableCalls().some((path) => path.includes("sortBy=attempts"))).toBe(true))
-    fireEvent.change(screen.getByLabelText("Пошук за завданням"), { target: { value: "sql" } })
+    fireEvent.change(screen.getByLabelText("Пошук за модулем"), { target: { value: "sql" } })
     await waitFor(() => expect(tableCalls().some((path) => path.includes("search=sql") && path.includes("page=1"))).toBe(true))
   })
 

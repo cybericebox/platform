@@ -90,7 +90,7 @@ describe("infrastructure analytics page", () => {
     mocks.apiGet.mockResolvedValue(report)
     render(<Page />)
     const kinds = await screen.findByRole("table", { name: "Години за типом лабораторії" })
-    for (const name of ["Команди заходів", "Команда модераторів", "Тестові лабораторії завдань"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
+    for (const name of ["Команди заходів", "Команда модераторів", "Тестові лабораторії модулів"]) expect(within(kinds).getByText(name)).toBeInTheDocument()
     expect(within(kinds).getAllByText("2,5 год", { selector: "td" })).toHaveLength(2)
   })
 

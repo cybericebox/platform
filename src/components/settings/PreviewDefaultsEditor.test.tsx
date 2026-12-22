@@ -19,7 +19,7 @@ async function openList() {
 }
 beforeEach(() => {
   vi.clearAllMocks(); api.write = true
-  api.get.mockResolvedValue({Inherit: false, GroupName: "Тестові завдання", GroupNameOverride: null, Selections: [selected], EffectiveSelections: [selected]})
+  api.get.mockResolvedValue({Inherit: false, GroupName: "Тестові модулі", GroupNameOverride: null, Selections: [selected], EffectiveSelections: [selected]})
   api.catalog.mockResolvedValue(catalog)
   api.save.mockImplementation(async ({GroupName, Selections}) => ({Inherit: false, GroupName, GroupNameOverride: null, Selections, EffectiveSelections: Selections}))
 })
@@ -28,7 +28,7 @@ it("loads platform defaults and saves an explicit empty selection", async () => 
   render(<PreviewDefaultsEditor />)
   fireEvent.click(await screen.findByRole("button", {name: "Прибрати «Файл»"}))
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
-  await waitFor(() => expect(api.save).toHaveBeenCalledWith({GroupName: "Тестові завдання", Selections: []}))
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith({GroupName: "Тестові модулі", Selections: []}))
 })
 
 it("keeps controls enabled and newer edits when a save completes", async () => {
@@ -41,7 +41,7 @@ it("keeps controls enabled and newer edits when a save completes", async () => {
   fireEvent.click(screen.getByRole("button", {name: "Зберегти"}))
   expect(service).not.toBeDisabled()
   fireEvent.click(service)
-  await act(async () => finish({Inherit: false, GroupName: "Тестові завдання", GroupNameOverride: null, Selections: [selected, {ExerciseVersionID: "v2", VariantID: "b", Name: "Сервіс"}], EffectiveSelections: []}))
+  await act(async () => finish({Inherit: false, GroupName: "Тестові модулі", GroupNameOverride: null, Selections: [selected, {ExerciseVersionID: "v2", VariantID: "b", Name: "Сервіс"}], EffectiveSelections: []}))
   expect(service).not.toBeChecked()
   expect(screen.getByRole("button", {name: "Зберегти"})).not.toBeDisabled()
 })
@@ -145,5 +145,5 @@ it("shows the empty state inside the dropdown only when nothing matches", async 
   api.catalog.mockResolvedValue([])
   render(<PreviewDefaultsEditor />)
   await openList()
-  expect(await within(screen.getByRole("listbox")).findByText("Завдань не знайдено.")).toBeInTheDocument()
+  expect(await within(screen.getByRole("listbox")).findByText("Модулів не знайдено.")).toBeInTheDocument()
 })
