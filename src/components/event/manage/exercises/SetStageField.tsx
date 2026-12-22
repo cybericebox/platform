@@ -3,7 +3,8 @@
 import {useQuery, useQueryClient, type QueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {apiErrorText} from "@/api/apiErrors";
+import {useState} from "react";
+import {ApiErrorCode, apiErrorText} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {getEventExerciseAttachments, type EventExerciseAttachment} from "@/api/manageChallenges";
 import {setExerciseStage, type ManageStage} from "@/api/manageStages";
@@ -36,6 +37,8 @@ function enqueue(queryClient: QueryClient, eventID: string, job: () => Promise<v
 // has opened nothing leaves it, and a closed stage accepts nothing new (the server enforces the same).
 export function SetStageField({eventID, attachment: shownAttachment, stages, canManage}: {eventID: string; attachment: EventExerciseAttachment; stages: ManageStage[]; canManage: boolean}) {
     const queryClient = useQueryClient();
+    // A refusal that is about this very choice (a task that waits for another one) stays beside the field, not in a toast.
+    const [refusal, setRefusal] = useState("");
     const key = ["event-exercise-attachments", eventID];
     // The set on the board is a copy taken when the board loaded; the attachments cache is where a stage change lands, so it wins.
     const live = useQuery({queryKey: key, queryFn: () => getEventExerciseAttachments(eventID), staleTime: Infinity, refetchOnWindowFocus: false, select: items => items.find(item => item.ID === shownAttachment.ID)});
@@ -51,6 +54,7 @@ export function SetStageField({eventID, attachment: shownAttachment, stages, can
 
     function choose(value: string) {
         if (!canManage || locked || (attachment.StageID ?? WHOLE_EVENT) === value) return;
+        setRefusal("");
         queryClient.setQueryData<EventExerciseAttachment[]>(key, items => (items ?? []).map(item => item.ID === attachment.ID ? {...item, StageID: value || null} : item));
         enqueue(queryClient, eventID, async () => {
             const shownOf = () => queryClient.getQueryData<EventExerciseAttachment[]>(key)?.find(item => item.ID === attachment.ID);
@@ -66,6 +70,10 @@ export function SetStageField({eventID, attachment: shownAttachment, stages, can
             } catch (failure) {
                 // Roll back just this set to what the server has; the other sets' optimistic choices are left alone.
                 await restore(queryClient, eventID, attachment.ID, key);
+                if (failure instanceof ManageApiError && failure.code === ApiErrorCode.ExerciseAfterPart) {
+                    setRefusal(apiErrorText(failure, t("manage.stages.set.saveFailed")));
+                    return;
+                }
                 toastFailure(failure, failure instanceof ManageApiError ? apiErrorText(failure, t("manage.stages.set.saveFailed")) : t("manage.stages.set.saveFailed"));
             }
         });
@@ -73,7 +81,8 @@ export function SetStageField({eventID, attachment: shownAttachment, stages, can
 
     return <div className="event-exercise-set__stage">
         <label className="event-exercise-set__stage-label" id={`set-stage-${attachment.ID}`}>{t("manage.stages.set.label")}</label>
-        <EventSelect ariaLabel={t("manage.stages.set.labelOf", {name: attachment.ExerciseName})} value={attachment.StageID ?? WHOLE_EVENT} options={options} onValueChange={choose} disabled={!canManage || locked} />
+        <EventSelect ariaLabel={t("manage.stages.set.labelOf", {name: attachment.ExerciseName})} value={attachment.StageID ?? WHOLE_EVENT} options={options} onValueChange={choose} disabled={!canManage || locked} invalid={!!refusal} describedBy={refusal ? `set-stage-${attachment.ID}-error` : undefined} />
+        {refusal && <p id={`set-stage-${attachment.ID}-error`} className="event-manage-validation" role="alert">{refusal}</p>}
         {locked && <p className="ib-cmodal__hint event-exercise-set__stage-note">{t("manage.stages.set.openedLocked")}</p>}
         {current?.State === "open" && <p className="ib-cmodal__hint event-exercise-set__stage-note" role="status">{t("manage.stages.set.openNote")}</p>}
     </div>;

@@ -1,14 +1,14 @@
 "use client";
 
 import {useMemo, useState} from "react";
-import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {MoreHorizontal} from "lucide-react";
 import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {getManageGenericFormAnswers} from "@/api/manageFormResponses";
-import {acceptDelivery, getFormDeliveries, returnDelivery, waiveDelivery, type FormDelivery} from "@/api/manageRequirements";
+import {acceptDelivery, returnDelivery, waiveDelivery, type FormDelivery} from "@/api/manageRequirements";
 import {loadPeople} from "@/api/managePeople";
 import {requirementStates, type RequirementState} from "@/api/requirements";
 import {AnswersList} from "@/components/event/manage/FieldColumns";
@@ -25,7 +25,8 @@ import {t} from "@/i18n/t";
 import {formatDateTime} from "@/utils/dateTime";
 import {countStates, deadlineMatters, decisionsFor, MAX_REASON, reasonValid, stateTone, type DecisionAction} from "./requirementsModel";
 
-export const deliveriesKey = (eventID: string, formID: string) => ["event-management-form-deliveries", eventID, formID];
+import {deliveriesKey, useFormDeliveries} from "./useFormDeliveries";
+export {deliveriesKey};
 
 // The reason of a return or a waiver: required, with its error beside it (the server's 21333 lands here too).
 function ReasonDialog({action, name, onClose, onSend}: {action: "return" | "waive"; name: string; onClose: () => void; onSend: (reason: string) => Promise<void>}) {
@@ -75,7 +76,8 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const key = deliveriesKey(eventID, formID);
-    const rows = useQuery({queryKey: key, queryFn: () => getFormDeliveries(eventID, formID), refetchOnWindowFocus: false, refetchInterval: 30_000, placeholderData: keepPreviousData});
+    const list = useFormDeliveries(eventID, formID, {refetchInterval: 30_000});
+    const rows = list.query;
     const people = useQuery({queryKey: ["event-requirement-people", eventID], queryFn: () => loadPeople(eventID, true), refetchOnWindowFocus: false});
     const [state, setState] = useState<"all" | RequirementState>(initialState ?? "all");
     const [reasoning, setReasoning] = useState<{action: "return" | "waive"; row: FormDelivery} | null>(null);
@@ -87,10 +89,11 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
         const team = new Map((people.data?.teams ?? []).map(item => [item.ID, item.Name]));
         return (row: FormDelivery) => row.TeamID ? `${team.get(row.TeamID) ?? "…"} · ${row.Members}` : person.get(row.UserID) ?? "…";
     }, [people.data]);
-    const counts = useMemo(() => countStates(rows.data ?? []), [rows.data]);
-    const shown = (rows.data ?? []).filter(row => state === "all" || row.State === state);
+    const loaded = list.rows;
+    const counts = useMemo(() => countStates(loaded ?? []), [loaded]);
+    const shown = (loaded ?? []).filter(row => state === "all" || row.State === state);
     const [now] = useState(() => Date.now());
-    const showDeadline = deadlineMatters(rows.data ?? [], now);
+    const showDeadline = deadlineMatters(loaded ?? [], now);
     const refresh = () => queryClient.invalidateQueries({queryKey: key, exact: true});
 
     async function decide(action: DecisionAction, row: FormDelivery, reason = "") {
@@ -114,12 +117,14 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
 
     const done = (row: FormDelivery) => row.State === "accepted" || row.State === "waived" || row.State === "declined";
     const hasAnswer = (row: FormDelivery) => row.State === "submitted" || row.State === "accepted" || row.State === "returned";
-    const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? "empty" : "ready";
+    // Nothing found among the rows loaded so far is not "nobody": while the rest is on its way the block keeps loading.
+    const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? (list.loadingRest ? "loading" : "empty") : "ready";
     return <>
-        <ManageTable event={event} fit cards state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} label={t("manage.requirements.deliveries")}
+        <ManageTable event={event} fit cards state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} busy={list.loadingRest} label={t("manage.requirements.deliveries")}
             toolbar={<div className="requirements-toolbar">
-                <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: `${t(`manage.requirements.state.${item}`)} · ${counts[item]}`}))]} onValueChange={next => setState(next as typeof state)} />
-                {counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
+                <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: list.complete ? `${t(`manage.requirements.state.${item}`)} · ${counts[item]}` : t(`manage.requirements.state.${item}`)}))]} onValueChange={next => setState(next as typeof state)} />
+                {list.restFailed && <span className="requirements-reason-text" role="status">{t("manage.requirements.deliveries.restFailed", {count: loaded?.length ?? 0})} <button className="ib-btn ib-btn--sm" type="button" onClick={list.retryRest}>{t("common.retry")}</button></span>}
+                {list.complete && counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
             </div>}
             head={<tr><th scope="col">{t("manage.requirements.col.who")}</th><th scope="col">{t("manage.requirements.col.state")}</th><th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.requirements.col.actions")}</span></th></tr>}>
             <tbody>{shown.map(row => {
