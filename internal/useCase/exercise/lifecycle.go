@@ -59,6 +59,12 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = version.SyncLinkedVariants(); err != nil {
 		return VersionView{}, err
 	}
+	// The working copy may be incomplete, but a text that no page can show is refused at once.
+	for i, variant := range version.Variants {
+		if err = variant.ValidateRichText(); err != nil {
+			return VersionView{}, exerciseModel.InVariant(err, i+1)
+		}
+	}
 	if err = exerciseModel.ValidateDeviceNames(version.Variants); err != nil {
 		return VersionView{}, err
 	}
@@ -113,6 +119,12 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	}
 	if err = u.requireNarrative(ctx, exerciseID, in.SavedBy, version.Narrative); err != nil {
 		return VersionView{}, err
+	}
+	// Only a story the client sends is checked: a stored one is kept as it is.
+	if in.Narrative != nil {
+		if err = version.Narrative.ValidateRichText(); err != nil {
+			return VersionView{}, err
+		}
 	}
 	copyOf := in.CopyOf
 	if mergeSource != nil {

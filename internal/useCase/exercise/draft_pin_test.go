@@ -139,7 +139,7 @@ func newPublishFixture(t *testing.T, image string) *publishFixture {
 	exID, draftID := saveExerciseID, saveDraftID
 	variants := []exerciseModel.Variant{{ID: saveBaseID, Tasks: []exerciseModel.Task{{
 		ID: saveTaskID, Name: "Valid static task", Difficulty: exerciseModel.DifficultyEasy,
-		Description: json.RawMessage(`{"root":{"type":"text","text":"Solve this task"}}`), Check: exerciseModel.FlagCheck("ICE{x}"),
+		Description: json.RawMessage(`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Solve this task"}]}]}}`), Check: exerciseModel.FlagCheck("ICE{x}"),
 	}}, Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{ID: saveDeviceID, Name: saveDevice, Type: exerciseModel.DeviceTypeContainer, Image: image}}}}}
 	stored := mustMarshal(t, variants)
 	q.EXPECT().GetExerciseByID(gomock.Any(), exID).Return(postgres.Exercise{ID: exID, Name: "Published name"}, nil).AnyTimes()

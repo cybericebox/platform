@@ -21559,6 +21559,7 @@ const docTemplate = `{
                 "produces": [
                     "image/png",
                     "image/jpeg",
+                    "image/gif",
                     "image/webp",
                     "video/mp4",
                     "video/webm"
@@ -21566,7 +21567,7 @@ const docTemplate = `{
                 "tags": [
                     "events-self"
                 ],
-                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, gif, webp, mp4, webm only)",
                 "parameters": [
                     {
                         "type": "string",
@@ -24228,6 +24229,7 @@ const docTemplate = `{
                 "produces": [
                     "image/png",
                     "image/jpeg",
+                    "image/gif",
                     "image/webp",
                     "video/mp4",
                     "video/webm"
@@ -24235,7 +24237,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, gif, webp, mp4, webm only)",
                 "parameters": [
                     {
                         "type": "string",
@@ -40349,7 +40351,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "Required": {
-                    "description": "Required: invitation email, always sent; PUT is rejected (72103).",
+                    "description": "Required: always sent (the invitation email, the bell of a jury message); PUT is rejected (72103).",
                     "type": "boolean"
                 },
                 "SignalType": {
@@ -40486,6 +40488,12 @@ const docTemplate = `{
                 "Email": {
                     "type": "string"
                 },
+                "ErasedAnswers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "FieldsMissing": {
                     "type": "integer"
                 },
@@ -40597,6 +40605,12 @@ const docTemplate = `{
                 },
                 "Email": {
                     "type": "string"
+                },
+                "ErasedAnswers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "FieldsMissing": {
                     "type": "integer"
@@ -42894,6 +42908,12 @@ const docTemplate = `{
                 },
                 "CreatedAt": {
                     "type": "string"
+                },
+                "ErasedFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "ExtraFields": {
                     "type": "object",
@@ -47348,6 +47368,12 @@ const docTemplate = `{
                     "description": "CanAppeal: the latest decision about the team can be appealed now; the page shows the appeal button only then.",
                     "type": "boolean"
                 },
+                "ErasedFields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "ExtraFields": {
                     "type": "object",
                     "additionalProperties": {}
@@ -47409,6 +47435,13 @@ const docTemplate = `{
                 },
                 "Editable": {
                     "type": "boolean"
+                },
+                "ErasedAnswers": {
+                    "description": "ErasedAnswers: questions whose answers were removed after their retention period; they are not asked again.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "Form": {
                     "$ref": "#/definitions/eventself.participantFormResponse"
@@ -55636,6 +55669,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "SentCount": {
+                    "type": "integer"
+                },
+                "SkippedCount": {
+                    "description": "SkippedCount: recipients whose message was deliberately not sent (a reserved domain); not in SentCount.",
                     "type": "integer"
                 },
                 "Status": {

@@ -773,6 +773,9 @@ func (v archiveVariantV2) toDomain(path string, number int, id uuid.UUID, links 
 	if err = variant.ValidateDocument(); err != nil {
 		return exerciseModel.Variant{}, withArchivePath(exerciseModel.InVariant(err, number), path)
 	}
+	if err = variant.ValidateRichText(); err != nil {
+		return exerciseModel.Variant{}, withArchivePath(exerciseModel.InVariant(err, number), path)
+	}
 	if err = variant.ValidateBootstrapSizes(links.sourceSize); err != nil {
 		return exerciseModel.Variant{}, withArchivePath(exerciseModel.InVariant(err, number), path)
 	}

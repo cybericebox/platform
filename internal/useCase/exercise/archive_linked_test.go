@@ -264,7 +264,7 @@ func TestImportExerciseArchive_LinkedVariantInheritsBase(t *testing.T) {
 
 func TestImportExerciseArchive_LinkedSameFlagIsAPublishRule(t *testing.T) {
 	variants := `[{"tasks":[{"name":"Test","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{same}"]}},
-		"description":{"root":{"type":"text","text":"Description"}}}]},
+		"description":{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}}}]},
 		{"linked_to":1,"tasks":[{"check":{"answer":{"values":["ICE{same}"]}}}]}]`
 	// The distinct-flags rule is a publish rule: an archive marked published imports as a draft and passes.
 	t.Run("published", func(t *testing.T) {

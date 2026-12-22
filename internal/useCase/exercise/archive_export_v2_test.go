@@ -208,7 +208,7 @@ func exportFixtureVersions() []exerciseModel.ExerciseVersion {
 	}
 	task := func(id int, name string, attachments ...exerciseModel.AttachmentRef) exerciseModel.Task {
 		return exerciseModel.Task{
-			ID: exportID(id), Name: name, Description: json.RawMessage(`{"root":{"type":"text","text":"Description"}}`),
+			ID: exportID(id), Name: name, Description: json.RawMessage(`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Description"}]}]}}`),
 			Difficulty: exerciseModel.DifficultyMedium, Check: exerciseModel.FlagCheck("ICE{" + name + "}"),
 			Key:         name,
 			Attachments: attachments,

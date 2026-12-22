@@ -144,9 +144,11 @@ type (
 		RecipientCount int32       `json:"RecipientCount"`
 		SentCount      int64       `json:"SentCount"`
 		FailedCount    int64       `json:"FailedCount"`
-		Status         string      `json:"Status"`
-		CreatedAt      time.Time   `json:"CreatedAt"`
-		FinishedAt     *time.Time  `json:"FinishedAt"`
+		// SkippedCount: recipients whose message was deliberately not sent (a reserved domain); not in SentCount.
+		SkippedCount int64      `json:"SkippedCount"`
+		Status       string     `json:"Status"`
+		CreatedAt    time.Time  `json:"CreatedAt"`
+		FinishedAt   *time.Time `json:"FinishedAt"`
 	}
 
 	deliveryResponse struct {
@@ -336,7 +338,7 @@ func toBroadcastResponse(b broadcastModel.Broadcast) broadcastResponse {
 		Channels: channels, Subject: b.Content.Subject, Preheader: b.Content.Preheader,
 		EmailBody: rawOrNil(b.Content.EmailBody), EmailStyling: rawOrNil(b.Content.EmailStyling),
 		InAppTitle: b.Content.InAppTitle, InAppBody: b.Content.InAppBody, InAppLink: b.Content.InAppLink,
-		Audience: audienceToDTO(b.Audience), RecipientCount: b.RecipientCount, SentCount: b.SentCount, FailedCount: b.FailedCount,
+		Audience: audienceToDTO(b.Audience), RecipientCount: b.RecipientCount, SentCount: b.SentCount, FailedCount: b.FailedCount, SkippedCount: b.SkippedCount,
 		Status: string(b.Status), CreatedAt: b.CreatedAt, FinishedAt: b.FinishedAt,
 	}
 }

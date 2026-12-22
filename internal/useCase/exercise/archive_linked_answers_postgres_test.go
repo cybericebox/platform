@@ -19,7 +19,7 @@ import (
 
 // listedTasks are one task of every answer kind that lists what is right.
 func listedTasks() []exerciseModel.Task {
-	description := []byte(`{"root":{"children":[{"type":"paragraph","children":[{"type":"text","text":"Answer."}]}]}}`)
+	description := []byte(`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Answer."}]}]}}`)
 	task := func(key string, answer exerciseModel.AnswerCheck) exerciseModel.Task {
 		return exerciseModel.Task{Key: key, Name: "Task " + key, Difficulty: exerciseModel.DifficultyEasy, Description: description,
 			Check: exerciseModel.Check{Answer: &answer}}

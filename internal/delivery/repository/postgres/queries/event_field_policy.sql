@@ -75,3 +75,18 @@ WHERE change.event_id = sqlc.arg(event_id)
   AND change.subject_id = sqlc.arg(subject_id)
 ORDER BY change.changed_at DESC
 LIMIT 1;
+
+-- name: ListEventRegistrationErasedKeys :many
+-- The people of the event with registration answers the retention job erased.
+SELECT participant.user_id, event_registration_erased_keys(participant.event_id, participant.user_id)::text[] AS erased_keys
+FROM event_participants participant
+WHERE participant.event_id = sqlc.arg(event_id)
+  AND participant.user_id = ANY (sqlc.arg(user_ids)::uuid[])
+  AND EXISTS (SELECT 1
+              FROM event_form_answers a
+              WHERE a.event_id = participant.event_id AND a.user_id = participant.user_id AND a.erased_keys <> '{}');
+
+-- name: ListEventTeamErasedKeys :many
+SELECT id, erased_keys
+FROM event_teams
+WHERE event_id = sqlc.arg(event_id) AND erased_keys <> '{}';

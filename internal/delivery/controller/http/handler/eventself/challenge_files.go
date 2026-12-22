@@ -57,9 +57,9 @@ func (h *Handler) downloadChallengeAttachment(ctx *gin.Context) {
 }
 
 // showChallengeMedia godoc
-// @Summary Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)
+// @Summary Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, gif, webp, mp4, webm only)
 // @Tags events-self
-// @Produce image/png,image/jpeg,image/webp,video/mp4,video/webm
+// @Produce image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm
 // @Param id path string true "event ID"
 // @Param challengeID path string true "event challenge ID"
 // @Param fileID path string true "file ID of a content block"

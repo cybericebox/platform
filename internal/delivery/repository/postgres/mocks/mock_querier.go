@@ -11684,6 +11684,21 @@ func (mr *MockQuerierMockRecorder) ListEventRegistrationDays(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationDays", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationDays), ctx, arg)
 }
 
+// ListEventRegistrationErasedKeys mocks base method.
+func (m *MockQuerier) ListEventRegistrationErasedKeys(ctx context.Context, arg postgres.ListEventRegistrationErasedKeysParams) ([]postgres.ListEventRegistrationErasedKeysRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventRegistrationErasedKeys", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventRegistrationErasedKeysRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventRegistrationErasedKeys indicates an expected call of ListEventRegistrationErasedKeys.
+func (mr *MockQuerierMockRecorder) ListEventRegistrationErasedKeys(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationErasedKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationErasedKeys), ctx, arg)
+}
+
 // ListEventRegistrationFormVersions mocks base method.
 func (m *MockQuerier) ListEventRegistrationFormVersions(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventRegistrationFormVersionsRow, error) {
 	m.ctrl.T.Helper()
@@ -12012,6 +12027,21 @@ func (m *MockQuerier) ListEventStandTransitions(ctx context.Context, eventID uui
 func (mr *MockQuerierMockRecorder) ListEventStandTransitions(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventStandTransitions", reflect.TypeOf((*MockQuerier)(nil).ListEventStandTransitions), ctx, eventID)
+}
+
+// ListEventTeamErasedKeys mocks base method.
+func (m *MockQuerier) ListEventTeamErasedKeys(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventTeamErasedKeysRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventTeamErasedKeys", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListEventTeamErasedKeysRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventTeamErasedKeys indicates an expected call of ListEventTeamErasedKeys.
+func (mr *MockQuerierMockRecorder) ListEventTeamErasedKeys(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventTeamErasedKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventTeamErasedKeys), ctx, eventID)
 }
 
 // ListEventTeamExtraFields mocks base method.

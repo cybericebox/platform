@@ -95,6 +95,10 @@ func (u *EventUseCase) GetOwnEventForm(ctx context.Context, eventID, formID, use
 	view.CurrentVersionID = version.ID
 	view.Version = version.Form.Version
 	view.Document = version.Form.Document
+	view.SensitiveRetentionDays = sensitiveDays(version.Form.Document)
+	if view.SensitiveAfterAcceptance, err = u.sensitiveFromAcceptance(ctx, eventID, view.SensitiveRetentionDays); err != nil {
+		return EventFormView{}, err
+	}
 	return view, nil
 }
 
@@ -177,7 +181,7 @@ func (u *EventUseCase) ListEventFormAnswers(ctx context.Context, eventID, formID
 	}
 	result := make([]EventFormAnswerView, 0, len(answers))
 	for _, answer := range answers {
-		view := EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, Document: answer.Document, SubmittedAt: answer.SubmittedAt}
+		view := EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, ErasedAnswers: answer.ErasedKeys, Document: answer.Document, SubmittedAt: answer.SubmittedAt}
 		if answer.TeamID != uuid.Nil {
 			team := answer.TeamID
 			view.TeamID = &team
@@ -360,7 +364,11 @@ func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userI
 	}
 	out := make([]PendingEventFormView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason,
+		form := toEventFormView(row.Form)
+		if form.SensitiveAfterAcceptance, err = u.sensitiveFromAcceptance(ctx, eventID, form.SensitiveRetentionDays); err != nil {
+			return nil, err
+		}
+		out = append(out, PendingEventFormView{Form: form, FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason,
 			DeadlineAt: row.Deadline, BlocksNow: eventFormModel.BlocksNow(row.BlocksEnabled, row.Deadline, row.AfterDeadline, time.Now().UTC()), Overdue: eventFormModel.Overdue(row.Deadline, false, time.Now().UTC())})
 	}
 	return out, nil

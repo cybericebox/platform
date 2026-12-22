@@ -42,13 +42,13 @@ func summaryVersion(t *testing.T) (exerciseModel.ExerciseVersion, uuid.UUID) {
 							},
 						},
 						Description: json.RawMessage(
-							`{"root":{"children":[{"type":"variable","varName":"` + task.String() + `"}]}}`,
+							`{"root":{"type":"root","children":[{"type":"variable","varName":"` + task.String() + `"}]}}`,
 						),
 						Hints: []exerciseModel.Hint{
 							{
 								ID:    hint,
 								Level: exerciseModel.HintLevelNudge,
-								Text:  `{"root":{"children":[{"varName":"` + task.String() + `","type":"variable"}]}}`,
+								Text:  `{"root":{"type":"root","children":[{"varName":"` + task.String() + `","type":"variable"}]}}`,
 							},
 						},
 					},

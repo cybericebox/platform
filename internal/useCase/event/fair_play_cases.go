@@ -573,16 +573,15 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	// The team is told once, in the transaction of the decision: the mark and the queueing go together. "Nothing" has no message.
 	if message != "" && len(decision.NotifyTeamIds) > 0 && tx.signalPublishers != nil {
-		if marked, markErr := txRepo.MarkFairPlayCaseNotified(txCtx, postgres.MarkFairPlayCaseNotifiedParams{ID: caseID, Now: pgtype.Timestamptz{Time: now, Valid: true}}); markErr != nil {
-			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(markErr).WithMessage("Failed to mark the case as told").Err()
-		} else if marked > 0 {
-			var extra []uuid.UUID
-			if decision.TargetUserID.Valid {
-				extra = append(extra, decision.TargetUserID.UUID)
-			}
-			if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayDecision, decision.NotifyTeamIds, extra, message, by); err != nil {
-				return FairPlayCaseDetailView{}, err
-			}
+		var extra []uuid.UUID
+		if decision.TargetUserID.Valid {
+			extra = append(extra, decision.TargetUserID.UUID)
+		}
+		mark := func() (int64, error) {
+			return txRepo.MarkFairPlayCaseNotified(txCtx, postgres.MarkFairPlayCaseNotifiedParams{ID: caseID, Now: pgtype.Timestamptz{Time: now, Valid: true}})
+		}
+		if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayDecision, decision.NotifyTeamIds, extra, message, by, mark); err != nil {
+			return FairPlayCaseDetailView{}, err
 		}
 	}
 	entry := eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionCaseDecided, ObjectType: eventJournalModel.ObjectCase, ObjectID: caseID,
@@ -722,8 +721,9 @@ func standingMessage(o fairPlayCaseModel.Outcome) string {
 }
 
 // queueFairPlayNotice publishes one signal per person of the teams (and the people named in extra): each one gets one message, through
-// the notifications of the event. It runs in the transaction of the change it announces.
-func (u *EventUseCase) queueFairPlayNotice(ctx context.Context, repo IRepository, eventID uuid.UUID, typ signalModel.Type, teamIDs, extra []uuid.UUID, message string, by uuid.UUID) error {
+// the notifications of the event. It runs in the transaction of the change it announces. mark records that the team was told: it is
+// called only when there is somebody to tell, and nothing is published when it changed nothing (the team was told before).
+func (u *EventUseCase) queueFairPlayNotice(ctx context.Context, repo IRepository, eventID uuid.UUID, typ signalModel.Type, teamIDs, extra []uuid.UUID, message string, by uuid.UUID, mark func() (int64, error)) error {
 	e, err := eventRepo.New(repo).GetByID(ctx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for the message").Err()
@@ -742,6 +742,16 @@ func (u *EventUseCase) queueFairPlayNotice(ctx context.Context, repo IRepository
 		if _, ok := recipients[id]; !ok {
 			recipients[id] = uuid.Nil
 		}
+	}
+	if len(recipients) == 0 {
+		return nil
+	}
+	marked, err := mark()
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to mark the team as told").Err()
+	}
+	if marked == 0 {
+		return nil
 	}
 	publisher := u.signalPublishers(repo)
 	for userID, teamID := range recipients {

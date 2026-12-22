@@ -61,7 +61,7 @@ func TestSaveDraft_TheNarrativeIsStoredAndAClientThatDoesNotSendItKeepsIt(t *tes
 	cover := narrativeFile(t, db, user.ID, "image/png")
 	narrative := exerciseModel.Narrative{
 		CoverFileID: &cover,
-		Story:       json.RawMessage(`{"root":{"story":true}}`),
+		Story:       json.RawMessage(`{"root":{"type":"root","children":[]}}`),
 	}
 	view, err := uc.SaveDraft(ctx, e.ID, exercise.SaveDraftInput{SavedBy: user.ID, Narrative: &narrative})
 	require.NoError(t, err)
@@ -104,7 +104,7 @@ func TestSaveDraft_TheNarrativeIsChecked(t *testing.T) {
 		{"a cover that does not exist", exerciseModel.Narrative{CoverFileID: &ghost}, mediaModel.ErrFileNotFound.Err()},
 		{"another person's cover", exerciseModel.Narrative{CoverFileID: &foreign}, mediaModel.ErrFileNotFound.Err()},
 		{"a story that is not a document", exerciseModel.Narrative{Story: json.RawMessage(`"text"`)}, exerciseModel.ErrNarrativeInvalid.Err()},
-		{"a story with a substitution", exerciseModel.Narrative{Story: json.RawMessage(`{"root":{"t":"{{var.x}}"}}`)}, exerciseModel.ErrNarrativeInvalid.Err()},
+		{"a story with a substitution", exerciseModel.Narrative{Story: json.RawMessage(`{"root":{"type":"root","children":[],"t":"{{var.x}}"}}`)}, exerciseModel.ErrNarrativeInvalid.Err()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := tc.n

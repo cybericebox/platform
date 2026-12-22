@@ -16,6 +16,7 @@ import (
 )
 
 type Queries interface {
+	ListEventTeamErasedKeys(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventTeamErasedKeysRow, error)
 	fieldPolicyQueries
 	ListEventTeamsTable(ctx context.Context, arg postgres.ListEventTeamsTableParams) ([]postgres.ListEventTeamsTableRow, error)
 	CountEventTeamsTable(ctx context.Context, arg postgres.CountEventTeamsTableParams) (int64, error)
@@ -88,6 +89,19 @@ func (r *Repository) PutFieldConfig(ctx context.Context, eventID uuid.UUID, form
 	}
 	form.Version = row.Version
 	return form, nil
+}
+
+// ErasedFields returns, per team that has any, the team questions whose answers were erased and not given again.
+func (r *Repository) ErasedFields(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID][]string, error) {
+	rows, err := r.q.ListEventTeamErasedKeys(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID][]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.ErasedKeys
+	}
+	return out, nil
 }
 
 func (r *Repository) GetExtraFields(ctx context.Context, eventID, teamID uuid.UUID) (map[string]any, error) {

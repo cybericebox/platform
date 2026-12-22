@@ -66,7 +66,8 @@ func (v Variant) ValidateContentMedia(files StoredFile) error {
 			if err != nil {
 				return err
 			}
-			if contentType, ok := mediaModel.InlineType(head); !ok || !strings.HasPrefix(contentType, kind.media) {
+			if contentType, ok := mediaModel.InlineType(head); !ok || !strings.HasPrefix(contentType, kind.media) || contentType == "image/gif" {
+				// A page can show a GIF (a module cover), but the theory takes no animated picture.
 				return forTask(ErrTheoryMediaType, task).WithPublicContext("field", field).Err()
 			}
 		}

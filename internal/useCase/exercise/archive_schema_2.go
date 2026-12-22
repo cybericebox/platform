@@ -10,8 +10,16 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
 
-// The rich-text document of a task and of a text block: plain text, or a document of the editor.
-var schemaRichText = map[string]any{"type": []string{"string", "object", "null"}}
+// A rich text (a description, a story, the text of a theory block): plain text, or a document of the editor
+// {"root":{"type":"root","children":[...]}}, or nothing.
+var schemaRichText = map[string]any{"oneOf": []any{
+	map[string]any{"type": []string{"string", "null"}},
+	map[string]any{"type": "object", "required": []string{"root"}, "properties": map[string]any{
+		"root": map[string]any{"type": "object", "required": []string{"type", "children"}, "properties": map[string]any{
+			"type": map[string]any{"const": "root"}, "children": map[string]any{"type": "array"},
+		}},
+	}},
+}}
 
 // Control characters as unicode.IsControl reads them: a single line takes none, a multi-line text takes \n and \t.
 const (
@@ -137,7 +145,7 @@ func schemaTask2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 func schemaContent2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	block := g.defs["archiveContentV2"].(object)
 	own := block["properties"].(object)
-	own["doc"] = object{"type": []string{"string", "object"}}
+	own["doc"] = schemaRichText
 	own["file"] = object{"type": "string"}
 	own["name"] = object{"type": "string", "maxLength": limits.FileName, "pattern": `^[^/\\\x00-\x1F\x7F-\x9F]*$`}
 	label := object{"type": "string", "maxLength": limits.BlockLabel, "pattern": schemaOneLine}

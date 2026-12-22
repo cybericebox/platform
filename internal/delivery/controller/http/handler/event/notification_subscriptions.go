@@ -21,7 +21,7 @@ type notificationSubscriptionResponse struct {
 	// start reminder, {} for the others.
 	Config json.RawMessage `json:"Config" swaggertype:"object"`
 	Source string          `json:"Source" enums:"platform,event"`
-	// Required: invitation email, always sent; PUT is rejected (72103).
+	// Required: always sent (the invitation email, the bell of a jury message); PUT is rejected (72103).
 	Required bool `json:"Required"`
 }
 

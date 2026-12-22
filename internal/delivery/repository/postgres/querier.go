@@ -1523,6 +1523,8 @@ type Querier interface {
 	// Registrations per UTC day and channel: invitation (invited by staff), open
 	// (approved on the spot) and approval (went through a decision).
 	ListEventRegistrationDays(ctx context.Context, arg ListEventRegistrationDaysParams) ([]ListEventRegistrationDaysRow, error)
+	// The people of the event with registration answers the retention job erased.
+	ListEventRegistrationErasedKeys(ctx context.Context, arg ListEventRegistrationErasedKeysParams) ([]ListEventRegistrationErasedKeysRow, error)
 	// Versions of the event's registration form (at most one form per event).
 	ListEventRegistrationFormVersions(ctx context.Context, eventID uuid.UUID) ([]ListEventRegistrationFormVersionsRow, error)
 	// The keys of the sensitive questions of every version of the registration form of the event.
@@ -1582,6 +1584,7 @@ type Querier interface {
 	// The status log of stands and task labs, oldest first. A lab row carries the
 	// task it belongs to.
 	ListEventStandTransitions(ctx context.Context, eventID uuid.UUID) ([]ListEventStandTransitionsRow, error)
+	ListEventTeamErasedKeys(ctx context.Context, eventID uuid.UUID) ([]ListEventTeamErasedKeysRow, error)
 	ListEventTeamExtraFields(ctx context.Context, eventID uuid.UUID) ([]ListEventTeamExtraFieldsRow, error)
 	// Every team with its member count, the admission verdict and the invitees
 	// who were invited into it and have not joined yet.
