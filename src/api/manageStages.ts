@@ -5,11 +5,14 @@ import {requireApiOrigin} from "@/utils/origins";
 
 const id = z.string().uuid();
 
+// The server sends a time that was never set as Go's zero time (year 1) or null: both read as empty.
+const stageTime = z.string().nullish().transform(value => !value || value.startsWith("0001-") ? "" : value);
+
 // A stage with its own dates and computed state. First and Last describe its place in the order.
 export const StageSchema = z.object({
     ID: id, Name: z.string(),
     // A part started by its button has no time until it is planned or started (empty).
-    OpensAt: z.string().nullish().transform(value => value ?? ""), ClosesAt: z.string().nullish().transform(value => value ?? ""),
+    OpensAt: stageTime, ClosesAt: stageTime,
     // Start: 0 by the schedule, 1 by the button (the dates are then the plan, kept after the press).
     StartMode: z.number().int().default(0), StartedAt: z.string().nullish().transform(value => value ?? null),
     CountdownSeconds: z.number().int().default(0),
