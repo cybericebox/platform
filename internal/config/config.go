@@ -218,6 +218,9 @@ type (
 
 		// FlagAnswerMaxBytes is the longest answer to a task that is accepted; a longer one is refused before it is stored.
 		FlagAnswerMaxBytes int `env:"FLAG_ANSWER_MAX_BYTES" envDefault:"512"`
+		// TextAnswerMaxBytes is the longest answer to a task whose answer is a text (checked by value or by a person):
+		// a flag stays short, a text is read by a person and may be a few paragraphs. It is not smaller than the flag one.
+		TextAnswerMaxBytes int `env:"TEXT_ANSWER_MAX_BYTES" envDefault:"8192"`
 
 		// ImageMaxPixels is the most pixels (width times height) an uploaded picture may have.
 		ImageMaxPixels int64 `env:"IMAGE_MAX_PIXELS" envDefault:"16000000"`
@@ -937,6 +940,7 @@ func (c TunablesConfig) Validate() error {
 	sizes := map[string]int64{
 		"IMAGE_MAX_PIXELS":            c.ImageMaxPixels,
 		"FLAG_ANSWER_MAX_BYTES":       int64(c.FlagAnswerMaxBytes),
+		"TEXT_ANSWER_MAX_BYTES":       int64(c.TextAnswerMaxBytes),
 		"EVENT_DEFAULT_MAX_TEAM_SIZE": int64(c.EventDefaultMaxTeamSize), "MAIL_DAILY_QUOTA_LIMIT": int64(c.MailDailyQuotaLimit),
 		"AVATAR_MAX_BYTES": c.AvatarMaxBytes, "EVENT_LOGO_MAX_BYTES": int64(c.EventLogoMaxBytes),
 		"EVENT_PREVIEW_PICTURE_MAX_BYTES": int64(c.EventPreviewPictureMaxBytes),
@@ -950,6 +954,9 @@ func (c TunablesConfig) Validate() error {
 		if v < 1 {
 			return fmt.Errorf("%s must be at least 1", name)
 		}
+	}
+	if c.TextAnswerMaxBytes < c.FlagAnswerMaxBytes {
+		return errors.New("TEXT_ANSWER_MAX_BYTES must not be smaller than FLAG_ANSWER_MAX_BYTES")
 	}
 	if (c.EventLabSnapshotMode != "skip" && c.EventLabSnapshotMode != "required") || c.EventLabMaxActive < 0 || c.EventLabMaxActive > 1000 || c.EventLabRetentionMinutes < 0 || c.EventLabRetentionMinutes > 10080 {
 		return errors.New("invalid event lab policy defaults")

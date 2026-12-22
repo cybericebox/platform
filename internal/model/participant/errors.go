@@ -85,7 +85,14 @@ var (
 	// ErrEventFormReasonInvalid: returning an answer and waiving a form need a reason of up to 1000 characters.
 	ErrEventFormReasonInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("A reason of up to 1000 characters is required").WithDetailCode(33)
+	// ErrEventFormRuleInvalid: a delivery rule of a form is refused. The public context names the field of the rule
+	// (DetailField) and what is wrong with it (ContextRuleReason, a closed list the frontend writes the text for).
+	ErrEventFormRuleInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
+				WithMessage("The delivery rule of the form is not valid").WithDetailCode(35)
 )
+
+// ContextRuleReason is the public context of ErrEventFormRuleInvalid that says what is wrong with the field.
+const ContextRuleReason = "reason"
 
 // Public error contexts of ErrEventFormImpactChanged.
 const (

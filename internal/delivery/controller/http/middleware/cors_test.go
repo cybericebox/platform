@@ -152,8 +152,8 @@ func TestHandle_ExposesSignInURLAndContentDisposition(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
-	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID" {
-		t.Fatalf("Access-Control-Expose-Headers = %q, want %q", got, "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID")
+	if got := w.Header().Get("Access-Control-Expose-Headers"); got != "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID, X-Next-Cursor" {
+		t.Fatalf("Access-Control-Expose-Headers = %q, want %q", got, "X-Sign-In-URL, Content-Disposition, Retry-After, X-Request-ID, X-Next-Cursor")
 	}
 }
 

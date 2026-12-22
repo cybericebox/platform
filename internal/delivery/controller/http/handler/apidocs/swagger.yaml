@@ -3676,6 +3676,10 @@ definitions:
     type: object
   event.moderatorsBoardItemResponse:
     properties:
+      AnswerMaxBytes:
+        description: 'AnswerMaxBytes: the longest answer the question takes (a flag
+          is short, a text is longer).'
+        type: integer
       AwardedPoints:
         description: AwardedPoints, HintPenalty and SolvedBy are null while the task
           is unsolved (see the participant board).
@@ -4099,6 +4103,10 @@ definitions:
     type: object
   event.previewBoardItemResponse:
     properties:
+      AnswerMaxBytes:
+        description: 'AnswerMaxBytes: the longest answer the question takes (a flag
+          is short, a text is longer).'
+        type: integer
       AttemptsLeft:
         type: integer
       AwardedPoints:
@@ -4884,8 +4892,9 @@ definitions:
       WaitingChecks:
         allOf:
         - $ref: '#/definitions/event.runPulseWaitingChecksResponse'
-        description: 'WaitingChecks: the answers of forms that wait for a decision
-          of an organiser (accept, return, waive).'
+        description: |-
+          WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive). Absent for a caller who
+          may not decide on forms.
     type: object
   event.runPulseStuckResponse:
     properties:
@@ -4925,9 +4934,26 @@ definitions:
         description: 'Count: the answers to forms that wait for an organiser (a team
           counts once); OldestSince: since when the oldest waits.'
         type: integer
+      Forms:
+        description: 'Forms: the forms they wait in, the most waiting first, then
+          the longest waiting.'
+        items:
+          $ref: '#/definitions/event.runPulseWaitingFormResponse'
+        type: array
       OldestSince:
         type: string
         x-nullable: true
+    type: object
+  event.runPulseWaitingFormResponse:
+    properties:
+      Count:
+        type: integer
+      FormID:
+        type: string
+      Since:
+        type: string
+      Title:
+        type: string
     type: object
   event.runPulseWrongAnswerResponse:
     properties:
@@ -8314,6 +8340,10 @@ definitions:
     type: object
   eventself.ownChallengeResponse:
     properties:
+      AnswerMaxBytes:
+        description: 'AnswerMaxBytes: the longest answer the question takes (a flag
+          is short, a text is longer).'
+        type: integer
       AttemptsLeft:
         type: integer
       AttemptsUsed:
@@ -23983,6 +24013,8 @@ paths:
       - events
   /events/{id}/manage/forms:
     get:
+      description: WaitingChecks and WaitingSince (the answers that wait for a decision)
+        are present only for a caller who may decide on forms.
       parameters:
       - description: event ID
         in: path
@@ -24294,6 +24326,9 @@ paths:
       - events
   /events/{id}/manage/forms/{formID}/deliveries:
     get:
+      description: 'A page, oldest first: 500 rows unless limit says otherwise (1..1000).
+        The answer is the same list as before; when more follow, the header X-Next-Cursor
+        carries the cursor to pass as cursor for the next page.'
       parameters:
       - description: event ID
         in: path
@@ -24305,11 +24340,23 @@ paths:
         name: formID
         required: true
         type: string
+      - description: rows of the page, 1..1000 (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: the X-Next-Cursor of the page before
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
+          headers:
+            X-Next-Cursor:
+              description: present when another page follows
+              type: string
           schema:
             $ref: '#/definitions/response.Response'
       summary: List individual deliveries for an event form
@@ -27475,9 +27522,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Accept one more answer (Kind answer), withdraw the question (Kind
+      description: 'Accept one more answer (Kind answer), withdraw the question (Kind
         withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one
-        consistent reading of the results and holds no lock on the teams.
+        consistent reading of the results and holds no lock on the teams. One preview
+        of an event runs at a time and each has a short limit of time (8 s): a second
+        one while another runs, or one that is too slow, answers 429 with Retry-After
+        (71970, 71971).'
       parameters:
       - description: event ID
         in: path
@@ -27502,6 +27552,10 @@ paths:
                 data:
                   $ref: '#/definitions/event.questionCorrectionPreviewResponse'
               type: object
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
       summary: How the places change when a broken question is corrected; nothing
         is changed
       tags:
@@ -28021,8 +28075,9 @@ paths:
     get:
       description: Teams active and total, solves, failed machines, the same wrong
         answer from several teams (answer texts only with the right to read answers),
-        stuck teams and tasks nobody opened. Computed once per event and shared by
-        every organiser (10 seconds).
+        stuck teams and tasks nobody opened, and the forms with answers that wait
+        for a decision (WaitingChecks, only for a caller who may decide on forms).
+        Computed once per event and shared by every organiser (10 seconds).
       parameters:
       - description: event ID
         in: path

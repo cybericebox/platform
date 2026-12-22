@@ -785,6 +785,10 @@ type Querier interface {
 	// One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
 	// stream of the run polls it once per event and process, never per client.
 	GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEventRunRevisionRow, error)
+	// The same signal for the participants, from what they can see only: the lifecycle and the start by the button of the event,
+	// the parts (their times, start, type and names, who takes part), the big tasks opened by the button and their place. Not the
+	// updated_at of the event: any autosave of its settings moves that, and nobody was told anything.
+	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (GetEventRunRevisionForParticipantsRow, error)
 	GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (MailSmtpConfig, error)
 	GetEventScoringPopulation(ctx context.Context, eventID uuid.UUID) (EventScoringPopulation, error)
 	GetEventSolutionAttemptCursor(ctx context.Context, arg GetEventSolutionAttemptCursorParams) (GetEventSolutionAttemptCursorRow, error)
@@ -1335,7 +1339,11 @@ type Querier interface {
 	// Per form: deliveries assigned and completed in the window, and the answers
 	// submitted (the registration form is answered without a delivery).
 	ListEventFormCompletion(ctx context.Context, arg ListEventFormCompletionParams) ([]ListEventFormCompletionRow, error)
+	// A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+	// at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
+	// The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+	ListEventFormPassedSubjects(ctx context.Context, arg ListEventFormPassedSubjectsParams) ([]uuid.UUID, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
 	// The keys of the sensitive questions of every version of one form.
 	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)
@@ -1489,6 +1497,7 @@ type Querier interface {
 	ListEventStaffGrants(ctx context.Context, eventID uuid.UUID) ([]ListEventStaffGrantsRow, error)
 	ListEventStageRuntimeMemberships(ctx context.Context, eventID uuid.UUID) ([]ListEventStageRuntimeMembershipsRow, error)
 	// The chosen teams of a part, with their names, the moderators' own team left out.
+	// The name is the public one: in an individual event the pseudonym or the name of the person, never the technical name of the solo team.
 	ListEventStageTeams(ctx context.Context, arg ListEventStageTeamsParams) ([]ListEventStageTeamsRow, error)
 	// Order is time: stages never overlap.
 	ListEventStages(ctx context.Context, eventID uuid.UUID) ([]EventStage, error)
@@ -1671,7 +1680,8 @@ type Querier interface {
 	// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
 	// chose) shows. Computed on the open of the page; nothing is kept.
 	ListFairPlayTimeline(ctx context.Context, arg ListFairPlayTimelineParams) ([]ListFairPlayTimelineRow, error)
-	// Pairs of teams of the event whose play also matches: the same wrong answer (normalized, at least 6 characters) to the
+	// Pairs of teams of the event whose play also matches: the same wrong answer (judged wrong: an answer that waits for a person,
+	// is credited or is returned is none; normalized, at least 6 characters) to the
 	// same task, or solves of the same task within 60 seconds (the signals of anti-cheat.md). team_a < team_b. Bounded: only
 	// what happened after since, and at most 1000 pairs of each kind.
 	ListFairplayBehaviourPairs(ctx context.Context, arg ListFairplayBehaviourPairsParams) ([]ListFairplayBehaviourPairsRow, error)

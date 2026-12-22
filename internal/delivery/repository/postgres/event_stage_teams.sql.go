@@ -65,12 +65,12 @@ func (q *Queries) DeleteEventStageTeams(ctx context.Context, arg DeleteEventStag
 }
 
 const listEventStageTeams = `-- name: ListEventStageTeams :many
-SELECT t.id AS team_id, t.name, st.added_at, st.added_by, st.reason_code, st.note
+SELECT t.id AS team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name, st.added_at, st.added_by, st.reason_code, st.note
 FROM event_stage_teams st
 JOIN event_teams t ON t.id = st.team_id
 WHERE st.stage_id = $1
   AND st.event_id = $2
-ORDER BY lower(t.name), t.id
+ORDER BY lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), t.id
 `
 
 type ListEventStageTeamsParams struct {
@@ -88,6 +88,7 @@ type ListEventStageTeamsRow struct {
 }
 
 // The chosen teams of a part, with their names, the moderators' own team left out.
+// The name is the public one: in an individual event the pseudonym or the name of the person, never the technical name of the solo team.
 func (q *Queries) ListEventStageTeams(ctx context.Context, arg ListEventStageTeamsParams) ([]ListEventStageTeamsRow, error) {
 	rows, err := q.db.Query(ctx, listEventStageTeams, arg.StageID, arg.EventID)
 	if err != nil {
@@ -149,12 +150,12 @@ func (q *Queries) ListEventStagesExcludingTeam(ctx context.Context, arg ListEven
 }
 
 const listEventTeamsInStage = `-- name: ListEventTeamsInStage :many
-SELECT t.id AS team_id, t.name
+SELECT t.id AS team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
 FROM event_teams t
 WHERE t.event_id = $1
   AND NOT t.moderators
   AND event_stage_includes($2, t.id)
-ORDER BY lower(t.name), t.id
+ORDER BY lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), t.id
 `
 
 type ListEventTeamsInStageParams struct {
@@ -189,7 +190,7 @@ func (q *Queries) ListEventTeamsInStage(ctx context.Context, arg ListEventTeamsI
 }
 
 const listTeamsThatTookPartInStage = `-- name: ListTeamsThatTookPartInStage :many
-SELECT t.id AS team_id, t.name
+SELECT t.id AS team_id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
 FROM event_teams t
 WHERE t.event_id = $1
   AND NOT t.moderators
@@ -200,7 +201,7 @@ WHERE t.event_id = $1
               JOIN event_exercises ee ON ee.id = ec.event_exercise_id
               WHERE a.event_team_id = t.id
                 AND ee.stage_id = $2)
-ORDER BY lower(t.name), t.id
+ORDER BY lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)), t.id
 `
 
 type ListTeamsThatTookPartInStageParams struct {

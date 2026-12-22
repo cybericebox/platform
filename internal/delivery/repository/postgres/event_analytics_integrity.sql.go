@@ -147,6 +147,8 @@ SELECT a.id,
        a.user_id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
+       a.reviewed                                                                   AS reviewed,
+       a.automatic_correct                                                          AS automatic_correct,
        a.received_at
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id
@@ -158,16 +160,18 @@ ORDER BY a.received_at, a.id
 `
 
 type ListEventIntegrityAttemptsRow struct {
-	ID              uuid.UUID `json:"id"`
-	TeamID          uuid.UUID `json:"team_id"`
-	TeamName        string    `json:"team_name"`
-	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
-	ChallengeID     uuid.UUID `json:"challenge_id"`
-	ChallengeName   string    `json:"challenge_name"`
-	UserID          uuid.UUID `json:"user_id"`
-	Answer          string    `json:"answer"`
-	Correct         bool      `json:"correct"`
-	ReceivedAt      time.Time `json:"received_at"`
+	ID               uuid.UUID `json:"id"`
+	TeamID           uuid.UUID `json:"team_id"`
+	TeamName         string    `json:"team_name"`
+	TeamChallengeID  uuid.UUID `json:"team_challenge_id"`
+	ChallengeID      uuid.UUID `json:"challenge_id"`
+	ChallengeName    string    `json:"challenge_name"`
+	UserID           uuid.UUID `json:"user_id"`
+	Answer           string    `json:"answer"`
+	Correct          bool      `json:"correct"`
+	Reviewed         bool      `json:"reviewed"`
+	AutomaticCorrect bool      `json:"automatic_correct"`
+	ReceivedAt       time.Time `json:"received_at"`
 }
 
 // Event analytics, "Integrity" (docs/EVENT-ANALYTICS.md §6.6, docs/ANTI-CHEAT.md).
@@ -194,6 +198,8 @@ func (q *Queries) ListEventIntegrityAttempts(ctx context.Context, eventID uuid.U
 			&i.UserID,
 			&i.Answer,
 			&i.Correct,
+			&i.Reviewed,
+			&i.AutomaticCorrect,
 			&i.ReceivedAt,
 		); err != nil {
 			return nil, err

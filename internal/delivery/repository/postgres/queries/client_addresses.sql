@@ -68,7 +68,7 @@ SELECT a.surface,
        a.address,
        a.event_id,
        COALESCE(e.name, '')::text AS event_name,
-       COALESCE(t.name, '')::text AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        a.first_seen_at,
        a.last_seen_at
 FROM lab_client_addresses a
@@ -92,7 +92,7 @@ SELECT a.surface,
        a.address,
        a.event_id,
        COALESCE(e.name, '')::text AS event_name,
-       COALESCE(t.name, '')::text AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        a.first_seen_at,
        a.last_seen_at
 FROM lab_client_addresses a

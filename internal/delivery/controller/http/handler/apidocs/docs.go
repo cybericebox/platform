@@ -11353,6 +11353,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/forms": {
             "get": {
+                "description": "WaitingChecks and WaitingSince (the answers that wait for a decision) are present only for a caller who may decide on forms.",
                 "produces": [
                     "application/json"
                 ],
@@ -11811,6 +11812,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/forms/{formID}/deliveries": {
             "get": {
+                "description": "A page, oldest first: 500 rows unless limit says otherwise (1..1000). The answer is the same list as before; when more follow, the header X-Next-Cursor carries the cursor to pass as cursor for the next page.",
                 "produces": [
                     "application/json"
                 ],
@@ -11832,6 +11834,18 @@ const docTemplate = `{
                         "name": "formID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "rows of the page, 1..1000 (default 500)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the X-Next-Cursor of the page before",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -11839,6 +11853,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        },
+                        "headers": {
+                            "X-Next-Cursor": {
+                                "type": "string",
+                                "description": "present when another page follows"
+                            }
                         }
                     }
                 }
@@ -16871,7 +16891,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/question-corrections/preview": {
             "post": {
-                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.",
+                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).",
                 "consumes": [
                     "application/json"
                 ],
@@ -16917,6 +16937,12 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -17719,7 +17745,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/run/pulse": {
             "get": {
-                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).",
+                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).",
                 "produces": [
                     "application/json"
                 ],
@@ -38987,6 +39013,10 @@ const docTemplate = `{
         "event.moderatorsBoardItemResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AwardedPoints": {
                     "description": "AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).",
                     "type": "integer"
@@ -39590,6 +39620,10 @@ const docTemplate = `{
         "event.previewBoardItemResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AttemptsLeft": {
                     "type": "integer"
                 },
@@ -40656,7 +40690,7 @@ const docTemplate = `{
                     }
                 },
                 "WaitingChecks": {
-                    "description": "WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive).",
+                    "description": "WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive). Absent for a caller who\nmay not decide on forms.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/event.runPulseWaitingChecksResponse"
@@ -40719,9 +40753,33 @@ const docTemplate = `{
                     "description": "Count: the answers to forms that wait for an organiser (a team counts once); OldestSince: since when the oldest waits.",
                     "type": "integer"
                 },
+                "Forms": {
+                    "description": "Forms: the forms they wait in, the most waiting first, then the longest waiting.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseWaitingFormResponse"
+                    }
+                },
                 "OldestSince": {
                     "type": "string",
                     "x-nullable": true
+                }
+            }
+        },
+        "event.runPulseWaitingFormResponse": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "type": "integer"
+                },
+                "FormID": {
+                    "type": "string"
+                },
+                "Since": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "string"
                 }
             }
         },
@@ -45670,6 +45728,10 @@ const docTemplate = `{
         "eventself.ownChallengeResponse": {
             "type": "object",
             "properties": {
+                "AnswerMaxBytes": {
+                    "description": "AnswerMaxBytes: the longest answer the question takes (a flag is short, a text is longer).",
+                    "type": "integer"
+                },
                 "AttemptsLeft": {
                     "type": "integer"
                 },

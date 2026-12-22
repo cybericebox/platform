@@ -198,10 +198,10 @@ SELECT fc.team_challenge_id,
                    AND o.subject_id = tc.event_challenge_id AND o.team_id = tc.event_team_id),
                 'epoch'::timestamptz)::timestamptz                                   AS first_open_at,
        (SELECT count(*) FROM effective_challenge_attempts w
-        WHERE w.team_challenge_id = fc.team_challenge_id AND NOT w.effective_correct
+        WHERE w.team_challenge_id = fc.team_challenge_id AND w.judged_wrong
           AND w.received_at < fc.received_at AND w.user_id = fc.user_id)::bigint     AS participant_wrong,
        (SELECT count(*) FROM effective_challenge_attempts w
-        WHERE w.team_challenge_id = fc.team_challenge_id AND NOT w.effective_correct
+        WHERE w.team_challenge_id = fc.team_challenge_id AND w.judged_wrong
           AND w.received_at < fc.received_at)::bigint                                AS team_wrong
 FROM first_correct fc
 JOIN team_challenges tc ON tc.id = fc.team_challenge_id

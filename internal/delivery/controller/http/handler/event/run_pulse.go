@@ -53,10 +53,19 @@ type runPulseUnopenedResponse struct {
 	OpenedForMinutes int64     `json:"OpenedForMinutes"`
 }
 
+type runPulseWaitingFormResponse struct {
+	FormID uuid.UUID `json:"FormID"`
+	Title  string    `json:"Title"`
+	Count  int       `json:"Count"`
+	Since  time.Time `json:"Since"`
+}
+
 type runPulseWaitingChecksResponse struct {
 	// Count: the answers to forms that wait for an organiser (a team counts once); OldestSince: since when the oldest waits.
 	Count       int        `json:"Count"`
 	OldestSince *time.Time `json:"OldestSince" extensions:"x-nullable"`
+	// Forms: the forms they wait in, the most waiting first, then the longest waiting.
+	Forms []runPulseWaitingFormResponse `json:"Forms"`
 }
 
 type runPulseResponse struct {
@@ -78,19 +87,27 @@ type runPulseResponse struct {
 	StuckTotal int                     `json:"StuckTotal"`
 	// Unopened: published tasks open for 30 minutes or more that no team has opened.
 	Unopened []runPulseUnopenedResponse `json:"Unopened"`
-	// WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive).
-	WaitingChecks runPulseWaitingChecksResponse `json:"WaitingChecks"`
+	// WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive). Absent for a caller who
+	// may not decide on forms.
+	WaitingChecks *runPulseWaitingChecksResponse `json:"WaitingChecks,omitempty"`
 }
 
 // toRunPulseResponse: answers is the right to read answers (the texts of the same wrong answer); stands is the right to read the stands (the
-// teams, tasks and images of the failed machines): without it only the count of failed stands stays.
-func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands bool) runPulseResponse {
+// teams, tasks and images of the failed machines): without it only the count of failed stands stays; decides is the right to decide on
+// forms (the answers that wait are shown to that person only).
+func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands, decides bool) runPulseResponse {
 	out := runPulseResponse{
 		AsOf: v.AsOf, Teams: runPulseTeamsResponse{Active: v.Teams.Active, Total: v.Teams.Total}, Solves: v.Solves, LastSolveAt: v.LastSolveAt,
 		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers, StandsAllowed: stands,
 		SameWrongAnswers: []runPulseWrongAnswerResponse{}, Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
-		Unopened:      make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
-		WaitingChecks: runPulseWaitingChecksResponse{Count: v.WaitingChecks.Count, OldestSince: v.WaitingChecks.OldestSince},
+		Unopened: make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
+	}
+	if decides {
+		forms := make([]runPulseWaitingFormResponse, 0, len(v.WaitingChecks.Forms))
+		for _, form := range v.WaitingChecks.Forms {
+			forms = append(forms, runPulseWaitingFormResponse{FormID: form.FormID, Title: form.Title, Count: form.Count, Since: form.Since})
+		}
+		out.WaitingChecks = &runPulseWaitingChecksResponse{Count: v.WaitingChecks.Count, OldestSince: v.WaitingChecks.OldestSince, Forms: forms}
 	}
 	for _, s := range v.FailedStands {
 		if !stands {
@@ -112,9 +129,22 @@ func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands bo
 	return out
 }
 
+// mayDecideOnForms: the right to decide on the answers to forms, by the check of the accept, return and waive routes (whatever the
+// authorization mode, the same one). A refusal is a plain "no"; any other failure is the caller's error.
+func (h *Handler) mayDecideOnForms(ctx *gin.Context, eventID, userID uuid.UUID) (bool, error) {
+	err := h.requireManageFor(ctx, eventID, userID, authz.EventRequirementsReview)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		return false, nil
+	}
+	return false, err
+}
+
 // getRunPulse godoc
 // @Summary What is happening in the running event, in one read
-// @Description Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).
+// @Description Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -145,5 +175,11 @@ func (h *Handler) getRunPulse(ctx *gin.Context) {
 		response.AbortWithError(ctx, err2)
 		return
 	}
-	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil, standsErr == nil))
+	// The answers that wait are for the one who may decide on them: the check the accept, return and waive routes make.
+	decides, decideErr := h.mayDecideOnForms(ctx, eventID, claims.UserID)
+	if decideErr != nil {
+		response.AbortWithError(ctx, decideErr)
+		return
+	}
+	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil, standsErr == nil, decides))
 }

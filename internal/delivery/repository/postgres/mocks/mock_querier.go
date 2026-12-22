@@ -6586,6 +6586,21 @@ func (mr *MockQuerierMockRecorder) GetEventRunRevision(ctx, id any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventRunRevision", reflect.TypeOf((*MockQuerier)(nil).GetEventRunRevision), ctx, id)
 }
 
+// GetEventRunRevisionForParticipants mocks base method.
+func (m *MockQuerier) GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionForParticipantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventRunRevisionForParticipants", ctx, id)
+	ret0, _ := ret[0].(postgres.GetEventRunRevisionForParticipantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventRunRevisionForParticipants indicates an expected call of GetEventRunRevisionForParticipants.
+func (mr *MockQuerierMockRecorder) GetEventRunRevisionForParticipants(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventRunRevisionForParticipants", reflect.TypeOf((*MockQuerier)(nil).GetEventRunRevisionForParticipants), ctx, id)
+}
+
 // GetEventSMTPConfig mocks base method.
 func (m *MockQuerier) GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (postgres.MailSmtpConfig, error) {
 	m.ctrl.T.Helper()
@@ -10591,6 +10606,21 @@ func (m *MockQuerier) ListEventFormDeliveries(ctx context.Context, arg postgres.
 func (mr *MockQuerierMockRecorder) ListEventFormDeliveries(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormDeliveries", reflect.TypeOf((*MockQuerier)(nil).ListEventFormDeliveries), ctx, arg)
+}
+
+// ListEventFormPassedSubjects mocks base method.
+func (m *MockQuerier) ListEventFormPassedSubjects(ctx context.Context, arg postgres.ListEventFormPassedSubjectsParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormPassedSubjects", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormPassedSubjects indicates an expected call of ListEventFormPassedSubjects.
+func (mr *MockQuerierMockRecorder) ListEventFormPassedSubjects(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormPassedSubjects", reflect.TypeOf((*MockQuerier)(nil).ListEventFormPassedSubjects), ctx, arg)
 }
 
 // ListEventFormRecipientCandidates mocks base method.

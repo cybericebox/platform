@@ -190,12 +190,12 @@ SELECT barrier.event_exercise_id, barrier.revision::bigint AS revision,
   WHERE NOT t.moderators AND NOT event_team_lab_reveal_ready(team.id, barrier.event_exercise_id)
    AND NOT EXISTS(SELECT 1 FROM team_challenges tc JOIN event_challenges ec ON ec.id=tc.event_challenge_id
     WHERE tc.event_team_id=team.id AND ec.event_exercise_id=barrier.event_exercise_id AND tc.readiness=2)
-  ORDER BY t.name, t.id), '{}')::uuid[] AS stuck_team_ids,
- COALESCE(ARRAY(SELECT t.name FROM unnest(barrier.eligible_team_ids) team(id) JOIN event_teams t ON t.id=team.id
+  ORDER BY event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), t.id), '{}')::uuid[] AS stuck_team_ids,
+ COALESCE(ARRAY(SELECT event_team_public_name(t.individual, t.event_id, t.captain_id, t.name) FROM unnest(barrier.eligible_team_ids) team(id) JOIN event_teams t ON t.id=team.id
   WHERE NOT t.moderators AND NOT event_team_lab_reveal_ready(team.id, barrier.event_exercise_id)
    AND NOT EXISTS(SELECT 1 FROM team_challenges tc JOIN event_challenges ec ON ec.id=tc.event_challenge_id
     WHERE tc.event_team_id=team.id AND ec.event_exercise_id=barrier.event_exercise_id AND tc.readiness=2)
-  ORDER BY t.name, t.id), '{}')::text[] AS stuck_team_names
+  ORDER BY event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), t.id), '{}')::text[] AS stuck_team_names
 FROM event_lab_reveal_barriers barrier
 JOIN event_exercises ee ON ee.id=barrier.event_exercise_id AND ee.event_id=barrier.event_id AND ee.revision=barrier.revision
 WHERE barrier.event_id=$1 AND barrier.timed_out_at IS NOT NULL AND barrier.timeout_alarm_sent_at IS NULL

@@ -51,6 +51,7 @@ type Queries interface {
 	SetEventFormAssignmentRemind(context.Context, postgres.SetEventFormAssignmentRemindParams) (int64, error)
 	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
 	GetEventFormUserTeam(context.Context, postgres.GetEventFormUserTeamParams) (uuid.NullUUID, error)
+	ListEventFormPassedSubjects(context.Context, postgres.ListEventFormPassedSubjectsParams) ([]uuid.UUID, error)
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -475,8 +476,22 @@ func (r *Repository) GetDelivery(ctx context.Context, eventID, formID, userID uu
 	return deliveryToDomain(row)
 }
 
-func (r *Repository) ListDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]Delivery, error) {
-	rows, err := r.q.ListEventFormDeliveries(ctx, postgres.ListEventFormDeliveriesParams{EventID: eventID, FormID: formID})
+// DeliveryCursor is the place after which the next page of deliveries starts: the last row of the page before.
+type DeliveryCursor struct {
+	CreatedAt     time.Time
+	UserID        uuid.UUID
+	FormVersionID uuid.UUID
+}
+
+// ListDeliveries lists a page of the deliveries of a form, oldest first: after the cursor (nil: from the start), at most limit rows.
+func (r *Repository) ListDeliveries(ctx context.Context, eventID, formID uuid.UUID, after *DeliveryCursor, limit int) ([]Delivery, error) {
+	arg := postgres.ListEventFormDeliveriesParams{EventID: eventID, FormID: formID, LimitVal: int32(limit)}
+	if after != nil {
+		arg.AfterCreatedAt = pgtype.Timestamptz{Time: after.CreatedAt, Valid: true}
+		arg.AfterUserID = uuid.NullUUID{UUID: after.UserID, Valid: true}
+		arg.AfterVersionID = uuid.NullUUID{UUID: after.FormVersionID, Valid: true}
+	}
+	rows, err := r.q.ListEventFormDeliveries(ctx, arg)
 	if err != nil {
 		return nil, err
 	}
@@ -610,6 +625,21 @@ func (r *Repository) WaitingChecks(ctx context.Context, eventID uuid.UUID) (map[
 		out[row.FormID] = WaitingChecks{Count: int(row.Waiting), Since: row.OldestSince}
 	}
 	return out, nil
+}
+
+// PassedSubjects lists the people who have passed the moment of a signal trigger: registered (approved), applied (waiting or
+// approved) or approved. Nil for a trigger that is not a signal.
+func (r *Repository) PassedSubjects(ctx context.Context, eventID uuid.UUID, trigger eventFormModel.Trigger) ([]uuid.UUID, error) {
+	var statuses []int32
+	switch trigger {
+	case eventFormModel.TriggerRegistrationOpenCompleted, eventFormModel.TriggerAfterApproval:
+		statuses = []int32{2}
+	case eventFormModel.TriggerRegistrationApprovalSubmitted:
+		statuses = []int32{1, 2}
+	default:
+		return nil, nil
+	}
+	return r.q.ListEventFormPassedSubjects(ctx, postgres.ListEventFormPassedSubjectsParams{EventID: eventID, Statuses: statuses})
 }
 
 // UserTeam is the team a person is in now (nil: none): the team an answer to a requirement of a team is written for.

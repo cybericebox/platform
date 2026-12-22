@@ -84,7 +84,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, challengeAttempt.ErrIdempotencyKeyRequired.Err()
 	}
 	canonicalAnswer := strings.TrimSpace(in.Answer)
-	if err := challengeAttempt.CheckAnswerLength(canonicalAnswer); err != nil {
+	// A refusal before anything is read: nothing longer than the longest answer is looked at. The limit of the kind of the
+	// question (a flag is short, a text is longer) is held below, where the question is known.
+	if err := challengeAttempt.CheckAnswerLength(canonicalAnswer, true); err != nil {
 		return SubmitChallengeResult{}, err
 	}
 	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer))
@@ -183,6 +185,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 	}
 	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
+	if err = challengeAttempt.CheckAnswerLength(canonicalAnswer, answerKind.Type == exerciseModel.AnswerTypeText); err != nil {
+		return SubmitChallengeResult{}, err
+	}
 	// A reviewed question has no wrong answers to count: a person decides, so the attempt limit does not apply.
 	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators && !answerKind.Reviewed); err != nil {
 		return SubmitChallengeResult{}, err

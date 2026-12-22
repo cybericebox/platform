@@ -1256,16 +1256,33 @@ FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
   AND version.form_id = $2
-ORDER BY delivery.created_at ASC, delivery.user_id ASC
+  AND ($3::timestamptz IS NULL
+       OR (delivery.created_at, delivery.user_id, delivery.form_version_id)
+          > ($3::timestamptz, $4::uuid, $5::uuid))
+ORDER BY delivery.created_at ASC, delivery.user_id ASC, delivery.form_version_id ASC
+LIMIT $6::int
 `
 
 type ListEventFormDeliveriesParams struct {
-	EventID uuid.UUID `json:"event_id"`
-	FormID  uuid.UUID `json:"form_id"`
+	EventID        uuid.UUID          `json:"event_id"`
+	FormID         uuid.UUID          `json:"form_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterUserID    uuid.NullUUID      `json:"after_user_id"`
+	AfterVersionID uuid.NullUUID      `json:"after_version_id"`
+	LimitVal       int32              `json:"limit_val"`
 }
 
+// A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+// at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error) {
-	rows, err := q.db.Query(ctx, listEventFormDeliveries, arg.EventID, arg.FormID)
+	rows, err := q.db.Query(ctx, listEventFormDeliveries,
+		arg.EventID,
+		arg.FormID,
+		arg.AfterCreatedAt,
+		arg.AfterUserID,
+		arg.AfterVersionID,
+		arg.LimitVal,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1299,6 +1316,40 @@ func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventForm
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventFormPassedSubjects = `-- name: ListEventFormPassedSubjects :many
+SELECT user_id
+FROM event_participants
+WHERE event_id = $1
+  AND status = ANY ($2::int[])
+ORDER BY user_id
+`
+
+type ListEventFormPassedSubjectsParams struct {
+	EventID  uuid.UUID `json:"event_id"`
+	Statuses []int32   `json:"statuses"`
+}
+
+// The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+func (q *Queries) ListEventFormPassedSubjects(ctx context.Context, arg ListEventFormPassedSubjectsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventFormPassedSubjects, arg.EventID, arg.Statuses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1376,6 +1427,7 @@ func (q *Queries) ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UU
 
 const listEventFormWaitingChecks = `-- name: ListEventFormWaitingChecks :many
 SELECT version.form_id,
+       form.title::text                    AS title,
        count(DISTINCT CASE
                           WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
                               THEN assignment.id::text || ':' || participant.team_id::text
@@ -1384,16 +1436,18 @@ SELECT version.form_id,
        min(delivery.submitted_at)::timestamptz AS oldest_since
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
          JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
          JOIN event_participants participant
               ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
 WHERE version.event_id = $1
   AND delivery.state = 'submitted'
-GROUP BY version.form_id
+GROUP BY version.form_id, form.title
 `
 
 type ListEventFormWaitingChecksRow struct {
 	FormID      uuid.UUID `json:"form_id"`
+	Title       string    `json:"title"`
 	Waiting     int32     `json:"waiting"`
 	OldestSince time.Time `json:"oldest_since"`
 }
@@ -1409,7 +1463,12 @@ func (q *Queries) ListEventFormWaitingChecks(ctx context.Context, eventID uuid.U
 	items := []ListEventFormWaitingChecksRow{}
 	for rows.Next() {
 		var i ListEventFormWaitingChecksRow
-		if err := rows.Scan(&i.FormID, &i.Waiting, &i.OldestSince); err != nil {
+		if err := rows.Scan(
+			&i.FormID,
+			&i.Title,
+			&i.Waiting,
+			&i.OldestSince,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

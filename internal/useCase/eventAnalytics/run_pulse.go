@@ -45,7 +45,7 @@ type RunPulseStore interface {
 	PulseSameWrongAnswers(ctx context.Context, eventID uuid.UUID, asOf time.Time, minTeams int64, limit int32) ([]eventAnalyticsRepo.PulseWrongAnswer, error)
 	PulseUnopened(ctx context.Context, eventID uuid.UUID, asOf time.Time, minMinutes int32) ([]eventAnalyticsRepo.PulseUnopened, error)
 	PulseFailedStands(ctx context.Context, eventID uuid.UUID, asOf time.Time) ([]eventAnalyticsRepo.PulseFailedStand, error)
-	PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) (int, *time.Time, error)
+	PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]eventAnalyticsRepo.PulseWaitingForm, error)
 }
 
 type (
@@ -86,11 +86,20 @@ type (
 		OpenedForMinutes int64
 	}
 
-	// RunPulseWaitingChecks are the answers to the forms of the event that wait for an organiser (a team counts once) and since
-	// when the oldest does (nil when none waits).
+	// RunPulseWaitingForm is a form with answers that wait for an organiser (a team counts once) and since when the oldest does.
+	RunPulseWaitingForm struct {
+		FormID uuid.UUID
+		Title  string
+		Count  int
+		Since  time.Time
+	}
+
+	// RunPulseWaitingChecks are the answers to the forms of the event that wait for an organiser (a team counts once), since
+	// when the oldest does (nil when none waits) and the forms they wait in: the most waiting first, then the longest waiting.
 	RunPulseWaitingChecks struct {
 		Count       int
 		OldestSince *time.Time
+		Forms       []RunPulseWaitingForm
 	}
 
 	// RunPulseView is the whole pulse. SameWrongAnswers holds answer texts: the caller drops it without the right.
@@ -144,15 +153,24 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 	if err != nil {
 		return fail(err, "Failed to read the run pulse stands")
 	}
-	waiting, waitingSince, err := store.PulseWaitingChecks(ctx, eventID)
+	waitingForms, err := store.PulseWaitingChecks(ctx, eventID)
 	if err != nil {
 		return fail(err, "Failed to read the answers that wait for a check")
+	}
+	waiting := RunPulseWaitingChecks{Forms: make([]RunPulseWaitingForm, 0, len(waitingForms))}
+	for _, form := range waitingForms {
+		waiting.Count += form.Count
+		if waiting.OldestSince == nil || form.Since.Before(*waiting.OldestSince) {
+			since := form.Since
+			waiting.OldestSince = &since
+		}
+		waiting.Forms = append(waiting.Forms, RunPulseWaitingForm{FormID: form.FormID, Title: form.Title, Count: form.Count, Since: form.Since})
 	}
 
 	view := RunPulseView{
 		AsOf: asOf, Teams: RunPulseTeams{Total: len(teams)}, Solves: solves.Solves, LastSolveAt: solves.LastSolveAt,
 		FailedStands: []RunPulseFailedStand{}, SameWrongAnswers: []RunPulseWrongAnswer{}, Stuck: []RunPulseStuck{}, Unopened: []RunPulseUnopened{},
-		WaitingChecks: RunPulseWaitingChecks{Count: waiting, OldestSince: waitingSince},
+		WaitingChecks: waiting,
 	}
 	quiet := time.Duration(pulseQuietMinutes) * time.Minute
 	var stuck []RunPulseStuck

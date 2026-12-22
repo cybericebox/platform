@@ -2,6 +2,7 @@ package eventAnalyticsRepo
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -134,21 +135,33 @@ func (r *Repository) PulseFailedStands(ctx context.Context, eventID uuid.UUID, a
 	return out, nil
 }
 
-// PulseWaitingChecks counts the answers of the event's forms that wait for an organiser (a team once) and says since when the
-// oldest does (nil when none waits).
-func (r *Repository) PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) (int, *time.Time, error) {
+// PulseWaitingForm is one form with answers that wait for an organiser: how many (a team counts once) and since when the oldest does.
+type PulseWaitingForm struct {
+	FormID uuid.UUID
+	Title  string
+	Count  int
+	Since  time.Time
+}
+
+// PulseWaitingChecks lists the forms of the event with answers that wait for an organiser: the most waiting first, then the one
+// that has waited longest.
+func (r *Repository) PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]PulseWaitingForm, error) {
 	rows, err := r.q.ListEventFormWaitingChecks(ctx, eventID)
 	if err != nil {
-		return 0, nil, err
+		return nil, err
 	}
-	count := 0
-	var oldest *time.Time
+	out := make([]PulseWaitingForm, 0, len(rows))
 	for _, row := range rows {
-		count += int(row.Waiting)
-		if oldest == nil || row.OldestSince.Before(*oldest) {
-			since := row.OldestSince
-			oldest = &since
-		}
+		out = append(out, PulseWaitingForm{FormID: row.FormID, Title: row.Title, Count: int(row.Waiting), Since: row.OldestSince})
 	}
-	return count, oldest, nil
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		if !out[i].Since.Equal(out[j].Since) {
+			return out[i].Since.Before(out[j].Since)
+		}
+		return out[i].FormID.String() < out[j].FormID.String()
+	})
+	return out, nil
 }

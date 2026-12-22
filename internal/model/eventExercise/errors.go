@@ -50,6 +50,10 @@ var (
 	// ErrEventExerciseNotByButton: only a big task that opens by the button has a button.
 	ErrEventExerciseNotByButton = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
 					WithMessage("This big task does not open by the button").WithDetailCode(18)
+	// ErrEventExerciseAfterPart: a big task may wait only for a big task every team of it can see and finish before it: one of its own
+	// part, or of a part for everybody that does not begin later.
+	ErrEventExerciseAfterPart = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
+					WithMessage("A big task can wait only for a big task of its own part or of a part for everybody that does not begin later").WithDetailCode(20)
 	// ErrEventExerciseNotRunning: the button works while the event and the part of the big task are running.
 	ErrEventExerciseNotRunning = err.ErrConflict.WithObjectCode(model.EventExerciseObjectCode).
 					WithMessage("The event or the part of this big task is not running").WithDetailCode(19)

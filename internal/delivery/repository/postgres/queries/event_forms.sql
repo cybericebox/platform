@@ -151,12 +151,18 @@ ORDER BY delivery.created_at DESC
 LIMIT 1;
 
 -- name: ListEventFormDeliveries :many
+-- A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+-- at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 SELECT delivery.*
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND version.form_id = sqlc.arg(form_id)
-ORDER BY delivery.created_at ASC, delivery.user_id ASC;
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (delivery.created_at, delivery.user_id, delivery.form_version_id)
+          > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_user_id)::uuid, sqlc.narg(after_version_id)::uuid))
+ORDER BY delivery.created_at ASC, delivery.user_id ASC, delivery.form_version_id ASC
+LIMIT sqlc.arg(limit_val)::int;
 
 -- name: ListPendingEventFormDeliveries :many
 SELECT delivery.*, form.id AS form_id, form.title, form.enabled AS form_enabled,
@@ -677,6 +683,7 @@ WHERE id = sqlc.arg(id)
 -- The answers that wait for an organiser, per form: a person for a requirement of a person, a team once for a requirement of a
 -- team. The oldest says how long the longest has waited.
 SELECT version.form_id,
+       form.title::text                    AS title,
        count(DISTINCT CASE
                           WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
                               THEN assignment.id::text || ':' || participant.team_id::text
@@ -685,12 +692,13 @@ SELECT version.form_id,
        min(delivery.submitted_at)::timestamptz AS oldest_since
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
          JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
          JOIN event_participants participant
               ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.state = 'submitted'
-GROUP BY version.form_id;
+GROUP BY version.form_id, form.title;
 
 -- name: GetEventFormUserTeam :one
 -- The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
@@ -698,3 +706,11 @@ SELECT team_id
 FROM event_participants
 WHERE event_id = sqlc.arg(event_id)
   AND user_id = sqlc.arg(user_id);
+
+-- name: ListEventFormPassedSubjects :many
+-- The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+SELECT user_id
+FROM event_participants
+WHERE event_id = sqlc.arg(event_id)
+  AND status = ANY (sqlc.arg(statuses)::int[])
+ORDER BY user_id;
