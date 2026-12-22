@@ -10,7 +10,7 @@ vi.mock("@/api/manage", async original => ({
     getManageConfig: async () => ({
         LabPolicy: server.policy, EventID: "3f1c2d4e-0000-4000-8000-000000000001", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
         PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, MaxChoiceAttempts: 1, TaskRevealMode: server.mode,
+        AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, MaxChoiceAttempts: 1, TaskRevealMode: server.mode,
     }),
     getManageLifecycle: async () => ({Configured: true, Status: server.status, JoinPolicy: 0}),
     getManageScoring: async () => ({Mode: server.scoringMode, MinPercent: 20, FloorAtPercent: server.scoringMode ? 50 : 0, ForceEventScoring: false, FirstSolveBonus: server.bonus,

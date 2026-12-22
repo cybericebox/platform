@@ -10,7 +10,7 @@ import type {OwnChallenge} from "@/api/participantChallenges";
 
 const opened = vi.hoisted(() => vi.fn());
 const switches = vi.hoisted(() => ({busy: null as "starting" | "stopping" | null, tasks: true, status: 2, participation: 0, team: null as null | {Formed: boolean}}));
-vi.mock("@/components/event/ParticipantPreview", () => ({useParticipantPreview: () => ({active: true, state: {status: switches.status, userID: "user", team: switches.team, tasks: switches.tasks}, infraBusy: switches.busy, config: {HintsDisabled: false}})}));
+vi.mock("@/components/event/ParticipantPreview", () => ({useParticipantPreview: () => ({active: true, state: {status: switches.status, userID: "user", team: switches.team, tasks: switches.tasks}, infraBusy: switches.busy, config: {}})}));
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => null}));
 vi.mock("@/components/event/GuestShell", () => ({useGuestEvent: () => ({EventID: "event", Tag: "event", Name: "Event", Participation: switches.participation, StartTime: "2099-10-16T12:00:00Z", FinishTime: null})}));
 vi.mock("@/components/event/PrivateEventBootstrap", () => ({usePrivateEvent: () => null}));

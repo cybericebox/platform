@@ -182,7 +182,7 @@ function PreviewBoard({event}: {event: PublicEventInfo}) {
         : task);
     // The separate test list of the organizers keeps the tiles: its tasks are single questions without a big task around them.
     return <Board view="tiles" eventID={event.EventID} mode="preview" bigTasks={board.data.BigTasks} challenges={challenges} teamMode={event.Participation === 1} finished={false}
-            showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={preview.config?.HintsDisabled === false} hintChargeMode={preview.config?.HintChargeMode}
+            showDifficulty={preview.config?.ShowDifficulty ?? true} showHints hintChargeMode={preview.config?.HintChargeMode}
             banners={<EventBanner title={t("challenges.preview.note")} />} onRefresh={() => void board.refetch()}
             onSolved={(id, result) => {
                 if (!result.Correct) return;
@@ -213,7 +213,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
             : <EventLoadError message={t("challenges.moderators.unavailableTitle")} error={board.error} onRetry={() => void board.refetch()} />}</Page>;
     }
     return <EventVpnProvider eventID={event.EventID} eventTag={event.Tag} enabled={access.data.InfrastructureAllowed && board.data.some(item => item.Infrastructure)} moderators>
-        <Board eventID={event.EventID} mode="moderators" view={config.data?.BoardView ?? "list"} challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={!(preview.config?.HintsDisabled ?? false)} hintChargeMode={preview.config?.HintChargeMode}
+        <Board eventID={event.EventID} mode="moderators" view={config.data?.BoardView ?? "list"} challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints hintChargeMode={preview.config?.HintChargeMode}
             onRefresh={() => void board.refetch()} banners={banner}
             onSolved={(id, result) => applyModeratorSubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />
     </EventVpnProvider>;
@@ -308,7 +308,7 @@ export function ChallengesBoard() {
     }
 
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
-        showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
+        showDifficulty={info?.ShowDifficulty ?? true} showHints hintChargeMode={info?.HintChargeMode}
         view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking} partCountdown={challenges.data.Countdown?.StartsAt ?? null} waiting={challenges.data.Waiting}
         onRefresh={() => void challenges.refetch()} onClockZero={refetchAtZero} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;

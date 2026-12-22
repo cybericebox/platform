@@ -10,7 +10,7 @@ vi.mock("@/api/manage", async original => ({
     getManageConfig: async () => ({
         EventID: "3f1c2d4e-0000-4000-8000-000000000001", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
         PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: server.infrastructure,
-        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: 0,
+        AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: 0,
     }),
     getManageLifecycle: async () => ({Configured: server.configured, Status: server.status}),
 }));

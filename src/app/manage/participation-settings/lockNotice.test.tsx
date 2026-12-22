@@ -8,7 +8,7 @@ vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({ev
 vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}));
 vi.mock("@/api/manage", async original => ({...await original() as object,
     getManageConfig: async () => ({Participation: state.participation, Registration: 1, ScoreboardVisibility: 2, ParticipantsVisibility: 1, PreviewDescription: "", PreviewPicture: "",
-        MaxTeamSize: 4, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: false, AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward",
+        MaxTeamSize: 4, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: false, AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: "reward",
         MaxFlagAttempts: null, TaskRevealMode: "all_ready", Theme: {Brand: "#211A52", Accent: "", Version: 1}}),
     getManageLifecycle: async () => ({Configured: true, Status: state.status}),
 }));

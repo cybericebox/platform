@@ -18,7 +18,7 @@ const {BoardViewPage} = await import("./BoardViewPage");
 const config: ManageConfig = {
     EventID: "e1", LabPolicy: null, Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
     PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-    AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, MaxChoiceAttempts: 1, HintChargeMode: "reward", MaxFlagAttempts: null,
+    AllowPseudonyms: false, ShowDifficulty: true, MaxChoiceAttempts: 1, HintChargeMode: "reward", MaxFlagAttempts: null,
     TaskRevealMode: "all_ready", ShowStartCountdown: true, ShowFinishCountdown: true, FinishCountdownMinutes: 10, FinishCountdownMode: "before_end",
     Theme: {Brand: "#112233", Accent: "", AccentLight: "#112233", AccentDark: "#112233", AccentLive: "#112233", Version: 1}, BoardView: "list", UpdatedAt: "",
 };
