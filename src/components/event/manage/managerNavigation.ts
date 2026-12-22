@@ -8,7 +8,7 @@ export type ManageCrumb = {label: string; href?: string};
 const sections: {group: () => string; pages: string[]}[] = [
     {group: () => t("manage.nav.group.event"), pages: ["/manage/now", "/manage/settings", "/manage/appearance", "/manage/participation-settings", "/manage/schedule", "/manage/staff", "/manage/journal"]},
     {group: () => t("manage.nav.group.participation"), pages: ["/manage/registration", "/manage/people", "/manage/surveys"]},
-    {group: () => t("manage.nav.group.challenges"), pages: ["/manage/challenge-settings", "/manage/exercise-groups", "/manage/exercises", "/manage/private-registries", "/manage/labs", "/manage/resources", "/manage/answer-review", "/manage/submissions", "/manage/fairplay", "/manage/analytics/integrity"]},
+    {group: () => t("manage.nav.group.challenges"), pages: ["/manage/challenge-settings", "/manage/exercise-groups", "/manage/exercises", "/manage/private-registries", "/manage/labs", "/manage/resources", "/manage/submissions", "/manage/fairplay", "/manage/analytics/integrity"]},
     {group: () => t("manage.nav.group.analytics"), pages: ["/manage/analytics", "/manage/analytics/tasks", "/manage/analytics/teams", "/manage/analytics/summary"]},
     {group: () => t("manage.nav.group.results"), pages: ["/manage/results", "/manage/live", "/manage/results-settings"]},
     {group: () => t("manage.nav.group.notifications"), pages: ["/manage/banners", "/manage/notifications", "/manage/email", "/manage/mail", "/manage/mail-journal"]},
@@ -30,7 +30,6 @@ const pageNames: Record<string, () => string> = {
     "/manage/labs": () => t("manage.nav.labs"),
     "/manage/resources": () => t("manage.nav.resources"),
     "/manage/challenge-settings": () => t("manage.nav.challengeSettings"),
-    "/manage/answer-review": () => t("manage.nav.answerReview"),
     "/manage/submissions": () => t("manage.nav.submissions"),
     "/manage/fairplay": () => t("manage.nav.fairplay"),
     "/manage/analytics": () => t("manage.nav.analytics.run"),

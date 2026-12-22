@@ -23,7 +23,7 @@ beforeAll(() => {
 afterEach(() => {cleanup(); api.submit.mockReset();});
 
 const base = {...fixtureChallenge, SolvedAt: null, Infrastructure: false, MaxAttempts: null, AttemptsLeft: null};
-const asText = (over: Record<string, unknown> = {}, answer: Record<string, unknown> = {}) => ({...base, ...over, Snapshot: {...base.Snapshot, answer: {type: "text" as const, input_hint: "Опишіть кроки", reviewed: true, accept_automatically: false, ...answer}}});
+const asText = (over: Record<string, unknown> = {}, answer: Record<string, unknown> = {}) => ({...base, ...over, Snapshot: {...base.Snapshot, answer: {type: "text" as const, input_hint: "Опишіть кроки", ...answer}}});
 const client = new QueryClient();
 const modal = (challenge: typeof base) => <QueryClientProvider client={client}>
     <ChallengeModal challenge={challenge} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} onRejected={() => {}} />
@@ -38,7 +38,7 @@ describe("the field a question needs", () => {
     });
 
     it("is several lines for a text, with the words of the author, and Ctrl+Enter sends", async () => {
-        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Pending: true, LastAnswer: null, Lab: null});
+        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, LastAnswer: null, Lab: null});
         render(modal(asText()));
         const field = screen.getByLabelText("Відповідь") as HTMLTextAreaElement;
         expect(field.tagName).toBe("TEXTAREA");
@@ -50,11 +50,11 @@ describe("the field a question needs", () => {
         await act(async () => {fireEvent.keyDown(field, {key: "Enter", ctrlKey: true});});
         expect(api.submit).toHaveBeenCalledTimes(1);
         expect(api.submit.mock.calls[0][2]).toBe("Перший рядок\nДругий рядок");
-        expect(screen.getByText("Відповідь надіслано на перевірку")).toBeTruthy();
+        expect(screen.getByText("Відповідь не прийнято")).toBeTruthy();
     });
 
     it("sends with Cmd+Enter too", async () => {
-        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Pending: true, LastAnswer: null, Lab: null});
+        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, LastAnswer: null, Lab: null});
         render(modal(asText()));
         const field = screen.getByLabelText("Відповідь");
         fireEvent.change(field, {target: {value: "x"}});
@@ -73,20 +73,15 @@ describe("the field a question needs", () => {
         expect(screen.getByText("Відповідь задовга: не більше 10 байт")).toBeTruthy();
     });
 
-    it("shows the last answer above the field with the wait for a person, and the words of the checker when it was returned", () => {
-        const sent = {Answer: "Моя відповідь\nу два рядки", Correct: false, At: "2026-12-22T10:00:00Z", ByName: "Іра"};
-        const {unmount} = render(modal(asText({LastAnswer: sent, ReviewPending: true})));
-        expect(screen.getByText("Відповідь на перевірці")).toBeTruthy();
+    it("shows the last answer above the field", () => {
+        render(modal(asText({LastAnswer: {Answer: "Моя відповідь\nу два рядки", Correct: false, At: "2026-12-22T10:00:00Z", ByName: "Іра"}})));
+        expect(screen.getByText("Остання відповідь команди (Іра)")).toBeTruthy();
         expect(screen.getByText(/Моя відповідь/)).toBeTruthy();
-        unmount();
-        render(modal(asText({LastAnswer: sent, ReviewReturnReason: "Додайте деталі"})));
-        expect(screen.getByText("Повернуто: Додайте деталі")).toBeTruthy();
-        expect(screen.queryByText("Відповідь на перевірці")).toBeNull();
     });
 
     it("says an answer to a text is rejected in its own words", async () => {
-        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Pending: false, LastAnswer: null, Lab: null});
-        render(modal(asText({}, {reviewed: false})));
+        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, LastAnswer: null, Lab: null});
+        render(modal(asText()));
         fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "x"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
         expect(screen.getByText("Відповідь не прийнято")).toBeTruthy();

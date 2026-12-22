@@ -17,7 +17,6 @@ vi.mock("@/api/manage", () => ({
 }));
 
 vi.mock("./analytics/useAnalyticsAccess", () => ({useAnalyticsAccess: vi.fn(() => ({data: undefined}))}));
-vi.mock("./review/useReviewCount", () => ({useReviewCount: vi.fn(() => ({data: 0}))}));
 vi.mock("./setup/SetupChip", () => ({SetupChip: () => <span data-testid="setup-chip" />}));
 vi.mock("../SiteBanners", () => ({SiteBannerBar: () => null}));
 vi.mock("../ParticipantPreview", () => ({ParticipantPreviewEntry: () => <span data-testid="preview" />}));
