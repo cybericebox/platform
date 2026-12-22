@@ -46,7 +46,7 @@ async function send(answer: string) {
 describe("a task of a closed stage", () => {
     it("keeps the text but takes no answers and opens no new hints", () => {
         renderModal({...base, Closed: true, Hints: [{ID: "h1", Level: "nudge", Cost: 10, Unlocked: false, Content: null, UnlockedAt: null, UnlockedByName: ""}]}, stage);
-        expect(screen.getByText(/Етап закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
+        expect(screen.getByText(/Частину закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
         expect(screen.queryByLabelText("Прапор")).toBeNull();
         expect(screen.queryByRole("button", {name: "Відкрити"})).toBeNull();
         expect(screen.getAllByText("Закрито").length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe("a stage that closes while the modal is open", () => {
         // not closed as far as this task knows: the form is there and the server decides
         const onRejected = renderModal(base, {...stage, State: "closed"} as typeof stage, vi.fn());
         await send("ICE{x}");
-        expect(screen.getByText("Етап закрито: відповіді більше не приймаються.")).toBeTruthy();
+        expect(screen.getByText("Частину закрито: відповіді більше не приймаються.")).toBeTruthy();
         expect(onRejected).toHaveBeenCalled();
     });
 });

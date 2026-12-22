@@ -18,8 +18,8 @@ const event = {
 
 function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reviewCount?: number; platformStaff?: boolean} | boolean = false) {
     const options = typeof extra === "boolean" ? {platformStaff: extra} : extra;
-    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/participants" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
-    // The group of the current page (/manage/participants) opens on its own.
+    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    // The group of the current page (/manage/people) opens on its own.
     expect(screen.getByRole("button", {name: "Участь"}).getAttribute("aria-expanded")).toBe("true");
 }
 
@@ -30,19 +30,15 @@ describe("participation navigation", () => {
         expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Завдання", "Сторінки"]);
     });
 
-    it("keeps requests inside participants and hides teams for an individual event", () => {
+    it("has one page of people for participants and teams, in an individual event too", () => {
         renderSidebar(0);
         expect(screen.getByRole("link", {name: "Реєстрація"})).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Учасники"})).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Люди й команди"})).toBeTruthy();
+        expect(screen.queryByRole("link", {name: "Учасники"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Додаткові поля"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Заявки"})).toBeNull();
         expect(screen.queryByRole("link", {name: "Команди"})).toBeNull();
         expect(screen.queryByRole("button", {name: "Форми"})).toBeNull();
-    });
-
-    it("shows teams for a team event", () => {
-        renderSidebar(1);
-        expect(screen.getByRole("link", {name: "Команди"})).toBeTruthy();
     });
 
     it("shows stands only when infrastructure tasks are allowed", () => {

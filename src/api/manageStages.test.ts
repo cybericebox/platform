@@ -20,6 +20,13 @@ describe("manage stages API", () => {
         expect(await getManageStages("e1")).toEqual([]);
     });
 
+    it("reads a time that was never set (null or Go's zero time) as empty", async () => {
+        fetchMock.mockResolvedValue(reply({Data: [{...stage, OpensAt: "0001-01-01T00:00:00Z", ClosesAt: null}]}));
+        const [row] = await getManageStages("e1");
+        expect(row.OpensAt).toBe("");
+        expect(row.ClosesAt).toBe("");
+    });
+
     it("creates, updates (partial, with 'Close now'), and deletes", async () => {
         fetchMock.mockImplementation(async () => reply({Data: stage}));
         await createManageStage("e1", {Name: "Один", OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt});

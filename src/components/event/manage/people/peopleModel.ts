@@ -10,14 +10,14 @@ export type MailState = "" | "none" | "waiting" | "accepted" | "deferred" | "fai
 
 export type Person = {
     id: string; name: string; email: string; teamID: string | null; teamName: string; state: PersonState; mail: MailState;
-    invitedAt: string | null; stale: boolean; captain: boolean; fieldsMissing: number; expired: boolean; awaitingPublication: boolean;
+    invitedAt: string | null; answers: Record<string, unknown>; stale: boolean; captain: boolean; fieldsMissing: number; expired: boolean; awaitingPublication: boolean;
 };
 
 export type Team = {
     id: string; name: string; captainID: string; members: Person[]; pending: Person[]; seats: number; min: number | null;
     admitted: boolean; admittedManually: boolean;
-    // The roster is closed (formed).
-    formed: boolean;
+    // The roster is closed (formed); hidden from the ranking; the answers of the team form.
+    formed: boolean; hidden: boolean; fields: Record<string, unknown>;
 };
 
 export type AttentionKind = "mailFailed" | "mailNone" | "stale" | "teamSmall";
@@ -42,7 +42,7 @@ export function buildPeople(participants: ManageParticipant[], teams: ManageTeam
         return {
             id: p.UserID, name: invitedPending ? "" : personName(p), email: p.Email,
             teamID: invitedPending ? p.InvitedTeamID : p.TeamID, teamName: invitedPending ? p.InvitedTeamName : p.TeamName,
-            state, mail, invitedAt: p.InvitationSentAt, captain: state === "member" && captains.has(p.UserID) && p.TeamID !== null,
+            state, mail, invitedAt: p.InvitationSentAt, answers: p.Answers, captain: state === "member" && captains.has(p.UserID) && p.TeamID !== null,
             stale: invitedPending && mail !== "failed" && Number.isFinite(sent) && now - sent > staleAfterMs,
             fieldsMissing: p.FieldsMissing, expired: p.InvitationExpired, awaitingPublication: p.InvitationAwaitingPublication,
         };
@@ -57,7 +57,7 @@ export function buildTeams(teams: ManageTeam[], people: Person[], fallbackMin: n
         return {
             id: team.ID, name: team.Name, captainID: team.CaptainID, members, pending, seats: team.MemberCount,
             min: team.MinTeamSize ?? fallbackMin, admitted: team.Admitted, admittedManually: team.AdmittedManually,
-            formed: !!team.Formed,
+            formed: !!team.Formed, hidden: team.Hidden, fields: team.ExtraFields,
         };
     });
 }

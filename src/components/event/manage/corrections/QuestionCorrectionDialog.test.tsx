@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
+import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {ManageApiError} from "@/api/manage";
+
+const api = vi.hoisted(() => ({preview: vi.fn(), apply: vi.fn(), list: vi.fn()}));
+vi.mock("@/api/manageCorrections", async importOriginal => ({...await importOriginal<typeof import("@/api/manageCorrections")>(), previewCorrection: (...args: unknown[]) => api.preview(...args), applyCorrection: (...args: unknown[]) => api.apply(...args), listCorrections: () => api.list()}));
+
+const {QuestionCorrectionDialog} = await import("./QuestionCorrectionDialog");
+
+beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
+});
+afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
+
+const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const preview = (over: Record<string, unknown> = {}) => ({Fingerprint: "fp1", AttemptsJudged: 3, TeamsNewlySolved: 2, TeamsSolvedEarlier: 0, TeamsUnsolved: 0, HintsRefunded: 0, TeamsInformed: 2, Teams: [{TeamID: ID(1), TeamName: "Сьома зміна", PlaceBefore: 5, PlaceAfter: 3, PointsBefore: 100, PointsAfter: 250, SolvedBefore: 4, SolvedAfter: 5}], ...over});
+const mount = (onClose = vi.fn()) => {
+    api.list.mockResolvedValue([]);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={onClose} /></QueryClientProvider>);
+    return onClose;
+};
+
+describe("QuestionCorrectionDialog", () => {
+    it("asks what to do, shows what changes with the table of places, and confirms with the reason and the fingerprint", async () => {
+        api.preview.mockResolvedValue(preview());
+        api.apply.mockResolvedValue({ID: ID(7), Preview: preview()});
+        const onClose = mount();
+        fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: " ICE{ok} "}});
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect(await screen.findByText("Сьома зміна")).toBeTruthy();
+        expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Answer: "ICE{ok}"});
+        expect(screen.getByText("5 → 3")).toBeTruthy();
+        expect(screen.getByText("100 → 250")).toBeTruthy();
+        // Only what the table does not show: answers judged again, teams told.
+        expect(screen.getByText("Перевірено 3 відповіді")).toBeTruthy();
+        expect(screen.getByText("Про це дізнаються 2 команди")).toBeTruthy();
+        expect(screen.queryByText(/зарахують питання/)).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        expect(await screen.findByText("Напишіть причину")).toBeTruthy();
+        expect(api.apply).not.toHaveBeenCalled();
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Помилка в умові"}});
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Answer: "ICE{ok}", Reason: "Помилка в умові", Fingerprint: "fp1"}));
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+    it("needs the answer before the preview, with the error beside the field", async () => {
+        mount();
+        fireEvent.click(await screen.findByRole("button", {name: "Далі"}));
+        expect(await screen.findByText("Напишіть відповідь")).toBeTruthy();
+        expect(screen.getByLabelText("Відповідь").getAttribute("aria-invalid")).toBe("true");
+        expect(api.preview).not.toHaveBeenCalled();
+    });
+    it("withdraws with the chosen mode", async () => {
+        api.preview.mockResolvedValue(preview({Teams: [], TeamsNewlySolved: 0, AttemptsJudged: 0, TeamsInformed: 0}));
+        mount();
+        fireEvent.click(await screen.findByLabelText(/Зняти питання/));
+        fireEvent.click(screen.getByLabelText(/Анулювати розвʼязання/));
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect(await screen.findByText("Нічого не зміниться")).toBeTruthy();
+        expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "withdraw", Mode: "void"});
+    });
+    it("looks again when the results changed meanwhile (409), and says so", async () => {
+        api.preview.mockResolvedValueOnce(preview()).mockResolvedValueOnce(preview({Fingerprint: "fp2"}));
+        api.apply.mockRejectedValue(new ManageApiError(409, 71964));
+        mount();
+        fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: "x"}});
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        await screen.findByText("Сьома зміна");
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "r"}});
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        expect((await screen.findByRole("alert")).textContent).toBe("Результати змінилися. Перегляньте таблицю ще раз");
+        await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2));
+    });
+    it("offers to undo only when there is an earlier correction", async () => {
+        api.list.mockResolvedValue([{ID: ID(5), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{late}", Mode: null, UndoesID: null, Reason: "Пізня відповідь", CreatedBy: ID(1), CreatedAt: "2026-10-01T10:00:00Z", Standing: true}, {ID: ID(6), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{undone}", Mode: null, UndoesID: null, Reason: "Скасована", CreatedBy: ID(1), CreatedAt: "2026-10-01T09:00:00Z", Standing: false}]);
+        api.preview.mockResolvedValue(preview());
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={vi.fn()} /></QueryClientProvider>);
+        fireEvent.click(await screen.findByLabelText(/Скасувати попередню правку/));
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect(await screen.findByText("Оберіть правку")).toBeTruthy();
+        expect(screen.queryByLabelText(/ICE\{undone\}/)).toBeNull();
+        fireEvent.click(screen.getByLabelText(/Відповідь «ICE\{late\}»/));
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "undo", CorrectionID: ID(5)}));
+    });
+});

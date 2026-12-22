@@ -16,3 +16,16 @@
 .event-stage--new{border-style:dashed}
 .event-stages__add{display:flex}
 .event-stages__add .ib-btn{display:inline-flex;align-items:center;gap:var(--ib-2)}
+.event-stage__start{display:grid;gap:var(--ib-2)}
+.event-stage__start-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-5)}
+.event-stage__countdown{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13)}
+.event-stage__countdown .event-manage-input{width:76px;min-height:32px;padding-block:4px}
+.event-stage__teams{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-13);min-height:32px}
+.event-stage__team-pick{display:grid;gap:var(--ib-3)}
+.event-stage__team-list{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none;max-height:min(260px,40vh);overflow:auto}
+.event-stage__copy{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.event-stage--closed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);padding-block:var(--ib-3)}
+.event-stage__title{min-width:0;overflow-wrap:anywhere}
+.event-stage__when{color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-modal .event-confirm .ib-modal__foot{padding-top:var(--ib-5)}
+.event-modal .event-confirm .ib-modal__body{padding-bottom:var(--ib-2)}
