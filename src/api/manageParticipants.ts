@@ -1,6 +1,5 @@
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
-import type {TableFilter, TableSort} from "@/components/event/manage/tableFilterModel";
 import {requireApiOrigin} from "@/utils/origins";
 
 const id = z.string().uuid();
@@ -34,11 +33,6 @@ export type ManageParticipantCounts = z.infer<typeof countsSchema>;
 export type ParticipantStatus = ManageParticipant["Status"];
 export type ParticipantListKind = "participants" | "applications" | "invitations";
 
-export function participantListKind(participant: Pick<ManageParticipant, "Status" | "Invited">): ParticipantListKind {
-    if (participant.Status === 2) return "participants";
-    return participant.Invited && participant.Status === 1 ? "invitations" : "applications";
-}
-
 export type ParticipantListFilter = {kind?: ParticipantListKind | null; status?: ParticipantStatus | null; search?: string};
 
 export async function getManageParticipants(eventID: string, filter: ParticipantListFilter, cursor: string | null, pageSize = 20): Promise<ManageParticipantsPage> {
@@ -63,16 +57,6 @@ export async function decideManageParticipant(eventID: string, userID: string, a
     if (!response.ok) throw await manageApiError(response);
 }
 
-export async function setIndividualParticipantHidden(eventID: string, userID: string, hidden: boolean): Promise<void> {
-    const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participants/${encodeURIComponent(userID)}/visibility`, {
-        method: "PUT", credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", "Content-Type": "application/json"},
-        body: JSON.stringify({Hidden: hidden}),
-    });
-    if (!response.ok) throw await manageApiError(response);
-}
-
 const resendSchema = z.object({UserID: id, Email: z.string(), InvitationSentAt: z.string().nullable()});
 export type InvitationResendResult = z.infer<typeof resendSchema>;
 
@@ -91,40 +75,4 @@ export async function revokeManageInvitation(eventID: string, userID: string): P
         method: "DELETE", credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
     });
     if (!response.ok) throw await manageApiError(response);
-}
-
-const tablePageSchema = z.object({Items: z.array(participantSchema), Total: z.number().int(), Page: z.number().int(), PageSize: z.number().int(), Counts: countsSchema.optional()});
-export type ManageParticipantsTablePage = z.infer<typeof tablePageSchema>;
-export type ParticipantsTableQuery = {kind: ParticipantListKind; search?: string; filters?: TableFilter[]; sort?: TableSort | null};
-
-// Offset mode of the list (the manage table): every column filters and sorts.
-export async function getManageParticipantsTable(eventID: string, query: ParticipantsTableQuery, page: number, pageSize: number): Promise<ManageParticipantsTablePage> {
-    const api = requireApiOrigin();
-    const params = new URLSearchParams({page: String(page), pageSize: String(pageSize), kind: query.kind});
-    if (query.search?.trim()) params.set("search", query.search.trim());
-    if (query.filters?.length) params.set("filters", JSON.stringify(query.filters));
-    if (query.sort) {params.set("sortBy", query.sort.key); params.set("sortDir", query.sort.desc ? "desc" : "asc");}
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participants?${params}`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
-    });
-    if (!response.ok) throw await manageApiError(response);
-    return z.object({Data: tablePageSchema}).parse(await response.json()).Data;
-}
-
-const detailSchema = participantSchema.extend({
-    // 0 captain, 1 member, null when the participant has no team.
-    TeamRole: z.union([z.literal(0), z.literal(1)]).nullish().transform(value => value ?? null),
-    JoinedVia: z.enum(["open", "approval", "invitation"]).nullish().transform(value => value ?? null),
-    Attempts: z.number().int().default(0), Solves: z.number().int().default(0),
-});
-export type ManageParticipantDetail = z.infer<typeof detailSchema>;
-
-// One participant by id (the modal opened from `?participant=`), wherever it sits in the lists. 404 = unknown.
-export async function getManageParticipant(eventID: string, userID: string): Promise<ManageParticipantDetail> {
-    const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participants/${encodeURIComponent(userID)}`, {
-        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
-    });
-    if (!response.ok) throw await manageApiError(response);
-    return z.object({Data: detailSchema}).parse(await response.json()).Data;
 }
