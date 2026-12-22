@@ -59,6 +59,10 @@ type standLabLister interface {
 	ListGroupLabs(ctx context.Context, group string) ([]string, error)
 }
 
+// StaticPrepareLead is how long before the start the static tasks of the teams are prepared. Unlike the lead of the
+// Labs it does not depend on the workload, and it is far longer than preparing hundreds of teams takes.
+const StaticPrepareLead = time.Hour
+
 // ReconcileEventStands is the schedule-driven stand engine (River periodic
 // job). Every pass re-derives the complete desired state from the database:
 // the schedule follows lifecycle and setting changes without rescheduling,
@@ -124,11 +128,17 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err = u.ensureModeratorsTeam(ctx, eventID, now, e.InfrastructureAllowed); err != nil {
 		return err
 	}
+	// Static tasks need no Lab: they have their own lead. A started-by-button event waits for the press, which may
+	// come long before the planned moment, so it prepares them as soon as the engine watches it.
 	if now.Before(schedule.InitialDeployAt) {
+		awaitsPress := e.Lifecycle.StartMode == eventModel.StartByButton && !e.Lifecycle.Pressed()
+		if awaitsPress || !now.Before(e.Lifecycle.DeployAnchor().Add(-StaticPrepareLead)) {
+			return u.prepareMissingAssignments(ctx, e, now, true)
+		}
 		return nil
 	}
 	if u.holdForPrewarm(e, schedule.InitialDeployAt, now) {
-		return nil
+		return u.prepareMissingAssignments(ctx, e, now, true)
 	}
 	var errs []error
 	if e.InfrastructureAllowed && u.laboratoriesUsable(ctx) {
@@ -141,7 +151,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 			errs = append(errs, err)
 		}
 	}
-	if err = u.prepareMissingAssignments(ctx, e, now); err != nil {
+	if err = u.prepareMissingAssignments(ctx, e, now, false); err != nil {
 		errs = append(errs, err)
 	}
 	if u.lifecycleControls {
@@ -325,7 +335,9 @@ func (u *EventUseCase) ensureModeratorsTeamInTransaction(ctx context.Context, re
 	return nil
 }
 
-func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time) error {
+// prepareMissingAssignments prepares what the listed teams lack. A set with Labs waits for its lead and for the
+// team to form; a static set needs neither, so it is ready before the moment it opens (staticOnly: nothing else).
+func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time, staticOnly bool) error {
 	assignments, err := u.stands.ListMissingAssignments(ctx, e.ID, e.InfrastructureAllowed)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list missing team assignments").Err()
@@ -337,24 +349,70 @@ func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventMod
 		}
 	}
 	var errs []error
+	labSets := map[uuid.UUID]bool{}
+	// The static sets of one team (the list is ordered by team) go into one transaction: a commit per task is what
+	// makes preparing hundreds of teams slow. A Lab set keeps its own.
+	var static []eventStandRepo.Assignment
+	flush := func() {
+		errs = append(errs, u.prepareStaticAssignments(ctx, e, static, now))
+		static = static[:0]
+	}
 	for _, assignment := range assignments {
-		if notDue[assignment.EventExerciseID] {
+		hasLab, readErr := u.exerciseHasLab(ctx, e.ID, assignment.EventExerciseID, labSets)
+		if readErr != nil {
+			errs = append(errs, readErr)
 			continue
 		}
-		if err = u.prepareTeamAssignment(ctx, e, assignment, now); err != nil {
+		if hasLab && (staticOnly || !assignment.Formed || notDue[assignment.EventExerciseID]) {
+			continue
+		}
+		if len(static) > 0 && static[0].TeamID != assignment.TeamID {
+			flush()
+		}
+		if !hasLab {
+			static = append(static, assignment)
+			continue
+		}
+		if err = u.prepareTeamAssignments(ctx, e, []eventStandRepo.Assignment{assignment}, now); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	flush()
+	return errors.Join(errs...)
+}
+
+// prepareStaticAssignments prepares one team's static sets together; when that fails, one by one, so that a broken
+// set does not hold the others back.
+func (u *EventUseCase) prepareStaticAssignments(ctx context.Context, e eventModel.Event, assignments []eventStandRepo.Assignment, now time.Time) error {
+	if len(assignments) == 0 || u.prepareTeamAssignments(ctx, e, assignments, now) == nil {
+		return nil
+	}
+	var errs []error
+	for _, assignment := range assignments {
+		errs = append(errs, u.prepareTeamAssignments(ctx, e, []eventStandRepo.Assignment{assignment}, now))
 	}
 	return errors.Join(errs...)
 }
 
-// prepareTeamAssignment pins one team's variant of one active exercise and
-// classifies every challenge in the same transaction: a static challenge is
-// ready at once; an infrastructure one gets its pending Lab binding (only
-// when the event allows infrastructure; otherwise it is never shown). The
-// tasks of the exercise attach to one Lab: every binding carries the same Lab
-// name, derived from the event exercise and the variant.
-func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.Event, assignment eventStandRepo.Assignment, now time.Time) error {
+// exerciseHasLab says whether a variant of the pinned exercise needs a Lab; known keeps the answers of one pass.
+func (u *EventUseCase) exerciseHasLab(ctx context.Context, eventID, eventExerciseID uuid.UUID, known map[uuid.UUID]bool) (bool, error) {
+	if hasLab, ok := known[eventExerciseID]; ok {
+		return hasLab, nil
+	}
+	attachment, err := eventExerciseRepo.New(u.repo).GetByID(ctx, eventID, eventExerciseID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
+	}
+	version, err := exerciseRepo.New(u.repo).GetVersion(ctx, attachment.ExerciseVersionID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get pinned exercise version").Err()
+	}
+	known[eventExerciseID] = exerciseModel.HasInfrastructure(version.Variants)
+	return known[eventExerciseID], nil
+}
+
+// prepareTeamAssignments prepares the assignments in one transaction.
+func (u *EventUseCase) prepareTeamAssignments(ctx context.Context, e eventModel.Event, assignments []eventStandRepo.Assignment, now time.Time) error {
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return err
@@ -365,6 +423,24 @@ func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.E
 			return err
 		}
 	}
+	for _, assignment := range assignments {
+		if err = u.prepareTeamAssignment(txCtx, txRepo, e, assignment, now); err != nil {
+			return err
+		}
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare team challenges").Err()
+	}
+	return nil
+}
+
+// prepareTeamAssignment pins one team's variant of one active exercise and
+// classifies every challenge in the caller's transaction: a static challenge is
+// ready at once; an infrastructure one gets its pending Lab binding (only
+// when the event allows infrastructure; otherwise it is never shown). The
+// tasks of the exercise attach to one Lab: every binding carries the same Lab
+// name, derived from the event exercise and the variant.
+func (u *EventUseCase) prepareTeamAssignment(txCtx context.Context, txRepo IRepository, e eventModel.Event, assignment eventStandRepo.Assignment, now time.Time) error {
 	attachment, err := eventExerciseRepo.New(txRepo).GetByID(txCtx, e.ID, assignment.EventExerciseID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
@@ -471,9 +547,6 @@ func (u *EventUseCase) prepareTeamAssignment(ctx context.Context, e eventModel.E
 		if _, err = ensureEventTeamLabWithPreparation(txCtx, txRepo, e.ID, team.ID, attachment.ID, now, u.validateLabPreparation); err != nil {
 			return err
 		}
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare team challenges").Err()
 	}
 	return nil
 }

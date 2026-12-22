@@ -16607,6 +16607,21 @@ func (mr *MockQuerierMockRecorder) PublishInAppTemplate(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishInAppTemplate", reflect.TypeOf((*MockQuerier)(nil).PublishInAppTemplate), ctx, arg)
 }
 
+// PublishStartedStaticTeamChallenges mocks base method.
+func (m *MockQuerier) PublishStartedStaticTeamChallenges(ctx context.Context, arg postgres.PublishStartedStaticTeamChallengesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PublishStartedStaticTeamChallenges", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PublishStartedStaticTeamChallenges indicates an expected call of PublishStartedStaticTeamChallenges.
+func (mr *MockQuerierMockRecorder) PublishStartedStaticTeamChallenges(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PublishStartedStaticTeamChallenges", reflect.TypeOf((*MockQuerier)(nil).PublishStartedStaticTeamChallenges), ctx, arg)
+}
+
 // PublishValidatedExerciseDraft mocks base method.
 func (m *MockQuerier) PublishValidatedExerciseDraft(ctx context.Context, arg postgres.PublishValidatedExerciseDraftParams) (postgres.PublishValidatedExerciseDraftRow, error) {
 	m.ctrl.T.Helper()

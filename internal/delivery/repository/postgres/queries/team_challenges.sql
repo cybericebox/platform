@@ -183,7 +183,10 @@ WHERE tc.event_id = sqlc.arg(event_id)
   AND EXISTS (SELECT 1
               FROM event_teams team
               WHERE team.id = tc.event_team_id
-                AND (team.moderators OR event_team_formed(team.event_id, team.formed_at)))
+                AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+                  -- static tasks are prepared before a team forms: one that lost its admission meanwhile gets none
+                  AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                                          team.admission_locked, team.member_count))))
   AND (NOT EXISTS(SELECT 1 FROM lab_bindings lb WHERE lb.event_team_id=tc.event_team_id AND lb.event_challenge_id=tc.event_challenge_id)
  OR (NOT sqlc.arg(use_reveal_barriers)::boolean AND sqlc.arg(labs_open)::boolean)
  OR (sqlc.arg(use_reveal_barriers)::boolean
@@ -205,6 +208,28 @@ WHERE tc.event_id = sqlc.arg(event_id)
         OR (barrier.event_exercise_id IS NOT NULL AND NOT tc.event_team_id = ANY(barrier.eligible_team_ids)
             AND NOT EXISTS(SELECT 1 FROM event_teams own WHERE own.id=tc.event_team_id AND own.moderators))))))))
 RETURNING tc.event_team_id;
+
+-- name: PublishStartedStaticTeamChallenges :execrows
+-- One team's static tasks (no lab binding), Ready -> Published, from the start
+-- of the event on. A board read runs it, so tasks prepared before the start are
+-- there at the start itself, not at the next stand pass. `at` is the clock of
+-- the database.
+UPDATE team_challenges tc
+SET readiness = 2
+FROM event_challenges ec, events e, event_teams team
+WHERE tc.event_team_id = sqlc.arg(event_team_id)
+  AND tc.readiness = 1
+  AND ec.id = tc.event_challenge_id
+  AND ec.published
+  AND e.id = tc.event_id
+  AND e.lifecycle_configured
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(at)::timestamptz)
+  AND team.id = tc.event_team_id
+  AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+    AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                            team.admission_locked, team.member_count)))
+  AND NOT EXISTS (SELECT 1 FROM lab_bindings lb
+                  WHERE lb.event_team_id = tc.event_team_id AND lb.event_challenge_id = tc.event_challenge_id);
 
 -- name: ListTeamChallengesForRefresh :many
 -- Team assignments of board challenges whose source content is switched.

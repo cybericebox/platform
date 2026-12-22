@@ -62,8 +62,11 @@ WHERE id = sqlc.arg(id)
 -- name: ListMissingTeamAssignments :many
 -- (team, active exercise) pairs the engine still has to prepare: an admitted
 -- team (or the moderators team) lacks a team challenge, or has a preparing
--- one without its Lab binding while infrastructure is allowed.
-SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id
+-- one without its Lab binding while infrastructure is allowed. A team that is
+-- not formed yet is listed only when it forms by itself at the start (formed =
+-- false): its static tasks are prepared ahead, unpublished.
+SELECT DISTINCT team.id AS event_team_id, exercise.id AS event_exercise_id,
+       (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))::boolean AS formed
 FROM event_teams team
 JOIN event_exercises exercise ON exercise.event_id = team.event_id AND exercise.status = 0
 JOIN event_challenges challenge ON challenge.event_exercise_id = exercise.id
@@ -72,7 +75,9 @@ LEFT JOIN team_challenges assignment ON assignment.event_team_id = team.id
 WHERE team.event_id = sqlc.arg(event_id)
   AND (team.moderators OR event_team_admitted(team.event_id, team.individual, team.admitted_manually,
                                               team.admission_locked, team.member_count))
-  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at))
+  AND (team.moderators OR event_team_stand_wanted(team.event_id, team.formed_at)
+    OR EXISTS (SELECT 1 FROM events event
+               WHERE event.id = team.event_id AND event.lifecycle_configured AND event.join_policy = 0))
   AND (assignment.id IS NULL
     OR (sqlc.arg(infrastructure_allowed)::boolean
         AND assignment.readiness = 0

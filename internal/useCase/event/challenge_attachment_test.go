@@ -54,6 +54,7 @@ func TestOwnChallengeAttachmentRequiresPublishedSnapshotReference(t *testing.T) 
 					row.FinishAt = pgtype.Timestamptz{Time: time.Now().Add(-time.Minute), Valid: true}
 				}
 				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil)
+				q.EXPECT().PublishStartedStaticTeamChallenges(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{{
 					ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID,
 					Readiness: int16(tc.readiness), Published: true, StagePhase: 1, Snapshot: []byte(`{"attachments":[{"file_id":"` + fileID.String() + `","name":"brief.pdf"}]}`),
