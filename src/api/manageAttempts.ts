@@ -22,8 +22,9 @@ const attemptSchema = z.object({
     // The answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue).
     Reviewed: z.boolean().default(false),
     ReviewPending: z.boolean().default(false),
-    // Sent by the server when it knows them: the name of the big task, who gave the verdict.
-    EventExerciseName: z.string().optional(),
+    // What was asked and in which big task: QuestionText is the document of the editor (as the question is written).
+    QuestionText: z.unknown().optional(),
+    BigTaskName: z.string().default(""),
     DecidedByName: z.string().optional(),
 });
 const pageSchema = z.object({Items: z.array(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});

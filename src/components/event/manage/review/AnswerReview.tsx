@@ -5,7 +5,6 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {decideManageAttempt, getReviewQueue, type ManageAttempt} from "@/api/manageAttempts";
 import {getCurrentUser} from "@/api/clientAuth";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
-import {useQuestionContext} from "./useQuestionContext";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -81,8 +80,6 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
     const [busy, setBusy] = useState<"" | "accepted" | "rejected">("");
     const heading = useRef<HTMLHeadingElement>(null);
     const field = useRef<HTMLTextAreaElement>(null);
-    const asked = useQuestionContext(eventID, attempt.EventExerciseID, attempt.EventChallengeID);
-    const exerciseName = attempt.EventExerciseName || asked.exerciseName;
     // The next answer opens with the reading position at its start.
     useEffect(() => { heading.current?.focus({preventScroll: true}); }, []);
     useEffect(() => { if (returning) field.current?.focus(); }, [returning]);
@@ -103,8 +100,8 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
 
     return <section className="event-manage-section event-review__card" aria-labelledby={`review-${attempt.ID}`}>
         <h2 id={`review-${attempt.ID}`} ref={heading} tabIndex={-1}>{attempt.TeamName}</h2>
-        <p className="event-review__meta">{[exerciseName, attempt.ChallengeName].filter(Boolean).join(" · ")} · <span className="ib-num">{timeOf(attempt.ReceivedAt)}</span>{attempt.ParticipantName && attempt.ParticipantName !== attempt.TeamName ? ` · ${attempt.ParticipantName}` : ""}</p>
-        <AskedQuestion description={asked.description} id={attempt.ID} />
+        <p className="event-review__meta">{[attempt.BigTaskName, attempt.ChallengeName].filter(Boolean).join(" · ")} · <span className="ib-num">{timeOf(attempt.ReceivedAt)}</span>{attempt.ParticipantName && attempt.ParticipantName !== attempt.TeamName ? ` · ${attempt.ParticipantName}` : ""}</p>
+        <AskedQuestion description={attempt.QuestionText} id={attempt.ID} />
         {attempt.Answer === null ? <p className="event-review__answer is-hidden">{t("manage.review.noRight")}</p> : <div className="event-review__answer" tabIndex={0} role="group" aria-label={t("manage.review.answer")}>{attempt.Answer}</div>}
         <form className="event-review__form" onSubmit={submit} noValidate>
             {returning && <div className={`ib-field${missing ? " is-invalid" : ""}`}>
@@ -116,10 +113,13 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
                 {missing && <p className="ib-field__error" id={`reason-${attempt.ID}-error`} role="alert">{t("manage.review.reasonRequired")}</p>}
             </div>}
             <div className="event-review__actions">
-                {returning
-                    ? <EventButton type="submit" className="ib-btn" disabled={!canManage || !!busy} busy={busy === "rejected"} busyLabel={t("common.busy.saving")}>{t("manage.review.return")}</EventButton>
-                    : <button type="button" className="ib-btn" disabled={!canManage || !!busy} onClick={() => setReturning(true)}>{t("manage.review.return")}</button>}
-                <EventButton type="button" className="ib-btn ib-btn--primary" disabled={!canManage || !!busy} busy={busy === "accepted"} busyLabel={t("common.busy.saving")} onClick={() => void decide("accepted")}>{t("manage.review.accept")}</EventButton>
+                {returning ? <>
+                    <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={!canManage || !!busy} busy={busy === "rejected"} busyLabel={t("common.busy.saving")}>{t("manage.review.return")}</EventButton>
+                    <button type="button" className="ib-btn" disabled={!!busy} onClick={() => {setReturning(false); setMissing(false); setReason("");}}>{t("common.cancel")}</button>
+                </> : <>
+                    <button type="button" className="ib-btn" disabled={!canManage || !!busy} onClick={() => setReturning(true)}>{t("manage.review.return")}</button>
+                    <EventButton type="button" className="ib-btn ib-btn--primary" disabled={!canManage || !!busy} busy={busy === "accepted"} busyLabel={t("common.busy.saving")} onClick={() => void decide("accepted")}>{t("manage.review.accept")}</EventButton>
+                </>}
             </div>
         </form>
     </section>;

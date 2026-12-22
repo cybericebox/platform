@@ -4,8 +4,7 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
 
-const api = vi.hoisted(() => ({queue: vi.fn(), decide: vi.fn(), me: vi.fn(), exercises: vi.fn(), questions: vi.fn()}));
-vi.mock("@/api/manageChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: () => api.exercises(), getEventBoardChallenges: () => api.questions()}));
+const api = vi.hoisted(() => ({queue: vi.fn(), decide: vi.fn(), me: vi.fn()}));
 vi.mock("@/api/manageAttempts", async importOriginal => ({...await importOriginal<typeof import("@/api/manageAttempts")>(), getReviewQueue: () => api.queue(), decideManageAttempt: (...args: unknown[]) => api.decide(...args)}));
 vi.mock("@/api/clientAuth", async importOriginal => ({...await importOriginal<typeof import("@/api/clientAuth")>(), getCurrentUser: () => api.me()}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
@@ -13,10 +12,6 @@ vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({ev
 const {AnswerReview} = await import("./AnswerReview");
 
 afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
-const asked = (n: number) => {
-    api.exercises.mockResolvedValue([{ID: ID(400 + n), ExerciseName: "Нічна зміна"}]);
-    api.questions.mockResolvedValue([{ID: ID(300 + n), Snapshot: {name: "Звіт", description: {root: {type: "root", children: [{type: "paragraph", children: [{type: "text", text: "Опишіть, що саме ви знайшли в журналі"}]}]}}}}]);
-};
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const item = (n: number, team: string, over: Record<string, unknown> = {}) => ({ID: ID(n), EventTeamID: ID(100 + n), TeamName: team, TeamChallengeID: ID(200 + n), EventChallengeID: ID(300 + n), ChallengeName: "Звіт", EventExerciseID: ID(400 + n), UserID: ID(500 + n), ParticipantName: "Іван", Answer: `answer of ${team}`, ExpectedFlag: null, AutomaticCorrect: false, Decision: "automatic", DecisionReason: null, DecidedBy: null, DecidedAt: null, Correct: false, ReceivedAt: `2026-10-01T10:0${n}:00Z`, Reviewed: true, ReviewPending: true, DecisionID: null, ...over});
@@ -44,6 +39,9 @@ describe("AnswerReview", () => {
         fireEvent.click(screen.getByRole("button", {name: "Повернути"}));
         expect(await screen.findByText("Причину побачить команда")).toBeTruthy();
         expect(document.activeElement).toBe(screen.getByRole("textbox"));
+        // «Повернути» is now the main button and «Скасувати» stands in place of «Прийняти».
+        expect(screen.queryByRole("button", {name: "Прийняти"})).toBeNull();
+        expect(screen.getByRole("button", {name: "Повернути"}).className).toContain("ib-btn--primary");
         fireEvent.click(screen.getByRole("button", {name: "Повернути"}));
         expect(await screen.findByText("Напишіть причину")).toBeTruthy();
         expect(screen.getByRole("textbox").getAttribute("aria-invalid")).toBe("true");
@@ -63,8 +61,7 @@ describe("AnswerReview", () => {
         expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
     });
     it("shows what was asked and the big task above the answer", async () => {
-        asked(1);
-        api.queue.mockResolvedValue(page(item(1, "First")));
+        api.queue.mockResolvedValue(page(item(1, "First", {BigTaskName: "Нічна зміна", QuestionText: {root: {type: "root", children: [{type: "paragraph", children: [{type: "text", text: "Опишіть, що саме ви знайшли в журналі"}]}]}}})));
         mount();
         expect(await screen.findByText("Опишіть, що саме ви знайшли в журналі")).toBeTruthy();
         expect(screen.getByText(/^Нічна зміна · Звіт/)).toBeTruthy();
