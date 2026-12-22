@@ -41,6 +41,13 @@ func (n *archiveNarrativeV2) toDomain(where string, links *archiveLinks) (exerci
 		links.parsed.FileMeta[ref.FileID] = meta
 		narrative.CoverFileID = &ref.FileID
 	}
+	for i, file := range n.Files {
+		ref, linkErr := links.attachment(fmt.Sprintf("%s.files[%d]", where, i+1), file)
+		if linkErr != nil {
+			return exerciseModel.Narrative{}, linkErr
+		}
+		narrative.Files = append(narrative.Files, ref)
+	}
 	narrative = narrative.Normalize()
 	if err := narrative.Validate(); err != nil {
 		return exerciseModel.Narrative{}, err
@@ -59,6 +66,9 @@ func exportNarrativeV2(n exerciseModel.Narrative, paths map[uuid.UUID]string) *a
 	out := &archiveNarrativeV2{Story: n.Story}
 	if n.CoverFileID != nil {
 		out.Cover = paths[*n.CoverFileID]
+	}
+	for _, file := range n.Files {
+		out.Files = append(out.Files, archiveAttachmentV2{File: paths[file.FileID], Name: file.Name})
 	}
 	return out
 }

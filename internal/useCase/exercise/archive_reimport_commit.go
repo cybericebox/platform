@@ -399,7 +399,7 @@ func (u *ExerciseUseCase) storeStagedUpdate(ctx context.Context, id uuid.UUID, s
 	if err = u.requireFilesClaimable(ctx, id, by, source.FileIDs()); err != nil {
 		return ExerciseView{}, err
 	}
-	if err = u.adoptFiles(ctx, id, source.Variants); err != nil {
+	if err = u.adoptFiles(ctx, id, exerciseModel.WithNarrativeFiles(source.Variants, source.Narrative)); err != nil {
 		return ExerciseView{}, err
 	}
 	saved, err := u.exercises.UpsertDraft(ctx, id, freshID(), source, u.timeNow(), uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, expected)

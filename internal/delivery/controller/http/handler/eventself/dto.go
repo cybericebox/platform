@@ -161,9 +161,11 @@ type bigTaskResponse struct {
 	Name     string          `json:"Name"`
 	Story    json.RawMessage `json:"Story" swaggertype:"object"`
 	CoverURL *string         `json:"CoverURL"`
-	Order    int32           `json:"Order"`
-	State    string          `json:"State"`
-	Reason   string          `json:"Reason"`
+	// Files are the files of the whole module; empty while it is closed.
+	Files  []challengeFileResponse `json:"Files"`
+	Order  int32                   `json:"Order"`
+	State  string                  `json:"State"`
+	Reason string                  `json:"Reason"`
 	// OpensAt is set only for the reason "time".
 	OpensAt  *time.Time `json:"OpensAt"`
 	ClosesAt *time.Time `json:"ClosesAt"`
@@ -194,7 +196,11 @@ func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 		for _, item := range task.After {
 			after = append(after, bigTaskAfterResponse{ID: item.ID, Name: item.Name})
 		}
-		out.BigTasks = append(out.BigTasks, bigTaskResponse{ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
+		files := make([]challengeFileResponse, 0, len(task.Files))
+		for _, f := range task.Files {
+			files = append(files, challengeFileResponse{FileID: f.FileID, Name: f.Name, Size: f.Size})
+		}
+		out.BigTasks = append(out.BigTasks, bigTaskResponse{Files: files, ID: task.ID, Name: task.Name, Story: task.Story, CoverURL: task.CoverURL, Order: task.Order, State: task.State, Reason: task.Reason,
 			OpensAt: task.OpensAt, ClosesAt: task.ClosesAt, After: after, Total: task.Total, Solved: task.Solved})
 	}
 	for _, item := range v.Blocking {

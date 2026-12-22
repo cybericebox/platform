@@ -4,6 +4,8 @@
 # spec: 7caf8373f3e79e1d9091840d93628224c31145eb
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
++GET /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | keys: event.preview.participant @ event(:id) | files of the whole module in the participant preview (owner decision 2026-12-22: a module opens with its description and files)
++GET /api/events/:id/teams/exercises/:exerciseID/files/:fileID | keys: (participant) @ event(:id) | a file of the whole module, given while the module is open to the team (owner decision 2026-12-22)
 +PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 +POST /api/auth/second-factor/confirm | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/auth/second-factor/resend | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
