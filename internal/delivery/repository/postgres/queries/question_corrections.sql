@@ -122,6 +122,14 @@ UPDATE team_challenge_solves
 SET awarded_points = sqlc.arg(awarded_points)
 WHERE team_challenge_id = sqlc.arg(team_challenge_id);
 
+-- name: ListTeamsMemberUserIDs :many
+-- The approved people of the given teams of an event: who a correction is told to.
+SELECT DISTINCT user_id
+FROM event_participants
+WHERE event_id = sqlc.arg(event_id)
+  AND status = 2
+  AND team_id = ANY (sqlc.arg(team_ids)::uuid[]);
+
 -- name: ListQuestionOpeners :many
 -- The teams that opened a question (a lab, a hint, an answer): who is told when it is withdrawn.
 SELECT DISTINCT tc.event_team_id

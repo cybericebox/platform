@@ -19,6 +19,7 @@ import (
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
+	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 )
 
 // correctionFixture is a started event with one question whose answer is a flag, Blue and Red each with an approved captain.
@@ -589,5 +590,79 @@ func TestCorrection_AWithdrawnQuestionDoesNotHoldBackWhatWaitsForIt(t *testing.T
 	}
 	if !locked() {
 		t.Fatal("after the undo the next question waits again")
+	}
+}
+
+type correctionInboxFake struct {
+	mu   sync.Mutex
+	sent []inboxUseCase.QuestionCorrection
+}
+
+func (f *correctionInboxFake) QuestionCorrected(_ context.Context, c inboxUseCase.QuestionCorrection) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, c)
+	return nil
+}
+
+func TestCorrection_TheTeamsAreToldOnceAndOnlyWhenTheOrganizerAsks(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	inbox := &correctionInboxFake{}
+	f.uc.SetCorrectionInbox(inbox)
+	if _, err := f.submit(t, f.red, "ICE{one}"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.submit(t, f.blue, "ICE{two}"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Switched off in the confirmation: nobody is told.
+	preview, err := f.uc.PreviewAcceptAnswer(ctx, f.input("ICE{two}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet := f.input("ICE{two}")
+	quiet.Fingerprint = preview.Fingerprint
+	done, err := f.uc.AcceptAnswer(ctx, quiet)
+	if err != nil || len(inbox.sent) != 0 {
+		t.Fatalf("accepted without notice: %v, told %d", err, len(inbox.sent))
+	}
+
+	// Undo with the message on: the team whose place moves hears of it, the correction carries its own id, no answer in it.
+	undoPreview, err := f.uc.PreviewUndoCorrection(ctx, f.input(""), done.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := f.input("")
+	undo.Fingerprint, undo.Notify = undoPreview.Fingerprint, true
+	undone, err := f.uc.UndoCorrection(ctx, undo, done.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inbox.sent) != 1 || inbox.sent[0].CorrectionID != undone.ID || inbox.sent[0].TaskName != "Find the flag" {
+		t.Fatalf("the message = %+v", inbox.sent)
+	}
+	toldBlue := false
+	for _, user := range inbox.sent[0].UserIDs {
+		toldBlue = toldBlue || user == f.blue
+	}
+	if !toldBlue {
+		t.Fatalf("the team whose place moved is told: %v", inbox.sent[0].UserIDs)
+	}
+
+	// A withdrawal tells the teams that had opened the question.
+	in := f.input("")
+	in.Mode, in.Notify = eventChallengeModel.WithdrawKeep, true
+	wp, err := f.uc.PreviewWithdrawQuestion(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Fingerprint = wp.Fingerprint
+	if _, err = f.uc.WithdrawQuestion(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if len(inbox.sent) != 2 || len(inbox.sent[1].UserIDs) < 2 {
+		t.Fatalf("a withdrawal tells the teams that opened the question: %+v", inbox.sent)
 	}
 }

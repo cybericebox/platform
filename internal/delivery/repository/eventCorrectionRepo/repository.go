@@ -33,6 +33,7 @@ type Queries interface {
 	CreateCorrectionFrozenPoints(context.Context, postgres.CreateCorrectionFrozenPointsParams) error
 	UpdateTeamChallengeSolveAward(context.Context, postgres.UpdateTeamChallengeSolveAwardParams) error
 	ListQuestionOpeners(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListTeamsMemberUserIDs(context.Context, postgres.ListTeamsMemberUserIDsParams) ([]uuid.UUID, error)
 }
 
 type Repository struct{ q Queries }
@@ -257,6 +258,14 @@ func (r *Repository) FreezePoints(ctx context.Context, correctionID, eventID, ev
 
 func (r *Repository) SetSolveAward(ctx context.Context, teamChallengeID uuid.UUID, points int32) error {
 	return r.q.UpdateTeamChallengeSolveAward(ctx, postgres.UpdateTeamChallengeSolveAwardParams{TeamChallengeID: teamChallengeID, AwardedPoints: pgtype.Int4{Int32: points, Valid: true}})
+}
+
+// Members are the approved people of the given teams.
+func (r *Repository) Members(ctx context.Context, eventID uuid.UUID, teamIDs []uuid.UUID) ([]uuid.UUID, error) {
+	if len(teamIDs) == 0 {
+		return nil, nil
+	}
+	return r.q.ListTeamsMemberUserIDs(ctx, postgres.ListTeamsMemberUserIDsParams{EventID: eventID, TeamIds: teamIDs})
 }
 
 // Openers are the teams that opened the question.

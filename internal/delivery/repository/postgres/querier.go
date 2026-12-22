@@ -2009,6 +2009,8 @@ type Querier interface {
 	// Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
 	// balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 	ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamSolveAwardsRow, error)
+	// The approved people of the given teams of an event: who a correction is told to.
+	ListTeamsMemberUserIDs(ctx context.Context, arg ListTeamsMemberUserIDsParams) ([]uuid.UUID, error)
 	// The teams that sent at least one answer to a task of the part (the moderators' own team left out).
 	ListTeamsThatTookPartInStage(ctx context.Context, arg ListTeamsThatTookPartInStageParams) ([]ListTeamsThatTookPartInStageRow, error)
 	// Which of the given LabGroup names still hold at least one test deploy row, expired or not

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
@@ -23,6 +24,7 @@ import (
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
 )
 
 // Corrections of a broken question (owner, 2026-12-22). The truth stays what it was: the answers that were sent, the
@@ -73,6 +75,9 @@ type QuestionCorrectionInput struct {
 	By     uuid.UUID
 	// Fingerprint is the one the preview gave (confirming).
 	Fingerprint string
+	// Notify tells the teams about the correction, one neutral message each person: the teams that had opened the question
+	// (a withdrawal) and the teams whose place or points changed. The handler turns it on unless the organizer switches it off.
+	Notify bool
 }
 
 // CorrectionView is a correction done.
@@ -241,6 +246,9 @@ func (u *EventUseCase) runCorrection(ctx context.Context, spec correctionSpec, c
 		return CorrectionPreview{}, uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to save the correction").Err()
 	}
 	u.wakeLabLifecycle(ctx)
+	if spec.in.Notify {
+		u.tellTeamsOfCorrection(ctx, spec, plan, id, preview, now)
+	}
 	return preview, id, nil
 }
 
@@ -267,6 +275,46 @@ func (u *EventUseCase) journalCorrection(ctx context.Context, spec correctionSpe
 	_ = json.Unmarshal(plan.challenge.Snapshot, &named)
 	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: spec.in.EventID, ActorID: spec.in.By, Action: action, ObjectType: eventJournalModel.ObjectChallenge,
 		ObjectID: plan.challenge.ID, ObjectLabel: truncateRunes(named.Name, 200), After: facts, Reason: strings.TrimSpace(spec.in.Reason)})
+}
+
+// tellTeamsOfCorrection sends the message about a correction, once, to the people of the teams it touches. It is best-effort:
+// the correction is made, so a failure to tell is logged, not returned.
+func (u *EventUseCase) tellTeamsOfCorrection(ctx context.Context, spec correctionSpec, plan correctionPlan, id uuid.UUID, preview CorrectionPreview, now time.Time) {
+	if u.correctionInbox == nil {
+		return
+	}
+	fail := func(err error) {
+		log.Error().Err(err).Str("event_id", spec.in.EventID.String()).Str("correction_id", id.String()).Msg("Failed to tell the teams about a correction")
+	}
+	teams := map[uuid.UUID]struct{}{}
+	for _, teamID := range plan.openers {
+		teams[teamID] = struct{}{}
+	}
+	for _, change := range preview.Teams {
+		teams[change.TeamID] = struct{}{}
+	}
+	ids := make([]uuid.UUID, 0, len(teams))
+	for teamID := range teams {
+		ids = append(ids, teamID)
+	}
+	members, err := eventCorrectionRepo.New(u.repo).Members(ctx, spec.in.EventID, ids)
+	if err != nil {
+		fail(err)
+		return
+	}
+	e, err := u.events.GetByID(ctx, spec.in.EventID)
+	if err != nil {
+		fail(err)
+		return
+	}
+	var named struct {
+		Name string `json:"name"`
+	}
+	_ = json.Unmarshal(plan.challenge.Snapshot, &named)
+	if err = u.correctionInbox.QuestionCorrected(ctx, inboxUseCase.QuestionCorrection{EventID: e.ID, EventName: e.Name, EventTag: e.Tag, EventURL: u.eventURL(e.Tag),
+		TaskName: named.Name, CorrectionID: id, UserIDs: members, At: now}); err != nil {
+		fail(err)
+	}
 }
 
 func truncateRunes(s string, n int) string {
