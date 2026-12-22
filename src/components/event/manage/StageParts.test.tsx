@@ -6,7 +6,7 @@ import type {ManageLifecycle} from "@/api/manage";
 import type {ManageStage, StageTeams} from "@/api/manageStages";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 
-const api = vi.hoisted(() => ({list: vi.fn(), update: vi.fn(), create: vi.fn(), teams: vi.fn(), setTeams: vi.fn(), copyTeams: vi.fn(), extend: vi.fn(), allTeams: vi.fn(), toastOk: vi.fn()}));
+const api = vi.hoisted(() => ({list: vi.fn(), update: vi.fn(), create: vi.fn(), teams: vi.fn(), setTeams: vi.fn(), copyTeams: vi.fn(), preview: vi.fn(), extend: vi.fn(), allTeams: vi.fn(), toastOk: vi.fn()}));
 vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
 vi.mock("@/components/event/manage/ManageDateField", () => ({ManageDateField: ({id, title, value, onChange, disabled}: {id: string; title: string; value: string; onChange: (value: string) => void; disabled: boolean}) => <input id={id} aria-label={title} value={value} disabled={disabled} onChange={change => onChange(change.target.value)} />}));
 vi.mock("react-hot-toast", () => ({toast: {error: vi.fn(), success: api.toastOk}}));
@@ -18,6 +18,7 @@ vi.mock("@/api/manageStages", async importOriginal => ({
     getStageTeams: (...args: unknown[]) => api.teams(...args),
     setStageTeams: (...args: unknown[]) => api.setTeams(...args),
     copyStageTeams: (...args: unknown[]) => api.copyTeams(...args),
+    previewStageTeams: (...args: unknown[]) => api.preview(...args),
     extendStage: (...args: unknown[]) => api.extend(...args),
 }));
 vi.mock("@/api/manageTeams", async importOriginal => ({...await importOriginal<typeof import("@/api/manageTeams")>(), getManageTeams: (...args: unknown[]) => api.allTeams(...args)}));
@@ -122,11 +123,67 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(first).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
-        expect((within(dialog).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement).disabled).toBe(true);
+        // Nothing is said before a try to save; the try is refused beside the list.
+        expect(within(dialog).queryByText("Оберіть хоча б одну команду.")).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));
+        expect(await within(dialog).findByText("Оберіть хоча б одну команду.")).toBeTruthy();
+        expect(api.setTeams).not.toHaveBeenCalled();
         fireEvent.click(await within(dialog).findByRole("checkbox", {name: "Бета"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(api.setTeams).toHaveBeenCalledWith("e1", id(1), {Mode: 1, TeamIDs: [id(102)], Confirm: false}));
         await waitFor(() => expect(within(first).getByText("Беруть участь: обрані команди (1)")).toBeTruthy());
+    });
+
+    it("takes the first places of the rating, shows who goes on, names the tie at the border and saves with its reason", async () => {
+        api.list.mockResolvedValue([stage(1, {First: true, State: "closed"}), stage(2, {Last: true})]);
+        api.teams.mockResolvedValue(everybody);
+        api.allTeams.mockResolvedValue(teamPage);
+        api.preview.mockResolvedValue({FromPartID: null, Total: 5, ResultsFrozen: true,
+            Teams: [{Place: 1, TeamID: id(101), Name: "Альфа", Rating: 91.5, Points: 0}, {Place: 2, TeamID: id(102), Name: "Бета", Rating: 80, Points: 0}],
+            TiedAtBoundary: [{Place: 3, TeamID: id(103), Name: "Гамма", Rating: 80, Points: 0}]});
+        api.setTeams.mockResolvedValue({Mode: 1, Count: 3, Teams: []});
+        renderManager();
+        const second = await screen.findByRole("listitem", {name: "Частина «Частина 2»"});
+        fireEvent.click(await within(second).findByRole("button", {name: "Змінити команди"}));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
+        // The sources are closed until asked for; one opens at a time.
+        expect(within(dialog).queryByRole("group", {name: "Взяти за рейтингом"})).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти за рейтингом"}));
+        const rating = await within(dialog).findByRole("group", {name: "Взяти за рейтингом"});
+        // Nothing is asked of the server before the rule is valid; the error stands beside the field.
+        fireEvent.click(within(rating).getByRole("button", {name: "Показати"}));
+        expect((await within(rating).findByRole("alert")).textContent).toBe("Вкажіть ціле число від 1.");
+        expect(api.preview).not.toHaveBeenCalled();
+        fireEvent.change(within(rating).getByLabelText("Скільки перших місць"), {target: {value: "2"}});
+        fireEvent.click(within(rating).getByRole("button", {name: "Показати"}));
+        await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", id(2), {from: "event", top: 2}));
+        expect(await within(rating).findByText("Підсумки заморожено для учасників: список на зараз.")).toBeTruthy();
+        expect(within(rating).getByRole("list", {name: "Команди за рейтингом"}).textContent).toContain("Альфа");
+        expect(within(rating).getByRole("button", {name: "Взяти (2)"})).toBeTruthy();
+        fireEvent.click(within(rating).getByRole("checkbox", {name: /Гамма/}));
+        fireEvent.click(within(rating).getByRole("button", {name: "Взяти (3)"}));
+        await waitFor(() => expect(api.setTeams).toHaveBeenCalledWith("e1", id(2), {Mode: 1, TeamIDs: [id(101), id(102), id(103)], Confirm: false, ReasonCode: "top_of_rating"}));
+    });
+
+    it("shows a server refusal of the rule beside the field", async () => {
+        api.list.mockResolvedValue([stage(1, {First: true, State: "closed"}), stage(2, {Last: true})]);
+        api.teams.mockResolvedValue(everybody);
+        api.allTeams.mockResolvedValue(teamPage);
+        api.preview.mockRejectedValue(new ManageApiError(400, 1197));
+        renderManager();
+        fireEvent.click(await within(await screen.findByRole("listitem", {name: "Частина «Частина 2»"})).findByRole("button", {name: "Змінити команди"}));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
+        // The sources are closed until asked for; one opens at a time.
+        expect(within(dialog).queryByRole("group", {name: "Взяти за рейтингом"})).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти за рейтингом"}));
+        const rating = await within(dialog).findByRole("group", {name: "Взяти за рейтингом"});
+        fireEvent.change(within(rating).getByLabelText("Скільки перших місць"), {target: {value: "3"}});
+        fireEvent.click(within(rating).getByRole("button", {name: "Показати"}));
+        const alert = await within(rating).findByRole("alert");
+        expect(alert.textContent).toBe("Вкажіть або місця, або рейтинг.");
+        expect(within(rating).getByLabelText("Скільки перших місць").getAttribute("aria-invalid")).toBe("true");
     });
 
     it("asks to confirm when teams would lose an open stage, then sends it again with the confirmation", async () => {
@@ -184,7 +241,8 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(row(2)).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
-        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Взяти з частини"}), {key: "Enter"});
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти з частини"}));
+        fireEvent.keyDown(within(dialog).getAllByRole("button", {name: "Взяти з частини"})[1], {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
         fireEvent.click(within(dialog).getByRole("checkbox", {name: "Лише ті, що надсилали відповіді"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Взяти"}));
