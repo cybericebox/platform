@@ -269,6 +269,9 @@ type (
 		UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeRelationsInput) error
 		ApproveParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
 		RejectParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
+		SignInCodeEnabled(ctx context.Context, eventID uuid.UUID) (bool, error)
+		SetSignInCodeEnabled(ctx context.Context, eventID uuid.UUID, enabled bool) error
+		IssueSignInCode(ctx context.Context, eventID, userID, actorID uuid.UUID) (eventUseCase.SignInCodeView, error)
 		ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventManagerView, error)
 		SetEventManager(ctx context.Context, eventID uuid.UUID, in eventUseCase.SetEventManagerInput) (eventUseCase.EventManagerView, error)
 		RemoveEventManager(ctx context.Context, eventID, userID uuid.UUID) error
@@ -598,6 +601,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.DELETE("challenge-groups/:groupID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteChallengeGroup)
 		manage.POST("participants/:userID/approve", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.approveParticipant)
 		manage.POST("participants/:userID/reject", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsDelete), nil), h.requireManage, h.rejectParticipant)
+		manage.GET("sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getSignInCodeSetting)
+		manage.PUT("sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateSignInCodeSetting)
+		manage.POST("participants/:userID/sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.issueSignInCode)
 		manage.PUT("participants/:userID/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.setIndividualParticipantVisibility)
 		// Team stands: moderators only; participants never deploy or reconcile.
 		manage.GET("labs", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsRead), nil), h.requireRead, h.getStands)

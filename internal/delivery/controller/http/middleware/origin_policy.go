@@ -200,10 +200,12 @@ func (c *EventTagCache) evict(now time.Time) {
 // set is the routes with no gate or only public gates; a test in the handler package compares it
 // with the mounted router.
 var PublicReadRoutes = map[string]bool{
-	"/api/render/events/:tag/manifest":                     true,
-	"/api/render/events/:tag/page":                         true,
-	"/api/render/key":                                      true,
-	"/api/auth/avatar/:id":                                 true,
+	"/api/render/events/:tag/manifest": true,
+	"/api/render/events/:tag/page":     true,
+	"/api/render/key":                  true,
+	"/api/auth/avatar/:id":             true,
+	// only the GET (is the entry code switched on): the POST of the same path is guarded like every write
+	"/api/events/self/sign-in-code":                        true,
 	"/api/auth/google":                                     true,
 	"/api/auth/google/callback":                            true,
 	"/api/auth/google/pending":                             true,

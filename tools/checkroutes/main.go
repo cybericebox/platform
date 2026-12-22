@@ -64,6 +64,8 @@ var publicRoutes = map[string]bool{
 	"POST pending/confirm":               true, // pending Google link: ticket cookie plus the password or the mailed code
 	"DELETE pending/":                    true, // pending Google link: ticket cookie; gives the link up
 	"POST pub/account/email/confirm":     true, // authorized by the single-use emailed code itself
+	"GET codeEntry/":                     true, // event site: whether the entry code is switched on
+	"POST codeEntry/":                    true, // sign-in by the organizer's entry code: the single-use code is the credential, wrong tries are limited
 	"GET pub/avatar/:id":                 true, // public avatar proxy (bucket stays private)
 	"GET server/key":                     true, // render secret (event-frontend server only)
 	"GET server/events/:tag/manifest":    true, // render secret (event-frontend server only)

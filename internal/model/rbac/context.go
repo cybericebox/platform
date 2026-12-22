@@ -21,6 +21,14 @@ type Claims struct {
 	SignedInAt time.Time
 	// AccessVersion is users.access_version at the time of the request: the key of the grant cache (authz.CachedStore).
 	AccessVersion int64
+	// EventID limits the session to one event (sign-in with an entry code); uuid.Nil: a normal session. EventTag is
+	// that event's site tag. The route gate lets such a session through on a fixed list of routes only.
+	EventID  uuid.UUID
+	EventTag string
+	// ProfileUnfinished: the account of an event-only session has not finished its set-up. EventStepPending: it has not
+	// yet given its name and accepted the documents, so the session reaches that step and sign-out only.
+	ProfileUnfinished bool
+	EventStepPending  bool
 }
 
 type currentUserSessionCtxKey struct{}

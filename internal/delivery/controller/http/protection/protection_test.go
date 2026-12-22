@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,6 +42,7 @@ type fakeUseCase struct {
 	auditCtxErr   error
 	// enrolmentRequired is the answer of EnrolmentRequired (a super administrator without a second factor).
 	enrolmentRequired bool
+	dead              atomic.Pointer[error]
 }
 
 func (f *fakeUseCase) OpenSession(_ string) (authUseCase.SessionPass, error) {
@@ -55,7 +57,13 @@ func (f *fakeUseCase) OpenSession(_ string) (authUseCase.SessionPass, error) {
 	return pass, nil
 }
 
+// die makes every later load of the session fail with err (read by the stream recheck of another goroutine).
+func (f *fakeUseCase) die(err error) { f.dead.Store(&err) }
+
 func (f *fakeUseCase) LoadCaller(_ context.Context, _ authUseCase.SessionPass) (authModel.AuthClaims, error) {
+	if err := f.dead.Load(); err != nil {
+		return authModel.AuthClaims{}, *err
+	}
 	f.calls = append(f.calls, "load")
 	if f.loadErr != nil {
 		return authModel.AuthClaims{}, f.loadErr
