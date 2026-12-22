@@ -6453,6 +6453,7 @@
   "forms.waits.title": "Відповідь на перевірці",
   "forms.waits.body": "Організатор перевіряє вашу відповідь. Якщо потрібно, її повернуть із поясненням.",
   "forms.alreadySent": "Відповідь уже надіслано або прийнято.",
+  "forms.erased": "Видалено",
   "forms.sensitiveRetention.one": "Видалимо через {count} день після заходу",
   "forms.sensitiveRetention.few": "Видалимо через {count} дні після заходу",
   "forms.sensitiveRetention.many": "Видалимо через {count} днів після заходу",

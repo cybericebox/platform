@@ -7,13 +7,13 @@ import {EmptyState} from "@/components/ui/EmptyState";
 // Every configured field in form order, then answers to fields that are no
 // longer in the form (kept by the backend for earlier registrations).
 // Staff-only fields have their own editable panel and are left out here.
-export function AnswersList({fields, answers}: {fields: FormField[]; answers: Record<string, unknown>}) {
+export function AnswersList({fields, answers, erased = []}: {fields: FormField[]; answers: Record<string, unknown>; erased?: readonly string[]}) {
     const known = new Set(fields.map(field => field.key));
     const extra = Object.entries(answers).filter(([key]) => !known.has(key));
     const shown = fields.filter(field => !field.staffOnly);
     if (shown.length === 0 && extra.length === 0) return <EmptyState compact message={t("manage.fields.noAnswers")} />;
     return <dl className="event-form-responses__answers">
-        {shown.map(field => <div key={field.key}><dt>{field.label || field.key}</dt><dd>{formatAnswer(answers[field.key])}</dd></div>)}
+        {shown.map(field => <div key={field.key}><dt>{field.label || field.key}</dt><dd>{erased.includes(field.key) && answers[field.key] === undefined ? t("forms.erased") : formatAnswer(answers[field.key])}</dd></div>)}
         {extra.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{formatAnswer(value)}</dd></div>)}
     </dl>;
 }

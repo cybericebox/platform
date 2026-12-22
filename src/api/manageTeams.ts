@@ -13,6 +13,8 @@ const pendingInvitationSchema = z.object({UserID: id, Email: optionalText, Name:
 const teamSchema = z.object({
     ID: id, Name: z.string(), CaptainID: id, Hidden: z.boolean(), MemberCount: z.number().int(),
     ExtraFields: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}), CreatedAt: z.string(),
+    // ErasedFields: questions whose answers were removed after their retention period; they read «deleted» and are not asked again.
+    ErasedFields: z.array(z.string()).nullish(),
     // How many required team fields are unfilled (0 = complete or not asked).
     FieldsMissing: z.number().int().nullish().transform(value => value ?? 0),
     Members: z.array(memberSchema).nullish().transform(value => value ?? []),

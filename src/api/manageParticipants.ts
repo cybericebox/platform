@@ -17,6 +17,8 @@ export const participantSchema = z.object({
     InvitationAwaitingPublication: z.boolean().nullish().transform(value => value ?? false),
     Status: z.union([z.literal(1), z.literal(2), z.literal(3)]), CreatedAt: z.string(), DecidedAt: z.string().nullable(),
     Answers: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
+    // ErasedAnswers: questions whose answers were removed after their retention period; they read «deleted» and are not asked again.
+    ErasedAnswers: z.array(z.string()).nullish(),
     // How many required registration fields are unfilled (0 = complete or not asked).
     FieldsMissing: z.number().int().nullish().transform(value => value ?? 0),
     // What became of the mail of a pending invitation: none, waiting, accepted (our mail server took it; nothing says it was
