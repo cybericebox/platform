@@ -65,6 +65,10 @@ describe("BigTaskList", () => {
         expect(screen.getByRole("link", {name: "Правила заходу"})).toBeTruthy();
         expect(screen.queryByRole("link", {name: "Правила стендів"})).toBeNull();
     });
+    it("puts the address of the API in front of the cover path", () => {
+        expect(bigTaskSchema.parse({ID: A, Name: "Cover", State: "open", CoverURL: "/api/events/e1/teams/exercises/x/cover"}).CoverURL).toMatch(/^.+\/api\/events\/e1\/teams\/exercises\/x\/cover$/);
+        expect(bigTaskSchema.parse({ID: A, Name: "None", State: "open"}).CoverURL).toBeNull();
+    });
     it("shows the name, the story, a plain bar with the per cent at its end, and opens the task", () => {
         const onOpen = vi.fn();
         const tasks = buildBigTasks([question(A, solved), question(A)], [info({ID: A, Name: "Night shift", Story: story("The switches opened by themselves."), Solved: 1, Total: 2})]);
