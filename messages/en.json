@@ -41,6 +41,8 @@
   "admin.notif.type.flag_accepted": "Flag Accepted",
   "admin.notif.type.smtp_test": "SMTP test",
   "admin.notif.type.event.manager.assigned": "Event manager assigned",
+  "admin.notif.type.event.modules.unscheduled": "Modules without a show time",
+  "admin.notif.type.event.modules.none_visible": "No module is visible",
   "admin.notif.type.participant.approval_registration.submitted": "Participation request submitted",
   "admin.notif.type.participant.approval_registration.approved": "Participation request approved",
   "admin.notif.type.participant.approval_registration.rejected": "Participation request rejected",
