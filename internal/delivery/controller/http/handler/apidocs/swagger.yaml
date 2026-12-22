@@ -1909,6 +1909,16 @@ definitions:
       TeamID:
         type: string
     type: object
+  event.answerFairPlayReportRequest:
+    properties:
+      Answer:
+        description: Answer is the one answer, 1 to 2000 characters; the team gets
+          it as a message.
+        maxLength: 4000
+        type: string
+    required:
+    - Answer
+    type: object
   event.answerFileResponse:
     properties:
       contentType:
@@ -3181,8 +3191,8 @@ definitions:
       ChallengeID:
         type: string
       Outcome:
-        description: 'Outcome: 0 nothing, 1 warning, 2 answer annulled. 3-5 (suspended,
-          excluded) are refused until they are applied.'
+        description: 'Outcome: 0 nothing, 1 warning, 2 answer annulled, 3 team suspended,
+          4 team excluded, 5 person excluded.'
         type: integer
       Reason:
         description: Reason is required for every outcome but 0; at most 1000 characters.
@@ -3191,6 +3201,10 @@ definitions:
       TeamID:
         description: 'TeamID and ChallengeID name the solve to annul (outcome 2):
           a team of the case and one of its tasks.'
+        type: string
+      UserID:
+        description: UserID is the person an exclusion (outcome 5) concerns; TeamID
+          is their team. For outcomes 3 and 4 TeamID is the team.
         type: string
     type: object
   event.fairPlayDecisionResponse:
@@ -3219,6 +3233,41 @@ definitions:
         description: Payload is a derived statement of fixed shape per kind; never
           an address.
         type: object
+    type: object
+  event.fairPlayReportResponse:
+    properties:
+      Answer:
+        type: string
+      AnsweredAt:
+        type: string
+      AnsweredBy:
+        type: string
+      Body:
+        type: string
+      CaseID:
+        description: CaseID is the case an appeal is against.
+        type: string
+      ChallengeID:
+        type: string
+      Context:
+        additionalProperties: {}
+        description: 'Context is what the platform attached when the report was sent:
+          the team, the task, the state of the machines. No address.'
+        type: object
+      CreatedAt:
+        type: string
+      ID:
+        type: string
+      Kind:
+        type: string
+      OpenedCaseID:
+        type: string
+      Status:
+        type: string
+      TeamID:
+        type: string
+      TeamName:
+        type: string
     type: object
   event.fairPlayTeamResponse:
     properties:
@@ -4328,6 +4377,13 @@ definitions:
         description: 'Ready: nothing to warn about (every task is published and every
           stand is ready).'
         type: boolean
+      ShortFlags:
+        description: 'ShortFlags are the sets with a flag drawn from fewer than 2^40
+          values: the fair play rule of the foreign flag does not judge them. A note,
+          not a blocker.'
+        items:
+          $ref: '#/definitions/event.readinessShortFlagResponse'
+        type: array
       Stands:
         description: Stands are the stands that are not ready, with their labs (Status,
           Reason, WaitReason, WaitSince).
@@ -4352,6 +4408,19 @@ definitions:
         items:
           $ref: '#/definitions/event.readinessTaskResponse'
         type: array
+    type: object
+  event.readinessShortFlagResponse:
+    properties:
+      Bits:
+        description: Bits is the bit length of the smallest flag space of the set
+          (below 41 means fewer than 2^40 values).
+        type: integer
+      EventExerciseID:
+        type: string
+      ExerciseID:
+        type: string
+      Name:
+        type: string
     type: object
   event.readinessTaskResponse:
     properties:
@@ -5496,6 +5565,10 @@ definitions:
         items:
           $ref: '#/definitions/event.teamInvitationResponse'
         type: array
+      Standing:
+        description: 'Standing: "suspended" or "excluded" when the jury decided so;
+          empty otherwise. Organisers only.'
+        type: string
     type: object
   event.templateTestResponse:
     properties:
@@ -8221,6 +8294,26 @@ definitions:
           readable and it takes no answers or hints.'
         type: boolean
     type: object
+  eventself.ownFairPlayReportResponse:
+    properties:
+      Answer:
+        type: string
+      AnsweredAt:
+        type: string
+      Body:
+        type: string
+      ChallengeID:
+        type: string
+      CreatedAt:
+        type: string
+      ID:
+        type: string
+      Kind:
+        type: string
+      Status:
+        description: Status is open or answered; there is one answer and no conversation.
+        type: string
+    type: object
   eventself.ownHintResponse:
     properties:
       Content:
@@ -8260,6 +8353,10 @@ definitions:
         type: boolean
       BlockingFields:
         type: boolean
+      CanAppeal:
+        description: 'CanAppeal: the latest decision about the team can be appealed
+          now; the page shows the appeal button only then.'
+        type: boolean
       ExtraFields:
         additionalProperties: {}
         type: object
@@ -8289,6 +8386,10 @@ definitions:
           type: string
         type: array
       Name:
+        type: string
+      Notice:
+        description: Notice is one neutral line when the jury suspended or excluded
+          the team; empty otherwise. Only the team sees it.
         type: string
       Role:
         type: integer
@@ -8757,6 +8858,27 @@ definitions:
         type: string
       TeamName:
         type: string
+    type: object
+  eventself.sendFairPlayReportRequest:
+    properties:
+      Body:
+        description: Body is what the person writes, 1 to 2000 characters.
+        maxLength: 4000
+        type: string
+      ChallengeID:
+        description: ChallengeID is the task the problem is about; the platform attaches
+          the state of its machines. Empty on the results page.
+        type: string
+      Kind:
+        description: Kind is "problem" (it goes to the organisers) or "appeal" (against
+          the latest decision about the team; it goes to the jury).
+        enum:
+        - problem
+        - appeal
+        type: string
+    required:
+    - Body
+    - Kind
     type: object
   eventself.setPseudonymRequest:
     properties:
@@ -23456,8 +23578,8 @@ paths:
       description: 'The jury decides: nothing (the team hears nothing), a warning,
         or an annulled answer (needs the team and the task). The decision and its
         reason are written to the event journal in the same transaction. Suspending
-        and excluding are refused until the platform applies them. A decided case
-        is not decided again.'
+        a team, excluding it and excluding a person are applied with the decision
+        and undone by a revision. A decided case is not decided again.'
       parameters:
       - description: event ID
         in: path
@@ -23536,6 +23658,164 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Revise the decision of a case of fair play
+      tags:
+      - events
+  /events/{id}/manage/fairplay/reports:
+    get:
+      description: Problems (for the organisers) and appeals (for the jury); the open
+        and the newest first.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: problem or appeal
+        in: query
+        name: kind
+        type: string
+      - description: open or answered
+        in: query
+        name: status
+        type: string
+      - description: reports of this team
+        in: query
+        name: teamId
+        type: string
+      - description: 1-200, default 200
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.fairPlayReportResponse'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The reports of the participants of an event
+      tags:
+      - events
+  /events/{id}/manage/fairplay/reports/{reportId}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: report ID
+        in: path
+        name: reportId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayReportResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: One report of a participant
+      tags:
+      - events
+  /events/{id}/manage/fairplay/reports/{reportId}/answer:
+    post:
+      consumes:
+      - application/json
+      description: The one answer. A problem is answered by an organiser (event.attempts.update),
+        an appeal by the jury (event.verdicts.decide) and by another person than the
+        one who decided the case when there is another. The team gets the answer as
+        a message, once.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: report ID
+        in: path
+        name: reportId
+        required: true
+        type: string
+      - description: the answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.answerFairPlayReportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayReportResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Answer a report
+      tags:
+      - events
+  /events/{id}/manage/fairplay/reports/{reportId}/case:
+    post:
+      description: 'A report never opens a case by itself: a person presses the button.
+        The case has the team of the report as its subject and the report as its fact;
+        nobody is told. Opening it twice gives the same case.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: report ID
+        in: path
+        name: reportId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Open a case from a report
       tags:
       - events
   /events/{id}/manage/fairplay/timeline:
@@ -29707,6 +29987,70 @@ paths:
           schema:
             type: file
       summary: Download the cover picture of a big task on the participant's board
+      tags:
+      - events-self
+  /events/{id}/teams/fairplay/reports:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/eventself.ownFairPlayReportResponse'
+                  type: array
+              type: object
+      summary: The reports of the team and their answers
+      tags:
+      - events-self
+    post:
+      consumes:
+      - application/json
+      description: One form on a task and on the results. The platform attaches the
+        team, the task and the state of its machines. A problem goes to the organisers,
+        an appeal to the jury; each gets one answer, no conversation. A team has at
+        most five reports waiting for an answer. A suspended or excluded team can
+        report too.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the report
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventself.sendFairPlayReportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.ownFairPlayReportResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Report a problem or appeal against a decision
       tags:
       - events-self
   /events/{id}/teams/join:

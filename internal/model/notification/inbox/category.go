@@ -92,6 +92,8 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	TypeElevationRejected:                         {"": CategoryPersonal},
 	"participant.event.start_reminder":            {"": CategoryActivity},
 	"participant.event.finished":                  {"": CategoryActivity},
+	"participant.fair_play.decision":              {"": CategoryPersonal},
+	"participant.fair_play.answer":                {"": CategoryPersonal},
 	TypeResultsPublished:                          {"": CategoryActivity},
 	"event.manager.assigned":                      {"": CategoryPersonal},
 	// A broadcast is an announcement: activity for an Event audience,

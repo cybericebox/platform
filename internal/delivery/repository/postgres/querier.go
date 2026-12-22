@@ -46,6 +46,8 @@ type Querier interface {
 	// A chunk is accepted only as the next one in order; zero rows means the client is out of step (it reads the
 	// status and continues from chunks_received). Every accepted chunk moves the expiry forward.
 	AdvanceMediaUpload(ctx context.Context, arg AdvanceMediaUploadParams) (int64, error)
+	// One answer; no row when it is answered already.
+	AnswerFairPlayReport(ctx context.Context, arg AnswerFairPlayReportParams) (uuid.UUID, error)
 	// Folds one page of a group's activity into the running figures and moves the group's cursor, in one statement, so the page
 	// is counted exactly once. batch is {labs:[{lab,egress}], clients:[{lab,client,bytes}], dsts:[{lab,client,dst}],
 	// sessions:[{lab,session_id,client,opened_ms,closed_ms}]}, each list holding one entry per key.
@@ -187,6 +189,11 @@ type Querier interface {
 	CountEventsPage(ctx context.Context, arg CountEventsPageParams) (int64, error)
 	CountExercises(ctx context.Context, arg CountExercisesParams) (int64, error)
 	CountExercisesPage(ctx context.Context, arg CountExercisesPageParams) (int64, error)
+	// The appeals a team already sent against the decision of a case (the decision is as of its time: a revision is a new decision).
+	CountFairPlayAppealsOfCase(ctx context.Context, arg CountFairPlayAppealsOfCaseParams) (int32, error)
+	// How many cases other than the given one still stand on the same outcome against the same team (and person): a revision lifts a
+	// standing only when none is left.
+	CountFairPlayDecisionsInForce(ctx context.Context, arg CountFairPlayDecisionsInForceParams) (int32, error)
 	// Counts one check of the mailed code and returns how many were made; zero rows: no attempts are left.
 	CountGoogleLinkTicketCodeAttempt(ctx context.Context, arg CountGoogleLinkTicketCodeAttemptParams) (int32, error)
 	// Tab badges. An item needs attention while it is an open request (whether
@@ -203,6 +210,7 @@ type Querier interface {
 	// tag. The exclusion constraint closes the race between concurrent writers.
 	CountLiveEventsWithTag(ctx context.Context, arg CountLiveEventsWithTagParams) (int64, error)
 	CountNotificationBroadcasts(ctx context.Context, arg CountNotificationBroadcastsParams) (int64, error)
+	CountOpenFairPlayReportsOfTeam(ctx context.Context, teamID uuid.UUID) (int32, error)
 	// The active runs of a lab other than one of them (the runs of several opponents share one lab).
 	CountOtherActiveAssistantRunsOnDeploy(ctx context.Context, arg CountOtherActiveAssistantRunsOnDeployParams) (int64, error)
 	CountPendingExerciseResourceElevations(ctx context.Context) (int64, error)
@@ -313,6 +321,7 @@ type Querier interface {
 	CreateFairPlayCase(ctx context.Context, arg CreateFairPlayCaseParams) error
 	CreateFairPlayCaseFact(ctx context.Context, arg CreateFairPlayCaseFactParams) error
 	CreateFairPlayDecision(ctx context.Context, arg CreateFairPlayDecisionParams) error
+	CreateFairPlayReport(ctx context.Context, arg CreateFairPlayReportParams) error
 	// One statement: bump (or create) the blob's refcount and insert the logical
 	// file row pointing at it. Also (re)stamps the blob's touched_at to this
 	// call's `now` — both on first insert and on a dedup-hit conflict — so GC's
@@ -527,6 +536,7 @@ type Querier interface {
 	EraseAdminAuditAddresses(ctx context.Context, arg EraseAdminAuditAddressesParams) (int64, error)
 	// The attempt stays (it is scoring evidence); only the address goes once it is older than the period.
 	EraseChallengeAttemptAddresses(ctx context.Context, arg EraseChallengeAttemptAddressesParams) (int64, error)
+	EventChallengeInEvent(ctx context.Context, arg EventChallengeInEventParams) (bool, error)
 	EventExerciseHasAttempts(ctx context.Context, eventExerciseID uuid.UUID) (bool, error)
 	// Whether an active attachment of the event already uses the exercise, a fork
 	// of it, or the source it was forked from.
@@ -777,6 +787,12 @@ type Querier interface {
 	GetEventTeamLabForRef(ctx context.Context, arg GetEventTeamLabForRefParams) (EventTeamLab, error)
 	GetEventTeamLabGroup(ctx context.Context, eventTeamID uuid.UUID) (EventTeamGroupAllocation, error)
 	GetEventTeamStand(ctx context.Context, eventTeamID uuid.UUID) (EventTeamStand, error)
+	// Fair play, step 2 (migration 0278): the standing of a team and the reports of participants.
+	// The standing of one team, read by the single rule of task access.
+	GetEventTeamStanding(ctx context.Context, arg GetEventTeamStandingParams) (GetEventTeamStandingRow, error)
+	// The standing of one team, locked against a decision of the jury: an answer or a hint read it inside its transaction, so the decision
+	// and the answer happen one after the other.
+	GetEventTeamStandingForShare(ctx context.Context, arg GetEventTeamStandingForShareParams) (GetEventTeamStandingForShareRow, error)
 	GetEventTeamVisible(ctx context.Context, arg GetEventTeamVisibleParams) (bool, error)
 	GetExerciseByID(ctx context.Context, id uuid.UUID) (Exercise, error)
 	GetExerciseExportJob(ctx context.Context, id uuid.UUID) (ExerciseExportJob, error)
@@ -791,6 +807,9 @@ type Querier interface {
 	GetExerciseResourceElevation(ctx context.Context, id uuid.UUID) (ExerciseResourceElevation, error)
 	GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (ExerciseVersion, error)
 	GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams) (GetFairPlayCaseRow, error)
+	// What the latest decision of a case acted on (a revision undoes it).
+	GetFairPlayDecisionTargets(ctx context.Context, caseID uuid.UUID) (GetFairPlayDecisionTargetsRow, error)
+	GetFairPlayReport(ctx context.Context, arg GetFairPlayReportParams) (GetFairPlayReportRow, error)
 	GetFileBlob(ctx context.Context, contentHash string) (GetFileBlobRow, error)
 	GetFileByID(ctx context.Context, id uuid.UUID) (File, error)
 	// Read path for an owner's current file set (e.g. resolving a user's avatar
@@ -830,7 +849,8 @@ type Querier interface {
 	GetLabGroupPlacement(ctx context.Context, labGroupName string) (uuid.UUID, error)
 	GetLabMonitoringCurrent(ctx context.Context, arg GetLabMonitoringCurrentParams) (LabMonitoringCurrent, error)
 	GetLastEventStaffFieldChange(ctx context.Context, arg GetLastEventStaffFieldChangeParams) (GetLastEventStaffFieldChangeRow, error)
-	GetLastFairPlayDecision(ctx context.Context, caseID uuid.UUID) (GetLastFairPlayDecisionRow, error)
+	// The latest decided case that concerns a team: what an appeal of the team is against.
+	GetLatestDecidedFairPlayCaseOfTeam(ctx context.Context, arg GetLatestDecidedFairPlayCaseOfTeamParams) (GetLatestDecidedFairPlayCaseOfTeamRow, error)
 	GetLatestEventFormVersion(ctx context.Context, eventID uuid.UUID) (EventFormVersion, error)
 	GetLatestEventFormVersionByFormID(ctx context.Context, formID uuid.UUID) (EventFormVersion, error)
 	// The participant's newest registration answer row (its version id keeps the
@@ -1029,6 +1049,7 @@ type Querier interface {
 	// Bounds the wait for any lock of this transaction (the calendar lock first): a start that must not hang on another
 	// decision gives up with lock_not_available instead.
 	LimitLockWait(ctx context.Context, waitMs int32) error
+	LinkFairPlayReportCase(ctx context.Context, arg LinkFairPlayReportCaseParams) (int64, error)
 	// Every grant of a group, platform and event, newest first.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)
@@ -1310,6 +1331,9 @@ type Querier interface {
 	// statement for every kind. A deleted object has no row and so no label. People are named only when the caller may see them
 	// (with_people) and only if they are in this event.
 	ListEventJournalLabels(ctx context.Context, arg ListEventJournalLabelsParams) ([]ListEventJournalLabelsRow, error)
+	// The people who may hold a key at one event: every user with a grant at the event or at the platform, their own and through a group
+	// (an archived group grants nothing). Which of them hold the key is decided by the authz evaluator, not here.
+	ListEventJuryCandidates(ctx context.Context, targetEvent uuid.UUID) ([]uuid.UUID, error)
 	// The hidden moderators team has no participant rows: its VPN clients are the
 	// event owner and moderators (observers are read-only and get no client).
 	ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error)
@@ -1583,6 +1607,7 @@ type Querier interface {
 	// flags and no other team task holds it (a flag shared by all is skipped). What the pinned flag of the owner's task is made of
 	// (version, variant, task) comes with the row, so the Go rule can tell a flag no one can guess from a short template.
 	ListFairPlayForeignFlagHits(ctx context.Context, eventID uuid.UUID) ([]ListFairPlayForeignFlagHitsRow, error)
+	ListFairPlayReports(ctx context.Context, arg ListFairPlayReportsParams) ([]ListFairPlayReportsRow, error)
 	// Wrong values (normalised: trimmed, lower case, 200 characters) that exactly two or three teams sent to one task. A value
 	// many teams sent is a common mistake and is not returned at all.
 	ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]ListFairPlaySharedWrongAnswersRow, error)
@@ -1727,6 +1752,8 @@ type Querier interface {
 	// deletion candidate — see file_blobs.touched_at, migration 0015.
 	ListOrphanBlobs(ctx context.Context, touchedBefore time.Time) ([]ListOrphanBlobsRow, error)
 	ListOrphanEventLabs(ctx context.Context, limitVal int32) ([]EventTeamLab, error)
+	// What a team sent and what it was answered, for its own page.
+	ListOwnFairPlayReports(ctx context.Context, arg ListOwnFairPlayReportsParams) ([]ListOwnFairPlayReportsRow, error)
 	// The caller's team roster with each member's public name (pseudonym when
 	// allowed and set, else the real name). Captain first, then by name.
 	ListOwnTeamMembers(ctx context.Context, arg ListOwnTeamMembersParams) ([]ListOwnTeamMembersRow, error)
@@ -2169,6 +2196,8 @@ type Querier interface {
 	// scoring and single decisions (they lock the same row).
 	LockEventTeamChallenge(ctx context.Context, arg LockEventTeamChallengeParams) (uuid.UUID, error)
 	LockEventTeamForLabAdmission(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Serialises the reports of one team, so the limit of open ones holds when two are sent at once.
+	LockEventTeamForReport(ctx context.Context, arg LockEventTeamForReportParams) (uuid.UUID, error)
 	LockEventTeamLab(ctx context.Context, id uuid.UUID) (EventTeamLab, error)
 	LockEventTeamLabGroup(ctx context.Context, eventTeamID uuid.UUID) (EventTeamGroupAllocation, error)
 	LockEventTeamLabsForSourceChange(ctx context.Context, arg LockEventTeamLabsForSourceChangeParams) ([]EventTeamLab, error)
@@ -2213,7 +2242,10 @@ type Querier interface {
 	MarkEventStartReminderSent(ctx context.Context, arg MarkEventStartReminderSentParams) error
 	// Adds a task the author checked correctly; idempotent (no duplicates).
 	MarkExerciseTestDeploySolved(ctx context.Context, arg MarkExerciseTestDeploySolvedParams) (ExerciseTestDeployment, error)
+	// The message of a decision is queued once: the mark and the queueing are one transaction.
+	MarkFairPlayCaseNotified(ctx context.Context, arg MarkFairPlayCaseNotifiedParams) (int64, error)
 	MarkFairPlayCaseScanned(ctx context.Context, arg MarkFairPlayCaseScannedParams) error
+	MarkFairPlayReportNotified(ctx context.Context, arg MarkFairPlayReportNotifiedParams) (int64, error)
 	MarkFairplayEventScanned(ctx context.Context, arg MarkFairplayEventScannedParams) error
 	MarkInAppRead(ctx context.Context, arg MarkInAppReadParams) (int64, error)
 	MarkInactivityWarned(ctx context.Context, arg MarkInactivityWarnedParams) (int64, error)
@@ -2459,6 +2491,8 @@ type Querier interface {
 	// Gives a reserved attempt back (a right code of a step already used is no guess); a lock that attempt set goes too.
 	RefundUserTOTPAttempt(ctx context.Context, arg RefundUserTOTPAttemptParams) error
 	RegistrationsByDaySince(ctx context.Context, createdAt time.Time) ([]RegistrationsByDaySinceRow, error)
+	// A revision of a decision of the jury brings an excluded (rejected) participant back as approved, without a team.
+	ReinstateEventParticipant(ctx context.Context, arg ReinstateEventParticipantParams) (int64, error)
 	ReleaseClusterReservationUnit(ctx context.Context, arg ReleaseClusterReservationUnitParams) error
 	// The files uploaded to questions that are removed from the team fields; media GC reclaims the blobs.
 	ReleaseEventTeamAnswerFiles(ctx context.Context, arg ReleaseEventTeamAnswerFilesParams) (int64, error)
@@ -2675,6 +2709,9 @@ type Querier interface {
 	// Presentation-only toggle of the results visibility. The moderators team is
 	// always hidden and never toggles. expected_updated_at guards a concurrent edit.
 	SetEventTeamHidden(ctx context.Context, arg SetEventTeamHiddenParams) (int64, error)
+	// The standing a decision of the jury gives a team: suspended and excluded; an excluded team is hidden too (hidden_before keeps the flag
+	// it had). The moderators team has no standing.
+	SetEventTeamStanding(ctx context.Context, arg SetEventTeamStandingParams) (int64, error)
 	SetEventTeamsFieldsMissing(ctx context.Context, arg SetEventTeamsFieldsMissingParams) error
 	SetEventVPNCursor(ctx context.Context, arg SetEventVPNCursorParams) error
 	// The ending notice of the run's cluster reservation: when the lab is deleted unless extended (narrow write).

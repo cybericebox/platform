@@ -25,6 +25,8 @@ import (
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
+	"github.com/cybericebox/backend/internal/model/usertext"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -560,6 +562,9 @@ func (u *EventUseCase) SetTeamHidden(ctx context.Context, eventID, teamID uuid.U
 		}
 		return TeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
 	}
+	if !hidden && team.ExcludedAt != nil {
+		return TeamView{}, eventTeamModel.ErrEventTeamExcluded.Err()
+	}
 	wasHidden := team.Hidden
 	changed, err := teams.SetHidden(txCtx, eventID, teamID, hidden, time.Now())
 	if err != nil {
@@ -878,9 +883,24 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 			return OwnTeamView{}, err
 		}
 	}
-	return OwnTeamView{Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, Role: *participant.TeamRole,
+	canAppeal, err := u.canAppeal(ctx, eventID, team.ID)
+	if err != nil {
+		return OwnTeamView{}, err
+	}
+	return OwnTeamView{CanAppeal: canAppeal, Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, Role: *participant.TeamRole,
 		Admitted: admitted, MinTeamSize: minTeamSize, MaxTeamSize: config.MaxTeamSize,
-		MissingFields: missing, BlockingFields: blocksSubmissions(teamForm, missing)}, nil
+		MissingFields: missing, BlockingFields: blocksSubmissions(teamForm, missing), Notice: standingNotice(standingOf(team))}, nil
+}
+
+// standingNotice is the one neutral line a team sees on its own page when the jury suspended or excluded it. Others see nothing.
+func standingNotice(s taskAccessModel.Standing) string {
+	switch s {
+	case taskAccessModel.StandingSuspended:
+		return usertext.FairPlayTeamSuspended
+	case taskAccessModel.StandingExcluded:
+		return usertext.FairPlayTeamExcluded
+	}
+	return ""
 }
 
 // ListTeams returns an event-scoped cursor page for administration. Join
@@ -996,7 +1016,7 @@ func buildTeamViews(
 			ID: team.ID, Name: team.Name, CaptainID: team.CaptainID, Hidden: team.Hidden, MemberCount: team.MemberCount,
 			ExtraFields: row.ExtraFields, FieldsMissing: row.FieldsMissing, CreatedAt: team.CreatedAt, Members: teamMembers, PendingInvitations: teamInvitations,
 			Admitted: row.Admitted, AdmittedManually: team.AdmittedManually, MinTeamSize: minTeamSize,
-			CaptainPending: captainPending(team.CaptainID, teamInvitations),
+			CaptainPending: captainPending(team.CaptainID, teamInvitations), Standing: string(standingOf(team)),
 		})
 	}
 	return items, nil

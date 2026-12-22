@@ -69,6 +69,16 @@ const (
 	CauseQuestionWithdrawn Cause = "question_withdrawn"
 )
 
+// Standing is what the jury decided about the team: nothing (the empty value), suspended or excluded.
+type Standing string
+
+const (
+	// StandingSuspended: the team cannot answer or open hints; its machines stay.
+	StandingSuspended Standing = "suspended"
+	// StandingExcluded: the team's answers are not taken and are not rated; it still reads the tasks.
+	StandingExcluded Standing = "excluded"
+)
+
 // Capability is a thing a page or a form may block until it is confirmed.
 type Capability string
 
@@ -126,6 +136,8 @@ type Facts struct {
 	Withdrawn bool
 	Placement Placement
 	Gates     Gates
+	// Standing is what the jury decided about the team.
+	Standing Standing
 }
 
 // Decision is the answer. Its methods say what the team may do; the fields say why not.
@@ -138,6 +150,8 @@ type Decision struct {
 	// Event is the lifecycle status the decision was made for.
 	Event eventModel.LifecycleStatus
 	Gates Gates
+	// Standing: the team is suspended or excluded; it reads, it does not answer or ask for hints.
+	Standing Standing
 }
 
 // Decide applies the rule. The order is the order of the facts a participant would meet: first whether the task exists
@@ -158,7 +172,7 @@ func Decide(f Facts) Decision {
 
 // decide is the rule without the withdrawal of the question.
 func decide(f Facts) Decision {
-	d := Decision{Event: f.Event, Gates: f.Gates, Locked: !f.PrerequisitesSolved}
+	d := Decision{Event: f.Event, Gates: f.Gates, Locked: !f.PrerequisitesSolved, Standing: f.Standing}
 	switch {
 	case !f.TeamPublished:
 		return d.with(StateHidden, ReasonNone, CauseNotReady)
@@ -287,7 +301,7 @@ func (d Decision) ReadsFiles() bool { return d.ReadsText() }
 
 // CanSubmit says an answer is checked: the task is open, nothing it waits for, nothing to confirm first.
 func (d Decision) CanSubmit() bool {
-	return d.working() && !d.Gates.Submit
+	return d.working() && !d.Gates.Submit && d.Standing == ""
 }
 
 // CanHint says a hint may be opened. After the event a hint is free and only reading is left (the event is over);
@@ -296,7 +310,7 @@ func (d Decision) CanHint() bool {
 	if d.State == StateOver && d.Cause == CauseEventFinished {
 		return !d.Locked && !d.Gates.View && !d.Gates.Submit
 	}
-	return d.working() && !d.Gates.Submit
+	return d.working() && !d.Gates.Submit && d.Standing == ""
 }
 
 // CanUseMachine says the machines of the task are reachable: the task works, the event runs, nothing to confirm first.
@@ -305,7 +319,7 @@ func (d Decision) CanUseMachine() bool {
 }
 
 // Rated says a solve counts for the rating.
-func (d Decision) Rated() bool { return d.State == StateOpen }
+func (d Decision) Rated() bool { return d.State == StateOpen && d.Standing != StandingExcluded }
 
 func (d Decision) working() bool {
 	return d.State == StateOpen && !d.Locked && !d.Gates.View

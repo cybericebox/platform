@@ -184,6 +184,7 @@ type (
 		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (eventUseCase.TeamView, error)
 		journalUseCase
 		fairPlayUseCase
+		fairPlayReportUseCase
 		GetListColumns(ctx context.Context, eventID uuid.UUID, list string) ([]eventUseCase.ListColumnView, error)
 		PutListColumns(ctx context.Context, eventID uuid.UUID, list string, columns []eventUseCase.ListColumnView, by uuid.UUID) ([]eventUseCase.ListColumnView, error)
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
@@ -364,6 +365,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
 		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.fairPlayTimeline)
 		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.decideFairPlayCase)
+		manage.GET("fairplay/reports", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayReports)
+		manage.GET("fairplay/reports/:reportId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayReport)
+		manage.POST("fairplay/reports/:reportId/answer", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.answerFairPlayReport)
+		manage.POST("fairplay/reports/:reportId/case", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.openFairPlayCaseFromReport)
 		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.reviseFairPlayCase)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)

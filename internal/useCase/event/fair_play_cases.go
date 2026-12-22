@@ -16,14 +16,17 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
+	signalModel "github.com/cybericebox/backend/internal/model/signal"
 	"github.com/cybericebox/backend/internal/model/usertext"
 )
 
@@ -394,6 +397,8 @@ type DecideFairPlayCaseInput struct {
 	Reason      string
 	TeamID      uuid.UUID
 	ChallengeID uuid.UUID
+	// UserID is the person an exclusion concerns (outcome 5); TeamID is their team.
+	UserID uuid.UUID
 }
 
 // DecideFairPlayCase records the first decision of the jury, applies it (an annulment removes the solve) and writes it to the
@@ -462,6 +467,17 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
 		}
 	}
+	switch in.Outcome {
+	case fairPlayCaseModel.OutcomeTeamSuspended, fairPlayCaseModel.OutcomeTeamExcluded, fairPlayCaseModel.OutcomePersonExcluded:
+		inCase := false
+		for _, t := range current.Teams {
+			inCase = inCase || t.ID == in.TeamID
+		}
+		if !inCase || (in.Outcome == fairPlayCaseModel.OutcomePersonExcluded && in.UserID == uuid.Nil) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
+		}
+		message = standingMessage(in.Outcome)
+	}
 	if revise {
 		message = usertext.FairPlayRevised
 	}
@@ -475,35 +491,34 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	var previous *postgres.GetFairPlayDecisionTargetsRow
 	restored := 0
 	if revise {
-		last, lastErr := txRepo.GetLastFairPlayDecision(txCtx, caseID)
+		last, lastErr := txRepo.GetFairPlayDecisionTargets(txCtx, caseID)
 		if lastErr != nil && !repositoryTools.IsObjectNotFoundError(lastErr) && !errors.Is(lastErr, pgx.ErrNoRows) {
 			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(lastErr).WithMessage("Failed to read the earlier decision").Err()
 		}
-		if lastErr == nil && len(last.AnnulledAttempts) > 0 && last.AnnulTeamID.Valid && last.AnnulChallengeID.Valid {
-			if err = tx.restoreSolveIn(txCtx, txRepo, eventID, last.AnnulTeamID.UUID, last.AnnulChallengeID.UUID, last.AnnulledAttempts, reason, by, now); err != nil {
+		if lastErr == nil {
+			previous = &last
+			if restored, err = tx.undoOutcome(txCtx, txRepo, eventID, caseID, last, reason, by, now); err != nil {
 				return FairPlayCaseDetailView{}, err
 			}
-			restored = len(last.AnnulledAttempts)
 		}
 	}
 	decision := postgres.CreateFairPlayDecisionParams{CaseID: caseID, Kind: "decision", Outcome: int16(in.Outcome), Reason: reason,
-		DecidedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, DecidedAt: now, TeamMessage: message, AnnulledAttempts: []uuid.UUID{}}
+		DecidedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, DecidedAt: now, TeamMessage: message, AnnulledAttempts: []uuid.UUID{},
+		Restore: []byte("{}"), NotifyTeamIds: []uuid.UUID{}}
 	if revise {
 		decision.Kind = "revision"
 	}
 	if decision.ID, err = uuid.NewV7(); err != nil {
 		return FairPlayCaseDetailView{}, err
 	}
-	if in.Outcome == fairPlayCaseModel.OutcomeAnswerAnnulled {
-		view, annulErr := tx.annulSolveIn(txCtx, txRepo, eventID, in.TeamID, in.ChallengeID, reason, by, now)
-		if annulErr != nil {
-			return FairPlayCaseDetailView{}, annulErr
-		}
-		decision.AnnulTeamID = uuid.NullUUID{UUID: in.TeamID, Valid: true}
-		decision.AnnulChallengeID = uuid.NullUUID{UUID: in.ChallengeID, Valid: true}
-		decision.AnnulledAttempts = view.AttemptIDs
+	if err = tx.applyOutcome(txCtx, txRepo, eventID, current, in, reason, by, now, &decision); err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	if previous != nil {
+		decision.NotifyTeamIds = mergeIDs(decision.NotifyTeamIds, previous.NotifyTeamIds)
 	}
 	if revise {
 		_, err = txRepo.ReviseFairPlayCase(txCtx, postgres.ReviseFairPlayCaseParams{ID: caseID, EventID: eventID, Outcome: pgtype.Int2{Int16: int16(in.Outcome), Valid: true},
@@ -521,6 +536,20 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	if err = txRepo.CreateFairPlayDecision(txCtx, decision); err != nil {
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to keep the decision").Err()
+	}
+	// The team is told once, in the transaction of the decision: the mark and the queueing go together. "Nothing" has no message.
+	if message != "" && len(decision.NotifyTeamIds) > 0 && tx.signalPublishers != nil {
+		if marked, markErr := txRepo.MarkFairPlayCaseNotified(txCtx, postgres.MarkFairPlayCaseNotifiedParams{ID: caseID, Now: pgtype.Timestamptz{Time: now, Valid: true}}); markErr != nil {
+			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(markErr).WithMessage("Failed to mark the case as told").Err()
+		} else if marked > 0 {
+			var extra []uuid.UUID
+			if decision.TargetUserID.Valid {
+				extra = append(extra, decision.TargetUserID.UUID)
+			}
+			if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayDecision, decision.NotifyTeamIds, extra, message, by); err != nil {
+				return FairPlayCaseDetailView{}, err
+			}
+		}
 	}
 	entry := eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionCaseDecided, ObjectType: eventJournalModel.ObjectCase, ObjectID: caseID,
 		Reason: reason, Before: eventJournalModel.Facts{"status": current.Status},
@@ -637,4 +666,49 @@ func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, tea
 		out = append(out, *row)
 	}
 	return out, nil
+}
+
+// standingMessage is the neutral text a team gets when the jury suspends or excludes it, or excludes one of its members.
+func standingMessage(o fairPlayCaseModel.Outcome) string {
+	switch o {
+	case fairPlayCaseModel.OutcomeTeamSuspended:
+		return usertext.FairPlayTeamSuspended
+	case fairPlayCaseModel.OutcomeTeamExcluded:
+		return usertext.FairPlayTeamExcluded
+	case fairPlayCaseModel.OutcomePersonExcluded:
+		return usertext.FairPlayPersonExcluded
+	}
+	return ""
+}
+
+// queueFairPlayNotice publishes one signal per person of the teams (and the people named in extra): each one gets one message, through
+// the notifications of the event. It runs in the transaction of the change it announces.
+func (u *EventUseCase) queueFairPlayNotice(ctx context.Context, repo IRepository, eventID uuid.UUID, typ signalModel.Type, teamIDs, extra []uuid.UUID, message string, by uuid.UUID) error {
+	e, err := eventRepo.New(repo).GetByID(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event for the message").Err()
+	}
+	recipients := map[uuid.UUID]uuid.UUID{} // user to team
+	if len(teamIDs) > 0 {
+		members, memberErr := participantRepo.New(repo).TeamMembers(ctx, eventID, teamIDs)
+		if memberErr != nil {
+			return model.ErrPlatform.WithError(memberErr).WithMessage("Failed to list the people to tell").Err()
+		}
+		for _, m := range members {
+			recipients[m.UserID] = m.TeamID
+		}
+	}
+	for _, id := range extra {
+		if _, ok := recipients[id]; !ok {
+			recipients[id] = uuid.Nil
+		}
+	}
+	publisher := u.signalPublishers(repo)
+	for userID, teamID := range recipients {
+		payload := signalModel.FairPlayNoticePayload{ScopeEventID: eventID, ActorUserID: by, SubjectUserID: userID, TeamID: teamID, EventTag: e.Tag, EventName: e.Name, Message: message}
+		if err = publisher.Publish(ctx, typ, &payload); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to queue the message").Err()
+		}
+	}
+	return nil
 }

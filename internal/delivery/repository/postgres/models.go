@@ -679,24 +679,27 @@ type EventStandRollout struct {
 }
 
 type EventTeam struct {
-	ID                uuid.UUID          `json:"id"`
-	EventID           uuid.UUID          `json:"event_id"`
-	Name              string             `json:"name"`
-	JoinCode          string             `json:"join_code"`
-	CaptainID         uuid.UUID          `json:"captain_id"`
-	Hidden            bool               `json:"hidden"`
-	MemberCount       int32              `json:"member_count"`
-	CreatedAt         time.Time          `json:"created_at"`
-	UpdatedAt         time.Time          `json:"updated_at"`
-	ExtraFields       []byte             `json:"extra_fields"`
-	Individual        bool               `json:"individual"`
-	AdmittedManually  bool               `json:"admitted_manually"`
-	AdmissionLocked   bool               `json:"admission_locked"`
-	Moderators        bool               `json:"moderators"`
-	JoinCodeExpiresAt pgtype.Timestamptz `json:"join_code_expires_at"`
-	FieldsMissing     int32              `json:"fields_missing"`
-	FormedAt          pgtype.Timestamptz `json:"formed_at"`
-	FormedBy          uuid.NullUUID      `json:"formed_by"`
+	ID                    uuid.UUID          `json:"id"`
+	EventID               uuid.UUID          `json:"event_id"`
+	Name                  string             `json:"name"`
+	JoinCode              string             `json:"join_code"`
+	CaptainID             uuid.UUID          `json:"captain_id"`
+	Hidden                bool               `json:"hidden"`
+	MemberCount           int32              `json:"member_count"`
+	CreatedAt             time.Time          `json:"created_at"`
+	UpdatedAt             time.Time          `json:"updated_at"`
+	ExtraFields           []byte             `json:"extra_fields"`
+	Individual            bool               `json:"individual"`
+	AdmittedManually      bool               `json:"admitted_manually"`
+	AdmissionLocked       bool               `json:"admission_locked"`
+	Moderators            bool               `json:"moderators"`
+	JoinCodeExpiresAt     pgtype.Timestamptz `json:"join_code_expires_at"`
+	FieldsMissing         int32              `json:"fields_missing"`
+	FormedAt              pgtype.Timestamptz `json:"formed_at"`
+	FormedBy              uuid.NullUUID      `json:"formed_by"`
+	SuspendedAt           pgtype.Timestamptz `json:"suspended_at"`
+	ExcludedAt            pgtype.Timestamptz `json:"excluded_at"`
+	HiddenBeforeExclusion pgtype.Bool        `json:"hidden_before_exclusion"`
 }
 
 type EventTeamFieldConfig struct {

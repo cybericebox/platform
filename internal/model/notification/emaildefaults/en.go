@@ -244,5 +244,19 @@ func enTemplates() []Template {
 				rich(heading("Results are open"), para("The results of «", variable("event_name"), "» are now available on the event site.")),
 				button("View results", "{{event_url}}")),
 		},
+		{
+			Type: "participant.fair_play.decision", Participant: true,
+			Subject: "A message from the jury of «{{.event_name}}»", Preheader: "A decision of the jury",
+			Body: blocks(logo(),
+				rich(heading("A message from the jury"), para(variable("message"))),
+				button("Go to the event", "{{event_url}}")),
+		},
+		{
+			Type: "participant.fair_play.answer", Participant: true,
+			Subject: "The answer to your report to «{{.event_name}}»", Preheader: "The answer of the organisers",
+			Body: blocks(logo(),
+				rich(heading("The answer to your report"), para(variable("message"))),
+				button("Go to the event", "{{event_url}}")),
+		},
 	}
 }

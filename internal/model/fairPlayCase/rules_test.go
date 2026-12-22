@@ -65,14 +65,12 @@ func TestRareWrongNeedsThreeTasksOfTheSameTwoTeams(t *testing.T) {
 	require.Empty(t, RareWrongCases(shared(t1, "alone", a)))
 }
 
-func TestOutcomesAvailableToday(t *testing.T) {
-	for _, o := range []Outcome{OutcomeNothing, OutcomeWarning, OutcomeAnswerAnnulled} {
-		require.True(t, o.Available())
-	}
-	for _, o := range []Outcome{OutcomeTeamSuspended, OutcomeTeamExcluded, OutcomePersonExcluded} {
+func TestOutcomes(t *testing.T) {
+	for _, o := range []Outcome{OutcomeNothing, OutcomeWarning, OutcomeAnswerAnnulled, OutcomeTeamSuspended, OutcomeTeamExcluded, OutcomePersonExcluded} {
 		require.True(t, o.Valid())
-		require.False(t, o.Available(), "applied by the next step")
+		require.True(t, o.Available())
 	}
 	require.False(t, Outcome(6).Valid())
 	require.False(t, Outcome(-1).Valid())
+	require.False(t, Outcome(6).Available())
 }

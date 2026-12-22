@@ -470,3 +470,15 @@ WHERE participant.event_id = sqlc.arg(event_id)::uuid
 SELECT count(*)
 FROM event_participants
 WHERE user_id = sqlc.arg(user_id);
+
+-- name: ReinstateEventParticipant :execrows
+-- A revision of a decision of the jury brings an excluded (rejected) participant back as approved, without a team.
+UPDATE event_participants
+SET status     = 2,
+    decided_at = sqlc.arg(decided_at),
+    decided_by = sqlc.arg(decided_by),
+    team_id    = NULL,
+    team_role  = NULL
+WHERE event_id = sqlc.arg(event_id)
+  AND user_id = sqlc.arg(user_id)
+  AND status = 3;

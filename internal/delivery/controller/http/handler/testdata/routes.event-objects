@@ -50,6 +50,9 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/visibility | event(:id) | :e
 GET    /api/events/:id/manage/fairplay/cases/:caseId | event(:id) | :caseId
 POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | event(:id) | :caseId
 POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | event(:id) | :caseId
+GET    /api/events/:id/manage/fairplay/reports/:reportId | event(:id) | :reportId
+POST   /api/events/:id/manage/fairplay/reports/:reportId/answer | event(:id) | :reportId
+POST   /api/events/:id/manage/fairplay/reports/:reportId/case | event(:id) | :reportId
 GET    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 PUT    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/answers | event(:id) | :formID

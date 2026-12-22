@@ -62,6 +62,8 @@ func newDefaultRegistry() *Registry {
 	registry.Register(TypeEventLabFailed, func() Payload { return &EventLabFailedPayload{} })
 	registry.Register(TypeParticipantEventStartReminder, func() Payload { return &EventNoticePayload{} })
 	registry.Register(TypeParticipantEventFinished, func() Payload { return &EventNoticePayload{} })
+	registry.Register(TypeParticipantFairPlayDecision, func() Payload { return &FairPlayNoticePayload{} })
+	registry.Register(TypeParticipantFairPlayAnswer, func() Payload { return &FairPlayNoticePayload{} })
 	registry.Register(TypeParticipantEventResultsPublished, func() Payload { return &EventNoticePayload{} })
 	for _, typ := range []Type{
 		TypeParticipantApprovalRegistrationSubmitted,

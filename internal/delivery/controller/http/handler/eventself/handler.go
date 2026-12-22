@@ -54,6 +54,7 @@ type (
 	}
 
 	IUseCase interface {
+		fairPlayReportUseCase
 		GetEventInfo(ctx context.Context, eventID uuid.UUID) (eventUseCase.EventInfoView, error)
 		GetApprovedParticipantInfo(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantEventInfoView, error)
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
@@ -166,6 +167,8 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		// The arrival time decides first blood and the deadline: counted from the end of the body.
 		teams.POST("challenges/:challengeID/submit", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), middleware.ReceivedAfterBody, h.submitChallenge)
 		teams.POST("challenges/:challengeID/hints/:hintID/unlock", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.unlockHint)
+		teams.POST("fairplay/reports", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.sendFairPlayReport)
+		teams.GET("fairplay/reports", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnFairPlayReports)
 		teams.GET("challenges/mine", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnChallenges)
 		teams.GET("exercises/:exerciseID/cover", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskCover)
 		teams.GET("challenges/:challengeID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadChallengeAttachment)

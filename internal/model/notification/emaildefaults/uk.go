@@ -245,5 +245,19 @@ func ukTemplates() []Template {
 				rich(heading("Підсумки відкрито"), para("Результати заходу «", variable("event_name"), "» уже доступні на сайті заходу.")),
 				button("Переглянути результати", "{{event_url}}")),
 		},
+		{
+			Type: "participant.fair_play.decision", Participant: true,
+			Subject: "Повідомлення журі заходу «{{.event_name}}»", Preheader: "Рішення журі",
+			Body: blocks(logo(),
+				rich(heading("Повідомлення журі"), para(variable("message"))),
+				button("Перейти до заходу", "{{event_url}}")),
+		},
+		{
+			Type: "participant.fair_play.answer", Participant: true,
+			Subject: "Відповідь на ваше звернення до заходу «{{.event_name}}»", Preheader: "Відповідь організаторів",
+			Body: blocks(logo(),
+				rich(heading("Відповідь на звернення"), para(variable("message"))),
+				button("Перейти до заходу", "{{event_url}}")),
+		},
 	}
 }

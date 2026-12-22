@@ -1054,6 +1054,39 @@ func (q *Queries) MoveEventParticipantTeam(ctx context.Context, arg MoveEventPar
 	return result.RowsAffected(), nil
 }
 
+const reinstateEventParticipant = `-- name: ReinstateEventParticipant :execrows
+UPDATE event_participants
+SET status     = 2,
+    decided_at = $1,
+    decided_by = $2,
+    team_id    = NULL,
+    team_role  = NULL
+WHERE event_id = $3
+  AND user_id = $4
+  AND status = 3
+`
+
+type ReinstateEventParticipantParams struct {
+	DecidedAt pgtype.Timestamptz `json:"decided_at"`
+	DecidedBy uuid.NullUUID      `json:"decided_by"`
+	EventID   uuid.UUID          `json:"event_id"`
+	UserID    uuid.UUID          `json:"user_id"`
+}
+
+// A revision of a decision of the jury brings an excluded (rejected) participant back as approved, without a team.
+func (q *Queries) ReinstateEventParticipant(ctx context.Context, arg ReinstateEventParticipantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reinstateEventParticipant,
+		arg.DecidedAt,
+		arg.DecidedBy,
+		arg.EventID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const removeEventParticipantFromEvent = `-- name: RemoveEventParticipantFromEvent :execrows
 UPDATE event_participants
 SET status     = 3,

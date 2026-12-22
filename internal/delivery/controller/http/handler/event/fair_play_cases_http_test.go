@@ -16,13 +16,19 @@ import (
 
 type fairPlayHTTPUC struct {
 	eventHandler.IUseCase
-	filter   eventUseCase.FairPlayCaseFilter
-	limit    int
-	decided  eventUseCase.DecideFairPlayCaseInput
-	revised  eventUseCase.DecideFairPlayCaseInput
-	decider  uuid.UUID
-	timeline [2]uuid.UUID
-	err      error
+	filter  eventUseCase.FairPlayCaseFilter
+	limit   int
+	decided eventUseCase.DecideFairPlayCaseInput
+	revised eventUseCase.DecideFairPlayCaseInput
+
+	reportFilter          eventUseCase.FairPlayReportFilter
+	answer                string
+	answerBy              uuid.UUID
+	mayProblem, mayDecide bool
+	opened                uuid.UUID
+	decider               uuid.UUID
+	timeline              [2]uuid.UUID
+	err                   error
 }
 
 func (u *fairPlayHTTPUC) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
@@ -51,6 +57,25 @@ func (u *fairPlayHTTPUC) DecideFairPlayCase(_ context.Context, _, caseID uuid.UU
 func (u *fairPlayHTTPUC) ReviseFairPlayCase(_ context.Context, _, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error) {
 	u.revised, u.decider = in, by
 	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: caseID, Status: "decided"}}, u.err
+}
+
+func (u *fairPlayHTTPUC) ListFairPlayReports(_ context.Context, _ uuid.UUID, f eventUseCase.FairPlayReportFilter, _ int) ([]eventUseCase.FairPlayReportView, error) {
+	u.reportFilter = f
+	return []eventUseCase.FairPlayReportView{{ID: uuid.Must(uuid.NewV7()), Kind: "problem", Status: "open", Context: json.RawMessage(`{"machines":{"actual":"none"}}`)}}, nil
+}
+
+func (u *fairPlayHTTPUC) GetFairPlayReport(_ context.Context, _, id uuid.UUID) (eventUseCase.FairPlayReportView, error) {
+	return eventUseCase.FairPlayReportView{ID: id, Kind: "appeal"}, nil
+}
+
+func (u *fairPlayHTTPUC) AnswerFairPlayReport(_ context.Context, _, id uuid.UUID, answer string, by uuid.UUID, mayProblem, mayDecide bool) (eventUseCase.FairPlayReportView, error) {
+	u.answer, u.answerBy, u.mayProblem, u.mayDecide = answer, by, mayProblem, mayDecide
+	return eventUseCase.FairPlayReportView{ID: id, Status: "answered", Answer: answer}, nil
+}
+
+func (u *fairPlayHTTPUC) OpenFairPlayCaseFromReport(_ context.Context, _, id, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error) {
+	u.opened = id
+	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: uuid.Must(uuid.NewV7()), Rule: "report"}}, nil
 }
 
 func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error) {
@@ -113,5 +138,35 @@ func TestFairPlayRoutes(t *testing.T) {
 		if w = journalCall(router, http.MethodGet, base+"/timeline"+bad, "", nil); w.Code != http.StatusBadRequest {
 			t.Fatalf("timeline%s: %d, want 400", bad, w.Code)
 		}
+	}
+}
+
+func TestFairPlayReportRoutes(t *testing.T) {
+	actor, eventID, reportID, team := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	u := &fairPlayHTTPUC{}
+	router := journalRouter(u, actor)
+	base := "/api/events/" + eventID.String() + "/manage/fairplay/reports"
+
+	w := journalCall(router, http.MethodGet, base+"?kind=appeal&status=open&teamId="+team.String(), "", nil)
+	if w.Code != http.StatusOK || u.reportFilter.Kind != "appeal" || u.reportFilter.Status != "open" || u.reportFilter.TeamID != team {
+		t.Fatalf("list: %d %s %+v", w.Code, w.Body.String(), u.reportFilter)
+	}
+	for _, bad := range []string{"?kind=chat", "?status=maybe", "?teamId=x", "?pageSize=0"} {
+		if w = journalCall(router, http.MethodGet, base+bad, "", nil); w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d, want 400", bad, w.Code)
+		}
+	}
+	if w = journalCall(router, http.MethodGet, base+"/"+reportID.String(), "", nil); w.Code != http.StatusOK {
+		t.Fatalf("report: %d %s", w.Code, w.Body.String())
+	}
+	w = journalCall(router, http.MethodPost, base+"/"+reportID.String()+"/answer", `{"Answer":"fixed"}`, nil)
+	if w.Code != http.StatusOK || u.answer != "fixed" || u.answerBy != actor || !u.mayProblem || !u.mayDecide {
+		t.Fatalf("answer: %d %s %q by %v problem=%v decide=%v", w.Code, w.Body.String(), u.answer, u.answerBy, u.mayProblem, u.mayDecide)
+	}
+	if w = journalCall(router, http.MethodPost, base+"/"+reportID.String()+"/answer", `{}`, nil); w.Code != http.StatusBadRequest {
+		t.Fatalf("an empty answer: %d", w.Code)
+	}
+	if w = journalCall(router, http.MethodPost, base+"/"+reportID.String()+"/case", "", nil); w.Code != http.StatusOK || u.opened != reportID {
+		t.Fatalf("case: %d %s", w.Code, w.Body.String())
 	}
 }
