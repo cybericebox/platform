@@ -59,6 +59,7 @@ func TestSubmitEventFormResponseRejectsVersionOutsideDeliveredVersion(t *testing
 	q.EXPECT().GetEventFormDelivery(gomock.Any(), postgres.GetEventFormDeliveryParams{EventID: eventID, FormID: formID, UserID: userID}).Return(postgres.EventFormDelivery{FormVersionID: deliveredVersionID, UserID: userID, Gates: []byte(`[]`)}, nil).Times(2)
 	q.EXPECT().GetEventFormAssignmentSubject(gomock.Any(), gomock.Any()).Return("person", nil)
 	q.EXPECT().LockEventFormDeliveryGroup(gomock.Any(), gomock.Any()).Return(nil)
+	q.EXPECT().IsEventFormAssignmentLive(gomock.Any(), gomock.Any()).Return(true, nil)
 
 	err := uc.SubmitEventFormResponse(context.Background(), eventID, formID, userID, SubmitEventFormResponseInput{FormVersionID: uuid.Must(uuid.NewV7()), Answers: map[string]any{}})
 	if err == nil {
