@@ -8,6 +8,7 @@ import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {Info} from "lucide-react";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput, type ResultsSettingsInput} from "@/api/manageResults";
+import {forgetVersion} from "@/api/versioned";
 import {bannerLevels, BANNER_TEXT_MAX} from "@/api/manageBanners";
 import {SiteBanner} from "@/components/event/SiteBanners";
 import {useManager} from "@/components/event/manage/ManagerShell";
@@ -61,6 +62,8 @@ export default function ResultsSettingsPage() {
         try {
             const updated = await putResultsSettings(eventID, {...value, FreezeEndMode: freezeEndMode, FreezeBannerText: freezeBannerText.trim(), FreezeBannerLevel: freezeBannerLevel});
             queryClient.setQueryData(["event-management-results-settings", eventID], updated);
+            // These settings live in the config, and this write is not versioned.
+            forgetVersion(eventID, "config");
             void queryClient.invalidateQueries({queryKey: ["event-management-config", eventID]});
             setEdit(current => current?.value === value ? null : current);
             toast.success(t("manage.results.settings.saved"));

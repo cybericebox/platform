@@ -5,6 +5,7 @@ import {isOverloadError, parseRetryAfterSeconds} from "./retry";
 // The UI matches on objectCode*100 + detailCode so a changed HTTP class
 // (informCode) never breaks a message.
 export const ApiErrorCode = {
+    EventModified: 1103,
     RegistrationClosed: 1301,
     AlreadyParticipant: 1303,
     ParticipantFormRequired: 1309,
