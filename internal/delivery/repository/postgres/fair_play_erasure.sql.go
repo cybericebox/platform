@@ -19,9 +19,10 @@ WHERE id IN (SELECT n.id
                       JOIN events e ON e.id = n.scope_event_id
              WHERE n.notification_type IN ('participant.fair_play.decision', 'participant.fair_play.answer')
                AND e.lifecycle_configured
-               AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
-               AND (n.created_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
-                 OR n.created_at < $3::timestamptz)
+               AND ((e.finish_at IS NULL AND n.created_at < $1::timestamptz)
+                 OR (LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+                   AND (n.created_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
+                       OR n.created_at < $3::timestamptz)))
                AND NOT EXISTS (SELECT 1
                                FROM event_participants p
                                         JOIN fair_play_reports r ON r.event_id = p.event_id AND r.team_id = p.team_id
@@ -83,11 +84,13 @@ WITH batch AS (
     WHERE c.status <> 'open'
       AND c.texts_erased_at IS NULL
       AND e.lifecycle_configured
-      AND LEAST(e.manual_finished_at, e.finish_at) < $2::timestamptz
-      -- Decided late (at or after the day the texts were due): the team still has some days to read it.
-      AND (c.decided_at IS NULL
-        OR c.decided_at < LEAST(e.manual_finished_at, e.finish_at) + $3::bigint * interval '1 second'
-        OR c.decided_at < $4::timestamptz)
+      -- A permanent event (no scheduled end) has nothing to wait for: the period runs from the decision.
+      AND ((e.finish_at IS NULL AND COALESCE(c.decided_at, c.updated_at) < $2::timestamptz)
+        OR (LEAST(e.manual_finished_at, e.finish_at) < $2::timestamptz
+          -- Decided late (at or after the day the texts were due): the team still has some days to read it.
+          AND (c.decided_at IS NULL
+              OR c.decided_at < LEAST(e.manual_finished_at, e.finish_at) + $3::bigint * interval '1 second'
+              OR c.decided_at < $4::timestamptz)))
       AND NOT EXISTS (SELECT 1
                       FROM fair_play_reports r
                       WHERE r.event_id = c.event_id AND r.status = 'open' AND (r.case_id = c.id OR r.opened_case_id = c.id))
@@ -170,9 +173,10 @@ WITH batch AS (
     WHERE r.status = 'answered'
       AND (r.body <> '' OR r.answer <> '' OR r.context <> '{}'::jsonb)
       AND e.lifecycle_configured
-      AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
-      AND (r.answered_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
-        OR r.answered_at < $3::timestamptz)
+      AND ((e.finish_at IS NULL AND r.answered_at < $1::timestamptz)
+        OR (LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+          AND (r.answered_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
+              OR r.answered_at < $3::timestamptz)))
       AND NOT EXISTS (SELECT 1 FROM fair_play_cases c WHERE c.id IN (r.case_id, r.opened_case_id) AND c.status = 'open')
     ORDER BY r.id
     LIMIT $4
@@ -219,9 +223,10 @@ WITH batch AS (
       AND s.status IN ('completed', 'failed')
       AND s.payload ->> 'message' <> ''
       AND e.lifecycle_configured
-      AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
-      AND (s.occurred_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
-        OR s.occurred_at < $3::timestamptz)
+      AND ((e.finish_at IS NULL AND s.occurred_at < $1::timestamptz)
+        OR (LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+          AND (s.occurred_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
+              OR s.occurred_at < $3::timestamptz)))
     ORDER BY s.id
     LIMIT $4
     FOR UPDATE OF s SKIP LOCKED

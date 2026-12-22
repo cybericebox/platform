@@ -178,3 +178,26 @@ func TestFairPlayReportOfADeletedAccountLosesItsBodyOnceClosed(t *testing.T) {
 	f.eraseFairPlay(t, time.Now())
 	require.Empty(t, body())
 }
+
+// A permanent event has no end to count from: the texts go thirty days after the decision or the answer.
+func TestFairPlayTextsOfAPermanentEventGoThirtyDaysAfterTheDecision(t *testing.T) {
+	f, reportID := decidedWithAppeal(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	f.exec(t, `UPDATE events SET lifecycle_configured = true, manual_finished_at = NULL, publish_at = $2::timestamptz - interval '3 days',
+		start_at = $2::timestamptz - interval '2 days', finish_at = NULL, withdraw_at = NULL, archive_at = NULL WHERE id = $1`, f.eventID, now.Add(-time.Hour))
+
+	// An unanswered appeal still keeps the report, its case and the messages.
+	f.eraseFairPlay(t, now.AddDate(0, 0, 31))
+	for _, table := range []string{"fair_play_cases", "fair_play_reports", "event_journal", "in_app_notifications"} {
+		require.NotZero(t, f.secrets(t)[table], table)
+	}
+
+	_, err := f.uc.AnswerFairPlayReport(ctx, f.eventID, reportID, "SECRET answer", f.ownerID, true, true)
+	require.NoError(t, err)
+	f.eraseFairPlay(t, now.AddDate(0, 0, 29))
+	require.NotZero(t, f.secrets(t)["fair_play_cases"])
+	require.NotZero(t, f.secrets(t)["fair_play_reports"])
+	f.eraseFairPlay(t, now.AddDate(0, 0, 31))
+	require.Empty(t, f.secrets(t))
+}
