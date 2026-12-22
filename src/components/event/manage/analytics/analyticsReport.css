@@ -8,6 +8,7 @@
 .event-report .event-manage-table{height:auto;max-height:520px}
 
 @media print{
+  .event-report .event-table-filters__sort svg{display:none}
   @page{margin:14mm}
   /* Only the report goes to paper: no menu, top bar, controls or scroll frames. */
   body:has(.event-report){background:#fff}

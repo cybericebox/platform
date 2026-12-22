@@ -75,6 +75,19 @@ describe("Participants", () => {
         expect(calls.some(url => url.endsWith("/manage/analytics/participants"))).toBe(true);
     });
 
+    it("sorts the drop-off list by a column", async () => {
+        mockApi(participants());
+        renderWith(<ParticipantsSections tiles />);
+        const list = await screen.findByRole("region", {name: "Затверджені без жодної спроби"});
+        const first = () => within(list).getAllByRole("row")[1].textContent;
+        await within(list).findByText("Ірина Коваль");
+        expect(first()).toContain("Ірина Коваль");
+        const opened = within(list).getAllByRole("columnheader").at(-1)!;
+        fireEvent.click(within(opened).getByRole("button"));
+        expect(first()).toContain("bob@example.com");
+        expect(opened.getAttribute("aria-sort")).toBe("ascending");
+    });
+
     it("searches the drop-off list and says so when nobody matches", async () => {
         mockApi(participants());
         renderWith(<ParticipantsSections tiles />);

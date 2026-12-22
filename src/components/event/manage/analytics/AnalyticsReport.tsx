@@ -9,6 +9,9 @@ import {getAnalyticsReport, REPORT_BUNDLE_PATH, reportFileName, type AnalyticsRe
 import {ManageTable} from "@/components/event/manage/ManageTable";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
+import {SortHeader} from "@/components/event/manage/TableFilters";
+import {sortRows, type SortValue} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
 import {EventButton} from "@/components/ui/EventButton";
 import {t} from "@/i18n/t";
 import {percent} from "./analyticsModel";
@@ -42,20 +45,29 @@ function KeyNumbers({report}: {report: Report}) {
     </AnalyticsStatGrid>;
 }
 
+// A table of the report: the server order until a column is chosen.
+function useSorted<T>(rows: T[], prefix: string, valueOf: (row: T, key: string) => SortValue) {
+    const table = useTableState([], {key: "order", desc: false}, {prefix});
+    const head = (column: string, label: string) => <SortHeader columnKey={column} label={label} sort={table.sort} onSort={table.setSort} />;
+    return {sorted: sortRows(rows, table.sort, valueOf), head};
+}
+
 function RankingTable({rows}: {rows: ReportRank[]}) {
     const {event} = useManager();
     const {tm} = useModeText();
+    const {sorted, head} = useSorted(rows, "rank.", (row, key) => key === "rank" ? row.Rank : key === "name" ? row.Name : key === "points" ? row.Points
+        : key === "solved" ? row.Solved : key === "attempts" ? row.Attempts : key === "lastSolve" ? row.LastSolveAt : null);
     return <ManageTable event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
         emptyMessage={tm("manage.analytics.report.ranking.empty")} onRetry={() => undefined}
         head={<tr>
-            <th scope="col">{t("manage.analytics.report.col.rank")}</th>
-            <th scope="col">{tm("manage.analytics.report.col.team")}</th>
-            <th scope="col">{t("manage.analytics.report.col.points")}</th>
-            <th scope="col">{t("manage.analytics.report.col.solved")}</th>
-            <th scope="col">{t("manage.analytics.report.col.attempts")}</th>
-            <th scope="col">{t("manage.analytics.report.col.lastSolve")}</th>
+            {head("rank", t("manage.analytics.report.col.rank"))}
+            {head("name", tm("manage.analytics.report.col.team"))}
+            {head("points", t("manage.analytics.report.col.points"))}
+            {head("solved", t("manage.analytics.report.col.solved"))}
+            {head("attempts", t("manage.analytics.report.col.attempts"))}
+            {head("lastSolve", t("manage.analytics.report.col.lastSolve"))}
         </tr>}>
-        <tbody>{rows.map(row => <tr key={row.TeamID}>
+        <tbody>{sorted.map(row => <tr key={row.TeamID}>
             <td><strong>{row.Rank}</strong></td>
             <td><div className="event-manage-table__person"><strong>{row.Name}</strong>{!row.Individual && <small>{t("manage.analytics.report.members", {count: row.Members})}</small>}</div></td>
             <td>{formatCount(row.Points)}</td>
@@ -69,19 +81,22 @@ function RankingTable({rows}: {rows: ReportRank[]}) {
 function TasksTable({rows}: {rows: ReportTask[]}) {
     const {event} = useManager();
     const {tm} = useModeText();
+    const {sorted, head} = useSorted(rows, "tasks.", (row, key) => key === "name" ? row.Name : key === "points" ? row.Points : key === "tried" ? row.TeamsAttempted
+        : key === "solves" ? row.Solves : key === "rate" ? row.TeamsAttempted > 0 ? row.SolveRate : null : key === "attempts" ? row.Attempts
+        : key === "hints" ? row.HintsUnlocked : key === "firstBlood" ? row.FirstSolveAt : null);
     return <ManageTable event={event} state={rows.length === 0 ? "empty" : "ready"} loadingLabel={t("manage.analytics.report.loading")} errorMessage={t("manage.analytics.report.loadFailed")}
         emptyMessage={t("manage.analytics.report.tasks.empty")} onRetry={() => undefined}
         head={<tr>
-            <th scope="col">{t("manage.analytics.report.col.task")}</th>
-            <th scope="col">{t("manage.analytics.report.col.points")}</th>
-            <th scope="col">{tm("manage.analytics.report.col.teamsTried")}</th>
-            <th scope="col">{t("manage.analytics.report.col.solves")}</th>
-            <th scope="col">{t("manage.analytics.report.col.solveRate")}</th>
-            <th scope="col">{t("manage.analytics.report.col.attempts")}</th>
-            <th scope="col">{t("manage.analytics.report.col.hints")}</th>
-            <th scope="col">{t("manage.analytics.report.col.firstBlood")}</th>
+            {head("name", t("manage.analytics.report.col.task"))}
+            {head("points", t("manage.analytics.report.col.points"))}
+            {head("tried", tm("manage.analytics.report.col.teamsTried"))}
+            {head("solves", t("manage.analytics.report.col.solves"))}
+            {head("rate", t("manage.analytics.report.col.solveRate"))}
+            {head("attempts", t("manage.analytics.report.col.attempts"))}
+            {head("hints", t("manage.analytics.report.col.hints"))}
+            {head("firstBlood", t("manage.analytics.report.col.firstBlood"))}
         </tr>}>
-        <tbody>{rows.map(row => <tr key={row.ChallengeID}>
+        <tbody>{sorted.map(row => <tr key={row.ChallengeID}>
             <td><strong>{row.Name}</strong></td>
             <td>{formatCount(row.Points)}</td>
             <td>{formatCount(row.TeamsAttempted)}</td>

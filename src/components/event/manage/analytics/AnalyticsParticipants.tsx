@@ -8,6 +8,9 @@ import {EventLoading} from "@/components/event/EventLoading";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {MANAGE_PAGE_SIZES, ManageTable, ManageTablePagination, ManageTableSearch} from "@/components/event/manage/ManageTable";
 import {EmptyState} from "@/components/ui/EmptyState";
+import {SortHeader} from "@/components/event/manage/TableFilters";
+import {sortRows} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
 import {zoneLabel} from "@/components/ui/dateTimePicker";
 import {t} from "@/i18n/t";
 import type {ChartState} from "./analyticsModel";
@@ -64,7 +67,11 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(MANAGE_PAGE_SIZES[0]);
-    const matching = filterDropOff(data?.Rows ?? [], search);
+    const table = useTableState([], {key: "order", desc: false}, {prefix: "drop."});
+    // The server order until a column is chosen.
+    const matching = sortRows(filterDropOff(data?.Rows ?? [], search), table.sort, (row, key) => key === "name" ? row.Name || row.Email : key === "team" ? row.TeamName
+        : key === "registered" ? row.RegisteredAt : key === "approved" ? row.ApprovedAt : key === "opened" ? row.OpenedTasks : null);
+    const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={sort => {table.setSort(sort); setPage(1);}} />;
     const pages = Math.max(1, Math.ceil(matching.length / pageSize));
     const current = Math.min(page, pages);
     const rows = matching.slice((current - 1) * pageSize, current * pageSize);
@@ -81,11 +88,11 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
                     {cut && <span className="event-analytics-people__note">{t("manage.analytics.people.dropoff.cut", {shown: data.Rows.length, total: data.Total})}</span>}
                 </>}
                 head={<tr>
-                    <th scope="col">{t("manage.analytics.people.dropoff.col.participant")}</th>
-                    {teamMode && <th scope="col">{t("manage.analytics.people.dropoff.col.team")}</th>}
-                    <th scope="col">{t("manage.analytics.people.dropoff.col.registered", {offset})}</th>
-                    <th scope="col">{t("manage.analytics.people.dropoff.col.approved", {offset})}</th>
-                    <th scope="col" className="ib-num">{t("manage.analytics.people.dropoff.col.opened")}</th>
+                    {head("name", t("manage.analytics.people.dropoff.col.participant"))}
+                    {teamMode && head("team", t("manage.analytics.people.dropoff.col.team"))}
+                    {head("registered", t("manage.analytics.people.dropoff.col.registered", {offset}))}
+                    {head("approved", t("manage.analytics.people.dropoff.col.approved", {offset}))}
+                    {head("opened", t("manage.analytics.people.dropoff.col.opened"), true)}
                 </tr>}
                 footer={<ManageTablePagination event={event} page={current} pageSize={pageSize} total={matching.length} hasNext={current < pages} onPrevious={() => setPage(current - 1)} onNext={() => setPage(current + 1)} onPageSize={size => {setPageSize(size); setPage(1);}} />}>
                 <tbody>{rows.map(row => <tr key={row.UserID}>
@@ -102,15 +109,17 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
 
 function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; data?: Participants["Teams"]; state: "loading" | "error" | "ready"; onRetry: () => void}) {
     const {event} = useManager();
-    const rows = data?.Incomplete ?? [];
+    const table = useTableState([], {key: "order", desc: false}, {prefix: "incomplete."});
+    const rows = sortRows(data?.Incomplete ?? [], table.sort, (row, key) => key === "name" ? row.Name : key === "members" ? row.Members : key === "pending" ? row.PendingInvitees : null);
+    const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     const tableState = state !== "ready" ? state : rows.length === 0 ? "empty" : "ready";
     return <div className="event-analytics-people__table event-analytics-people__table--short">
         <ManageTable event={event} state={tableState} loadingLabel={t("manage.analytics.people.fill.loading")} errorMessage={t("manage.analytics.people.fill.loadFailed")} onRetry={onRetry} error={error}
             emptyMessage={t("manage.analytics.people.fill.noIncomplete")}
             head={<tr>
-                <th scope="col">{t("manage.analytics.people.fill.col.team")}</th>
-                <th scope="col" className="ib-num">{t("manage.analytics.people.fill.col.members")}</th>
-                <th scope="col" className="ib-num">{t("manage.analytics.people.fill.col.pending")}</th>
+                {head("name", t("manage.analytics.people.fill.col.team"))}
+                {head("members", t("manage.analytics.people.fill.col.members"), true)}
+                {head("pending", t("manage.analytics.people.fill.col.pending"), true)}
             </tr>}>
             <tbody>{rows.map(row => <tr key={row.ID}>
                 <td>{row.Name}</td>
