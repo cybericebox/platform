@@ -117,14 +117,17 @@ tr.is-locked{background:var(--ib-soft)}
   .event-manage-table__scroll>table.is-state>tbody>tr{display:flex;flex:1 1 auto;flex-direction:column}
   .event-manage-table .event-manage-table__scroll>table.is-state>tbody>tr>td.event-manage-table__state{display:flex;flex:1 1 auto;flex-direction:column;justify-content:center}
 }
-/* On a phone the block is as tall as its toolbar, rows and foot (in a fixed-height block a tall toolbar would leave
-   the rows no height at all), and the room of the rows is fixed: loading, empty and filled are one size. */
+/* On a phone the block is as tall as its toolbar, rows and foot, and the rows scroll with the page: a list with its own
+   scroll holds the finger inside. Loading, empty and error take a tall room, so the rows that arrive do not push much.
+   A table without cards still scrolls sideways. */
 @media(max-width:640px){
   /* Stronger than a page's own fixed table height. */
   html .event-manage-table.event-manage-table{height:auto}
-  .event-manage-table__scroll{flex:0 0 auto;height:var(--event-analytics-table-h,70dvh);overflow:auto}
+  .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}
+  .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
+  html .event-manage-table__scroll>table.is-state{height:var(--event-analytics-table-h,70dvh)}
 }
 
 /* fit: the block is as tall as its rows, the page scrolls. */
 .event-manage-table.event-manage-table--fit{height:auto;min-height:0}
-.event-manage-table--fit .event-manage-table__scroll{flex:0 0 auto;height:auto;overflow-x:auto;overflow-y:visible}
+.event-manage-table--fit .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}

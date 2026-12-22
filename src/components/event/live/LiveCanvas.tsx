@@ -99,7 +99,10 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     const named = widget.props.labels !== "none";
     // The column of the names is as wide as the longest of them (with its mark), up to a third of the block.
     const longest = Math.max(0, ...(results?.Scoreboard ?? []).slice(0, count).map(team => measureName(team.TeamName, metrics.body)));
-    const axis = line * 2.6, labels = named ? Math.min(size.width * 0.32, longest * 1.08 + metrics.body * 1.3 + line * 0.5) : line * 0.4;
+    // A narrow block (a phone) with names wider than that keeps the plot wide and lists them in full under it.
+    const wanted = longest * 1.08 + metrics.body * 1.3 + line * 0.5;
+    const below = named && size.width > 0 && size.width < 560 && wanted > size.width * 0.32;
+    const axis = line * 2.6, labels = named && !below ? Math.min(size.width * 0.32, wanted) : line * 0.4;
     const box = {left: axis, top: line * 0.6, width: Math.max(10, size.width - axis - labels - line * 0.6), height: Math.max(10, size.height - line * 2.2)};
     // A narrow plot (a phone) keeps three time labels: five would run into each other.
     // The width of a label is measured from a hidden one of the same font (the real glyphs, not an estimate); each needs
@@ -135,9 +138,10 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
                 {cutX !== null && <span className="live-chart__freeze-label" style={{left: cutX, top: box.top}}><Snowflake aria-hidden="true" />{t("live.chart.frozen")}</span>}
                 {[0, 0.5, 1].map(step => <span key={step} className="live-chart__axis" style={{top: box.top + box.height * (1 - step) - line / 2, width: axis - line * 0.5}}>{livePoints(shown.max * step)}</span>)}
                 {timeSteps.map(step => <span key={step} className="live-chart__time" style={{left: box.left + box.width * step, top: box.top + box.height + line * 0.3, transform: `translateX(-${step * 100}%)`}}>{clockLabel(start + (end - start) * step)}</span>)}
-                {named && series.map((item, index) => <span key={item.teamID} className="live-chart__label" style={{top: labelYs[index] - nameLine / 2, left: box.left + box.width + line * 0.5, maxWidth: labels - line * 0.5, opacity: item.opacity < 1 ? item.opacity : undefined}}><i style={{background: item.color}} aria-hidden="true" /><span>{item.name}</span></span>)}
+                {named && !below && series.map((item, index) => <span key={item.teamID} className="live-chart__label" style={{top: labelYs[index] - nameLine / 2, left: box.left + box.width + line * 0.5, maxWidth: labels - line * 0.5, opacity: item.opacity < 1 ? item.opacity : undefined}}><i style={{background: item.color}} aria-hidden="true" /><span>{item.name}</span></span>)}
             </>}
         </div>
+        {hasData && below && <ul className="live-chart__legend">{series.map(item => <li key={item.teamID}><i style={{background: item.color}} aria-hidden="true" /><span>{item.name}</span></li>)}</ul>}
     </div>;
 }
 
