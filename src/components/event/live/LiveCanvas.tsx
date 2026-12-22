@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent} from "react";
-import {ChevronLeft, ChevronRight, Coins, Flag, Snowflake, WifiOff} from "lucide-react";
+import {ChevronLeft, ChevronRight, Coins, Flag, Snowflake, Trophy, WifiOff} from "lucide-react";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventLoading} from "@/components/event/EventLoading";
 import type {LiveLayout, LiveWidget} from "@/api/manageLive";
@@ -241,7 +241,19 @@ export type LiveTableProgress = {
     // The “Flags” cell: solved of the published tasks; 0 hides it.
     flagsTasks: number;
     initials: boolean;
+    // “Big tasks”: one column each, as many as fit; empty without the switch or without data.
+    tasks: BigTask[];
 };
+type BigTask = NonNullable<ManageResultsSnapshot["BigTasks"]>[number];
+
+// Share of a table column the big task columns take at most, and the narrowest one in body-text sizes.
+const tasksShare = 0.4;
+const taskCellBody = 4.6;
+
+// How many big task columns fit a table of this width.
+export function liveTaskColumns(width: number, body: number, tasks: number): number {
+    return Math.max(0, Math.min(tasks, Math.floor(width * tasksShare / (body * taskCellBody))));
+}
 
 // Shares of a table column the progress cells take, so the name keeps the rest.
 function progressShare(cells: number): number {
@@ -265,7 +277,10 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
     const pointsCell = progress.bars === "points" && barMax !== null;
     const flags = progress.flagsTasks > 0;
     const cellWidth = width * progressShare(Number(pointsCell) + Number(flags));
-    const rest = width - cellWidth * (Number(pointsCell) + Number(flags));
+    const taskCount = liveTaskColumns(width, metrics.body, progress.tasks.length);
+    const tasks = progress.tasks.slice(0, taskCount);
+    const taskCell = taskCount ? Math.min(width * tasksShare / taskCount, width * 0.14) : 0;
+    const rest = width - cellWidth * (Number(pointsCell) + Number(flags)) - taskCell * taskCount;
     // A medal, cup or picture is wider than one or two digits; the «1600/2100»
     // cell replaces the points column.
     const fit = liveTableFit({width: rest, rowHeight, body: metrics.body, rankChars: marker !== "numbers" ? Math.max(rankChars, 2.6) : rankChars, pointsChars: pointsCell ? 0 : pointsChars,
@@ -283,8 +298,8 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
     const body = useRef<HTMLTableSectionElement>(null);
     useRowMotion(body, `${rowHeight}:${width}`);
     return <table className={`live-table${medals ? " live-table--medals" : highlight === "none" ? " live-table--plain" : ""}`} style={{"--live-row-font": `${fit.font}px`} as CSSProperties}>
-        <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: fit.pointsWidth}} />}{flags && <col style={{width: cellWidth}} />}</colgroup>
-        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{t("live.table.points")}</th>{flags && <th>{t("live.table.flags")}</th>}</tr></thead>
+        <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: fit.pointsWidth}} />}{flags && <col style={{width: cellWidth}} />}{tasks.map(task => <col key={task.ID} style={{width: taskCell}} />)}</colgroup>
+        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{t("live.table.points")}</th>{flags && <th>{t("live.table.flags")}</th>}{tasks.map(task => <th key={task.ID} className="live-table__task" title={task.Name}>{task.Name}</th>)}</tr></thead>
         <tbody ref={body} style={{fontSize: fit.font}}>{(own.below ? [...rows, own.below] : rows).map((team, index) => {
             const mine = own.id !== null && team.TeamID === own.id;
             const hiddenPoints = mine && own.masked;
@@ -305,6 +320,7 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
                 <span className="live-table__track"><i style={{"--live-bar": Math.max(0, Math.min(1, team.Points / barMax))} as CSSProperties} /></span>
             </td> : <td className="live-table__points">{hiddenPoints ? "–" : <CountedPoints points={team.Points} />}</td>}
             {flags && <LiveFlagsCell solved={team.Solved} tasks={progress.flagsTasks} mode={flagsMode} square={square} font={cellFont} pad={pad} />}
+            {tasks.map((task, column) => <LiveTaskCell key={task.ID} task={task} done={team.TaskDone?.[column]} first={task.FirstTeamID === team.TeamID} font={cellFont} pad={pad} />)}
         </tr>;})}</tbody>
     </table>;
 }
@@ -330,6 +346,20 @@ function LiveFlagsCell({solved, tasks, mode, square, font, pad}: {solved: number
             : <span className={`live-table__flags is-${mode}`} style={mode === "squares" ? {"--live-flag": `${square}px`} as CSSProperties : undefined}>
                 {Array.from({length: tasks}, (_, index) => <i key={index} className={index < done ? "is-done" : undefined} />)}
             </span>}
+    </td>;
+}
+
+// “Big tasks”: how many questions of the task the team solved, over a thin strip; the team that finished the task
+// first carries a cup.
+function LiveTaskCell({task, done, first, font, pad}: {task: BigTask; done: number | undefined; first: boolean; font: number; pad: number}) {
+    if (done === undefined || task.Total <= 0) return <td className="live-table__progress" style={{paddingInline: pad}} />;
+    const solved = Math.max(0, Math.min(task.Total, done));
+    return <td className="live-table__progress" style={{paddingInline: pad}}>
+        <span className="live-table__line" style={{fontSize: font}}>
+            {first && <Trophy aria-label={t("live.table.taskFirst")} role="img"><title>{t("live.table.taskFirst")}</title></Trophy>}
+            <b>{t("live.table.flagsOf", {solved, tasks: task.Total})}</b>
+        </span>
+        <span className={solved === task.Total ? "live-table__track is-full" : "live-table__track"}><i style={{"--live-bar": solved / task.Total} as CSSProperties} /></span>
     </td>;
 }
 
@@ -397,6 +427,7 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
         bars: barMax === null ? null : widget.props.barsAt === "points" ? "points" : "name",
         flagsTasks: widget.props.showFlags === true ? Math.max(0, results?.Tasks ?? 0) : 0,
         initials: widget.props.showInitials === true,
+        tasks: widget.props.showTasks === true ? results?.BigTasks ?? [] : [],
     };
     return <LiveList caption={caption} rows={pageSize + (ownRoom ? 1 : 0)} header metrics={metrics} empty={source.length ? null : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
         {(geometry, width) => {
