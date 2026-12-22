@@ -1,7 +1,6 @@
 package event
 
 import (
-	"context"
 	"encoding/json"
 	"sort"
 
@@ -10,16 +9,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
-
-// screenNeeds is what the screen behind a screen link reads of the results: the
-// needs of its published layout. A link never gets more than its blocks show.
-func (u *EventUseCase) screenNeeds(ctx context.Context, eventID uuid.UUID, token string) (eventContentModel.LiveDataNeeds, error) {
-	display, err := u.linkedLiveDisplay(ctx, eventID, token)
-	if err != nil {
-		return eventContentModel.LiveDataNeeds{}, err
-	}
-	return display.Layout.DataNeeds(), nil
-}
 
 // cutResultsForScreen leaves in a results snapshot only what the blocks of a
 // screen draw: the places they show, the solves they list or draw, ready

@@ -932,7 +932,10 @@ type ResultsSnapshotView struct {
 	MaxPoints *int64
 	// Facts are ready numbers about the solves for a reader who gets no
 	// solve list (a screen or a results block whose facts show them).
-	Facts   *ResultsFactsView
+	Facts *ResultsFactsView
+	// Scene is the event state the cut was made for (a screen shows its own
+	// screen per state); empty for a reader who is not cut.
+	Scene   string
 	Freeze  ResultsFreezeView
 	Display ResultsDisplayView
 }

@@ -48,15 +48,17 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err = policy.readErr(now, liveScreen); err != nil {
 		return ResultsSnapshotView{}, err
 	}
-	needs, cut, err := u.resultsScope(ctx, eventID, access, policy)
+	scope, err := u.resultsScope(ctx, eventID, access, policy)
 	if err != nil {
 		return ResultsSnapshotView{}, err
 	}
 	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
-	if err != nil || !cut {
+	if err != nil || !scope.cut {
 		return view, err
 	}
+	needs, scene := scope.needsAt(policy, now, liveScreen)
 	view = cutResultsForScreen(view, needs)
+	view.Scene = scene
 	if needs.Tasks && view.Tasks == nil {
 		u.attachTaskFacts(ctx, eventID, &view)
 	}

@@ -75,18 +75,18 @@ func TestResultsScopeByReader(t *testing.T) {
 	uc, eventID, _ := resultsBlockFixture(t, eventContentModel.PageVisibilityPublic, true)
 	ctx := context.Background()
 
-	_, cut, err := uc.resultsScope(ctx, eventID, ResultsAccess{}, resultsPolicy{manager: true})
+	scope, err := uc.resultsScope(ctx, eventID, ResultsAccess{}, resultsPolicy{manager: true})
 	require.NoError(t, err)
-	require.False(t, cut, "staff read everything")
+	require.False(t, scope.cut, "staff read everything")
 
-	_, cut, err = uc.resultsScope(ctx, eventID, ResultsAccess{}, resultsPolicy{})
+	scope, err = uc.resultsScope(ctx, eventID, ResultsAccess{}, resultsPolicy{})
 	require.ErrorIs(t, err, eventContentModel.ErrPageNotFound.Err())
-	require.True(t, cut)
+	require.True(t, scope.cut)
 
-	needs, cut, err := uc.resultsScope(ctx, eventID, ResultsAccess{Block: &ResultsBlockRef{Slug: "results", BlockID: "res"}}, resultsPolicy{})
+	scope, err = uc.resultsScope(ctx, eventID, ResultsAccess{Block: &ResultsBlockRef{Slug: "results", BlockID: "res"}}, resultsPolicy{})
 	require.NoError(t, err)
-	require.True(t, cut)
-	require.Equal(t, eventContentModel.DefaultLiveLayout().DataNeeds(), needs, "the block reads what its screen shows")
+	require.True(t, scope.cut)
+	require.Equal(t, eventContentModel.DefaultLiveLayout().DataNeeds(eventContentModel.LiveSceneRunning), scope.layout.DataNeeds(eventContentModel.LiveSceneRunning), "the block reads what its screen shows")
 }
 
 func TestValidateResultsBlocksNeedsAScreenOfTheEvent(t *testing.T) {

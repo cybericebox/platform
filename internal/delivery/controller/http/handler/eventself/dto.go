@@ -337,7 +337,9 @@ type resultsSnapshotResponse struct {
 	MaxPoints *int64 `json:"MaxPoints,omitempty"`
 	// Facts: ready numbers about the solves, only for a reader who gets no
 	// solve list (a screen or a results block).
-	Facts   *resultsFactsResponse  `json:"Facts,omitempty"`
+	Facts *resultsFactsResponse `json:"Facts,omitempty"`
+	// Scene: the event state the cut was made for (see the screen scenes); empty when not cut.
+	Scene   string                 `json:"Scene,omitempty"`
 	Freeze  resultsFreezeResponse  `json:"Freeze"`
 	Display resultsDisplayResponse `json:"Display"`
 }
@@ -519,7 +521,7 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt}
 		}
 	}
-	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts,
+	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
 		Freeze: toResultsFreezeResponse(v.Freeze),
 		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
 			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}

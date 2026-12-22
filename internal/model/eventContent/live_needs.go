@@ -53,9 +53,30 @@ const (
 	liveSolvesRowsMax     = 50
 )
 
-// DataNeeds is the union of the data needs of every scene of the layout: the
-// screen may switch from one state to another without asking again.
-func (l LiveLayout) DataNeeds() LiveDataNeeds {
+// Scene names: the event states a layout may have its own screen for. The
+// running screen is the layout itself.
+const (
+	LiveSceneRunning  = "running"
+	LiveSceneBefore   = "before"
+	LiveSceneFrozen   = "frozen"
+	LiveSceneFinished = "finished"
+)
+
+// SceneWidgets are the widgets of the screen shown in an event state: the
+// scene of that state when the layout has one, else the running screen.
+func (l LiveLayout) SceneWidgets(scene string) []LiveWidget {
+	if scene != LiveSceneRunning {
+		if own, ok := l.Scenes[scene]; ok {
+			return own.Widgets
+		}
+	}
+	return l.Widgets
+}
+
+// DataNeeds is what the screen of one event state reads. The server knows the
+// state by its own clock and a change of it makes the open stream ask for a
+// new snapshot.
+func (l LiveLayout) DataNeeds(scene string) LiveDataNeeds {
 	var needs LiveDataNeeds
 	rows := 0 // 0 = nothing yet, -1 = all the rows, else the first N places
 	want := func(n int) {
@@ -104,10 +125,7 @@ func (l LiveLayout) DataNeeds() LiveDataNeeds {
 			}
 		}
 	}
-	add(l.Widgets)
-	for _, scene := range l.Scenes {
-		add(scene.Widgets)
-	}
+	add(l.SceneWidgets(scene))
 	if rows > 0 {
 		needs.ScoreboardRows = rows
 	}

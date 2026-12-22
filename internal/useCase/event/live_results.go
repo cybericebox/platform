@@ -51,10 +51,15 @@ type LiveResultsStream struct {
 	liveScreen bool
 	viewer     resultsViewer
 	viewerAt   time.Time
-	// needs are what a screen link's layout reads, taken with the viewer.
+	// refresh is how often the viewer and the scope are read again.
+	refresh time.Duration
+	// scope is what a screen link's layout or a results block reads, taken
+	// with the viewer; needs and scene are its reading in the event state of
+	// the last tick.
+	scope      resultsScope
 	needs      eventContentModel.LiveDataNeeds
-	cut        bool
-	needsKnown bool
+	scene      string
+	scopeKnown bool
 }
 
 // LiveResultsSubscription replays the changes after a cursor, once per tick.
@@ -65,7 +70,7 @@ type LiveResultsSubscription interface {
 // OpenLiveResults starts a viewer's subscription; nothing is read until the
 // first Replay.
 func (u *EventUseCase) OpenLiveResults(eventID uuid.UUID, access ResultsAccess, liveScreen bool) LiveResultsSubscription {
-	return &LiveResultsStream{u: u, eventID: eventID, access: access, liveScreen: liveScreen}
+	return &LiveResultsStream{u: u, eventID: eventID, access: access, liveScreen: liveScreen, refresh: liveViewerRefresh}
 }
 
 // ReplayLiveResults is a one-off Replay of a new subscription.
@@ -85,26 +90,36 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		return LiveResultsReplay{}, err
 	}
 	refreshed := false
-	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= liveViewerRefresh {
+	if s.viewerAt.IsZero() || now.Sub(s.viewerAt) >= s.refresh {
 		s.viewer, s.viewerAt = s.u.loadResultsViewer(ctx, s.eventID, s.access), now
 		refreshed = true
+	}
+	// A revoked or expired screen link closes the open stream at once: the set of working links is in
+	// memory and refreshes when a link is revoked, so the check costs no query per tick.
+	if s.access.Screen && !s.u.IsActiveLiveScreenToken(ctx, s.access.ScreenToken, now) {
+		return LiveResultsReplay{}, eventContentModel.ErrLiveScreenTokenInvalid.Err()
 	}
 	policy := shared.policy(s.viewer)
 	if err = policy.readErr(now, s.liveScreen); err != nil {
 		return LiveResultsReplay{}, err
 	}
-	if refreshed {
+	if refreshed || !s.scopeKnown {
 		// What the reader may read depends on a screen or a page the organizer may change under an open
-		// stream: it is read again with the viewer, and a change makes the client load its snapshot again.
-		needs, cut, scopeErr := s.u.resultsScope(ctx, s.eventID, s.access, policy)
+		// stream, and on a link that may be revoked: it is read again with the viewer, and a change
+		// makes the client load its snapshot again.
+		scope, scopeErr := s.u.resultsScope(ctx, s.eventID, s.access, policy)
 		if scopeErr != nil {
 			return LiveResultsReplay{}, scopeErr
 		}
-		changed := s.needsKnown && (cut != s.cut || needs != s.needs)
-		s.needs, s.cut, s.needsKnown = needs, cut, true
-		if changed {
-			return LiveResultsReplay{SnapshotRequired: true}, nil
-		}
+		s.scope = scope
+	}
+	// The event state changes by the clock: the screen of the new state reads other data, so the client
+	// asks for a snapshot at once and does not wait for the viewer refresh.
+	needs, scene := s.scope.needsAt(policy, now, s.liveScreen)
+	changed := s.scopeKnown && (scene != s.scene || needs != s.needs)
+	s.needs, s.scene, s.scopeKnown = needs, scene, true
+	if changed {
+		return LiveResultsReplay{SnapshotRequired: true}, nil
 	}
 	freeze := policy.freeze(now, s.liveScreen)
 	if afterRevision < 0 {
@@ -164,7 +179,7 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 			Revision: replay.LastRevision, Kind: string(eventResultRepo.ChangeScoreboardRecalculated), Payload: json.RawMessage(`{}`), CreatedAt: now.UTC(),
 		})
 	}
-	if s.cut {
+	if s.scope.cut {
 		replay.Changes = cutChangesForScreen(replay.Changes, s.needs)
 	}
 	return replay, nil

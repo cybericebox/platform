@@ -36,20 +36,30 @@ func TestLiveDataNeeds(t *testing.T) {
 		{"a broken fact list is the default set", []LiveWidget{facts(`"x"`)}, LiveDataNeeds{TotalTeams: true, Tasks: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := (LiveLayout{Widgets: tc.widgets}).DataNeeds(); got != tc.want {
+			if got := (LiveLayout{Widgets: tc.widgets}).DataNeeds(LiveSceneRunning); got != tc.want {
 				t.Fatalf("needs = %+v, want %+v", got, tc.want)
 			}
 		})
 	}
 }
 
-func TestLiveDataNeedsCoverEveryScene(t *testing.T) {
+// The screen of each event state reads its own data: the scene of the state, else the running screen.
+func TestLiveDataNeedsFollowTheSceneOfTheState(t *testing.T) {
 	layout := LiveLayout{
 		Widgets: []LiveWidget{needsWidget("a", "title", nil)},
 		Scenes:  map[string]LiveScene{"frozen": {Widgets: []LiveWidget{needsWidget("b", "table", nil)}}, "finished": {Widgets: []LiveWidget{needsWidget("c", "chart", nil)}}},
 	}
-	if got := layout.DataNeeds(); !got.Scoreboard || !got.Timeline() || !got.Tasks || got.ScoreboardRows != 0 {
-		t.Fatalf("needs = %+v", got)
+	if got := layout.DataNeeds(LiveSceneRunning); got.Any() {
+		t.Fatalf("running reads nothing: %+v", got)
+	}
+	if got := layout.DataNeeds(LiveSceneBefore); got.Any() {
+		t.Fatalf("a state without a scene shows the running screen: %+v", got)
+	}
+	if got := layout.DataNeeds(LiveSceneFrozen); !got.Scoreboard || got.Timeline() || !got.Tasks {
+		t.Fatalf("frozen needs = %+v", got)
+	}
+	if got := layout.DataNeeds(LiveSceneFinished); !got.Scoreboard || !got.Timeline() {
+		t.Fatalf("finished needs = %+v", got)
 	}
 	if (LiveDataNeeds{}).Any() || !(LiveDataNeeds{Tasks: true}).Any() {
 		t.Fatal("Any must report whether anything is read")
@@ -67,7 +77,7 @@ func TestEveryWidgetTypeHasADataRule(t *testing.T) {
 			t.Errorf("widget type %q has no data rule: add it to DataNeeds and to this test", kind)
 			continue
 		}
-		got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", kind, nil)}}).DataNeeds().Any()
+		got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", kind, nil)}}).DataNeeds(LiveSceneRunning).Any()
 		if silent[kind] && got {
 			t.Errorf("widget type %q reads data but is classified as silent", kind)
 		}
@@ -75,7 +85,7 @@ func TestEveryWidgetTypeHasADataRule(t *testing.T) {
 			t.Errorf("widget type %q is classified as reading data but its needs are empty", kind)
 		}
 	}
-	if got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", "brand-new", nil)}}).DataNeeds(); got != (LiveDataNeeds{}) {
+	if got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", "brand-new", nil)}}).DataNeeds(LiveSceneRunning); got != (LiveDataNeeds{}) {
 		t.Errorf("an unknown widget type must get no data, got %+v", got)
 	}
 }

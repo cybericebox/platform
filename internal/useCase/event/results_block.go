@@ -78,24 +78,55 @@ func (u *EventUseCase) blockDisplay(ctx context.Context, eventID uuid.UUID, ref 
 	return eventContentModel.LiveDisplay{}, notFound
 }
 
-// resultsScope decides what a results read may contain. A screen link reads
-// what its own screen shows. Staff read everything. Any other reader reads
-// only through a results block, and then only what that block's screen shows.
-func (u *EventUseCase) resultsScope(ctx context.Context, eventID uuid.UUID, access ResultsAccess, policy resultsPolicy) (needs eventContentModel.LiveDataNeeds, cut bool, err error) {
+// resultsScope is what a results read may contain. A screen link reads what
+// its own screen shows. Staff read everything. Any other reader reads only
+// through a results block, and then only what that block's screen shows.
+type resultsScope struct {
+	// layout is the published layout of the screen; cut is false for staff.
+	layout eventContentModel.LiveLayout
+	cut    bool
+}
+
+func (u *EventUseCase) resultsScope(ctx context.Context, eventID uuid.UUID, access ResultsAccess, policy resultsPolicy) (resultsScope, error) {
 	switch {
 	case access.Screen:
-		needs, err = u.screenNeeds(ctx, eventID, access.ScreenToken)
-		return needs, true, err
+		display, err := u.linkedLiveDisplay(ctx, eventID, access.ScreenToken)
+		return resultsScope{layout: display.Layout, cut: true}, err
 	case policy.manager:
-		return eventContentModel.LiveDataNeeds{}, false, nil
+		return resultsScope{}, nil
 	case access.Block == nil:
-		return eventContentModel.LiveDataNeeds{}, true, eventContentModel.ErrPageNotFound.Err()
+		return resultsScope{cut: true}, eventContentModel.ErrPageNotFound.Err()
 	}
 	display, err := u.blockDisplay(ctx, eventID, *access.Block, policy)
 	if err != nil {
-		return eventContentModel.LiveDataNeeds{}, true, err
+		return resultsScope{cut: true}, err
 	}
-	return display.Layout.DataNeeds(), true, nil
+	return resultsScope{layout: display.Layout, cut: true}, nil
+}
+
+// needsAt is what the screen of the event state at `now` reads, and the name
+// of that state. The server's clock decides the state, as the screen does.
+func (s resultsScope) needsAt(policy resultsPolicy, now time.Time, liveScreen bool) (eventContentModel.LiveDataNeeds, string) {
+	if !s.cut {
+		return eventContentModel.LiveDataNeeds{}, ""
+	}
+	scene := sceneState(policy, now, liveScreen)
+	return s.layout.DataNeeds(scene), scene
+}
+
+// sceneState is the event state a screen shows: before the start, finished,
+// frozen for this reader, or running (liveScenes.ts liveSceneState).
+func sceneState(policy resultsPolicy, now time.Time, liveScreen bool) string {
+	if now.Before(policy.event.Lifecycle.StartAt) {
+		return eventContentModel.LiveSceneBefore
+	}
+	if finish := policy.event.Lifecycle.EffectiveFinishAt(); finish != nil && !now.Before(*finish) {
+		return eventContentModel.LiveSceneFinished
+	}
+	if policy.freeze(now, liveScreen).Applied {
+		return eventContentModel.LiveSceneFrozen
+	}
+	return eventContentModel.LiveSceneRunning
 }
 
 // ResultsBlockScreen is what a results block draws: the event identity and
