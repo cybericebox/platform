@@ -4,29 +4,36 @@ import { openConsentSettings } from "@/lib/consent"
 import { ConsentBanner } from "./ConsentBanner"
 
 const clear = () => { document.cookie = "cib_consent=; path=/; max-age=0" }
-const banner = () => screen.getByRole("region", { name: "Згода на використання файлів cookie" })
+const banner = () => screen.getByRole("dialog", { name: "Згода на використання файлів cookie" })
 const panel = () => screen.getByRole("dialog", { name: "Налаштування файлів cookie" })
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 
 describe("ConsentBanner", () => {
   afterEach(clear)
 
-  it(`asks with a general line, the policy link, "Customize" and "Accept all"`, () => {
+  it(`asks with a general line, the policy link, "Customize", "Necessary only" and "Accept all"`, () => {
     render(<ConsentBanner gaId="G-TEST" />)
     expect(banner()).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Політика файлів cookie (відкриється в новій вкладці)" })).toHaveAttribute("href", "https://example.test/cookies")
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Налаштувати", "Прийняти всі"])
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Налаштувати", "Лише необхідні", "Прийняти всі"])
+  })
+
+  it("necessary only refuses in one click", () => {
+    render(<ConsentBanner gaId="G-TEST" />)
+    click("Лише необхідні")
+    expect(document.cookie).toContain("cib_consent=analytics:denied")
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("is hidden once a choice exists", () => {
     document.cookie = "cib_consent=analytics:denied; path=/"
     render(<ConsentBanner gaId="G-TEST" />)
-    expect(screen.queryByRole("region")).toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("is hidden when GA is not configured", () => {
     render(<ConsentBanner gaId="" />)
-    expect(screen.queryByRole("region")).toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("accept all grants analytics and hides", () => {
@@ -35,7 +42,7 @@ describe("ConsentBanner", () => {
     expect(banner()).toBeInTheDocument()
     click("Прийняти всі")
     expect(document.cookie).toContain("cib_consent=analytics:granted")
-    expect(screen.queryByRole("region")).toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("customize: necessary is locked on, analytics starts off; save choice keeps it off", () => {
@@ -105,7 +112,7 @@ describe("ConsentBanner without GA", () => {
 
   it("never asks on its own but opens the panel on request", () => {
     render(<ConsentBanner />)
-    expect(screen.queryByRole("region")).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     act(() => openConsentSettings())
     expect(panel()).toBeInTheDocument()
   })
