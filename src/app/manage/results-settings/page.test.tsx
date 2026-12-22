@@ -17,6 +17,9 @@ import ResultsSettingsPage from "./page";
 import {ManualDraftProvider} from "@/components/event/manage/manualDraft";
 import {manualDraftKey} from "@/utils/storageKeys";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 function renderPage(persistedDraft = false) {
     const page = <ResultsSettingsPage />;
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{persistedDraft

@@ -5,6 +5,9 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {ParticipantFrame, towerClock} from "./ParticipantTower";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 const route = vi.hoisted(() => ({pathname: "/challenges"}));
 vi.mock("next/navigation", () => ({usePathname: () => route.pathname}));
 vi.mock("./EventNavigation", () => ({AccountMenu: ({tower}: {tower?: {team: string | null}}) => <button type="button" className="ib-tower__who">Person {tower?.team}</button>}));

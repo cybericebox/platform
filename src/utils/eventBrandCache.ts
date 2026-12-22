@@ -1,10 +1,12 @@
+import {functionalAllowed} from "@/utils/consent";
+import {EVENT_FAVICON_CACHE_PREFIX, EVENT_LOGO_CACHE_PREFIX} from "@/utils/storageKeys";
 // The last known logo and favicon of this event host, kept in localStorage so a reload can paint the event
 // brand at once while the fresh branding loads (a hidden event is anonymous in the server render, so the
 // server cannot know it). Logo URLs carry the file id, so a new upload is a new URL and the cache reconciles
 // itself. The page works without storage: every access is guarded.
 
-const LOGO_PREFIX = "cib:event-logo:";
-const FAVICON_PREFIX = "cib:event-favicon:";
+const LOGO_PREFIX = EVENT_LOGO_CACHE_PREFIX;
+const FAVICON_PREFIX = EVENT_FAVICON_CACHE_PREFIX;
 
 function host(): string | null {
     return typeof window === "undefined" ? null : window.location.host;
@@ -22,7 +24,7 @@ function read(prefix: string): string | null {
 function write(prefix: string, value: string): void {
     try {
         const h = host();
-        if (h) window.localStorage.setItem(prefix + h, value);
+        if (h && functionalAllowed()) window.localStorage.setItem(prefix + h, value);
     } catch {
         // storage blocked or full: the cache is optional
     }

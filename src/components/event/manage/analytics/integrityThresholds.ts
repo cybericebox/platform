@@ -1,5 +1,6 @@
 import {clampThresholds, integrityLevels, type IntegrityThresholds} from "@/api/manageAnalyticsIntegrity";
 import {integrityThresholdsKey} from "@/utils/storageKeys";
+import {functionalAllowed} from "@/utils/consent";
 
 // The moderator's thresholds are remembered per event in this browser (a
 // convenience only: the server holds no per-event setting, and the defaults
@@ -24,7 +25,7 @@ export function loadThresholds(eventID: string): IntegrityThresholds | null {
 
 export function saveThresholds(eventID: string, thresholds: IntegrityThresholds | null) {
     try {
-        if (thresholds) window.localStorage.setItem(storageKey(eventID), JSON.stringify(thresholds));
+        if (thresholds && functionalAllowed()) window.localStorage.setItem(storageKey(eventID), JSON.stringify(thresholds));
         else window.localStorage.removeItem(storageKey(eventID));
     } catch {
         // Storage can be blocked; the thresholds then last for the visit only.

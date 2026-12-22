@@ -7,6 +7,9 @@ import {ManualDraftProvider} from "./manualDraft";
 import ParticipationSettingsPage from "@/app/manage/participation-settings/page";
 import {t} from "@/i18n/t";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 const server = vi.hoisted(() => ({config: {Participation: 0, Registration: 0, MaxTeamSize: 3, MinTeamSize: null}, save: vi.fn(), pending: false, push: vi.fn()}));
 vi.mock("next/navigation", () => ({usePathname: () => "/manage/participation-settings", useRouter: () => ({push: server.push, replace: vi.fn()})}));
 vi.mock("./ManagerShell", () => ({useManager: () => ({event: {EventID: "event-a", Name: "Event", LogoURL: ""}, canManage: true})}));

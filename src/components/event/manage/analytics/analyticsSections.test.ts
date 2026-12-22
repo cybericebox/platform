@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import {describe, expect, it} from "vitest";
+import {describe, expect, it, vi} from "vitest";
 import {clampThresholds, defaultIntegrityFilters, integrityExportPath, integrityJournalHref, integrityKinds, integrityPageHref, integrityQuery, thresholdsEqual, type IntegritySignal, type IntegrityThresholds} from "@/api/manageAnalyticsIntegrity";
 import {journalFiltersFromParams} from "../journalViews";
 import {formatBytes, formatCpu, formatDuration, noValue} from "./analyticsFormat";
 import {emptyFlagIndex, attemptMarker, flagOf, indexFlags, kindLabel, kindReason, levelLabel, markerTooltip, signalEvidence} from "./integrityModel";
 import {loadThresholds, saveThresholds} from "./integrityThresholds";
+
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
 const defaults: IntegrityThresholds = {FloorSeconds: {elementary: 0, trivial: 5, easy: 20, medium: 60, hard: 120, insane: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
 const challenge = "01a0d498-32b3-7a38-8355-30cc209f56ab";
