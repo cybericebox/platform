@@ -18,10 +18,17 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", {name
 describe("ConsentBanner", () => {
     it("banner: 'Accept all' grants analytics and hides", () => {
         render(<ConsentBanner gaId="G-TEST" policyHref="/cookies" />);
-        expect(screen.getByRole("region")).toBeTruthy();
+        expect(screen.getByRole("dialog")).toBeTruthy();
         click("Прийняти всі");
-        expect(screen.queryByRole("region")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
         expect(document.cookie).toContain("cib_consent=analytics:granted");
+    });
+
+    it("'Necessary only' refuses in one click", () => {
+        render(<ConsentBanner gaId="G-TEST" policyHref="/cookies" />);
+        click("Лише необхідні");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(document.cookie).toContain("cib_consent=analytics:denied");
     });
 
     it("the policy link carries the cfg-cookies class (hidden when no cookie page is set) and the href it is given", () => {
@@ -69,14 +76,14 @@ describe("ConsentBanner", () => {
         render(<ConsentBanner gaId="G-TEST" policyHref="/cookies" />);
         click("Налаштувати");
         fireEvent.keyDown(screen.getByRole("dialog"), {key: "Escape"});
-        expect(screen.getByRole("region")).toBeTruthy();
+        expect(screen.getByRole("dialog")).toBeTruthy();
         expect(document.cookie).not.toContain("cib_consent");
     });
 
     it("stays hidden once a choice exists; settings open the panel, Esc closes it unchanged", () => {
         document.cookie = "cib_consent=analytics:granted; path=/";
         render(<ConsentBanner gaId="G-TEST" policyHref="/cookies" />);
-        expect(screen.queryByRole("region")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
         act(() => openConsentSettings());
         const dialog = screen.getByRole("dialog");
         expect(document.activeElement).toBe(dialog);
@@ -88,7 +95,7 @@ describe("ConsentBanner", () => {
 
     it("never shows when GA is not configured", () => {
         render(<ConsentBanner gaId="" policyHref="/cookies" />);
-        expect(screen.queryByRole("region")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("the policy link opens a new tab and keeps the panel and its unsaved toggles", () => {
@@ -108,7 +115,7 @@ describe("ConsentBanner", () => {
 describe("ConsentBanner without GA", () => {
     it("never asks on its own but opens the panel on request", () => {
         render(<ConsentBanner policyHref="/cookies" />);
-        expect(screen.queryByRole("region")).toBeNull();
+        expect(screen.queryByRole("dialog")).toBeNull();
         act(() => openConsentSettings());
         expect(screen.getByRole("dialog")).toBeTruthy();
     });
