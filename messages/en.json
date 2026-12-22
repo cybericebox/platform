@@ -2373,6 +2373,8 @@
   "manage.now.announceFailed": "The announcement failed",
   "manage.now.block.stands": "Stands that failed",
   "manage.now.block.same": "The same wrong answers",
+  "manage.now.block.checks": "Forms to check",
+  "manage.now.more": "{count} more",
   "manage.now.block.stuck": "No solves for over {minutes} min",
   "manage.now.block.unopened": "Tasks nobody opened",
   "manage.now.rebuild": "Rebuild",

@@ -3,6 +3,7 @@
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
+import {useLinkedItem} from "@/components/event/manage/useLinkedForm";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {ManageTabs, manageTabID, manageTabPanelID} from "@/components/event/manage/ManageTabs";
 import {requirementStates, type RequirementState} from "@/api/requirements";
@@ -75,6 +76,9 @@ function SurveysPage() {
     const [saving, setSaving] = useState(false);
     const [removing, setRemoving] = useState<number | null>(null);
     const form = query.data?.find(item => item.ID === formID);
+    // A link names the form (?form=): it is chosen once, when the list is in; a later choice of another form stays the user's.
+    const formParam = searchParams?.get("form");
+    useLinkedItem(formParam, query.data, setFormID);
     // The tab lives in the address (?tab=answers&state=submitted), so a state can be linked to.
     const tabParam = searchParams?.get("tab");
     const tab: "questions" | "rules" | "answers" = form && (tabParam === "rules" || tabParam === "answers") ? tabParam : "questions";
