@@ -32,7 +32,8 @@ export const MEDIA = {
   video: { accept: ["video/mp4", "video/webm"], max: 50 * 1024 * 1024 },
 } as const
 
-/** “Theory”: a name, the content in blocks, files and what it opens after. Nothing is answered. */
+/** “Theory”: a name, the content in blocks and what it opens after. Nothing is answered. A file is a block; the list of
+ *  files for participants shows only when an imported task already has some. */
 export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
   const form = useFormContext<DraftFormValues>()
   const { disabled, baseIndex } = useEditor()
@@ -115,7 +116,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
         </DropdownMenuContent>
       </DropdownMenu>}
     </section>
-    {(!disabled || files.length > 0) && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
+    {files.length > 0 && <><Separator /><AttachmentList ref={attachments} variantIndex={variantIndex} taskIndex={taskIndex} disabled={disabled} /></>}
     <Separator />
     <RequiresSection variantIndex={variantIndex} taskIndex={taskIndex} disabled={lock} />
   </div>

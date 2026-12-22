@@ -24,12 +24,21 @@ describe("a theory task", () => {
     expect(values().Variants.map((variant) => variant.Tasks[1].Kind)).toEqual(["theory", "theory"])
     expect(screen.queryByTestId("check-section")).toBeNull()
     expect(screen.queryByLabelText("admin.exTask.difficulty")).toBeNull()
+    expect(screen.queryByTestId("attachment-file-input")).toBeNull()
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.block.add" }), { button: 0, ctrlKey: false })
     fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.block.embed" }))
     fireEvent.change(screen.getByLabelText("ed.b.block.link"), { target: { value: "https://youtu.be/dQw4w9WgXcQ" } })
     expect(values().Variants.map((variant) => variant.Tasks[1].Content.map((block) => block.Url))).toEqual([["https://youtu.be/dQw4w9WgXcQ"], ["https://youtu.be/dQw4w9WgXcQ"]])
     expect(screen.queryByText("ed.b.val.videoLink")).toBeNull()
+  })
+})
+
+describe("the files of an imported theory", () => {
+  it("keeps the list of files when the task already has some", () => {
+    const task = { ...flagTask("task_1", "Read"), Kind: "theory" as const, Attachments: [{ FileID: "f1", Name: "notes.txt" }] }
+    renderInEditor(<TasksView />, { variants: [{ tasks: [task] }] })
+    expect(screen.getByTestId("attachment-row")).toHaveTextContent("notes.txt")
   })
 })
 
