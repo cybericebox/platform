@@ -346,6 +346,8 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 		return FairPlayCaseDetailView{}, err
 	}
 	if r.OpenedCaseID.Valid {
+		// The transaction ends before the read: a read on another connection while this one is held stops everything once the pool is full.
+		_ = unit.Restore()
 		return u.GetFairPlayCase(ctx, eventID, r.OpenedCaseID.UUID)
 	}
 	c := fairPlayCaseModel.Case{Rule: fairPlayCaseModel.RuleReport, Level: fairPlayCaseModel.LevelCheck, Key: "report:" + reportID.String(),

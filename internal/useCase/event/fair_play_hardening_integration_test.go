@@ -54,8 +54,10 @@ func TestFairPlayOpenCaseFromAReportTwiceAtOnce(t *testing.T) {
 	report, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "x"})
 	require.NoError(t, err)
 	var wg sync.WaitGroup
-	errs := make([]error, 8)
-	ids := make([]string, 8)
+	// more calls than the pool has connections: a call that reads on a second connection while it holds the lock would stop them all
+	calls := int(f.db.Pool.Config().MaxConns) + 4
+	errs := make([]error, calls)
+	ids := make([]string, calls)
 	for i := range errs {
 		wg.Add(1)
 		go func() {
