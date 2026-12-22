@@ -943,6 +943,10 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-manage-sidebar__tip{flex:1;min-width:0}
 .event-manage-sidebar__add{color:var(--ib-on-brand-3)}
 .event-manage-sidebar__error{padding:var(--ib-2) var(--ib-3);color:var(--ib-on-brand-3);font-size:var(--ib-fs-13);line-height:var(--ib-lh-body)}
+/* A long page name takes a second line: the list stays as wide as the menu and the name is never cut. */
+.event-manage-shell .ib-admin-side__items{grid-template-columns:minmax(0,1fr)}
+.event-manage-shell .ib-admin-side__items .ib-admin-side__item{padding-right:var(--ib-2)}
+.event-manage-shell .ib-admin-side__items .ib-admin-side__label{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .event-manage-sidebar__error button{padding:0;border:0;background:none;color:var(--ib-on-brand);font:inherit;text-decoration:underline;cursor:pointer}
 .ib-admin-side__foot .ib-tip{display:flex}
 .ib-admin-side__foot .ib-tip>.ib-admin-side__item{flex:1;min-width:0}
