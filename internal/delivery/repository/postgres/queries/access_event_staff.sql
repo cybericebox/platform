@@ -75,6 +75,17 @@ SELECT access_version FROM users WHERE id = $1;
 -- Whether the account is there, confirmed and not blocked or deleted: the only state in which a person's word still counts.
 SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL)::boolean AS active;
 
+-- name: HasRecentStaffNotice :one
+-- Whether the person was already told, within the window, that they hold this role at this event: a grant, a removal and a grant
+-- again gives one notice, not three.
+SELECT EXISTS (SELECT 1
+               FROM signal_outbox s
+               WHERE s.signal_type = 'event.manager.assigned'
+                 AND s.occurred_at > now() - make_interval(secs => sqlc.arg(window_seconds)::double precision)
+                 AND s.payload ->> 'scope_event_id' = sqlc.arg(event_id)::uuid::text
+                 AND s.payload ->> 'subject_user_id' = sqlc.arg(user_id)::uuid::text
+                 AND s.payload ->> 'manager_role' = sqlc.arg(manager_role)::text)::boolean AS told;
+
 -- name: GetStaffEvent :one
 SELECT id, tag, name FROM events WHERE id = $1;
 

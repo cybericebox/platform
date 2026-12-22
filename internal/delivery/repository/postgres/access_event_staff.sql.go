@@ -248,6 +248,37 @@ func (q *Queries) HasLiveUserEventRole(ctx context.Context, arg HasLiveUserEvent
 	return held, err
 }
 
+const hasRecentStaffNotice = `-- name: HasRecentStaffNotice :one
+SELECT EXISTS (SELECT 1
+               FROM signal_outbox s
+               WHERE s.signal_type = 'event.manager.assigned'
+                 AND s.occurred_at > now() - make_interval(secs => $1::double precision)
+                 AND s.payload ->> 'scope_event_id' = $2::uuid::text
+                 AND s.payload ->> 'subject_user_id' = $3::uuid::text
+                 AND s.payload ->> 'manager_role' = $4::text)::boolean AS told
+`
+
+type HasRecentStaffNoticeParams struct {
+	WindowSeconds float64   `json:"window_seconds"`
+	EventID       uuid.UUID `json:"event_id"`
+	UserID        uuid.UUID `json:"user_id"`
+	ManagerRole   string    `json:"manager_role"`
+}
+
+// Whether the person was already told, within the window, that they hold this role at this event: a grant, a removal and a grant
+// again gives one notice, not three.
+func (q *Queries) HasRecentStaffNotice(ctx context.Context, arg HasRecentStaffNoticeParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRecentStaffNotice,
+		arg.WindowSeconds,
+		arg.EventID,
+		arg.UserID,
+		arg.ManagerRole,
+	)
+	var told bool
+	err := row.Scan(&told)
+	return told, err
+}
+
 const insertStaffLetterAttempt = `-- name: InsertStaffLetterAttempt :exec
 INSERT INTO event_staff_letter_attempts (event_id, email) VALUES ($1, $2)
 `

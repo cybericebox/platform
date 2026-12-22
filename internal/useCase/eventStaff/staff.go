@@ -59,6 +59,8 @@ const (
 	DefaultAddressLetters = 5
 	// DefaultEventLetters is how many letters one event writes in an hour, withdrawn invitations included.
 	DefaultEventLetters = 50
+	// NoticeWindow is how long the notice "you became staff" is not repeated for the same person, event and role.
+	NoticeWindow = time.Hour
 )
 
 // Repository is what the use case reads and writes: a part of the sqlc queries. A transaction hands out the same
@@ -75,6 +77,7 @@ type Repository interface {
 	LockEventUserAccess(ctx context.Context, arg postgres.LockEventUserAccessParams) error
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
 	IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error)
+	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (postgres.GetStaffEventRow, error)
 	AccessUserByEmail(ctx context.Context, email string) (postgres.AccessUserByEmailRow, error)
 	IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error)
@@ -502,6 +505,15 @@ func (u *Staff) accessLog(ctx context.Context, repo Repository, actor, eventID u
 
 // notify tells a person that they became staff of the event (the notice of the event manager signal).
 func (u *Staff) notify(ctx context.Context, repo Repository, e postgres.GetStaffEventRow, userID uuid.UUID, role authz.RoleName) error {
+	// The same person told the same thing within the hour is not told again: a grant, a removal and a grant again is one notice.
+	told, err := repo.HasRecentStaffNotice(ctx, postgres.HasRecentStaffNoticeParams{WindowSeconds: NoticeWindow.Seconds(), EventID: e.ID, UserID: userID,
+		ManagerRole: strings.TrimPrefix(string(role), "event_")})
+	if err != nil {
+		return platformErr(err, "Failed to read the earlier notices")
+	}
+	if told {
+		return nil
+	}
 	payload := &signalModel.EventManagerPayload{ScopeEventID: e.ID, SubjectUserID: userID, EventTag: e.Tag, EventName: e.Name,
 		ManagerRole: strings.TrimPrefix(string(role), "event_"), RoleName: usertext.StaffRoleInstrumental(string(role))}
 	if err := signalUseCase.NewPublisher(signalOutboxRepo.New(repo), u.now).Publish(ctx, signalModel.TypeEventManagerAssigned, payload); err != nil {

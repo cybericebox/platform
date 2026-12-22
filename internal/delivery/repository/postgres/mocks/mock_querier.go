@@ -8597,6 +8597,21 @@ func (mr *MockQuerierMockRecorder) HasLiveUserEventRole(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasLiveUserEventRole", reflect.TypeOf((*MockQuerier)(nil).HasLiveUserEventRole), ctx, arg)
 }
 
+// HasRecentStaffNotice mocks base method.
+func (m *MockQuerier) HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasRecentStaffNotice", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasRecentStaffNotice indicates an expected call of HasRecentStaffNotice.
+func (mr *MockQuerierMockRecorder) HasRecentStaffNotice(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasRecentStaffNotice", reflect.TypeOf((*MockQuerier)(nil).HasRecentStaffNotice), ctx, arg)
+}
+
 // InboxSubjectExists mocks base method.
 func (m *MockQuerier) InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error) {
 	m.ctrl.T.Helper()

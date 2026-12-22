@@ -1028,6 +1028,9 @@ type Querier interface {
 	HasLiveEventAccessGrant(ctx context.Context, arg HasLiveEventAccessGrantParams) (bool, error)
 	// Whether a person holds a role at an event through a grant of their own that is live now.
 	HasLiveUserEventRole(ctx context.Context, arg HasLiveUserEventRoleParams) (bool, error)
+	// Whether the person was already told, within the window, that they hold this role at this event: a grant, a removal and a grant
+	// again gives one notice, not three.
+	HasRecentStaffNotice(ctx context.Context, arg HasRecentStaffNoticeParams) (bool, error)
 	// Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 	InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error)
 	InsertAccessGroupLog(ctx context.Context, arg InsertAccessGroupLogParams) error
