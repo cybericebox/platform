@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="The contract tests: the real src/api schemas against a real backend (its test-stack task: docker postgres + the backend checkout, secrets generated for the run); removes everything it starts"
+#MISE description="The contract tests: the real src/api schemas against a real backend (its test-stack task: docker postgres + the backend checkout) with its own object storage (MinIO in docker), secrets generated for the run; removes everything it starts"
 set -euo pipefail
 cd "${MISE_PROJECT_ROOT:?run through mise}"
 # The backend checkout: CONTRACT_BACKEND, or the one beside the main checkout of this repository.
@@ -9,7 +9,24 @@ backend="${CONTRACT_BACKEND:-$repo/../backend}"
 state="$(mktemp -d "${TMPDIR:-/tmp}/cib-contract.XXXXXX")"
 export TEST_STACK_STATE="$state"
 stack() { (cd "$backend" && mise run -q test-stack "$@"); }
-trap 'stack down || true' EXIT
+# Object storage for the files of the run (pictures, films, attachments): MinIO, as the platform runs it, on a free
+# local port with credentials made for this run. The backend inherits the STORAGE_* names from here.
+minio="cib-contract-minio-$$"
+cleanup() {
+  stack down || true
+  docker rm -f "$minio" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+image="${CONTRACT_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:a05a4497e8dce3cb7a7a1bf1872ba5d30ea988f1e8c22c9e0920503761c4b5f1}"
+export STORAGE_ACCESS_KEY="contract" STORAGE_BUCKET="cybericebox" STORAGE_SECRET_KEY
+STORAGE_SECRET_KEY="$(openssl rand -hex 16)"
+MINIO_ROOT_USER="$STORAGE_ACCESS_KEY" MINIO_ROOT_PASSWORD="$STORAGE_SECRET_KEY" \
+  docker run -d --rm --name "$minio" -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD -p 127.0.0.1::9000 "$image" server /data >/dev/null
+export STORAGE_ENDPOINT
+STORAGE_ENDPOINT="127.0.0.1:$(docker port "$minio" 9000/tcp | head -1 | sed 's/.*://')"
+for _ in $(seq 1 60); do curl -sf -o /dev/null "http://$STORAGE_ENDPOINT/minio/health/ready" && break; sleep 1; done
+# The bucket is made by the deploy, never by the backend.
+curl -sSf -o /dev/null -X PUT --aws-sigv4 "aws:amz:us-east-1:s3" --user "$STORAGE_ACCESS_KEY:$STORAGE_SECRET_KEY" "http://$STORAGE_ENDPOINT/$STORAGE_BUCKET"
 env_file="$(stack up)"
 set -a; . "$env_file"; set +a
 export CONTRACT_API="$TEST_STACK_API" CONTRACT_EVENT_ID="$TEST_STACK_EVENT_ID" CONTRACT_TAG="$TEST_STACK_TAG" \

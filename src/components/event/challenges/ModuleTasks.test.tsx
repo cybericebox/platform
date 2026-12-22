@@ -125,6 +125,8 @@ describe("theory", () => {
 
     it("builds the frame address from a well-formed id only", () => {
         expect(embedSrc(embed)).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+        // Vimeo is asked not to track the viewer.
+        expect(embedSrc({...embed, provider: "vimeo", video_id: "1084537"})).toBe("https://player.vimeo.com/video/1084537?dnt=1");
         expect(embedSrc({...embed, video_id: "../x?y"})).toBeNull();
     });
 
