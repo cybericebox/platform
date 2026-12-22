@@ -34,12 +34,12 @@ import {PartWaiting} from "./PartWaiting";
 import {TaskPage} from "./TaskPage";
 import {WaitingPage} from "./WaitingPage";
 import {BlockedPage} from "./BlockedPage";
-import {buildBigTasks, hasIntro} from "./bigTaskModel";
+import {buildBigTasks, hasIntro, lockLabel, storyLine} from "./bigTaskModel";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
 import {
-    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, groupKeyOf, formatClock, missingMembers,
+    applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, formatClock, missingMembers,
     parseBoardFilters, type BoardFilters, isTheory,
 } from "./challengeBoardModel";
 
@@ -130,10 +130,8 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const groups = useMemo(() => buildGroups(challenges), [challenges]);
     // A link may name a group that is gone (the organizer changed the view or the groups): it filters nothing.
     const filters = useMemo(() => ({...addressFilters, group: addressFilters.group.filter(key => groups.some(group => group.key === key))}), [addressFilters, groups]);
-    const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages)), [challenges, filters, stages]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
-    const shownGroups = stageGroups.map(group => ({...group, visible: visible.filter(task => groupKeyOf(task) === group.key)}))
-        .filter(group => group.visible.length > 0 || filters.status === "open" && group.challenges.every(task => isTheory(task) || boardStatus(task, stages) === "solved"));
+    const staged = useMemo(() => applyBoardFilters(challenges, {...filters, status: ""}, stages), [challenges, filters, stages]);
     const selected = challenges.find(item => item.EventChallengeID === selectedID) ?? null;
     const toolbar = <BoardFilterBar filters={filters} stages={stages} groups={groups} hasClosed={challenges.some(item => boardStatus(item, stages) === "closed")} hasUnstaged={challenges.some(item => !item.StageID)} onChange={setFilters} />;
     const emptyMessage = nextOpensAt && (filters.status === "" || filters.status === "open") && !filters.stage
@@ -150,9 +148,22 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         setPreparingID(challenge.Infrastructure && !challenge.Lab?.LogicalClosed && !challenge.Closed && !finished ? challenge.EventChallengeID : null);
         setSelectedID(challenge.EventChallengeID);
     };
-    const tileGroups = shownGroups.map(group => ({...group, visible: group.visible.map(task => task.EventChallengeID === preparingID && task.EventChallengeID === selectedID
-        ? {...task, Locked: true, LockedBusy: true, LockedNote: t("challenges.lab.starting")} : task)}));
-    const board = {groups: tileGroups, showDifficulty, acceptedID, onOpen: open, toolbar, emptyMessage, onResetFilters: () => setFilters(DEFAULT_BOARD_FILTERS)};
+    // The tiles stand under their modules, in the order of the list view; a module with nothing to show under the
+    // filters leaves the board, one whose tasks are all solved keeps its name under «open», a closed one says what opens it.
+    const unfiltered = !filters.status && !filters.stage && !filters.group.length;
+    const sections = tasks.flatMap(task => {
+        const mine = task.challenges.filter(item => staged.includes(item));
+        const shown = task.challenges.filter(item => visible.includes(item)).map(item => item.EventChallengeID === preparingID && item.EventChallengeID === selectedID
+            ? {...item, Locked: true, LockedBusy: true, LockedNote: t("challenges.lab.starting")} : item);
+        const done = filters.status === "open" && mine.length > 0 && mine.every(item => isTheory(item) || boardStatus(item, stages) === "solved");
+        if (!shown.length && !done && !(task.lock && unfiltered)) return [];
+        return [{
+            key: task.key, name: task.title, legend: task.lock ? "" : storyLine(task), visible: shown, over: task.over && !task.finished,
+            lock: task.lock ? lockLabel(task.lock) : null,
+            onIntro: !task.lock && hasIntro(task) ? () => openTask(task.key) : null,
+        }];
+    });
+    const board = {sections, showDifficulty, acceptedID, onOpen: open, toolbar, emptyMessage, onResetFilters: () => setFilters(DEFAULT_BOARD_FILTERS)};
     const taskModal = {blocking, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode,
         onAccepted: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => { setAcceptedID(challengeID); onSolved?.(challengeID, result); onRefresh(); },
         onRejected: onRefresh, onHintUnlocked: onRefresh};

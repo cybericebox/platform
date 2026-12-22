@@ -296,3 +296,11 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-fairplay-reports__meta{color:var(--ib-dim);font-size:var(--ib-fs-14)}
 .event-fairplay-report{display:flex;flex-direction:column;gap:var(--ib-4)}
 .event-fairplay-report textarea.ib-input{width:100%;height:auto;min-height:8.5rem;padding:var(--ib-3);line-height:1.4;resize:vertical}
+/* The tiles under their modules: the legend in two lines, the way to the intro, what keeps a module closed. */
+.event-board__legend{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-1) var(--ib-3);margin:0 0 var(--ib-3)}
+.event-board__story{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:70ch;padding:0;border:0;background:none;color:var(--ib-dim);font:var(--ib-fs-13)/1.45 var(--ib-font);text-align:left;cursor:pointer}
+.event-board__story.is-open{display:block;overflow:visible}
+.event-board__intro{padding:0;border:0;background:none;color:var(--ib-ink);font:var(--ib-fs-13)/1.45 var(--ib-font);text-decoration:underline;cursor:pointer}
+.event-board__lock{display:flex;align-items:center;gap:var(--ib-2);margin:0 0 var(--ib-3);color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-board__lock .ib-icon{width:16px;height:16px;flex:none}
+.event-board__note{flex:none;color:var(--ib-dim);font-size:var(--ib-fs-13)}
