@@ -115,6 +115,13 @@ describe("infrastructure workspace", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("ed.c.dev.title web")
   })
 
+  it("says beside each end of a new connection that nothing is chosen, before anything is published", () => {
+    renderWorkspace({ connections: [{ Endpoints: [{ Kind: "device", DeviceID: "", Interface: "" }, { Kind: "device", DeviceID: "", Interface: "" }] }] })
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "ed.c.views.connections" }))
+    fireEvent.click(screen.getByRole("button", { name: /editConnectionN/ }))
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["admin.ex.val.endpointDevice", "admin.ex.val.endpointDevice"])
+  })
+
   it("opens a connection's row in the connections table and removes it after a confirmation", async () => {
     renderWorkspace()
     fireEvent.click(screen.getByRole("button", { name: "ed.c.views.connections" }))

@@ -291,6 +291,18 @@ describe('a state condition whose device is not chosen yet', () => {
   })
 })
 
+describe('a connection with an end not chosen yet', () => {
+  it('leaves the device out of the save, and publish stays blocked', () => {
+    const draft = validDraft()
+    draft.Variants[0].Topology.Connections = [{ Endpoints: [{ Kind: 'device', DeviceID: '', Interface: '' }, { Kind: 'device', DeviceID: '', Interface: '' }] }]
+    // "" is not a UUID: the server would refuse the whole working copy.
+    expect(toSaveDraftInput(draft).Variants[0].Topology.Connections?.[0].Endpoints).toEqual([{ Kind: 'device' }, { Kind: 'device' }])
+    const parsed = draftSchema.safeParse(draft)
+    // One problem per end: «not chosen», not also «refers to something that is gone».
+    expect(parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'))).toEqual(['Variants.0.Topology.Connections.0.Endpoints.0.DeviceID', 'Variants.0.Topology.Connections.0.Endpoints.1.DeviceID'])
+  })
+})
+
 describe('isValidIPv4', () => {
   it.each([
     ['10.0.0.1', true],
