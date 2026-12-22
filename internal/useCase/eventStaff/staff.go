@@ -1003,8 +1003,17 @@ func (u *Staff) ClaimInvitations(ctx context.Context, userID uuid.UUID) error {
 			return platformErr(err, "Failed to check the participants")
 		}
 		if participant {
-			if _, err = repo.CloseStaffInvitation(txCtx, postgres.CloseStaffInvitationParams{Reason: pgtype.Text{String: "refused", Valid: true}, ID: inv.ID}); err != nil {
-				return platformErr(err, "Failed to close the invitation")
+			if err = u.refuse(txCtx, repo, inv, "participant"); err != nil {
+				return err
+			}
+			continue
+		}
+		// The invitation does not outlive the rights of its author: they must still be able to give the role.
+		if still, err := u.authorStillMayGive(txCtx, repo, inv, userID); err != nil {
+			return err
+		} else if !still {
+			if err = u.refuse(txCtx, repo, inv, "author"); err != nil {
+				return err
 			}
 			continue
 		}
@@ -1043,6 +1052,52 @@ func (u *Staff) ClaimInvitations(ctx context.Context, userID uuid.UUID) error {
 		}
 	}
 	return nil
+}
+
+// refuse closes an invitation that will not be claimed and writes why in the journal of the event and in the access journal.
+func (u *Staff) refuse(ctx context.Context, repo Repository, inv postgres.ListClaimableStaffInvitationsRow, why string) error {
+	if _, err := repo.CloseStaffInvitation(ctx, postgres.CloseStaffInvitationParams{Reason: pgtype.Text{String: "refused", Valid: true}, ID: inv.ID}); err != nil {
+		return platformErr(err, "Failed to close the invitation")
+	}
+	facts := eventJournalModel.Facts{"role": inv.RoleKey, "why": why}
+	if err := u.journal(ctx, repo, inv.EventID, uuid.Nil, eventJournalModel.ActionStaffInvitationRefused, inv.ID, nil, facts); err != nil {
+		return err
+	}
+	return u.accessLog(ctx, repo, inv.InvitedBy.UUID, inv.EventID, "invite.withdraw", "invitation", inv.ID, inv.RoleKey, "refused: "+why)
+}
+
+// authorStillMayGive is the check of the grant again, for the author of an invitation, when the address signs in: they exist,
+// hold the staff key at the event and hold the role (with the one exception of the jury role). A person who invited their own
+// address is held to the rule of their own roles. A failure of the check itself is an error; a missing right is false.
+func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv postgres.ListClaimableStaffInvitationsRow, claimer uuid.UUID) (bool, error) {
+	if !inv.InvitedBy.Valid {
+		return false, nil
+	}
+	role, ok := authz.BuiltinRole(authz.RoleName(inv.RoleKey))
+	if !ok || role.Scope != authz.ScopeEvent || role.Name == authz.EventOwner {
+		return false, nil
+	}
+	author := authz.Subject{UserID: inv.InvitedBy.UUID, SignedIn: true}
+	version, err := repo.AccessUserVersion(ctx, author.UserID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, platformErr(err, "Failed to read the author of the invitation")
+	}
+	author.Version = version
+	if author.UserID == claimer {
+		if _, err = u.checkSelf(ctx, repo, inv.EventID, author.UserID, claimer, role.Name); err != nil {
+			return false, nil
+		}
+	}
+	switch err = u.authorize(ctx, author, inv.EventID, role); {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, accessGroupModel.ErrNotHeld.Err()):
+		return false, nil
+	}
+	return false, err
 }
 
 // closeClaimed closes an invitation that the old model has made into a role, in a transaction of its own.

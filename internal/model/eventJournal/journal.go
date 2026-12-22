@@ -88,6 +88,7 @@ const (
 	ActionStaffUntilChanged         = "staff.until_changed"
 	ActionStaffInvited              = "staff.invited"
 	ActionStaffInvitationWithdrawn  = "staff.invitation_withdrawn"
+	ActionStaffInvitationRefused    = "staff.invitation_refused"
 	ActionCaseDecided               = "cases.decided"
 	ActionCaseRevised               = "cases.revised"
 	ActionTeamSuspended             = "team.suspended"

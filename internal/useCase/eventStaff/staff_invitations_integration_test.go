@@ -219,3 +219,43 @@ func TestMigration0285RoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 0, f.invitations())
 }
+
+// An invitation does not outlive the rights of its author: when the address signs in, the author must still hold the staff
+// key and be able to give the role; otherwise the invitation is refused and the journal says so. Nothing is granted "as the
+// person themself".
+func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
+	f := newFixture(t)
+	manager := f.user("manager@x.test", "active", "user")
+	f.grantRow(f.event.ID, manager, "event_manager", nil)
+	for _, a := range []string{"one@x.test", "two@x.test", "three@x.test"} {
+		_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		require.NoError(t, err)
+	}
+	_, err := f.uc.GrantStaff(f.as(manager), f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	require.NoError(t, err)
+	// The manager is removed: their invitations die with their right.
+	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, f.itemFor(f.as(f.owner), authz.EventManager, "manager@x.test").ID))
+	one := f.user("one@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), one))
+	require.Empty(t, f.roles(one))
+	mod := f.user("mod@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
+	require.Empty(t, f.roles(mod))
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_managers WHERE user_id = $1`, mod))
+	require.Equal(t, 2, f.closedAs("refused"))
+	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'staff.invitation_refused'`, f.event.ID))
+
+	// The author is gone altogether.
+	f.exec(`DELETE FROM users WHERE id = $1`, manager)
+	two := f.user("two@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), two))
+	require.Empty(t, f.roles(two))
+	require.Equal(t, 3, f.closedAs("refused"))
+
+	// An author who still holds the right is honoured (the owner's invitation is claimed as before).
+	_, err = f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "four@x.test", Role: authz.EventJury})
+	require.NoError(t, err)
+	four := f.user("four@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), four))
+	require.True(t, f.roles(four)["event_jury"])
+}
