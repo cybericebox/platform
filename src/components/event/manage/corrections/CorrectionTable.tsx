@@ -23,7 +23,7 @@ export function CorrectionTable({teams}: {teams: CorrectionTeam[]}) {
                 <td>{team.TeamName}</td>
                 <td className="ib-num">{place(team.PlaceBefore)} → {place(team.PlaceAfter)}</td>
                 <td className="ib-num">{team.PointsBefore} → {team.PointsAfter}</td>
-                <td>{team.SolvedBefore === team.SolvedAfter ? "" : team.SolvedAfter ? t("manage.corrections.solvedNow") : t("manage.corrections.unsolvedNow")}</td>
+                <td>{team.SolvedBefore === team.SolvedAfter ? "" : team.SolvedAfter > team.SolvedBefore ? t("manage.corrections.solvedNow") : t("manage.corrections.unsolvedNow")}</td>
             </tr>)}</tbody>
         </table>
     </div>;

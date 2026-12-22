@@ -16,7 +16,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const preview = (over: Record<string, unknown> = {}) => ({Fingerprint: "fp1", AttemptsJudged: 3, TeamsNewlySolved: 2, TeamsSolvedEarlier: 0, TeamsUnsolved: 0, HintsRefunded: 0, TeamsInformed: 2, Teams: [{TeamID: ID(1), TeamName: "Сьома зміна", PlaceBefore: 5, PlaceAfter: 3, PointsBefore: 100, PointsAfter: 250, SolvedBefore: false, SolvedAfter: true}], ...over});
+const preview = (over: Record<string, unknown> = {}) => ({Fingerprint: "fp1", AttemptsJudged: 3, TeamsNewlySolved: 2, TeamsSolvedEarlier: 0, TeamsUnsolved: 0, HintsRefunded: 0, TeamsInformed: 2, Teams: [{TeamID: ID(1), TeamName: "Сьома зміна", PlaceBefore: 5, PlaceAfter: 3, PointsBefore: 100, PointsAfter: 250, SolvedBefore: 4, SolvedAfter: 5}], ...over});
 const mount = (onClose = vi.fn()) => {
     api.list.mockResolvedValue([]);
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={onClose} /></QueryClientProvider>);

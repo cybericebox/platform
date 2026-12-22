@@ -22,7 +22,8 @@ const teamRow = z.object({
     TeamID: id, TeamName: z.string().default(""),
     PlaceBefore: z.number().int().nullish().transform(value => value ?? null), PlaceAfter: z.number().int().nullish().transform(value => value ?? null),
     PointsBefore: z.number().default(0), PointsAfter: z.number().default(0),
-    SolvedBefore: z.boolean().default(false), SolvedAfter: z.boolean().default(false),
+    // How many questions the team has solved, before and after: more means this one counts now.
+    SolvedBefore: z.number().int().default(0), SolvedAfter: z.number().int().default(0),
 });
 export const correctionPreviewSchema = z.object({
     Fingerprint: z.string(),
