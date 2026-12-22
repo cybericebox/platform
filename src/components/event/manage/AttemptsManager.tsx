@@ -89,7 +89,7 @@ export function AttemptsManager({initialView = "attempts"}: {initialView?: Journ
 // a flagged solve, or a submission of another team's flag. Links to the
 // integrity page on that team and task; the tooltip names the reasons only.
 function IntegrityMarker({kinds, attempt}: {kinds: string[]; attempt: ManageAttempt}) {
-    const text = markerTooltip(kinds);
+    const text = markerTooltip(kinds, useManager().event.Participation === 1);
     return <EventTooltip content={text}>{id => <Link className="event-journal__flag" href={integrityPageHref({TeamID: attempt.EventTeamID, ChallengeID: attempt.EventChallengeID})} aria-label={text} aria-describedby={id}
         onClick={click => click.stopPropagation()} onKeyDown={key => key.stopPropagation()}><TriangleAlert size={16} aria-hidden="true" /></Link>}</EventTooltip>;
 }

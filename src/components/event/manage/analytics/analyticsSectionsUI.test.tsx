@@ -131,6 +131,17 @@ describe("Integrity", () => {
         expect(journal.get("challengeId")).toBe(challenge);
     });
 
+    it("speaks of participants, not teams, in an individual event", async () => {
+        event.Participation = 0;
+        mockIntegrity();
+        renderWith(<AnalyticsIntegrity />);
+        await screen.findByRole("table");
+        for (const button of screen.getAllByRole("button", {expanded: false})) fireEvent.click(button);
+        expect(screen.getByRole("columnheader", {name: "Учасник"})).toBeTruthy();
+        expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
+        event.Participation = 1;
+    });
+
     it("shows the evidence of every signal, and the review, when a row is expanded", async () => {
         mockIntegrity();
         renderWith(<AnalyticsIntegrity />);

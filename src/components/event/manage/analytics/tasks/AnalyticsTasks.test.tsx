@@ -82,6 +82,19 @@ describe("Tasks", () => {
         expect(screen.getByRole("button", {name: "Експорт CSV"})).toBeTruthy();
     });
 
+    it("speaks of participants, not teams, in an individual event", async () => {
+        event.Participation = 0;
+        mockApi({sensitive: true});
+        renderTasks();
+        await screen.findByText("Pwn 1");
+        expect(screen.getByRole("columnheader", {name: /Учасників пробувало/})).toBeTruthy();
+        fireEvent.click(within(screen.getAllByRole("table")[0]).getByText("Web 1"));
+        const drawer = await screen.findByRole("dialog");
+        await within(drawer).findByText("ICE{wrong}");
+        expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
+        event.Participation = 1;
+    });
+
     it("narrows the list by the search and says so when nothing is left", async () => {
         mockApi({sensitive: false});
         renderTasks();

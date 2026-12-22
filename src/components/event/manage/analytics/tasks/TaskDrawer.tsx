@@ -13,6 +13,7 @@ import {SortHeader} from "@/components/event/manage/TableFilters";
 import {sortRows, type TableSort} from "@/components/event/manage/tableFilterModel";
 import {useTableState} from "@/components/event/manage/useTableState";
 import {t} from "@/i18n/t";
+import {useModeText} from "../modeText";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 import {useAnalyticsAccess} from "../useAnalyticsAccess";
 import {HelpButton} from "./SectionBlock";
@@ -24,10 +25,11 @@ const number = new Intl.NumberFormat("uk-UA");
 const stamp = new Intl.DateTimeFormat("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"});
 
 function HintGroup({title, group, timeLabel}: {title: string; group: AnalyticsHintGroup; timeLabel: string}) {
+    const {tm} = useModeText();
     return <div className="event-analytics-tasks__compare">
         <h3>{title}</h3>
         <dl>
-            <dt>{t("manage.analytics.tasks.detail.hint.teams")}</dt><dd>{number.format(group.Teams)}</dd>
+            <dt>{tm("manage.analytics.tasks.detail.hint.teams")}</dt><dd>{number.format(group.Teams)}</dd>
             <dt>{t("manage.analytics.tasks.detail.hint.solved")}</dt><dd>{number.format(group.Solved)}</dd>
             <dt>{t("manage.analytics.tasks.detail.hint.rate")}</dt><dd>{group.Teams > 0 ? formatPercent(group.SolveRate) : "—"}</dd>
             <dt>{timeLabel}</dt><dd>{formatDuration(group.MedianSeconds)}</dd>
@@ -36,6 +38,7 @@ function HintGroup({title, group, timeLabel}: {title: string; group: AnalyticsHi
 }
 
 function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: string; period: AnalyticsPeriod}) {
+    const {tm} = useModeText();
     const {event} = useManager();
     const access = useAnalyticsAccess(eventID);
     const sensitive = access.data?.Sensitive === true;
@@ -54,13 +57,13 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
     const head = (table: {sort: TableSort; setSort: (sort: TableSort) => void}, column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     return <>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.detail.stats")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.col.tried")} value={number.format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number.format(task.Attempts)})} hint={t("manage.analytics.tasks.col.triedHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number.format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={t("manage.analytics.tasks.col.solvesHint")} />
-            <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={t("manage.analytics.tasks.col.sinceStartHint")} />
+            <AnalyticsStat label={tm("manage.analytics.tasks.col.tried")} value={number.format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number.format(task.Attempts)})} hint={tm("manage.analytics.tasks.col.triedHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.col.solves")} value={number.format(task.Solves)} note={task.TeamsTried > 0 ? t("manage.analytics.tasks.detail.rateNote", {rate: formatPercent(task.SolveRate)}) : undefined} hint={tm("manage.analytics.tasks.col.solvesHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.col.sinceStart")} value={formatDuration(task.MedianSinceStartSeconds)} note={t("manage.analytics.tasks.detail.sinceOpenNote", {time: formatDuration(task.MedianSinceOpenSeconds)})} hint={tm("manage.analytics.tasks.col.sinceStartHint")} />
         </AnalyticsStatGrid>
 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.hintEffect")}>
-            <h3>{t("manage.analytics.tasks.detail.hintEffect")}<HelpButton label={t("manage.analytics.tasks.detail.hintEffect")} hint={t("manage.analytics.tasks.detail.hintEffectHint")} /></h3>
+            <h3>{t("manage.analytics.tasks.detail.hintEffect")}<HelpButton label={t("manage.analytics.tasks.detail.hintEffect")} hint={tm("manage.analytics.tasks.detail.hintEffectHint")} /></h3>
             <div className="event-analytics-tasks__two">
                 <HintGroup title={t("manage.analytics.tasks.detail.hint.with")} group={detail.HintEffect.With} timeLabel={t("manage.analytics.tasks.detail.hint.timeAfterUnlock")} />
                 <HintGroup title={t("manage.analytics.tasks.detail.hint.without")} group={detail.HintEffect.Without} timeLabel={t("manage.analytics.tasks.detail.hint.timeFromStart")} />
@@ -68,11 +71,11 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         </section>
 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.failed")}>
-            <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={t("manage.analytics.tasks.detail.failedHint")} /></h3>
+            <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={tm("manage.analytics.tasks.detail.failedHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
+                <ManageTable cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={tm("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
                     head={<tr>
-                        {head(failed, "team", t("manage.analytics.tasks.detail.col.team"))}
+                        {head(failed, "team", tm("manage.analytics.tasks.detail.col.team"))}
                         {head(failed, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
                         {head(failed, "last", t("manage.analytics.tasks.detail.col.lastAttempt"))}
                         {head(failed, "hints", t("manage.analytics.tasks.detail.col.hints"), true)}
@@ -94,7 +97,7 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
                     head={<tr>
                         {head(answers, "answer", t("manage.analytics.tasks.detail.col.answer"))}
                         {head(answers, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
-                        {head(answers, "teams", t("manage.analytics.tasks.detail.col.teams"), true)}
+                        {head(answers, "teams", tm("manage.analytics.tasks.detail.col.teams"), true)}
                         {head(answers, "last", t("manage.analytics.tasks.detail.col.lastAt"))}
                     </tr>}>
                     <tbody>{answerRows.map(answer => <tr key={answer.Answer}>
