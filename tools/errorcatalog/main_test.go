@@ -54,3 +54,41 @@ func TestUkrainianCatalogComplete(t *testing.T) {
 		}
 	}
 }
+
+func writeModel(t *testing.T, src string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/errors.go", []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// A detail code above 99 would run into the next object and show another error's text: the generator refuses it.
+func TestGenerateRefusesADetailCodeAbove99(t *testing.T) {
+	dir := writeModel(t, `package x
+var ErrA = err.ErrConflict.WithObjectCode(model.EventObjectCode).WithMessage("a").WithDetailCode(111)
+`)
+	if _, err := generate(dir); err == nil || !strings.Contains(err.Error(), "between 1 and 99") {
+		t.Fatalf("want the detail code refused, got %v", err)
+	}
+}
+
+// Two errors with the same full code are one entry of the catalog: the generator refuses it.
+func TestGenerateRefusesTwoErrorsWithTheSameCode(t *testing.T) {
+	dir := writeModel(t, `package x
+var ErrA = err.ErrConflict.WithObjectCode(model.EventObjectCode).WithMessage("a").WithDetailCode(5)
+var ErrB = err.ErrConflict.WithObjectCode(model.EventObjectCode).WithMessage("b").WithDetailCode(5)
+`)
+	if _, err := generate(dir); err == nil || !strings.Contains(err.Error(), "already the code") {
+		t.Fatalf("want the duplicate refused, got %v", err)
+	}
+}
+
+// The text of a fair play code is its own: no other error answers to it.
+func TestFairPlayCodesAreTheirOwn(t *testing.T) {
+	en := loadCatalog(t, "errors.en.json")
+	if en["74002"] != "The case is already decided" {
+		t.Fatalf("code 74002: %q", en["74002"])
+	}
+}

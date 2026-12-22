@@ -78,6 +78,7 @@ var objectByName = map[string]int{
 	"ConsoleObjectCode":            37,
 	"SecondFactorObjectCode":       38,
 	"AccessGroupObjectCode":        39,
+	"FairPlayObjectCode":           40,
 }
 
 // declRe captures one builder chain: var name, base error, object constant, and
@@ -100,6 +101,7 @@ func main() {
 // generate scans every non-test .go file under the roots and renders the catalog.
 func generate(roots ...string) (string, error) {
 	catalog := map[string]string{}
+	owner := map[string]string{} // full code → the error that has it
 	for _, root := range roots {
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
@@ -131,7 +133,15 @@ func generate(roots ...string) (string, error) {
 					return fmt.Errorf("%s: unknown object constant %q (add it to objectByName)", path, objName)
 				}
 
+				// The full code is object*100 + detail: a detail above 99 runs into the next object and shows another object's text.
+				if detail < 1 || detail > 99 {
+					return fmt.Errorf("%s: detail code %d of %q must be between 1 and 99", path, detail, string(m[1]))
+				}
 				full := inform*10000 + obj*100 + detail
+				if prev, dup := owner[strconv.Itoa(full)]; dup {
+					return fmt.Errorf("%s: code %d of %q is already the code of %q", path, full, string(m[1]), prev)
+				}
+				owner[strconv.Itoa(full)] = string(m[1])
 				msg := ""
 				if mm := msgRe.FindSubmatch(m[0]); mm != nil {
 					msg = string(mm[1])
