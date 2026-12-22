@@ -113,7 +113,8 @@ export function filterChips(specs: FilterSpec[], drafts: FilterDrafts): {key: st
         else if ("Type" in filter && filter.Type === "number" && filter.From !== undefined && filter.From === filter.To) value = t("manage.table.filters.eqValue", {value: String(filter.From)});
         else if ("Type" in filter && filter.FromExclusive) value = t("manage.table.filters.gtValue", {value: String(filter.From)});
         else if ("Type" in filter && filter.ToExclusive) value = t("manage.table.filters.ltValue", {value: String(filter.To)});
-        else if ("Values" in filter) value = filter.Values.map(item => spec.options?.find(option => option.value === item)?.label ?? item).join(", ");
+        // A single choice is an id from the address: until its list has loaded there is no name to show, never the id.
+        else if ("Values" in filter) value = filter.Values.map(item => spec.options?.find(option => option.value === item)?.label ?? (spec.kind === "one" ? "…" : item)).join(", ");
         else if ("Type" in filter) {
             const show = (bound: number | string | undefined) => bound === undefined ? undefined
                 : filter.Type === "date" && (spec.mode ?? "datetime") === "datetime" ? dateLabel.format(new Date(bound))

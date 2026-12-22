@@ -26,10 +26,12 @@
 .event-analytics-tasks__task-head{display:block;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A phone scrolls the matrix sideways: the team column stays in place. */
 @media(max-width:760px){
-  .event-analytics-tasks__table--matrix :is(th,td):first-child{position:sticky;left:0;z-index:1;max-width:140px;background:var(--ib-surface);border-right:1px solid var(--ib-line);overflow-wrap:anywhere;white-space:normal}
+  .event-analytics-tasks__table--matrix :is(th,td):first-child{position:sticky;left:0;z-index:1;min-width:120px;background:var(--ib-surface);border-right:1px solid var(--ib-line);white-space:normal}
   .event-analytics-tasks__table--matrix thead th:first-child{z-index:2}
   .event-analytics-tasks__table--matrix td.event-manage-table__state{position:static;max-width:none;border-right:0}
 }
+/* On a phone card rows scroll with the page, not inside a small block. */
+@media(max-width:640px){.event-analytics-tasks__table .event-manage-table.event-manage-table--cards{height:auto}}
 .event-analytics-tasks__chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);padding:var(--ib-3) var(--ib-5) 0}
 .event-analytics-tasks__chip{display:inline-flex;align-items:center;gap:var(--ib-1);height:24px;padding:0 var(--ib-1) 0 var(--ib-2);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12)}
 .event-analytics-tasks__chip button{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:var(--ib-r-sm);background:none;color:var(--ib-dim);cursor:pointer}
