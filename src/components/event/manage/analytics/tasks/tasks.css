@@ -45,4 +45,6 @@
 .event-analytics-drawer__state>*{flex:1 1 auto}
 .event-analytics-drawer__section{display:grid;gap:var(--ib-2)}
 .event-analytics-drawer__section>h3{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-analytics-drawer__variant{display:grid;gap:var(--ib-2);min-width:0}
+.event-analytics-drawer__variant>h4{font-size:var(--ib-fs-13);color:var(--ib-dim);font-weight:var(--ib-w-regular)}
 .event-analytics-drawer__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin-top:var(--ib-1)}

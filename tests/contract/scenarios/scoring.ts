@@ -6,6 +6,7 @@ import * as manage from "@/api/manage";
 import * as challenges from "@/api/manageChallenges";
 import * as stages from "@/api/manageStages";
 import * as corrections from "@/api/manageCorrections";
+import * as analytics from "@/api/manageAnalyticsTasks";
 import * as results from "@/api/manageResults";
 
 type Table = manage.PointsTable;
@@ -115,6 +116,13 @@ export function scoringAndChoices() {
             const on = await manage.putManageConfig(E, manage.manageConfigInput({...config, PartialPoints: true}));
             expect(on.PartialPoints).toBe(true);
             expect((await manage.putManageConfig(E, manage.manageConfigInput({...on, PartialPoints: false}))).PartialPoints).toBe(false);
+        });
+
+        it("the analytics of a choice task counts the teams of each option", async () => {
+            as("org");
+            const choices = await analytics.getAnalyticsChoices(E, challengeID);
+            expect(choices.Type).toBe("one");
+            expect(choices.Variants[0].Options.find(option => option.ID === right)).toMatchObject({Correct: true, Teams: 1});
         });
 
         it("another answer of a choice task is read, previewed and accepted", async () => {
