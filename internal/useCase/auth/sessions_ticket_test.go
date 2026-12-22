@@ -27,6 +27,7 @@ var testLifetimes = session.Lifetimes{Idle: time.Hour, Absolute: 48 * time.Hour}
 func sessionUC(t *testing.T, rt *session.Runtime) (*auth.AuthUseCase, *postgresMocks.MockQuerier) {
 	t.Helper()
 	repo := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{
 		Repo: repo, Password: password.New(password.Config{HashCost: 4}), Sessions: rt,
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("test")},

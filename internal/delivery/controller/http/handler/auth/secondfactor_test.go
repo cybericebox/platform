@@ -46,7 +46,19 @@ func (f *fakeUC) BeginPasskeyStepUp(context.Context, uuid.UUID) (authUseCase.Pas
 func (f *fakeUC) StepUp(context.Context, uuid.UUID, authUseCase.StepUpRequest) (secondFactorModel.StepUp, error) {
 	return secondFactorModel.StepUp{}, nil
 }
-func (f *fakeUC) SignInWithRecoveryCode(context.Context, string, string, string, string, authModel.SessionMetadata) (string, string, error) {
+func (f *fakeUC) SecondStepState(context.Context, string) (authUseCase.SecondStepMethods, error) {
+	return authUseCase.SecondStepMethods{TOTP: true}, nil
+}
+func (f *fakeUC) SecondStepTOTP(context.Context, string, string, authModel.SessionMetadata) (string, string, error) {
+	return "", "", nil
+}
+func (f *fakeUC) BeginSecondStepPasskey(context.Context, string) (authUseCase.PasskeyCeremony, error) {
+	return authUseCase.PasskeyCeremony{}, nil
+}
+func (f *fakeUC) SecondStepPasskey(context.Context, string, string, []byte, authModel.SessionMetadata) (string, string, error) {
+	return "", "", nil
+}
+func (f *fakeUC) SecondStepRecovery(context.Context, string, string, authModel.SessionMetadata) (string, string, error) {
 	return "", "", nil
 }
 
@@ -82,8 +94,8 @@ func (f *factorUC) StepUp(_ context.Context, _ uuid.UUID, req authUseCase.StepUp
 	f.stepUp = req
 	return secondFactorModel.StepUp{At: time.Now(), Method: req.Method}, f.err
 }
-func (f *factorUC) SignInWithRecoveryCode(_ context.Context, email, password, code, _ string, _ authModel.SessionMetadata) (string, string, error) {
-	f.user, f.password, f.totpCode = email, password, code
+func (f *factorUC) SecondStepRecovery(_ context.Context, mark, code string, _ authModel.SessionMetadata) (string, string, error) {
+	f.user, f.totpCode = mark, code
 	return "cookie", "https://id.example.test/profile/", f.err
 }
 
@@ -163,7 +175,7 @@ func TestStepUpErrorsKeepTheirStatus(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 }
 
-func TestRecoverySignInStartsTheSession(t *testing.T) {
+func TestTheSecondStepTakesItsMarkFromTheCookieAndStartsTheSession(t *testing.T) {
 	uc := &factorUC{fakeUC: &fakeUC{}}
 	prot := &fakeProt{}
 	gin.SetMode(gin.TestMode)
@@ -171,17 +183,27 @@ func TestRecoverySignInStartsTheSession(t *testing.T) {
 	r.Use(response.WithErrorHandler)
 	api := r.Group("api")
 	authHandler.NewAuthAPIHandler(uc, prot, testAuthConfig).Init(api, api)
+	post := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/sign-in/second-step/recovery", strings.NewReader(`{"Code":"AAAA-BBBB-CCCC"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: "cib_second_step", Value: "mark"})
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
 
-	w := call(r, http.MethodPost, "/api/auth/sign-in/recovery", `{"Email":"a@b.test","Password":"p","Code":"AAAA-BBBB-CCCC"}`)
+	w := post()
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Equal(t, "cookie", prot.capturedSessionCookie)
-	require.Equal(t, [3]string{"a@b.test", "p", "AAAA-BBBB-CCCC"}, [3]string{uc.user, uc.password, uc.totpCode})
+	require.Equal(t, [2]string{"mark", "AAAA-BBBB-CCCC"}, [2]string{uc.user, uc.totpCode})
+	require.Contains(t, w.Header().Get("Set-Cookie"), "cib_second_step=; Path=/api/auth; Max-Age=0; HttpOnly; Secure")
 
 	uc.err = secondFactorModel.ErrRecoverySignInFailed.Err()
 	prot.capturedSessionCookie = ""
-	w = call(r, http.MethodPost, "/api/auth/sign-in/recovery", `{"Email":"a@b.test","Code":"x"}`)
+	w = post()
 	require.Equal(t, http.StatusUnauthorized, w.Code)
 	require.Empty(t, prot.capturedSessionCookie)
+	require.Empty(t, w.Header().Get("Set-Cookie"), "a wrong answer keeps the mark")
 }
 
 func TestSecondFactorStatusShowsOnlyAFreshStepUp(t *testing.T) {
