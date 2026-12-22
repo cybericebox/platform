@@ -11353,6 +11353,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/forms": {
             "get": {
+                "description": "WaitingChecks and WaitingSince (the answers that wait for a decision) are present only for a caller who may decide on forms.",
                 "produces": [
                     "application/json"
                 ],
@@ -17744,7 +17745,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/run/pulse": {
             "get": {
-                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).",
+                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened, and the forms with answers that wait for a decision (WaitingChecks, only for a caller who may decide on forms). Computed once per event and shared by every organiser (10 seconds).",
                 "produces": [
                     "application/json"
                 ],
@@ -40474,7 +40475,7 @@ const docTemplate = `{
                     }
                 },
                 "WaitingChecks": {
-                    "description": "WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive).",
+                    "description": "WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive). Absent for a caller who\nmay not decide on forms.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/event.runPulseWaitingChecksResponse"
@@ -40537,9 +40538,33 @@ const docTemplate = `{
                     "description": "Count: the answers to forms that wait for an organiser (a team counts once); OldestSince: since when the oldest waits.",
                     "type": "integer"
                 },
+                "Forms": {
+                    "description": "Forms: the forms they wait in, the most waiting first, then the longest waiting.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseWaitingFormResponse"
+                    }
+                },
                 "OldestSince": {
                     "type": "string",
                     "x-nullable": true
+                }
+            }
+        },
+        "event.runPulseWaitingFormResponse": {
+            "type": "object",
+            "properties": {
+                "Count": {
+                    "type": "integer"
+                },
+                "FormID": {
+                    "type": "string"
+                },
+                "Since": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "string"
                 }
             }
         },

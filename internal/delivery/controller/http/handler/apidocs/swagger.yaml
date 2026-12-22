@@ -4888,8 +4888,9 @@ definitions:
       WaitingChecks:
         allOf:
         - $ref: '#/definitions/event.runPulseWaitingChecksResponse'
-        description: 'WaitingChecks: the answers of forms that wait for a decision
-          of an organiser (accept, return, waive).'
+        description: |-
+          WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive). Absent for a caller who
+          may not decide on forms.
     type: object
   event.runPulseStuckResponse:
     properties:
@@ -4929,9 +4930,26 @@ definitions:
         description: 'Count: the answers to forms that wait for an organiser (a team
           counts once); OldestSince: since when the oldest waits.'
         type: integer
+      Forms:
+        description: 'Forms: the forms they wait in, the most waiting first, then
+          the longest waiting.'
+        items:
+          $ref: '#/definitions/event.runPulseWaitingFormResponse'
+        type: array
       OldestSince:
         type: string
         x-nullable: true
+    type: object
+  event.runPulseWaitingFormResponse:
+    properties:
+      Count:
+        type: integer
+      FormID:
+        type: string
+      Since:
+        type: string
+      Title:
+        type: string
     type: object
   event.runPulseWrongAnswerResponse:
     properties:
@@ -23892,6 +23910,8 @@ paths:
       - events
   /events/{id}/manage/forms:
     get:
+      description: WaitingChecks and WaitingSince (the answers that wait for a decision)
+        are present only for a caller who may decide on forms.
       parameters:
       - description: event ID
         in: path
@@ -27952,8 +27972,9 @@ paths:
     get:
       description: Teams active and total, solves, failed machines, the same wrong
         answer from several teams (answer texts only with the right to read answers),
-        stuck teams and tasks nobody opened. Computed once per event and shared by
-        every organiser (10 seconds).
+        stuck teams and tasks nobody opened, and the forms with answers that wait
+        for a decision (WaitingChecks, only for a caller who may decide on forms).
+        Computed once per event and shared by every organiser (10 seconds).
       parameters:
       - description: event ID
         in: path

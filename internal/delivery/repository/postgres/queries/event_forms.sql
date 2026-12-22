@@ -683,6 +683,7 @@ WHERE id = sqlc.arg(id)
 -- The answers that wait for an organiser, per form: a person for a requirement of a person, a team once for a requirement of a
 -- team. The oldest says how long the longest has waited.
 SELECT version.form_id,
+       form.title::text                    AS title,
        count(DISTINCT CASE
                           WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
                               THEN assignment.id::text || ':' || participant.team_id::text
@@ -691,12 +692,13 @@ SELECT version.form_id,
        min(delivery.submitted_at)::timestamptz AS oldest_since
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
          JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
          JOIN event_participants participant
               ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.state = 'submitted'
-GROUP BY version.form_id;
+GROUP BY version.form_id, form.title;
 
 -- name: GetEventFormUserTeam :one
 -- The team a person is in now (null: none), the team an answer to a requirement of a team is written for.

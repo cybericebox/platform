@@ -1376,6 +1376,7 @@ func (h *Handler) listParticipantFormAnswers(ctx *gin.Context) {
 
 // listForms godoc
 // @Summary List event forms
+// @Description WaitingChecks and WaitingSince (the answers that wait for a decision) are present only for a caller who may decide on forms.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -1386,12 +1387,34 @@ func (h *Handler) listForms(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
 	values, err := h.useCase.ListEventForms(ctx, id)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	// How many answers wait is for the one who may decide on them; for anybody else the fields are absent, not zero.
+	decides, err := h.mayDecideOnForms(ctx, id, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !decides {
+		values = withoutWaitingChecks(values)
+	}
 	response.AbortWithData(ctx, values)
+}
+
+// withoutWaitingChecks leaves out of the list of forms how many answers wait (the fields are omitted when empty, so they are absent).
+func withoutWaitingChecks(values []eventUseCase.EventFormView) []eventUseCase.EventFormView {
+	for i := range values {
+		values[i].WaitingChecks, values[i].WaitingSince = 0, nil
+	}
+	return values
 }
 
 // createForm godoc
