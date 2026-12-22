@@ -62,6 +62,7 @@ import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from ".
 import { ProposeDialog } from "./ProposeDialog"
 import { SuitabilityBadge } from "./catalog/CatalogCells"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
+import { functionalAllowed } from "@/lib/consent"
 
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
 type Props = { exerciseId: string | null; versionId: string | null; eventId?: string | null }
@@ -196,7 +197,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
     setPosition((current) => {
       const next = { ...current, [key]: value }
       if (positionKey) {
-        try { window.localStorage.setItem(positionKey, JSON.stringify(next)) } catch { /* best effort */ }
+        try { if (functionalAllowed()) window.localStorage.setItem(positionKey, JSON.stringify(next)) } catch { /* best effort */ }
       }
       return next
     })

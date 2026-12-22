@@ -26,14 +26,18 @@ describe("ConsentBanner", () => {
   })
 
   it("is hidden once a choice exists", () => {
-    document.cookie = "cib_consent=analytics:denied; path=/"
+    document.cookie = "cib_consent=analytics:denied,functional:denied; path=/"
     render(<ConsentBanner gaId="G-TEST" />)
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
-  it("is hidden when GA is not configured", () => {
+  it("asks without GA too (the functional category), with no analytics switch", () => {
     render(<ConsentBanner gaId="" />)
-    expect(screen.queryByRole("dialog")).toBeNull()
+    click("Налаштувати")
+    expect(screen.queryByRole("switch", { name: "Аналітика" })).toBeNull()
+    expect(screen.getByRole("switch", { name: "Функціональні" })).not.toBeChecked()
+    click("Зберегти вибір")
+    expect(document.cookie).toContain("cib_consent=analytics:denied,functional:denied")
   })
 
   it("accept all grants analytics and hides", () => {
@@ -49,7 +53,7 @@ describe("ConsentBanner", () => {
     render(<ConsentBanner gaId="G-TEST" />)
     click("Налаштувати")
     expect(panel()).toHaveFocus()
-    const [necessary, analytics] = screen.getAllByRole("switch")
+    const [necessary, , analytics] = screen.getAllByRole("switch")
     expect(necessary).toBeChecked()
     expect(necessary).toBeDisabled()
     expect(analytics).not.toBeChecked()
@@ -83,7 +87,7 @@ describe("ConsentBanner", () => {
   })
 
   it(`"Cookie settings" opens the panel with focus inside; Esc closes it unchanged`, () => {
-    document.cookie = "cib_consent=analytics:granted; path=/"
+    document.cookie = "cib_consent=analytics:granted,functional:denied; path=/"
     render(<ConsentBanner gaId="G-TEST" />)
     act(() => openConsentSettings())
     expect(panel()).toHaveFocus()
@@ -110,9 +114,10 @@ describe("ConsentBanner", () => {
 describe("ConsentBanner without GA", () => {
   afterEach(clear)
 
-  it("never asks on its own but opens the panel on request", () => {
+  it("opens the panel on request once a choice exists", () => {
+    document.cookie = "cib_consent=analytics:denied,functional:denied; path=/"
     render(<ConsentBanner />)
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
     act(() => openConsentSettings())
     expect(panel()).toBeInTheDocument()
   })

@@ -1,4 +1,5 @@
 import { STORAGE_BACK } from "@/lib/storageKeys"
+import { functionalAllowed } from "@/lib/consent"
 /**
  * backLink.ts — where the "back" arrow leads, one copy per app (id, exercises; keep them identical).
  *
@@ -80,7 +81,7 @@ export function resolveBack(
   const fresh = fromReturnTo ?? (fromReferrer && new URL(fromReferrer.href).hostname !== currentHost.toLowerCase() ? fromReferrer : null)
   try {
     if (fresh) {
-      storage?.setItem(STORAGE_BACK, fresh.href)
+      if (functionalAllowed()) storage?.setItem(STORAGE_BACK, fresh.href)
       return fresh
     }
     return classifyBack(storage?.getItem(STORAGE_BACK), hosts)

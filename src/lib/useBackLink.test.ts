@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 import { backLabel } from "./backLink"
 import { resolveIdBack } from "./useBackLink"
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
+
 vi.mock("@/lib/origins", () => ({
   mainHost: "cybericebox.local",
   eventDomain: "cybericebox.local",

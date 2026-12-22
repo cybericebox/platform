@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { LAB_LAYOUTS_KEY, pruneLayouts, readLayout, removeLayout, saveLayout, withLayout } from "./labLayout"
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
+
 const layout = { nodes: { a: { x: 1, y: 2 } }, labels: {}, portLabels: {} }
 
 describe("labLayout", () => {

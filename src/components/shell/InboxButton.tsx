@@ -31,6 +31,7 @@ import {
 import { keepBrand } from "@/i18n/brand"
 import { STORAGE_INBOX_READ } from "@/lib/storageKeys"
 import { PULSE_SITE, pulseNow, subscribePulse, latestPulse } from "@/lib/pulse"
+import { functionalAllowed } from "@/lib/consent"
 
 // Dropdown height cap, the same in every app: tune it here.
 const panelMaxHeight = "max-h-[min(28rem,calc(100vh-6rem))]"
@@ -287,6 +288,8 @@ export function InboxButton({ defaultTab = "all", event }: InboxButtonProps = {}
 
   function announceRead() {
     try {
+      // The signal to other tabs is a functional entry: without consent they learn on the next pulse.
+      if (!functionalAllowed()) return
       const previous = window.localStorage.getItem(STORAGE_INBOX_READ)
       window.localStorage.setItem(STORAGE_INBOX_READ, previous === "1" ? "0" : "1")
     } catch { /* The next pulse still synchronizes read state. */ }

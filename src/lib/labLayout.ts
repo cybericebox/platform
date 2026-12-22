@@ -1,3 +1,5 @@
+import { functionalAllowed } from "@/lib/consent"
+import { STORAGE_LAB_LAYOUTS } from "@/lib/storageKeys"
 /**
  * labLayout.ts — the author's own arrangement of a running lab's topology (dragged devices and
  * labels) and the other view choices of the test lab page. Everything stays in this browser:
@@ -5,7 +7,7 @@
  * access is guarded and the page works without it.
  */
 
-export const LAB_LAYOUTS_KEY = "cib_lab_layouts"
+export const LAB_LAYOUTS_KEY = STORAGE_LAB_LAYOUTS
 export const LAB_SIDEBAR_COLLAPSED_KEY = "cib_lab_sidebar_collapsed"
 export const LAB_TOPOLOGY_SHOWN_KEY = "cib_lab_topology_shown"
 export const LAB_TOPOLOGY_WIDTH_KEY = "cib_lab_topology_width"
@@ -42,7 +44,7 @@ function readMap(): Record<string, LabLayout> {
 function writeMap(map: Record<string, LabLayout>) {
   try {
     if (Object.keys(map).length === 0) window.localStorage.removeItem(LAB_LAYOUTS_KEY)
-    else window.localStorage.setItem(LAB_LAYOUTS_KEY, JSON.stringify(map))
+    else if (functionalAllowed()) window.localStorage.setItem(LAB_LAYOUTS_KEY, JSON.stringify(map))
   } catch { /* the arrangement just lives for this visit */ }
 }
 

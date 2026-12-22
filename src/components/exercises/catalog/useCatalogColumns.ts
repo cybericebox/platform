@@ -9,6 +9,7 @@ import {
   NAME_COLUMN, type CatalogColumn, type CatalogLayout, type ColumnSetting,
 } from "@/lib/catalogColumns"
 import { STORAGE_CATALOG_COLUMNS } from "@/lib/storageKeys"
+import { functionalAllowed } from "@/lib/consent"
 
 function readLocal(): CatalogLayout | null {
   try {
@@ -20,7 +21,7 @@ function readLocal(): CatalogLayout | null {
 }
 
 function writeLocal(layout: CatalogLayout) {
-  try { window.localStorage.setItem(STORAGE_CATALOG_COLUMNS, JSON.stringify(layoutToStored(layout))) } catch { /* private mode: the profile still has them */ }
+  try { if (functionalAllowed()) window.localStorage.setItem(STORAGE_CATALOG_COLUMNS, JSON.stringify(layoutToStored(layout))) } catch { /* private mode: the profile still has them */ }
 }
 
 export type CatalogColumnsState = {
