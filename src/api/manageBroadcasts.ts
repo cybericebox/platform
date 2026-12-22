@@ -22,6 +22,8 @@ const broadcastSchema = z.object({
     Channels: list(z.string()), Subject: text, Preheader: text, EmailBody: z.unknown(), EmailStyling: z.unknown(),
     InAppTitle: text, InAppBody: text, InAppLink: text, Audience: audienceSchema,
     RecipientCount: z.number().int(), SentCount: z.number().int(), FailedCount: z.number().int(),
+    // Deliberately not sent (an address that takes no mail); not part of SentCount.
+    SkippedCount: z.number().int().nullish().transform(value => value ?? 0),
     Status: z.enum(["sending", "done", "failed"]).catch("sending"),
     CreatedAt: z.string(), FinishedAt: z.string().nullable(),
 });

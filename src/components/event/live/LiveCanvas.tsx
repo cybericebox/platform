@@ -323,7 +323,7 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
             <td className={fit.names[index].lines === 2 ? "live-table__name is-wrap" : "live-table__name"} style={{fontSize: fit.names[index].font}} title={team.TeamName}>
                 {legend?.has(team.TeamID) && <i className="live-table__legend" style={{background: legend.get(team.TeamID)}} aria-hidden="true" />}
                 {progress.initials && <i className="live-table__avatar" style={{"--live-avatar": paint.get(team.TeamID) ?? "var(--ib-live-other)"} as CSSProperties} aria-hidden="true">{liveInitials(team.TeamName)}</i>}
-                {rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}
+                <span className="live-table__label">{rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}</span>
                 {barMax !== null && !pointsCell && <span className="live-table__bar" aria-hidden="true"><i style={{"--live-bar": Math.max(0, Math.min(1, team.Points / barMax))} as CSSProperties} /></span>}
             </td>
             {pointsCell ? <td className="live-table__progress" style={{paddingInline: pad}}>

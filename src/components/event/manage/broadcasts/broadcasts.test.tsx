@@ -12,6 +12,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 vi.mock("react-hot-toast", () => ({toast: {success: vi.fn(), error: vi.fn()}}));
 
 import {BroadcastCompose} from "./BroadcastCompose";
+import {broadcastRefreshMs} from "./broadcastModel";
 import {BroadcastDetails} from "./BroadcastDetails";
 import {BroadcastHistory} from "./BroadcastHistory";
 import {composeValidation, emptyDraft} from "./broadcastModel";
@@ -121,6 +122,23 @@ describe("Broadcast: details", () => {
         expect(rows[0].textContent).toContain("bad@example.com");
         expect(rows[1].textContent).toContain("ok@example.com");
         expect(calls.some(call => call.path.endsWith("/deliveries?page=1&pageSize=50"))).toBe(true);
+    });
+
+    it("shows the skipped recipients apart from the sent ones, and keeps reading while letters are going", async () => {
+        mockServer(call => call.path.includes("/deliveries") ? {Total: 1, Items: [
+            {DispatchID: uuid(20), RecipientUserID: uuid(30), RecipientEmail: "a@example.test", DispatchStatus: "done", Channel: "email", TargetStatus: "done", Error: "Пропущено: зарезервований домен"},
+        ]} : call.path.includes("/preview") ? {Subject: "s", Preheader: "", HTML: "<p>x</p>"} : broadcast(1, {SentCount: 37, FailedCount: 0, SkippedCount: 3}));
+        wrap(<BroadcastDetails broadcastID={uuid(1)} />);
+        expect(await screen.findByText("Пропущено: 3 (адреса не приймає листи)")).toBeTruthy();
+        const table = await screen.findByRole("table");
+        await waitFor(() => expect(within(table).getByText("Пропущено")).toBeTruthy());
+
+        const at = Date.parse("2026-09-29T07:30:00Z");
+        const counts = {Status: "done", RecipientCount: 4, SentCount: 0, FailedCount: 0, SkippedCount: 0, CreatedAt: "2026-09-29T07:30:00Z"};
+        expect(broadcastRefreshMs(counts, at + 60_000)).toBe(3000);
+        expect(broadcastRefreshMs({...counts, SentCount: 1, SkippedCount: 3}, at + 60_000)).toBe(false);
+        expect(broadcastRefreshMs(counts, at + 11 * 60_000)).toBe(false);
+        expect(broadcastRefreshMs({...counts, Status: "sending"}, at + 11 * 60_000)).toBe(3000);
     });
 
     it("shows a load error with a retry", async () => {

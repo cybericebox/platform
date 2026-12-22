@@ -4989,6 +4989,8 @@
   "manage.broadcasts.col.audience": "Audience",
   "manage.broadcasts.col.recipients": "Recipients",
   "manage.broadcasts.col.sent": "Sent",
+  "manage.broadcasts.skipped": "Skipped: {count} (the address takes no mail)",
+  "manage.broadcasts.skippedStatus": "Skipped",
   "manage.broadcasts.col.failed": "Failed",
   "manage.broadcasts.col.status": "Status",
   "manage.broadcasts.col.author": "Author",

@@ -4989,6 +4989,8 @@
   "manage.broadcasts.col.audience": "Аудиторія",
   "manage.broadcasts.col.recipients": "Отримувачі",
   "manage.broadcasts.col.sent": "Надіслано",
+  "manage.broadcasts.skipped": "Пропущено: {count} (адреса не приймає листи)",
+  "manage.broadcasts.skippedStatus": "Пропущено",
   "manage.broadcasts.col.failed": "Помилки",
   "manage.broadcasts.col.status": "Статус",
   "manage.broadcasts.col.author": "Автор",

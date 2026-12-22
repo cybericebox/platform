@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {keepPreviousData, useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {ArrowLeft} from "lucide-react";
 import {mailResultLabels} from "@/api/manageMail";
 import {getEventBroadcast, getEventBroadcastDeliveries, type BroadcastDelivery} from "@/api/manageBroadcasts";
@@ -12,7 +12,7 @@ import {t} from "@/i18n/t";
 import {useManager} from "../ManagerShell";
 import {ManageTable} from "../ManageTable";
 import {NotificationPreview} from "../notifications/NotificationPreview";
-import {audienceLabel, broadcastSampleValues, broadcastTitle, channelLabel, channelsLabel, inAppPreviewInput} from "./broadcastModel";
+import {audienceLabel, broadcastRefreshMs, broadcastSampleValues, broadcastTitle, channelLabel, channelsLabel, inAppPreviewInput} from "./broadcastModel";
 import {BroadcastStatus, formatBroadcastTime} from "./BroadcastHistory";
 import "./broadcasts.css";
 import {zoneOffset} from "@/utils/dateTime";
@@ -21,6 +21,8 @@ const PAGE = 50;
 
 function deliveryStatus(delivery: BroadcastDelivery): {label: string; className: string} {
     const status = delivery.TargetStatus || delivery.DispatchStatus;
+    // Done with a note: deliberately not sent.
+    if (status === "done" && delivery.Error) return {label: t("manage.broadcasts.skippedStatus"), className: "is-1"};
     if (status === "done") return {label: mailResultLabels.done, className: "is-2"};
     if (status === "error") return {label: mailResultLabels.error, className: "is-3"};
     return {label: t("manage.mail.journal.pending"), className: "is-1"};
@@ -35,10 +37,12 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
         queryKey: ["event-manage-broadcast", eventID, broadcastID], queryFn: () => getEventBroadcast(eventID, broadcastID),
         refetchOnWindowFocus: false, retry: false,
         // While it is still going out the counters move.
-        refetchInterval: query => query.state.data?.Status === "sending" ? 5000 : false,
+        refetchInterval: query => query.state.data ? broadcastRefreshMs(query.state.data) : false,
     });
     const deliveries = useInfiniteQuery({
-        queryKey: ["event-manage-broadcast-deliveries", eventID, broadcastID, broadcast.data?.Status, broadcast.data?.SentCount, broadcast.data?.FailedCount],
+        queryKey: ["event-manage-broadcast-deliveries", eventID, broadcastID, broadcast.data?.Status, broadcast.data?.SentCount, broadcast.data?.FailedCount, broadcast.data?.SkippedCount],
+        // A new count keeps the rows on screen until the new ones arrive.
+        placeholderData: keepPreviousData,
         enabled: !!broadcast.data, refetchOnWindowFocus: false, retry: false, initialPageParam: 1,
         queryFn: ({pageParam}) => getEventBroadcastDeliveries(eventID, broadcastID, pageParam, PAGE),
         getNextPageParam: (last, all) => last.Items.length > 0 && all.reduce((sum, page) => sum + page.Items.length, 0) < last.Total ? all.length + 1 : undefined,
@@ -62,7 +66,7 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
             <div><dt>{t("manage.broadcasts.col.channels")}</dt><dd>{channelsLabel(item.Channels)}</dd></div>
             <div><dt>{t("manage.broadcasts.col.audience")}</dt><dd>{audienceLabel(item.Audience)}</dd></div>
             <div><dt>{t("manage.broadcasts.col.recipients")}</dt><dd>{item.RecipientCount}</dd></div>
-            <div><dt>{t("manage.broadcasts.col.sent")}</dt><dd>{item.SentCount}</dd></div>
+            <div><dt>{t("manage.broadcasts.col.sent")}</dt><dd>{item.SentCount}{item.SkippedCount > 0 && <small className="event-broadcast-skipped">{t("manage.broadcasts.skipped", {count: item.SkippedCount})}</small>}</dd></div>
             <div><dt>{t("manage.broadcasts.col.failed")}</dt><dd>{item.FailedCount}</dd></div>
             <div><dt>{t("manage.broadcasts.col.author")}</dt><dd>{item.CreatedByName || "—"}</dd></div>
             <div><dt>{t("manage.broadcasts.col.date", {zone: zoneOffset()})}</dt><dd><time dateTime={item.CreatedAt}>{formatBroadcastTime(item.CreatedAt)}</time></dd></div>
@@ -90,7 +94,7 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
                                     <td>{channelLabel(row.Channel)}</td>
                                     <td><div className="event-participants-table__person">
                                         <span className={`event-manage-participants__status ${status.className}`}>{status.label}</span>
-                                        {row.Error && <small className="event-manage-mail__error">{row.Error}</small>}
+                                        {row.Error && <small className={(row.TargetStatus || row.DispatchStatus) === "done" ? "event-manage-table__dim" : "event-manage-mail__error"}>{row.Error}</small>}
                                     </div></td>
                                 </tr>;
                             })}</tbody>
