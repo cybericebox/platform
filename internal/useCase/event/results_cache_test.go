@@ -188,8 +188,10 @@ func TestResultsSnapshotsShareOneRead(t *testing.T) {
 		Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Blue", Points: 100, Solved: 1}}, nil).Times(1)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil).Times(1)
 
+	// One page and one screen for every viewer: registered per viewer, a read could meet a page whose screen is not there yet.
+	access := resultsViaBlock(q, eventID, event.ResultsAccess{})
 	concurrently(t, func(int) error {
-		got, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
+		got, err := uc.GetResultsSnapshot(context.Background(), eventID, access, false)
 		if err != nil || got.Revision != 9 || len(got.Scoreboard) != 1 || got.Scoreboard[0].TeamID != team {
 			t.Errorf("snapshot = %+v, %v", got, err)
 		}
