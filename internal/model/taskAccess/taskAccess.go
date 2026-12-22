@@ -143,6 +143,21 @@ type Decision struct {
 // Decide applies the rule. The order is the order of the facts a participant would meet: first whether the task exists
 // for the team at all, then the clock, then what it waits for, then what the person still has to confirm.
 func Decide(f Facts) Decision {
+	d := decide(f)
+	if f.Withdrawn {
+		// A withdrawn question takes no answers and no hints, and its text is read only when it would be read anyway: the
+		// ordinary decision comes first, and the withdrawal turns a working or an over task into one that is over for it. What
+		// is hidden or closed stays so (a text is never shown before its time), and Locked and the gates stay as they were.
+		switch d.State {
+		case StateOpen, StatePractice, StateOver:
+			return d.with(StateOver, ReasonWithdrawn, CauseQuestionWithdrawn)
+		}
+	}
+	return d
+}
+
+// decide is the rule without the withdrawal of the question.
+func decide(f Facts) Decision {
 	d := Decision{Event: f.Event, Gates: f.Gates, Locked: !f.PrerequisitesSolved}
 	switch {
 	case !f.TeamPublished:
@@ -158,10 +173,6 @@ func Decide(f Facts) Decision {
 	// is nothing the team ever had to read.
 	if f.Placement.NotOpen && (f.Stage == eventModel.StagePhaseClosed || f.Placement.Closed || f.Event == eventModel.LifecycleFinished) {
 		return d.with(StateHidden, ReasonNone, CauseNeverOpened)
-	}
-	// A withdrawn question takes no answers and no hints; its text stays readable.
-	if f.Withdrawn {
-		return d.with(StateOver, ReasonWithdrawn, CauseQuestionWithdrawn)
 	}
 	if f.Stage == eventModel.StagePhaseClosed {
 		return d.with(StateOver, ReasonTime, CauseStageClosed)

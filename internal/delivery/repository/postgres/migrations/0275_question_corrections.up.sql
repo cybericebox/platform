@@ -172,3 +172,13 @@ SELECT NOT EXISTS (SELECT 1 FROM live)
                                     LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
                            WHERE solved.team_challenge_id IS NULL))
 $$;
+
+-- A withdrawn question no longer holds back what waits for it: for the questions and labs that come after it, it counts as
+-- passed (the other conditions of opening stay as they are).
+CREATE FUNCTION event_question_withdrawn(p_challenge uuid) RETURNS boolean
+    LANGUAGE sql
+    STABLE
+AS
+$$
+SELECT EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal WHERE withdrawal.event_challenge_id = p_challenge AND withdrawal.kind = 2)
+$$;

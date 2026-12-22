@@ -533,3 +533,61 @@ func TestCorrection_TwoOrganizersCorrectingTheSameQuestionAtOnceOnlyOneWins(t *t
 		t.Fatal("one correction stands and the answer counts once")
 	}
 }
+
+func TestCorrection_AWithdrawnQuestionDoesNotHoldBackWhatWaitsForIt(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	next := f.attachFlagQuestion(t, "ICE{next}")
+	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO event_challenge_prerequisites (challenge_id, prerequisite_challenge_id) VALUES ($1, $2)`, next, f.question); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.uc.ReconcileEventStands(ctx); err != nil {
+		t.Fatal(err)
+	}
+	locked := func() bool {
+		board, err := f.uc.ListOwnChallenges(ctx, f.eventID, f.blue)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, view := range board {
+			if view.EventChallengeID == next {
+				return view.Locked
+			}
+		}
+		t.Fatal("the next question is not on the board")
+		return true
+	}
+	if !locked() {
+		t.Fatal("the next question waits for the first")
+	}
+	in := f.input("")
+	in.Mode = eventChallengeModel.WithdrawKeep
+	preview, err := f.uc.PreviewWithdrawQuestion(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Fingerprint = preview.Fingerprint
+	done, err := f.uc.WithdrawQuestion(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if locked() {
+		t.Fatal("a withdrawn question counts as passed for what waits for it")
+	}
+	if _, err = f.uc.SubmitChallenge(ctx, f.eventID, f.blue, next, event.SubmitChallengeInput{Answer: "ICE{next}", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()}); err != nil {
+		t.Fatalf("the next question takes an answer: %v", err)
+	}
+	// Undone, the first question holds the next one again (for a team that has not answered it).
+	undoPreview, err := f.uc.PreviewUndoCorrection(ctx, f.input(""), done.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo := f.input("")
+	undo.Fingerprint = undoPreview.Fingerprint
+	if _, err = f.uc.UndoCorrection(ctx, undo, done.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !locked() {
+		t.Fatal("after the undo the next question waits again")
+	}
+}

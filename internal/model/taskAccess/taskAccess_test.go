@@ -177,3 +177,51 @@ func TestDecideBigTask(t *testing.T) {
 		}
 	}
 }
+
+func TestWithdrawnQuestionChangesOnlyWhatWouldBeWorkingOrOver(t *testing.T) {
+	scenarios := []struct {
+		name      string
+		mutate    func(*Facts)
+		unchanged bool // hidden or closed: the withdrawal changes nothing, so no text comes before its time
+	}{
+		{"event not started", func(f *Facts) { f.Event = eventModel.LifecyclePublished }, true},
+		{"event withdrawn", func(f *Facts) { f.Event = eventModel.LifecycleWithdrawn }, true},
+		{"big task not open by time", func(f *Facts) { f.Placement = Placement{NotOpen: true} }, true},
+		{"big task not open by the button", func(f *Facts) { f.Placement = Placement{NotOpen: true, ByButton: true} }, true},
+		{"big task waits for another", func(f *Facts) { f.Placement = Placement{WaitsForAfter: true} }, true},
+		{"confirmation of a form to read", func(f *Facts) { f.Gates.View = true }, true},
+		{"part not open yet", func(f *Facts) { f.Stage = eventModel.StagePhaseUpcoming }, true},
+		{"not published", func(f *Facts) { f.Published = false }, true},
+		{"locked by a question before it", func(f *Facts) { f.PrerequisitesSolved = false }, true},
+		{"open", func(*Facts) {}, false},
+		{"practice", func(f *Facts) { f.Stage = eventModel.StagePhaseEndedReturnable }, false},
+		{"part closed", func(f *Facts) { f.Stage = eventModel.StagePhaseClosed }, false},
+		{"big task closed on its time", func(f *Facts) { f.Placement = Placement{Closed: true} }, false},
+		{"event finished", func(f *Facts) { f.Event = eventModel.LifecycleFinished }, false},
+		{"locked and the part closed", func(f *Facts) { f.PrerequisitesSolved, f.Stage = false, eventModel.StagePhaseClosed }, false},
+	}
+	for _, sc := range scenarios {
+		t.Run(sc.name, func(t *testing.T) {
+			f := running()
+			sc.mutate(&f)
+			base := Decide(f)
+			f.Withdrawn = true
+			got := Decide(f)
+			if sc.unchanged {
+				if got != base {
+					t.Fatalf("withdrawn = %+v, want it unchanged %+v", got, base)
+				}
+				return
+			}
+			if got.State != StateOver || got.Cause != CauseQuestionWithdrawn || got.Reason != ReasonWithdrawn {
+				t.Fatalf("withdrawn = %+v, want over by the withdrawal", got)
+			}
+			if got.CanSubmit() || got.CanHint() || got.CanUseMachine() {
+				t.Fatalf("a withdrawn question takes no answer, hint or machine: %+v", got)
+			}
+			if got.ReadsText() != base.ReadsText() || got.QuestionsListed() != base.QuestionsListed() || got.Locked != base.Locked || got.Gates != base.Gates {
+				t.Fatalf("the text is read as before (%v), listed as before (%v), locked and gates stay: %+v vs %+v", base.ReadsText(), base.QuestionsListed(), got, base)
+			}
+		})
+	}
+}

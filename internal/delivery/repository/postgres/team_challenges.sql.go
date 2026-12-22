@@ -368,7 +368,8 @@ SELECT tc.id,
                        AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
                             LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
                    WHERE prerequisite.challenge_id = tc.event_challenge_id
-                     AND solved.team_challenge_id IS NULL), true)::boolean AS prerequisites_solved
+                     AND solved.team_challenge_id IS NULL
+                     AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)), true)::boolean AS prerequisites_solved
 FROM team_challenges tc
          JOIN event_challenges ec ON ec.id = tc.event_challenge_id
          JOIN event_exercises ee ON ee.id = ec.event_exercise_id
@@ -998,7 +999,8 @@ const listTeamChallengePrerequisites = `-- name: ListTeamChallengePrerequisites 
 SELECT prerequisite.challenge_id,
        prerequisite.prerequisite_challenge_id,
        COALESCE(own.snapshot->>'name', board.snapshot->>'name', '')::text AS name,
-       (solved.solved_at IS NOT NULL)::boolean AS solved
+       -- a withdrawn question counts as passed for what waits for it
+       (solved.solved_at IS NOT NULL OR event_question_withdrawn(prerequisite.prerequisite_challenge_id))::boolean AS solved
 FROM team_challenges tc
 JOIN event_challenge_prerequisites prerequisite ON prerequisite.challenge_id = tc.event_challenge_id
 JOIN event_challenges board ON board.id = prerequisite.prerequisite_challenge_id

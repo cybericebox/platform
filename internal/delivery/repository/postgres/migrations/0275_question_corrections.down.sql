@@ -95,6 +95,7 @@ WHERE unlock.event_id = p_event_id
   AND (p_cutoff IS NULL OR unlock.unlocked_at < p_cutoff OR unlock.event_team_id = p_include_team)
 $$;
 
+DROP FUNCTION IF EXISTS event_question_withdrawn(uuid);
 DROP VIEW IF EXISTS event_question_standing_corrections;
 DROP TABLE IF EXISTS event_correction_frozen_points;
 DROP TABLE IF EXISTS event_correction_hint_refunds;
