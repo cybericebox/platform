@@ -62,14 +62,14 @@ describe("flag attempts in the challenge modal", () => {
         expect(flag().disabled).toBe(true);
         expect(submitButton().disabled).toBe(true);
         expect(screen.queryByText(/Залишилось спроб/)).toBeNull();
-        expect(screen.getByText(/Спроби вичерпано/)).toBeTruthy();
+        expect(screen.getByText(/Спроби для цього завдання вичерпано/)).toBeTruthy();
     });
 
     it("is disabled with a message when no attempts are left", () => {
         renderModal({...open, MaxAttempts: 3, AttemptsLeft: 0});
         expect(flag().disabled).toBe(true);
         expect(submitButton().disabled).toBe(true);
-        expect(screen.getByText(/Спроби вичерпано/)).toBeTruthy();
+        expect(screen.getByText(/Спроби для цього завдання вичерпано/)).toBeTruthy();
     });
 
     it("locks the form when the server says the limit is reached", async () => {
@@ -77,7 +77,7 @@ describe("flag attempts in the challenge modal", () => {
         const {onRejected} = renderModal({...open, MaxAttempts: 5, AttemptsLeft: 4});
         await send("ICE{x}");
         expect(flag().disabled).toBe(true);
-        expect(screen.getByText(/Спроби вичерпано/)).toBeTruthy();
+        expect(screen.getByText(/Спроби для цього завдання вичерпано/)).toBeTruthy();
         expect(onRejected).toHaveBeenCalledTimes(1);
     });
 

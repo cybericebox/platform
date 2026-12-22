@@ -458,7 +458,7 @@
   "1935": "Group order must contain every task of the group exactly once",
   "1937": "The answer is too long",
   "1938": "The maximum number of flag attempts is invalid",
-  "1939": "No flag attempts left for this task",
+  "1939": "No attempts left for this task",
   "1940": "The part of this task is closed",
   "1941": "Task prerequisites form a cycle",
   "1960": "The answer has already been decided",
