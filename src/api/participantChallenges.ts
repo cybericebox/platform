@@ -41,8 +41,18 @@ export const placeholderSchema = z.object({
     access: z.string().optional(),
 });
 export type SnapshotPlaceholder = z.infer<typeof placeholderSchema>;
+// How the answer is typed: a flag is one line (ICE{...}); a text is several lines. A reviewed text waits for a person (unless the
+// question credits it at once); InputHint is the author's words for the empty field.
+export const answerOptionsSchema = z.object({
+    type: z.enum(["flag", "text"]).catch("flag"),
+    input_hint: z.string().nullish().transform(value => value ?? ""),
+    reviewed: z.boolean().nullish().transform(value => value ?? false),
+    accept_automatically: z.boolean().nullish().transform(value => value ?? false),
+});
+export type AnswerOptions = z.infer<typeof answerOptionsSchema>;
 const snapshotSchema = z.object({
     name: z.string(),
+    answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: "", reviewed: false, accept_automatically: false}),
     description: z.unknown().optional(),
     difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]).catch("medium"),
     attachments: z.array(attachmentSchema).nullish().transform(value => value ?? []),
@@ -103,6 +113,8 @@ export const challengeSchema = z.object({
     ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
     // The organizers withdrew the question: its text stays readable, it takes no answers and no hints.
     Withdrawn: z.boolean().nullish().transform(value => value ?? false),
+    // The longest answer in bytes the server takes for this question; null while the server does not say.
+    AnswerMaxBytes: z.number().int().positive().nullish().catch(null).transform(value => value ?? null),
     // The own team's newest answer to the task; null when the event hides it or there is none.
     LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
 });

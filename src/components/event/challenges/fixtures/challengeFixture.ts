@@ -53,12 +53,14 @@ const hintDoc = (value: string, code: string) => JSON.stringify(document(
 
 export const fixtureChallenge: OwnChallenge = {
     Withdrawn: false,
+    AnswerMaxBytes: null,
     LastAnswer: null,
     ID: "11111111-1111-4111-8111-111111111111",
     EventChallengeID: "22222222-2222-4222-8222-222222222222",
     EventExerciseID: exerciseID,
     Lab: runningLab,
     Snapshot: {
+        answer: {type: "flag", input_hint: "", reviewed: false, accept_automatically: false},
         name: LONG_TITLE,
         description: fixtureDescription,
         difficulty: "hard",

@@ -32,14 +32,14 @@ describe("what the server says about an answer and a question", () => {
     it("says a withdrawn question takes no answers, and still shows its text", () => {
         render(modal({...open, Withdrawn: true}));
         expect(screen.getByText(/Питання скасовано/)).toBeTruthy();
-        expect(screen.queryByLabelText("Прапор")).toBeNull();
+        expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
 
     it("says an answer to a reviewed question waits for a person, not that it is wrong", async () => {
         api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Pending: true, LastAnswer: null, Lab: null});
         render(modal(open));
-        fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "My long answer"}});
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "My long answer"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
         expect(screen.getByText("Відповідь надіслано на перевірку")).toBeTruthy();
         expect(screen.queryByText(/Невірно|Неправильно/)).toBeNull();
@@ -47,6 +47,7 @@ describe("what the server says about an answer and a question", () => {
 
     it("shows the last answer of the team under the field", () => {
         render(modal({...open, LastAnswer: {Answer: "ICE{old}", Correct: false, At: "2026-12-22T10:00:00Z", ByName: "Іра"}}));
-        expect(screen.getByText("Остання відповідь команди: ICE{old} (Іра)")).toBeTruthy();
+        expect(screen.getByText("Остання відповідь команди (Іра)")).toBeTruthy();
+        expect(screen.getByText("ICE{old}")).toBeTruthy();
     });
 });

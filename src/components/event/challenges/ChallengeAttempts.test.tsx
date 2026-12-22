@@ -32,7 +32,7 @@ function renderModal(challenge: typeof open, onRejected = vi.fn()) {
     </QueryClientProvider>);
     return {...view, onRejected};
 }
-const flag = () => screen.getByLabelText("Прапор") as HTMLInputElement;
+const flag = () => screen.getByLabelText("Відповідь") as HTMLInputElement;
 const submitButton = () => screen.getByRole("button", {name: "Надіслати"}) as HTMLButtonElement;
 async function send(answer: string) {
     fireEvent.change(flag(), {target: {value: answer}});

@@ -78,7 +78,7 @@ describe("hints after the solve", () => {
     it("keeps the flag error under the field, before the submit button", async () => {
         renderModal(base);
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
-        const field = screen.getByLabelText("Прапор").closest(".ib-cmodal__field")!;
+        const field = screen.getByLabelText("Відповідь").closest(".ib-cmodal__field")!;
         expect(field.querySelector(".ib-cmodal__msg")?.textContent).not.toBe("");
         expect(within(field as HTMLElement).queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
@@ -93,7 +93,7 @@ describe("authoritative shared Lab on the participant board", () => {
     const key = ["event-own-challenges", "e"];
     const labKey = (event: string, id: string, mode = "participant") => ["event-lab-lifecycle", mode, event, id];
     const send = async () => {
-        fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{ok}"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
     };
     const start = async () => {
@@ -190,7 +190,7 @@ describe("solved task dialog", () => {
         const panel = screen.getByText("Розвʼязано", {selector: "b"}).closest("[role=status]") as HTMLElement;
         expect(within(panel).getByText("80 з 100 · −20 за підказку")).toBeTruthy();
         expect(panel.textContent).toContain("Тест Учасник01, ");
-        expect(screen.queryByLabelText("Прапор")).toBeNull();
+        expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
         expect(screen.getByRole("tab", {name: /^Розвʼязання/})).toBeTruthy();
     });
@@ -214,7 +214,7 @@ describe("a correct answer turns the card solved at once", () => {
         </QueryClientProvider>;
     }
     const send = async () => {
-        fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{ok}"}});
+        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{ok}"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
     };
 

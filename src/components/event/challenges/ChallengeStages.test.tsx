@@ -37,7 +37,7 @@ function renderModal(challenge: OwnChallenge, stageValue: BoardStage | null, onR
     </QueryClientProvider>);
     return onRejected;
 }
-const flag = () => screen.getByLabelText("Прапор") as HTMLInputElement;
+const flag = () => screen.getByLabelText("Відповідь") as HTMLInputElement;
 async function send(answer: string) {
     fireEvent.change(flag(), {target: {value: answer}});
     await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
@@ -47,7 +47,7 @@ describe("a task of a closed stage", () => {
     it("keeps the text but takes no answers and opens no new hints", () => {
         renderModal({...base, Closed: true, Hints: [{ID: "h1", Level: "nudge", Cost: 10, Unlocked: false, Content: null, UnlockedAt: null, UnlockedByName: ""}]}, stage);
         expect(screen.getByText(/Частину закрито: відповіді та підказки більше не приймаються/)).toBeTruthy();
-        expect(screen.queryByLabelText("Прапор")).toBeNull();
+        expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Відкрити"})).toBeNull();
         expect(screen.getAllByText("Закрито").length).toBeGreaterThan(0);
     });

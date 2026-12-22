@@ -37,6 +37,7 @@ import {t, tPlural} from "@/i18n/t";
 import {overloadedMessage} from "@/i18n/apiError";
 import {richMessage} from "./richMessage";
 import {hintConfirmText, hintCostLabel, hintDocument, hintLevelLabel, hintModeNote, hintNeedsConfirm, hintUnlockError, pointsLabel, type HintChargeMode} from "./hintModel";
+import {answerBytes} from "./answerBytes";
 import {EventButton} from "@/components/ui/EventButton";
 import {ReportDialog} from "@/components/event/fairplay/ReportDialog";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -256,7 +257,10 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const ref = useRef<HTMLDialogElement>(null);
     const opener = useRef<Element | null>(null);
     const titleRef = useRef<HTMLHeadingElement>(null);
-    const flagRef = useRef<HTMLInputElement>(null);
+    const flagRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+    // A flag is one line (ICE{...}); a text, several lines. The longest answer in bytes is what the server says for the question.
+    const isText = challenge?.Snapshot.answer.type === "text";
+    const maxBytes = challenge?.AnswerMaxBytes ?? null;
     const taskTabRef = useRef<HTMLButtonElement>(null);
     const solvesTabRef = useRef<HTMLButtonElement>(null);
     const id = useId();
@@ -402,7 +406,12 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         if (!challenge || busy || waiting) return;
         const value = answer.trim();
         if (!value) {
-            setMessage({text: t("challenges.modal.flagEmpty"), tone: "error"});
+            setMessage({text: t(isText ? "challenges.modal.answerEmpty" : "challenges.modal.flagEmpty"), tone: "error"});
+            flagRef.current?.focus();
+            return;
+        }
+        if (maxBytes !== null && answerBytes(value) > maxBytes) {
+            setMessage({text: t("challenges.modal.answerTooLong", {max: maxBytes}), tone: "error"});
             flagRef.current?.focus();
             return;
         }
@@ -435,7 +444,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 setMessage({text: t("challenges.review.sent"), tone: "info"});
                 onRejected?.();
             } else {
-                setMessage({text: t("challenges.modal.flagRejected"), tone: "error"});
+                setMessage({text: t(isText ? "challenges.modal.answerRejected" : "challenges.modal.flagRejected"), tone: "error"});
                 flagRef.current?.focus();
                 if (!moderators) {
                     setSpend(current => spendAttempt(challenge, current));
@@ -528,6 +537,18 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const stageClosed = !moderators && !!challenge?.Closed;
     // A withdrawn question stays readable but takes no answers and no hints.
     const withdrawn = !moderators && !!challenge?.Withdrawn;
+    // What the team sent last and where it stands: waiting for a person, or returned with the words of the checker. Above the field.
+    const answerHistory = challenge && !solved && !accepted && (challenge.LastAnswer || challenge.ReviewPending || challenge.ReviewReturnReason)
+        ? <div className="event-task__answer-state">
+            {challenge.LastAnswer && <figure className="event-task__last-answer">
+                <figcaption>{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer")}</figcaption>
+                <p>{challenge.LastAnswer.Answer}</p>
+            </figure>}
+            {challenge.ReviewReturnReason
+                ? <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>
+                : challenge.ReviewPending && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
+        </div>
+        : null;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
     const exhausted = left === 0;
     const submitBlocked = blockingOf(blocking, BLOCKS_SUBMIT);
@@ -628,12 +649,19 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             </div>
                 {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
                 {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
-                    <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.flag")}</label>
+                    {answerHistory}
+                    <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.answer")}</label>
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">
-                            <input ref={flagRef} className="ib-input ib-input--mono" id={`${id}-flag`} name="flag" placeholder="ICE{…}" autoComplete="off" spellCheck={false}
-                                aria-describedby={`${id}-msg`} aria-invalid={message?.tone === "error"} value={answer} disabled={exhausted}
-                                onChange={event => { setAnswer(event.target.value); if (message?.tone === "error" || message?.retry) setMessage(null); if (moderators) setAccepted(false); }} />
+                            {isText
+                                ? <textarea ref={flagRef} className="ib-input ib-cmodal__text" id={`${id}-flag`} name="answer" rows={5} placeholder={challenge.Snapshot.answer.input_hint} autoComplete="off"
+                                    aria-describedby={`${id}-msg`} aria-invalid={message?.tone === "error"} value={answer} disabled={exhausted}
+                                    onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void send(); } }}
+                                    onChange={event => { setAnswer(event.target.value); if (message?.tone === "error" || message?.retry) setMessage(null); if (moderators) setAccepted(false); }} />
+                                : <input ref={flagRef} className="ib-input ib-input--mono" id={`${id}-flag`} name="flag" placeholder={challenge.Snapshot.answer.input_hint || "ICE{…}"} autoComplete="off" spellCheck={false}
+                                    aria-describedby={`${id}-msg`} aria-invalid={message?.tone === "error"} value={answer} disabled={exhausted}
+                                    onChange={event => { setAnswer(event.target.value); if (message?.tone === "error" || message?.retry) setMessage(null); if (moderators) setAccepted(false); }} />}
+                            {isText && maxBytes !== null && <small className={`ib-cmodal__count${answerBytes(answer.trim()) > maxBytes ? " is-over" : ""}`} aria-hidden="true">{answerBytes(answer.trim())} / {maxBytes}</small>}
                             {/* Under the field, never under the button. While waiting, the visible countdown ticks silently; one status announces the full wait once. */}
                             <p className={`ib-cmodal__msg${waiting ? " is-warn" : message ? ` is-${message.tone}` : ""}`} id={`${id}-msg`} role={waiting ? undefined : "alert"}>
                                 {waiting ? <span aria-hidden="true">{t("challenges.modal.rateLimited", {seconds: waitSeconds})}</span> : exhausted ? t("challenges.modal.attemptsExhausted") : message?.text}
@@ -641,9 +669,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                         </div>
                         <EventButton className="ib-btn ib-btn--primary" type="submit" disabled={waiting || exhausted} busy={busy} busyLabel={t("common.busy.checking")}>{t("challenges.modal.submit")}</EventButton>
                     </div>
-                    {!solved && !accepted && challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>}
-                    {!solved && !accepted && challenge.ReviewPending && !challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
-                    {!solved && !accepted && challenge.LastAnswer && <p className="ib-cmodal__hint event-task__last">{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {answer: challenge.LastAnswer.Answer, by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer", {answer: challenge.LastAnswer.Answer})}</p>}
                     {!waiting && !exhausted && message?.retry && <EventButton className="ib-btn ib-btn--sm" onClick={() => void send()}>{t("error.overloaded.retry")}</EventButton>}
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}

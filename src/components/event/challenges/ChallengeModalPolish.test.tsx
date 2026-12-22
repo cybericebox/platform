@@ -115,9 +115,9 @@ it.each([{lab:false,available:true,connected:false},{lab:true,available:false,co
 it("solves tab keeps the task flag form out of the visible panel", () => {
     const client = new QueryClient(); client.setQueryData(["event-challenge-lab", "participant", "e", fixtureChallenge.EventChallengeID], runtimeFixture);
     render(<QueryClientProvider client={client}><ChallengeModal challenge={{...fixtureChallenge,SolvedAt:null}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints={false} onClose={()=>{}} onAccepted={()=>{}}/></QueryClientProvider>);
-    expect(screen.getByRole("textbox",{name:"Прапор"})).toBeTruthy();
+    expect(screen.getByRole("textbox",{name:"Відповідь"})).toBeTruthy();
     fireEvent.click(screen.getByRole("tab",{name:"Розвʼязання (7)"}));
-    expect(screen.queryByRole("textbox",{name:"Прапор"})).toBeNull();
+    expect(screen.queryByRole("textbox",{name:"Відповідь"})).toBeNull();
 });
 
 it("keeps the flag footer outside the bounded scrolling task body", () => {
