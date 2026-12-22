@@ -316,7 +316,7 @@
   "challenges.locked.after": "Відкриється після: {names}",
   "challenges.preview.startingInfra": "Запускаємо інфраструктуру…",
   "challenges.locked.later": "Відкриється пізніше",
-  "challenges.modal.attemptsExhausted": "Спроби вичерпано: надіслати прапор для цього завдання вже не можна.",
+  "challenges.modal.attemptsExhausted": "Спроби для цього завдання вичерпано.",
   "challenges.modal.attemptsLeft": "Залишилось спроб: {count}",
   "challenges.modal.files": "Файли",
   "challenges.modal.finished": "{strong} Відповіді більше не приймаються.",
