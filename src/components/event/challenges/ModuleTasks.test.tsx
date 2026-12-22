@@ -2,7 +2,7 @@
 import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {challengeSchema, ParticipantChallengeError, type OwnChallenge} from "@/api/participantChallenges";
 import {fixtureChallenge} from "./fixtures/challengeFixture";
 import {choiceInput, lastAnswerText, noChoice, pairItem} from "./answerChoice";
 import {playedShare} from "./theoryRead";
@@ -75,6 +75,15 @@ describe("choice answers", () => {
         expect(api.submit.mock.calls[0][2]).toEqual({Options: ["b"]});
         expect((screen.getByRole("radio", {name: "Порт 80"}) as HTMLInputElement).checked).toBe(true);
         expect(document.querySelector("dialog .is-correct")).toBeNull();
+    });
+
+    it("asks to choose again when the options are not those of the task any more", async () => {
+        api.submit.mockRejectedValue(new ParticipantChallengeError(400, 1942));
+        open(task({type: "one", options}));
+        fireEvent.click(screen.getByRole("radio", {name: "Порт 80"}));
+        await send();
+        expect(screen.getByText("Варіанти відповіді змінилися. Оберіть ще раз.")).toBeTruthy();
+        expect((screen.getByRole("radio", {name: "Порт 80"}) as HTMLInputElement).checked).toBe(false);
     });
 
     it("sends every marked box", async () => {

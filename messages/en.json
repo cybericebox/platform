@@ -11,6 +11,7 @@
   "challenges.answers.emptyMany": "Choose at least one option",
   "challenges.answers.emptyMatch": "Choose a match for every item",
   "challenges.answers.exhausted": "No attempts left",
+  "challenges.answers.stale": "The answer options changed. Choose again.",
   "challenges.answers.left.one": "{count} attempt left",
   "challenges.answers.left.few": "{count} attempts left",
   "challenges.answers.left.many": "{count} attempts left",

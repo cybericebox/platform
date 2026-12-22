@@ -101,6 +101,7 @@ function submitMessage(error: unknown): Message {
         if (error.code === ApiErrorCode.TeamNotAdmitted) return {text: t("challenges.hint.error.notAdmitted"), tone: "warn"};
         if (error.code === ApiErrorCode.AnswerTooLong) return {text: apiErrorMessage(error.code, t("challenges.submit.failed")), tone: "error"};
         if (error.code === ApiErrorCode.AttemptLimitReached) return {text: t("challenges.modal.attemptsExhausted"), tone: "warn"};
+        if (error.code === ApiErrorCode.AnswerInvalid) return {text: t("challenges.answers.stale"), tone: "warn"};
         if (error.code === ApiErrorCode.StageClosed) return {text: t("challenges.submit.stageClosed"), tone: "warn"};
         if (error.code === ApiErrorCode.QuestionWithdrawn) return {text: t("challenges.modal.withdrawn"), tone: "warn"};
         // The same answer is still being processed after the automatic tries: the server is busy, the same key may be sent again.
@@ -483,7 +484,9 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             }
         } catch (error) {
             if (!currentSession()) return;
-            if (error instanceof ParticipantChallengeError && error.code === ApiErrorCode.StageClosed) {
+            if (error instanceof ParticipantChallengeError && (error.code === ApiErrorCode.StageClosed || error.code === ApiErrorCode.AnswerInvalid)) {
+                // The marks may name items that are gone: the person chooses again on what the board brings.
+                if (error.code === ApiErrorCode.AnswerInvalid) setChoice(noChoice);
                 setMessage(submitMessage(error));
                 onRejected?.();
             } else if (error instanceof ParticipantChallengeError && error.code === ApiErrorCode.AttemptLimitReached) {

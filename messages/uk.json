@@ -11,6 +11,7 @@
   "challenges.answers.emptyMany": "Оберіть хоча б один варіант",
   "challenges.answers.emptyMatch": "Оберіть відповідник для кожного пункту",
   "challenges.answers.exhausted": "Спроби вичерпано",
+  "challenges.answers.stale": "Варіанти відповіді змінилися. Оберіть ще раз.",
   "challenges.answers.left.one": "Залишилась {count} спроба",
   "challenges.answers.left.few": "Залишилось {count} спроби",
   "challenges.answers.left.many": "Залишилось {count} спроб",
