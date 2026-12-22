@@ -50,6 +50,7 @@ type Queries interface {
 	ClaimManualRequirementReminders(context.Context, postgres.ClaimManualRequirementRemindersParams) ([]postgres.ClaimManualRequirementRemindersRow, error)
 	SetEventFormAssignmentRemind(context.Context, postgres.SetEventFormAssignmentRemindParams) (int64, error)
 	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
+	GetEventFormUserTeam(context.Context, postgres.GetEventFormUserTeamParams) (uuid.NullUUID, error)
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -117,6 +118,8 @@ type Answer struct {
 	Name, Email                    string
 	Values                         map[string]any
 	SubmittedAt                    time.Time
+	// TeamID is the team an answer to a requirement of a team was written for; the nil uuid for the answer of a person.
+	TeamID uuid.UUID
 }
 
 // Assignment is the persisted rule needed by the signal hook. It deliberately
@@ -290,7 +293,7 @@ func (r *Repository) SaveAnswer(ctx context.Context, value Answer) (Answer, erro
 	if err != nil {
 		return Answer{}, err
 	}
-	row, err := r.q.UpsertEventFormAnswer(ctx, postgres.UpsertEventFormAnswerParams{EventID: value.EventID, UserID: value.UserID, FormVersionID: value.FormVersionID, Answers: answers, SubmittedAt: value.SubmittedAt})
+	row, err := r.q.UpsertEventFormAnswer(ctx, postgres.UpsertEventFormAnswerParams{EventID: value.EventID, UserID: value.UserID, FormVersionID: value.FormVersionID, Answers: answers, SubmittedAt: value.SubmittedAt, TeamID: value.TeamID})
 	if err != nil {
 		return Answer{}, err
 	}
@@ -312,7 +315,7 @@ func (r *Repository) ListAnswers(ctx context.Context, eventID, formID uuid.UUID)
 		if err = json.Unmarshal(row.Document, &document); err != nil {
 			return nil, err
 		}
-		answers = append(answers, Answer{EventID: row.EventID, UserID: row.UserID, FormVersionID: row.FormVersionID, FormID: row.FormID, Version: row.Version, Document: document, Name: row.Name, Email: row.Email, Values: values, SubmittedAt: row.SubmittedAt})
+		answers = append(answers, Answer{EventID: row.EventID, UserID: row.UserID, FormVersionID: row.FormVersionID, FormID: row.FormID, Version: row.Version, Document: document, Name: row.Name, Email: row.Email, Values: values, SubmittedAt: row.SubmittedAt, TeamID: row.TeamID})
 	}
 	return answers, nil
 }
@@ -607,6 +610,15 @@ func (r *Repository) WaitingChecks(ctx context.Context, eventID uuid.UUID) (map[
 		out[row.FormID] = WaitingChecks{Count: int(row.Waiting), Since: row.OldestSince}
 	}
 	return out, nil
+}
+
+// UserTeam is the team a person is in now (nil: none): the team an answer to a requirement of a team is written for.
+func (r *Repository) UserTeam(ctx context.Context, eventID, userID uuid.UUID) (uuid.UUID, error) {
+	team, err := r.q.GetEventFormUserTeam(ctx, postgres.GetEventFormUserTeamParams{EventID: eventID, UserID: userID})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return team.UUID, nil
 }
 
 // SetRemind switches the automatic reminders of a rule.

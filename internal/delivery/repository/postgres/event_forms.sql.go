@@ -19,9 +19,17 @@ SET state         = 'accepted',
     completed_at  = $1,
     reviewed_by   = $2,
     reviewed_at   = $1,
-    return_reason = NULL
-WHERE form_version_id = $3
-  AND user_id = $4
+    return_reason = NULL,
+    team_id       = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = $3
+  AND event_form_deliveries.user_id = $4
   AND state = 'submitted'
 `
 
@@ -241,10 +249,18 @@ UPDATE event_form_deliveries
 SET completed_at = $1,
     state        = 'accepted',
     submitted_at = $1,
-    answered_by  = user_id,
-    return_reason = NULL
-WHERE form_version_id = $2
-  AND user_id = $3
+    answered_by  = event_form_deliveries.user_id,
+    return_reason = NULL,
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = $2
+  AND event_form_deliveries.user_id = $3
   AND completed_at IS NULL
 `
 
@@ -606,11 +622,12 @@ func (q *Queries) GetEventForm(ctx context.Context, arg GetEventFormParams) (Get
 }
 
 const getEventFormAnswer = `-- name: GetEventFormAnswer :one
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id
 FROM event_form_answers answer
 WHERE answer.event_id = $1
   AND answer.user_id = $2
   AND answer.form_version_id = $3
+  AND answer.team_id = '00000000-0000-0000-0000-000000000000'
 LIMIT 1
 `
 
@@ -629,6 +646,7 @@ func (q *Queries) GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswer
 		&i.FormVersionID,
 		&i.Answers,
 		&i.SubmittedAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -704,7 +722,7 @@ func (q *Queries) GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUI
 }
 
 const getEventFormDelivery = `-- name: GetEventFormDelivery :one
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at, delivery.team_id
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
@@ -744,8 +762,29 @@ func (q *Queries) GetEventFormDelivery(ctx context.Context, arg GetEventFormDeli
 		&i.NearRemindedAt,
 		&i.OverdueRemindedAt,
 		&i.RemindedAt,
+		&i.TeamID,
 	)
 	return i, err
+}
+
+const getEventFormUserTeam = `-- name: GetEventFormUserTeam :one
+SELECT team_id
+FROM event_participants
+WHERE event_id = $1
+  AND user_id = $2
+`
+
+type GetEventFormUserTeamParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+// The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
+func (q *Queries) GetEventFormUserTeam(ctx context.Context, arg GetEventFormUserTeamParams) (uuid.NullUUID, error) {
+	row := q.db.QueryRow(ctx, getEventFormUserTeam, arg.EventID, arg.UserID)
+	var team_id uuid.NullUUID
+	err := row.Scan(&team_id)
+	return team_id, err
 }
 
 const getEventFormVersionByID = `-- name: GetEventFormVersionByID :one
@@ -1035,7 +1074,7 @@ func (q *Queries) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.U
 }
 
 const listEventFormAnswers = `-- name: ListEventFormAnswers :many
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, version.version, version.form_id, version.document,
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, version.version, version.form_id, version.document,
        TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
        person.email
 FROM event_form_answers answer
@@ -1057,6 +1096,7 @@ type ListEventFormAnswersRow struct {
 	FormVersionID uuid.UUID `json:"form_version_id"`
 	Answers       []byte    `json:"answers"`
 	SubmittedAt   time.Time `json:"submitted_at"`
+	TeamID        uuid.UUID `json:"team_id"`
 	Version       int32     `json:"version"`
 	FormID        uuid.UUID `json:"form_id"`
 	Document      []byte    `json:"document"`
@@ -1079,6 +1119,7 @@ func (q *Queries) ListEventFormAnswers(ctx context.Context, arg ListEventFormAns
 			&i.FormVersionID,
 			&i.Answers,
 			&i.SubmittedAt,
+			&i.TeamID,
 			&i.Version,
 			&i.FormID,
 			&i.Document,
@@ -1210,7 +1251,7 @@ func (q *Queries) ListEventFormAssignmentsOfForm(ctx context.Context, arg ListEv
 }
 
 const listEventFormDeliveries = `-- name: ListEventFormDeliveries :many
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at, delivery.team_id
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
@@ -1253,6 +1294,7 @@ func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventForm
 			&i.NearRemindedAt,
 			&i.OverdueRemindedAt,
 			&i.RemindedAt,
+			&i.TeamID,
 		); err != nil {
 			return nil, err
 		}
@@ -1590,7 +1632,7 @@ func (q *Queries) ListLatestRegistrationAnswersForUsers(ctx context.Context, arg
 }
 
 const listPendingEventFormDeliveries = `-- name: ListPendingEventFormDeliveries :many
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at, form.id AS form_id, form.title, form.enabled AS form_enabled,
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, delivery.answered_by, delivery.near_reminded_at, delivery.overdue_reminded_at, delivery.reminded_at, delivery.team_id, form.id AS form_id, form.title, form.enabled AS form_enabled,
        form.required AS form_required, version.version, version.document,
        assignment.deadline_at, assignment.after_deadline, assignment.blocks_enabled
 FROM event_form_deliveries delivery
@@ -1630,6 +1672,7 @@ type ListPendingEventFormDeliveriesRow struct {
 	NearRemindedAt    pgtype.Timestamptz `json:"near_reminded_at"`
 	OverdueRemindedAt pgtype.Timestamptz `json:"overdue_reminded_at"`
 	RemindedAt        pgtype.Timestamptz `json:"reminded_at"`
+	TeamID            uuid.NullUUID      `json:"team_id"`
 	FormID            uuid.UUID          `json:"form_id"`
 	Title             string             `json:"title"`
 	FormEnabled       bool               `json:"form_enabled"`
@@ -1671,6 +1714,7 @@ func (q *Queries) ListPendingEventFormDeliveries(ctx context.Context, arg ListPe
 			&i.NearRemindedAt,
 			&i.OverdueRemindedAt,
 			&i.RemindedAt,
+			&i.TeamID,
 			&i.FormID,
 			&i.Title,
 			&i.FormEnabled,
@@ -1793,7 +1837,8 @@ SET state         = s.state,
     waived_by     = s.waived_by,
     waived_at     = s.waived_at,
     waive_reason  = s.waive_reason,
-    answered_by   = COALESCE(s.answered_by, s.user_id)
+    answered_by   = COALESCE(s.answered_by, s.user_id),
+    team_id       = s.team_id
 FROM event_form_deliveries s
          JOIN event_form_versions v ON v.id = s.form_version_id
          JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
@@ -1905,9 +1950,17 @@ UPDATE event_form_deliveries
 SET state         = 'returned',
     reviewed_by   = $1,
     reviewed_at   = $2,
-    return_reason = $3
-WHERE form_version_id = $4
-  AND user_id = $5
+    return_reason = $3,
+    team_id       = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = $4
+  AND event_form_deliveries.user_id = $5
   AND state = 'submitted'
 `
 
@@ -2033,10 +2086,18 @@ func (q *Queries) SettleSupersededEventFormDeliveries(ctx context.Context, arg S
 const submitEventFormDelivery = `-- name: SubmitEventFormDelivery :execrows
 UPDATE event_form_deliveries
 SET state        = 'submitted',
-    answered_by  = user_id,
-    submitted_at = $1
-WHERE form_version_id = $2
-  AND user_id = $3
+    answered_by  = event_form_deliveries.user_id,
+    submitted_at = $1,
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = $2
+  AND event_form_deliveries.user_id = $3
   AND state IN ('pending', 'returned')
 `
 
@@ -2066,7 +2127,8 @@ SET state         = s.state,
     waived_by     = s.waived_by,
     waived_at     = s.waived_at,
     waive_reason  = s.waive_reason,
-    answered_by   = COALESCE(s.answered_by, s.user_id)
+    answered_by   = COALESCE(s.answered_by, s.user_id),
+    team_id       = s.team_id
 FROM event_form_deliveries s
          JOIN event_form_versions v ON v.id = s.form_version_id
          JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
@@ -2076,6 +2138,7 @@ WHERE d.form_version_id = $1
   AND s.form_version_id = d.form_version_id
   AND s.assignment_id = d.assignment_id
   AND s.user_id <> d.user_id
+  AND s.team_id = dp.team_id
   AND s.state <> 'pending'
   AND d.state = 'pending'
 `
@@ -2151,12 +2214,12 @@ func (q *Queries) UpdateEventFormTitle(ctx context.Context, arg UpdateEventFormT
 }
 
 const upsertEventFormAnswer = `-- name: UpsertEventFormAnswer :one
-INSERT INTO event_form_answers (event_id, user_id, form_version_id, answers, submitted_at)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (form_version_id, user_id) DO UPDATE
+INSERT INTO event_form_answers (event_id, user_id, form_version_id, answers, submitted_at, team_id)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (form_version_id, user_id, team_id) DO UPDATE
 SET answers = EXCLUDED.answers,
     submitted_at = EXCLUDED.submitted_at
-RETURNING event_id, user_id, form_version_id, answers, submitted_at
+RETURNING event_id, user_id, form_version_id, answers, submitted_at, team_id
 `
 
 type UpsertEventFormAnswerParams struct {
@@ -2165,6 +2228,7 @@ type UpsertEventFormAnswerParams struct {
 	FormVersionID uuid.UUID `json:"form_version_id"`
 	Answers       []byte    `json:"answers"`
 	SubmittedAt   time.Time `json:"submitted_at"`
+	TeamID        uuid.UUID `json:"team_id"`
 }
 
 func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventFormAnswerParams) (EventFormAnswer, error) {
@@ -2174,6 +2238,7 @@ func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventForm
 		arg.FormVersionID,
 		arg.Answers,
 		arg.SubmittedAt,
+		arg.TeamID,
 	)
 	var i EventFormAnswer
 	err := row.Scan(
@@ -2182,6 +2247,7 @@ func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventForm
 		&i.FormVersionID,
 		&i.Answers,
 		&i.SubmittedAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -2192,9 +2258,17 @@ SET state        = 'waived',
     completed_at = $1,
     waived_by    = $2,
     waived_at    = $1,
-    waive_reason = $3
-WHERE form_version_id = $4
-  AND user_id = $5
+    waive_reason = $3,
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = $4
+  AND event_form_deliveries.user_id = $5
   AND state IN ('pending', 'submitted', 'returned')
 `
 

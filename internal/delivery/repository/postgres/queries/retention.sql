@@ -157,8 +157,8 @@ WHERE id IN (SELECT s.id
 -- finish (the earlier of the scheduled and the manual finish); an event that
 -- has not ended keeps its answers.
 DELETE FROM event_form_answers
-WHERE (form_version_id, user_id) IN (
-    SELECT a.form_version_id, a.user_id
+WHERE (form_version_id, user_id, team_id) IN (
+    SELECT a.form_version_id, a.user_id, a.team_id
     FROM event_form_answers a
     JOIN events e ON e.id = a.event_id
     WHERE e.lifecycle_configured
@@ -243,6 +243,7 @@ WITH batch AS (
     -- PurgeEventAnswerFiles run releases the references.
     DELETE FROM event_answer_files
     WHERE (scope = 'participant' AND owner_id IN (SELECT id FROM batch))
+       OR (scope = 'form' AND uploaded_by IN (SELECT id FROM batch))
        OR (attached_at IS NULL AND uploaded_by IN (SELECT id FROM batch))
 ), form_deliveries AS (
     DELETE FROM event_form_deliveries WHERE user_id IN (SELECT id FROM batch)
@@ -646,7 +647,7 @@ WHERE doomed.user_id IN (SELECT counted.user_id
 -- applications rejected before it: the keys go from the answers, the rest of the answer stays. The end is the effective
 -- finish, as in PurgeEventFormAnswers. A row without a sensitive key left matches no more.
 WITH doomed AS (
-    SELECT a.form_version_id, a.user_id, event_form_sensitive_keys(v.form_id) AS keys
+    SELECT a.form_version_id, a.user_id, a.team_id, event_form_sensitive_keys(v.form_id) AS keys
     FROM event_form_answers a
     JOIN event_form_versions v ON v.id = a.form_version_id
     JOIN events e ON e.id = a.event_id
@@ -660,7 +661,8 @@ UPDATE event_form_answers a
 SET answers = a.answers - doomed.keys
 FROM doomed
 WHERE a.form_version_id = doomed.form_version_id
-  AND a.user_id = doomed.user_id;
+  AND a.user_id = doomed.user_id
+  AND a.team_id = doomed.team_id;
 
 -- name: PurgeSensitiveTeamFields :execrows
 -- The same for the answers of the team fields.

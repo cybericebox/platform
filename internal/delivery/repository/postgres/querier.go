@@ -704,6 +704,8 @@ type Querier interface {
 	GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error)
 	GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUID) (string, error)
 	GetEventFormDelivery(ctx context.Context, arg GetEventFormDeliveryParams) (EventFormDelivery, error)
+	// The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
+	GetEventFormUserTeam(ctx context.Context, arg GetEventFormUserTeamParams) (uuid.NullUUID, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	// The first task open the event recorded: solves before it cannot be judged

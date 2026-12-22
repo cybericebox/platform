@@ -410,6 +410,7 @@ type EventFormAnswer struct {
 	FormVersionID uuid.UUID `json:"form_version_id"`
 	Answers       []byte    `json:"answers"`
 	SubmittedAt   time.Time `json:"submitted_at"`
+	TeamID        uuid.UUID `json:"team_id"`
 }
 
 type EventFormAssignment struct {
@@ -457,6 +458,7 @@ type EventFormDelivery struct {
 	NearRemindedAt    pgtype.Timestamptz `json:"near_reminded_at"`
 	OverdueRemindedAt pgtype.Timestamptz `json:"overdue_reminded_at"`
 	RemindedAt        pgtype.Timestamptz `json:"reminded_at"`
+	TeamID            uuid.NullUUID      `json:"team_id"`
 }
 
 type EventFormVersion struct {

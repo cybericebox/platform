@@ -270,10 +270,11 @@ func (u *EventUseCase) UploadOwnFormAnswerFile(ctx context.Context, eventID, for
 	return u.storeAnswerFile(ctx, eventID, userID, eventFormModel.AnswerScopeForm, formID, version.Form, true, fieldKey, name, r, true)
 }
 
-// bindFormAnswerFiles is bindAnswerFiles for the answer of one person to one delivered form: the files must have been
-// uploaded to this form, and they are owned by FormAnswerOwner.
-func bindFormAnswerFiles(ctx context.Context, repo *eventAnswerFileRepo.Repository, eventID, formID, userID uuid.UUID, form eventFormModel.Form, answers map[string]any) (boundAnswers, error) {
-	owner := eventFormModel.FormAnswerOwner(formID, userID)
+// bindFormAnswerFiles is bindAnswerFiles for the answer to one delivered form: the files must have been uploaded to this form,
+// and they are owned by FormAnswerOwner of the answering person or, for a requirement of a team, of the team: ownerID is the
+// team (or the person), so the files of the answer stay with the team when the person who wrote it answers for another.
+func bindFormAnswerFiles(ctx context.Context, repo *eventAnswerFileRepo.Repository, eventID, formID, userID, ownerID uuid.UUID, form eventFormModel.Form, answers map[string]any) (boundAnswers, error) {
+	owner := eventFormModel.FormAnswerOwner(formID, ownerID)
 	bound, err := bindAnswerFiles(ctx, repo, eventID, eventFormModel.AnswerScopeForm, userID, owner, form, answers)
 	if err != nil || len(bound.files) == 0 {
 		return bound, err

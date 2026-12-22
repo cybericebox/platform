@@ -286,6 +286,9 @@ type EventFormAnswerView struct {
 	Answers       map[string]any
 	Document      eventContentModel.Document
 	SubmittedAt   time.Time
+	// TeamID is the team an answer to a requirement of a team stands for; nil for the answer of a person. Every answer a person
+	// wrote is listed, one row per team they answered for.
+	TeamID *uuid.UUID `json:"TeamID,omitempty"`
 }
 
 type EventFormDeliveryView struct {

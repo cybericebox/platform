@@ -177,7 +177,12 @@ func (u *EventUseCase) ListEventFormAnswers(ctx context.Context, eventID, formID
 	}
 	result := make([]EventFormAnswerView, 0, len(answers))
 	for _, answer := range answers {
-		result = append(result, EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, Document: answer.Document, SubmittedAt: answer.SubmittedAt})
+		view := EventFormAnswerView{UserID: answer.UserID, Name: answer.Name, Email: answer.Email, FormVersionID: answer.FormVersionID, Version: answer.Version, Answers: answer.Values, Document: answer.Document, SubmittedAt: answer.SubmittedAt}
+		if answer.TeamID != uuid.Nil {
+			team := answer.TeamID
+			view.TeamID = &team
+		}
+		result = append(result, view)
 	}
 	return result, nil
 }
@@ -363,7 +368,22 @@ func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, for
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get delivered event form version").Err()
 	}
-	bound, err := bindFormAnswerFiles(ctx, u.answerFiles, eventID, formID, userID, version.Form, in.Answers)
+	// A requirement of a team is answered for the team the person is in now: the answer and its files belong to that team.
+	subject, err := u.forms.SubjectOf(ctx, delivery.AssignmentID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read who the form is for").Err()
+	}
+	answerTeam := uuid.Nil
+	if subject.ForTeam() {
+		if answerTeam, err = u.forms.UserTeam(ctx, eventID, userID); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to read the team of the person").Err()
+		}
+	}
+	answerOwner := userID
+	if answerTeam != uuid.Nil {
+		answerOwner = answerTeam
+	}
+	bound, err := bindFormAnswerFiles(ctx, u.answerFiles, eventID, formID, userID, answerOwner, version.Form, in.Answers)
 	if err != nil {
 		return err
 	}
@@ -379,10 +399,10 @@ func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, for
 		return participantModel.ErrEventFormAnswerLocked.Err()
 	}
 	now := time.Now().UTC()
-	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: bound.values, SubmittedAt: now}); err != nil {
+	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: bound.values, SubmittedAt: now, TeamID: answerTeam}); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save event form response").Err()
 	}
-	if err = bound.attach(ctx, u.answerFiles, eventID, eventFormModel.AnswerScopeForm, eventFormModel.FormAnswerOwner(formID, userID)); err != nil {
+	if err = bound.attach(ctx, u.answerFiles, eventID, eventFormModel.AnswerScopeForm, eventFormModel.FormAnswerOwner(formID, answerOwner)); err != nil {
 		return err
 	}
 	var changed bool

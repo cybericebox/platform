@@ -104,12 +104,13 @@ FROM event_form_answers answer
 WHERE answer.event_id = sqlc.arg(event_id)
   AND answer.user_id = sqlc.arg(user_id)
   AND answer.form_version_id = sqlc.arg(form_version_id)
+  AND answer.team_id = '00000000-0000-0000-0000-000000000000'
 LIMIT 1;
 
 -- name: UpsertEventFormAnswer :one
-INSERT INTO event_form_answers (event_id, user_id, form_version_id, answers, submitted_at)
-VALUES (sqlc.arg(event_id), sqlc.arg(user_id), sqlc.arg(form_version_id), sqlc.arg(answers), sqlc.arg(submitted_at))
-ON CONFLICT (form_version_id, user_id) DO UPDATE
+INSERT INTO event_form_answers (event_id, user_id, form_version_id, answers, submitted_at, team_id)
+VALUES (sqlc.arg(event_id), sqlc.arg(user_id), sqlc.arg(form_version_id), sqlc.arg(answers), sqlc.arg(submitted_at), sqlc.arg(team_id))
+ON CONFLICT (form_version_id, user_id, team_id) DO UPDATE
 SET answers = EXCLUDED.answers,
     submitted_at = EXCLUDED.submitted_at
 RETURNING *;
@@ -177,10 +178,18 @@ UPDATE event_form_deliveries
 SET completed_at = sqlc.arg(completed_at),
     state        = 'accepted',
     submitted_at = sqlc.arg(completed_at),
-    answered_by  = user_id,
-    return_reason = NULL
-WHERE form_version_id = sqlc.arg(form_version_id)
-  AND user_id = sqlc.arg(user_id)
+    answered_by  = event_form_deliveries.user_id,
+    return_reason = NULL,
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = sqlc.arg(form_version_id)
+  AND event_form_deliveries.user_id = sqlc.arg(user_id)
   AND completed_at IS NULL;
 
 -- name: LockEventForm :exec
@@ -223,10 +232,18 @@ FOR UPDATE OF d;
 -- An answer that waits for the organizer: it still holds what the form blocks.
 UPDATE event_form_deliveries
 SET state        = 'submitted',
-    answered_by  = user_id,
-    submitted_at = sqlc.arg(submitted_at)
-WHERE form_version_id = sqlc.arg(form_version_id)
-  AND user_id = sqlc.arg(user_id)
+    answered_by  = event_form_deliveries.user_id,
+    submitted_at = sqlc.arg(submitted_at),
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = sqlc.arg(form_version_id)
+  AND event_form_deliveries.user_id = sqlc.arg(user_id)
   AND state IN ('pending', 'returned');
 
 -- name: AcceptEventFormDelivery :execrows
@@ -235,9 +252,17 @@ SET state         = 'accepted',
     completed_at  = sqlc.arg(at),
     reviewed_by   = sqlc.arg(by),
     reviewed_at   = sqlc.arg(at),
-    return_reason = NULL
-WHERE form_version_id = sqlc.arg(form_version_id)
-  AND user_id = sqlc.arg(user_id)
+    return_reason = NULL,
+    team_id       = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = sqlc.arg(form_version_id)
+  AND event_form_deliveries.user_id = sqlc.arg(user_id)
   AND state = 'submitted';
 
 -- name: ReturnEventFormDelivery :execrows
@@ -245,9 +270,17 @@ UPDATE event_form_deliveries
 SET state         = 'returned',
     reviewed_by   = sqlc.arg(by),
     reviewed_at   = sqlc.arg(at),
-    return_reason = sqlc.arg(reason)
-WHERE form_version_id = sqlc.arg(form_version_id)
-  AND user_id = sqlc.arg(user_id)
+    return_reason = sqlc.arg(reason),
+    team_id       = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = sqlc.arg(form_version_id)
+  AND event_form_deliveries.user_id = sqlc.arg(user_id)
   AND state = 'submitted';
 
 -- name: WaiveEventFormDelivery :execrows
@@ -256,9 +289,17 @@ SET state        = 'waived',
     completed_at = sqlc.arg(at),
     waived_by    = sqlc.arg(by),
     waived_at    = sqlc.arg(at),
-    waive_reason = sqlc.arg(reason)
-WHERE form_version_id = sqlc.arg(form_version_id)
-  AND user_id = sqlc.arg(user_id)
+    waive_reason = sqlc.arg(reason),
+    team_id      = (SELECT CASE WHEN a.subject = 'team' THEN p.team_id END
+                FROM event_form_assignments a,
+                     event_form_versions v,
+                     event_participants p
+                WHERE a.id = event_form_deliveries.assignment_id
+                  AND v.id = event_form_deliveries.form_version_id
+                  AND p.event_id = v.event_id
+                  AND p.user_id = event_form_deliveries.user_id)
+WHERE event_form_deliveries.form_version_id = sqlc.arg(form_version_id)
+  AND event_form_deliveries.user_id = sqlc.arg(user_id)
   AND state IN ('pending', 'submitted', 'returned');
 
 -- name: GetEventFormAssignmentReview :one
@@ -503,7 +544,8 @@ SET state         = s.state,
     waived_by     = s.waived_by,
     waived_at     = s.waived_at,
     waive_reason  = s.waive_reason,
-    answered_by   = COALESCE(s.answered_by, s.user_id)
+    answered_by   = COALESCE(s.answered_by, s.user_id),
+    team_id       = s.team_id
 FROM event_form_deliveries s
          JOIN event_form_versions v ON v.id = s.form_version_id
          JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
@@ -532,7 +574,8 @@ SET state         = s.state,
     waived_by     = s.waived_by,
     waived_at     = s.waived_at,
     waive_reason  = s.waive_reason,
-    answered_by   = COALESCE(s.answered_by, s.user_id)
+    answered_by   = COALESCE(s.answered_by, s.user_id),
+    team_id       = s.team_id
 FROM event_form_deliveries s
          JOIN event_form_versions v ON v.id = s.form_version_id
          JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
@@ -542,6 +585,7 @@ WHERE d.form_version_id = sqlc.arg(form_version_id)
   AND s.form_version_id = d.form_version_id
   AND s.assignment_id = d.assignment_id
   AND s.user_id <> d.user_id
+  AND s.team_id = dp.team_id
   AND s.state <> 'pending'
   AND d.state = 'pending';
 
@@ -647,3 +691,10 @@ FROM event_form_deliveries delivery
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.state = 'submitted'
 GROUP BY version.form_id;
+
+-- name: GetEventFormUserTeam :one
+-- The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
+SELECT team_id
+FROM event_participants
+WHERE event_id = sqlc.arg(event_id)
+  AND user_id = sqlc.arg(user_id);

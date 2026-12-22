@@ -467,6 +467,7 @@ WITH batch AS (
     -- PurgeEventAnswerFiles run releases the references.
     DELETE FROM event_answer_files
     WHERE (scope = 'participant' AND owner_id IN (SELECT id FROM batch))
+       OR (scope = 'form' AND uploaded_by IN (SELECT id FROM batch))
        OR (attached_at IS NULL AND uploaded_by IN (SELECT id FROM batch))
 ), form_deliveries AS (
     DELETE FROM event_form_deliveries WHERE user_id IN (SELECT id FROM batch)
@@ -655,8 +656,8 @@ func (q *Queries) PurgeEventAnswerFiles(ctx context.Context, arg PurgeEventAnswe
 
 const purgeEventFormAnswers = `-- name: PurgeEventFormAnswers :execrows
 DELETE FROM event_form_answers
-WHERE (form_version_id, user_id) IN (
-    SELECT a.form_version_id, a.user_id
+WHERE (form_version_id, user_id, team_id) IN (
+    SELECT a.form_version_id, a.user_id, a.team_id
     FROM event_form_answers a
     JOIN events e ON e.id = a.event_id
     WHERE e.lifecycle_configured
@@ -1209,7 +1210,7 @@ func (q *Queries) PurgeSensitiveAnswerFiles(ctx context.Context, arg PurgeSensit
 
 const purgeSensitiveFormAnswers = `-- name: PurgeSensitiveFormAnswers :execrows
 WITH doomed AS (
-    SELECT a.form_version_id, a.user_id, event_form_sensitive_keys(v.form_id) AS keys
+    SELECT a.form_version_id, a.user_id, a.team_id, event_form_sensitive_keys(v.form_id) AS keys
     FROM event_form_answers a
     JOIN event_form_versions v ON v.id = a.form_version_id
     JOIN events e ON e.id = a.event_id
@@ -1224,6 +1225,7 @@ SET answers = a.answers - doomed.keys
 FROM doomed
 WHERE a.form_version_id = doomed.form_version_id
   AND a.user_id = doomed.user_id
+  AND a.team_id = doomed.team_id
 `
 
 type PurgeSensitiveFormAnswersParams struct {
