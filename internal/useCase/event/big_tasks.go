@@ -49,10 +49,18 @@ type BigTaskView struct {
 func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, now time.Time) ([]BigTaskView, map[uuid.UUID]teamChallengeRepo.Place) {
 	places := make(map[uuid.UUID]teamChallengeRepo.Place, len(tasks))
 	out := make([]BigTaskView, 0, len(tasks))
+	decide := func(task teamChallengeRepo.BigTaskOfTeam) taskAccessModel.BigTask {
+		return taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, TeamPublished: true, Published: true, Stage: task.Stage,
+			Placement: taskPlacement(task.Place, now), Gates: access.Gates, Standing: access.Standing})
+	}
+	// The board names only what the team sees: a big task it waits for that is not on its board (it does not know it exists) is not named.
+	listed := make(map[uuid.UUID]bool, len(tasks))
+	for _, task := range tasks {
+		listed[task.ID] = decide(task).Listed
+	}
 	for _, task := range tasks {
 		places[task.ID] = task.Place
-		decision := taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, TeamPublished: true, Published: true, Stage: task.Stage,
-			Placement: taskPlacement(task.Place, now), Gates: access.Gates, Standing: access.Standing})
+		decision := decide(task)
 		if !decision.Listed {
 			continue
 		}
@@ -61,7 +69,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 			view.OpensAt = task.Place.OpenAt
 		}
 		for _, after := range task.After {
-			if !after.Finished {
+			if !after.Finished && listed[after.ID] {
 				view.After = append(view.After, BigTaskAfterView{ID: after.ID, Name: after.Name})
 			}
 		}

@@ -129,7 +129,9 @@ type BigTaskQuestion struct {
 	OpenedAt *time.Time
 	CloseAt  *time.Time
 	Stage    eventModel.StagePhase
-	At       time.Time
+	// StageChosen: the part takes the chosen teams only.
+	StageChosen bool
+	At          time.Time
 }
 
 func optionalTime(value pgtype.Timestamptz) *time.Time {
@@ -150,7 +152,7 @@ func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([
 	for _, row := range rows {
 		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID,
 			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: optionalTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: optionalTime(row.CloseAt),
-			Stage: eventModel.StagePhase(row.StagePhase), At: row.At})
+			Stage: eventModel.StagePhase(row.StagePhase), StageChosen: row.StageChosen, At: row.At})
 	}
 	return out, nil
 }
