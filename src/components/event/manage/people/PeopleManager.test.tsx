@@ -5,6 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {useSyncExternalStore} from "react";
 import type {ManageParticipant} from "@/api/manageParticipants";
 import type {ManageTeam} from "@/api/manageTeams";
+import {ManagerContext} from "../managerContext";
 import {PeopleManager} from "./PeopleManager";
 
 const nav = vi.hoisted(() => {
@@ -57,11 +58,32 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderPage() {
-    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><PeopleManager /></QueryClientProvider>);
+const allKeys = ["event.participants.update", "event.participants.delete", "event.teams.update", "event.teams.delete", "event.journal.read"];
+
+function renderPage(keys: string[] | undefined = allKeys) {
+    const event = {EventID: "e1", Participation: 1} as never;
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><ManagerContext.Provider value={{event, canManage: true, canExport: true, keys}}><PeopleManager /></ManagerContext.Provider></QueryClientProvider>);
 }
 
 describe("page of people", () => {
+    it("shows no button without the key of its route, and no log without the journal key", async () => {
+        renderPage(["event.participants.list"]);
+        await screen.findByText("Потребує уваги");
+        expect(screen.queryByRole("button", {name: "Змінити пошту"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Додати людину"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Додати"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Журнал дій"})).toBeNull();
+        expect(screen.getByRole("searchbox", {name: "Пошук людей і команд"})).toBeTruthy();
+    });
+
+    it("keeps no block when nothing needs attention", async () => {
+        api.load.mockResolvedValue({participants: [person(1, {TeamID: T1, TeamName: "Alpha"}), person(2, {TeamID: T1, TeamName: "Alpha"})], teams: [team(T1, "Alpha")]});
+        renderPage();
+        await screen.findAllByText("Person 1");
+        expect(screen.queryByText("Потребує уваги")).toBeNull();
+        expect(screen.queryByText("Проблем немає.")).toBeNull();
+    });
+
     it("puts a failed letter and a short team on top, with the one step to correct each", async () => {
         renderPage();
         await screen.findByText("Потребує уваги");

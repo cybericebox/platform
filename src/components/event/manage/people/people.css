@@ -27,6 +27,7 @@
 .people-table small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.3;overflow-wrap:anywhere}
 .people-nowrap{white-space:nowrap}
 .people-end{text-align:right;white-space:nowrap}
+.people-table td:first-child{min-width:11rem}
 .people-name{padding:0;border:0;background:none;font:inherit;font-weight:var(--ib-w-medium);color:var(--ib-ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .people-name:hover{text-decoration:underline}
 .people-line{white-space:nowrap}
@@ -46,10 +47,11 @@
 .people-kv dt{color:var(--ib-dim)}.people-kv dd{margin:0;text-align:right}
 .people-acts{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-3)}
 .people-note{margin-top:var(--ib-2);font-size:var(--ib-fs-13);color:var(--ib-dim)}
-.people-strong{color:var(--ib-ink);font-weight:var(--ib-w-medium)}
+.people-strong{margin-bottom:var(--ib-3);color:var(--ib-ink);font-weight:var(--ib-w-medium)}
 .people-member{display:flex;align-items:center;gap:var(--ib-2);min-height:52px;padding:var(--ib-2) 0;border-bottom:1px solid var(--ib-line)}
 .people-member:last-child{border-bottom:0}
 .people-member>div:first-child{flex:1;min-width:0}
+.people-member small{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .people-member .people-acts{margin:0}
 .people-pager{display:flex;gap:var(--ib-2);justify-content:flex-end;margin-top:var(--ib-3)}
 @media(max-width:1180px){.people-work.has-panel{grid-template-columns:minmax(0,1fr) 340px}}
