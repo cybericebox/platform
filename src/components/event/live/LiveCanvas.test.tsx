@@ -590,10 +590,31 @@ describe("the overall rating in a table", () => {
         await act(async () => {fireEvent.change(select, {target: {value: "event"}});});
         await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
         const parts = view.container.querySelector(".live-rating-parts")!;
+        expect(parts.textContent).toContain("Команда 3");
         expect(parts.textContent).toContain("Перша частина");
         expect(parts.textContent).toContain("Друга частина");
+        // A second press closes it.
+        await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
+        expect(view.container.querySelector(".live-rating-parts")).toBeNull();
+        await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
         await act(async () => {fireEvent.keyDown(document, {key: "Escape"});});
         expect(view.container.querySelector(".live-rating-parts")).toBeNull();
+    });
+
+    it("on a phone opens the standing of a team right under its row and pushes the rows below down", async () => {
+        stubBoxes(360, 900);
+        vi.useFakeTimers({now});
+        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} stack reader={{ownTeamID: null}} />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        const buttons = [...view.container.querySelectorAll("button.live-table__pick")];
+        await act(async () => {fireEvent.click(buttons[1]);});
+        const rows = [...view.container.querySelectorAll("tbody tr")];
+        const at = rows.findIndex(row => row.classList.contains("live-rating-parts-row"));
+        expect(rows[at - 1].getAttribute("data-row")).toBe(teamID(1));
+        expect(rows[at].textContent).toContain("Команда 1");
+        expect(rows[at + 1].getAttribute("data-row")).toBe(teamID(2));
+        await act(async () => {fireEvent.keyDown(document, {key: "Escape"});});
+        expect(view.container.querySelector(".live-rating-parts-row")).toBeNull();
     });
 
     it("gives a hall screen no picker, and the editor a sample", async () => {
