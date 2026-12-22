@@ -23,3 +23,4 @@
 .event-review__empty{min-height:320px;display:flex}
 @media (max-width:900px){.event-review__grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.event-review__actions>*{flex:1 1 100%}}
+.event-review__form textarea{padding:var(--ib-3);line-height:1.4}
