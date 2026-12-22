@@ -1,0 +1,342 @@
+{
+  "schema": "cib-exercise/2.0",
+  "exercise": {
+    "name": "Example web module",
+    "description": "An example of every kind of task.",
+    "tags": [
+      "example",
+      "web"
+    ]
+  },
+  "versions": [
+    {
+      "variants": [
+        {
+          "tasks": [
+            {
+              "key": "intro",
+              "kind": "theory",
+              "name": "How an address is found",
+              "content": [
+                {
+                  "type": "text",
+                  "doc": "A host that knows the IP address of a neighbour asks the network for its hardware address."
+                },
+                {
+                  "type": "image",
+                  "file": "files/diagram.png",
+                  "alt": "Two hosts and a switch"
+                },
+                {
+                  "type": "video",
+                  "file": "files/clip.mp4",
+                  "title": "A request and a reply"
+                },
+                {
+                  "type": "embed",
+                  "provider": "youtube",
+                  "video_id": "aaaaaaaaaaa",
+                  "title": "An overview"
+                },
+                {
+                  "type": "file",
+                  "file": "files/capture.txt",
+                  "name": "capture.txt"
+                }
+              ]
+            },
+            {
+              "key": "flag",
+              "name": "Find the flag",
+              "description": "Read the page of the web server and find the flag.",
+              "difficulty": "easy",
+              "check": {
+                "answer": {
+                  "type": "flag",
+                  "values": [
+                    "ICE{example_variant_one}"
+                  ],
+                  "input_hint": "ICE{...}"
+                }
+              },
+              "attachments": [
+                {
+                  "file": "files/notes.txt",
+                  "name": "notes.txt"
+                }
+              ],
+              "hints": [
+                {
+                  "text": "Look at the source of the page.",
+                  "level": "nudge"
+                }
+              ]
+            },
+            {
+              "key": "server",
+              "name": "Name the server",
+              "description": "Which web server answers?",
+              "difficulty": "trivial",
+              "requires": [
+                "flag"
+              ],
+              "check": {
+                "answer": {
+                  "type": "text",
+                  "values": [
+                    "nginx"
+                  ],
+                  "ignore_case": true,
+                  "trim": true
+                }
+              }
+            },
+            {
+              "key": "protocol",
+              "name": "Name the protocol",
+              "description": "Which protocol resolves an IPv4 address to a hardware address?",
+              "difficulty": "trivial",
+              "check": {
+                "answer": {
+                  "type": "text",
+                  "accept": [
+                    "ARP",
+                    "Address Resolution Protocol"
+                  ],
+                  "ignore_case": true
+                }
+              }
+            },
+            {
+              "key": "port",
+              "name": "Name the port",
+              "description": "On which TCP port does the server listen?",
+              "difficulty": "trivial",
+              "check": {
+                "answer": {
+                  "type": "text",
+                  "pattern": "(tcp/)?80"
+                }
+              }
+            },
+            {
+              "key": "layer",
+              "name": "Choose the layer",
+              "description": "At which layer does a switch forward frames?",
+              "difficulty": "elementary",
+              "check": {
+                "answer": {
+                  "type": "one",
+                  "options": [
+                    {
+                      "text": "Data link",
+                      "correct": true
+                    },
+                    {
+                      "text": "Network"
+                    },
+                    {
+                      "text": "Transport"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "safe",
+              "name": "Choose the safe methods",
+              "description": "Which HTTP methods are safe?",
+              "difficulty": "easy",
+              "check": {
+                "answer": {
+                  "type": "many",
+                  "options": [
+                    {
+                      "text": "GET",
+                      "correct": true
+                    },
+                    {
+                      "text": "HEAD",
+                      "correct": true
+                    },
+                    {
+                      "text": "POST"
+                    },
+                    {
+                      "text": "DELETE"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "ports",
+              "name": "Match the ports",
+              "description": "Match each service to its port.",
+              "difficulty": "easy",
+              "check": {
+                "answer": {
+                  "type": "match",
+                  "pairs": [
+                    {
+                      "left": "HTTP",
+                      "right": "80"
+                    },
+                    {
+                      "left": "HTTPS",
+                      "right": "443"
+                    },
+                    {
+                      "left": "SSH",
+                      "right": "22"
+                    }
+                  ],
+                  "distractors": [
+                    {
+                      "text": "25"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "report",
+              "name": "Describe the fix",
+              "description": "How would you hide the server version?",
+              "difficulty": "medium",
+              "check": {
+                "reviewed": {
+                  "accept_automatically": false,
+                  "input_hint": "Two or three sentences"
+                }
+              }
+            },
+            {
+              "key": "harden",
+              "name": "Stop the server telling",
+              "description": "Turn off the version in the configuration of the server.",
+              "difficulty": "medium",
+              "requires": [
+                "server",
+                "report"
+              ],
+              "check": {
+                "state": {
+                  "mode": "continuous",
+                  "interval": "30s",
+                  "manual": true,
+                  "conditions": [
+                    {
+                      "device": "web",
+                      "file": {
+                        "path": "/etc/nginx/nginx.conf",
+                        "contains": "server_tokens off"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "topology": {
+            "devices": [
+              {
+                "name": "web",
+                "type": "node",
+                "profile": "container",
+                "image": "nginx:1.27",
+                "access": [
+                  {
+                    "kind": "http",
+                    "port": 80,
+                    "protocol": "http"
+                  }
+                ],
+                "interfaces": [
+                  {
+                    "name": "eth0",
+                    "ip": {
+                      "type": "static",
+                      "address_ref": {
+                        "gateway": "attack",
+                        "host": 10
+                      },
+                      "gateway_ref": {
+                        "gateway": "attack",
+                        "host": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "attack",
+                "type": "vpn_gateway",
+                "dhcp": true,
+                "dhcp_ranges": [
+                  {
+                    "start": 100,
+                    "end": 200
+                  }
+                ]
+              }
+            ],
+            "connections": [
+              {
+                "endpoints": [
+                  {
+                    "kind": "device",
+                    "device": "attack",
+                    "interface": "eth0"
+                  },
+                  {
+                    "kind": "device",
+                    "device": "web",
+                    "interface": "eth0"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "linked_to": 1,
+          "tasks": [
+            {},
+            {
+              "check": {
+                "answer": {
+                  "values": [
+                    "ICE{example_variant_two}"
+                  ]
+                }
+              },
+              "attachments": [
+                {
+                  "file": "files/notes-two.txt",
+                  "name": "notes.txt"
+                }
+              ]
+            },
+            {
+              "check": {
+                "answer": {
+                  "values": [
+                    "nginx web server"
+                  ]
+                }
+              }
+            },
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {}
+          ]
+        }
+      ]
+    }
+  ]
+}
