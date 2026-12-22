@@ -473,6 +473,7 @@ func (h *Handler) capabilities(ctx *gin.Context) {
 // @Param    scope     query  string    false  "catalog, event, or empty for both"
 // @Param    event     query  []string  false  "event ids, repeated or comma-separated (max 100): relevant to ANY of them"  collectionFormat(multi)
 // @Param    infrastructure  query  string  false  "yes or no"
+// @Param    suitability     query  string  false  "competition, mixed or not_for_events (by the published version)"
 // @Success  200  {object}  response.Response{data=pagination.CursorPage[exerciseListItemResponse]}
 // @Failure  400  {object}  response.Response
 // @Router   /exercises [get]

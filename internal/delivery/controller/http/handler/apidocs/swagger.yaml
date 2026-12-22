@@ -4275,6 +4275,14 @@ definitions:
       Scope:
         description: 'Scope: catalog | event (the event''s own exercise).'
         type: string
+      Suitability:
+        description: 'Fit: competition | mixed | not_for_events; WithoutFlag: the
+          tasks of a mixed one without a flag.'
+        enum:
+        - competition
+        - mixed
+        - not_for_events
+        type: string
       Tags:
         items:
           type: string
@@ -4289,6 +4297,8 @@ definitions:
         description: 'UsesConsole: some device of the published version has a console
           (terminal access). Not meant for events.'
         type: boolean
+      WithoutFlag:
+        type: integer
     type: object
   event.questionCorrectionPreviewResponse:
     properties:
@@ -10696,6 +10706,15 @@ definitions:
         - published
         - archived
         type: string
+      Suitability:
+        description: |-
+          Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
+          mixed one that are not answered by a flag.
+        enum:
+        - competition
+        - mixed
+        - not_for_events
+        type: string
       Tags:
         items:
           type: string
@@ -10720,6 +10739,8 @@ definitions:
       VariantCount:
         description: VariantCount is how many variants the visible snapshot has; null
           without one (offset pages only).
+        type: integer
+      WithoutFlag:
         type: integer
     type: object
   exercise.exercisePermissionsResponse:
@@ -10815,6 +10836,15 @@ definitions:
           version above the platform frame (shown as a badge).
       Scope:
         type: string
+      Suitability:
+        description: |-
+          Fit of the published version: competition | mixed | not_for_events, "" without one; WithoutFlag: the tasks of a
+          mixed one that are not answered by a flag.
+        enum:
+        - competition
+        - mixed
+        - not_for_events
+        type: string
       Tags:
         items:
           type: string
@@ -10830,6 +10860,8 @@ definitions:
           UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console
           is not meant for events; the event side shows it.
         type: boolean
+      WithoutFlag:
+        type: integer
     type: object
   exercise.exerciseUsageEventResponse:
     properties:
@@ -23013,6 +23045,10 @@ paths:
           type: string
         name: difficulty
         type: array
+      - description: 'competition, mixed or not_for_events: only modules of that fit'
+        in: query
+        name: suitability
+        type: string
       - description: 'yes or no: only exercises the event already uses (or does not)'
         in: query
         name: attached
@@ -31889,6 +31925,10 @@ paths:
       - description: yes or no
         in: query
         name: infrastructure
+        type: string
+      - description: competition, mixed or not_for_events (by the published version)
+        in: query
+        name: suitability
         type: string
       produces:
       - application/json

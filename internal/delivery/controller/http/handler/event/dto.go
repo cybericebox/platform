@@ -879,6 +879,9 @@ type publishedExerciseChoiceResponse struct {
 	// Scope: catalog | event (the event's own exercise).
 	Scope          string `json:"Scope"`
 	Infrastructure bool   `json:"Infrastructure"`
+	// Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.
+	Fit         string `json:"Suitability" enums:"competition,mixed,not_for_events"`
+	WithoutFlag int    `json:"WithoutFlag"`
 	// UsesConsole: some device of the published version has a console (terminal access). Not meant for events.
 	UsesConsole bool `json:"UsesConsole"`
 	// Attached: the event already uses it (or its fork family).

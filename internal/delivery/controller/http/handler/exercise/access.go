@@ -77,6 +77,7 @@ const maxEventFilter = 100
 func applyVisibilityQuery(ctx *gin.Context, f *exerciseUseCase.ExercisesFilter) bool {
 	f.Scope = ctx.Query("scope")
 	f.Infrastructure = ctx.Query("infrastructure")
+	f.Fit = ctx.Query("suitability")
 	seen := map[uuid.UUID]bool{}
 	for _, value := range ctx.QueryArray("event") {
 		for raw := range strings.SplitSeq(value, ",") {

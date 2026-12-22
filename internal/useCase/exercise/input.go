@@ -66,4 +66,6 @@ type ExercisesFilter struct {
 	Scope          string
 	EventIDs       []uuid.UUID
 	Infrastructure string
+	// Fit: competition, mixed or not_for_events (by the published version); anything else does not filter.
+	Fit string
 }

@@ -160,6 +160,8 @@ WHERE ee.event_id = sqlc.arg(event_id)
 -- available to it. attached: the event already uses it or its fork family.
 SELECT ex.id, published.name, published.description, published.tags, ex.scope, ex.published_version_id::uuid AS published_version_id,
        exercise_has_infrastructure(ex.id)::boolean AS infrastructure,
+       exercise_version_fit(ex.published_version_id)::text AS fit,
+       exercise_version_without_flag(ex.published_version_id)::integer AS without_flag,
        -- The published version's first variant, as the catalog table shows it: the average difficulty (NULL scans
        -- badly, hence the flag), the subtask count (NULL without a variant) and the subtask names in order.
        (published.avg_difficulty IS NOT NULL)::boolean AS has_avg_difficulty,
@@ -194,6 +196,7 @@ WHERE ex.published_version_id IS NOT NULL
     OR published.description ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (sqlc.arg(infrastructure)::text = ''
     OR exercise_has_infrastructure(ex.id) = (sqlc.arg(infrastructure)::text = 'yes'))
+  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(ex.published_version_id) = sqlc.arg(fit)::text)
   AND (coalesce(cardinality(sqlc.arg(tags)::text[]), 0) = 0 OR published.tags && sqlc.arg(tags)::text[])
   -- difficulties: the rounded average level 1..6 (as the catalog filter rounds it), 0 for a set without one; any of
   -- them (union); empty means no difficulty filter.
