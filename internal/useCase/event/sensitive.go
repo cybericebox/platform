@@ -18,6 +18,19 @@ func sensitiveDays(document eventContentModel.Document) int {
 	return 0
 }
 
+// sensitiveFromAcceptance reports whether the form's sensitive answers are counted from the acceptance: the event has
+// neither a scheduled nor a planned finish (the same rule as the retention job).
+func (u *EventUseCase) sensitiveFromAcceptance(ctx context.Context, eventID uuid.UUID, days int) (bool, error) {
+	if days == 0 {
+		return false, nil
+	}
+	e, err := u.events.GetByID(ctx, eventID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get the event").Err()
+	}
+	return e.Lifecycle.FinishAt == nil && e.Lifecycle.PlannedFinishAt == nil, nil
+}
+
 // SensitiveRegistrationKeys is the keys of the sensitive questions of the registration form: the answers to them are shown
 // only to staff who hold the personal-data key.
 func (u *EventUseCase) SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error) {

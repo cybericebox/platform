@@ -262,6 +262,9 @@ type EventFormView struct {
 	CreatedAt, UpdatedAt time.Time
 	// SensitiveRetentionDays is how long after the event the answers to its sensitive questions are kept; 0 when it asks none.
 	SensitiveRetentionDays int
+	// SensitiveAfterAcceptance: the event is permanent, so the days run from the acceptance (or from a later answer), not
+	// from the end of the event. Filled for the participant.
+	SensitiveAfterAcceptance bool
 	// WaitingChecks is how many answers of the form wait for an organiser (a team counts once) and WaitingSince since when the
 	// oldest does; both are filled in the list of forms only and left out when nothing waits.
 	WaitingChecks int        `json:"WaitingChecks,omitempty"`

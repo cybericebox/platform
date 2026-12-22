@@ -622,7 +622,7 @@ func (q *Queries) GetEventForm(ctx context.Context, arg GetEventFormParams) (Get
 }
 
 const getEventFormAnswer = `-- name: GetEventFormAnswer :one
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at
 FROM event_form_answers answer
 WHERE answer.event_id = $1
   AND answer.user_id = $2
@@ -647,6 +647,7 @@ func (q *Queries) GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswer
 		&i.Answers,
 		&i.SubmittedAt,
 		&i.TeamID,
+		&i.SensitiveChangedAt,
 	)
 	return i, err
 }
@@ -1074,7 +1075,7 @@ func (q *Queries) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.U
 }
 
 const listEventFormAnswers = `-- name: ListEventFormAnswers :many
-SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, version.version, version.form_id, version.document,
+SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, answer.team_id, answer.sensitive_changed_at, version.version, version.form_id, version.document,
        TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
        person.email
 FROM event_form_answers answer
@@ -1091,17 +1092,18 @@ type ListEventFormAnswersParams struct {
 }
 
 type ListEventFormAnswersRow struct {
-	EventID       uuid.UUID `json:"event_id"`
-	UserID        uuid.UUID `json:"user_id"`
-	FormVersionID uuid.UUID `json:"form_version_id"`
-	Answers       []byte    `json:"answers"`
-	SubmittedAt   time.Time `json:"submitted_at"`
-	TeamID        uuid.UUID `json:"team_id"`
-	Version       int32     `json:"version"`
-	FormID        uuid.UUID `json:"form_id"`
-	Document      []byte    `json:"document"`
-	Name          string    `json:"name"`
-	Email         string    `json:"email"`
+	EventID            uuid.UUID          `json:"event_id"`
+	UserID             uuid.UUID          `json:"user_id"`
+	FormVersionID      uuid.UUID          `json:"form_version_id"`
+	Answers            []byte             `json:"answers"`
+	SubmittedAt        time.Time          `json:"submitted_at"`
+	TeamID             uuid.UUID          `json:"team_id"`
+	SensitiveChangedAt pgtype.Timestamptz `json:"sensitive_changed_at"`
+	Version            int32              `json:"version"`
+	FormID             uuid.UUID          `json:"form_id"`
+	Document           []byte             `json:"document"`
+	Name               string             `json:"name"`
+	Email              string             `json:"email"`
 }
 
 func (q *Queries) ListEventFormAnswers(ctx context.Context, arg ListEventFormAnswersParams) ([]ListEventFormAnswersRow, error) {
@@ -1120,6 +1122,7 @@ func (q *Queries) ListEventFormAnswers(ctx context.Context, arg ListEventFormAns
 			&i.Answers,
 			&i.SubmittedAt,
 			&i.TeamID,
+			&i.SensitiveChangedAt,
 			&i.Version,
 			&i.FormID,
 			&i.Document,
@@ -2278,7 +2281,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (form_version_id, user_id, team_id) DO UPDATE
 SET answers = EXCLUDED.answers,
     submitted_at = EXCLUDED.submitted_at
-RETURNING event_id, user_id, form_version_id, answers, submitted_at, team_id
+RETURNING event_id, user_id, form_version_id, answers, submitted_at, team_id, sensitive_changed_at
 `
 
 type UpsertEventFormAnswerParams struct {
@@ -2307,6 +2310,7 @@ func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventForm
 		&i.Answers,
 		&i.SubmittedAt,
 		&i.TeamID,
+		&i.SensitiveChangedAt,
 	)
 	return i, err
 }
