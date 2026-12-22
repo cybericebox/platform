@@ -2,7 +2,7 @@
 
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {useState, type FormEvent} from "react";
+import {useState, type FormEvent, type ReactNode} from "react";
 import Link from "next/link";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
@@ -20,7 +20,8 @@ import {EventSwitch} from "@/components/ui/EventSwitch";
 import {exerciseListKey} from "@/components/event/manage/exercises/useBoardSets";
 
 
-export function RegistrationSettings() {
+// `after`: what stands under the form. It comes with the form, so that it is not pushed down when the form arrives.
+export function RegistrationSettings({after}: {after?: ReactNode} = {}) {
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -79,7 +80,7 @@ export function RegistrationSettings() {
     if (configQuery.isPending || lifecycleQuery.isPending) return <EventLoading event={event} />;
     if (configQuery.isError || lifecycleQuery.isError || !config || !lifecycle) return <EventLoadError message={t("manage.registration.loadFailed")} error={configQuery.error ?? lifecycleQuery.error} onRetry={() => {void configQuery.refetch(); void lifecycleQuery.refetch();}} />;
 
-    return <form className="event-manage-settings event-manage-general" onSubmit={save}>
+    return <><form className="event-manage-settings event-manage-general" onSubmit={save}>
         <section className="event-manage-section">
             <div className="event-manage-field"><ManageFieldLabel title={t("manage.registration.type")} help={t("manage.registration.typeHelp")} helpPlacement="bottom" required /><EventSelect ariaLabel={t("manage.registration.type")} value={String(registration)} options={[{value: "0", label: t("manage.registration.closed")}, {value: "1", label: t("manage.registration.approval")}, {value: "2", label: t("manage.registration.open")}]} onValueChange={value => update({registration: Number(value) as 0 | 1 | 2})} disabled={!canManage} /></div>
             <div className="event-manage-field"><ManageFieldLabel title={t("manage.registration.joinPeriod")} help={t("manage.registration.joinPeriodHelp")} helpPlacement="bottom" required />
@@ -93,5 +94,5 @@ export function RegistrationSettings() {
             <div className="event-manage-field"><ManageFieldLabel title={t("manage.registration.pseudonyms")} help={t("manage.registration.pseudonymsHelp")} /><EventSwitch className="event-manage-form__switch" checked={!!allowPseudonyms} onCheckedChange={checked => update({allowPseudonyms: checked})} disabled={!canManage} label={t("manage.registration.allowPseudonyms")} /></div>
         </section>
         <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={!canManage || saving || (maxTeams !== null && maxTeams !== undefined && (!Number.isInteger(maxTeams) || maxTeams < 1))} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
-    </form>;
+    </form>{after}</>;
 }

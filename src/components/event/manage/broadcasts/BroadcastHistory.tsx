@@ -9,7 +9,7 @@ import {t} from "@/i18n/t";
 import {formatDateTime, zoneOffset} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {ManageTable, useCursorPages} from "../ManageTable";
-import {audienceLabel, broadcastTitle, channelsLabel} from "./broadcastModel";
+import {audienceLabel, broadcastRefreshMs, broadcastTitle, channelsLabel} from "./broadcastModel";
 import "./broadcasts.css";
 
 export function formatBroadcastTime(value: string): string {
@@ -30,6 +30,7 @@ export function BroadcastHistory() {
         queryKey: ["event-manage-broadcasts", eventID, pages.cursor, pages.pageSize],
         queryFn: () => getEventBroadcasts(eventID, pages.cursor, pages.pageSize),
         refetchOnWindowFocus: false, placeholderData: previous => previous,
+        refetchInterval: current => current.state.data?.Items.some(item => broadcastRefreshMs(item)) ? 3000 : false,
     });
     const items = query.data?.Items ?? [];
     const busy = query.isFetching && !!query.data;
@@ -69,7 +70,7 @@ export function BroadcastHistory() {
                 <td>{channelsLabel(item.Channels)}</td>
                 <td>{audienceLabel(item.Audience)}</td>
                 <td className="ib-num">{item.RecipientCount}</td>
-                <td className="ib-num">{item.SentCount}</td>
+                <td className="ib-num">{item.SentCount}{item.SkippedCount > 0 && <small className="event-broadcast-skipped">{t("manage.broadcasts.skipped", {count: item.SkippedCount})}</small>}</td>
                 <td className="ib-num">{item.FailedCount}</td>
                 <td><BroadcastStatus status={item.Status} /></td>
                 <td>{item.CreatedByName || <span className="event-manage-table__dim">—</span>}</td>

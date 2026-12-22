@@ -18,11 +18,10 @@ import * as analytics from "@/api/manageAnalyticsReport";
 
 export function organizer() {
     describe("organizer: what the people did", () => {
-        it("reads the answers, the review queue and the journal", async () => {
+        it("reads the answers, and the journal", async () => {
             as("org");
             const page = await attempts.getManageAttempts(E, attempts.emptyAttemptFilters, null);
             expect(page.Total).toBeGreaterThanOrEqual(8);
-            await attempts.getReviewQueue(E); await attempts.getReviewCount(E);
             const entries = await journal.getEventJournal(E, journal.emptyJournalFilters, null);
             const actions = entries.Items.map(item => item.Action);
             for (const expected of ["stage.created", "forms.assigned", "team.formed", "staff.set"]) expect(actions).toContain(expected);
@@ -117,7 +116,9 @@ export function organizer() {
         it("undoes it with the message switched off: nobody is told", async () => {
             as("org");
             const preview = await corrections.previewCorrection(E, {ChallengeID: HIDDEN(), Kind: "undo", CorrectionID: state.corrected});
-            const before = await unread();
+            // Messages of earlier steps still arrive one by one: count once they have stopped.
+            let before = await unread();
+            await until("the inbox to stand", async () => { await new Promise(resolve => setTimeout(resolve, 1500)); const now = await unread(); const still = now === before; before = now; return still; }, 30_000);
             as("org");
             await corrections.applyCorrection(E, {ChallengeID: HIDDEN(), Kind: "undo", CorrectionID: state.corrected, Reason: "Wrong decision", Fingerprint: preview.Fingerprint, Notify: false});
             await new Promise(resolve => setTimeout(resolve, 1500));

@@ -13,12 +13,11 @@ export function standReadiness(challengeID: string, labs: ManageLabs | undefined
     return entries.every(lab => lab.Status === "ready") ? "ready" : "notReady";
 }
 
-export type TaskKind = "theory" | "flag" | "text" | "reviewed" | "one" | "many" | "match";
+export type TaskKind = "theory" | "flag" | "text" | "one" | "many" | "match";
 
 export function taskKind(challenge: Pick<EventBoardChallenge, "Snapshot">): TaskKind {
     const {kind, answer} = challenge.Snapshot;
     if (kind === "theory") return "theory";
-    if (answer?.reviewed) return "reviewed";
     const type = answer?.type;
     return type === "text" || type === "one" || type === "many" || type === "match" ? type : "flag";
 }

@@ -19,7 +19,6 @@ import {SignInRedirect} from "../SignInRedirect";
 import {useAnalyticsAccess} from "./analytics/useAnalyticsAccess";
 import {SetupChip} from "./setup/SetupChip";
 import {ManagerSidebar} from "./ManagerSidebar";
-import {useReviewCount} from "./review/useReviewCount";
 import {useWaitingReports} from "./review/useWaitingReports";
 import {useDrawerContract} from "./useDrawerContract";
 import {managerCrumbs} from "./managerNavigation";
@@ -90,7 +89,6 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
     // A juror who is no organiser sees the page of fair play only: nothing else of the panel is asked for.
     const jury = !!access.data && isJuryView(access.data.Keys);
     const analytics = useAnalyticsAccess(event.EventID, !!access.data && !jury);
-    const reviewCount = useReviewCount(event.EventID, !!access.data && !jury).data ?? 0;
     // Appeals and reports without an answer are the jury's own work, so a juror gets the number too.
     const reportCount = useWaitingReports(event.EventID, {enabled: !!access.data, keys: access.data?.Keys}).length;
     const juryPlace = pathname === JURY_HOME || pathname.startsWith(`${JURY_HOME}/`);
@@ -125,7 +123,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reviewCount={reviewCount} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
                 <header className="ib-topbar">
                     <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>

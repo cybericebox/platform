@@ -30,7 +30,6 @@ describe("task row", () => {
         const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, PointsManual: false, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
         expect(badges({answer: {type: "flag"}})).toEqual(["250 балів"]);
         expect(badges({answer: {type: "match"}})).toEqual(["Відповідність", "250 балів"]);
-        expect(badges({answer: {type: "text", reviewed: true}})).toEqual(["Перевірка вручну", "250 балів"]);
         expect(badges({kind: "theory"})).toEqual(["Теорія"]);
     });
 

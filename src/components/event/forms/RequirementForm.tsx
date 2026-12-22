@@ -98,7 +98,7 @@ export function RequirementForm({eventID, event, item, onSent, hideTitle = false
                             : block.input === "select" ? <QuestionSelect {...control} value={String(answers[key] ?? "")} onChange={value => update(key, value)} options={block.options ?? []} />
                             : block.input === "multi_select" ? <div className="event-join-options" id={fieldID}>{(block.options ?? []).map(option => <EventCheckbox className="event-join-choice" key={option} checked={Array.isArray(answers[key]) && (answers[key] as string[]).includes(option)} onCheckedChange={checked => {const previous = Array.isArray(answers[key]) ? answers[key] as string[] : []; update(key, checked ? [...previous, option] : previous.filter(item => item !== option));}} label={option} />)}</div>
                             : <input {...control} className="ib-input" type="text" value={String(answers[key] ?? "")} onChange={e => update(key, e.target.value)} />}
-                        {block.sensitive && form.data.SensitiveRetentionDays > 0 && <small className="ib-field__hint">{tPlural("forms.sensitiveRetention", form.data.SensitiveRetentionDays)}</small>}
+                        {block.sensitive && form.data.SensitiveRetentionDays > 0 && <small className="ib-field__hint">{tPlural(form.data.SensitiveAfterAcceptance ? "forms.sensitiveRetentionAfterAcceptance" : "forms.sensitiveRetention", form.data.SensitiveRetentionDays)}</small>}
                     </FormQuestion>;
                 }
                 if (block.type === "section") return <h3 key={block.id}>{block.label}</h3>;

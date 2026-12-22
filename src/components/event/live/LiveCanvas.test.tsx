@@ -482,6 +482,19 @@ describe("chart time labels", () => {
         stubPlot(110);
         expect(labels((await mount(widget, true)).container)).toBe(1);
     });
+
+    it("lists the names under the plot when a narrow block cannot hold them beside it", async () => {
+        const widget = only({type: "chart", w: 8, h: 4});
+        stubPlot(340);
+        const narrow = (await mount(widget, true)).container;
+        expect(narrow.querySelectorAll(".live-chart__label")).toHaveLength(0);
+        expect(narrow.querySelectorAll(".live-chart__legend li").length).toBeGreaterThan(0);
+        cleanup();
+        stubPlot(1400);
+        const wide = (await mount(widget, true)).container;
+        expect(wide.querySelector(".live-chart__legend")).toBeNull();
+        expect(wide.querySelectorAll(".live-chart__label").length).toBeGreaterThan(0);
+    });
 });
 
 describe("a table on a page (the reader finds their team)", () => {

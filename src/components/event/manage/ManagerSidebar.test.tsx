@@ -16,9 +16,9 @@ const event = {
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } satisfies PublicEventInfo;
 
-function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reviewCount?: number; reportCount?: number; platformStaff?: boolean} | boolean = false) {
+function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reportCount?: number; platformStaff?: boolean} | boolean = false) {
     const options = typeof extra === "boolean" ? {platformStaff: extra} : extra;
-    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} reportCount={options.reportCount} analytics={options.reportCount === undefined ? undefined : {Sections: false, Sensitive: true} as never} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reportCount={options.reportCount} analytics={options.reportCount === undefined ? undefined : {Sections: false, Sensitive: true} as never} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
     // The group of the current page (/manage/people) opens on its own.
     expect(screen.getByRole("button", {name: "Участь"}).getAttribute("aria-expanded")).toBe("true");
 }
@@ -77,20 +77,9 @@ describe("participation navigation", () => {
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],
             ["Ресурси", "/manage/resources"],
-            ["На перевірці", "/manage/answer-review"],
             ["Журнал спроб", "/manage/submissions"],
         ]);
     });
-    it("shows the number of answers waiting for a verdict beside its item, and nothing when none wait", () => {
-        renderSidebar(1, true, {reviewCount: 7});
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
-        expect(screen.getByRole("link", {name: /На перевірці/}).textContent).toContain("7");
-        cleanup();
-        renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
-        expect(screen.getByRole("link", {name: /На перевірці/}).textContent).not.toMatch(/\d/);
-    });
-
     it("lists the settings page and the sending journal under notifications", () => {
         renderSidebar(0);
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));

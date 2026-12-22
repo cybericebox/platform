@@ -110,6 +110,9 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
 // Who came and where they stopped: the participation funnel, registrations per day and channel, team fill, the
 // approved participants who never attempted a task. `tiles`: the counters on top
 // (after the finish the report has its own).
+// A no-break space: keeps the height of a number that has not arrived.
+const blank = "\u00a0";
+
 export function ParticipantsSections({tiles}: {tiles: boolean}) {
     const {event} = useManager();
     const eventID = event.EventID;
@@ -134,11 +137,12 @@ export function ParticipantsSections({tiles}: {tiles: boolean}) {
     const funnel = (data?.Funnel ?? []).filter(stage => teamMode || stage.Stage !== "in_team");
 
     return <>
-        {tiles && data && <AnalyticsStatGrid label={t("manage.analytics.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.stat.registered")} value={number.format(registered)} hint={t("manage.analytics.stat.registeredHint")} />
-            <AnalyticsStat label={t("manage.analytics.stat.approved")} value={number.format(approved)} hint={t("manage.analytics.stat.approvedHint")} />
-            {teamMode && <AnalyticsStat label={t("manage.analytics.people.stat.teams")} value={number.format(data.Teams.Total)} note={t("manage.analytics.people.stat.teamsNote", {incomplete: data.Teams.Incomplete.length})} hint={t("manage.analytics.stat.teamsHint")} />}
-            <AnalyticsStat label={t("manage.analytics.people.stat.dropoff")} value={number.format(data.DropOff.Total)} hint={t("manage.analytics.people.dropoff.hint")} />
+        {/* The counters stand from the start (a space for the number), so the blocks under them do not move. */}
+        {tiles && <AnalyticsStatGrid label={t("manage.analytics.stats.label")}>
+            <AnalyticsStat label={t("manage.analytics.stat.registered")} value={data ? number.format(registered) : blank} hint={t("manage.analytics.stat.registeredHint")} />
+            <AnalyticsStat label={t("manage.analytics.stat.approved")} value={data ? number.format(approved) : blank} hint={t("manage.analytics.stat.approvedHint")} />
+            {teamMode && <AnalyticsStat label={t("manage.analytics.people.stat.teams")} value={data ? number.format(data.Teams.Total) : blank} note={data ? t("manage.analytics.people.stat.teamsNote", {incomplete: data.Teams.Incomplete.length}) : blank} hint={t("manage.analytics.stat.teamsHint")} />}
+            <AnalyticsStat label={t("manage.analytics.people.stat.dropoff")} value={data ? number.format(data.DropOff.Total) : blank} hint={t("manage.analytics.people.dropoff.hint")} />
         </AnalyticsStatGrid>}
 
         <div className="event-analytics__columns">

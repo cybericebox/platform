@@ -47,8 +47,10 @@
 .live-table th,.live-table td{padding:0 .45em;border-bottom:1px solid var(--live-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 /* A name that needs two lines wraps (liveTableFit); past two lines it ends with «…». */
 .live-table td.live-table__name{padding-inline:calc(var(--live-row-font) * .45)}
+/* The clamp sits on the label: a table cell that is not a table cell loses its row's line, height and background. */
 .live-table td.is-wrap{white-space:normal;line-height:1.15}
-.live-table td.is-wrap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.live-table td.is-wrap .live-table__label{display:-webkit-inline-box;max-width:100%;overflow:hidden;vertical-align:middle;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.live-table td.is-wrap .live-table__avatar+.live-table__label{max-width:calc(100% - 2em)}
 .live-table th{color:var(--live-faint);font-size:var(--live-fs-caption);font-weight:500;text-align:left}
 .live-table td{font-weight:500;line-height:1.2}
 /* Rank and points columns are as wide as their digits (the <col> widths from
@@ -107,6 +109,10 @@
 .live-chart__axis{left:0;text-align:right}
 .live-chart__label{position:absolute;display:flex;align-items:center;gap:.4em;overflow:hidden;color:var(--live-ink);font-size:var(--live-fs-body);font-weight:600;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 /* The freeze moment: the lines stop at this vertical rule. */
+.live-chart__legend{display:flex;flex-wrap:wrap;gap:.25em 1em;margin:0;padding:var(--ib-2) 0 0;list-style:none;color:var(--live-ink);font-size:var(--live-fs-body);font-weight:600;line-height:1.2}
+.live-chart__legend li{display:flex;align-items:center;gap:.4em;min-width:0}
+.live-chart__legend span{min-width:0;overflow-wrap:anywhere}
+.live-chart__legend i{flex:none;width:.9em;height:.2em;border-radius:999px}
 .live-chart__freeze{stroke:var(--live-accent);stroke-width:2;stroke-dasharray:6 5}
 .live-chart__freeze-label{position:absolute;display:inline-flex;align-items:center;gap:.3em;padding:0 .35em;transform:translateX(-50%) translateY(-110%);background:var(--live-bg);color:var(--live-accent);font-weight:600;line-height:1.2;white-space:nowrap}
 .live-chart__freeze-label svg{width:1em;height:1em}
@@ -346,6 +352,9 @@
 /* A phone: the blocks one under another; the page scrolls, not the canvas. */
 .live-canvas--stack{container-type:inline-size;display:flex;flex-direction:column;gap:0;height:auto;overflow:visible}
 .live-canvas--stack .live-widget{flex:none;width:100%}
+/* A phone wraps a long caption (the freeze note) instead of cutting it. */
+.live-canvas--stack .live-widget h2{height:auto!important;min-height:calc(var(--live-fs-caption) * 1.8);white-space:normal}
+.live-canvas--stack .live-list h2>span:first-child{overflow:visible}
 .live-fullscreen--stack{overflow:hidden auto}
 .live-fullscreen--stack .live-area{position:static;min-height:100%}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

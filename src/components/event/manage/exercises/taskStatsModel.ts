@@ -63,7 +63,8 @@ export function taskStats(sets: BoardSet[], {stageOrder = [], groupOrder = []}: 
             if (challenge.Published) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
             if (attachment.Infrastructure) stats.withInfrastructure += 1;
             if (challenge.Hints.length > 0) {stats.withHints += 1; stats.hints += challenge.Hints.length;}
-            difficulties.push(isDifficulty(challenge.Snapshot.difficulty) ? challenge.Snapshot.difficulty : null);
+            // Theory has no difficulty by design; "not set" is for a practice task that lacks one.
+            if (taskKind(challenge) !== "theory") difficulties.push(isDifficulty(challenge.Snapshot.difficulty) ? challenge.Snapshot.difficulty : null);
             if (tags.length === 0) categories.push(null); else categories.push(...tags);
             stages.push(attachment.StageID !== null && stageOrder.includes(attachment.StageID) ? attachment.StageID : null);
             groups.push(challenge.GroupID !== null && groupOrder.includes(challenge.GroupID) ? challenge.GroupID : null);

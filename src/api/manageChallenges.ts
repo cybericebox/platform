@@ -88,7 +88,7 @@ const challengeSchema = z.object({
     BoardOrder: z.number().int().nullish().transform(value => value ?? null),
     Snapshot: z.object({name: z.string(), description: z.unknown().optional(), difficulty: z.string().optional(),
         // How the task is answered: theory is only read, a task without an answer block is a flag.
-        kind: z.string().optional(), answer: z.object({type: z.string(), reviewed: z.boolean().optional()}).nullish(),
+        kind: z.string().optional(), answer: z.object({type: z.string()}).nullish(),
         placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? [])}),
     Hints: z.array(challengeHintSchema).nullish().transform(value => value ?? []),
 });

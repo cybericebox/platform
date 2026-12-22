@@ -94,7 +94,9 @@ export function BroadcastMessageFields({event, value, onChange, fields, idPrefix
 
 // The previews of the message as recipients get it (unsupported variables empty), with the warning about them.
 export function BroadcastMessagePreview({event, value}: {event: PublicEventInfo; value: BroadcastMessage}) {
-    const emailInvalid = !!emailValidation(value);
+    // An unfinished message names what it lacks in place of the preview.
+    const emailMissing = emailValidation(value);
+    const emailInvalid = !!emailMissing;
     const shown = useMemo(() => previewDraft(value), [value]);
     const unsupported = useMemo(() => draftUnsupported(value), [value]);
     const previewKey = useDebounced(value.email && !emailInvalid ? JSON.stringify(emailPreviewInput(shown)) : "");
@@ -104,7 +106,7 @@ export function BroadcastMessagePreview({event, value}: {event: PublicEventInfo;
             <TriangleAlert size={18} aria-hidden="true" />
             <span>{t("manage.broadcasts.template.unsupportedNames", {names: unsupported.join(", ")})}</span>
         </div>}
-        <NotificationPreview email={value.email ? {event, input: livePreview, valid: !emailInvalid} : undefined}
+        <NotificationPreview email={value.email ? {event, input: livePreview, valid: !emailInvalid, invalidMessage: emailMissing} : undefined}
             inApp={value.inApp ? {template: inAppPreviewInput(shown), values: broadcastSampleValues(event.Name)} : undefined} />
         {!value.email && !value.inApp && <EmptyState message={t("manage.broadcasts.validation.channels")} />}
     </>;
