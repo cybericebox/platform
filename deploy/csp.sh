@@ -111,10 +111,12 @@ script_src="'self'$common \$csp_page_hashes"
 connect_src="'self' https://$host"
 # The pictures and films of a theory task are shown from the API (img-src already allows https:).
 media_src="'self' https://$host"
-# The only frames the catalog allows: lab hosts, <label>.labs.<domain> (the lab consoles) and, below, the same under each extra lab
+# The frames of the lab consoles: lab hosts, <label>.labs.<domain> (the lab consoles) and, below, the same under each extra lab
 # domain of NEXT_PUBLIC_LAB_DOMAINS. A CSP cannot say «exactly one label», so this is the whole labs domain; src/lib/consoleFrame.ts
 # (isConsoleFrameUrl) is the guard that decides what is framed. No http.
 frame_src="https://*.$(base_domain_host labs)"
+# Besides them, the two video providers a theory task may embed: the trial run frames one only after the author asks for it.
+video_frames="https://www.youtube-nocookie.com https://player.vimeo.com"
 
 # The author's test lab is opened by posting a grant form to the lab host (<device>-<code>.<lab base domain>), into a new tab or
 # into the console frame, and form-action also covers the redirect that follows. Allowed in form-action and in frame-src: our own
@@ -146,7 +148,7 @@ fi
 # style-src keeps 'unsafe-inline': React inline style attributes and Next's <style> tags cannot be
 # hashed. Scripts, the risky part, stay strict. img-src allows https: because pictures (avatars,
 # event logos) come from the API/media hosts and Google profile photos.
-policy="default-src 'self'; script-src $script_src; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src $connect_src; media-src $media_src; frame-src $frame_src; object-src 'none'; base-uri 'self'; form-action $form_action; frame-ancestors 'none'"
+policy="default-src 'self'; script-src $script_src; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src $connect_src; media-src $media_src; frame-src $frame_src $video_frames; object-src 'none'; base-uri 'self'; form-action $form_action; frame-ancestors 'none'"
 
 mkdir -p "$(dirname "$OUT")" "$(dirname "$MAP")"
 cp "$tmp/map" "$MAP"

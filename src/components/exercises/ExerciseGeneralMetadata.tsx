@@ -18,9 +18,9 @@ export type GeneralStatus = "published" | "changed" | "draft" | "archived" | "no
 
 const STATUS_TONE: Record<GeneralStatus, "ok" | "warn" | "neutral" | "muted"> = { published: "ok", changed: "warn", draft: "neutral", archived: "muted", none: "muted" }
 
-/** The mean level (1..6) of variant 1's subtasks, null without one: every variant has the same levels. */
-export function averageDifficulty(tasks: { Difficulty: string }[]): number | null {
-  const levels = tasks.map((task) => DIFFICULTY_LEVELS.indexOf(task.Difficulty as (typeof DIFFICULTY_LEVELS)[number]) + 1).filter((level) => level > 0)
+/** The mean level (1..6) of variant 1's subtasks, null without one: every variant has the same levels. Theory has none. */
+export function averageDifficulty(tasks: { Difficulty: string; Kind?: string }[]): number | null {
+  const levels = tasks.filter((task) => task.Kind !== "theory").map((task) => DIFFICULTY_LEVELS.indexOf(task.Difficulty as (typeof DIFFICULTY_LEVELS)[number]) + 1).filter((level) => level > 0)
   return levels.length ? levels.reduce((sum, level) => sum + level, 0) / levels.length : null
 }
 

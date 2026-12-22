@@ -291,6 +291,8 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const { variant } = load.meta
   const taskIdByKey = new Map(tasks.map((entry) => [entry.Key, entry]))
   const unsolvedRequires = (entry: (typeof tasks)[number]) => solvedIds.has(entry.ID) ? [] : entry.Requires.map((key) => taskIdByKey.get(key)).filter((required): required is (typeof tasks)[number] => Boolean(required) && !solvedIds.has(required!.ID))
+  // A theory task is read, not solved: it is not part of the progress.
+  const answerable = tasks.filter((entry) => entry.Kind !== "theory")
   const railTasks: RailTask[] = tasks.map((entry) => ({ id: entry.ID, name: entry.Name, kind: taskKindKey(entry), solved: solvedIds.has(entry.ID), waitsFor: unsolvedRequires(entry).map((required) => tasks.indexOf(required) + 1) }))
   const index = task ? tasks.indexOf(task) : -1
   const step = (at: number, direction: "prev" | "next") => tasks[at] ? { label: t(direction === "prev" ? "ed.d.task.prev" : "ed.d.task.next"), select: () => setSelected(tasks[at].ID) } : undefined
@@ -338,7 +340,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
 
   return <div className="flex h-dvh flex-col bg-background" onKeyDown={(event) => { if (event.key === "Escape" && sheetOpen && !wide) setSheetOpen(false) }}>
     <LabHeader title={load.meta.exercise.Name} subtitle={t("ed.d.header.subtitle", { variant: t("admin.exDraft.variantN", { n: load.meta.variantNumber }) })} backHref={exerciseHref(exerciseId)}
-      progress={{ done: tasks.filter((entry) => solvedIds.has(entry.ID)).length, total: tasks.length }} chip={isStatic ? null : chip} isStatic={isStatic} left={left}
+      progress={{ done: answerable.filter((entry) => solvedIds.has(entry.ID)).length, total: answerable.length }} chip={isStatic ? null : chip} isStatic={isStatic} left={left}
       vpn={isStatic || !hasVpnGateway ? null : vpn} onVpn={() => setVpnOpen(true)} authorShown={authorShown} onToggleAuthor={() => setAuthorShown(!authorShown)}
       dockShown={dockOpen} onToggleDock={toggleDock} canExtend={!isStatic && ready && !expired && Boolean(deploy.deployId)} onExtend={() => void extend()} canEnd={canEnd} endBusy={ending || ended} onEnd={askEnd} panel={showDock} />
 

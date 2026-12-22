@@ -69,7 +69,7 @@ function devContentSecurityPolicy(): string {
     // The films of a theory task are shown from the API.
     `media-src 'self' ${api}`,
     // The lab domains (https://*.labs.<domain> and the extra ones; isConsoleFrameUrl narrows each to one label); the dev fixture mode also frames its canned console page ('self' and blob:).
-    `frame-src ${devFrameSrc(DOMAIN, Boolean(process.env.NEXT_PUBLIC_EDITOR_FIXTURES), extraLabDomains)}`,
+    `frame-src ${devFrameSrc(DOMAIN, Boolean(process.env.NEXT_PUBLIC_EDITOR_FIXTURES), extraLabDomains)} https://www.youtube-nocookie.com https://player.vimeo.com`,
     "object-src 'none'",
     "base-uri 'self'",
     `form-action ${formAction.join(" ")}`,

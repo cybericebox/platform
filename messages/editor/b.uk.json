@@ -541,5 +541,8 @@
   "ed.b.block.alt": "Опис зображення",
   "ed.b.block.imageType": "Потрібне зображення PNG, JPEG або WebP",
   "ed.b.block.videoType": "Потрібне відео MP4 або WebM",
-  "ed.b.block.tooBig": "Файл понад {max} МБ"
+  "ed.b.block.tooBig": "Файл понад {max} МБ",
+  "ed.b.answer.back.title": "Повернути відповідь як у варіанті {n}?",
+  "ed.b.answer.back.description": "Ваші списки для цього варіанта зникнуть, відповідь братиметься з варіанта {n}.",
+  "ed.b.answer.back.confirm": "Прибрати свої"
 }

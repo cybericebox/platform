@@ -15,7 +15,7 @@ vi.mock("@/components/exercises/TopologyDiagram", () => ({
   </div>,
 }))
 vi.mock("./ConsolePanel", () => ({ ConsolePanel: ({ device }: { device: string }) => <div data-testid="console">{device}</div> }))
-vi.mock("@/components/exercises/AttachmentDownload", () => ({ AttachmentDownload: () => null }))
+vi.mock("@/components/exercises/AttachmentDownload", () => ({ AttachmentDownload: ({ file }: { file: { Name: string } }) => <span>{file.Name}</span> }))
 vi.mock("@/api/exercises/catalog", () => ({ getExercise: vi.fn() }))
 vi.mock("@/api/exercises/versions", async (original) => ({ ...(await original<object>()), getVersion: vi.fn() }))
 vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn() }))
@@ -121,6 +121,19 @@ describe("TestLabView", () => {
     await waitFor(() => expect(checkDeployFlag).toHaveBeenCalledWith("d1", "t1", "ospf"))
     expect(await screen.findByText(new RegExp(t("ed.d.answer.foundText")))).toBeTruthy()
     expect(screen.getByRole("progressbar", { name: t("ed.d.header.progress", { done: 1, total: 2 }) })).toBeTruthy()
+  })
+
+  it("a theory task shows its blocks, with no difficulty and nothing to answer", async () => {
+    vi.mocked(getVersion).mockResolvedValue({ Variants: [{ ...variant, Tasks: [{ ...variant.Tasks[0], Kind: "theory", Content: [{ Type: "file", FileID: "f1", Name: "capture.pcap" }], Check: {} }, variant.Tasks[1]] }], Resources: null } as never)
+    vi.mocked(deployStatus).mockResolvedValue(ready())
+    open()
+    expect(await screen.findByText("capture.pcap")).toBeTruthy()
+    // one task to solve: the theory one is not counted
+    expect(screen.getByRole("progressbar", { name: t("ed.d.header.progress", { done: 0, total: 1 }) })).toBeTruthy()
+    const task = document.getElementById("lab-task")!
+    expect(within(task).queryByRole("textbox")).toBeNull()
+    expect(within(task).queryByText(t("ed.d.task.noDescription"))).toBeNull()
+    expect(within(task).queryByText(/^admin\.ex\.difficulty|Легка/)).toBeNull()
   })
 
   // The run says how a task that is not a typed value is answered; what is right is never in it.
