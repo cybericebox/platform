@@ -34,7 +34,7 @@ function renderPage(attachments = [attachment("a2", "Мережі", 1), attachme
     render(<QueryClientProvider client={client}><BoardViewPage /></QueryClientProvider>);
 }
 const radio = (view: "list" | "tiles") => screen.getByRole("radio", {name: new RegExp(t(`manage.boardView.${view}`))}) as HTMLInputElement;
-const rows = () => [...document.querySelectorAll(".event-group-order__task strong")].map(node => node.textContent);
+const rows = () => [...document.querySelectorAll(".event-board-order__task strong")].map(node => node.textContent);
 
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);

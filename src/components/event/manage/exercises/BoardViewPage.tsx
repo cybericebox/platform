@@ -49,13 +49,13 @@ export function BoardViewPage() {
         <header className="event-manage-heading"><div><h1>{t("manage.nav.exerciseGroups")}</h1></div></header>
         {config.isPending ? <EventLoading event={event} />
             : !config.data ? <EventLoadError message={t("manage.boardView.loadFailed")} error={config.error} onRetry={() => void config.refetch()} />
-                : <>
+                : <div className="event-board-view">
                     <section className="event-manage-section">
                         <div className="event-manage-choice-group" role="radiogroup" aria-label={t("manage.boardView.label")}>
                             {views.map(view => <label key={view}><input type="radio" name="board-view" checked={shown === view} disabled={!canManage} onChange={() => choose(view)} /><span><strong>{t(`manage.boardView.${view}`)}</strong><small>{t(`manage.boardView.${view}Note`)}</small></span></label>)}
                         </div>
                     </section>
                     {shown === "tiles" ? <ChallengeGroupsManager /> : <BigTaskOrder />}
-                </>}
+                </div>}
     </div>;
 }
