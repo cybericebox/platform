@@ -8,7 +8,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
@@ -77,34 +77,44 @@ func (u *EventUseCase) SendResultsNotice(ctx context.Context, eventID, by uuid.U
 	case cfg.Results.FreezeActive(e.Lifecycle.EffectiveFinishAt(), now):
 		return ResultsSettingsView{}, eventConfigModel.ErrResultsNoticeFrozen.Err()
 	}
+	if err = u.publishResultsNotice(ctx, e, by, now); err != nil {
+		return ResultsSettingsView{}, err
+	}
+	return u.resultsSettingsView(ctx, cfg)
+}
+
+// publishResultsNotice writes the mark, the signal and the entry of the log in one transaction. It is over when this
+// returns, so the caller reads with no lock held. Another request that sent it first leaves nothing to do.
+func (u *EventUseCase) publishResultsNotice(ctx context.Context, e eventModel.Event, by uuid.UUID, now time.Time) error {
 	if u.uow == nil || u.signalPublishers == nil {
-		return ResultsSettingsView{}, model.ErrPlatform.WithMessage("Event signals are not configured").Err()
+		return model.ErrPlatform.WithMessage("Event signals are not configured").Err()
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
-		return ResultsSettingsView{}, err
+		return err
 	}
 	defer unit.Restore()
-	first, err := mailRepo.New(txRepo).MarkResultsNoticeSent(txCtx, eventID, by, now)
+	first, err := eventConfigRepo.New(txRepo).MarkResultsNoticeSent(txCtx, e.ID, by, now)
 	if err != nil {
-		return ResultsSettingsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record the results notice").Err()
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to record the results notice").Err()
 	}
-	if first {
-		publisher := u.signalPublishers(txRepo)
-		if publisher == nil {
-			return ResultsSettingsView{}, model.ErrPlatform.WithMessage("Event signals are not configured").Err()
-		}
-		payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.eventURL(e.Tag)}
-		if err = publisher.Publish(txCtx, signalModel.TypeParticipantEventResultsPublished, &payload); err != nil {
-			return ResultsSettingsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to publish the results notice").Err()
-		}
-		if err = u.journalEntry(context.WithValue(txCtx, unitRepoKey{}, txRepo), eventJournalModel.Entry{EventID: eventID, ActorID: by,
-			Action: eventJournalModel.ActionResultsNoticeSent, ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID}); err != nil {
-			return ResultsSettingsView{}, err
-		}
-		if err = unit.Save(); err != nil {
-			return ResultsSettingsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to send the results notice").Err()
-		}
+	if !first {
+		return nil
 	}
-	return u.resultsSettingsView(ctx, cfg)
+	publisher := u.signalPublishers(txRepo)
+	if publisher == nil {
+		return model.ErrPlatform.WithMessage("Event signals are not configured").Err()
+	}
+	payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.eventURL(e.Tag)}
+	if err = publisher.Publish(txCtx, signalModel.TypeParticipantEventResultsPublished, &payload); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to publish the results notice").Err()
+	}
+	if err = u.journalEntry(context.WithValue(txCtx, unitRepoKey{}, txRepo), eventJournalModel.Entry{EventID: e.ID, ActorID: by,
+		Action: eventJournalModel.ActionResultsNoticeSent, ObjectType: eventJournalModel.ObjectEvent, ObjectID: e.ID}); err != nil {
+		return err
+	}
+	if err = unit.Save(); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to send the results notice").Err()
+	}
+	return nil
 }

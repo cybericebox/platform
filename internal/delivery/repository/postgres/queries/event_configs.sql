@@ -92,3 +92,15 @@ SET capacity_expected_dynamic_tasks  = sqlc.arg(expected_dynamic_tasks),
     capacity_avg_task_cpu_millicores = sqlc.arg(avg_task_cpu_millicores),
     capacity_avg_task_memory_bytes   = sqlc.arg(avg_task_memory_bytes)
 WHERE event_id = sqlc.arg(event_id);
+
+-- name: GetResultsNotice :one
+SELECT results_notice_sent_at, results_notice_sent_by FROM event_configs WHERE event_id = sqlc.arg(event_id);
+
+-- name: MarkResultsNoticeSent :execrows
+-- Once per event: nothing is written when the notice was sent already, also by a request that runs at the same time. The
+-- version of the settings (updated_at) does not move.
+UPDATE event_configs
+SET results_notice_sent_at = sqlc.arg(sent_at),
+    results_notice_sent_by = sqlc.narg(sent_by)
+WHERE event_id = sqlc.arg(event_id)
+  AND results_notice_sent_at IS NULL;

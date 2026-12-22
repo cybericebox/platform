@@ -2343,7 +2343,8 @@ type Querier interface {
 	MarkLabGroupBindingsDestroyed(ctx context.Context, arg MarkLabGroupBindingsDestroyedParams) (int64, error)
 	MarkLabGroupCleanupRequestDestroyed(ctx context.Context, arg MarkLabGroupCleanupRequestDestroyedParams) (int64, error)
 	MarkPlatformSMTPUsed(ctx context.Context, arg MarkPlatformSMTPUsedParams) error
-	// Once per event: no row is written when the notice was sent already, also by a request that runs at the same time.
+	// Once per event: nothing is written when the notice was sent already, also by a request that runs at the same time. The
+	// version of the settings (updated_at) does not move.
 	MarkResultsNoticeSent(ctx context.Context, arg MarkResultsNoticeSentParams) (int64, error)
 	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
 	// A ready Lab makes the preparing team challenges of every binding that shares

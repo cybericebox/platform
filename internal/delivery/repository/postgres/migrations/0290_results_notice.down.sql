@@ -1,3 +1,3 @@
-ALTER TABLE event_mail_settings
+ALTER TABLE event_configs
     DROP COLUMN results_notice_sent_at,
     DROP COLUMN results_notice_sent_by;

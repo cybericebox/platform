@@ -364,6 +364,8 @@ type EventConfig struct {
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
 	BoardView                    int16              `json:"board_view"`
+	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
+	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
 }
 
 type EventExercise struct {
