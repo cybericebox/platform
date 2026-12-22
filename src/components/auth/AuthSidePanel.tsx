@@ -1,18 +1,19 @@
 import * as React from "react"
 import {
   Activity,
+  BookOpen,
   Boxes,
-  KeyRound,
-  Laptop,
-  Link as LinkIcon,
+  Code,
+  Flag,
+  Gauge,
+  GraduationCap,
   Lock,
-  LogOut,
-  Mail,
-  MonitorSmartphone,
+  Monitor,
+  Network,
   Puzzle,
+  Server,
   ShieldCheck,
-  Unlink,
-  UserRound,
+  TrendingUp,
   Users,
 } from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
@@ -41,32 +42,32 @@ const PARTNER_NURE_URL = "https://nure.ua"
 
 type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; key: string }
 
-// Three lines of real benefits on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
+// Three strengths of the platform on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
 const PANELS: Record<AuthVariant, Item[]> = {
   signin: [
-    { icon: Laptop, key: "authPanel.item.labAccess" },
-    { icon: Activity, key: "authPanel.item.liveBoard" },
-    { icon: Puzzle, key: "authPanel.item.theoryPractice" },
+    { icon: Network, key: "authPanel.item.realNetworks" },
+    { icon: Server, key: "authPanel.item.machines" },
+    { icon: TrendingUp, key: "authPanel.item.liveRating" },
   ],
   signup: [
     { icon: Boxes, key: "authPanel.item.teamLab" },
     { icon: Users, key: "authPanel.item.soloTeam" },
-    { icon: UserRound, key: "authPanel.item.oneAccount" },
+    { icon: Gauge, key: "authPanel.item.levels" },
   ],
   recover: [
-    { icon: Mail, key: "authPanel.item.mailedLink" },
-    { icon: LinkIcon, key: "authPanel.item.oneTimeLink" },
-    { icon: KeyRound, key: "authPanel.item.oldPasswordWorks" },
+    { icon: Puzzle, key: "authPanel.item.fields" },
+    { icon: Activity, key: "authPanel.item.autoCheck" },
+    { icon: ShieldCheck, key: "authPanel.item.safePlace" },
   ],
   reset: [
-    { icon: LogOut, key: "authPanel.item.sessionsEnd" },
-    { icon: Unlink, key: "authPanel.item.otherLinks" },
-    { icon: Lock, key: "authPanel.item.storedProtected" },
+    { icon: Monitor, key: "authPanel.item.inBrowser" },
+    { icon: Lock, key: "authPanel.item.fullNetwork" },
+    { icon: BookOpen, key: "authPanel.item.theoryPractice" },
   ],
   setup: [
-    { icon: KeyRound, key: "authPanel.item.passkey" },
-    { icon: ShieldCheck, key: "authPanel.item.twoStep" },
-    { icon: MonitorSmartphone, key: "authPanel.item.devices" },
+    { icon: Flag, key: "authPanel.item.stories" },
+    { icon: GraduationCap, key: "authPanel.item.bothFormats" },
+    { icon: Code, key: "authPanel.item.openSource" },
   ],
 }
 
