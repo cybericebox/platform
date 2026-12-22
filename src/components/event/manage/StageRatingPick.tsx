@@ -47,8 +47,7 @@ export function StageRatingPick({eventID, stage, parts, busy, onApply}: {eventID
 
     const chosen = preview ? [...preview.Teams.map(team => team.TeamID), ...ticked] : [];
     const inputID = `${id}-value`;
-    return <fieldset className="event-stage__rating">
-        <legend>{t("manage.stages.rating.title")}</legend>
+    return <fieldset className="event-stage__rating" aria-label={t("manage.stages.rating.title")}>
         <div className="event-stage__copy">
             <EventSelect value={from} options={sources} onValueChange={next => change(() => setFrom(next))} ariaLabel={t("manage.stages.rating.from")} />
             <div className="ib-seg" role="group" aria-label={t("manage.stages.rating.rule")}>
@@ -73,7 +72,7 @@ export function StageRatingPick({eventID, stage, parts, busy, onApply}: {eventID
                         label={`${team.Place}. ${team.Name} · ${team.Rating.toLocaleString("uk-UA", {minimumFractionDigits: 1, maximumFractionDigits: 1})}`} />
                 </li>)}</ul>
             </>}
-            <EventButton className="ib-btn ib-btn--primary" type="button" disabled={chosen.length === 0} busy={busy} busyLabel={t("common.busy.saving")} onClick={() => onApply(chosen)}>{t("manage.stages.rating.apply", {count: chosen.length})}</EventButton>
+            <EventButton className="ib-btn" type="button" disabled={chosen.length === 0} busy={busy} busyLabel={t("common.busy.saving")} onClick={() => onApply(chosen)}>{t("manage.stages.rating.apply", {count: chosen.length})}</EventButton>
         </div>}
     </fieldset>;
 }

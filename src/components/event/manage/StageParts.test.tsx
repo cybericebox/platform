@@ -123,7 +123,11 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(first).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
-        expect((within(dialog).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement).disabled).toBe(true);
+        // Nothing is said before a try to save; the try is refused beside the list.
+        expect(within(dialog).queryByText("Оберіть хоча б одну команду.")).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));
+        expect(await within(dialog).findByText("Оберіть хоча б одну команду.")).toBeTruthy();
+        expect(api.setTeams).not.toHaveBeenCalled();
         fireEvent.click(await within(dialog).findByRole("checkbox", {name: "Бета"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(api.setTeams).toHaveBeenCalledWith("e1", id(1), {Mode: 1, TeamIDs: [id(102)], Confirm: false}));
@@ -143,6 +147,9 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(second).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
+        // The sources are closed until asked for; one opens at a time.
+        expect(within(dialog).queryByRole("group", {name: "Взяти за рейтингом"})).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти за рейтингом"}));
         const rating = await within(dialog).findByRole("group", {name: "Взяти за рейтингом"});
         // Nothing is asked of the server before the rule is valid; the error stands beside the field.
         fireEvent.click(within(rating).getByRole("button", {name: "Показати"}));
@@ -153,9 +160,9 @@ describe("teams of a stage", () => {
         await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", id(2), {from: "event", top: 2}));
         expect(await within(rating).findByText("Підсумки заморожено для учасників: список на зараз.")).toBeTruthy();
         expect(within(rating).getByRole("list", {name: "Команди за рейтингом"}).textContent).toContain("Альфа");
-        expect(within(rating).getByRole("button", {name: "Застосувати (2)"})).toBeTruthy();
+        expect(within(rating).getByRole("button", {name: "Обрати (2)"})).toBeTruthy();
         fireEvent.click(within(rating).getByRole("checkbox", {name: /Гамма/}));
-        fireEvent.click(within(rating).getByRole("button", {name: "Застосувати (3)"}));
+        fireEvent.click(within(rating).getByRole("button", {name: "Обрати (3)"}));
         await waitFor(() => expect(api.setTeams).toHaveBeenCalledWith("e1", id(2), {Mode: 1, TeamIDs: [id(101), id(102), id(103)], Confirm: false, ReasonCode: "top_of_rating"}));
     });
 
@@ -168,6 +175,9 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(await screen.findByRole("listitem", {name: "Частина «Частина 2»"})).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
+        // The sources are closed until asked for; one opens at a time.
+        expect(within(dialog).queryByRole("group", {name: "Взяти за рейтингом"})).toBeNull();
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти за рейтингом"}));
         const rating = await within(dialog).findByRole("group", {name: "Взяти за рейтингом"});
         fireEvent.change(within(rating).getByLabelText("Скільки перших місць"), {target: {value: "3"}});
         fireEvent.click(within(rating).getByRole("button", {name: "Показати"}));
@@ -231,7 +241,8 @@ describe("teams of a stage", () => {
         fireEvent.click(await within(row(2)).findByRole("button", {name: "Змінити команди"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
-        fireEvent.keyDown(within(dialog).getByRole("button", {name: "Взяти з частини"}), {key: "Enter"});
+        fireEvent.click(within(dialog).getByRole("button", {name: "Взяти з частини"}));
+        fireEvent.keyDown(within(dialog).getByRole("combobox", {name: "Взяти з частини"}), {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
         fireEvent.click(within(dialog).getByRole("checkbox", {name: "Лише ті, що надсилали відповіді"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Взяти"}));

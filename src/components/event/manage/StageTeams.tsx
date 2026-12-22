@@ -69,6 +69,10 @@ function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: 
     const [copying, setCopying] = useState(false);
     const [search, setSearch] = useState("");
     const [error, setError] = useState("");
+    // «Оберіть хоча б одну команду» is said after a try to save, not before anything was touched.
+    const [tried, setTried] = useState(false);
+    // The sources of the teams (the rating, another part) are closed: the list of teams stays the main thing; one opens at a time.
+    const [source_, setSourceOpen] = useState<"rating" | "copy" | null>(null);
     const [confirm, setConfirm] = useState<{names: string[]; count: number; action: "save" | "copy" | "rating"} | null>(null);
     // The teams taken from the rating wait here while the server asks for a confirmation.
     const [fromRating, setFromRating] = useState<string[]>([]);
@@ -137,10 +141,10 @@ function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: 
     const toggle = (id: string, on: boolean) => setChosen(items => on ? [...items, id] : items.filter(item => item !== id));
     const noneChosen = mode === CHOSEN && chosen.length === 0;
     return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.stages.teams.title", {name: stage.Name})} description={t("manage.stages.teams.description")} size="md"
-            onSubmit={(event: FormEvent) => {event.preventDefault(); if (!noneChosen) void save();}}
+            onSubmit={(event: FormEvent) => {event.preventDefault(); if (noneChosen) setTried(true); else void save();}}
             footer={<>
                 <button type="button" className="ib-btn" onClick={onClose}>{t("common.cancel")}</button>
-                <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={noneChosen || copying} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
+                <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={copying} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
             </>}>
             <div className="event-stage__date-source" role="radiogroup" aria-label={t("manage.stages.teams.title", {name: stage.Name})}>
                 <label><input type="radio" name="stage-teams-mode" checked={mode === EVERYBODY} onChange={() => setMode(EVERYBODY)} /><span>{t("manage.stages.teams.everybody")}</span></label>
@@ -157,9 +161,13 @@ function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: 
                         {shown.map(team => <li key={team.ID}><EventCheckbox checked={chosen.includes(team.ID)} onCheckedChange={on => toggle(team.ID, on)} label={team.Name} /></li>)}
                         {shown.length === 0 && <li className="event-stage__lead">{t("manage.stages.teams.noMatch")}</li>}
                     </ul></>}
-                {noneChosen && <p className="event-manage-validation" role="alert">{t("manage.stages.teams.noneChosen")}</p>}
-                {sources.length > 0 && <StageRatingPick eventID={eventID} stage={stage} parts={others} busy={saving} onApply={ids => void applyRating(ids)} />}
-                {sources.length > 0 && <div className="event-stage__copy">
+                {noneChosen && tried && <p className="event-manage-validation" role="alert">{t("manage.stages.teams.noneChosen")}</p>}
+                {sources.length > 0 && <div className="event-stage__sources" role="group" aria-label={t("manage.stages.teams.sources")}>
+                    <button type="button" className="ib-btn" aria-expanded={source_ === "rating"} onClick={() => setSourceOpen(current => current === "rating" ? null : "rating")}>{t("manage.stages.rating.title")}</button>
+                    <button type="button" className="ib-btn" aria-expanded={source_ === "copy"} onClick={() => setSourceOpen(current => current === "copy" ? null : "copy")}>{t("manage.stages.teams.copyFrom")}</button>
+                </div>}
+                {sources.length > 0 && source_ === "rating" && <StageRatingPick eventID={eventID} stage={stage} parts={others} busy={saving} onApply={ids => void applyRating(ids)} />}
+                {sources.length > 0 && source_ === "copy" && <div className="event-stage__copy">
                     <EventSelect value={source} options={sources} onValueChange={setSource} ariaLabel={t("manage.stages.teams.copyFrom")} placeholder={t("manage.stages.teams.copyFrom")} />
                     <EventCheckbox checked={tookPartOnly} onCheckedChange={setTookPartOnly} label={t("manage.stages.teams.tookPartOnly")} />
                     <EventButton className="ib-btn" disabled={!source || saving} busy={copying} busyLabel={t("common.busy.saving")} onClick={() => void copy()}>{t("manage.stages.teams.copy")}</EventButton>
