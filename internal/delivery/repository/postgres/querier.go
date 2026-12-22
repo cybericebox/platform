@@ -126,6 +126,8 @@ type Querier interface {
 	ConfirmEventPage(ctx context.Context, arg ConfirmEventPageParams) (EventPageConfirmation, error)
 	// Confirms the setup that holds this very secret (not one started again meanwhile) with the step of its first code.
 	ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams) (int64, error)
+	// One use: the row goes with the read, so of two tries with one code only one gets a person.
+	ConsumeEventSignInCode(ctx context.Context, arg ConsumeEventSignInCodeParams) (uuid.UUID, error)
 	ConsumeEventStageRuntimeSelection(ctx context.Context, arg ConsumeEventStageRuntimeSelectionParams) (int64, error)
 	// The delete is the claim: of two concurrent confirmations only one removes the row.
 	ConsumeGoogleLinkTicket(ctx context.Context, arg ConsumeGoogleLinkTicketParams) (int64, error)
@@ -179,6 +181,7 @@ type Querier interface {
 	// Mirrors ListEventParticipantsTable's filters.
 	CountEventParticipantsTable(ctx context.Context, arg CountEventParticipantsTableParams) (int64, error)
 	CountEventRegistrationAnswers(ctx context.Context, eventID uuid.UUID) (int64, error)
+	CountEventSignInFailures(ctx context.Context, arg CountEventSignInFailuresParams) (CountEventSignInFailuresRow, error)
 	CountEventSolutionAttempts(ctx context.Context, arg CountEventSolutionAttemptsParams) (int64, error)
 	// Every set that still points at the stage (detached ones too: the foreign key would refuse the delete).
 	CountEventStageSets(ctx context.Context, stageID uuid.NullUUID) (int32, error)
@@ -306,6 +309,7 @@ type Querier interface {
 	// A new page is unpublished: its columns mirror the draft (reserving the slug).
 	CreateEventPage(ctx context.Context, arg CreateEventPageParams) (EventPage, error)
 	CreateEventResultChange(ctx context.Context, arg CreateEventResultChangeParams) (EventResultChange, error)
+	CreateEventSignInFailure(ctx context.Context, arg CreateEventSignInFailureParams) error
 	CreateEventStage(ctx context.Context, arg CreateEventStageParams) (EventStage, error)
 	CreateEventTeam(ctx context.Context, arg CreateEventTeamParams) (EventTeam, error)
 	CreateEventTeamLab(ctx context.Context, arg CreateEventTeamLabParams) error
@@ -445,6 +449,7 @@ type Querier interface {
 	DeleteEventRegistrySecret(ctx context.Context, arg DeleteEventRegistrySecretParams) (int64, error)
 	DeleteEventResultChangesBefore(ctx context.Context, before time.Time) (int64, error)
 	DeleteEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) error
+	DeleteEventSignInCodes(ctx context.Context, eventID uuid.UUID) error
 	DeleteEventSignalNotificationSubscription(ctx context.Context, arg DeleteEventSignalNotificationSubscriptionParams) (int64, error)
 	DeleteEventStage(ctx context.Context, arg DeleteEventStageParams) (int64, error)
 	DeleteEventStageTeams(ctx context.Context, arg DeleteEventStageTeamsParams) error
@@ -480,6 +485,7 @@ type Querier interface {
 	DeleteNonOwnerEventManager(ctx context.Context, arg DeleteNonOwnerEventManagerParams) (int64, error)
 	DeleteNotificationBroadcastTemplate(ctx context.Context, arg DeleteNotificationBroadcastTemplateParams) (int64, error)
 	DeleteObjectRemoval(ctx context.Context, objectKey string) error
+	DeleteOldEventSignInFailures(ctx context.Context, before time.Time) error
 	DeleteOwnedExerciseTestDeploy(ctx context.Context, arg DeleteOwnedExerciseTestDeployParams) (int64, error)
 	// Withdraws a pending request that has nothing left to ask (the working copy is inside the frame or covered by
 	// approvals); a decided request is history and stays. 0 rows: it was decided or removed meanwhile.
@@ -778,6 +784,7 @@ type Querier interface {
 	// What every request of an event-only session is checked against: the event (still there and not over), the person's
 	// participation in it, and whether they hold anything that makes them staff anywhere.
 	GetEventSessionState(ctx context.Context, arg GetEventSessionStateParams) (GetEventSessionStateRow, error)
+	GetEventSignInCodeEnabled(ctx context.Context, eventID uuid.UUID) (bool, error)
 	GetEventSolutionAttemptCursor(ctx context.Context, arg GetEventSolutionAttemptCursorParams) (GetEventSolutionAttemptCursorRow, error)
 	// Locking the team challenge serializes a manual verdict with submission-time
 	// scoring, so the derived solved_at remains a faithful projection.
@@ -2222,6 +2229,8 @@ type Querier interface {
 	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
 	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
 	LockEventPreviewOwner(ctx context.Context, lockKey string) error
+	// Serialises the tries of one event across instances, so the limits are counted and the failure written as one step.
+	LockEventSignIn(ctx context.Context, eventID uuid.UUID) error
 	LockEventStageRuntimeSelection(ctx context.Context, arg LockEventStageRuntimeSelectionParams) (EventStageLabRuntimeMembership, error)
 	// Locks one team challenge so an annulment serializes with submission-time
 	// scoring and single decisions (they lock the same row).
@@ -2619,6 +2628,8 @@ type Querier interface {
 	ReviseFairPlayCase(ctx context.Context, arg ReviseFairPlayCaseParams) (uuid.UUID, error)
 	// "Disable": the screen has no working link afterwards.
 	RevokeEventLiveScreenLinks(ctx context.Context, arg RevokeEventLiveScreenLinksParams) (int64, error)
+	// Every event-only session of one event.
+	RevokeEventSessions(ctx context.Context, arg RevokeEventSessionsParams) ([]RevokeEventSessionsRow, error)
 	// Ending a session deletes its row and writes the revocation row in ONE statement (a session never ends
 	// without its revocation). expires_at is when the cookie would die by itself: the smaller of sign-in + absolute TTL
 	// and last_seen + idle TTL + 1 min margin.
@@ -2738,6 +2749,8 @@ type Querier interface {
 	SetEventParticipantPseudonym(ctx context.Context, arg SetEventParticipantPseudonymParams) (int64, error)
 	SetEventParticipantTeamRole(ctx context.Context, arg SetEventParticipantTeamRoleParams) (int64, error)
 	SetEventParticipantsFieldsMissing(ctx context.Context, arg SetEventParticipantsFieldsMissingParams) error
+	// A narrow write outside the config aggregate: it leaves updated_at, the optimistic lock of the settings form, alone.
+	SetEventSignInCodeEnabled(ctx context.Context, arg SetEventSignInCodeEnabledParams) (int64, error)
 	SetEventStageParticipantsMode(ctx context.Context, arg SetEventStageParticipantsModeParams) (int64, error)
 	SetEventStageRetentionPreparationDue(ctx context.Context, arg SetEventStageRetentionPreparationDueParams) error
 	// Presentation-only toggle of the results visibility. The moderators team is
@@ -2943,6 +2956,7 @@ type Querier interface {
 	UpsertEventPreviewRun(ctx context.Context, arg UpsertEventPreviewRunParams) error
 	UpsertEventPreviewSettings(ctx context.Context, arg UpsertEventPreviewSettingsParams) error
 	UpsertEventSMTPConfig(ctx context.Context, arg UpsertEventSMTPConfigParams) (MailSmtpConfig, error)
+	UpsertEventSignInCode(ctx context.Context, arg UpsertEventSignInCodeParams) error
 	// A NULL config keeps the stored options (a new row starts from the platform
 	// default), so switching a signal never resets its options.
 	UpsertEventSignalNotificationSubscription(ctx context.Context, arg UpsertEventSignalNotificationSubscriptionParams) (UpsertEventSignalNotificationSubscriptionRow, error)

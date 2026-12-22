@@ -11,6 +11,11 @@
 +GET /api/events/:id/content/pages/:slug/results/:blockID | keys: - @ public(pages) | owner decision 2026-12-22: results are screens a page shows through a results block; the screen of the block is read like the page that holds it, and what the block reads is cut by the screen's own blocks
 +POST /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write
 +GET /api/admin/client-addresses | keys: platform.addresses.read @ platform | admin API for the stored client addresses (no UI yet); owner decision 2026-11-28 Q7: platform.addresses.read
++GET /api/events/:id/manage/sign-in-code | keys: event.settings.read @ event(:id) | sign-in by entry code at events on the spot: the switch of the event
++PUT /api/events/:id/manage/sign-in-code | keys: event.settings.update @ event(:id) | sign-in by entry code: switching it off ends the sessions it opened
++POST /api/events/:id/manage/participants/:userID/sign-in-code | keys: event.participants.update @ event(:id) | sign-in by entry code: the organizer issues a code for a participant who is not staff
++GET /api/events/self/sign-in-code | keys: - @ public | whether the event of the site takes an entry code; asked before any session exists
++POST /api/events/self/sign-in-code | keys: - @ public | sign-in by entry code: the single-use code is the credential, wrong tries limited
 +GET /api/access/groups | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, spec A.3.14 N9): the platform keys that pick a group to grant; event.staff.update at any event is not declarable yet (no scope source)
 +GET /api/access/groups/:id | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, A.3.14 N9; event.staff.update at any event is not declarable yet): the members only with access.groups.manage
 +DELETE /api/access/groups/:id | keys: access.groups.manage @ platform | access groups (P9, A.3.14 N12): archives; never a group the caller is in

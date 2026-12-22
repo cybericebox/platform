@@ -46,6 +46,10 @@ type (
 		useCase  IUseCase
 		prot     IProtection
 		presence presenceThrottle
+		// signIn and openTenant serve the sign-in by entry code (WithSignInByCode).
+		signIn      SignInCodeUseCase
+		openTenant  gin.HandlerFunc
+		openSession SessionCookieSetter
 	}
 
 	IProtection interface {
@@ -122,6 +126,13 @@ func NewEventSelfAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 	return &Handler{useCase: useCase, prot: prot}
 }
 
+// WithSignInByCode mounts the sign-in by entry code. openTenant is the event of the Origin, a non-public one too,
+// since its people sign in there; openSession sets the cookie of the new session. Without it the routes are not mounted.
+func (h *Handler) WithSignInByCode(signIn SignInCodeUseCase, openTenant gin.HandlerFunc, openSession SessionCookieSetter) *Handler {
+	h.signIn, h.openTenant, h.openSession = signIn, openTenant, openSession
+	return h
+}
+
 // Init registers public event identity/content reads and participant self-service
 // routes. The tenant-scoped self routes resolve the event from Origin; routes
 // with an explicit event ID apply their own read or mutation permissions.
@@ -129,6 +140,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	public := router.Group("events/self", h.prot.RequirePermission(rbac.PermEventContentRead), resolveTenant, h.touchPresence)
 	public.GET("public-info", h.prot.Route(authz.PublicRoute(authz.PublicPages), nil), h.publicInfo)
 	h.initLiveScreen(router, resolveTenant)
+	h.initSignInCode(router)
 
 	self := router.Group("events/self", h.prot.RequirePermission(rbac.PermSelf), resolveTenant, h.touchPresence)
 	{

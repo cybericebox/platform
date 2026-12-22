@@ -89,6 +89,7 @@ SELECT e.tag,
        e.archive_at,
        COALESCE(p.status, 0)::smallint AS participant_status,
        COALESCE(p.invited, false)::boolean AS invited,
+       COALESCE(c.sign_in_code_enabled, false)::boolean AS sign_in_code_enabled,
        (EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = $1)
            OR EXISTS (SELECT 1 FROM access_grants g
                       WHERE (g.expires_at IS NULL OR g.expires_at > now())
@@ -106,6 +107,7 @@ SELECT e.tag,
                               WHERE gm.user_id = $1)))))::boolean AS is_staff
 FROM events e
          LEFT JOIN event_participants p ON p.event_id = e.id AND p.user_id = $1
+         LEFT JOIN event_configs c ON c.event_id = e.id
 WHERE e.id = $2
 `
 
@@ -123,6 +125,7 @@ type GetEventSessionStateRow struct {
 	ArchiveAt           pgtype.Timestamptz `json:"archive_at"`
 	ParticipantStatus   int16              `json:"participant_status"`
 	Invited             bool               `json:"invited"`
+	SignInCodeEnabled   bool               `json:"sign_in_code_enabled"`
 	IsStaff             bool               `json:"is_staff"`
 }
 
@@ -140,6 +143,7 @@ func (q *Queries) GetEventSessionState(ctx context.Context, arg GetEventSessionS
 		&i.ArchiveAt,
 		&i.ParticipantStatus,
 		&i.Invited,
+		&i.SignInCodeEnabled,
 		&i.IsStaff,
 	)
 	return i, err
@@ -263,6 +267,50 @@ func (q *Queries) ListSessionRevocationsSince(ctx context.Context, revokedAt tim
 			&i.RevokedAt,
 			&i.ExpiresAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeEventSessions = `-- name: RevokeEventSessions :many
+WITH gone AS (DELETE FROM sessions WHERE sessions.event_id = $3::uuid RETURNING id, user_id, created_at, last_seen)
+INSERT
+INTO session_revocations (session_id, user_id, expires_at)
+SELECT id,
+       user_id,
+       LEAST(created_at + make_interval(secs => $1::float8),
+             last_seen + make_interval(secs => $2::float8) + interval '1 minute')
+FROM gone
+RETURNING session_id, expires_at
+`
+
+type RevokeEventSessionsParams struct {
+	AbsoluteSecs float64   `json:"absolute_secs"`
+	IdleSecs     float64   `json:"idle_secs"`
+	EventID      uuid.UUID `json:"event_id"`
+}
+
+type RevokeEventSessionsRow struct {
+	SessionID uuid.UUID `json:"session_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// Every event-only session of one event.
+func (q *Queries) RevokeEventSessions(ctx context.Context, arg RevokeEventSessionsParams) ([]RevokeEventSessionsRow, error) {
+	rows, err := q.db.Query(ctx, revokeEventSessions, arg.AbsoluteSecs, arg.IdleSecs, arg.EventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RevokeEventSessionsRow{}
+	for rows.Next() {
+		var i RevokeEventSessionsRow
+		if err := rows.Scan(&i.SessionID, &i.ExpiresAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -25,7 +25,8 @@ func past() pgtype.Timestamptz {
 func liveState() postgres.GetEventSessionStateRow {
 	return postgres.GetEventSessionStateRow{
 		Tag: "ctf", LifecycleConfigured: true, ParticipantStatus: int16(participantModel.StatusApproved),
-		FinishAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+		SignInCodeEnabled: true,
+		FinishAt:          pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
 	}
 }
 
@@ -50,8 +51,9 @@ var eventSessionRefusals = map[string]struct {
 	"finished by hand": {state: func(s *postgres.GetEventSessionStateRow) {
 		s.FinishAt, s.ManualFinishedAt = pgtype.Timestamptz{}, past()
 	}, want: authModel.ErrAuthEventSessionEventOver.Err()},
-	"withdrawn": {state: func(s *postgres.GetEventSessionStateRow) { s.WithdrawAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
-	"archived":  {state: func(s *postgres.GetEventSessionStateRow) { s.ArchiveAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	"withdrawn":    {state: func(s *postgres.GetEventSessionStateRow) { s.WithdrawAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	"switched off": {state: func(s *postgres.GetEventSessionStateRow) { s.SignInCodeEnabled = false }, want: authModel.ErrAuthEventSessionDisabled.Err()},
+	"archived":     {state: func(s *postgres.GetEventSessionStateRow) { s.ArchiveAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
 }
 
 func eventPass(userID, eventID uuid.UUID) auth.SessionPass {

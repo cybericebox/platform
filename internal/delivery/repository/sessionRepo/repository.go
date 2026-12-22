@@ -43,6 +43,7 @@ type Queries interface {
 	CreateSignInAttempt(ctx context.Context, arg postgres.CreateSignInAttemptParams) error
 	GetEventSessionState(ctx context.Context, arg postgres.GetEventSessionStateParams) (postgres.GetEventSessionStateRow, error)
 	RevokeUserEventSessions(ctx context.Context, arg postgres.RevokeUserEventSessionsParams) ([]postgres.RevokeUserEventSessionsRow, error)
+	RevokeEventSessions(ctx context.Context, arg postgres.RevokeEventSessionsParams) ([]postgres.RevokeEventSessionsRow, error)
 }
 
 type Repository struct {
@@ -141,6 +142,17 @@ func (r *Repository) RevokeForUserAtEvent(ctx context.Context, userID, eventID u
 	return out, err
 }
 
+// RevokeAllAtEvent ends every event-only session of one event.
+func (r *Repository) RevokeAllAtEvent(ctx context.Context, eventID uuid.UUID, l session.Lifetimes) ([]Revoked, error) {
+	absolute, idle := seconds(l)
+	rows, err := r.q.RevokeEventSessions(ctx, postgres.RevokeEventSessionsParams{EventID: eventID, AbsoluteSecs: absolute, IdleSecs: idle})
+	out := make([]Revoked, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Revoked{row.SessionID, row.ExpiresAt})
+	}
+	return out, err
+}
+
 // EventState is what an event-only session of the person depends on. Not found (the event is gone) propagates the
 // raw repo error.
 func (r *Repository) EventState(ctx context.Context, eventID, userID uuid.UUID) (authModel.EventSessionState, error) {
@@ -159,6 +171,7 @@ func (r *Repository) EventState(ctx context.Context, eventID, userID uuid.UUID) 
 		ArchiveAt:         timeOf(row.ArchiveAt),
 		ParticipantStatus: participantModel.Status(row.ParticipantStatus),
 		Invited:           row.Invited,
+		CodeSignInOn:      row.SignInCodeEnabled,
 		Staff:             row.IsStaff,
 	}, nil
 }

@@ -5097,6 +5097,81 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/self/sign-in-code": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Whether the event of the site takes an entry code instead of the account sign-in",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.signInCodeStatusResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Opens a session limited to the event. 400 for a wrong, used or expired code (one answer), 409 when the switch is off, 429 with Retry-After after too many wrong codes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Sign in to this event with an entry code from the organizer",
+                "parameters": [
+                    {
+                        "description": "code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventself.signInByCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}": {
             "get": {
                 "produces": [
@@ -16601,6 +16676,60 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participants/{userID}/sign-in-code": {
+            "post": {
+                "description": "The code works once, for 15 minutes, and replaces the one before. Staff and platform roles get none.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Issue an entry code for a participant or invited person",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "user ID",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.signInCodeResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participants/{userID}/staff-fields": {
             "get": {
                 "produces": [
@@ -17981,6 +18110,85 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/sign-in-code": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Read whether participants of the event may sign in with an entry code",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.signInCodeSetting"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Off deletes the live codes and ends every session they opened.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Switch the sign-in by entry code of the event on or off",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.updateSignInCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -40858,6 +41066,26 @@ const docTemplate = `{
                 }
             }
         },
+        "event.signInCodeResponse": {
+            "type": "object",
+            "properties": {
+                "Code": {
+                    "description": "Code is shown once, as two groups of four.",
+                    "type": "string"
+                },
+                "ExpiresAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.signInCodeSetting": {
+            "type": "object",
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "event.solutionAttemptDecisionResponse": {
             "type": "object",
             "properties": {
@@ -41826,6 +42054,17 @@ const docTemplate = `{
                 },
                 "Mode": {
                     "type": "integer"
+                }
+            }
+        },
+        "event.updateSignInCodeRequest": {
+            "type": "object",
+            "required": [
+                "Enabled"
+            ],
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
                 }
             }
         },
@@ -46320,6 +46559,27 @@ const docTemplate = `{
             "properties": {
                 "Pseudonym": {
                     "type": "string"
+                }
+            }
+        },
+        "eventself.signInByCodeRequest": {
+            "type": "object",
+            "required": [
+                "Code"
+            ],
+            "properties": {
+                "Code": {
+                    "description": "Code as typed: any case, the dash optional.",
+                    "type": "string",
+                    "maxLength": 32
+                }
+            }
+        },
+        "eventself.signInCodeStatusResponse": {
+            "type": "object",
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
                 }
             }
         },

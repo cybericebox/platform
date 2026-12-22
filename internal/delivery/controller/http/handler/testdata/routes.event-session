@@ -372,6 +372,7 @@ POST /api/events/:id/manage/participants/:userID/invitation/accept | refused
 PUT /api/events/:id/manage/participants/:userID/invitation/email | refused
 POST /api/events/:id/manage/participants/:userID/invitation/resend | refused
 POST /api/events/:id/manage/participants/:userID/reject | refused
+POST /api/events/:id/manage/participants/:userID/sign-in-code | refused
 GET /api/events/:id/manage/participants/:userID/staff-fields | refused
 PUT /api/events/:id/manage/participants/:userID/staff-fields | refused
 PUT /api/events/:id/manage/participants/:userID/team/:teamID | refused
@@ -404,6 +405,8 @@ POST /api/events/:id/manage/run/start | refused
 POST /api/events/:id/manage/run/start/cancel | refused
 GET /api/events/:id/manage/scoring | refused
 PUT /api/events/:id/manage/scoring | refused
+GET /api/events/:id/manage/sign-in-code | refused
+PUT /api/events/:id/manage/sign-in-code | refused
 GET /api/events/:id/manage/solution-attempts | refused
 PATCH /api/events/:id/manage/solution-attempts/:attemptID/decision | refused
 POST /api/events/:id/manage/solution-attempts/annul | refused
@@ -509,6 +512,8 @@ GET /api/events/self/participant-info | tenant
 PUT /api/events/self/pseudonym | tenant
 GET /api/events/self/public-info | tenant
 POST /api/events/self/render-grant | tenant
+GET /api/events/self/sign-in-code | refused
+POST /api/events/self/sign-in-code | refused
 GET /api/events/self/team-fields | tenant
 GET /api/exercises | refused
 POST /api/exercises | refused

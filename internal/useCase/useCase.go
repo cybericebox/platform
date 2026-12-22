@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/advisory"
 	"github.com/cybericebox/backend/internal/authz"
@@ -51,6 +52,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/waitDetailRepo"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	jobsModel "github.com/cybericebox/backend/internal/model/jobs"
@@ -544,6 +546,14 @@ func NewUseCase(deps Dependencies) *UseCase {
 	)
 	authUC.SetDeliveryQueue(deps.EnqueuerFactory.NewEnqueuer(), deps.PlatformCipher, postgres.NewUnitOfWorker[authUseCase.IRepository](deps.Repo.UoWFactory()))
 	authUC.SetInboxRequests(inboxRequests)
+	// The entry codes of events: their HMAC keys come from the session keyring; the organizer's side ends sessions here.
+	if ring, ringErr := secret.New(deps.AuthConfig.SessionEncryptionKey); ringErr == nil {
+		keys := authModel.EntryCodeKeys(ring.DeriveKeys(authModel.EntryCodeKeyPurpose))
+		authUC.SetEntryCodeKeys(keys)
+		eventUC.SetEntryCodes(keys, authUC)
+	} else {
+		log.Warn().Err(ringErr).Msg("Sign-in by entry code is unavailable: no session keyring")
+	}
 	authUC.SetDraftKeyCipher(deps.PlatformCipher)
 	authUC.SetSecondFactorCipher(deps.PlatformCipher)
 	authUC.SetFactorJournal(secondFactorRepo.New(deps.Repo))

@@ -1,0 +1,305 @@
+package auth_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	"github.com/cybericebox/backend/internal/model/rbac"
+	userModel "github.com/cybericebox/backend/internal/model/user"
+	"github.com/cybericebox/backend/internal/testhelpers"
+	"github.com/cybericebox/backend/internal/useCase/auth"
+	"github.com/cybericebox/backend/internal/useCase/event"
+	"github.com/cybericebox/backend/pkg/password"
+)
+
+type codeEnv struct {
+	t         *testing.T
+	db        *testhelpers.TestDB
+	auth      *auth.AuthUseCase
+	events    *event.EventUseCase
+	organizer uuid.UUID
+}
+
+var testEntryKeys = authModel.EntryCodeKeys{{7}}
+
+// instance is one replica: its own runtime and use case over the shared database.
+func (e *codeEnv) instance() *auth.AuthUseCase {
+	uc := auth.NewAuthUseCase(auth.Dependencies{
+		Repo: e.db.Queries, Password: password.New(password.Config{HashCost: 4}), Sessions: testSessions(e.t),
+		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionAbsoluteTTL: 48 * time.Hour, Hosts: testHosts("example.test")},
+	})
+	uc.SetFactorUnitOfWork(postgres.NewUnitOfWorker[auth.IRepository](postgres.NewUoWFactory(e.db.Pool)))
+	uc.SetEntryCodeKeys(testEntryKeys)
+	return uc
+}
+
+func newCodeEnv(t *testing.T) *codeEnv {
+	t.Helper()
+	e := &codeEnv{t: t, db: testhelpers.SetupTestDB(t)}
+	e.auth = e.instance()
+	e.events = event.NewEventUseCase(event.Dependencies{Repo: e.db.Queries, UoW: postgres.NewUnitOfWorker[event.IRepository](postgres.NewUoWFactory(e.db.Pool))})
+	e.events.SetEntryCodes(testEntryKeys, e.auth)
+	e.organizer = e.person("user", "active")
+	return e
+}
+
+func (e *codeEnv) exec(sql string, args ...any) {
+	e.t.Helper()
+	_, err := e.db.Pool.Exec(context.Background(), sql, args...)
+	require.NoError(e.t, err)
+}
+
+func (e *codeEnv) count(sql string, args ...any) (n int) {
+	e.t.Helper()
+	require.NoError(e.t, e.db.Pool.QueryRow(context.Background(), sql, args...).Scan(&n))
+	return n
+}
+
+func (e *codeEnv) person(role, status string) uuid.UUID {
+	e.t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	_, err := userRepo.New(e.db.Queries).Create(context.Background(), userModel.NewGoogleUser(id, id.String()+"@example.test", "Ann", "Lee", time.Now()))
+	require.NoError(e.t, err)
+	e.exec(`UPDATE users SET role = $2, status = $3 WHERE id = $1`, id, role, status)
+	return id
+}
+
+func (e *codeEnv) event(tag string, on bool) uuid.UUID {
+	e.t.Helper()
+	ctx, now := context.Background(), time.Now()
+	ev, err := eventModel.NewEvent(tag, "Event "+tag, now.Add(-time.Hour), time.Time{}, e.organizer, now)
+	require.NoError(e.t, err)
+	created, err := eventRepo.New(e.db.Queries).Create(ctx, ev)
+	require.NoError(e.t, err)
+	_, err = eventConfigRepo.New(e.db.Queries).Create(ctx, eventConfigModel.NewEventConfig(created.ID, now))
+	require.NoError(e.t, err)
+	if on {
+		require.NoError(e.t, e.events.SetSignInCodeEnabled(e.actor(), created.ID, true))
+	}
+	return created.ID
+}
+
+func (e *codeEnv) actor() context.Context {
+	return rbac.ContextWithCurrentUserSession(context.Background(), rbac.Claims{UserID: e.organizer, Role: rbac.RoleUser})
+}
+
+func (e *codeEnv) participant(eventID uuid.UUID) uuid.UUID {
+	id := e.person("user", "active")
+	e.exec(`INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 2, now())`, eventID, id)
+	return id
+}
+
+func (e *codeEnv) issue(eventID, userID uuid.UUID) string {
+	e.t.Helper()
+	issued, err := e.events.IssueSignInCode(e.actor(), eventID, userID, e.organizer)
+	require.NoError(e.t, err)
+	return issued.Code
+}
+
+func signInWith(uc *auth.AuthUseCase, eventID uuid.UUID, code, browser, address string) (string, error) {
+	return uc.SignInWithEventCode(context.Background(), auth.EventCodeSignIn{
+		EventID: eventID, Code: code, Browser: browser, Address: address,
+		Meta: authModel.SessionMetadata{IP: authModel.SessionIP(address)},
+	})
+}
+
+func TestEventCodeSignIn(t *testing.T) {
+	e := newCodeEnv(t)
+	eventID := e.event("ctf", false)
+	person := e.participant(eventID)
+
+	// Off by default: nothing is issued or taken.
+	_, err := e.events.IssueSignInCode(e.actor(), eventID, person, e.organizer)
+	require.ErrorIs(t, err, authModel.ErrAuthEventSessionDisabled.Err())
+	_, err = signInWith(e.auth, eventID, "K7MP-4XRT", "b", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEventSessionDisabled.Err())
+
+	require.NoError(t, e.events.SetSignInCodeEnabled(e.actor(), eventID, true))
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'settings.sign_in_code_updated' AND actor_id = $2`, eventID, e.organizer))
+
+	first := e.issue(eventID, person)
+	require.Regexp(t, `^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$`, first)
+	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_codes WHERE code_hash LIKE '%' || $1 || '%'`, first[:4]))
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_journal WHERE action = 'participant.code_issued' AND object_id = $1 AND after IS NOT DISTINCT FROM before`, person))
+
+	// A new code kills the one before.
+	second := e.issue(eventID, person)
+	_, err = signInWith(e.auth, eventID, first, "b1", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+	// Lower case, no dash.
+	cookie, err := signInWith(e.auth, eventID, lower(second), "b1", "203.0.113.1")
+	require.NoError(t, err)
+	pass, err := e.auth.OpenSession(cookie)
+	require.NoError(t, err)
+	require.Equal(t, eventID, pass.Ticket.EventID)
+	claims, err := e.auth.LoadCaller(context.Background(), pass)
+	require.NoError(t, err)
+	require.Equal(t, person, claims.UserID)
+	require.Equal(t, "ctf", claims.EventTag)
+	require.Equal(t, 1, e.count(`SELECT count(*) FROM sign_in_attempts WHERE user_id = $1 AND method = 'event-code' AND outcome = 'success'`, person))
+
+	// One use.
+	_, err = signInWith(e.auth, eventID, second, "b2", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+
+	// The next code ends the session the last one opened.
+	third := e.issue(eventID, person)
+	_, err = e.auth.OpenSession(cookie)
+	require.ErrorIs(t, err, authModel.ErrAuthInvalidSession.Err())
+
+	// Expired.
+	e.exec(`UPDATE event_sign_in_codes SET expires_at = now() - interval '1 second' WHERE user_id = $1`, person)
+	_, err = signInWith(e.auth, eventID, third, "b3", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+
+	// Another event's code.
+	other := e.event("other", true)
+	fourth := e.issue(eventID, person)
+	_, err = signInWith(e.auth, other, fourth, "b4", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+
+	// The person stopped being in the event after the code was issued: the same answer as a wrong code.
+	e.exec(`UPDATE event_participants SET status = 3 WHERE event_id = $1 AND user_id = $2`, eventID, person)
+	_, err = signInWith(e.auth, eventID, fourth, "b5", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+}
+
+func lower(code string) string {
+	out := []byte(code[:4] + code[5:])
+	for i, c := range out {
+		if c >= 'A' && c <= 'Z' {
+			out[i] = c + 'a' - 'A'
+		}
+	}
+	return string(out)
+}
+
+func TestIssueSignInCode_Refusals(t *testing.T) {
+	e := newCodeEnv(t)
+	eventID := e.event("ctf", true)
+	issue := func(userID uuid.UUID) error {
+		_, err := e.events.IssueSignInCode(e.actor(), eventID, userID, e.organizer)
+		return err
+	}
+	require.ErrorIs(t, issue(e.organizer), authModel.ErrAuthEntryCodeForSelf.Err())
+
+	manager := e.participant(eventID)
+	e.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())`, eventID, manager)
+	require.ErrorIs(t, issue(manager), authModel.ErrAuthEventSessionStaff.Err())
+
+	for name, c := range map[string]struct {
+		sql  string
+		want error
+	}{
+		"platform role": {`UPDATE users SET role = 'admin' WHERE id = $1`, authModel.ErrAuthEventSessionStaff.Err()},
+		"blocked":       {`UPDATE users SET status = 'blocked' WHERE id = $1`, authModel.ErrAuthEventSessionBlocked.Err()},
+		"incomplete":    {`UPDATE users SET status = 'incomplete' WHERE id = $1`, authModel.ErrAuthEventSessionIncompleteAccount.Err()},
+		"rejected":      {`UPDATE event_participants SET status = 3 WHERE user_id = $1`, authModel.ErrAuthEventSessionNotMember.Err()},
+	} {
+		userID := e.participant(eventID)
+		e.exec(c.sql, userID)
+		require.ErrorIs(t, issue(userID), c.want, name)
+	}
+	require.ErrorIs(t, issue(e.person("user", "active")), authModel.ErrAuthEventSessionNotMember.Err())
+
+	late := e.participant(eventID)
+	e.exec(`UPDATE events SET archive_at = now() - interval '1 second' WHERE id = $1`, eventID)
+	require.ErrorIs(t, issue(late), authModel.ErrAuthEventSessionEventOver.Err())
+	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_codes`))
+	require.Zero(t, e.count(`SELECT count(*) FROM event_journal WHERE action = 'participant.code_issued'`))
+}
+
+func TestEventCodeSwitchOff(t *testing.T) {
+	e := newCodeEnv(t)
+	eventID := e.event("ctf", true)
+	signedIn, waiting := e.participant(eventID), e.participant(eventID)
+	cookie, err := signInWith(e.auth, eventID, e.issue(eventID, signedIn), "b", "203.0.113.1")
+	require.NoError(t, err)
+	pass, err := e.auth.OpenSession(cookie)
+	require.NoError(t, err)
+	code := e.issue(eventID, waiting)
+
+	require.NoError(t, e.events.SetSignInCodeEnabled(e.actor(), eventID, false))
+	_, err = e.auth.OpenSession(cookie)
+	require.ErrorIs(t, err, authModel.ErrAuthInvalidSession.Err(), "revoked")
+	_, err = e.auth.LoadCaller(context.Background(), pass)
+	require.ErrorIs(t, err, authModel.ErrAuthInvalidSession.Err(), "and refused by the per-request check")
+	require.NoError(t, e.events.SetSignInCodeEnabled(e.actor(), eventID, true))
+	_, err = signInWith(e.auth, eventID, code, "b", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err(), "the codes went with the switch")
+}
+
+// Only wrong tries are counted, per browser, per address and per event, across instances.
+func TestEventCodeLimits(t *testing.T) {
+	e := newCodeEnv(t)
+	eventID := e.event("ctf", true)
+	code := e.issue(eventID, e.participant(eventID))
+	second := e.instance()
+	wrong := func(uc *auth.AuthUseCase, browser, address string) error {
+		_, err := signInWith(uc, eventID, "AAAA-AAAA", browser, address)
+		return err
+	}
+	limited := authModel.ErrAuthTooManyRequests.Err()
+	invalid := authModel.ErrAuthEntryCodeInvalid.Err()
+
+	// 20 tries of one browser at once on two instances: exactly 5 are looked at.
+	var wg sync.WaitGroup
+	results := make(chan error, 20)
+	for i := range 20 {
+		uc := e.auth
+		if i%2 == 1 {
+			uc = second
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results <- wrong(uc, "one", "203.0.113.1")
+		}()
+	}
+	wg.Wait()
+	close(results)
+	looked := 0
+	for err := range results {
+		if errors.Is(err, invalid) {
+			looked++
+		} else {
+			require.ErrorIs(t, err, limited)
+		}
+	}
+	require.Equal(t, 5, looked)
+	_, err := signInWith(second, eventID, code, "one", "203.0.113.1")
+	require.ErrorIs(t, err, limited, "the right code waits too")
+
+	// The address: 30 wrong tries, whatever the browser.
+	for i := range 25 {
+		require.ErrorIs(t, wrong(e.auth, "browser-"+string(rune('a'+i)), "203.0.113.1"), invalid)
+	}
+	require.ErrorIs(t, wrong(second, "fresh", "203.0.113.1"), limited)
+
+	// The event: 100 wrong tries, whatever the address.
+	for i := range 70 {
+		require.ErrorIs(t, wrong(e.auth, "n"+string(rune('a'+i)), "198.51.100."+string(rune('0'+i%10))+string(rune('0'+i/10))), invalid)
+	}
+	require.ErrorIs(t, wrong(e.auth, "fresh", "192.0.2.77"), limited)
+
+	// A minute later the event takes codes again, and a right code leaves no failure behind.
+	e.exec(`UPDATE event_sign_in_failures SET created_at = created_at - interval '61 seconds'`)
+	_, err = signInWith(e.auth, eventID, code, "one", "203.0.113.1")
+	require.NoError(t, err)
+	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_failures`))
+	require.Zero(t, e.count(`SELECT count(*) FROM event_sign_in_failures WHERE address_hash LIKE '%203.0.113%'`))
+}

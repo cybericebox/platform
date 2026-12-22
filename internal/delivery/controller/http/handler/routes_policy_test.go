@@ -49,7 +49,9 @@ const (
 type probeProtector struct{}
 
 func (probeProtector) Authenticate(*gin.Context, string) {}
-func (probeProtector) DeAuthenticate(*gin.Context)       {}
+
+func (probeProtector) AuthenticateEventSession(*gin.Context, string) {}
+func (probeProtector) DeAuthenticate(*gin.Context)                   {}
 func (probeProtector) RequireCaptcha(action string) gin.HandlerFunc {
 	return func(c *gin.Context) { c.Set(probeRecaptchaKey, action) }
 }
@@ -298,6 +300,8 @@ var publicRoutes = map[string]string{
 	"POST /api/auth/google/pending/code":     "pending Google link: ticket cookie; per-recipient mail quota (60 s, 5 per hour)",
 	"POST /api/auth/google/pending/confirm":  "pending Google link: ticket cookie plus the password or the mailed code; failure lockout, attempt limit",
 	"DELETE /api/auth/google/pending":        "pending Google link: ticket cookie; gives the link up",
+	"GET /api/events/self/sign-in-code":      "whether the event takes an entry code: one switch, rate limited",
+	"POST /api/events/self/sign-in-code":     "the organizer's single-use entry code is the credential; wrong tries limited per browser, address and event",
 	"GET /api/render/key":                    "event-frontend server only: the render secret is the credential, 404 without it",
 	"GET /api/render/events/:tag/manifest":   "event-frontend server only: the render secret is the credential, 404 without it",
 	"GET /api/render/events/:tag/page":       "event-frontend server only: the render secret is the credential, 404 without it",

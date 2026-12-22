@@ -18,21 +18,14 @@ import (
 // Sessions limited to one event: the sign-in with an entry code. The route gate (delivery/.../protection) decides
 // what such a session may reach; this file decides who may have one and when it is over.
 
-// eventSessionRefusal is why the person may not have (or keep) an event-only session, nil when they may.
-func eventSessionRefusal(status userModel.UserStatus, role rbac.Role, state authModel.EventSessionState, now time.Time) error {
-	switch {
-	case role != rbac.RoleUser || state.Staff:
-		return authModel.ErrAuthEventSessionStaff.Err()
-	case status == userModel.UserStatusBlocked:
-		return authModel.ErrAuthEventSessionBlocked.Err()
-	case status == userModel.UserStatusIncomplete && !authModel.AllowIncompleteAccountEventSession:
-		return authModel.ErrAuthEventSessionIncompleteAccount.Err()
-	case !state.Member():
-		return authModel.ErrAuthEventSessionNotMember.Err()
-	case state.Over(now):
-		return authModel.ErrAuthEventSessionEventOver.Err()
-	}
-	return nil
+// eventSessionRefused marks an error of CreateEventSession as the person's refusal, not a failure of the platform.
+type eventSessionRefused struct{ reason error }
+
+func (e *eventSessionRefused) Error() string { return e.reason.Error() }
+func (e *eventSessionRefused) Unwrap() error { return e.reason }
+
+func eventSessionAccount(status userModel.UserStatus, role rbac.Role) authModel.EventSessionAccount {
+	return authModel.EventSessionAccount{Role: role, Blocked: status == userModel.UserStatusBlocked, Incomplete: status == userModel.UserStatusIncomplete}
 }
 
 // eventSessionState is the per-request check of an event-only session. Whatever no longer holds makes it a dead
@@ -45,7 +38,7 @@ func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uui
 		}
 		return state, model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
-	if refusal := eventSessionRefusal(status, role, state, time.Now()); refusal != nil {
+	if refusal := authModel.EventSessionRefusal(eventSessionAccount(status, role), state, time.Now()); refusal != nil {
 		return state, authModel.ErrAuthInvalidSession.WithError(refusal).Err()
 	}
 	return state, nil
@@ -65,13 +58,13 @@ func (u *AuthUseCase) CreateEventSession(ctx context.Context, userID, eventID uu
 	state, err := u.sessions.EventState(ctx, eventID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return "", authModel.ErrAuthEventSessionEventOver.Err()
+			return "", &eventSessionRefused{reason: authModel.ErrAuthEventSessionEventOver.Err()}
 		}
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
 	now := time.Now()
-	if refusal := eventSessionRefusal(user.Status, user.Role, state, now); refusal != nil {
-		return "", refusal
+	if refusal := authModel.EventSessionRefusal(eventSessionAccount(user.Status, user.Role), state, now); refusal != nil {
+		return "", &eventSessionRefused{reason: refusal}
 	}
 	if err = u.RevokeEventSessions(ctx, userID, eventID); err != nil {
 		return "", err
@@ -89,6 +82,14 @@ func (u *AuthUseCase) CreateEventSession(ctx context.Context, userID, eventID uu
 		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to generate session cookie").Err()
 	}
 	return cookie, nil
+}
+
+// RevokeAllEventSessions ends every event-only session of one event (the switch went off).
+func (u *AuthUseCase) RevokeAllEventSessions(ctx context.Context, eventID uuid.UUID) error {
+	if _, err := u.noted(u.sessions.RevokeAllAtEvent(ctx, eventID, u.lifetimes())); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to revoke event sessions").Err()
+	}
+	return nil
 }
 
 // RevokeEventSessions ends the event-only sessions of a person at one event.

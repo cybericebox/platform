@@ -15,6 +15,7 @@ SELECT e.tag,
        e.archive_at,
        COALESCE(p.status, 0)::smallint AS participant_status,
        COALESCE(p.invited, false)::boolean AS invited,
+       COALESCE(c.sign_in_code_enabled, false)::boolean AS sign_in_code_enabled,
        (EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = sqlc.arg(user_id))
            OR EXISTS (SELECT 1 FROM access_grants g
                       WHERE (g.expires_at IS NULL OR g.expires_at > now())
@@ -32,7 +33,20 @@ SELECT e.tag,
                               WHERE gm.user_id = sqlc.arg(user_id))))))::boolean AS is_staff
 FROM events e
          LEFT JOIN event_participants p ON p.event_id = e.id AND p.user_id = sqlc.arg(user_id)
+         LEFT JOIN event_configs c ON c.event_id = e.id
 WHERE e.id = sqlc.arg(event_id);
+
+-- name: RevokeEventSessions :many
+-- Every event-only session of one event.
+WITH gone AS (DELETE FROM sessions WHERE sessions.event_id = sqlc.arg(event_id)::uuid RETURNING id, user_id, created_at, last_seen)
+INSERT
+INTO session_revocations (session_id, user_id, expires_at)
+SELECT id,
+       user_id,
+       LEAST(created_at + make_interval(secs => sqlc.arg(absolute_secs)::float8),
+             last_seen + make_interval(secs => sqlc.arg(idle_secs)::float8) + interval '1 minute')
+FROM gone
+RETURNING session_id, expires_at;
 
 -- name: RevokeUserEventSessions :many
 -- The event-only sessions of one person at one event; their normal sessions stay.

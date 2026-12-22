@@ -364,6 +364,7 @@ type EventConfig struct {
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
 	BoardView                    int16              `json:"board_view"`
+	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 }
 
 type EventExercise struct {

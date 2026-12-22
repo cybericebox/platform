@@ -82,6 +82,16 @@ type EventResolver interface {
 // rejected with a bare 404 — participant routes never reveal which case
 // applied (mirrors the anti-enumeration category-A error convention).
 func ResolveEventTenant(resolver EventResolver, hosts config.HostsConfig) gin.HandlerFunc {
+	return resolveEventTenant(resolver, hosts, false)
+}
+
+// ResolveOpenEventTenant resolves the tenant without the access gate of a non-public event: for the sign-in routes of
+// its site, whose callers have no session yet. They tell nothing about the event beyond their own answer.
+func ResolveOpenEventTenant(resolver EventResolver, hosts config.HostsConfig) gin.HandlerFunc {
+	return resolveEventTenant(resolver, hosts, true)
+}
+
+func resolveEventTenant(resolver EventResolver, hosts config.HostsConfig, open bool) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		origin := ctx.GetHeader("Origin")
 		if origin == "" {
@@ -112,7 +122,7 @@ func ResolveEventTenant(resolver EventResolver, hosts config.HostsConfig) gin.Ha
 			return
 		}
 		gate, gated := ctx.Request.Context().Value(privateEventGateKey{}).(PrivateEventGate)
-		if !tenant.Public && !(gated && gate(ctx.Request.Context(), tenant.EventID)) {
+		if !open && !tenant.Public && !(gated && gate(ctx.Request.Context(), tenant.EventID)) {
 			claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 			if !ok {
 				response.AbortWithNotFound(ctx)

@@ -497,6 +497,13 @@ func (p *Protection) clearSignedInHint(ctx *gin.Context) {
 	ctx.SetCookie(SignedInHintCookie, "", -1, "/", p.hosts.Root, true, false)
 }
 
+// AuthenticateEventSession sets the cookie of a session limited to one event. It replaces whatever session the
+// browser had on the API host, and it drops the signed-in hint: the other sites do not take this session.
+func (p *Protection) AuthenticateEventSession(ctx *gin.Context, value string) {
+	setCookie(ctx, authModel.SessionCookie, value, http.SameSiteStrictMode, p.ttl)
+	p.clearSignedInHint(ctx)
+}
+
 // DeAuthenticate clears the session cookie and deletes the session. Reads the
 // session id from the request context (populated by checkAuthentication, via
 // RequirePermission) to delete the session.

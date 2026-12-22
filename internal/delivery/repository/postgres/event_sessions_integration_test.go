@@ -48,6 +48,9 @@ func TestEventSessionQueries(t *testing.T) {
 	if got := state(plain); got.IsStaff || got.ParticipantStatus != 0 || got.Invited || got.Tag != "ctf" {
 		t.Fatalf("plain person: %+v", got)
 	}
+	if state(plain).SignInCodeEnabled {
+		t.Fatal("the entry code is off by default")
+	}
 	exec(`INSERT INTO event_participants (event_id, user_id, status, created_at, invited) VALUES ($1, $2, 1, now(), true)`, event, plain)
 	if got := state(plain); got.ParticipantStatus != 1 || !got.Invited {
 		t.Fatalf("invited person: %+v", got)
