@@ -29,7 +29,7 @@ describe("task row", () => {
     it("names the kind of a task that is not a flag, and gives theory no points", () => {
         const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, PointsManual: false, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
         expect(badges({answer: {type: "flag"}})).toEqual(["250 балів"]);
-        expect(badges({answer: {type: "match"}})).toEqual(["Відповідності", "250 балів"]);
+        expect(badges({answer: {type: "match"}})).toEqual(["Відповідність", "250 балів"]);
         expect(badges({answer: {type: "text", reviewed: true}})).toEqual(["Перевірка вручну", "250 балів"]);
         expect(badges({kind: "theory"})).toEqual(["Теорія"]);
     });
@@ -44,7 +44,7 @@ describe("task row", () => {
     it("shows the hint count and whether participants see the hints", () => {
         expect(hintIndicator({HintsEnabled: true, Hints: []}, false)).toBeNull();
         expect(hintIndicator({HintsEnabled: true, Hints: [hint, hint]}, false)).toMatchObject({count: 2, shown: true});
-        expect(hintIndicator({HintsEnabled: false, Hints: [hint]}, false)).toMatchObject({count: 1, shown: false, tooltip: expect.stringContaining("у підзавданні вимкнено")});
+        expect(hintIndicator({HintsEnabled: false, Hints: [hint]}, false)).toMatchObject({count: 1, shown: false, tooltip: expect.stringContaining("у завданні вимкнено")});
         // The event kill switch hides hints even when the task shows them.
         expect(hintIndicator({HintsEnabled: true, Hints: [hint]}, true)).toMatchObject({shown: false, tooltip: expect.stringContaining("для всіх завдань")});
     });

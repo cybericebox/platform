@@ -92,7 +92,7 @@ describe("Attempts", () => {
     it("saves the limit for choice and matching tasks on its own", async () => {
         server.put.mockImplementation(() => new Promise(() => undefined));
         renderPage();
-        const choice = await screen.findByRole("spinbutton", {name: "Максимум спроб для вибору варіантів і відповідностей"}) as HTMLInputElement;
+        const choice = await screen.findByRole("spinbutton", {name: "Максимум спроб для вибору відповіді й відповідності"}) as HTMLInputElement;
         expect(choice.value).toBe("1");
         fireEvent.change(choice, {target: {value: "3"}});
         fireEvent.blur(choice);

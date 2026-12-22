@@ -39,7 +39,7 @@ describe("TaskRow", () => {
         expect(row.textContent).toContain("Підказок: 1. Учасники їх бачать.");
         expect(row.querySelector(".event-task__hints.is-hidden")).toBeNull();
         expect(row.textContent).toContain("Стенд не готовий");
-        expect(within(row as HTMLElement).getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual(["Розгорнути підзавдання SQL injection", "Виправити питання «SQL injection»"]);
+        expect(within(row as HTMLElement).getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual(["Розгорнути завдання SQL injection", "Виправити завдання «SQL injection»"]);
     });
 
     it("expands into scoring, hints and attempts only", () => {
@@ -66,7 +66,7 @@ describe("TaskRow", () => {
         renderRow({ForceEventScoring: true});
         fireEvent.click(screen.getByRole("button", {expanded: false}));
         expect(screen.getByText(/Діє оцінювання заходу/)).toBeTruthy();
-        expect((screen.getByRole("button", {name: "Оцінювання підзавдання SQL injection"}) as HTMLButtonElement).disabled).toBe(true);
+        expect((screen.getByRole("button", {name: "Оцінювання завдання SQL injection"}) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it("mutes the hint indicator when the event disables hints for all tasks", () => {
@@ -81,20 +81,20 @@ describe("TaskRow", () => {
     it("marks own scoring fields required and blocks saving with inline errors", () => {
         renderRow();
         fireEvent.click(screen.getByRole("button", {expanded: false}));
-        const kind = screen.getByRole("button", {name: "Оцінювання підзавдання SQL injection"});
+        const kind = screen.getByRole("button", {name: "Оцінювання завдання SQL injection"});
         expect(kind.closest(".event-manage-field")?.querySelector(".event-field-required")).toBeNull();
         // Radix menus open on pointerdown; pick “Static”.
         fireEvent.pointerDown(kind, {button: 0, ctrlKey: false});
         fireEvent.click(screen.getByRole("menuitemradio", {name: "Статичне"}));
-        const points = screen.getByRole("spinbutton", {name: /Бали за підзавдання/});
+        const points = screen.getByRole("spinbutton", {name: /Бали за завдання/});
         expect(points.closest(".event-manage-field")?.querySelector(".event-field-required")).toBeTruthy();
         fireEvent.change(points, {target: {value: ""}});
-        expect(screen.getByText("Укажіть бали за підзавдання: ціле число від 1 до 999.")).toBeTruthy();
+        expect(screen.getByText("Укажіть бали за завдання: ціле число від 1 до 999.")).toBeTruthy();
         expect((screen.getByRole("button", {name: "Зберегти"}) as HTMLButtonElement).disabled).toBe(true);
     });
 
     describe("attempt limit of the task", () => {
-        const field = () => screen.getByRole("spinbutton", {name: "Максимум невдалих спроб для цього підзавдання"}) as HTMLInputElement;
+        const field = () => screen.getByRole("spinbutton", {name: "Максимум невдалих спроб для цього завдання"}) as HTMLInputElement;
 
         it("shows the event value as the placeholder and the own value when set", () => {
             renderRow({}, false, {eventAttempts: 5});
@@ -141,7 +141,7 @@ describe("TaskRow", () => {
 it("does not offer scoring Save when static points have the same numeric value", () => {
     render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} hintsDisabled={false} stand="notReady" canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     fireEvent.click(screen.getByRole("button", {expanded: false}));
-    fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за підзавдання/}), {target: {value: "150.0"}});
+    fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за завдання/}), {target: {value: "150.0"}});
     expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", true);
 });
 
@@ -153,13 +153,13 @@ it("opens nothing on a theory task and takes the choice limit for a choice one",
     theory.unmount();
     row({answer: {type: "one"}});
     fireEvent.click(screen.getByRole("button", {expanded: false}));
-    expect(screen.getByRole("spinbutton", {name: /для цього підзавдання/}).getAttribute("placeholder")).toBe("Як у заході: 1");
+    expect(screen.getByRole("spinbutton", {name: /для цього завдання/}).getAttribute("placeholder")).toBe("Як у заході: 1");
 });
 
 it("keeps legacy task points visible and blocks values over 999 with a field error", () => {
     render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, Points: 1200, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} hintsDisabled={false} stand="notReady" canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     fireEvent.click(screen.getByRole("button", {expanded: false}));
-    const field = screen.getByRole("spinbutton", {name: /Бали за підзавдання/}) as HTMLInputElement;
+    const field = screen.getByRole("spinbutton", {name: /Бали за завдання/}) as HTMLInputElement;
     expect(field.value).toBe("1200"); expect(field.max).toBe("999");
     fireEvent.change(field, {target: {value: "1000"}});
     expect(field.value).toBe("1000"); expect(field.getAttribute("aria-invalid")).toBe("true");
@@ -174,7 +174,7 @@ describe("correcting a question from the card of the task", () => {
     it("opens the correction of exactly this question and keeps the row closed", () => {
         renderRow();
         expect(screen.queryByRole("dialog")).toBeNull();
-        fireEvent.click(screen.getByRole("button", {name: "Виправити питання «SQL injection»"}));
+        fireEvent.click(screen.getByRole("button", {name: "Виправити завдання «SQL injection»"}));
         expect(screen.getByRole("dialog").textContent).toContain(`e ${challenge.ID} SQL injection`);
         expect(screen.getByRole("button", {name: /Розгорнути/}).getAttribute("aria-expanded")).toBe("false");
         fireEvent.click(screen.getByRole("button", {name: "close"}));

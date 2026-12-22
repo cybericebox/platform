@@ -23,7 +23,7 @@ describe("the infrastructure mark", () => {
 
     it("opens the set's lab resources and the stand state", () => {
         render(<InfrastructurePopover resources={resources} stand="notReady" />);
-        const trigger = screen.getByRole("button", {name: "Завдання з лабораторією: ресурси"});
+        const trigger = screen.getByRole("button", {name: "Модуль з лабораторією: ресурси"});
         expect(trigger.querySelector("svg.lucide-network")).not.toBeNull();
         const panel = document.getElementById(trigger.getAttribute("popovertarget")!)!;
         expect(panel.getAttribute("role")).toBe("dialog");
@@ -36,9 +36,9 @@ describe("the infrastructure mark", () => {
 });
 
 describe("the subtask count", () => {
-    it.each([[1, "1 підзавдання"], [3, "3 підзавдання"], [5, "5 підзавдань"], [21, "21 підзавдання"]])("names the count (%i) and still opens the names", (count, label) => {
+    it.each([[1, "1 завдання"], [3, "3 завдання"], [5, "5 завдань"], [21, "21 завдання"]])("names the count (%i) and still opens the names", (count, label) => {
         render(<SubtaskCount count={count} names={["Перше"]} labelled />);
-        const trigger = screen.getByRole("button", {name: `Підзавдання: ${count}. Показати назви`});
+        const trigger = screen.getByRole("button", {name: `Завдання: ${count}. Показати назви`});
         expect(trigger.textContent).toBe(label);
         const panel = document.getElementById(trigger.getAttribute("popovertarget")!)!;
         expect(within(panel).getByText("Перше")).toBeTruthy();

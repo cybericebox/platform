@@ -227,7 +227,7 @@ describe("Integrity", () => {
         const dialog = await screen.findByRole("alertdialog");
         expect(within(dialog).getByText("flag{shared}")).toBeTruthy();
         expect(within(dialog).getByRole("radio", {name: /Лише цей захід/})).toHaveProperty("checked", true);
-        expect(within(dialog).getByText("Торкнеться кожного заходу, де використовується це завдання каталогу.")).toBeTruthy();
+        expect(within(dialog).getByText("Торкнеться кожного заходу, де використовується цей модуль каталогу.")).toBeTruthy();
         fireEvent.change(within(dialog).getByLabelText("Нотатка"), {target: {value: "Common path"}});
         const before = listCalls(calls).length;
         fireEvent.click(within(dialog).getByRole("button", {name: "Виключити"}));
@@ -246,7 +246,7 @@ describe("Integrity", () => {
         fireEvent.click(screen.getByRole("button", {name: "Докази: Red, Web 1"}));
         fireEvent.click(within(table).getByRole("button", {name: "Не підсвічувати такі випадки"}));
         const dialog = await screen.findByRole("alertdialog");
-        fireEvent.click(within(dialog).getByRole("radio", {name: /Усі заходи з цим завданням каталогу/}));
+        fireEvent.click(within(dialog).getByRole("radio", {name: /Усі заходи з цим модулем каталогу/}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Виключити"}));
         await waitFor(() => expect(calls.some(call => call.method === "POST")).toBe(true));
         expect(JSON.parse(calls.find(call => call.method === "POST")!.body!)).toMatchObject({TeamChallengeID: tcRed, Kind: "no_access", Key: "", Scope: "exercise"});
@@ -297,7 +297,7 @@ describe("Integrity", () => {
         const row = (await screen.findByText("Common path")).closest("tr")!;
         expect(within(row).getByText("Спільні помилки")).toBeTruthy();
         expect(within(row).getByText("flag{shared}")).toBeTruthy();
-        expect(within(row).getByText("Усі заходи з цим завданням каталогу")).toBeTruthy();
+        expect(within(row).getByText("Усі заходи з цим модулем каталогу")).toBeTruthy();
         expect(within(row).getByText("Olena")).toBeTruthy();
         fireEvent.click(within(row).getByRole("button", {name: "Прибрати"}));
         const dialog = await screen.findByRole("alertdialog");

@@ -131,7 +131,7 @@ describe("AttachExerciseDialog", () => {
         expect(api.choices).toHaveBeenCalledWith("e", {search: "", infrastructure: "all", tags: [], difficulties: [], attached: "all", suitability: "all"});
         fireEvent.click(await screen.findByRole("checkbox", {name: /Web/}));
         fireEvent.click(await screen.findByRole("button", {name: "Додати"}));
-        await waitFor(() => expect(screen.getByText("Завдання потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText("Модуль потребує інфраструктури, а в заходу її вимкнено.")).toBeTruthy());
     });
 
     it("offers a change request when the reservation cannot hold the set (72508)", async () => {
@@ -151,7 +151,7 @@ describe("AttachExerciseDialog", () => {
         expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull();
         await infra("yes");
         const notice = await screen.findByText(/У заходу немає інфраструктури/);
-        expect(notice.textContent).toBe("У заходу немає інфраструктури — завдання зі стендами додати не можна. Її може увімкнути адміністратор платформи до публікації.");
+        expect(notice.textContent).toBe("У заходу немає інфраструктури — модулі зі стендами додати не можна. Її може увімкнути адміністратор платформи до публікації.");
         await infra("no");
         await waitFor(() => expect(screen.queryByText(/У заходу немає інфраструктури/)).toBeNull());
     });
@@ -348,7 +348,7 @@ describe("AttachExerciseDialog multi-select", () => {
         expect(api.attach).toHaveBeenCalledTimes(3);
         expect(alert.textContent).toContain(t("manage.exercises.attachDialog.failedList.one", {count: 1, total: 3}));
         const item = within(alert).getByText("Bravo").closest("li")!;
-        expect(item.textContent).toContain("Завдання потребує інфраструктури, а в заходу її вимкнено.");
+        expect(item.textContent).toContain("Модуль потребує інфраструктури, а в заходу її вимкнено.");
         expect(within(alert).queryByText("Alpha")).toBeNull();
         expect(onClose).not.toHaveBeenCalled();
         expect(onAttached).toHaveBeenCalledTimes(1);
