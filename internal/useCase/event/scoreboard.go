@@ -53,10 +53,8 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 		return ResultsSnapshotView{}, err
 	}
 	needs, scene := scope.needsAt(policy, now, liveScreen)
-	// A cut reader gets the progress columns only when its screen shows them; staff read the screen
-	// preview (view=live) whole, so the editor can draw them.
-	withTasks := needs.BigTasks || (!scope.cut && liveScreen)
-	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, withTasks)
+	// The progress columns are read only for a screen whose table asks for them (the editor draws its own sample).
+	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, needs.BigTasks)
 	if err != nil || !scope.cut {
 		return view, err
 	}
@@ -128,7 +126,7 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
 	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
 	if withTasks && vis.showsTaskProgress() {
-		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own)
+		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
 	}
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)

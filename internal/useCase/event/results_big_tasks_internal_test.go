@@ -6,11 +6,14 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 )
 
 type bigTaskQueries struct {
@@ -38,12 +41,15 @@ func newBigTaskFixture() bigTaskFixture {
 		*id = uuid.Must(uuid.NewV7())
 	}
 	f.u = &EventUseCase{eventChallenges: eventChallengeRepo.New(bigTaskQueries{rows: []postgres.ListEventBigTaskQuestionsRow{
-		{EventExerciseID: f.taskA, Name: "A", SortOrder: 1, EventChallengeID: f.a1},
-		{EventExerciseID: f.taskA, Name: "A", SortOrder: 1, EventChallengeID: f.a2},
-		{EventExerciseID: f.taskB, Name: "B", SortOrder: 2, EventChallengeID: f.b1},
+		f.row(f.taskA, "A", 1, f.a1), f.row(f.taskA, "A", 1, f.a2), f.row(f.taskB, "B", 2, f.b1),
 	}})}
 	f.view = ResultsSnapshotView{Scoreboard: []ScoreboardEntryView{{Rank: 1, TeamID: f.team1}, {Rank: 2, TeamID: f.team2}}}
 	return f
+}
+
+// row is a question of a big task that is open with its part, at the database clock `at`.
+func (f bigTaskFixture) row(task uuid.UUID, name string, order int32, challenge uuid.UUID) postgres.ListEventBigTaskQuestionsRow {
+	return postgres.ListEventBigTaskQuestionsRow{EventExerciseID: task, Name: name, SortOrder: order, EventChallengeID: challenge, StagePhase: int16(eventModel.StagePhaseOpen), At: f.base}
 }
 
 func (f bigTaskFixture) solve(team, challenge uuid.UUID, minutes int) EventScoreTimelineEntryView {
@@ -53,7 +59,7 @@ func (f bigTaskFixture) solve(team, challenge uuid.UUID, minutes int) EventScore
 func TestBigTaskProgressCountsSolvedQuestionsPerTask(t *testing.T) {
 	f := newBigTaskFixture()
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1), f.solve(f.team1, f.a2, 5), f.solve(f.team2, f.a1, 2), f.solve(f.team2, f.b1, 3), f.solve(f.team2, uuid.Must(uuid.NewV7()), 4)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
 	if len(f.view.BigTasks) != 2 || f.view.BigTasks[0].Name != "A" || f.view.BigTasks[0].Total != 2 || f.view.BigTasks[1].Total != 1 {
 		t.Fatalf("tasks = %+v", f.view.BigTasks)
 	}
@@ -75,7 +81,7 @@ func TestBigTaskProgressFirstFinisherIsTheEarliestLastSolve(t *testing.T) {
 	f := newBigTaskFixture()
 	// Team 2 solves a1 first but finishes A later than team 1.
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team2, f.a1, 1), f.solve(f.team1, f.a1, 2), f.solve(f.team1, f.a2, 3), f.solve(f.team2, f.a2, 9)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
 	if first := f.view.BigTasks[0].FirstTeamID; first == nil || *first != f.team1 {
 		t.Fatalf("first = %v", first)
 	}
@@ -88,7 +94,7 @@ func TestBigTaskProgressFirstFinisherIsTheEarliestLastSolve(t *testing.T) {
 func TestBigTaskProgressIsWithheldWhenSolvesAreAnonymous(t *testing.T) {
 	f := newBigTaskFixture()
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, uuid.Nil, 1)}
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, everything, nil, eventModel.LifecycleStarted)
 	if f.view.BigTasks != nil || f.view.Scoreboard[0].TaskDone != nil {
 		t.Fatalf("progress shown for anonymous solves: %+v", f.view)
 	}
@@ -106,7 +112,7 @@ func TestBigTaskProgressHidesTheOwnTeamWhenItsPointsAreHidden(t *testing.T) {
 	vis.ownPoints = false
 	timeline := []EventScoreTimelineEntryView{f.solve(f.team1, f.a1, 1)}
 	own := f.team1
-	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, vis, &own)
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, timeline, vis, &own, eventModel.LifecycleStarted)
 	if got := f.view.Scoreboard[0].TaskDone; got[0] != 0 {
 		t.Fatalf("own solves must stay hidden: %v", got)
 	}
@@ -162,6 +168,43 @@ func TestOwnFirstFinishSurvivesTheCut(t *testing.T) {
 	}
 	if got = keepOwnFirstFinish(nil, full, own); got != nil {
 		t.Fatalf("no tasks cut, none named: %+v", got)
+	}
+}
+
+// A public screen names only the big tasks a participant could see with their questions: the part has begun and the task
+// is open, or was open and closed on its own time.
+func TestBigTaskColumnsOnlyForTasksThatAreOrWereOpen(t *testing.T) {
+	f := newBigTaskFixture()
+	yesterday, tomorrow := f.base.Add(-24*time.Hour), f.base.Add(24*time.Hour)
+	hiddenPart, spare, byButton, byTime, closed := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	rows := []postgres.ListEventBigTaskQuestionsRow{
+		f.row(f.taskA, "Open", 1, f.a1),
+		f.row(hiddenPart, "Hidden part", 2, uuid.Must(uuid.NewV7())),
+		f.row(spare, "Spare, not opened", 3, uuid.Must(uuid.NewV7())),
+		f.row(byButton, "Opened by the button", 4, uuid.Must(uuid.NewV7())),
+		f.row(byTime, "Opens tomorrow", 5, uuid.Must(uuid.NewV7())),
+		f.row(closed, "Closed on its time", 6, uuid.Must(uuid.NewV7())),
+	}
+	rows[1].StagePhase = int16(eventModel.StagePhaseUpcoming)
+	rows[2].OpenMode = int16(eventExerciseModel.OpenByButton)
+	rows[3].OpenMode, rows[3].OpenedAt = int16(eventExerciseModel.OpenByButton), pgtype.Timestamptz{Time: yesterday, Valid: true}
+	rows[4].OpenMode, rows[4].OpenAt = int16(eventExerciseModel.OpenAtTime), pgtype.Timestamptz{Time: tomorrow, Valid: true}
+	rows[5].CloseAt = pgtype.Timestamptz{Time: yesterday, Valid: true}
+	f.u = &EventUseCase{eventChallenges: eventChallengeRepo.New(bigTaskQueries{rows: rows})}
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecycleStarted)
+	var names []string
+	for _, task := range f.view.BigTasks {
+		names = append(names, task.Name)
+	}
+	if len(names) != 3 || names[0] != "Open" || names[1] != "Opened by the button" || names[2] != "Closed on its time" {
+		t.Fatalf("named tasks = %v", names)
+	}
+
+	// Before the start of the event nothing is named, whatever the places say.
+	f.view = ResultsSnapshotView{Scoreboard: f.view.Scoreboard}
+	f.u.attachBigTaskProgress(context.Background(), uuid.Must(uuid.NewV7()), &f.view, nil, everything, nil, eventModel.LifecyclePublished)
+	if f.view.BigTasks != nil {
+		t.Fatalf("tasks named before the start: %+v", f.view.BigTasks)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 )
 
 type Queries interface {
@@ -121,6 +122,22 @@ type BigTaskQuestion struct {
 	TaskName    string
 	TaskOrder   int32
 	ChallengeID uuid.UUID
+	// The place of the task at the database clock `At`: how it opens and closes, and the phase of its part (judged alone,
+	// for no team).
+	OpenMode eventExerciseModel.OpenMode
+	OpenAt   *time.Time
+	OpenedAt *time.Time
+	CloseAt  *time.Time
+	Stage    eventModel.StagePhase
+	At       time.Time
+}
+
+func optionalTime(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	at := value.Time
+	return &at
 }
 
 // BigTaskQuestions lists the published questions of every big task of the event, in the order of the tasks.
@@ -131,7 +148,9 @@ func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([
 	}
 	out := make([]BigTaskQuestion, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID})
+		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID,
+			OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: optionalTime(row.OpenAt), OpenedAt: optionalTime(row.OpenedAt), CloseAt: optionalTime(row.CloseAt),
+			Stage: eventModel.StagePhase(row.StagePhase), At: row.At})
 	}
 	return out, nil
 }

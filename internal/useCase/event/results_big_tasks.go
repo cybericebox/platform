@@ -7,12 +7,30 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/rs/zerolog/log"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 )
+
+// bigTaskNamed says a big task may be named on a public screen with its number of questions: the rule of the board
+// (taskAccess) for a team that has not finished anything, at the database clock of the read. A task of a part that has
+// not begun, a spare one nobody opened, one that waits for the button or for its time is not told at all; a task that
+// is open, or was open and closed on its own time, is.
+func bigTaskNamed(question eventChallengeRepo.BigTaskQuestion, status eventModel.LifecycleStatus) bool {
+	place := teamChallengeRepo.Place{OpenMode: question.OpenMode, OpenAt: question.OpenAt, CloseAt: question.CloseAt, OpenedAt: question.OpenedAt, AfterDone: true}
+	if !taskAccessModel.ReadsBoard(status) {
+		return false
+	}
+	return taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: status, TeamPublished: true, Published: true, Stage: question.Stage,
+		Placement: taskPlacement(place, question.At)}).QuestionsListed()
+}
 
 // attachBigTaskProgress adds to a snapshot the big tasks and, on every row, how many questions of each the team
 // solved. The count is made from the whole timeline (the solves the reader may see), not from the page's chart
 // timeline, so a row outside the chart still has its own numbers. A failed read only drops the columns.
-func (u *EventUseCase) attachBigTaskProgress(ctx context.Context, eventID uuid.UUID, view *ResultsSnapshotView, timeline []EventScoreTimelineEntryView, vis participantVisibility, own *uuid.UUID) {
+func (u *EventUseCase) attachBigTaskProgress(ctx context.Context, eventID uuid.UUID, view *ResultsSnapshotView, timeline []EventScoreTimelineEntryView, vis participantVisibility, own *uuid.UUID, status eventModel.LifecycleStatus) {
 	questions, err := u.eventChallenges.BigTaskQuestions(ctx, eventID)
 	if err != nil {
 		log.Warn().Err(err).Stringer("event_id", eventID).Msg("results: big task questions failed")
@@ -28,6 +46,9 @@ func (u *EventUseCase) attachBigTaskProgress(ctx context.Context, eventID uuid.U
 	position := map[uuid.UUID]int{}
 	owner := map[uuid.UUID]int{}
 	for _, question := range questions {
+		if !bigTaskNamed(question, status) {
+			continue
+		}
 		index, ok := position[question.TaskID]
 		if !ok {
 			index = len(tasks)
