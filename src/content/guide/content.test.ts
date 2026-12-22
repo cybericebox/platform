@@ -6,7 +6,7 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, " ")
 
 describe("LLM digest", () => {
   it("covers every section of the guide", () => {
-    for (const term of ["ТЕРМІНИ", "ПІДЗАВДАННЯ", "ПРАПОРИ", "ПЕРЕВІРКА СТАНУ", "ПІДКАЗКИ", "ДОКУМЕНТ", "ОБРАЗИ", "АРХІВ", "ПУБЛІКАЦІЯ", "РЕКОМЕНДАЦІЇ", "НОТАТКИ", "ТОПОЛОГІЯ", "ПРАВИЛА ГЕНЕРАТОРА", "ПОМИЛКИ", "devices[]"]) {
+    for (const term of ["ТЕРМІНИ", "ЗАВДАННЯ", "ПРАПОРИ", "ПЕРЕВІРКА СТАНУ", "ПІДКАЗКИ", "ДОКУМЕНТ", "ОБРАЗИ", "АРХІВ", "ПУБЛІКАЦІЯ", "РЕКОМЕНДАЦІЇ", "НОТАТКИ", "ТОПОЛОГІЯ", "ПРАВИЛА ГЕНЕРАТОРА", "ПОМИЛКИ", "devices[]"]) {
       expect(llmDigest, term).toContain(term)
     }
     for (const term of ["cib-exercise/1.0", "check", "answer", "state", "bootstrap", "access", "requires", "template", "hints", "admin_note", "image", "reverse_connections"]) expect(llmDigest, term).toContain(term)
