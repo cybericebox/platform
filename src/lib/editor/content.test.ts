@@ -8,7 +8,7 @@ describe("video links", () => {
       expect(parseVideoLink(link)).toEqual({ Provider: "youtube", VideoID: "dQw4w9WgXcQ" })
     }
     expect(parseVideoLink("https://vimeo.com/76979871")).toEqual({ Provider: "vimeo", VideoID: "76979871" })
-    for (const link of ["https://example.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ", "javascript:alert(1)", "https://youtu.be/short"]) {
+    for (const link of ["https://example.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ", "javascript:alert(1)", "https://youtu.be/short", "https://vimeo.com/12345"]) {
       expect(parseVideoLink(link)).toBeNull()
     }
   })

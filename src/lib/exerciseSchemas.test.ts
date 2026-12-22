@@ -192,6 +192,15 @@ describe('topology operator parity', () => {
     expect(toDraftFormValues(legacy).Variants[0].Topology.Devices[0].WaitReadyFile).toBe(false)
   })
 
+  it('a linked variant with no answer of its own keeps how the base gives a short text', () => {
+    const version = loadedVersion()
+    const base = version.Variants[0]
+    const answer = { Type: 'text' as const, Values: [], Accept: ['ARP'] }
+    base.Tasks = [{ ...base.Tasks[0], Check: { Answer: answer } }]
+    version.Variants = [base, { ...base, ID: 'linked', LinkedTo: base.ID, Tasks: [{ ...base.Tasks[0], Check: { Answer: { ...answer, Accept: [] } } }] }]
+    expect(toDraftFormValues(version).Variants[1].Tasks[0].Check.Answer?.Mode).toBe('accept')
+  })
+
   it('defaults a missing preset and routes when reopening an old draft', () => {
     const legacy = loadedVersion()
     delete (legacy.Variants[0].Topology.Devices[0] as Partial<typeof legacy.Variants[0]['Topology']['Devices'][0]>).ResourcePreset

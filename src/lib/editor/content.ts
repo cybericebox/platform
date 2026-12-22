@@ -30,7 +30,7 @@ export const contentSchema = z.object({
 })
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
-const VIMEO_ID = /^\d{1,12}$/
+const VIMEO_ID = /^\d{6,12}$/
 
 /** The provider and video of a pasted link, or null when it is not a video of a known provider. */
 export function parseVideoLink(link: string): { Provider: EmbedProvider; VideoID: string } | null {

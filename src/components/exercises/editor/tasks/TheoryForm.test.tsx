@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 
 const api = vi.hoisted(() => ({ upload: vi.fn(), check: vi.fn() }))
 vi.mock("@/api/exercises/files", async (original) => ({ ...await original<typeof import("@/api/exercises/files")>(), uploadExerciseAttachment: api.upload }))
@@ -31,6 +31,31 @@ describe("a theory task", () => {
     fireEvent.change(screen.getByLabelText("ed.b.block.link"), { target: { value: "https://youtu.be/dQw4w9WgXcQ" } })
     expect(values().Variants.map((variant) => variant.Tasks[1].Content.map((block) => block.Url))).toEqual([["https://youtu.be/dQw4w9WgXcQ"], ["https://youtu.be/dQw4w9WgXcQ"]])
     expect(screen.queryByText("ed.b.val.videoLink")).toBeNull()
+  })
+})
+
+describe("an upload that finishes late", () => {
+  it("lands in its own block after a move and is dropped when the block is gone", async () => {
+    const done: ((file: { FileID: string; Name: string; Size: number }) => void)[] = []
+    api.upload.mockImplementation(() => new Promise((resolve) => { done.push(resolve) }))
+    const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    addTheory()
+    const add = () => {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.block.add" }), { button: 0, ctrlKey: false })
+      fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.block.file" }))
+    }
+    add()
+    add()
+    const pick = (index: number) => fireEvent.change(screen.getAllByTestId("block-file-input")[index], { target: { files: [new File(["x"], "a.txt")] } })
+    pick(0)
+    pick(1)
+    const [first, second] = values().Variants[0].Tasks[1].Content.map((block) => block.Key)
+    fireEvent.click(screen.getByRole("button", { name: 'ed.b.block.up{"n":2}' }))
+    await act(async () => { done[0]({ FileID: "f-first", Name: "first.txt", Size: 1 }) })
+    expect(values().Variants[0].Tasks[1].Content.map((block) => [block.Key, block.FileID])).toEqual([[second, ""], [first, "f-first"]])
+    fireEvent.click(screen.getByRole("button", { name: 'ed.b.block.remove{"n":1}' }))
+    await act(async () => { done[1]({ FileID: "f-second", Name: "second.txt", Size: 1 }) })
+    expect(values().Variants[0].Tasks[1].Content.map((block) => block.FileID)).toEqual(["f-first"])
   })
 })
 

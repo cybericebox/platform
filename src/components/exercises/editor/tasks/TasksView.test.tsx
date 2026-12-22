@@ -120,9 +120,9 @@ describe("TasksView: read-only and linked variants", () => {
     expect(screen.getByLabelText("admin.exTask.name")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.difficulty")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.description")).toBeDisabled()
-    // The base values are inherited until the variant gets its own; the own button works.
-    expect(screen.getByText("ICE{base}")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "ed.b.answer.ownAction" })).toBeEnabled()
+    // The base's values are not the variant's: it enters its own.
+    expect(screen.queryByText("ICE{base}")).toBeNull()
+    expect(screen.getByRole("button", { name: "ed.b.answer.add" })).toBeEnabled()
     // Files stay editable.
     expect(screen.getByTestId("attachments-drop-zone")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "admin.exFiles.upload" })).toBeEnabled()

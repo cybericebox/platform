@@ -54,7 +54,7 @@ export function describeIssue(values: DraftFormValues, path: (string | number)[]
 }
 
 /** What a choice, a matching table or a list of spellings still needs before publishing. */
-export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"], linked: boolean): { path: (string | number)[]; message: string }[] {
+export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]): { path: (string | number)[]; message: string }[] {
   const out: { path: (string | number)[]; message: string }[] = []
   const at = (path: (string | number)[], message: string) => out.push({ path, message })
   const unique = (items: { text: string; path: (string | number)[] }[]) => {
@@ -67,7 +67,6 @@ export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"
     }
   }
   if (answer.Type === "one" || answer.Type === "many") {
-    if (linked && answer.Options.length === 0) return out
     if (answer.Options.length < MIN_OPTIONS) at(["Options"], t("ed.b.val.optionsMin"))
     unique(answer.Options.map((option, i) => ({ text: option.Text, path: ["Options", i, "Text"] })))
     const right = answer.Options.filter((option) => option.Correct).length
@@ -75,12 +74,11 @@ export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"
     if (answer.Type === "many" && (right === 0 || right === answer.Options.length)) at(["Options"], t("ed.b.val.correctMany"))
   }
   if (answer.Type === "match") {
-    if (linked && answer.Pairs.length === 0) return out
     if (answer.Pairs.length < MIN_OPTIONS) at(["Pairs"], t("ed.b.val.pairsMin"))
     unique(answer.Pairs.map((pair, i) => ({ text: pair.Left, path: ["Pairs", i, "Left"] })))
     unique([...answer.Pairs.map((pair, i) => ({ text: pair.Right, path: ["Pairs", i, "Right"] })), ...answer.Distractors.map((item, i) => ({ text: item.Text, path: ["Distractors", i, "Text"] }))])
   }
-  if (answer.Type === "text" && !answer.Reviewed && answer.Mode === "accept" && !linked && !answer.Pattern && !answer.Accept.some((value) => value.trim())) at(["Accept"], t("ed.b.val.acceptRequired"))
+  if (answer.Type === "text" && !answer.Reviewed && answer.Mode === "accept" && !answer.Pattern && !answer.Accept.some((value) => value.trim())) at(["Accept"], t("ed.b.val.acceptRequired"))
   return out
 }
 
@@ -103,9 +101,8 @@ export function draftIssues(values: DraftFormValues): EditorIssue[] {
     }
     if (!richTextHasContent(task.Description)) at(["Description"], t("admin.ex.err.taskDescriptionRequired"))
     if (task.Check.Kind !== "answer") return
-    // A linked variant with nothing of its own takes the base's answer.
     const answer = task.Check.Answer
-    for (const issue of answerIssues(answer, variant.LinkedTo !== "")) at(["Check", "Answer", ...issue.path], issue.message)
+    for (const issue of answerIssues(answer)) at(["Check", "Answer", ...issue.path], issue.message)
   }))
   const seen = new Set<string>()
   const out: EditorIssue[] = []

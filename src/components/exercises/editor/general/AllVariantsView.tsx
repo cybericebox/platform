@@ -64,7 +64,7 @@ function WeightField({ index, value, share, disabled }: { index: number; value: 
   </div>
 }
 
-/** The answer of a linked variant's task: “as in the base” until it has its own, then an editable value. */
+/** The answer of a linked variant's task: its own only (the base's is never taken); a flag without one is generated. */
 function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
   const { form } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Check.Answer.Values`
@@ -79,9 +79,8 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
   const error = formError ?? (live || (duplicate ? t("ed.a.wizard.val.taken") : ""))
   const set = (next: string[]) => form.setValue(path as `Variants.${number}.Tasks.${number}.Check.Answer.Values`, next, { shouldDirty: true })
   if (!own) {
-    const shownBase = base.Tasks[position].Check.Answer.Values[0]
     return <div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">{shownBase ? t("ed.a.variants.asInBaseValue", { value: shownBase.replace(/^template:/, "") }) : t("ed.a.variants.asInBase")}</span>
+      <span className="text-sm text-muted-foreground">{t(type === "flag" ? "ed.b.answer.random" : "ed.b.answer.textRequired")}</span>
       {!disabled && <Button type="button" size="sm" variant="outline" onClick={() => {
         const taken = new Set(variants.flatMap((variant) => variant.Tasks[position]?.Check.Answer.Values ?? []))
         set([type === "flag" ? generatedFlag(taken) : ""])
@@ -101,7 +100,7 @@ function OwnAnswer({ variantIndex, position, base, disabled }: { variantIndex: n
   </div>
 }
 
-/** The own files of a linked variant's task: "files as in the main one" until it has its own. */
+/** The own files of a linked variant's task: never taken from the base; where the base has files, these are required. */
 function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: number; position: number; base: VariantFormValues; disabled: boolean }) {
   const { form, exerciseId } = useEditor()
   const path = `Variants.${variantIndex}.Tasks.${position}.Attachments` as `Variants.${number}.Tasks.${number}.Attachments`
@@ -125,7 +124,7 @@ function OwnFiles({ variantIndex, position, base, disabled }: { variantIndex: nu
   if (files.length === 0 && baseFiles.length === 0 && disabled) return null
   return <div className="flex flex-wrap items-center gap-2">
     {files.length === 0
-      ? baseFiles.length > 0 && <span className="text-sm text-muted-foreground">{t("ed.a.variants.filesAsInBase", { count: baseFiles.length })}</span>
+      ? baseFiles.length > 0 && <span className="text-sm text-muted-foreground">{t("ed.a.variants.filesNeeded", { count: baseFiles.length })}</span>
       : <span className="rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground">{t("ed.a.variants.ownFilesBadge")}</span>}
     {files.map((file, index) => <span key={`${file.FileID}-${index}`} className="inline-flex items-center gap-1 rounded border border-border bg-muted/40 py-0.5 pl-2 pr-1 text-xs">
       <FileText aria-hidden="true" className="h-3 w-3" />{file.Name}

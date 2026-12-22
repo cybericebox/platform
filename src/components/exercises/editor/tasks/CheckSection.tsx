@@ -62,9 +62,7 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
   const linked = baseIndex >= 0
   const lock = disabled || linked
   const base = `Variants.${variantIndex}.Tasks.${taskIndex}`
-  const baseValues = baseIndex >= 0 ? form.getValues(`Variants.${baseIndex}.Tasks.${taskIndex}.Check.Answer.Values`) ?? [] : []
   const hintPath = `${base}.Check.Answer.InputHint`
-  const inherited = linked && answer.Values.length === 0
   const set = (key: string, value: unknown) => { for (const index of variantsLinkedFirst(form)) form.setValue(`Variants.${index}.Tasks.${taskIndex}.Check.Answer.${key}` as never, value as never, { shouldDirty: true }) }
   const reviewed = choice === "text" && answer.Reviewed
   const byValue = choice === "flag" || (!reviewed && answer.Mode === "values")
@@ -77,7 +75,7 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
       </div>}
     </div>}
     <div className="grid items-start gap-x-6 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
-      {byValue ? <AnswerValues variantIndex={variantIndex} taskIndex={taskIndex} type={choice} disabled={disabled} linked={linked} baseValues={baseValues} />
+      {byValue ? <AnswerValues variantIndex={variantIndex} taskIndex={taskIndex} type={choice} disabled={disabled} linked={linked} />
         : reviewed ? null : <AcceptedSpellings variantIndex={variantIndex} taskIndex={taskIndex} />}
       <div className="min-w-0 space-y-3">
         <Field path={hintPath} label={t("ed.b.answer.inputHint")} help={{ intro: t("ed.b.answer.inputHint.help"), default: t("ed.b.answer.inputHint.default") }}>
@@ -92,7 +90,7 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
         </div>}
       </div>
     </div>
-    {byValue && <DeliveryBlock variantIndex={variantIndex} taskKey={taskKey} randomFlag={!inherited && choice === "flag" && answer.Values.length === 0} />}
+    {byValue && <DeliveryBlock variantIndex={variantIndex} taskKey={taskKey} randomFlag={choice === "flag" && answer.Values.length === 0} />}
   </div>
 }
 

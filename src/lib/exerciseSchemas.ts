@@ -170,7 +170,7 @@ export function emptyDraft(): DraftFormValues {
 /** Version (or null — no draft yet) → editor form values. */
 export function toDraftFormValues(version: Version | null): DraftFormValues {
   if (!version) return emptyDraft()
-  return {
+  return withBaseModes({
     AdminNote: version.AdminNote,
     Variants: version.Variants.map((v, vi) => ({
       ID: v.ID,
@@ -184,7 +184,17 @@ export function toDraftFormValues(version: Version | null): DraftFormValues {
       ...(v.Opponents ? { Opponents: v.Opponents } : {}),
       Defender: defenderToForm(v.Defender),
     })),
+  })
+}
+
+/** How a short text is given (spellings or a value per team) is the base's choice; a linked variant with no answer of its
+ *  own yet carries nothing that tells, so it is taken from the base. */
+function withBaseModes(draft: DraftFormValues): DraftFormValues {
+  for (const variant of draft.Variants) {
+    const base = draft.Variants.find((candidate) => candidate.ID !== "" && candidate.ID === variant.LinkedTo)
+    if (base) variant.Tasks.forEach((task, index) => { const from = base.Tasks[index]; if (from) task.Check.Answer.Mode = from.Check.Answer.Mode })
   }
+  return draft
 }
 
 export function isValidWeight(value: unknown): value is number {

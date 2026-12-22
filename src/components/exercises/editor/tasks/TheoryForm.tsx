@@ -44,10 +44,16 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
   const { fields } = useFieldArray({ control: form.control, name: `${base}.Content`, keyName: "rowKey" })
   const blocks = useWatch({ control: form.control, name: `${base}.Content` }) ?? []
   const listError = useFieldError(`${base}.Content`)
+  const taskKey = useWatch({ control: form.control, name: `${base}.Key` })
 
   // The blocks are the same in every variant: a change writes into all of them.
   const change = (next: (list: DraftFormValues["Variants"][number]["Tasks"][number]["Content"]) => DraftFormValues["Variants"][number]["Tasks"][number]["Content"]) =>
     updateSharedTask(form, taskIndex, (task) => ({ ...task, Content: next(task.Content) }))
+  // An upload ends later: the subtask and the block are found again by their keys (either may have moved or be gone).
+  const stored = (taskKey: string, blockKey: string, file: { FileID: string; Name: string }) => {
+    const index = form.getValues(`Variants.${variantIndex}.Tasks`).findIndex((task) => task.Key === taskKey)
+    if (index >= 0) updateSharedTask(form, index, (task) => ({ ...task, Content: task.Content.map((item) => (item.Key === blockKey ? { ...item, FileID: file.FileID, Name: file.Name } : item)) }))
+  }
   const move = (from: number, to: number) => change((list) => { const next = [...list]; const [item] = next.splice(from, 1); next.splice(to, 0, item); return next })
 
   return <div className="subtask-form">
@@ -91,7 +97,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
               </Field>
             </>}
             {block.Type === "file" && <>
-              <FileBlock name={block.Name} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID, Name: file.Name } : item)))} />
+              <FileBlock name={block.Name} disabled={lock} onFile={(file) => stored(taskKey, block.Key, file)} />
               <FieldError path={`${at}.FileID`} />
             </>}
             {(block.Type === "image" || block.Type === "video") && <>
@@ -99,7 +105,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
                 // eslint-disable-next-line @next/next/no-img-element -- a stored file of the API, not a static asset.
                 ? <img src={exerciseInlineURL(block.FileID)} alt={block.Alt} className="max-h-64 max-w-full rounded-md border border-border" />
                 : <video src={exerciseInlineURL(block.FileID)} controls preload="metadata" className="max-h-64 w-full rounded-md border border-border" />)}
-              <FileBlock name="" picked={Boolean(block.FileID)} media={MEDIA[block.Type]} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID, Name: file.Name } : item)))} />
+              <FileBlock name="" picked={Boolean(block.FileID)} media={MEDIA[block.Type]} disabled={lock} onFile={(file) => stored(taskKey, block.Key, file)} />
               <FieldError path={`${at}.FileID`} />
               {block.Type === "image"
                 ? <Field path={`${at}.Alt`} label={t("ed.b.block.alt")}><TextControl path={`${at}.Alt`} ariaLabel={t("ed.b.block.alt")} disabled={lock} maxLength={200} onValue={(value) => setSharedTaskValue(form, taskIndex, `Content.${index}.Alt`, value)} /></Field>
