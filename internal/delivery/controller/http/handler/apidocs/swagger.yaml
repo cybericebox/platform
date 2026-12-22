@@ -5977,6 +5977,7 @@ definitions:
       LabGroupName:
         type: string
       RxBytes:
+        description: Absent without Access.Traffic.
         type: integer
       Samples:
         type: integer
@@ -7084,6 +7085,7 @@ definitions:
       Unresolved:
         type: integer
       VPNRxBytes:
+        description: Absent without Access.Traffic, as a team's VPN bytes below.
         type: integer
       VPNSessions:
         type: integer
@@ -7274,6 +7276,8 @@ definitions:
   eventAnalytics.usageLabResponse:
     properties:
       Attempts:
+        description: 'Absent on a proxy row without Access.Traffic: there it counts
+          requests.'
         type: integer
       BytesIn:
         type: integer
@@ -7356,6 +7360,7 @@ definitions:
       ProxyUsers:
         type: integer
       RxBytes:
+        description: The traffic figures here and below are absent without Access.Traffic.
         type: integer
       Sessions:
         type: integer
@@ -25643,9 +25648,19 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: last dispatch ID from the previous page
+      - description: last dispatch ID from the previous page; with sortBy the NextCursor
+          of the previous page
         in: query
         name: cursor
+        type: string
+      - description: time | recipient | type | status | attempts | transport (of the
+          target of channel)
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc (default desc), with sortBy
+        in: query
+        name: sortDir
         type: string
       produces:
       - application/json
@@ -28693,7 +28708,8 @@ paths:
         in: query
         name: to
         type: string
-      - description: last solution attempt ID; an unknown ID is 400
+      - description: last solution attempt ID; with sortBy the NextCursor of the previous
+          page; an unknown one is 400
         in: query
         name: cursor
         type: string
@@ -28701,6 +28717,15 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - description: time | team | participant | challenge | result | points; anything
+          else is 400
+        in: query
+        name: sortBy
+        type: string
+      - description: asc | desc (default desc), with sortBy
+        in: query
+        name: sortDir
+        type: string
       produces:
       - application/json
       responses:

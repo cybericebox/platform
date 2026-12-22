@@ -541,6 +541,108 @@ func (q *Queries) ListEffectiveCorrectAttemptIDs(ctx context.Context, teamChalle
 	return items, nil
 }
 
+const listEventSolutionAttemptSortKeys = `-- name: ListEventSolutionAttemptSortKeys :many
+SELECT page.id, page.sort_key
+FROM (
+    SELECT ca.id,
+           (CASE $1::text
+                WHEN 'time' THEN to_char(ca.received_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')
+                WHEN 'team' THEN lower(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
+                WHEN 'participant' THEN lower(concat_ws(' ', u.first_name, u.last_name))
+                WHEN 'challenge' THEN lower(COALESCE(ec.snapshot->>'name', ''))
+                WHEN 'result' THEN CASE WHEN ca.effective_correct THEN '1' ELSE '0' END
+                WHEN 'points' THEN lpad(COALESCE(score.points, 0)::text, 12, '0')
+                ELSE '' END)::text AS sort_key
+    FROM effective_challenge_attempts ca
+    JOIN challenge_attempts raw ON raw.id = ca.id
+    JOIN event_teams t ON t.id = ca.event_team_id
+    JOIN team_challenges tc ON tc.id = ca.team_challenge_id
+    JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+    JOIN users u ON u.id = ca.user_id
+    LEFT JOIN event_solved_scores_at($2::uuid, NULL, NULL) score
+           ON score.solve AND ca.effective_correct
+          AND score.team_challenge_id = ca.team_challenge_id AND score.solved_at = ca.received_at
+    WHERE ca.event_id = $2::uuid
+      AND ($3::uuid IS NULL OR ca.event_team_id = $3::uuid)
+      AND ($4::uuid IS NULL OR ca.user_id = $4::uuid)
+      AND ($5::uuid IS NULL OR ec.id = $5::uuid)
+      AND ($6::bool IS NULL OR ca.effective_correct = $6::bool)
+      AND ($7::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+           AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $7::bool)
+      AND ($8::timestamptz IS NULL OR ca.received_at >= $8::timestamptz)
+      AND ($9::timestamptz IS NULL OR ca.received_at < $9::timestamptz)
+) page
+WHERE $10::bool
+   OR ($11::bool AND (page.sort_key, page.id) < ($12::text, $13::uuid))
+   OR (NOT $11::bool AND (page.sort_key, page.id) > ($12::text, $13::uuid))
+ORDER BY CASE WHEN $11::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $11::bool THEN page.sort_key END ASC,
+         CASE WHEN $11::bool THEN page.id END DESC,
+         CASE WHEN NOT $11::bool THEN page.id END ASC
+LIMIT $14
+`
+
+type ListEventSolutionAttemptSortKeysParams struct {
+	SortBy        string             `json:"sort_by"`
+	EventID       uuid.UUID          `json:"event_id"`
+	TeamID        uuid.NullUUID      `json:"team_id"`
+	ParticipantID uuid.NullUUID      `json:"participant_id"`
+	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
+	Correct       pgtype.Bool        `json:"correct"`
+	ReviewPending pgtype.Bool        `json:"review_pending"`
+	FromAt        pgtype.Timestamptz `json:"from_at"`
+	ToAt          pgtype.Timestamptz `json:"to_at"`
+	FirstPage     bool               `json:"first_page"`
+	Descending    bool               `json:"descending"`
+	AfterKey      string             `json:"after_key"`
+	AfterID       uuid.UUID          `json:"after_id"`
+	LimitVal      int32              `json:"limit_val"`
+}
+
+type ListEventSolutionAttemptSortKeysRow struct {
+	ID      uuid.UUID `json:"id"`
+	SortKey string    `json:"sort_key"`
+}
+
+// One page of the attempts log sorted by a chosen column: the ids in order with their sort keys. The key is text for
+// every column (a time and a number are padded so that text order is their order), so one keyset (key, id) pages all of
+// them; an unknown column sorts by nothing, the caller accepts only the listed ones. The filters are those of
+// ListEventSolutionAttempts.
+func (q *Queries) ListEventSolutionAttemptSortKeys(ctx context.Context, arg ListEventSolutionAttemptSortKeysParams) ([]ListEventSolutionAttemptSortKeysRow, error) {
+	rows, err := q.db.Query(ctx, listEventSolutionAttemptSortKeys,
+		arg.SortBy,
+		arg.EventID,
+		arg.TeamID,
+		arg.ParticipantID,
+		arg.ChallengeID,
+		arg.Correct,
+		arg.ReviewPending,
+		arg.FromAt,
+		arg.ToAt,
+		arg.FirstPage,
+		arg.Descending,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.LimitVal,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventSolutionAttemptSortKeysRow{}
+	for rows.Next() {
+		var i ListEventSolutionAttemptSortKeysRow
+		if err := rows.Scan(&i.ID, &i.SortKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventSolutionAttempts = `-- name: ListEventSolutionAttempts :many
 SELECT ca.id,
        ca.event_id,
@@ -601,8 +703,10 @@ WHERE ca.event_id = $1::uuid
   AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
   AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
   AND (ca.received_at, ca.id) < ($9::timestamptz, $10::uuid)
+  -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
+  AND ($11::uuid[] IS NULL OR ca.id = ANY($11::uuid[]))
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $11
+LIMIT $12
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -616,6 +720,7 @@ type ListEventSolutionAttemptsParams struct {
 	ToAt             pgtype.Timestamptz `json:"to_at"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
 	CursorID         uuid.UUID          `json:"cursor_id"`
+	Ids              []uuid.UUID        `json:"ids"`
 	LimitVal         int32              `json:"limit_val"`
 }
 
@@ -662,6 +767,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.ToAt,
 		arg.CursorReceivedAt,
 		arg.CursorID,
+		arg.Ids,
 		arg.LimitVal,
 	)
 	if err != nil {

@@ -1230,6 +1230,8 @@ type SolutionAttemptView struct {
 type SolutionAttemptsListResult struct {
 	Items      []SolutionAttemptView
 	NextCursor uuid.UUID
+	// NextSortCursor is the cursor of the next page of a sorted list.
+	NextSortCursor string
 	HasMore    bool
 	Total      int64
 }
