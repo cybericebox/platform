@@ -367,9 +367,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
             <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} className="@container min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
               <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
                 <div className="min-w-0 flex-1">
-                  {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} labReady={labReadyForCheck}
+                  {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}
                     waitingForLab={!isStatic && !ready} locked={unsolvedRequires(task).map((entry) => ({ key: entry.Key, name: entry.Name }))}
-                    randomFlag={isStatic && taskKindKey(task) !== "state" && (task.Check.Answer?.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}
+                    randomFlag={isStatic && task.Check.Answer?.Type === "flag" && (task.Check.Answer.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}
                     openingKey={openingKey} onSolved={(id) => setSolvedAtById((current) => ({ ...current, [id]: Date.now() }))}
                     onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))}
                     revealed={revealed} onReveal={(id) => setRevealed((current) => new Set(current).add(id))} onGoTo={(key) => { const target = taskIdByKey.get(key); if (target) setSelected(target.ID) }}

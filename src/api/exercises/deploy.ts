@@ -21,8 +21,14 @@ const BASE = "/api/exercises"
 
 export type DeployPhase = "Pending" | "Queued" | "Provisioning" | "Ready" | "Failed"
 
-/** A task whose flag the author must find in the lab; the value never reaches the browser. */
-export type DeployTask = { TaskID: string; Name: string }
+/** An item of a choice or of a matching table, in the order the server gives. */
+export type DeployAnswerItem = { ID: string; Text: string }
+
+/** How a task that is not a typed value pinned for the test is answered; what is right never reaches the browser. */
+export type DeployAnswer = { Type: "text" | "one" | "many" | "match"; Options: DeployAnswerItem[]; Left: DeployAnswerItem[]; Right: DeployAnswerItem[] }
+
+/** A task the author answers in the run: a flag (Answer null) to find in the lab, or a choice, a matching or a checked text. */
+export type DeployTask = { TaskID: string; Name: string; Answer?: DeployAnswer | null }
 
 /** "static": a test without a lab (no devices), ready at once; absent from an old server = "lab". */
 export type DeployKind = "lab" | "static"
@@ -274,6 +280,14 @@ export function destroyDeploy(group: string): Promise<void> {
 /** Ask whether a flag the author found is the one injected for a task. */
 export function checkDeployFlag(group: string, taskId: string, flag: string): Promise<{ Correct: boolean }> {
   return apiPost<{ Correct: boolean }>(`${BASE}/deploys/${encodeURIComponent(group)}/check`, { TaskID: taskId, Flag: flag })
+}
+
+/** The chosen options, or the pairs of a matching table. */
+export type DeployChoice = { Options: string[] } | { Matches: { Left: string; Right: string }[] }
+
+/** Ask whether a choice or a matching the author made is the right one. */
+export function checkDeployChoice(group: string, taskId: string, choice: DeployChoice): Promise<{ Correct: boolean }> {
+  return apiPost<{ Correct: boolean }>(`${BASE}/deploys/${encodeURIComponent(group)}/check`, { TaskID: taskId, ...choice })
 }
 
 /** Throw the device back to its initial image (owner only); everything changed on it is lost. */

@@ -21,10 +21,10 @@ vi.mock("@/api/exercises/versions", async (original) => ({ ...(await original<ob
 vi.mock("@/api/exercises/capabilities", () => ({ getExerciseCapabilities: vi.fn() }))
 vi.mock("@/api/exercises/deploy", () => ({
   listDeploys: vi.fn(), deployStatus: vi.fn(), deployVariant: vi.fn(), destroyDeploy: vi.fn(), extendDeploy: vi.fn(), openDeployLink: vi.fn(),
-  checkDeployFlag: vi.fn(), runDeployChecks: vi.fn(), resetDeployDevice: vi.fn(), setDeployDeviceRescue: vi.fn(), getDeployDossier: vi.fn(),
+  checkDeployFlag: vi.fn(), checkDeployChoice: vi.fn(), runDeployChecks: vi.fn(), resetDeployDevice: vi.fn(), setDeployDeviceRescue: vi.fn(), getDeployDossier: vi.fn(),
 }))
 
-import { checkDeployFlag, deployStatus, deployVariant, destroyDeploy, getDeployDossier, listDeploys, type DeployListItem, type DeployStatus } from "@/api/exercises/deploy"
+import { checkDeployChoice, checkDeployFlag, deployStatus, deployVariant, destroyDeploy, getDeployDossier, listDeploys, type DeployListItem, type DeployStatus } from "@/api/exercises/deploy"
 import { getExerciseCapabilities } from "@/api/exercises/capabilities"
 import { getExercise } from "@/api/exercises/catalog"
 import { getVersion } from "@/api/exercises/versions"
@@ -121,6 +121,55 @@ describe("TestLabView", () => {
     await waitFor(() => expect(checkDeployFlag).toHaveBeenCalledWith("d1", "t1", "ospf"))
     expect(await screen.findByText(new RegExp(t("ed.d.answer.foundText")))).toBeTruthy()
     expect(screen.getByRole("progressbar", { name: t("ed.d.header.progress", { done: 1, total: 2 }) })).toBeTruthy()
+  })
+
+  // The run says how a task that is not a typed value is answered; what is right is never in it.
+  function openWith(type: "one" | "many" | "match", extra: Record<string, unknown>) {
+    const items = (prefix: string, ...texts: string[]) => texts.map((Text, i) => ({ ID: `${prefix}${i + 1}`, Text }))
+    const Answer = { Type: type, Options: [], Left: [], Right: [], ...(type === "match" ? { Left: items("l", "SSH", "HTTP"), Right: items("r", "22", "80") } : { Options: items("o", "TCP", "UDP") }), ...extra }
+    vi.mocked(listDeploys).mockResolvedValue([{ ...item, Tasks: [{ TaskID: "t1", Name: "Протокол", Answer }] }])
+    vi.mocked(getVersion).mockResolvedValue({ Variants: [{ ...variant, Tasks: [{ ...variant.Tasks[0], Check: { Answer: { Type: type } } }, variant.Tasks[1]] }], Resources: null } as never)
+    vi.mocked(deployStatus).mockResolvedValue(ready())
+    vi.mocked(checkDeployChoice).mockResolvedValue({ Correct: true })
+    open()
+  }
+  const check = () => screen.getByRole("button", { name: t("ed.d.answer.checkNamed", { name: "Протокол" }) })
+
+  it("one option: radio buttons with the run's items, sent as Options", async () => {
+    openWith("one", {})
+    const udp = await screen.findByRole("radio", { name: "UDP" })
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect((check() as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("radio", { name: "TCP" }))
+    fireEvent.click(udp)
+    fireEvent.click(check())
+    await waitFor(() => expect(checkDeployChoice).toHaveBeenCalledWith("d1", "t1", { Options: ["o2"] }))
+    expect(await screen.findByText(new RegExp(t("ed.d.answer.foundText")))).toBeTruthy()
+  })
+
+  it("many options: checkboxes; a wrong answer says so and stays editable", async () => {
+    openWith("many", {})
+    fireEvent.click(await screen.findByRole("checkbox", { name: "TCP" }))
+    fireEvent.click(screen.getByRole("checkbox", { name: "UDP" }))
+    vi.mocked(checkDeployChoice).mockResolvedValue({ Correct: false })
+    fireEvent.click(check())
+    await waitFor(() => expect(checkDeployChoice).toHaveBeenCalledWith("d1", "t1", { Options: ["o1", "o2"] }))
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect((screen.getByRole("checkbox", { name: "TCP" }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it("matching: a row for each left item; a taken item moves; sent as Matches once every row has its pair", async () => {
+    openWith("match", {})
+    const pick = async (row: string, option: RegExp) => {
+      fireEvent.keyDown(await screen.findByRole("button", { name: t("ed.d.answer.pairFor", { item: row }) }), { key: "Enter" })
+      fireEvent.click(await screen.findByRole("menuitemradio", { name: option }))
+    }
+    await pick("SSH", /^80/)
+    await pick("HTTP", /^80/) // moves 80 from SSH
+    expect((check() as HTMLButtonElement).disabled).toBe(true)
+    await pick("SSH", /^22/)
+    fireEvent.click(check())
+    await waitFor(() => expect(checkDeployChoice).toHaveBeenCalledWith("d1", "t1", { Matches: [{ Left: "l1", Right: "r1" }, { Left: "l2", Right: "r2" }] }))
   })
 
   it("a task waits for its prerequisite and offers the way there", async () => {
