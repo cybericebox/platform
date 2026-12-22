@@ -1,23 +1,11 @@
--- The head of an event (the role event_owner): at most one by event_access_grants_one_owner_idx, changed only by the
--- transfer. An account that is not there yet gets an invitation; the current head stays until it signs in.
+-- The one owner of an event (the role event_owner): at most one by event_access_grants_one_owner_idx, named when the event
+-- is created and never changed. An account that is not there yet gets an invitation.
 
--- The new head and the former one are told: the bell and the letter are on by default.
-INSERT INTO platform_signal_notification_defaults (signal_type, channel, enabled, audience)
-SELECT s.signal_type, c.channel, true, '{"kind":"signal_subject"}'::jsonb
-FROM (VALUES ('event.head.assigned'), ('event.head.removed')) AS s(signal_type)
-CROSS JOIN (VALUES ('email'), ('in_app')) AS c(channel)
-ON CONFLICT (signal_type, channel) DO NOTHING;
-
--- What the transfer does when the invited address signs in.
-ALTER TABLE event_staff_invitations
-    ADD COLUMN keep_previous boolean NOT NULL DEFAULT false,
-    ADD COLUMN reason        text    NOT NULL DEFAULT '' CHECK (char_length(reason) <= 500);
-
--- One invitation of a head waits per event: there is one head to become.
+-- One invitation of an owner waits per event: there is one owner to become.
 CREATE UNIQUE INDEX event_staff_invitations_one_head_idx ON event_staff_invitations (event_id)
     WHERE closed_at IS NULL AND role_key = 'event_owner';
 
--- The head of an event that is not archived cannot be a deleted account. Both sides lock the person first, so a deletion
+-- The owner of an event that is not archived cannot be a deleted account. Both sides lock the person first, so a deletion
 -- and an appointment made at the same moment do not pass each other.
 CREATE FUNCTION access_keep_event_head() RETURNS trigger
     LANGUAGE plpgsql AS
@@ -30,7 +18,7 @@ BEGIN
                WHERE g.role_key = 'event_owner'
                  AND g.subject_id = NEW.id
                  AND (e.archive_at IS NULL OR e.archive_at > now())) THEN
-        RAISE EXCEPTION 'the account is the head of an event that is not archived'
+        RAISE EXCEPTION 'the account is the owner of an event that is not archived'
             USING ERRCODE = 'check_violation', CONSTRAINT = 'users_head_of_event_check';
     END IF;
     RETURN NEW;
@@ -50,7 +38,7 @@ $$
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('event-head:' || NEW.subject_id::text, 0));
     IF EXISTS (SELECT 1 FROM users WHERE id = NEW.subject_id AND deleted_at IS NOT NULL) THEN
-        RAISE EXCEPTION 'a deleted account cannot be the head of an event'
+        RAISE EXCEPTION 'a deleted account cannot be the owner of an event'
             USING ERRCODE = 'check_violation', CONSTRAINT = 'event_access_grants_head_alive_check';
     END IF;
     RETURN NEW;

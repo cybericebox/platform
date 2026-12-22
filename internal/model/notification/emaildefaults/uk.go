@@ -133,20 +133,6 @@ func ukTemplates() []Template {
 				facts(fact{"Завдання", "{{Challenge}}"}, fact{"Бали", "{{Points}}"})),
 		},
 		{
-			Type: "event.head.assigned", Subject: "Ви головний заходу «{{.event_name}}»", Preheader: "Вас призначено головним заходу",
-			Body: blocks(logo(),
-				rich(heading("Вас призначено головним заходу"),
-					para("Вас призначено головним заходу «", variable("event_name"), "»."),
-					para(variable("note")))),
-		},
-		{
-			Type: "event.head.removed", Subject: "Ви більше не головний заходу «{{.event_name}}»", Preheader: "Роль головного передано",
-			Body: blocks(logo(),
-				rich(heading("Ви більше не головний заходу"),
-					para("Ви більше не головний заходу «", variable("event_name"), "»."),
-					para(variable("note")))),
-		},
-		{
 			Type: "event.manager.assigned", Subject: "Доступ до заходу «{{.event_name}}»", Preheader: "Вам призначено роль у заході",
 			Body: blocks(logo(),
 				rich(heading("Вам надано доступ до заходу"),

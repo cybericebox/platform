@@ -14,7 +14,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
-	"github.com/cybericebox/backend/internal/useCase/eventStaff"
 )
 
 func constraintOf(err error) string {
@@ -33,96 +32,63 @@ func (f *fixture) head() uuid.UUID {
 	return id
 }
 
-func (f *fixture) notices(kind string, user uuid.UUID) int {
-	return f.scalar(`SELECT count(*) FROM signal_outbox WHERE signal_type = $1 AND payload ->> 'subject_user_id' = $2`, kind, user.String())
-}
-
-// The head passes the role on: they stay a moderator or leave, nobody else changes, and both are told.
-func TestSetHead_TheHeadPassesTheRoleOn(t *testing.T) {
-	for name, keep := range map[string]bool{"stays a moderator": true, "leaves": false} {
-		t.Run(name, func(t *testing.T) {
-			f := newFixture(t)
-			next := f.user("next@x.test", "active", "user")
-			other := f.user("other@x.test", "active", "user")
-			f.makeManager(1, other)
-			res, err := f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "next@x.test", KeepPrevious: keep})
-			require.NoError(t, err)
-			require.False(t, res.Pending)
-			require.Equal(t, next, f.head())
-			require.Equal(t, keep, f.roles(f.owner)["event_moderator"])
-			require.False(t, f.roles(f.owner)["event_owner"])
-			require.True(t, f.roles(other)["event_moderator"], "nobody else changes")
-			require.Equal(t, 1, f.notices("event.head.assigned", next))
-			require.Equal(t, 1, f.notices("event.head.removed", f.owner))
-			require.Contains(t, f.journalActions(), "staff.head_changed")
-		})
-	}
-}
-
-// Somebody else than the head gives a reason; a moderator cannot move the head at all.
-func TestSetHead_WhoMayAndTheReason(t *testing.T) {
+// ownerless is the fixture's event without its owner, like one whose owner invitation nobody took up.
+func ownerless(t *testing.T) (*fixture, uuid.UUID) {
 	f := newFixture(t)
-	next := f.user("next@x.test", "active", "user")
 	admin := f.user("admin@x.test", "active", "admin")
-	mod := f.user("mod@x.test", "active", "user")
-	f.makeManager(1, mod)
-	_, err := f.uc.SetHead(f.as(mod), f.event.ID, eventStaff.HeadInput{Email: "next@x.test", Reason: "r"})
-	requireErr(t, err, accessGroupModel.ErrNotHeld)
-	_, err = f.uc.SetHead(f.as(admin), f.event.ID, eventStaff.HeadInput{Email: "next@x.test"})
-	requireErr(t, err, eventStaffModel.ErrHeadReasonRequired)
-	_, err = f.uc.SetHead(f.as(admin), f.event.ID, eventStaff.HeadInput{Email: "owner@x.test", Reason: "r"})
-	requireErr(t, err, eventStaffModel.ErrAlreadyHead)
-	_, err = f.uc.SetHead(f.as(admin), f.event.ID, eventStaff.HeadInput{Email: "next@x.test", Reason: "the head left"})
-	require.NoError(t, err)
-	require.Equal(t, next, f.head())
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_journal WHERE action = 'staff.head_changed' AND reason = 'the head left'`))
-
-	// The administrator appointing themselves is named as such.
-	_, err = f.uc.SetHead(f.as(admin), f.event.ID, eventStaff.HeadInput{Email: "admin@x.test", Reason: "nobody else"})
-	require.NoError(t, err)
-	require.Equal(t, admin, f.head())
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_journal WHERE action = 'staff.head_changed' AND (after ->> 'self_appointed')::boolean`))
-	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM signal_outbox WHERE signal_type = 'event.head.removed' AND payload ->> 'note' = 'Адміністратор платформи призначив себе головним.'`))
+	f.exec(`DELETE FROM event_managers WHERE event_id = $1`, f.event.ID)
+	require.Zero(t, f.scalar(`SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND role_key = 'event_owner'`, f.event.ID))
+	return f, admin
 }
 
-// An address without an account is invited; the head stays until it signs in, then the role moves as asked.
-func TestSetHead_AnInvitedHead(t *testing.T) {
+// The owner of an event is never changed: not by themself and not by the platform.
+func TestSetHead_TheOwnerIsNotChanged(t *testing.T) {
 	f := newFixture(t)
-	res, err := f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "first@x.test", KeepPrevious: true})
+	admin := f.user("admin@x.test", "active", "admin")
+	f.user("next@x.test", "active", "user")
+	_, err := f.uc.SetHead(f.as(f.owner), f.event.ID, "next@x.test")
+	requireErr(t, err, accessGroupModel.ErrNotHeld)
+	_, err = f.uc.SetHead(f.as(admin), f.event.ID, "next@x.test")
+	requireErr(t, err, eventStaffModel.ErrAlreadyHead)
+	require.Equal(t, f.owner, f.head())
+}
+
+// An invitation nobody took up is corrected: the new address replaces it, and the account that signs in is the owner.
+func TestSetHead_TheAddressOfTheInvitationIsCorrected(t *testing.T) {
+	f, admin := ownerless(t)
+	res, err := f.uc.SetHead(f.as(admin), f.event.ID, "typo@x.test")
 	require.NoError(t, err)
 	require.True(t, res.Pending)
-	// A second invitation replaces the first: one head to become.
-	_, err = f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "late@x.test", KeepPrevious: true})
+	_, err = f.uc.SetHead(f.as(admin), f.event.ID, "late@x.test")
 	require.NoError(t, err)
 	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_staff_invitations WHERE closed_at IS NULL AND role_key = 'event_owner'`))
-	require.Equal(t, f.owner, f.head())
+	item := f.itemFor(f.as(admin), "event_owner", "late@x.test")
+	require.NotNil(t, item)
+	require.False(t, item.Removable)
+	require.False(t, item.ChangeUntil)
+	requireErr(t, f.uc.RemoveStaff(f.as(admin), f.event.ID, item.ID), eventStaffModel.ErrOwnerProtected)
 
+	typo := f.user("typo@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), typo))
+	require.Empty(t, f.roles(typo))
 	late := f.user("late@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), late))
 	require.Equal(t, late, f.head())
-	require.True(t, f.roles(f.owner)["event_moderator"])
 	require.Equal(t, 1, f.closedAs("claimed"))
 }
 
-// An invitation of a head is withdrawn by those who appoint one; the head itself is never removed from the list.
-func TestSetHead_TheInvitationIsWithdrawn(t *testing.T) {
-	f := newFixture(t)
-	_, err := f.uc.SetHead(f.as(f.owner), f.event.ID, eventStaff.HeadInput{Email: "late@x.test"})
+// The administrator who names themself is named as such in the journal.
+func TestSetHead_TheAdministratorNamesThemself(t *testing.T) {
+	f, admin := ownerless(t)
+	_, err := f.uc.SetHead(f.as(admin), f.event.ID, "admin@x.test")
 	require.NoError(t, err)
-	item := f.itemFor(f.as(f.owner), "event_owner", "late@x.test")
-	require.NotNil(t, item)
-	require.True(t, item.Removable)
-	require.False(t, item.ChangeUntil)
-	require.NoError(t, f.uc.RemoveStaff(f.as(f.owner), f.event.ID, item.ID))
-	late := f.user("late@x.test", "active", "user")
-	require.NoError(t, f.uc.ClaimInvitations(context.Background(), late))
-	require.Equal(t, f.owner, f.head())
+	require.Equal(t, admin, f.head())
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_journal WHERE action = 'staff.set' AND (after ->> 'self')::boolean`))
 }
 
-// Two changes made at once leave exactly one head.
-func TestSetHead_TwoAtOnceLeaveOneHead(t *testing.T) {
-	f := newFixture(t)
-	admin := f.user("admin@x.test", "active", "admin")
+// Two appointments made at once leave exactly one owner.
+func TestSetHead_TwoAtOnceLeaveOneOwner(t *testing.T) {
+	f, admin := ownerless(t)
 	f.user("a@x.test", "active", "user")
 	f.user("b@x.test", "active", "user")
 	contexts := []context.Context{f.as(admin), f.as(admin)}
@@ -132,12 +98,15 @@ func TestSetHead_TwoAtOnceLeaveOneHead(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := f.uc.SetHead(contexts[i], f.event.ID, eventStaff.HeadInput{Email: address, Reason: "r"})
-			results[i] = err
+			_, results[i] = f.uc.SetHead(contexts[i], f.event.ID, address)
 		}()
 	}
 	wg.Wait()
-	require.NoError(t, errors.Join(results[:]...))
+	refused := results[0]
+	if refused == nil {
+		refused = results[1]
+	}
+	requireErr(t, refused, eventStaffModel.ErrAlreadyHead)
 	f.head()
 }
 

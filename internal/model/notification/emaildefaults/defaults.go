@@ -8,8 +8,7 @@ var StartupSeeded = map[string]bool{"email_changed": true, "google_link_code": t
 	"event.modules.unscheduled":      true,
 	"event.modules.none_visible":     true,
 	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
-	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true,
-	"event.head.assigned": true, "event.head.removed": true}
+	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true}
 
 // All returns the default templates of lang, one per notification type.
 func All(lang Lang) []Template {

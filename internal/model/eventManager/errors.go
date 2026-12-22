@@ -17,7 +17,7 @@ var (
 	ErrEventManagementForbidden = err.ErrForbidden.WithObjectCode(model.EventManagerObjectCode).
 					WithMessage("User cannot manage this event").WithDetailCode(4)
 	ErrEventManagerOwnerProtected = err.ErrForbidden.WithObjectCode(model.EventManagerObjectCode).
-					WithMessage("The role of the head of the event cannot be changed or removed").WithDetailCode(5)
+					WithMessage("Event owner role cannot be changed or removed").WithDetailCode(5)
 	ErrEventManagerViewerRedundant = err.ErrInvalidData.WithObjectCode(model.EventManagerObjectCode).
 					WithMessage("Platform administrators already have read access to all events").WithDetailCode(6)
 	ErrEventManagerIsParticipant = err.ErrConflict.WithObjectCode(model.EventManagerObjectCode).

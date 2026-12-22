@@ -12310,7 +12310,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/head": {
             "put": {
-                "description": "An account that can hold access becomes the head at once; any other address gets an invitation (valid 14 days) and the current head stays until it signs in.",
+                "description": "The owner of an event is never changed: an event that has one is refused. An account that can hold access becomes the owner at once; any other address gets an invitation (valid 14 days) that replaces the one that waited.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12320,7 +12320,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "Make the person with an e-mail address the one head of the event",
+                "summary": "Name the owner of an event that has none: correct the address of an invitation nobody took up",
                 "parameters": [
                     {
                         "type": "string",
@@ -12330,7 +12330,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "the new head",
+                        "description": "the owner",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -46433,14 +46433,6 @@ const docTemplate = `{
             "properties": {
                 "Email": {
                     "type": "string"
-                },
-                "KeepPrevious": {
-                    "description": "KeepPrevious leaves the former head a moderator.",
-                    "type": "boolean"
-                },
-                "Reason": {
-                    "description": "Reason is required when somebody else than the head changes it.",
-                    "type": "string"
                 }
             }
         },
@@ -46451,7 +46443,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Pending": {
-                    "description": "Pending: an invitation waits, the current head stays until the address signs in.",
+                    "description": "Pending: an invitation waits for the address to sign in.",
                     "type": "boolean"
                 }
             }
@@ -46526,10 +46518,6 @@ const docTemplate = `{
             "properties": {
                 "CanChange": {
                     "description": "CanChange: the caller may give roles at this event.",
-                    "type": "boolean"
-                },
-                "CanTransferHead": {
-                    "description": "CanTransferHead: the caller may pass the role of the head on.",
                     "type": "boolean"
                 },
                 "Items": {
