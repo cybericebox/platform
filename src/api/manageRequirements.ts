@@ -59,7 +59,7 @@ export const waiveDelivery = (eventID: string, formID: string, userID: string, r
 
 // The automatic reminders of a rule on or off (switching on needs a deadline: the server refuses it without one).
 export const setAssignmentRemind = (eventID: string, formID: string, assignmentID: string, enabled: boolean) =>
-    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, assignmentSchema, "PUT", {Enabled: enabled});
+    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.unknown(), "PUT", {Enabled: enabled}).then(() => undefined);
 // Reminds by hand the people who have not answered; 0 when nobody is left to remind (not an error).
 export const remindAssignment = (eventID: string, formID: string, assignmentID: string) =>
     call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.object({Reminded: z.number().int().default(0)}), "POST").then(result => result.Reminded);

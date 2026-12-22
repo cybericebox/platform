@@ -6551,7 +6551,7 @@
   "manage.requirements.remind.switchFailed": "Не вдалося змінити нагадування",
   "manage.requirements.rule.delete": "Видалити",
   "manage.requirements.rule.deleteTitle": "Видалити правило?",
-  "manage.requirements.rule.deleteBody": "Хто ще не відповів, більше не буде отримувати цю форму. Відповіді залишаться.",
+  "manage.requirements.rule.deleteBody": "Хто ще не відповів, більше не бачитиме цієї форми. Відповіді залишаться.",
   "manage.requirements.rule.deleted": "Правило видалено",
   "manage.requirements.rule.deleteFailed": "Не вдалося видалити правило",
   "manage.requirements.rule.menu": "Дії з правилом: {name}",

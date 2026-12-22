@@ -58,7 +58,7 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
     // The automatic reminders: optimistic, put back when the server refuses.
     async function switchRemind(assignment: FormAssignment, enabled: boolean) {
         replace({...assignment, Rule: {...assignment.Rule, Remind: enabled}});
-        try {replace(await setAssignmentRemind(eventID, formID, assignment.ID, enabled));}
+        try {await setAssignmentRemind(eventID, formID, assignment.ID, enabled);}
         catch (failure) {
             replace(assignment);
             toastFailure(failure, apiErrorText(failure, t("manage.requirements.remind.switchFailed")));
