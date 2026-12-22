@@ -4,6 +4,7 @@ import {ManageApiError} from "@/api/manage";
 import {genericFormSchema} from "@/api/manageFormResponses";
 import {requireApiOrigin} from "@/utils/origins";
 import {manageApiError} from "@/api/manage";
+import {requirementStateSchema} from "@/api/requirements";
 import type {AnswerFile} from "@/api/answerFiles";
 
 const id = z.string().uuid();
@@ -12,7 +13,7 @@ const pendingFormSchema = z.object({
     Presentation: z.enum(["modal", "banner", "task"]), Dismissible: z.boolean(),
     Gates: z.array(z.string()).nullable().transform(gates => gates ?? []), CreatedAt: z.string(),
     // pending: answer it; submitted: waits for the organiser; returned: answer again (ReturnReason says why).
-    State: z.enum(["pending", "submitted", "returned"]).catch("pending"),
+    State: requirementStateSchema,
     ReturnReason: z.string().nullish().transform(value => value ?? ""),
     DeadlineAt: z.string().nullish().transform(value => value ?? null),
     // BlocksNow: it holds back what its gates name at this moment; Overdue: the deadline has passed and it is not done.
