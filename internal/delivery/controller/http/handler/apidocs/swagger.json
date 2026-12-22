@@ -16864,7 +16864,7 @@
         },
         "/events/{id}/manage/question-corrections/preview": {
             "post": {
-                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.",
+                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).",
                 "consumes": [
                     "application/json"
                 ],
@@ -16910,6 +16910,12 @@
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }

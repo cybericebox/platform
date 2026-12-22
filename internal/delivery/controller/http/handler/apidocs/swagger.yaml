@@ -27357,9 +27357,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: Accept one more answer (Kind answer), withdraw the question (Kind
+      description: 'Accept one more answer (Kind answer), withdraw the question (Kind
         withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one
-        consistent reading of the results and holds no lock on the teams.
+        consistent reading of the results and holds no lock on the teams. One preview
+        of an event runs at a time and each has a short limit of time (8 s): a second
+        one while another runs, or one that is too slow, answers 429 with Retry-After
+        (71970, 71971).'
       parameters:
       - description: event ID
         in: path
@@ -27384,6 +27387,10 @@ paths:
                 data:
                   $ref: '#/definitions/event.questionCorrectionPreviewResponse'
               type: object
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
       summary: How the places change when a broken question is corrected; nothing
         is changed
       tags:

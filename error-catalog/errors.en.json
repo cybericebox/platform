@@ -622,6 +622,8 @@
   "71963": "This correction does not apply to the question",
   "71964": "The results changed since the preview, look at it again",
   "71966": "This question was withdrawn",
+  "71970": "Another preview of corrections of this event is running, try again in a moment",
+  "71971": "The preview takes too long, try again later",
   "72001": "Infrastructure challenges are not allowed for this event",
   "72004": "The team laboratory is not deployed",
   "72005": "Laboratories cannot be recreated after the event finish",

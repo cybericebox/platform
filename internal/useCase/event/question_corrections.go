@@ -5,12 +5,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
@@ -27,6 +31,7 @@ import (
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	inboxUseCase "github.com/cybericebox/backend/internal/useCase/notification/inbox"
+	errPkg "github.com/cybericebox/backend/pkg/err"
 )
 
 // Corrections of a broken question (owner, 2026-12-22). The truth stays what it was: the answers that were sent, the
@@ -39,7 +44,7 @@ import (
 // still be the state it sees: otherwise the organizer looks again.
 
 // correctionPreviewLimit bounds a preview, so a slow one never holds the database.
-const correctionPreviewLimit = 20 * time.Second
+const correctionPreviewLimit = 8 * time.Second
 
 // CorrectionTeamChange is one team whose place or points a correction moves.
 type CorrectionTeamChange struct {
@@ -174,7 +179,56 @@ type correctionPlan struct {
 	openers []uuid.UUID
 }
 
+// correctionPreviews lets one preview of an event run at a time: a preview ranks every team twice, and a double click or two
+// organizers must not pile them up on the database. Per process: a second instance has its own, and the limit of time below
+// bounds each of them.
+var correctionPreviews = &previewGate{running: map[uuid.UUID]struct{}{}}
+
+type previewGate struct {
+	mu      sync.Mutex
+	running map[uuid.UUID]struct{}
+}
+
+func (g *previewGate) enter(eventID uuid.UUID) (leave func(), ok bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, busy := g.running[eventID]; busy {
+		return nil, false
+	}
+	g.running[eventID] = struct{}{}
+	return func() {
+		g.mu.Lock()
+		delete(g.running, eventID)
+		g.mu.Unlock()
+	}, true
+}
+
+// previewTimedOut: the database stopped the statement at the limit of the preview, or the request ran out of time.
+func previewTimedOut(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &pgErr) && pgErr.Code == pgerrcode.QueryCanceled) ||
+		strings.Contains(err.Error(), "statement timeout")
+}
+
 func (u *EventUseCase) runCorrection(ctx context.Context, spec correctionSpec, commit bool) (CorrectionPreview, uuid.UUID, error) {
+	if commit {
+		return u.runCorrectionOnce(ctx, spec, true)
+	}
+	leave, ok := correctionPreviews.enter(spec.in.EventID)
+	if !ok {
+		return CorrectionPreview{}, uuid.Nil, eventChallengeModel.ErrCorrectionPreviewBusy.WithDetail(errPkg.DetailRetryAfterSeconds, int64(2)).Err()
+	}
+	defer leave()
+	ctx, cancel := context.WithTimeout(ctx, correctionPreviewLimit+2*time.Second)
+	defer cancel()
+	preview, id, err := u.runCorrectionOnce(ctx, spec, false)
+	if err != nil && previewTimedOut(err) {
+		return CorrectionPreview{}, uuid.Nil, eventChallengeModel.ErrCorrectionPreviewTooSlow.WithDetail(errPkg.DetailRetryAfterSeconds, int64(10)).Err()
+	}
+	return preview, id, err
+}
+
+func (u *EventUseCase) runCorrectionOnce(ctx context.Context, spec correctionSpec, commit bool) (CorrectionPreview, uuid.UUID, error) {
 	if u.uow == nil {
 		return CorrectionPreview{}, uuid.Nil, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}

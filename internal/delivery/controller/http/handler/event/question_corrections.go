@@ -147,13 +147,14 @@ func (h *Handler) correctionRequest(ctx *gin.Context) (eventUseCase.QuestionCorr
 
 // previewQuestionCorrection godoc
 // @Summary How the places change when a broken question is corrected; nothing is changed
-// @Description Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.
+// @Description Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).
 // @Tags events
 // @Accept json
 // @Produce json
 // @Param id path string true "event ID"
 // @Param body body questionCorrectionRequest true "the correction"
 // @Success 200 {object} response.Response{data=questionCorrectionPreviewResponse}
+// @Failure 429 {object} response.Response
 // @Router /events/{id}/manage/question-corrections/preview [post]
 func (h *Handler) previewQuestionCorrection(ctx *gin.Context) {
 	in, req, ok := h.correctionRequest(ctx)
