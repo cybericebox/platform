@@ -16,6 +16,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRevealRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
@@ -668,6 +669,7 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 	if err != nil {
 		return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read challenge order").Err()
 	}
+	var addedIDs []uuid.UUID
 	for _, task := range match.Added {
 		order++
 		challenge, newErr := eventChallengeModel.New(link.ID, task, order, now)
@@ -676,6 +678,7 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 		}
 		// A new task follows its set's visibility (a set is all-or-nothing).
 		challenge.SetPublished(setShown)
+		addedIDs = append(addedIDs, challenge.ID)
 		if _, err = challenges.Create(ctx, challenge); err != nil {
 			return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to materialize event challenge").Err()
 		}
@@ -696,9 +699,8 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 	}); err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}
-	// Added tasks and changed difficulties take their value from the event's table.
-	if _, err = challenges.ApplyPointsTable(ctx, eventID); err != nil {
-		return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
+	if err = applyPointsAfterSwitch(ctx, repo, eventID, addedIDs, now); err != nil {
+		return eventExerciseModel.EventExercise{}, err
 	}
 	if err = u.refreshTeamAssignments(ctx, repo, link, previous, version, board, match.Repointed, terminalLabs, now); err != nil {
 		return eventExerciseModel.EventExercise{}, err
@@ -1041,6 +1043,27 @@ func detachEntry(ctx context.Context, attachments *eventExerciseRepo.Repository,
 	return entry, nil
 }
 
+// applyPointsAfterSwitch gives tasks their value from the event's table after a version switch. Before the start every
+// task not valued by hand follows its difficulty; after it only the added ones do, so that a task teams may have solved
+// keeps its value whatever the new version says.
+func applyPointsAfterSwitch(ctx context.Context, repo IRepository, eventID uuid.UUID, added []uuid.UUID, now time.Time) error {
+	e, err := eventRepo.New(repo).GetByID(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	}
+	var only []uuid.UUID
+	if e.Lifecycle.HasStarted(now) {
+		if len(added) == 0 {
+			return nil
+		}
+		only = added
+	}
+	if _, err = eventChallengeRepo.New(repo).ApplyPointsTable(ctx, eventID, only...); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
+	}
+	return nil
+}
+
 // materializeChallenges creates the board challenges of a new attachment from
 // its canonical variant (the fixed one when pinned, E5).
 func materializeChallenges(ctx context.Context, repo IRepository, link eventExerciseModel.EventExercise, version exerciseModel.ExerciseVersion) error {
@@ -1048,6 +1071,7 @@ func materializeChallenges(ctx context.Context, repo IRepository, link eventExer
 		return model.ErrPlatform.WithMessage("Published exercise has no variants").Err()
 	}
 	challenges := eventChallengeRepo.New(repo)
+	var ids []uuid.UUID
 	for order, task := range version.Variants[link.CanonicalVariant(len(version.Variants))].Tasks {
 		challenge, err := eventChallengeModel.New(link.ID, task, int32(order), time.Now())
 		if err != nil {
@@ -1056,9 +1080,13 @@ func materializeChallenges(ctx context.Context, repo IRepository, link eventExer
 		if _, err = challenges.Create(ctx, challenge); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to materialize event challenge").Err()
 		}
+		ids = append(ids, challenge.ID)
 	}
-	if _, err := challenges.ApplyPointsTable(ctx, link.EventID); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
+	// Only the new tasks: the values of the others are not this attachment's to move.
+	if len(ids) > 0 {
+		if _, err := challenges.ApplyPointsTable(ctx, link.EventID, ids...); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
+		}
 	}
 	// The `requires` of the document become the prerequisites of the board.
 	return applyDocumentRequires(ctx, challenges, link.ID, version.Variants[link.CanonicalVariant(len(version.Variants))].Tasks, nil)

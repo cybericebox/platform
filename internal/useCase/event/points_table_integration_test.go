@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 )
 
@@ -26,13 +27,13 @@ func TestPointsTableAndScoringByKind(t *testing.T) {
 	}
 	exec(`UPDATE event_challenges SET snapshot = jsonb_set(snapshot, '{difficulty}', '"hard"'), points = 100, points_manual = false`)
 	exec(`UPDATE event_challenges SET points = 7, points_manual = true WHERE id = $1`, f.infraOne)
-	_, err := f.db.Queries.ApplyEventPointsTable(ctx, f.eventID)
+	_, err := f.db.Queries.ApplyEventPointsTable(ctx, postgres.ApplyEventPointsTableParams{EventID: f.eventID})
 	require.NoError(t, err)
 	require.EqualValues(t, 500, points(f.staticChallenge))
 	require.EqualValues(t, 7, points(f.infraOne))
 
-	// The team solves the task; the event scores by the number of solves with a minimum of 100.
-	exec(`UPDATE events SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_points = 100, dynamic_max_points = 900, dynamic_floor_at_percent = 1 WHERE id = $1`, f.eventID)
+	// The team solves the task; the event scores by the number of solves down to a fifth of a task.
+	exec(`UPDATE events SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_percent = 20, dynamic_floor_at_percent = 1 WHERE id = $1`, f.eventID)
 	exec(`INSERT INTO team_challenge_solves (team_challenge_id, solved_at) SELECT id, now() FROM team_challenges WHERE event_team_id = $1 AND event_challenge_id = $2`,
 		f.blueID, f.staticChallenge)
 	score := func() (value int32) {
@@ -40,7 +41,7 @@ func TestPointsTableAndScoringByKind(t *testing.T) {
 		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT points FROM event_solved_scores_at($1, NULL, NULL) WHERE solve`, f.eventID).Scan(&value))
 		return value
 	}
-	require.EqualValues(t, 100, score(), "a flag: all of the population solved it, the minimum")
+	require.EqualValues(t, 100, score(), "a flag: all of the population solved it, a fifth of its 500")
 	exec(`UPDATE event_challenges SET task_type = $2 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeText)
 	require.EqualValues(t, 500, score(), "a text answer: the value of the task")
 }

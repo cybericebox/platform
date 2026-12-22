@@ -1,3 +1,41 @@
+CREATE FUNCTION event_answer_is_flag(p_snapshot jsonb)
+    RETURNS boolean
+    LANGUAGE sql
+    IMMUTABLE
+AS
+$$
+SELECT COALESCE(p_snapshot -> 'answer' ->> 'type', 'flag') = 'flag'
+   AND NOT COALESCE((p_snapshot -> 'answer' ->> 'reviewed')::boolean, false)
+$$;
+
+ALTER TABLE event_challenges DROP CONSTRAINT event_challenges_scoring_profile_check;
+ALTER TABLE event_challenges RENAME COLUMN dynamic_min_percent TO dynamic_min_points;
+ALTER TABLE event_challenges ADD COLUMN dynamic_max_points integer;
+UPDATE event_challenges SET dynamic_min_points = 0, dynamic_max_points = points WHERE dynamic_min_points IS NOT NULL;
+ALTER TABLE event_challenges
+    ADD CONSTRAINT event_challenges_scoring_profile_check CHECK (
+        (COALESCE(scoring_mode, 0) = 0 AND dynamic_algorithm IS NULL AND dynamic_min_points IS NULL
+            AND dynamic_max_points IS NULL AND dynamic_floor_at_percent IS NULL)
+        OR (scoring_mode IN (1, 2, 3) AND dynamic_algorithm IS NOT NULL
+            AND dynamic_min_points IS NOT NULL AND dynamic_max_points IS NOT NULL
+            AND dynamic_floor_at_percent IS NOT NULL AND dynamic_algorithm IN (0, 1, 2)
+            AND dynamic_min_points >= 0 AND dynamic_max_points > dynamic_min_points
+            AND dynamic_floor_at_percent BETWEEN 1 AND 100)
+    );
+
+ALTER TABLE events DROP CONSTRAINT events_dynamic_bounds_check;
+ALTER TABLE events RENAME COLUMN dynamic_min_percent TO dynamic_min_points;
+ALTER TABLE events
+    ADD COLUMN dynamic_max_points integer NOT NULL DEFAULT 100,
+    ADD COLUMN static_points integer DEFAULT 100,
+    ALTER COLUMN dynamic_min_points SET DEFAULT 1;
+UPDATE events SET dynamic_min_points = 1;
+ALTER TABLE events
+    ADD CONSTRAINT events_dynamic_bounds_check CHECK (
+        dynamic_min_points >= 0 AND dynamic_max_points > dynamic_min_points AND dynamic_floor_at_percent BETWEEN 1 AND 100),
+    ADD CONSTRAINT events_static_points_check CHECK (static_points IS NULL OR static_points > 0),
+    ADD CONSTRAINT events_static_points_required_check CHECK (scoring_mode <> 0 OR static_points IS NOT NULL);
+
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
     LANGUAGE sql
@@ -121,9 +159,5 @@ WHERE unlock.event_id = p_event_id
                   WHERE refund.team_challenge_id = unlock.team_challenge_id AND refund.hint_id = unlock.hint_id)
   AND (p_cutoff IS NULL OR unlock.unlocked_at < p_cutoff OR unlock.event_team_id = p_include_team)
 $$;
-UPDATE events SET static_points = 100 WHERE scoring_mode = 0 AND static_points IS NULL;
-ALTER TABLE events
-    ALTER COLUMN static_points SET DEFAULT 100,
-    ADD CONSTRAINT events_static_points_required_check CHECK (scoring_mode <> 0 OR static_points IS NOT NULL);
 ALTER TABLE event_challenges DROP COLUMN points_manual;
 ALTER TABLE events DROP COLUMN points_by_difficulty;

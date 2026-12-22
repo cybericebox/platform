@@ -102,11 +102,12 @@ type SubmitEventFormResponseInput struct {
 type UpdateEventScoringProfileInput struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
-	StaticPoints      *int32
 	// FirstSolveBonus is nil when the client keeps the saved percents.
 	FirstSolveBonus *[3]int32
 	// PointsByDifficulty is nil when the client keeps the saved table.
 	PointsByDifficulty *eventModel.PointsTable
+	// KeepMinPercent leaves the saved minimum (the client sent none).
+	KeepMinPercent bool
 }
 
 type BulkUpdateChallengeScoringInput struct {

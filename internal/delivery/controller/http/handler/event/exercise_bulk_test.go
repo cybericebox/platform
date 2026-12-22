@@ -67,7 +67,7 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 	base := "/api/events/" + eventID.String() + "/manage/exercises/bulk/"
 	routes := []struct{ method, path, body, call string }{
 		{http.MethodPut, "visibility", `{` + ids + `,"Published":true}`, "visibility"},
-		{http.MethodPut, "scoring", `{` + ids + `,"Override":{"Mode":0,"MinPoints":0,"MaxPoints":0,"FloorAtPercent":0}}`, "scoring"},
+		{http.MethodPut, "scoring", `{` + ids + `,"Override":{"Mode":0,"MinPercent":0,"FloorAtPercent":0}}`, "scoring"},
 		{http.MethodPost, "detach", `{` + ids + `,"Confirm":true}`, "detach"},
 	}
 	for _, role := range []struct {

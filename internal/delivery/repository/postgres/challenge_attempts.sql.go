@@ -445,18 +445,13 @@ func (q *Queries) GetTeamChallengeAttemptWindow(ctx context.Context, arg GetTeam
 const getTeamChallengeScoringContext = `-- name: GetTeamChallengeScoringContext :one
 SELECT tc.event_id,
        tc.event_challenge_id,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS static_points,
        ec.points AS task_points,
        (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
-       ec.dynamic_min_points AS local_min_points,
-       ec.dynamic_max_points AS local_max_points,
+       ec.dynamic_min_percent AS local_min_percent,
        ec.dynamic_floor_at_percent AS local_floor_at_percent,
        e.scoring_mode AS event_scoring_mode,
-       e.dynamic_min_points AS event_min_points,
-       e.dynamic_max_points AS event_max_points,
+       e.dynamic_min_percent AS event_min_percent,
        e.dynamic_floor_at_percent AS event_floor_at_percent,
        e.force_event_scoring,
        e.start_at,
@@ -476,16 +471,13 @@ WHERE tc.id = $1
 type GetTeamChallengeScoringContextRow struct {
 	EventID             uuid.UUID          `json:"event_id"`
 	EventChallengeID    uuid.UUID          `json:"event_challenge_id"`
-	StaticPoints        int32              `json:"static_points"`
 	TaskPoints          int32              `json:"task_points"`
 	FlagAnswer          bool               `json:"flag_answer"`
 	LocalScoringMode    pgtype.Int2        `json:"local_scoring_mode"`
-	LocalMinPoints      pgtype.Int4        `json:"local_min_points"`
-	LocalMaxPoints      pgtype.Int4        `json:"local_max_points"`
+	LocalMinPercent     pgtype.Int4        `json:"local_min_percent"`
 	LocalFloorAtPercent pgtype.Int4        `json:"local_floor_at_percent"`
 	EventScoringMode    int16              `json:"event_scoring_mode"`
-	EventMinPoints      int32              `json:"event_min_points"`
-	EventMaxPoints      int32              `json:"event_max_points"`
+	EventMinPercent     int32              `json:"event_min_percent"`
 	EventFloorAtPercent int32              `json:"event_floor_at_percent"`
 	ForceEventScoring   bool               `json:"force_event_scoring"`
 	StartAt             time.Time          `json:"start_at"`
@@ -501,16 +493,13 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 	err := row.Scan(
 		&i.EventID,
 		&i.EventChallengeID,
-		&i.StaticPoints,
 		&i.TaskPoints,
 		&i.FlagAnswer,
 		&i.LocalScoringMode,
-		&i.LocalMinPoints,
-		&i.LocalMaxPoints,
+		&i.LocalMinPercent,
 		&i.LocalFloorAtPercent,
 		&i.EventScoringMode,
-		&i.EventMinPoints,
-		&i.EventMaxPoints,
+		&i.EventMinPercent,
 		&i.EventFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.StartAt,

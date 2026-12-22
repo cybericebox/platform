@@ -692,6 +692,11 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 				}
 			}
 			view.Media, _ = teamChallengeModel.SnapshotMedia(challenge.Snapshot)
+			if files, err := teamChallengeModel.SnapshotContentFiles(challenge.Snapshot); err == nil {
+				for _, file := range files {
+					view.ContentFiles = append(view.ContentFiles, ChallengeFileView{FileID: file.FileID, Name: file.Name})
+				}
+			}
 			view.Snapshot = eventChallengeModel.OrderedFor(challenge.Snapshot, challenge.ID)
 			// A theory task is read, not credited: it is worth nothing.
 			if eventChallengeModel.IsTheorySnapshot(challenge.Snapshot) {
@@ -741,7 +746,7 @@ func (u *EventUseCase) streamBoardFile(ctx context.Context, views []OwnChallenge
 	if !found {
 		return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
 	}
-	for _, file := range view.Files {
+	for _, file := range slices.Concat(view.Files, view.ContentFiles) {
 		if file.FileID != fileID {
 			continue
 		}

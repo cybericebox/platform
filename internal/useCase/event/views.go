@@ -87,7 +87,6 @@ type EventLifecycleView struct {
 type EventScoringProfileView struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
-	StaticPoints      *int32
 	FirstSolveBonus   [3]int32
 	// PointsByDifficulty is what an attached task is worth.
 	PointsByDifficulty eventModel.PointsTable
@@ -734,10 +733,8 @@ type EventChallengeView struct {
 	PrerequisiteIDs []uuid.UUID
 	Order           int32
 	BoardOrder      *int32
-	// Points is the task's own value; EffectivePoints is what teams see and
-	// score: the event's static value when the task follows a static event.
-	Points          int32
-	EffectivePoints int32
+	// Points is what the task is worth: the maximum of a task that scores dynamically.
+	Points int32
 	// PointsManual: Points was set by hand and the event's table leaves it.
 	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile
@@ -798,6 +795,9 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
+	// ContentFiles are the files of the file blocks of a theory task: downloadable like attachments, but the page
+	// draws them inside the content, so they are not listed in Files.
+	ContentFiles []ChallengeFileView
 	// Read: the participant marked this theory task as read.
 	Read bool
 	// Media are the pictures and films a theory task shows inside the page; empty while Locked.

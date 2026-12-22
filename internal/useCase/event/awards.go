@@ -18,7 +18,7 @@ func fixedAward(ctx context.Context, attempts *challengeAttemptRepo.Repository, 
 	if err != nil {
 		return nil, err
 	}
-	profile := eventModel.TaskScoringProfile(context.EventProfile, context.LocalProfile, context.ForceEventScoring, context.Flag, context.TaskPoints)
+	profile := eventModel.TaskScoringProfile(context.EventProfile, context.LocalProfile, context.ForceEventScoring, context.Flag)
 	// Popularity and ladder points depend on which teams are visible, so they
 	// are computed when results are read and never stored.
 	if profile.Mode == eventModel.ScoringPopularityCurve || profile.Mode == eventModel.ScoringFirstSolvesLadder {
@@ -28,6 +28,6 @@ func fixedAward(ctx context.Context, attempts *challengeAttemptRepo.Repository, 
 	if context.FinishAt != nil {
 		duration = context.FinishAt.Sub(context.StartAt)
 	}
-	points := eventModel.AwardPoints(profile, context.StaticPoints, context.Population, 1, 0, solvedAt.Sub(context.StartAt), duration)
+	points := eventModel.AwardPoints(profile, context.TaskPoints, context.Population, 1, 0, solvedAt.Sub(context.StartAt), duration)
 	return &points, nil
 }

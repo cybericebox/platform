@@ -31,8 +31,7 @@ func newHiddenFixture(t *testing.T, tag string) *hiddenFixture {
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, tag)
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 2, dynamic_min_points = 100,
-		dynamic_max_points = 500, dynamic_floor_at_percent = 100 WHERE id = $1`, event.ID); err != nil {
+	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 2, dynamic_min_percent = 20, dynamic_floor_at_percent = 100 WHERE id = $1`, event.ID); err != nil {
 		t.Fatal(err)
 	}
 	// The maximum of a task under the event profile is its own value.

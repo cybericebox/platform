@@ -53,8 +53,7 @@ RETURNING *;
 UPDATE event_challenges
 SET scoring_mode = sqlc.narg(scoring_mode),
     dynamic_algorithm = sqlc.narg(dynamic_algorithm),
-    dynamic_min_points = sqlc.narg(dynamic_min_points),
-    dynamic_max_points = sqlc.narg(dynamic_max_points),
+    dynamic_min_percent = sqlc.narg(dynamic_min_percent),
     dynamic_floor_at_percent = sqlc.narg(dynamic_floor_at_percent)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id)
@@ -85,29 +84,17 @@ WHERE id = sqlc.arg(id)
 -- attempts. A rejected or later-reversed submission therefore cannot inflate
 -- a landing-page statistic. Only published tasks and visible (admitted, not hidden) teams count, and, while the
 -- results are frozen, only solves before the freeze (cutoff); a hidden or unpublished one is no public news.
--- published_max_points sums each published task's top value: its effective static points when it scores
--- statically, else the max points of its resolved dynamic profile (the event's when forced or not
--- overridden), the same precedence as GetTeamChallengeScoringContext and eventModel.ResolveScoringProfile.
+-- published_max_points sums each published task's top value: its own points (the maximum in every scoring mode) and
+-- the bonus of the first place where the task gives one.
 WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
            count(*) FILTER (WHERE ec.published)::bigint AS published_challenge_count,
            COALESCE(sum(
-               CASE WHEN ec.task_type <> 0
-                         OR (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
-                    THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                                    AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                               THEN e.static_points ELSE ec.points END)
-                    ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
-               END
+               ec.points
                -- plus the bonus of the first place, where the task can give it
-               + CASE WHEN e.scoring_mode IN (0, 1) AND event_answer_is_flag(ec.snapshot)
+               + CASE WHEN e.scoring_mode IN (0, 1) AND ec.task_type = 0
                            AND (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) IN (0, 1)
-                      THEN round((CASE WHEN (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
-                                       THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                                                       AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                                                  THEN e.static_points ELSE ec.points END)
-                                       ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
-                                  END) * e.first_solve_bonus_1 / 100.0)::integer
+                      THEN round(ec.points * e.first_solve_bonus_1 / 100.0)::integer
                       ELSE 0 END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
     FROM event_challenges ec
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
@@ -237,10 +224,10 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 -- A board challenge copied into another event's set: same task, order, points, scoring, hints and attempt limit; the
 -- copy is not published and has no team copies, attempts or solves.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
+                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent,
                               dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual)
 SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
-       sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
+       sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
        src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
 WHERE src.id = sqlc.arg(source_id);
@@ -274,4 +261,5 @@ WHERE ec.event_exercise_id = ee.id
   AND ee.event_id = sqlc.arg(event_id)
   AND ee.status <> 2
   AND NOT ec.points_manual
+  AND (sqlc.narg(ids)::uuid[] IS NULL OR ec.id = ANY (sqlc.narg(ids)::uuid[]))
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL;

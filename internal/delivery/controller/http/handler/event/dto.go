@@ -320,13 +320,12 @@ type reviewFormDeliveryRequest struct {
 }
 
 type scoringProfileResponse struct {
-	Mode              int16  `json:"Mode"`
-	MinPoints         int32  `json:"MinPoints"`
-	MaxPoints         int32  `json:"MaxPoints"`
-	FloorAtPercent    int32  `json:"FloorAtPercent"`
-	ForceEventScoring bool   `json:"ForceEventScoring"`
-	StaticPoints      *int32 `json:"StaticPoints"` // static scoring's one value; null = each task's own points
-	// FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.
+	Mode int16 `json:"Mode"`
+	// MinPercent is the lowest share of a task's points a dynamic mode awards, 0..100.
+	MinPercent        int32 `json:"MinPercent"`
+	FloorAtPercent    int32 `json:"FloorAtPercent"`
+	ForceEventScoring bool  `json:"ForceEventScoring"`
+	// FirstSolveBonus is the percent of the points of a task for the first, second and third solve; all zero is off.
 	// It counts in static scoring and in scoring by the number of solves.
 	FirstSolveBonus [3]int32 `json:"FirstSolveBonus"`
 	// PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).
@@ -334,18 +333,18 @@ type scoringProfileResponse struct {
 	UpdatedAt          time.Time              `json:"UpdatedAt"`
 }
 
+// updateScoringProfileRequest is the profile of a task or of the event. A task's own maximum is its points.
 type updateScoringProfileRequest struct {
-	Mode              int16 `json:"Mode"`
-	MinPoints         int32 `json:"MinPoints"`
-	MaxPoints         int32 `json:"MaxPoints"`
-	FloorAtPercent    int32 `json:"FloorAtPercent"`
-	ForceEventScoring bool  `json:"ForceEventScoring"`
+	Mode int16 `json:"Mode"`
+	// MinPercent is 0..100; absent: 20 for a task's own profile, the saved value for the event.
+	MinPercent        *int32 `json:"MinPercent"`
+	FloorAtPercent    int32  `json:"FloorAtPercent"`
+	ForceEventScoring bool   `json:"ForceEventScoring"`
 }
 
-// updateEventScoringProfileRequest is the event profile plus the static value.
+// updateEventScoringProfileRequest is the event profile.
 type updateEventScoringProfileRequest struct {
 	updateScoringProfileRequest
-	StaticPoints *int32 `json:"StaticPoints"`
 	// Absent: the saved percents stay.
 	FirstSolveBonus *[3]int32 `json:"FirstSolveBonus"`
 	// Absent: the saved table stays. All six difficulties, 1..999 each.
@@ -451,15 +450,19 @@ func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignment
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {
 	p := v.Profile
-	return scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, StaticPoints: v.StaticPoints, FirstSolveBonus: v.FirstSolveBonus, PointsByDifficulty: v.PointsByDifficulty, UpdatedAt: v.UpdatedAt}
+	return scoringProfileResponse{Mode: int16(p.Mode), MinPercent: p.MinPercent, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, FirstSolveBonus: v.FirstSolveBonus, PointsByDifficulty: v.PointsByDifficulty, UpdatedAt: v.UpdatedAt}
 }
 
 func (r updateScoringProfileRequest) profile() eventModel.ScoringProfile {
-	return eventModel.ScoringProfile{Mode: eventModel.ScoringMode(r.Mode), MinPoints: r.MinPoints, MaxPoints: r.MaxPoints, FloorAtPercent: r.FloorAtPercent}
+	profile := eventModel.ScoringProfile{Mode: eventModel.ScoringMode(r.Mode), MinPercent: eventModel.DefaultMinPercent, FloorAtPercent: r.FloorAtPercent}
+	if r.MinPercent != nil {
+		profile.MinPercent = *r.MinPercent
+	}
+	return profile
 }
 
 func (r updateEventScoringProfileRequest) toInput() eventUseCase.UpdateEventScoringProfileInput {
-	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, StaticPoints: r.StaticPoints, FirstSolveBonus: r.FirstSolveBonus, PointsByDifficulty: r.PointsByDifficulty}
+	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, KeepMinPercent: r.MinPercent == nil, FirstSolveBonus: r.FirstSolveBonus, PointsByDifficulty: r.PointsByDifficulty}
 }
 
 func toResponse(v eventUseCase.EventView) eventResponse {
@@ -931,15 +934,13 @@ type publishedExercisePreviewResponse struct {
 }
 
 type eventChallengeResponse struct {
-	ID              uuid.UUID   `json:"ID"`
-	TaskID          uuid.UUID   `json:"TaskID"`
-	GroupID         *uuid.UUID  `json:"GroupID"`
-	PrerequisiteIDs []uuid.UUID `json:"PrerequisiteIDs"`
-	Order           int32       `json:"Order"`
-	BoardOrder      *int32      `json:"BoardOrder"`
-	Points          int32       `json:"Points"`
-	// EffectivePoints is what teams see and score: the event's static value when the task follows a static event, else Points.
-	EffectivePoints int32                   `json:"EffectivePoints"`
+	ID              uuid.UUID               `json:"ID"`
+	TaskID          uuid.UUID               `json:"TaskID"`
+	GroupID         *uuid.UUID              `json:"GroupID"`
+	PrerequisiteIDs []uuid.UUID             `json:"PrerequisiteIDs"`
+	Order           int32                   `json:"Order"`
+	BoardOrder      *int32                  `json:"BoardOrder"`
+	Points          int32                   `json:"Points"`
 	ScoringOverride *scoringProfileResponse `json:"ScoringOverride"`
 	// PointsManual: Points was set by hand and the event's points table leaves it.
 	PointsManual bool `json:"PointsManual"`
@@ -1248,10 +1249,10 @@ func toEventChallengeResponse(v eventUseCase.EventChallengeView) eventChallengeR
 	var override *scoringProfileResponse
 	if v.ScoringOverride != nil {
 		p := *v.ScoringOverride
-		override = &scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent}
+		override = &scoringProfileResponse{Mode: int16(p.Mode), MinPercent: p.MinPercent, FloorAtPercent: p.FloorAtPercent}
 	}
 	availability := v.Availability
-	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, GroupID: v.GroupID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, BoardOrder: v.BoardOrder, Points: v.Points, EffectivePoints: v.EffectivePoints, ScoringOverride: override, PointsManual: v.PointsManual, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
+	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, GroupID: v.GroupID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, BoardOrder: v.BoardOrder, Points: v.Points, ScoringOverride: override, PointsManual: v.PointsManual, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
 }
 
 func toChallengeHintResponses(hints []eventUseCase.ChallengeHintView) []challengeHintResponse {

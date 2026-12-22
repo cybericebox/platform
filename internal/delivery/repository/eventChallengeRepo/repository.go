@@ -24,7 +24,7 @@ type Queries interface {
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
-	ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error)
+	ApplyEventPointsTable(ctx context.Context, arg postgres.ApplyEventPointsTableParams) (int64, error)
 	GetEventChallengeAccess(ctx context.Context, arg postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error)
 	UpdateEventChallenge(ctx context.Context, arg postgres.UpdateEventChallengeParams) (postgres.EventChallenge, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg postgres.UpdateEventChallengeScoringParams) (postgres.EventChallenge, error)
@@ -59,8 +59,7 @@ func (r *Repository) UpdateScoring(ctx context.Context, value eventChallengeMode
 		arg.ScoringMode = pgtype.Int2{Int16: int16(p.Mode), Valid: true}
 		if p.Mode != eventModel.ScoringStatic {
 			arg.DynamicAlgorithm = pgtype.Int2{Int16: int16(p.Mode - 1), Valid: true}
-			arg.DynamicMinPoints = pgtype.Int4{Int32: p.MinPoints, Valid: true}
-			arg.DynamicMaxPoints = pgtype.Int4{Int32: p.MaxPoints, Valid: true}
+			arg.DynamicMinPercent = pgtype.Int4{Int32: p.MinPercent, Valid: true}
 			arg.DynamicFloorAtPercent = pgtype.Int4{Int32: p.FloorAtPercent, Valid: true}
 		}
 	}
@@ -192,9 +191,10 @@ func (r *Repository) Access(ctx context.Context, id uuid.UUID, at time.Time) (Ac
 	return Access{Published: row.Published, Phase: eventModel.StagePhase(row.Phase)}, nil
 }
 
-// ApplyPointsTable gives every task of the event whose value was not set by hand the value of its difficulty.
-func (r *Repository) ApplyPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error) {
-	return r.q.ApplyEventPointsTable(ctx, eventID)
+// ApplyPointsTable gives the tasks of the event whose value was not set by hand the value of their difficulty:
+// every one of them, or only the named ones.
+func (r *Repository) ApplyPointsTable(ctx context.Context, eventID uuid.UUID, ids ...uuid.UUID) (int64, error) {
+	return r.q.ApplyEventPointsTable(ctx, postgres.ApplyEventPointsTableParams{EventID: eventID, Ids: ids})
 }
 
 func (r *Repository) Published(ctx context.Context, id uuid.UUID) (bool, error) {
@@ -263,7 +263,7 @@ func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
 	}
 	var override *eventModel.ScoringProfile
 	if row.ScoringMode.Valid {
-		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPoints: row.DynamicMinPoints.Int32, MaxPoints: row.DynamicMaxPoints.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
+		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPercent: row.DynamicMinPercent.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
 	}
 	var boardOrder *int32
 	if row.BoardOrder.Valid {

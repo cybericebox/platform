@@ -98,11 +98,9 @@ const copyEventSettings = `-- name: CopyEventSettings :exec
 UPDATE events dst
 SET scoring_mode             = src.scoring_mode,
     dynamic_algorithm        = src.dynamic_algorithm,
-    dynamic_min_points       = src.dynamic_min_points,
-    dynamic_max_points       = src.dynamic_max_points,
+    dynamic_min_percent      = src.dynamic_min_percent,
     dynamic_floor_at_percent = src.dynamic_floor_at_percent,
     force_event_scoring      = src.force_event_scoring,
-    static_points            = src.static_points,
     first_solve_bonus_1      = src.first_solve_bonus_1,
     first_solve_bonus_2      = src.first_solve_bonus_2,
     first_solve_bonus_3      = src.first_solve_bonus_3,

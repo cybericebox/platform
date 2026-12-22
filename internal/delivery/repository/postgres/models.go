@@ -232,8 +232,7 @@ type Event struct {
 	ManualFinishedAt      pgtype.Timestamptz `json:"manual_finished_at"`
 	ScoringMode           int16              `json:"scoring_mode"`
 	DynamicAlgorithm      int16              `json:"dynamic_algorithm"`
-	DynamicMinPoints      int32              `json:"dynamic_min_points"`
-	DynamicMaxPoints      int32              `json:"dynamic_max_points"`
+	DynamicMinPercent     int32              `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent int32              `json:"dynamic_floor_at_percent"`
 	ForceEventScoring     bool               `json:"force_event_scoring"`
 	LandingDocument       []byte             `json:"landing_document"`
@@ -241,7 +240,6 @@ type Event struct {
 	LifecycleConfigured   bool               `json:"lifecycle_configured"`
 	InfrastructureAllowed bool               `json:"infrastructure_allowed"`
 	LandingDraft          []byte             `json:"landing_draft"`
-	StaticPoints          pgtype.Int4        `json:"static_points"`
 	StartMode             int16              `json:"start_mode"`
 	StartedAt             pgtype.Timestamptz `json:"started_at"`
 	PlannedStartAt        pgtype.Timestamptz `json:"planned_start_at"`
@@ -296,8 +294,7 @@ type EventChallenge struct {
 	GroupID               uuid.NullUUID `json:"group_id"`
 	ScoringMode           pgtype.Int2   `json:"scoring_mode"`
 	DynamicAlgorithm      pgtype.Int2   `json:"dynamic_algorithm"`
-	DynamicMinPoints      pgtype.Int4   `json:"dynamic_min_points"`
-	DynamicMaxPoints      pgtype.Int4   `json:"dynamic_max_points"`
+	DynamicMinPercent     pgtype.Int4   `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent pgtype.Int4   `json:"dynamic_floor_at_percent"`
 	Hints                 []byte        `json:"hints"`
 	HintCosts             []byte        `json:"hint_costs"`

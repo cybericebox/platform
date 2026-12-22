@@ -1,5 +1,6 @@
 -- The points of a task by its difficulty. A task attached to an event takes the value of the table; a value set by hand
--- is kept when the table changes. Under a dynamic profile the value is the maximum of the task.
+-- is kept when the table changes. The value is the only source of a task's points and the
+-- maximum of a task that scores dynamically; a dynamic mode does not go below a percent of it.
 ALTER TABLE events
     ADD COLUMN points_by_difficulty jsonb NOT NULL DEFAULT '{"elementary": 50, "trivial": 100, "easy": 200, "medium": 300, "hard": 500, "insane": 800}';
 ALTER TABLE event_challenges
@@ -8,11 +9,33 @@ UPDATE event_challenges
 SET points_manual = true
 WHERE points <> 100;
 
--- "One value for all tasks" (static_points) is now a choice of the organizers: without it a static event scores each
--- task by its own value, so the table applies. An event that has the value keeps it.
+-- One value for all tasks is a table with equal numbers; a task has no other maximum than its own points.
 ALTER TABLE events
     DROP CONSTRAINT events_static_points_required_check,
-    ALTER COLUMN static_points DROP DEFAULT;
+    DROP CONSTRAINT events_static_points_check,
+    DROP CONSTRAINT events_dynamic_bounds_check,
+    DROP COLUMN static_points,
+    DROP COLUMN dynamic_max_points;
+ALTER TABLE events RENAME COLUMN dynamic_min_points TO dynamic_min_percent;
+UPDATE events SET dynamic_min_percent = 20;
+ALTER TABLE events
+    ALTER COLUMN dynamic_min_percent SET DEFAULT 20,
+    ADD CONSTRAINT events_dynamic_bounds_check CHECK (
+        dynamic_min_percent BETWEEN 0 AND 100 AND dynamic_floor_at_percent BETWEEN 1 AND 100);
+
+ALTER TABLE event_challenges
+    DROP CONSTRAINT event_challenges_scoring_profile_check,
+    DROP COLUMN dynamic_max_points;
+ALTER TABLE event_challenges RENAME COLUMN dynamic_min_points TO dynamic_min_percent;
+UPDATE event_challenges SET dynamic_min_percent = 20 WHERE dynamic_min_percent IS NOT NULL;
+ALTER TABLE event_challenges
+    ADD CONSTRAINT event_challenges_scoring_profile_check CHECK (
+        (COALESCE(scoring_mode, 0) = 0 AND dynamic_algorithm IS NULL AND dynamic_min_percent IS NULL
+            AND dynamic_floor_at_percent IS NULL)
+        OR (scoring_mode IN (1, 2, 3) AND dynamic_algorithm IS NOT NULL AND dynamic_min_percent IS NOT NULL
+            AND dynamic_floor_at_percent IS NOT NULL AND dynamic_algorithm IN (0, 1, 2)
+            AND dynamic_min_percent BETWEEN 0 AND 100 AND dynamic_floor_at_percent BETWEEN 1 AND 100)
+    );
 
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
@@ -41,17 +64,15 @@ WITH charge AS (
     SELECT tc.event_id, tc.event_team_id, tc.id AS team_challenge_id,
            tc.event_challenge_id, solved.solved_at, solved.awarded_points,
            team.hidden,
-           CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                     AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                THEN e.static_points ELSE ec.points END AS static_points,
+           ec.points AS task_points,
            -- only a task answered by a flag scores dynamically; every other one has the value of the task
            CASE WHEN ec.task_type <> 0 THEN 0
                 WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode
                 ELSE ec.scoring_mode END AS scoring_mode,
-           -- the maximum of a task under the event's profile is its own value (from the points table or set by hand)
-           CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN least(e.dynamic_min_points, ec.points)
-                ELSE ec.dynamic_min_points END AS min_points,
-           CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END AS max_points,
+           -- the maximum of a task is its own value; a dynamic mode goes down to a percent of it
+           round(ec.points * (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_min_percent
+                                   ELSE ec.dynamic_min_percent END) / 100.0)::integer AS min_points,
+           ec.points AS max_points,
            CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_floor_at_percent ELSE ec.dynamic_floor_at_percent END AS floor_percent,
            greatest(1, least(COALESCE(population.units_count, 1),
                (SELECT teams FROM visible_teams))) AS population,
@@ -76,7 +97,7 @@ WITH charge AS (
                PARTITION BY tc.event_challenge_id
                ORDER BY solved.solved_at, tc.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
            ) AS bonus_place,
-           CASE WHEN bonus_setting.active THEN event_answer_is_flag(tc.snapshot) ELSE false END AS flag_answer
+           ec.task_type = 0 AS flag_answer
     FROM team_challenge_solves solved
     JOIN team_challenges tc ON tc.id = solved.team_challenge_id
     JOIN event_teams team ON team.id = tc.event_team_id
@@ -106,7 +127,7 @@ WITH charge AS (
 ), rewarded AS (
     SELECT ranked.*,
            CASE WHEN takes_place AND flag_answer AND scoring_mode IN (0, 1) AND bonus_place <= 3
-                THEN round((CASE WHEN scoring_mode = 1 THEN max_points ELSE static_points END)
+                THEN round(task_points
                            * (CASE bonus_place WHEN 1 THEN bonus_setting.first WHEN 2 THEN bonus_setting.second ELSE bonus_setting.third END)
                            / 100.0)::integer
                 ELSE 0 END AS bonus
@@ -114,14 +135,14 @@ WITH charge AS (
     CROSS JOIN bonus_setting
 )
 SELECT event_id, event_team_id, team_challenge_id, event_challenge_id, solved_at,
-       COALESCE(frozen_points, bonus + greatest(0, (CASE WHEN hidden THEN static_points
+       COALESCE(frozen_points, bonus + greatest(0, (CASE WHEN hidden THEN task_points
             WHEN scoring_mode = 1 THEN round(max_points - (max_points - min_points) *
                  power(popularity_progress, 2) * (3 - 2 * popularity_progress))::integer
             WHEN scoring_mode = 2 THEN
                 CASE WHEN ladder_floor_units <= 1 THEN min_points
                      ELSE round(max_points - (max_points - min_points) *
                           power(ladder_progress, 2) * (3 - 2 * ladder_progress))::integer END
-            ELSE COALESCE(awarded_points, static_points) END) - hint_cost))::integer AS points,
+            ELSE COALESCE(awarded_points, task_points) END) - hint_cost))::integer AS points,
        true AS solve,
        -- the frozen points of a withdrawn question already hold the bonus: it is never added twice
        least(bonus, COALESCE(frozen_points, bonus))::integer AS bonus
@@ -142,3 +163,6 @@ WHERE unlock.event_id = p_event_id
                   WHERE refund.team_challenge_id = unlock.team_challenge_id AND refund.hint_id = unlock.hint_id)
   AND (p_cutoff IS NULL OR unlock.unlocked_at < p_cutoff OR unlock.event_team_id = p_include_team)
 $$;
+
+-- "Answered by a flag" is the type of the task, here and everywhere else.
+DROP FUNCTION event_answer_is_flag(jsonb);

@@ -50,8 +50,9 @@ var (
 					WithMessage("Event scoring profile is invalid").WithDetailCode(9)
 	ErrEventPointsTableInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("The points table needs a value from 1 to 999 for every difficulty").WithDetailCode(99)
-	ErrEventStaticPointsInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-					WithMessage("Static scoring needs points per task from 1 to 999").WithDetailCode(33)
+	// ErrEventPointsTableLocked: the points of a task are kept in solved results, so the table is fixed at the start.
+	ErrEventPointsTableLocked = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The points table cannot be changed after the event starts").WithDetailCode(37)
 	// multi-site: platform and public names must both be nonempty.
 	ErrEventNameInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event name is required").WithDetailCode(14)

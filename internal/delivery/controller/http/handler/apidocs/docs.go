@@ -37995,10 +37995,6 @@ const docTemplate = `{
                 "BoardOrder": {
                     "type": "integer"
                 },
-                "EffectivePoints": {
-                    "description": "EffectivePoints is what teams see and score: the event's static value when the task follows a static event, else Points.",
-                    "type": "integer"
-                },
                 "GroupID": {
                     "type": "string"
                 },
@@ -41708,7 +41704,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "FirstSolveBonus": {
-                    "description": "FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
+                    "description": "FirstSolveBonus is the percent of the points of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
                     "type": "array",
                     "items": {
                         "type": "integer"
@@ -41720,10 +41716,8 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is the lowest share of a task's points a dynamic mode awards, 0..100.",
                     "type": "integer"
                 },
                 "Mode": {
@@ -41736,10 +41730,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventModel.PointsTable"
                         }
                     ]
-                },
-                "StaticPoints": {
-                    "description": "static scoring's one value; null = each task's own points",
-                    "type": "integer"
                 },
                 "UpdatedAt": {
                     "type": "string"
@@ -42757,10 +42747,8 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is 0..100; absent: 20 for a task's own profile, the saved value for the event.",
                     "type": "integer"
                 },
                 "Mode": {
@@ -42773,9 +42761,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventModel.PointsTable"
                         }
                     ]
-                },
-                "StaticPoints": {
-                    "type": "integer"
                 }
             }
         },
@@ -42903,10 +42888,8 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is 0..100; absent: 20 for a task's own profile, the saved value for the event.",
                     "type": "integer"
                 },
                 "Mode": {

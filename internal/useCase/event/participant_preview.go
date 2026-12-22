@@ -1030,6 +1030,11 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 			found = true
 		}
 	}
+	for _, block := range task.Content {
+		if task.IsTheory() && block.Type == exerciseModel.ContentFile && block.FileID == fileID {
+			found = true
+		}
+	}
 	if !found || u.brandMedia == nil {
 		return nil, mediaModel.File{}, previewUnavailable()
 	}

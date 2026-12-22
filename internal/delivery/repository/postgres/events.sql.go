@@ -256,7 +256,7 @@ VALUES ($1, $2, $3, $4,
         false,
         $7, $8, $9, $10,
         $5::timestamptz, $5::timestamptz,
-        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 `
 
 type CreateEventParams struct {
@@ -309,8 +309,7 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -318,7 +317,6 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
 		&i.StartMode,
 		&i.StartedAt,
 		&i.PlannedStartAt,
@@ -361,7 +359,7 @@ func (q *Queries) EventTagExists(ctx context.Context, tag string) (bool, error) 
 }
 
 const getEventByID = `-- name: GetEventByID :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE id = $1
 `
@@ -387,8 +385,7 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -396,7 +393,6 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
 		&i.StartMode,
 		&i.StartedAt,
 		&i.PlannedStartAt,
@@ -517,7 +513,7 @@ func (q *Queries) GetEventScoringPopulation(ctx context.Context, eventID uuid.UU
 }
 
 const getLiveEventByTag = `-- name: GetLiveEventByTag :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE tag = $1
   AND available_from <= $2::timestamptz
@@ -554,8 +550,7 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.ManualFinishedAt,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.LandingDocument,
@@ -563,7 +558,6 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.LifecycleConfigured,
 		&i.InfrastructureAllowed,
 		&i.LandingDraft,
-		&i.StaticPoints,
 		&i.StartMode,
 		&i.StartedAt,
 		&i.PlannedStartAt,
@@ -758,7 +752,7 @@ func (q *Queries) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventsCursor = `-- name: ListEventsCursor :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -806,8 +800,7 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.ManualFinishedAt,
 			&i.ScoringMode,
 			&i.DynamicAlgorithm,
-			&i.DynamicMinPoints,
-			&i.DynamicMaxPoints,
+			&i.DynamicMinPercent,
 			&i.DynamicFloorAtPercent,
 			&i.ForceEventScoring,
 			&i.LandingDocument,
@@ -815,7 +808,6 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.LifecycleConfigured,
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
-			&i.StaticPoints,
 			&i.StartMode,
 			&i.StartedAt,
 			&i.PlannedStartAt,
@@ -876,7 +868,7 @@ func (q *Queries) ListEventsDueForScoringPopulation(ctx context.Context, now tim
 }
 
 const listEventsPage = `-- name: ListEventsPage :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -994,8 +986,7 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.ManualFinishedAt,
 			&i.ScoringMode,
 			&i.DynamicAlgorithm,
-			&i.DynamicMinPoints,
-			&i.DynamicMaxPoints,
+			&i.DynamicMinPercent,
 			&i.DynamicFloorAtPercent,
 			&i.ForceEventScoring,
 			&i.LandingDocument,
@@ -1003,7 +994,6 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.LifecycleConfigured,
 			&i.InfrastructureAllowed,
 			&i.LandingDraft,
-			&i.StaticPoints,
 			&i.StartMode,
 			&i.StartedAt,
 			&i.PlannedStartAt,
@@ -1360,29 +1350,25 @@ const updateEventScoringProfile = `-- name: UpdateEventScoringProfile :execrows
 UPDATE events
 SET scoring_mode             = $1,
     dynamic_algorithm        = $2,
-    dynamic_min_points       = $3,
-    dynamic_max_points       = $4,
-    dynamic_floor_at_percent = $5,
-    force_event_scoring      = $6,
-    static_points            = $7,
-    first_solve_bonus_1      = $8,
-    first_solve_bonus_2      = $9,
-    first_solve_bonus_3      = $10,
-    points_by_difficulty     = $11,
-    updated_at               = $12,
-    updated_by               = $13
-WHERE id = $14
-  AND updated_at IS NOT DISTINCT FROM $15
+    dynamic_min_percent      = $3,
+    dynamic_floor_at_percent = $4,
+    force_event_scoring      = $5,
+    first_solve_bonus_1      = $6,
+    first_solve_bonus_2      = $7,
+    first_solve_bonus_3      = $8,
+    points_by_difficulty     = $9,
+    updated_at               = $10,
+    updated_by               = $11
+WHERE id = $12
+  AND updated_at IS NOT DISTINCT FROM $13
 `
 
 type UpdateEventScoringProfileParams struct {
 	ScoringMode           int16              `json:"scoring_mode"`
 	DynamicAlgorithm      int16              `json:"dynamic_algorithm"`
-	DynamicMinPoints      int32              `json:"dynamic_min_points"`
-	DynamicMaxPoints      int32              `json:"dynamic_max_points"`
+	DynamicMinPercent     int32              `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent int32              `json:"dynamic_floor_at_percent"`
 	ForceEventScoring     bool               `json:"force_event_scoring"`
-	StaticPoints          pgtype.Int4        `json:"static_points"`
 	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
 	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
 	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
@@ -1397,11 +1383,9 @@ func (q *Queries) UpdateEventScoringProfile(ctx context.Context, arg UpdateEvent
 	result, err := q.db.Exec(ctx, updateEventScoringProfile,
 		arg.ScoringMode,
 		arg.DynamicAlgorithm,
-		arg.DynamicMinPoints,
-		arg.DynamicMaxPoints,
+		arg.DynamicMinPercent,
 		arg.DynamicFloorAtPercent,
 		arg.ForceEventScoring,
-		arg.StaticPoints,
 		arg.FirstSolveBonus1,
 		arg.FirstSolveBonus2,
 		arg.FirstSolveBonus3,

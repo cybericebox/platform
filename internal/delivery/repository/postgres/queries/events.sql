@@ -81,11 +81,9 @@ WHERE id = sqlc.arg(id)
 UPDATE events
 SET scoring_mode             = sqlc.arg(scoring_mode),
     dynamic_algorithm        = sqlc.arg(dynamic_algorithm),
-    dynamic_min_points       = sqlc.arg(dynamic_min_points),
-    dynamic_max_points       = sqlc.arg(dynamic_max_points),
+    dynamic_min_percent      = sqlc.arg(dynamic_min_percent),
     dynamic_floor_at_percent = sqlc.arg(dynamic_floor_at_percent),
     force_event_scoring      = sqlc.arg(force_event_scoring),
-    static_points            = sqlc.narg(static_points),
     first_solve_bonus_1      = sqlc.arg(first_solve_bonus_1),
     first_solve_bonus_2      = sqlc.arg(first_solve_bonus_2),
     first_solve_bonus_3      = sqlc.arg(first_solve_bonus_3),

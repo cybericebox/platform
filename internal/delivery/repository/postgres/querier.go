@@ -55,7 +55,7 @@ type Querier interface {
 	// One answer; no row when it is answered already.
 	AnswerFairPlayReport(ctx context.Context, arg AnswerFairPlayReportParams) (uuid.UUID, error)
 	// Every task whose value was not set by hand takes the value its difficulty has in the event's table.
-	ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error)
+	ApplyEventPointsTable(ctx context.Context, arg ApplyEventPointsTableParams) (int64, error)
 	// Folds one page of a group's activity into the running figures and moves the group's cursor, in one statement, so the page
 	// is counted exactly once. batch is {labs:[{lab,egress}], clients:[{lab,client,bytes}], dsts:[{lab,client,dst}],
 	// sessions:[{lab,session_id,client,opened_ms,closed_ms}]}, each list holding one entry per key.
@@ -718,9 +718,8 @@ type Querier interface {
 	// attempts. A rejected or later-reversed submission therefore cannot inflate
 	// a landing-page statistic. Only published tasks and visible (admitted, not hidden) teams count, and, while the
 	// results are frozen, only solves before the freeze (cutoff); a hidden or unpublished one is no public news.
-	// published_max_points sums each published task's top value: its effective static points when it scores
-	// statically, else the max points of its resolved dynamic profile (the event's when forced or not
-	// overridden), the same precedence as GetTeamChallengeScoringContext and eventModel.ResolveScoringProfile.
+	// published_max_points sums each published task's top value: its own points (the maximum in every scoring mode) and
+	// the bonus of the first place where the task gives one.
 	GetEventContentStatistics(ctx context.Context, arg GetEventContentStatisticsParams) (GetEventContentStatisticsRow, error)
 	GetEventExerciseByID(ctx context.Context, arg GetEventExerciseByIDParams) (EventExercise, error)
 	GetEventFlagFilter(ctx context.Context, arg GetEventFlagFilterParams) (EventFlagFilter, error)
@@ -2151,8 +2150,7 @@ type Querier interface {
 	// published_only keeps the participant board to board-published challenges;
 	// the moderators board passes false to also see unpublished ones.
 	// infrastructure: the assignment has a Lab binding (a stand challenge).
-	// points: the static value (the event's one when the challenge follows a
-	// static event); board_position: the place inside the group, the order the
+	// points: the task's own value; board_position: the place inside the group, the order the
 	// manage page sets (board_order), then by set attach time and set order.
 	ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error)
 	// GetTeamChallengeAttemptLimit for every limited team challenge of one team (the participant board).

@@ -819,9 +819,7 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
        event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS stage_phase,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS points,
+       ec.points,
        ec.order_index, ec.group_id, ec.hints_enabled, ec.published,
        ec.hints AS board_hints, ec.hint_costs,
        COALESCE(ecg.name, $2::text)::text AS group_name,
@@ -889,8 +887,7 @@ type ListTeamBoardChallengesRow struct {
 // published_only keeps the participant board to board-published challenges;
 // the moderators board passes false to also see unpublished ones.
 // infrastructure: the assignment has a Lab binding (a stand challenge).
-// points: the static value (the event's one when the challenge follows a
-// static event); board_position: the place inside the group, the order the
+// points: the task's own value; board_position: the place inside the group, the order the
 // manage page sets (board_order), then by set attach time and set order.
 func (q *Queries) ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error) {
 	rows, err := q.db.Query(ctx, listTeamBoardChallenges,

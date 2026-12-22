@@ -124,7 +124,6 @@ func (r *Repository) Stamp(ctx context.Context, eventID uuid.UUID) (Stamp, error
 
 type ScoringContext struct {
 	EventID, EventChallengeID uuid.UUID
-	StaticPoints              int32
 	// TaskPoints is the task's own value (its maximum under the event's dynamic profile); Flag: it is answered by a flag.
 	TaskPoints        int32
 	Flag              bool
@@ -141,13 +140,13 @@ func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid
 	if err != nil {
 		return ScoringContext{}, err
 	}
-	value := ScoringContext{EventID: row.EventID, EventChallengeID: row.EventChallengeID, StaticPoints: row.StaticPoints,
+	value := ScoringContext{EventID: row.EventID, EventChallengeID: row.EventChallengeID,
 		TaskPoints:        row.TaskPoints,
 		Flag:              row.FlagAnswer,
-		EventProfile:      eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.EventScoringMode), MinPoints: row.EventMinPoints, MaxPoints: row.EventMaxPoints, FloorAtPercent: row.EventFloorAtPercent},
+		EventProfile:      eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.EventScoringMode), MinPercent: row.EventMinPercent, FloorAtPercent: row.EventFloorAtPercent},
 		ForceEventScoring: row.ForceEventScoring, StartAt: row.StartAt}
 	if row.LocalScoringMode.Valid {
-		value.LocalProfile = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.LocalScoringMode.Int16), MinPoints: row.LocalMinPoints.Int32, MaxPoints: row.LocalMaxPoints.Int32, FloorAtPercent: row.LocalFloorAtPercent.Int32}
+		value.LocalProfile = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.LocalScoringMode.Int16), MinPercent: row.LocalMinPercent.Int32, FloorAtPercent: row.LocalFloorAtPercent.Int32}
 	}
 	if row.UnitsCount.Valid {
 		value.Population = row.UnitsCount.Int32

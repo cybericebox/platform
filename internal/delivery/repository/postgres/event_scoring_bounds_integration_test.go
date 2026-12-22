@@ -17,15 +17,15 @@ func TestDynamicScoringMinimumMayBeZero(t *testing.T) {
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, "scoringzero")
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 1, dynamic_min_points = 0, dynamic_max_points = 100, dynamic_floor_at_percent = 50 WHERE id = $1`, event.ID); err != nil {
+	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 1, dynamic_min_percent = 0, dynamic_floor_at_percent = 50 WHERE id = $1`, event.ID); err != nil {
 		t.Fatalf("event min 0: %v", err)
 	}
-	if _, err := db.Pool.Exec(ctx, `UPDATE event_challenges SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_points = 0, dynamic_max_points = 10, dynamic_floor_at_percent = 50 WHERE id = $1`, challenge.ID); err != nil {
+	if _, err := db.Pool.Exec(ctx, `UPDATE event_challenges SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_percent = 100, dynamic_floor_at_percent = 50 WHERE id = $1`, challenge.ID); err != nil {
 		t.Fatalf("task min 0: %v", err)
 	}
-	_, err := db.Pool.Exec(ctx, `UPDATE events SET dynamic_min_points = -1 WHERE id = $1`, event.ID)
+	_, err := db.Pool.Exec(ctx, `UPDATE events SET dynamic_min_percent = -1 WHERE id = $1`, event.ID)
 	assertCheckViolation(t, err)
-	_, err = db.Pool.Exec(ctx, `UPDATE event_challenges SET dynamic_max_points = 0 WHERE id = $1`, challenge.ID)
+	_, err = db.Pool.Exec(ctx, `UPDATE event_challenges SET dynamic_min_percent = 101 WHERE id = $1`, challenge.ID)
 	assertCheckViolation(t, err)
 }
 

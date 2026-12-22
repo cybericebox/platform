@@ -56,6 +56,20 @@ func installOldScoring(t *testing.T, db *testhelpers.TestDB) {
 	fn := strings.Replace(text[start:end], "event_solved_scores_at(", "event_solved_scores_at_old(", 1)
 	// The row type has gained the bonus since: the old function states its own columns.
 	fn = strings.Replace(fn, "RETURNS SETOF event_solved_score", "RETURNS TABLE (event_id uuid, event_team_id uuid, team_challenge_id uuid, event_challenge_id uuid, solved_at timestamptz, points integer, solve boolean)", 1)
+	// The values have one source since: a task's own points, the lowest of a dynamic mode a percent of them. Everything
+	// else of the formula is unchanged, and that is what is compared.
+	for old, new := range map[string]string{
+		`CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
+                     AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
+                THEN e.static_points ELSE ec.points END AS static_points`: `ec.points AS static_points`,
+		`CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_min_points ELSE ec.dynamic_min_points END AS min_points`: `round(ec.points * (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_min_percent ELSE ec.dynamic_min_percent END) / 100.0)::integer AS min_points`,
+		`CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END AS max_points`: `ec.points AS max_points`,
+	} {
+		if !strings.Contains(fn, old) {
+			t.Fatalf("the old function has no %q", old)
+		}
+		fn = strings.Replace(fn, old, new, 1)
+	}
 	rtExec(t, db, fn)
 }
 
@@ -70,9 +84,8 @@ func scoringScenario(t *testing.T, db *testhelpers.TestDB, seed int64) (event uu
 
 	// the event's own scoring: static (maybe with its own value), popularity or ladder, maybe forced over the tasks
 	mode := rnd.Intn(4)
-	minP := 10 + rnd.Intn(40)
-	rtExec(t, db, `UPDATE events SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_points = $4, dynamic_max_points = $5, dynamic_floor_at_percent = $6,
-force_event_scoring = $7, static_points = $8 WHERE id = $1`, event, mode, rnd.Intn(3), minP, minP+20+rnd.Intn(300), 1+rnd.Intn(100), rnd.Intn(2) == 0, 50+rnd.Intn(50))
+	rtExec(t, db, `UPDATE events SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_percent = $4, dynamic_floor_at_percent = $5,
+force_event_scoring = $6 WHERE id = $1`, event, mode, rnd.Intn(3), rnd.Intn(101), 1+rnd.Intn(100), rnd.Intn(2) == 0)
 	charge := rnd.Intn(2)
 	setHintChargeMode(t, db, event, charge)
 
@@ -92,16 +105,11 @@ force_event_scoring = $7, static_points = $8 WHERE id = $1`, event, mode, rnd.In
 		case 0:
 			rtExec(t, db, `UPDATE event_challenges SET scoring_mode = 0 WHERE id = $1`, id)
 		case 1, 2:
-			low := 5 + rnd.Intn(50)
-			rtExec(t, db, `UPDATE event_challenges SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_points = $4, dynamic_max_points = $5, dynamic_floor_at_percent = $6 WHERE id = $1`,
-				id, 1+rnd.Intn(3), rnd.Intn(3), low, low+10+rnd.Intn(400), 1+rnd.Intn(100))
+			rtExec(t, db, `UPDATE event_challenges SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_percent = $4, dynamic_floor_at_percent = $5 WHERE id = $1`,
+				id, 1+rnd.Intn(3), rnd.Intn(3), rnd.Intn(101), 1+rnd.Intn(100))
 		}
 		rtExec(t, db, `UPDATE event_challenges SET published = true WHERE id = $1`, id)
 	}
-	// Under a dynamic event profile a task's maximum is now its own value: with both the same the two functions agree.
-	rtExec(t, db, `UPDATE event_challenges ec SET points = e.dynamic_max_points FROM events e, event_exercises ee
-WHERE ee.id = ec.event_exercise_id AND e.id = ee.event_id AND e.id = $1 AND e.scoring_mode IN (1, 2)
-  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)`, event)
 	// boards, solves (some with their own award), hints
 	rtExec(t, db, `
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at)

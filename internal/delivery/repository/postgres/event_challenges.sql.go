@@ -22,12 +22,18 @@ WHERE ec.event_exercise_id = ee.id
   AND ee.event_id = $1
   AND ee.status <> 2
   AND NOT ec.points_manual
+  AND ($2::uuid[] IS NULL OR ec.id = ANY ($2::uuid[]))
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
 `
 
+type ApplyEventPointsTableParams struct {
+	EventID uuid.UUID   `json:"event_id"`
+	Ids     []uuid.UUID `json:"ids"`
+}
+
 // Every task whose value was not set by hand takes the value its difficulty has in the event's table.
-func (q *Queries) ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, applyEventPointsTable, eventID)
+func (q *Queries) ApplyEventPointsTable(ctx context.Context, arg ApplyEventPointsTableParams) (int64, error) {
+	result, err := q.db.Exec(ctx, applyEventPointsTable, arg.EventID, arg.Ids)
 	if err != nil {
 		return 0, err
 	}
@@ -36,10 +42,10 @@ func (q *Queries) ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) 
 
 const copyEventChallenge = `-- name: CopyEventChallenge :exec
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
+                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent,
                               dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual)
 SELECT $1, $2, src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, $3,
-       $4::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
+       $4::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
        src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
 WHERE src.id = $5
@@ -96,7 +102,7 @@ INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, point
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
         COALESCE($10::jsonb, '[]'::jsonb), COALESCE($11::jsonb, '{}'::jsonb), $12)
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
 `
 
 type CreateEventChallengeParams struct {
@@ -143,8 +149,7 @@ func (q *Queries) CreateEventChallenge(ctx context.Context, arg CreateEventChall
 		&i.GroupID,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.Hints,
 		&i.HintCosts,
@@ -225,7 +230,7 @@ func (q *Queries) GetEventChallengeAccess(ctx context.Context, arg GetEventChall
 }
 
 const getEventChallengeByID = `-- name: GetEventChallengeByID :one
-SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
+SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
 FROM event_challenges
 WHERE id = $1
   AND event_exercise_id = $2
@@ -252,8 +257,7 @@ func (q *Queries) GetEventChallengeByID(ctx context.Context, arg GetEventChallen
 		&i.GroupID,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.Hints,
 		&i.HintCosts,
@@ -266,7 +270,7 @@ func (q *Queries) GetEventChallengeByID(ctx context.Context, arg GetEventChallen
 }
 
 const getEventChallengeForEvent = `-- name: GetEventChallengeForEvent :one
-SELECT ec.id, ec.event_exercise_id, ec.task_id, ec.order_index, ec.points, ec.hints_enabled, ec.published, ec.snapshot, ec.created_at, ec.group_id, ec.scoring_mode, ec.dynamic_algorithm, ec.dynamic_min_points, ec.dynamic_max_points, ec.dynamic_floor_at_percent, ec.hints, ec.hint_costs, ec.board_order, ec.max_flag_attempts, ec.task_type, ec.points_manual
+SELECT ec.id, ec.event_exercise_id, ec.task_id, ec.order_index, ec.points, ec.hints_enabled, ec.published, ec.snapshot, ec.created_at, ec.group_id, ec.scoring_mode, ec.dynamic_algorithm, ec.dynamic_min_percent, ec.dynamic_floor_at_percent, ec.hints, ec.hint_costs, ec.board_order, ec.max_flag_attempts, ec.task_type, ec.points_manual
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id
 WHERE ec.id = $1
@@ -294,8 +298,7 @@ func (q *Queries) GetEventChallengeForEvent(ctx context.Context, arg GetEventCha
 		&i.GroupID,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.Hints,
 		&i.HintCosts,
@@ -312,22 +315,11 @@ WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
            count(*) FILTER (WHERE ec.published)::bigint AS published_challenge_count,
            COALESCE(sum(
-               CASE WHEN ec.task_type <> 0
-                         OR (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
-                    THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                                    AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                               THEN e.static_points ELSE ec.points END)
-                    ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
-               END
+               ec.points
                -- plus the bonus of the first place, where the task can give it
-               + CASE WHEN e.scoring_mode IN (0, 1) AND event_answer_is_flag(ec.snapshot)
+               + CASE WHEN e.scoring_mode IN (0, 1) AND ec.task_type = 0
                            AND (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) IN (0, 1)
-                      THEN round((CASE WHEN (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
-                                       THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                                                       AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-                                                  THEN e.static_points ELSE ec.points END)
-                                       ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
-                                  END) * e.first_solve_bonus_1 / 100.0)::integer
+                      THEN round(ec.points * e.first_solve_bonus_1 / 100.0)::integer
                       ELSE 0 END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
     FROM event_challenges ec
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
@@ -371,9 +363,8 @@ type GetEventContentStatisticsRow struct {
 // attempts. A rejected or later-reversed submission therefore cannot inflate
 // a landing-page statistic. Only published tasks and visible (admitted, not hidden) teams count, and, while the
 // results are frozen, only solves before the freeze (cutoff); a hidden or unpublished one is no public news.
-// published_max_points sums each published task's top value: its effective static points when it scores
-// statically, else the max points of its resolved dynamic profile (the event's when forced or not
-// overridden), the same precedence as GetTeamChallengeScoringContext and eventModel.ResolveScoringProfile.
+// published_max_points sums each published task's top value: its own points (the maximum in every scoring mode) and
+// the bonus of the first place where the task gives one.
 func (q *Queries) GetEventContentStatistics(ctx context.Context, arg GetEventContentStatisticsParams) (GetEventContentStatisticsRow, error) {
 	row := q.db.QueryRow(ctx, getEventContentStatistics, arg.EventID, arg.Cutoff)
 	var i GetEventContentStatisticsRow
@@ -462,7 +453,7 @@ func (q *Queries) ListEventChallengePrerequisitePairs(ctx context.Context, event
 }
 
 const listEventChallenges = `-- name: ListEventChallenges :many
-SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
+SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
 FROM event_challenges
 WHERE event_exercise_id = $1
 ORDER BY order_index ASC
@@ -490,8 +481,7 @@ func (q *Queries) ListEventChallenges(ctx context.Context, eventExerciseID uuid.
 			&i.GroupID,
 			&i.ScoringMode,
 			&i.DynamicAlgorithm,
-			&i.DynamicMinPoints,
-			&i.DynamicMaxPoints,
+			&i.DynamicMinPercent,
 			&i.DynamicFloorAtPercent,
 			&i.Hints,
 			&i.HintCosts,
@@ -786,7 +776,7 @@ SET points = $1,
     points_manual     = $5
 WHERE id = $6
   AND event_exercise_id = $7
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
 `
 
 type UpdateEventChallengeParams struct {
@@ -823,8 +813,7 @@ func (q *Queries) UpdateEventChallenge(ctx context.Context, arg UpdateEventChall
 		&i.GroupID,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.Hints,
 		&i.HintCosts,
@@ -873,19 +862,17 @@ const updateEventChallengeScoring = `-- name: UpdateEventChallengeScoring :one
 UPDATE event_challenges
 SET scoring_mode = $1,
     dynamic_algorithm = $2,
-    dynamic_min_points = $3,
-    dynamic_max_points = $4,
-    dynamic_floor_at_percent = $5
-WHERE id = $6
-  AND event_exercise_id = $7
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
+    dynamic_min_percent = $3,
+    dynamic_floor_at_percent = $4
+WHERE id = $5
+  AND event_exercise_id = $6
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual
 `
 
 type UpdateEventChallengeScoringParams struct {
 	ScoringMode           pgtype.Int2 `json:"scoring_mode"`
 	DynamicAlgorithm      pgtype.Int2 `json:"dynamic_algorithm"`
-	DynamicMinPoints      pgtype.Int4 `json:"dynamic_min_points"`
-	DynamicMaxPoints      pgtype.Int4 `json:"dynamic_max_points"`
+	DynamicMinPercent     pgtype.Int4 `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent pgtype.Int4 `json:"dynamic_floor_at_percent"`
 	ID                    uuid.UUID   `json:"id"`
 	EventExerciseID       uuid.UUID   `json:"event_exercise_id"`
@@ -895,8 +882,7 @@ func (q *Queries) UpdateEventChallengeScoring(ctx context.Context, arg UpdateEve
 	row := q.db.QueryRow(ctx, updateEventChallengeScoring,
 		arg.ScoringMode,
 		arg.DynamicAlgorithm,
-		arg.DynamicMinPoints,
-		arg.DynamicMaxPoints,
+		arg.DynamicMinPercent,
 		arg.DynamicFloorAtPercent,
 		arg.ID,
 		arg.EventExerciseID,
@@ -915,8 +901,7 @@ func (q *Queries) UpdateEventChallengeScoring(ctx context.Context, arg UpdateEve
 		&i.GroupID,
 		&i.ScoringMode,
 		&i.DynamicAlgorithm,
-		&i.DynamicMinPoints,
-		&i.DynamicMaxPoints,
+		&i.DynamicMinPercent,
 		&i.DynamicFloorAtPercent,
 		&i.Hints,
 		&i.HintCosts,

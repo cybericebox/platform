@@ -24,19 +24,46 @@ func PrerequisitesLock(solved []bool) bool {
 }
 
 // LockedSnapshot reduces a pinned snapshot to what a locked challenge may
-// show: its name and difficulty. Description and attachments stay hidden.
+// show: its name, difficulty and whether it is theory or practice (a board counts them apart). Everything else stays
+// hidden.
 func LockedSnapshot(snapshot json.RawMessage) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(snapshot, &fields); err != nil {
 		return nil, err
 	}
-	locked := make(map[string]json.RawMessage, 2)
+	locked := make(map[string]json.RawMessage, 3)
 	for _, key := range []string{"name", "difficulty"} {
 		if value, ok := fields[key]; ok {
 			locked[key] = value
 		}
 	}
+	locked["kind"] = json.RawMessage(`"practice"`)
+	if string(fields["kind"]) == `"theory"` {
+		locked["kind"] = fields["kind"]
+	}
 	return json.Marshal(locked)
+}
+
+// SnapshotContentFiles reads the files a theory task offers to download: its file blocks.
+func SnapshotContentFiles(snapshot json.RawMessage) ([]Attachment, error) {
+	var value struct {
+		Kind    string `json:"kind"`
+		Content []struct {
+			Type   string    `json:"type"`
+			FileID uuid.UUID `json:"file_id"`
+			Name   string    `json:"name"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(snapshot, &value); err != nil {
+		return nil, err
+	}
+	var files []Attachment
+	for _, block := range value.Content {
+		if value.Kind == "theory" && block.Type == "file" && !block.FileID.IsNil() {
+			files = append(files, Attachment{FileID: block.FileID, Name: block.Name})
+		}
+	}
+	return files, nil
 }
 
 // SnapshotMedia reads the files of a pinned snapshot that are shown inside the page: the pictures and films of a

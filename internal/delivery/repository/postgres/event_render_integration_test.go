@@ -108,7 +108,7 @@ func TestEventRenderSourceIgnoresDraftAndOperationalWrites(t *testing.T) {
 		{"live layout publication and draft", `UPDATE event_live_screens SET layout=jsonb_set(layout,'{version}','999'),layout_draft=layout WHERE event_id=$1`},
 		{"another live screen", `INSERT INTO event_live_screens(id,event_id,position,name) VALUES(gen_random_uuid(),$1,1,'Lobby')`},
 		{"internal event name", `UPDATE events SET internal_name='Internal working name' WHERE id=$1`},
-		{"unrelated scoring parameter", `UPDATE events SET dynamic_min_points=dynamic_min_points+1 WHERE id=$1`},
+		{"unrelated scoring parameter", `UPDATE events SET dynamic_min_percent=dynamic_min_percent+1 WHERE id=$1`},
 		{"config audit timestamp", `UPDATE event_configs SET updated_at=now(),updated_by=NULL WHERE event_id=$1`},
 		{"capacity estimate", `UPDATE event_configs SET capacity_expected_dynamic_tasks=1 WHERE event_id=$1`},
 		{"participant task setting", `UPDATE event_configs SET hints_disabled=NOT hints_disabled WHERE event_id=$1`},

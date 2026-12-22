@@ -257,18 +257,13 @@ SELECT EXISTS(
 -- name: GetTeamChallengeScoringContext :one
 SELECT tc.event_id,
        tc.event_challenge_id,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS static_points,
        ec.points AS task_points,
        (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
-       ec.dynamic_min_points AS local_min_points,
-       ec.dynamic_max_points AS local_max_points,
+       ec.dynamic_min_percent AS local_min_percent,
        ec.dynamic_floor_at_percent AS local_floor_at_percent,
        e.scoring_mode AS event_scoring_mode,
-       e.dynamic_min_points AS event_min_points,
-       e.dynamic_max_points AS event_max_points,
+       e.dynamic_min_percent AS event_min_percent,
        e.dynamic_floor_at_percent AS event_floor_at_percent,
        e.force_event_scoring,
        e.start_at,
