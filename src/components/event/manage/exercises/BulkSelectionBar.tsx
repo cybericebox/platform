@@ -17,7 +17,7 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {t, tPlural} from "@/i18n/t";
 import {runBulk, type BulkOutcome} from "./bulkModel";
 import type {BoardSet} from "./challengeOrder";
-import {MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
+import {DEFAULT_PROFILE, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
 import {RequiredNumber} from "./TaskRow";
 
 type Kind = "show" | "hide" | "scoring" | "detach";
@@ -36,7 +36,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
     const [dialog, setDialog] = useState<"scoring" | "detach" | null>(null);
     const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
     const [kind, setKind] = useState<ScoringKind>("event");
-    const [profile, setProfile] = useState<DynamicProfile>({Mode: 1, MinPoints: 100, MaxPoints: 500, FloorAtPercent: 50});
+    const [profile, setProfile] = useState<DynamicProfile>(DEFAULT_PROFILE);
     const names = new Map(sets.map(set => [set.attachment.ID, set.attachment.ExerciseName || t("manage.exercises.set")]));
     const chosen = sets.filter(set => selected.includes(set.attachment.ID));
     const attempted = chosen.filter(set => set.attachment.HasAttempts);
@@ -59,7 +59,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
         changed => patchSets(changed, set => ({...set, challenges: set.challenges.map(challenge => ({...challenge, Published: published}))})));
 
     async function applyScoring() {
-        const override: ChallengeScoringOverride | null = kind === "event" ? null : kind === "static" ? {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0} : withTimeDecayFloor(profile);
+        const override: ChallengeScoringOverride | null = kind === "event" ? null : kind === "static" ? {Mode: 0, MinPercent: 0, FloorAtPercent: 0} : withTimeDecayFloor(profile);
         await run("scoring", chunk => bulkSetEventExerciseScoring(eventID, chunk, override), async changed => {
             // The effective points follow the new scoring: re-read only the changed sets' boards.
             for (const id of changed) {
@@ -86,7 +86,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
     }
 
     const label = (action: Kind) => busy?.kind === action ? t(`manage.exercises.bulk.busy.${action}`, {done: busy.done, total: busy.total}) : t("common.busy.saving");
-    const errors = kind === "dynamic" ? dynamicErrors(profile) : {max: "", min: "", floor: ""};
+    const errors = kind === "dynamic" ? dynamicErrors(profile) : {min: "", floor: ""};
     const problem = kind === "dynamic" ? decayProblem(profile.Mode, lifecycle) : "";
     const scoringValid = kind !== "dynamic" || (dynamicValid(profile) && !problem);
     const count = selected.length;
@@ -128,10 +128,8 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
                 {kind === "dynamic" && <>
                     <div className="event-manage-field event-task__kind">{t("manage.challenges.scoring.decay")}
                         <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} value={String(profile.Mode)} options={decayOptions()} disabled={!!busy} onValueChange={mode => setProfile({...profile, Mode: Number(mode) as ScoringMode})} /></div>
-                    <RequiredNumber id="bulk-scoring-max" title={t("manage.challenges.task.from")} help={t("manage.scoring.maxHelp")} value={String(profile.MaxPoints)} min={1} max={MAX_TASK_POINTS}
-                        error={errors.max} disabled={!!busy} onChange={value => setProfile({...profile, MaxPoints: numberOf(value)})} />
-                    <RequiredNumber id="bulk-scoring-min" title={t("manage.challenges.task.to")} help={t("manage.scoring.minHelp")} value={String(profile.MinPoints)} min={0} max={MAX_TASK_POINTS}
-                        error={errors.min} disabled={!!busy} onChange={value => setProfile({...profile, MinPoints: numberOf(value)})} />
+                    <RequiredNumber id="bulk-scoring-min" title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} value={String(profile.MinPercent)} min={0} max={100}
+                        error={errors.min} disabled={!!busy} onChange={value => setProfile({...profile, MinPercent: numberOf(value)})} />
                     {profile.Mode !== 3 && <RequiredNumber id="bulk-scoring-floor" title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} value={String(profile.FloorAtPercent)} min={1} max={100}
                         error={errors.floor} disabled={!!busy} onChange={value => setProfile({...profile, FloorAtPercent: numberOf(value)})} />}
                 </>}

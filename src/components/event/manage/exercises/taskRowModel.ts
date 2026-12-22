@@ -13,11 +13,29 @@ export function standReadiness(challengeID: string, labs: ManageLabs | undefined
     return entries.every(lab => lab.Status === "ready") ? "ready" : "notReady";
 }
 
+export type TaskKind = "theory" | "flag" | "text" | "reviewed" | "one" | "many" | "match";
+
+export function taskKind(challenge: Pick<EventBoardChallenge, "Snapshot">): TaskKind {
+    const {kind, answer} = challenge.Snapshot;
+    if (kind === "theory") return "theory";
+    if (answer?.reviewed) return "reviewed";
+    const type = answer?.type;
+    return type === "text" || type === "one" || type === "many" || type === "match" ? type : "flag";
+}
+
+// Choice and matching tasks have their own limit of attempts.
+export const isChoiceKind = (kind: TaskKind) => kind === "one" || kind === "many" || kind === "match";
+
 // Status badges of a collapsed task row (visibility is per set).
-export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "EffectivePoints">, stand: StandReadiness | null): TaskBadge[] {
+export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "PointsManual" | "Snapshot">, stand: StandReadiness | null): TaskBadge[] {
     const badges: TaskBadge[] = [];
-    // The event sets the value teams get: the task's own number is not what they see.
-    if (challenge.EffectivePoints !== challenge.Points) badges.push({key: "points", label: t("manage.challenges.task.effectivePoints", {points: challenge.EffectivePoints})});
+    const kind = taskKind(challenge);
+    // A flag is the usual answer and is not named.
+    if (kind !== "flag") badges.push({key: "kind", label: t(`manage.challenges.task.kind.${kind}`)});
+    // Theory has no points and nothing to score.
+    if (kind === "theory") return badges;
+    badges.push({key: "points", label: t("manage.challenges.task.effectivePoints", {points: challenge.Points})});
+    if (challenge.PointsManual) badges.push({key: "manual", label: t("manage.challenges.task.pointsManual")});
     if (challenge.ScoringOverride) badges.push({key: "scoring", label: t("manage.challenges.task.ownScoring")});
     if (stand) badges.push(stand === "ready" ? {key: "stand", label: t("manage.challenges.task.standReady"), tone: "ok"} : {key: "stand", label: t("manage.challenges.task.standNotReady"), tone: "warn"});
     return badges;

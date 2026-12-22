@@ -24,7 +24,7 @@ const attachment = (n: number, extra: Record<string, unknown> = {}) => ({
     Revision: 2, Status: 0, ReplacesID: null, SupersededAt: null, CreatedAt: "2026-09-26T00:00:00Z", ...extra,
 });
 const challenge = {
-    ID: uid(11), TaskID: uid(12), GroupID: null, PrerequisiteIDs: null, Order: 0, Points: 100, EffectivePoints: 100, ScoringOverride: null, HintsEnabled: true, Published: true,
+    ID: uid(11), TaskID: uid(12), GroupID: null, PrerequisiteIDs: null, Order: 0, Points: 100, PointsManual: false, ScoringOverride: null, HintsEnabled: true, Published: true,
     Snapshot: {name: "Перший крок"},
     Hints: [{ID: uid(111), Text: "Заголовки", Level: "steps", Cost: 15, Overridden: true}, {ID: uid(112), Text: "Cookie", Cost: 0, Overridden: false}],
 };
@@ -32,7 +32,7 @@ const challenge = {
 describe("event challenge scoring", () => {
     it("sends a local algorithm and null to return to the event profile", async () => {
         const fetchMock = stubFetch({Data: {updated: 1}});
-        const override = {Mode: 1 as const, MinPoints: 100, MaxPoints: 500, FloorAtPercent: 50};
+        const override = {Mode: 1 as const, MinPercent: 20, FloorAtPercent: 50};
         await api.updateEventChallengeScoring(eventID, uid(10), uid(11), override);
         await api.updateEventChallengeScoring(eventID, uid(10), uid(11), null);
         const [[url, init], [, reset]] = fetchMock.mock.calls;

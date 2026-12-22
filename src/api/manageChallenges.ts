@@ -24,7 +24,7 @@ const resourcePlanSchema = z.object({
 });
 const scoringOverrideSchema = z.object({
     Mode: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
-    MinPoints: z.number().int(), MaxPoints: z.number().int(), FloorAtPercent: z.number().int(),
+    MinPercent: z.number().int(), FloorAtPercent: z.number().int(),
 });
 const forkSchema = z.object({
     SourceExerciseID: id, SourceExerciseName: z.string(),
@@ -79,14 +79,17 @@ const attachmentSchema = z.object({
 const challengeHintSchema = z.object({ID: id, Text: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int(), Overridden: z.boolean()});
 const challengeSchema = z.object({
     ID: id, TaskID: id, GroupID: id.nullable(), PrerequisiteIDs: z.array(id).nullable().transform(value => value ?? []),
-    Order: z.number().int(), Points: z.number().int(),
-    // What teams see and score: the event's static value when the task follows a static event, else Points.
-    EffectivePoints: z.number().int(), ScoringOverride: scoringOverrideSchema.nullable(), HintsEnabled: z.boolean(), Published: z.boolean(),
+    Order: z.number().int(),
+    // What the task is worth (the most of it in dynamic scoring); PointsManual: set by hand, the points table leaves it.
+    Points: z.number().int(), PointsManual: z.boolean(), ScoringOverride: scoringOverrideSchema.nullable(), HintsEnabled: z.boolean(), Published: z.boolean(),
     // The task's own limit of wrong flag submissions per team; null = the event's value.
     MaxFlagAttempts: attemptLimit,
     // Place inside the group across the event's sets; null sorts after the ordered ones.
     BoardOrder: z.number().int().nullish().transform(value => value ?? null),
-    Snapshot: z.object({name: z.string(), description: z.unknown().optional(), difficulty: z.string().optional(), placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? [])}),
+    Snapshot: z.object({name: z.string(), description: z.unknown().optional(), difficulty: z.string().optional(),
+        // How the task is answered: theory is only read, a task without an answer block is a flag.
+        kind: z.string().optional(), answer: z.object({type: z.string(), reviewed: z.boolean().optional()}).nullish(),
+        placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? [])}),
     Hints: z.array(challengeHintSchema).nullish().transform(value => value ?? []),
 });
 const groupSchema = z.object({ID: id, Name: z.string(), Order: z.number().int(), CreatedAt: z.string()});
@@ -102,6 +105,9 @@ const catalogChoiceSchema = z.object({
     AvgDifficulty: z.number().nullish().transform(value => value ?? null),
     TaskCount: z.number().int().nullish().transform(value => value ?? null),
     TaskNames: z.array(z.string()).nullish().transform(value => value ?? []),
+    // What the set fits (by its published version) and, for a mixed one, the subtasks not answered by a flag.
+    Suitability: z.string().nullish().transform(value => value ?? ""),
+    WithoutFlag: z.number().int().nullish().transform(value => value ?? 0),
     // The same on every row: how many exercises match the filters (the list stops at 100) and how many the event may attach at all.
     MatchedCount: z.number().int().nullish().transform(value => value ?? null),
     AvailableCount: z.number().int().nullish().transform(value => value ?? null),
@@ -150,17 +156,20 @@ export type CatalogFilter = {
     // Rounded average difficulty levels; "none" = a set without one.
     difficulties?: CatalogDifficulty[];
     attached?: AttachedFilter;
+    suitability?: SuitabilityFilter;
 };
+export type SuitabilityFilter = "all" | "competition" | "mixed" | "not_for_events";
 export type CatalogDifficulty = "elementary" | "trivial" | "easy" | "medium" | "hard" | "insane" | "none";
 export type AttachedFilter = "all" | "no" | "yes";
 
-const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficulties = [], attached = "all"}: CatalogFilter) => {
+const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficulties = [], attached = "all", suitability = "all"}: CatalogFilter) => {
     const query = new URLSearchParams({search});
     if (infrastructure !== "all") query.set("infrastructure", infrastructure);
     // Repeated `tags` / `difficulty`: the server keeps exercises with any of them.
     for (const tag of tags) query.append("tags", tag);
     for (const difficulty of difficulties) query.append("difficulty", difficulty);
     if (attached !== "all") query.set("attached", attached);
+    if (suitability !== "all") query.set("suitability", suitability);
     return query.toString();
 };
 
@@ -229,7 +238,7 @@ export const bulkSetEventExerciseScoring = (eventID: string, ids: string[], over
 export const bulkDetachEventExercises = (eventID: string, ids: string[], confirm: boolean) => request(eventID, "exercises/bulk/detach", bulkResultSchema, "POST", {ExerciseIDs: ids, Confirm: confirm});
 export const detachEventExercise = (eventID: string, attachmentID: string, confirm = false) => request(eventID, `exercises/${attachmentID}${confirm ? "?confirm=true" : ""}`, z.unknown(), "DELETE").then(() => undefined);
 // Visibility is per set: see setEventExerciseVisibility.
-export const updateEventBoardChallenge = (eventID: string, attachmentID: string, challengeID: string, input: {Points: number; HintsEnabled: boolean; MaxFlagAttempts?: number | null}) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}`, challengeSchema, "PUT", input);
+export const updateEventBoardChallenge = (eventID: string, attachmentID: string, challengeID: string, input: {Points: number; HintsEnabled: boolean; MaxFlagAttempts?: number | null; PointsFromTable?: boolean}) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}`, challengeSchema, "PUT", input);
 export const updateEventChallengeScoring = (eventID: string, attachmentID: string, challengeID: string, override: ChallengeScoringOverride | null) => request(eventID, `exercises/${attachmentID}/challenges/scoring`, z.object({updated: z.number().int()}), "PUT", {ChallengeIDs: [challengeID], Override: override});
 // Cost null clears the event's price (the hint becomes free).
 export const updateEventChallengeHintCosts = (eventID: string, attachmentID: string, challengeID: string, costs: HintCostInput[]) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/hints`, challengeSchema, "PUT", {Costs: costs});

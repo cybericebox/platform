@@ -61,6 +61,8 @@ export function resultsPage() {
             expect((await results.getManageResults(E, "page", {page: "final-table", block: "res"})).Scoreboard.length).toBeGreaterThanOrEqual(3);
             as("org");
             await manage.deleteManagePage(E, page.ID);
+            // The built-in page comes back a moment later: the readers after this one must find it.
+            await until("the built-in page is back", async () => (await raw("GET", "/api/events/" + E + "/results/screen")).status === 200, 60_000);
         });
     });
 }

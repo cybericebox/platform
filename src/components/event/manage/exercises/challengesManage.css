@@ -71,14 +71,18 @@ button.event-sortable__main{cursor:pointer}
 .event-task__section h4{margin:0;font-size:var(--ib-fs-13);font-weight:var(--ib-w-semibold)}
 .event-task__fields{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ib-4)}
 .event-task__kind{width:240px}
-.event-task__number{width:160px}
+.event-task__number{width:220px}
 .event-task__summary{margin:0;align-self:flex-end;padding-bottom:10px;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-task__note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-task__save{justify-self:start}
 
 /* “Settings”. */
 .event-challenge-settings__kind{margin:0;padding:0;border:0}
-.event-challenge-settings__fields{display:grid;gap:var(--ib-4)}
+.event-challenge-settings__fields{display:grid;gap:var(--ib-4);min-width:0;margin:0;padding:0;border:0}
+.event-challenge-settings__fields>legend{float:left;padding:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-challenge-settings__fields>legend+*{clear:left}
+@media(max-width:640px){.event-challenge-settings .event-score-table{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.event-task__toggle-space{flex:none;width:28px}
 .event-challenge-settings__fields>.event-manage-field{max-width:280px}
 .event-challenge-settings__force{display:grid;gap:var(--ib-1);padding-top:var(--ib-4);border-top:1px solid var(--ib-line)}
 .event-challenge-settings__switch{display:grid;gap:var(--ib-1)}

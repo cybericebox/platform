@@ -1,7 +1,6 @@
 "use client";
 
 import {Network} from "lucide-react";
-import type {ManageScoring} from "@/api/manage";
 import type {EventChallengeGroup} from "@/api/manageChallenges";
 import type {ManageStage} from "@/api/manageStages";
 import {t, tPlural} from "@/i18n/t";
@@ -24,11 +23,11 @@ function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<
 // “Main challenges”: the event-wide figures of its tasks, above the resource plan. It renders from the same board
 // data as the sets (no loader of its own; a refetch keeps the previous figures) and stays hidden without sets.
 // `categories`: the tiles view has groups and categories; the list view shows neither.
-export function TaskStatsSummary({sets, scoring, stages, groups, categories = true}: {sets: BoardSet[]; scoring: ManageScoring; stages: ManageStage[]; groups: EventChallengeGroup[]; categories?: boolean}) {
+export function TaskStatsSummary({sets, stages, groups, categories = true}: {sets: BoardSet[]; stages: ManageStage[]; groups: EventChallengeGroup[]; categories?: boolean}) {
     if (sets.length === 0) return null;
     const stageNames = new Map(stages.map(stage => [stage.ID, stage.Name]));
     const groupNames = new Map(groups.map(group => [group.ID, group.Name]));
-    const stats = taskStats(sets, scoring, {
+    const stats = taskStats(sets, {
         stageOrder: stages.map(stage => stage.ID),
         groupOrder: [...groups].sort((a, b) => a.Order - b.Order).map(group => group.ID),
     });

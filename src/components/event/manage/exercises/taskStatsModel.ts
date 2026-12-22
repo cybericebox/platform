@@ -1,4 +1,4 @@
-import type {ManageScoring} from "@/api/manage";
+import {taskKind} from "./taskRowModel";
 import type {EventBoardChallenge} from "@/api/manageChallenges";
 import {difficultyOrder} from "../analytics/tasks/tasksModel";
 import type {BoardSet} from "./challengeOrder";
@@ -23,16 +23,9 @@ export type TaskStats = {
     byGroup: StatBucket<string | null>[];
 };
 
-type Scoring = Pick<ManageScoring, "Mode" | "MaxPoints" | "ForceEventScoring">;
-
-/**
- * The most a task can award, as the daemon resolves it: the event's profile when the event forces its scoring or the
- * task has no override (ResolveScoringProfile), else the task's own; a static profile awards EffectivePoints (the
- * server's EffectiveStaticPoints), a dynamic one starts at its MaxPoints.
- */
-export function taskTopPoints(challenge: Pick<EventBoardChallenge, "EffectivePoints" | "ScoringOverride">, scoring: Scoring): number {
-    const profile = scoring.ForceEventScoring || !challenge.ScoringOverride ? scoring : challenge.ScoringOverride;
-    return profile.Mode === 0 ? challenge.EffectivePoints : profile.MaxPoints;
+// The most a task can award: its points (dynamic scoring goes down from them); theory awards nothing.
+export function taskTopPoints(challenge: Pick<EventBoardChallenge, "Points" | "Snapshot">): number {
+    return taskKind(challenge) === "theory" ? 0 : challenge.Points;
 }
 
 const isDifficulty = (value: string | undefined): value is Difficulty => (difficultyOrder as readonly string[]).includes(value ?? "");
@@ -52,7 +45,7 @@ function tally<K>(keys: (K | null)[], order?: readonly K[]): StatBucket<K | null
  * board challenges (subtasks). A task counts under every category of its set; categories are sorted by count, then
  * by name. Stages and groups follow the given order (unknown ids are left out), the «none» bucket last.
  */
-export function taskStats(sets: BoardSet[], scoring: Scoring, {stageOrder = [], groupOrder = []}: {stageOrder?: string[]; groupOrder?: string[]} = {}): TaskStats {
+export function taskStats(sets: BoardSet[], {stageOrder = [], groupOrder = []}: {stageOrder?: string[]; groupOrder?: string[]} = {}): TaskStats {
     const stats: TaskStats = {
         sets: sets.length, tasks: 0, published: 0, hidden: 0, maxPoints: 0, publishedMaxPoints: 0, withInfrastructure: 0, withHints: 0, hints: 0,
         byDifficulty: [], byCategory: [], byStage: [], byGroup: [],
@@ -65,7 +58,7 @@ export function taskStats(sets: BoardSet[], scoring: Scoring, {stageOrder = [], 
         const tags = [...new Set((attachment.Tags ?? []).map(tag => tag.trim()).filter(Boolean))];
         for (const challenge of challenges) {
             stats.tasks += 1;
-            const top = taskTopPoints(challenge, scoring);
+            const top = taskTopPoints(challenge);
             stats.maxPoints += top;
             if (challenge.Published) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
             if (attachment.Infrastructure) stats.withInfrastructure += 1;
