@@ -8,7 +8,8 @@ export function firstSolveBonus() {
         it("is saved with the scoring, shown on a solved task and taken back", async () => {
             as("org");
             const before = await manage.getManageScoring(E);
-            const {UpdatedAt: _, ...input} = before;
+            const input: manage.ManageScoringInput & {UpdatedAt?: string} = {...before};
+            delete input.UpdatedAt;
             const on = await manage.putManageScoring(E, {...input, FirstSolveBonus: [10, 5, 3]});
             expect(on.FirstSolveBonus).toEqual([10, 5, 3]);
             const bonuses: number[] = [];
