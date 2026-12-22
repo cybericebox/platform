@@ -1756,6 +1756,8 @@ WHERE s.form_version_id = $1
   AND d.form_version_id = s.form_version_id
   AND d.assignment_id = s.assignment_id
   AND d.user_id <> s.user_id
+  -- what the team has settled is not taken back by an answer that comes later from a member who did not have it
+  AND (d.completed_at IS NULL OR s.completed_at IS NOT NULL)
   AND EXISTS (SELECT 1
               FROM event_participants dp
               WHERE dp.event_id = sp.event_id
