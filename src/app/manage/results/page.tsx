@@ -6,12 +6,14 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
+import {isVersionConflict} from "@/api/versionConflict";
 import {ChevronRight, Download, ExternalLink, Radio, Snowflake} from "lucide-react";
-import {downloadResultsCSV, getModeratorResults, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
+import {downloadResultsCSV, getModeratorResults, getResultsSettings, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {ManageTable, ManageTablePagination} from "@/components/event/manage/ManageTable";
 import {HiddenMark} from "@/components/event/manage/HiddenMark";
+import {ResultsNotice} from "@/components/event/manage/ResultsNotice";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import type {FilterSpec} from "@/components/event/manage/tableFilterModel";
@@ -43,10 +45,8 @@ const momentLabel = (value: string, now: number) => sameDay(new Date(value), new
 // `now` is the snapshot time, so the text follows the data, not the render.
 function freezeStatus(freeze: ModeratorResults["Freeze"], now: number): string {
     const lead = freezeLeadMinutes(freeze);
-    if (!freeze.Enabled) return t("manage.results.freeze.disabled");
     if (freeze.OpenedAt) return t("manage.results.freeze.opened", {when: atLabel(freeze.OpenedAt, now)});
     if (freeze.Active && freeze.FrozenAt) return t("manage.results.freeze.active", {time: momentLabel(freeze.FrozenAt, now)});
-    if (freeze.FrozenAt && freeze.FinishAt && Date.parse(freeze.FinishAt) <= now) return t("manage.results.freeze.finished");
     if (freeze.FrozenAt) return lead === null ? t("manage.results.freeze.scheduled", {when: atLabel(freeze.FrozenAt, now)}) : t("manage.results.freeze.scheduledLead", {when: atLabel(freeze.FrozenAt, now), minutes: lead});
     return t("manage.results.freeze.noFinish");
 }
@@ -137,6 +137,8 @@ export default function ManageResultsPage() {
             // “Reveal results” fails inside its confirmation; “Restore” has no dialog.
             if (opened) setConfirmError(apiErrorText(failure, t("manage.results.freeze.toggleFailed")));
             else toastFailure(failure, t("manage.results.freeze.toggleFailed"));
+            // Changed elsewhere: read the current version, so that the next press is checked against it.
+            if (isVersionConflict(failure)) await getResultsSettings(eventID).catch(() => undefined);
         }
         finally {setBusy(null);}
     }
@@ -152,8 +154,9 @@ export default function ManageResultsPage() {
     const generatedAt = query.data ? Date.parse(query.data.GeneratedAt) : 0;
     const finished = !!freeze?.FinishAt && Date.parse(freeze.FinishAt) <= generatedAt;
     const frozenForParticipants = !!freeze && freeze.Active && !freeze.OpenedAt;
-    // The participants' view banner only while they read the board (running or finished, results not hidden).
     const participantsSee = !!query.data?.ParticipantsSee;
+    // A normal state is silent: the bar is for a freeze participants read now, or one still to come or to restore.
+    const freezeBar = participantsSee && !!freeze?.Enabled && (frozenForParticipants || !finished);
     return <div className="event-manage-settings event-manage-results">
         <header className="event-manage-heading">
             <div><h1>{t("manage.results.title")}</h1><p>{teamMode ? t("manage.results.subtitleTeams") : t("manage.results.subtitle")}</p></div>
@@ -162,7 +165,7 @@ export default function ManageResultsPage() {
                 <a className="ib-btn" href="/live" target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /> {t("manage.results.openLive")}</a>
             </div>
         </header>
-        {freeze && participantsSee && <div className={`event-manage-notice event-results-freeze${frozenForParticipants ? " is-frozen" : ""}`} role="status" aria-label={t("manage.results.freeze.label")}>
+        {freeze && freezeBar && <div className={`event-manage-notice event-results-freeze${frozenForParticipants ? " is-frozen" : ""}`} role="status" aria-label={t("manage.results.freeze.label")}>
             {frozenForParticipants ? <Snowflake size={18} aria-hidden="true" /> : <Radio size={18} aria-hidden="true" />}
             <span className="event-results-freeze__text"><strong>{frozenForParticipants ? t("manage.results.view.frozen") : t("manage.results.view.live")}</strong> {freezeStatus(freeze, generatedAt)}</span>
             {canManage && freeze.Enabled && !finished && freeze.FrozenAt && freeze.OpenedAt
@@ -170,6 +173,8 @@ export default function ManageResultsPage() {
             {canManage && frozenForParticipants
                 && <button className="ib-btn ib-btn--sm ib-btn--primary" type="button" onClick={() => {setConfirmError(""); setConfirmOpen(true);}}>{t("manage.results.freeze.open")}</button>}
         </div>}
+        {/* While frozen the freeze bar has the next step; the notice appears once the results are opened. */}
+        {finished && canManage && !(participantsSee && frozenForParticipants) && <ResultsNotice eventID={eventID} hidden={!participantsSee} />}
         <ConfirmDialog open={confirmOpen} onCancel={() => setConfirmOpen(false)} busy={busy === "open"} busyLabel={t("common.busy.opening")} error={confirmError}
             title={t("manage.results.freeze.confirmTitle")} description={t("manage.results.freeze.confirmBody")}
             confirmLabel={t("manage.results.freeze.confirm")} onConfirm={() => void toggleOpened(true)} />

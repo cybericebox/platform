@@ -7,6 +7,7 @@ import type {ResultsAvailability} from "@/types/resultsAvailability";
 import {t} from "@/i18n/t";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
+import {versionedRead, versionedWrite} from "@/api/versioned";
 
 const id = z.string().uuid();
 const scoreboardEntrySchema = z.object({
@@ -130,6 +131,8 @@ const settingsSchema = z.object({
     FreezeBannerText: z.string().nullish().transform(value => value ?? ""), FreezeBannerLevel: z.enum(bannerLevels).default("warning"),
     ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(),
     OpenedAt: z.string().nullable(), Freeze: freezeSchema,
+    // The notice «the results are published»: when it was sent and how many get it (null: the server has no such notice).
+    NoticeSentAt: z.string().nullish().transform(value => value ?? null), NoticeRecipients: z.number().int().nullish().transform(value => value ?? null),
     // What participants see; each takes effect at once on the server and is saved apart from the rest of the form.
     SolvesVisibility: z.enum(["names", "count", "hidden"]).catch("names"),
     ShowOwnPoints: z.boolean().nullish().transform(value => value ?? true),
@@ -140,19 +143,23 @@ export type ResultsSettings = z.infer<typeof settingsSchema>;
 export const VISIBILITY_KEYS = ["SolvesVisibility", "ShowOwnPoints", "ResultsDetail", "TeamDetail"] as const;
 export type ResultsVisibility = Pick<ResultsSettings, (typeof VISIBILITY_KEYS)[number]>;
 // The form of the page saves all but what participants see: a field left out keeps its saved value on the server.
-export type ResultsSettingsInput = Omit<ResultsSettings, "OpenedAt" | "Freeze" | (typeof VISIBILITY_KEYS)[number]>;
+export type ResultsSettingsInput = Omit<ResultsSettings, "OpenedAt" | "Freeze" | "NoticeSentAt" | "NoticeRecipients" | (typeof VISIBILITY_KEYS)[number]>;
 
 export function resultsSettingsInput(settings: ResultsSettings): ResultsSettingsInput {
     const {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode = "at_finish", FreezeBannerText = "", FreezeBannerLevel = "warning", LiveFreeze, ChartEnabled, ChartTeams, RowsLimit} = settings;
     return {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode, FreezeBannerText, FreezeBannerLevel, LiveFreeze, ChartEnabled, ChartTeams, RowsLimit};
 }
 
+// The server keeps the results settings, the opening and the notice on the event config: they share its version.
+const CONFIG_PATHS = new Set(["results-settings", "results/opened", "results/notice"]);
+
 async function manageRequest<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
-    const response = await fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/manage/${path}`, {
+    const send = (version: Record<string, string> = {}) => fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/manage/${path}`, {
         method, credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"})},
+        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"}), ...version},
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
+    const response = !CONFIG_PATHS.has(path) ? await send() : method === "GET" ? await versionedRead(eventID, "config", send) : await versionedWrite(eventID, "config", send);
     if (!response.ok) throw await manageApiError(response);
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
@@ -173,6 +180,11 @@ export async function putResultsSettings(eventID: string, input: ResultsSettings
 // “Reveal results” (opened) ends the freeze early; false restores it.
 export async function setResultsOpened(eventID: string, opened: boolean): Promise<ResultsSettings> {
     return manageRequest(eventID, "results/opened", settingsSchema, "PUT", {Opened: opened});
+}
+
+// Sends «the results are published» to the participants, once per event.
+export async function sendResultsNotice(eventID: string): Promise<ResultsSettings> {
+    return manageRequest(eventID, "results/notice", settingsSchema, "POST");
 }
 
 export function downloadResultsCSV(eventID: string): Promise<void> {

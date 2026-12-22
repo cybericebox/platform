@@ -4,11 +4,11 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {RunPulseSchema, RunStateSchema, type RunState} from "@/api/manageRun";
 
-const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn(), pulse: vi.fn(), people: vi.fn(), banners: vi.fn(), config: vi.fn(), attachments: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), finish: vi.fn(), banner: vi.fn(), pulse: vi.fn(), people: vi.fn(), banners: vi.fn(), config: vi.fn(), attachments: vi.fn()}));
 vi.mock("@/api/manage", async importOriginal => ({...await importOriginal<typeof import("@/api/manage")>(), getManageConfig: () => api.config()}));
 vi.mock("@/api/manageChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: () => api.attachments()}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(),
-    getRunState: () => api.get(), getRunPulse: () => api.pulse(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args)}));
+    getRunState: () => api.get(), getRunPulse: () => api.pulse(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args), finishRun: (...args: unknown[]) => api.finish(...args)}));
 vi.mock("@/api/manageParticipants", async importOriginal => ({...await importOriginal<typeof import("@/api/manageParticipants")>(), getManageParticipants: () => api.people()}));
 vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args), getManageBanners: () => api.banners()}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
@@ -181,6 +181,32 @@ describe("the extension and the announcement", () => {
         api.banner.mockResolvedValue({});
         fireEvent.click(screen.getAllByRole("button", {name: "Оголосити"}).find(button => button.closest("dialog"))!);
         await waitFor(() => expect(api.banner).toHaveBeenCalledWith("e1", expect.objectContaining({Text: "Lunch at 13:00", Audience: "participants", Level: "info", IsActive: true})));
+    });
+});
+
+describe("the finish by hand", () => {
+    const running = () => state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", EndAt: "2026-10-01T18:00:00Z", Press: null});
+    it("finishes only after the confirmation, and then no run button is left", async () => {
+        mount(running());
+        fireEvent.click(await screen.findByRole("button", {name: "Завершити зараз"}));
+        expect(screen.getByText("Завершити захід зараз?")).toBeTruthy();
+        expect(api.finish).not.toHaveBeenCalled();
+        const over = state({Phase: "closed", EndAt: "2026-10-01T10:00:00Z", Press: null});
+        api.finish.mockResolvedValue(over);
+        api.get.mockResolvedValue(over);
+        fireEvent.click(screen.getAllByRole("button", {name: "Завершити зараз"}).find(button => button.closest("dialog"))!);
+        await waitFor(() => expect(api.finish).toHaveBeenCalledWith("e1"));
+        expect(await screen.findByText(/Захід завершено о/)).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Продовжити на…"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Завершити зараз"})).toBeNull();
+    });
+    it("keeps the dialog with the reason when the finish is refused", async () => {
+        mount(running());
+        fireEvent.click(await screen.findByRole("button", {name: "Завершити зараз"}));
+        api.finish.mockRejectedValue(new Error("down"));
+        fireEvent.click(screen.getAllByRole("button", {name: "Завершити зараз"}).find(button => button.closest("dialog"))!);
+        expect((await screen.findByRole("alert")).textContent).toBeTruthy();
+        expect(screen.getByText("Завершити захід зараз?")).toBeTruthy();
     });
 });
 
