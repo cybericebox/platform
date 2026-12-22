@@ -17,7 +17,7 @@ import {labLifecycleKey, newestLab, questionLabPinKey, rememberLab, rememberRunt
 import {ChevronDown, Lightbulb, Network, Shield} from "lucide-react";
 import {ApiErrorCode, apiErrorMessage} from "@/api/apiErrors";
 import {
-    challengeAttachmentUrl, challengeFiles, getOwnChallengeLab, ParticipantChallengeError, submitChallenge, unlockChallengeHint,
+    challengeAttachmentUrl, challengeFiles, challengeMediaUrl, markTheoryRead, getOwnChallengeLab, ParticipantChallengeError, submitChallenge, unlockChallengeHint,
     type BoardStage, type ChallengeHint, type OwnChallenge, type ChallengeSubmission,
 } from "@/api/participantChallenges";
 import {reportTaskOpened} from "@/api/taskOpenedBeacon";
@@ -29,6 +29,9 @@ import {getTestRunLengths, initialLength, testRunLengthsKey} from "@/api/testRun
 import {moderatorFileUrl, submitModeratorFlag, type ModeratorSubmission} from "@/api/moderatorsBoard";
 import {getModeratorChallengeLab, type LabRuntime} from "@/api/manageLabs";
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
+import {ChoiceAnswer} from "./ChoiceAnswer";
+import {TheoryContent} from "./TheoryContent";
+import {choiceInput, isChoice, lastAnswerText, noChoice, type Choice} from "./answerChoice";
 import {EventLoading} from "@/components/event/EventLoading";
 import {richTextHasContent, richTextVariableNames} from "@/components/event/content/richTextState";
 import {useEventVpn} from "@/components/event/vpn/EventVpn";
@@ -98,6 +101,7 @@ function submitMessage(error: unknown): Message {
         if (error.code === ApiErrorCode.TeamNotAdmitted) return {text: t("challenges.hint.error.notAdmitted"), tone: "warn"};
         if (error.code === ApiErrorCode.AnswerTooLong) return {text: apiErrorMessage(error.code, t("challenges.submit.failed")), tone: "error"};
         if (error.code === ApiErrorCode.AttemptLimitReached) return {text: t("challenges.modal.attemptsExhausted"), tone: "warn"};
+        if (error.code === ApiErrorCode.AnswerInvalid) return {text: t("challenges.answers.stale"), tone: "warn"};
         if (error.code === ApiErrorCode.StageClosed) return {text: t("challenges.submit.stageClosed"), tone: "warn"};
         if (error.code === ApiErrorCode.QuestionWithdrawn) return {text: t("challenges.modal.withdrawn"), tone: "warn"};
         // The same answer is still being processed after the automatic tries: the server is busy, the same key may be sent again.
@@ -261,6 +265,12 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const flagRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
     // A flag is one line (ICE{...}); a text, several lines. The longest answer in bytes is what the server says for the question.
     const isText = challenge?.Snapshot.answer.type === "text";
+    // Theory is only read; the choice kinds are answered with marks instead of a typed value.
+    const theory = challenge?.Snapshot.kind === "theory";
+    const choiceKind = !!challenge && isChoice(challenge.Snapshot.answer.type);
+    const choiceRef = useRef<HTMLDivElement>(null);
+    const [choice, setChoice] = useState<Choice>(noChoice);
+    const [readHere, setReadHere] = useState(false);
     const maxBytes = challenge?.AnswerMaxBytes ?? null;
     const taskTabRef = useRef<HTMLButtonElement>(null);
     const solvesTabRef = useRef<HTMLButtonElement>(null);
@@ -378,7 +388,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const runtime = runtimeWithdrawn || isPreview && (!previewRunStarted || lab.data?.previewRunID !== previewRunID) ? undefined : lab.data;
     const labLink = useLabLink(eventID, challengeID, moderators, effectiveLifecycle ?? undefined, runtimeWithdrawn, isPreview ? selectionID : undefined);
     // The moderators board lists its own team's solves; participants see them only when the event shows counts.
-    const solvesVisible = isPreview || moderators || (challenge?.SolveCount !== null && challenge?.SolveCount !== undefined);
+    const solvesVisible = !theory && (isPreview || moderators || (challenge?.SolveCount !== null && challenge?.SolveCount !== undefined));
 
     // A new challenge starts on its task tab with a clean flag form.
     const [shownID, setShownID] = useState(challengeID);
@@ -386,6 +396,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         setShownID(challengeID);
         setTab("task");
         setAnswer("");
+        setChoice(noChoice);
+        setReadHere(false);
         setMessage(null);
         setRejected(null);
         setAccepted(false);
@@ -401,6 +413,16 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     }, [waiting]);
     const waitSeconds = Math.max(0, Math.ceil((waitUntil - now) / 1000));
 
+    // Seen to the end: the mark is this person's own, so only the server's refusal keeps it away.
+    const markRead = async () => {
+        if (!challengeID) return;
+        try {
+            await markTheoryRead(eventID, challengeID);
+            setReadHere(true);
+            onRejected?.();
+        } catch {/* The next opening tries again. */}
+    };
+
     async function submit(event: FormEvent) {
         event.preventDefault();
         await send();
@@ -408,13 +430,16 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
 
     async function send() {
         if (!challenge || busy || waiting) return;
-        const value = answer.trim();
+        const focusField = () => choiceKind ? choiceRef.current?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)")?.focus() : flagRef.current?.focus();
+        const chosen = choiceKind ? choiceInput(challenge.Snapshot.answer, choice) : null;
+        const value = choiceKind ? (chosen ? JSON.stringify(chosen) : "") : answer.trim();
         if (!value) {
-            setMessage({text: t(isText ? "challenges.modal.answerEmpty" : "challenges.modal.flagEmpty"), tone: "error"});
-            flagRef.current?.focus();
+            const kind = challenge.Snapshot.answer.type;
+            setMessage({text: t(kind === "one" ? "challenges.answers.emptyOne" : kind === "many" ? "challenges.answers.emptyMany" : kind === "match" ? "challenges.answers.emptyMatch" : isText ? "challenges.modal.answerEmpty" : "challenges.modal.flagEmpty"), tone: "error"});
+            focusField();
             return;
         }
-        if (maxBytes !== null && answerBytes(value) > maxBytes) {
+        if (!choiceKind && maxBytes !== null && answerBytes(value) > maxBytes) {
             setMessage({text: t("challenges.modal.answerTooLong", {max: maxBytes}), tone: "error"});
             flagRef.current?.focus();
             return;
@@ -426,12 +451,13 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         const currentSession = () => !!scope && cache.find({queryKey: scope.queryKey, exact: true}) === scope;
         if (submitKey.current?.answer !== value) submitKey.current = {answer: value, key: crypto.randomUUID()};
         const key = submitKey.current.key;
+        const sent = chosen ?? value;
         setBusy(true);
         setMessage(null);
         try {
-            const result = isPreview ? await submitPreviewFlag(eventID, challenge, value) : moderators
-                ? await submitModeratorFlag(eventID, challenge.EventChallengeID, value)
-                : await submitChallenge(eventID, challenge.EventChallengeID, value, key);
+            const result = isPreview ? await submitPreviewFlag(eventID, challenge, sent) : moderators
+                ? await submitModeratorFlag(eventID, challenge.EventChallengeID, sent)
+                : await submitChallenge(eventID, challenge.EventChallengeID, sent, key);
             if (submitKey.current?.key === key) submitKey.current = null;
             if (!currentSession()) return;
             if (result.Lab) rememberLab(queryClient, cacheMode, eventID, result.Lab);
@@ -449,9 +475,9 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 onRejected?.();
             } else {
                 // The refused answer stays in the field: the «last answer» above it would only repeat it.
-                setRejected(value);
-                setMessage({text: t(isText ? "challenges.modal.answerRejected" : "challenges.modal.flagRejected"), tone: "error"});
-                flagRef.current?.focus();
+                setRejected(choiceKind ? null : value);
+                setMessage({text: t(isText || choiceKind ? "challenges.modal.answerRejected" : "challenges.modal.flagRejected"), tone: "error"});
+                focusField();
                 if (!moderators) {
                     setSpend(current => spendAttempt(challenge, current));
                     onRejected?.();
@@ -459,7 +485,9 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             }
         } catch (error) {
             if (!currentSession()) return;
-            if (error instanceof ParticipantChallengeError && error.code === ApiErrorCode.StageClosed) {
+            if (error instanceof ParticipantChallengeError && (error.code === ApiErrorCode.StageClosed || error.code === ApiErrorCode.AnswerInvalid)) {
+                // The marks may name items that are gone: the person chooses again on what the board brings.
+                if (error.code === ApiErrorCode.AnswerInvalid) setChoice(noChoice);
                 setMessage(submitMessage(error));
                 onRejected?.();
             } else if (error instanceof ParticipantChallengeError && error.code === ApiErrorCode.AttemptLimitReached) {
@@ -550,7 +578,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         ? <div className="event-task__answer-state">
             {challenge.LastAnswer && challenge.LastAnswer.Answer !== rejected && <figure className="event-task__last-answer">
                 <figcaption>{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer")}</figcaption>
-                <p>{challenge.LastAnswer.Answer}</p>
+                <p>{lastAnswerText(challenge.Snapshot.answer, challenge.LastAnswer.Answer)}</p>
             </figure>}
             {challenge.ReviewReturnReason
                 ? <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>
@@ -597,9 +625,10 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             <header className="ib-cmodal__head">
                 <h2 className="ib-cmodal__title" id={`${id}-t`} tabIndex={-1} ref={titleRef}>{challenge.Snapshot.name}</h2>
                 <p className="ib-cmodal__meta">
-                    {!inline && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
+                    {theory && <span className="ib-tag">{t("challenges.theory.label")}</span>}
+                    {!inline && !theory && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
                     {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
-                    {showDifficulty && !inline && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
+                    {showDifficulty && !inline && !theory && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
                     {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
                     {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
                     {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
@@ -634,7 +663,12 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             </div>}
             <div className="ib-cmodal__task-pane" id={`${id}-p1`} role="tabpanel" aria-labelledby={`${id}-tab1`} hidden={tab !== "task"}>
             <div className="ib-cmodal__body">
-                <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>
+                {theory ? <>
+                    <TheoryContent key={challenge.EventChallengeID} blocks={challenge.Snapshot.content ?? []} fileUrl={fileUrl}
+                        mediaUrl={fileID => isPreview || moderators ? fileUrl(fileID) : challengeMediaUrl(eventID, challengeID!, fileID)}
+                        onSeen={mode === "participant" && !isPreview && !challenge.Read && !challenge.Closed ? () => void markRead() : undefined} />
+                    {(challenge.Read || readHere) && <p className="event-theory__done" role="status">{ICON.check}{t("challenges.theory.done")}</p>}
+                </> : <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>}
                 {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} teamMode={teamMode} moderators={moderators} isPreview={isPreview} />}
                 {!inline && challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
@@ -649,19 +683,22 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 </section>}
 
 
-                {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed || withdrawn} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
+                {!theory && hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed || withdrawn} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
                 {withdrawn && <p className="event-cmodal__closed" role="status">{t("challenges.modal.withdrawn")}</p>}
-                {(solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
-                {!solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
+                {!theory && (solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
+                {!theory && !solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>
-                {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
-                {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
+                {!theory && !solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
+                {!theory && !solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
                     {answerHistory}
-                    <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.answer")}</label>
+                    {choiceKind ? <div ref={choiceRef}><ChoiceAnswer answer={challenge.Snapshot.answer} value={choice} disabled={exhausted} name={`${id}-choice`} describedBy={`${id}-msg`}
+                        onChange={next => { setChoice(next); if (message?.tone === "error" || message?.retry) setMessage(null); if (moderators) setAccepted(false); }} /></div>
+                        : <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.answer")}</label>}
+                    {choiceKind && left !== null && left > 0 && <p className="ib-cmodal__hint">{tPlural("challenges.answers.left", left)}</p>}
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">
-                            {isText
+                            {choiceKind ? null : isText
                                 ? <textarea ref={flagRef} className="ib-input ib-cmodal__text" id={`${id}-flag`} name="answer" rows={5} placeholder={challenge.Snapshot.answer.input_hint} autoComplete="off"
                                     aria-describedby={`${id}-msg`} aria-invalid={message?.tone === "error"} value={answer} disabled={exhausted}
                                     onKeyDown={event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void send(); } }}
@@ -672,14 +709,14 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                             {isText && maxBytes !== null && <small className={`ib-cmodal__count${answerBytes(answer.trim()) > maxBytes ? " is-over" : ""}`} aria-hidden="true">{answerBytes(answer.trim())} / {maxBytes}</small>}
                             {/* Under the field, never under the button. While waiting, the visible countdown ticks silently; one status announces the full wait once. */}
                             <p className={`ib-cmodal__msg${waiting ? " is-warn" : message ? ` is-${message.tone}` : ""}`} id={`${id}-msg`} role={waiting ? undefined : "alert"}>
-                                {waiting ? <span aria-hidden="true">{t("challenges.modal.rateLimited", {seconds: waitSeconds})}</span> : exhausted ? t("challenges.modal.attemptsExhausted") : message?.text}
+                                {waiting ? <span aria-hidden="true">{t("challenges.modal.rateLimited", {seconds: waitSeconds})}</span> : exhausted ? t(choiceKind ? "challenges.answers.exhausted" : "challenges.modal.attemptsExhausted") : message?.text}
                             </p>
                         </div>
                         <EventButton className="ib-btn ib-btn--primary" type="submit" disabled={waiting || exhausted} busy={busy} busyLabel={t("common.busy.checking")}>{t("challenges.modal.submit")}</EventButton>
                     </div>
                     {!waiting && !exhausted && message?.retry && <EventButton className="ib-btn ib-btn--sm" onClick={() => void send()}>{t("error.overloaded.retry")}</EventButton>}
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
-                    {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
+                    {choiceKind ? null : inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
                 </form>}
                 {inline && challenge.Infrastructure && labBlocked.length > 0 && !moderators && <section className="event-machines"><BlockedLines items={labBlocked} /></section>}
                 {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}

@@ -18,7 +18,7 @@ export async function downloadAttachment(url: string, filename: string): Promise
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-export function AttachmentDownload({url, name, size}: {url: string; name: string; size: number}) {
+export function AttachmentDownload({url, name, size}: {url: string; name: string; size?: number}) {
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
     const errorID = useId();
@@ -27,7 +27,7 @@ export function AttachmentDownload({url, name, size}: {url: string; name: string
             if (busy) return;
             setBusy(true); setFailed(false);
             void downloadAttachment(url, name).catch(() => setFailed(true)).finally(() => setBusy(false));
-        }}><span className="ib-cmodal__file-icon" aria-hidden="true">{busy ? <BusyMark /> : <Download />}</span><span className="ib-cmodal__file-text"><span>{name}</span><span className="ib-cmodal__size"><span aria-hidden={busy || undefined}>{formatFileSize(size)}</span><span className="ib-cmodal__download-status" aria-hidden={!busy || undefined} role={busy ? "status" : undefined}>{t("common.busy.downloading")}</span></span></span></button>
+        }}><span className="ib-cmodal__file-icon" aria-hidden="true">{busy ? <BusyMark /> : <Download />}</span><span className="ib-cmodal__file-text"><span>{name}</span><span className="ib-cmodal__size"><span aria-hidden={busy || undefined}>{size === undefined ? "" : formatFileSize(size)}</span><span className="ib-cmodal__download-status" aria-hidden={!busy || undefined} role={busy ? "status" : undefined}>{t("common.busy.downloading")}</span></span></span></button>
         {failed && <p id={errorID} role="alert" className="ib-cmodal__msg is-error">{t("challenges.file.failed")}</p>}
     </>;
 }

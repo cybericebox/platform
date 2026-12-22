@@ -30,7 +30,7 @@ function send(url: URL, init: RequestInit = {}): Promise<Response> {
     headers.host = "api.example.test";
     if (!headers.origin) headers.origin = origin.value;
     if (current !== "anon") headers.cookie = COOKIE_NAME + "=" + encodeURIComponent(users[current].cookie);
-    const body = init.body == null ? undefined : typeof init.body === "string" ? init.body : init.body instanceof URLSearchParams ? init.body.toString() : undefined;
+    const body = init.body == null ? undefined : typeof init.body === "string" || init.body instanceof Uint8Array ? init.body : init.body instanceof URLSearchParams ? init.body.toString() : undefined;
     if (body !== undefined) headers["content-length"] = String(Buffer.byteLength(body));
     const actor = current;
     return new Promise((resolve, reject) => {

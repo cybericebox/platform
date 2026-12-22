@@ -1,10 +1,11 @@
 "use client";
 
 import {useRef, useState, type ComponentProps} from "react";
-import {Check, ChevronLeft} from "lucide-react";
+import {BookOpen, Check, ChevronLeft} from "lucide-react";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
 import {t} from "@/i18n/t";
 import {ChallengeModal} from "./ChallengeModal";
+import {isDone, isTheory} from "./challengeBoardModel";
 import type {BigTask} from "./bigTaskModel";
 
 type ModalProps = Omit<ComponentProps<typeof ChallengeModal>, "challenge" | "stage" | "inline" | "onClose" | "onOpeningChange">;
@@ -12,7 +13,7 @@ type ModalProps = Omit<ComponentProps<typeof ChallengeModal>, "challenge" | "sta
 // A big task is an exercise, a question is its task. Left: the questions with their points and a check when solved;
 // right: the open question (text, files, hints, the answer field, the machines). On a phone one of the two shows.
 export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: BoardStage[]; modal: ModalProps; onBack: () => void}) {
-    const first = task.challenges.find(item => !item.SolvedAt && !item.Locked) ?? task.challenges[0];
+    const first = task.challenges.find(item => !isDone(item) && !item.Locked) ?? task.challenges[0];
     // A task page opened by a link may name its question (?q=…); the choice is kept there for a reload.
     const [chosen, setChosen] = useState<string | null>(() => {
         const wanted = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("q");
@@ -40,14 +41,15 @@ export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: 
         <nav className="event-task__list" aria-label={task.title}>
             <button type="button" className="event-task__back" onClick={onBack}><ChevronLeft aria-hidden="true" /><span>{task.title}</span></button>
             <ol>{task.challenges.map((item, index) => {
-                const solved = !!item.SolvedAt;
+                const theory = isTheory(item);
+                const solved = isDone(item);
                 return <li key={item.EventChallengeID}>
                     <button type="button" className="event-task__row" ref={node => {if (node) rowRefs.current.set(item.EventChallengeID, node); else rowRefs.current.delete(item.EventChallengeID);}} aria-current={item.EventChallengeID === current?.EventChallengeID ? "true" : undefined} disabled={item.Locked} onClick={() => choose(item)}>
                         <span className="event-task__idx ib-num">{index + 1}</span>
                         <span className="event-task__name">{item.Snapshot.name}</span>
                         {solved ? <Check className="event-task__ok" aria-hidden="true" /> : <span aria-hidden="true" />}
-                        <span className="ib-sr">{solved ? t("challenges.modal.solved") : item.Locked ? t("challenges.big.closed") : ""}</span>
-                        <span className="event-task__pts ib-num">{item.Points}</span>
+                        <span className="ib-sr">{solved ? t(theory ? "challenges.theory.done" : "challenges.modal.solved") : item.Locked ? t("challenges.big.closed") : ""}</span>
+                        {theory ? <span className="event-task__pts"><BookOpen className="event-task__book" role="img" aria-label={t("challenges.theory.label")} /></span> : <span className="event-task__pts ib-num">{item.Points}</span>}
                     </button>
                 </li>;
             })}</ol>

@@ -1,7 +1,7 @@
 import type {BigTaskInfo, OwnChallenge} from "@/api/participantChallenges";
 import {richTextPlainText} from "@/components/event/content/richTextState";
 import {t} from "@/i18n/t";
-import {formatClock} from "./challengeBoardModel";
+import {formatClock, isTheory} from "./challengeBoardModel";
 
 // What keeps a closed big task closed, in the words of the list: the one thing that opens it.
 export type BigTaskLock =
@@ -25,7 +25,9 @@ function lockOf(info: BigTaskInfo): BigTaskLock | null {
     return {kind: "other"};
 }
 
-function progress(questions: OwnChallenge[], info?: BigTaskInfo) {
+function progress(all: OwnChallenge[], info?: BigTaskInfo) {
+    // Theory is read, not solved: it is not in «N of M».
+    const questions = all.filter(challenge => !isTheory(challenge));
     const solved = info ? info.Solved : questions.filter(isSolved).length;
     const total = info?.Total ?? questions.length;
     const percent = total > 0 ? Math.round(solved / total * 100) : 0;
