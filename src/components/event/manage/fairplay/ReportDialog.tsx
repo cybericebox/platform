@@ -16,7 +16,9 @@ export const machinesLine = (report: Report): string => {
     const machines = report.Context.machines;
     if (!machines) return "";
     const parts = [t("manage.fairplay.machines", {ready: machines.ready ?? 0, desired: machines.desired ?? 0})];
-    if (machines.failure) parts.push(machines.failure);
+    // The failure is a code: shown in words from the lab catalog, an unknown code is not shown.
+    const failure = machines.failure ? t(`lab.live.failure.${machines.failure}`) : "";
+    if (failure && failure !== `lab.live.failure.${machines.failure}`) parts.push(failure);
     return parts.join(" · ");
 };
 
@@ -62,25 +64,27 @@ export function ReportDialog({report, taskNames, canDecide, canAnswer, onCase, o
         finally { setBusy(""); }
     }
 
+    const footer = mayAnswer || canDecide ? <>
+        {canDecide && (report.OpenedCaseID
+            ? <button type="button" className="ib-btn event-fairplay__foot-left" onClick={() => onCase(report.OpenedCaseID!)}>{t("manage.fairplay.goToCase")}</button>
+            : <EventButton type="button" className="ib-btn event-fairplay__foot-left" busy={busy === "case"} busyLabel={t("manage.fairplay.opening")} onClick={() => void openCase()}>{t("manage.fairplay.openCase")}</EventButton>)}
+        {mayAnswer && <EventButton type="submit" form="fp-answer-form" className="ib-btn ib-btn--primary" busy={busy === "answer"} busyLabel={t("common.busy.sending")}>{t("manage.fairplay.sendAnswer")}</EventButton>}
+    </> : undefined;
     return <DialogModal open onClose={onClose} size="md" title={t(report.Kind === "appeal" ? "manage.fairplay.kind.appeal" : "manage.fairplay.kind.problem")}
         description={[report.TeamName, report.ChallengeID ? taskNames[report.ChallengeID] : "", when(report.CreatedAt)].filter(Boolean).join(" · ")}
-        footer={<button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>}>
+        footer={footer}>
         <div className="event-fairplay">
             {notice && <p className="ib-form__error" role="alert">{notice}</p>}
             <p className="event-fairplay__body">{report.Body}</p>
             {line && <p className="event-fairplay__meta">{line}</p>}
             {report.Status === "answered" && <section aria-labelledby="fp-answer"><h3 id="fp-answer">{t("manage.fairplay.answer")}</h3><p className="event-fairplay__body">{report.Answer}</p><p className="event-fairplay__meta">{when(report.AnsweredAt)}</p></section>}
-            {mayAnswer && <form className="event-fairplay__form" onSubmit={event => void send(event)} noValidate>
+            {mayAnswer && <form id="fp-answer-form" className="event-fairplay__form" onSubmit={event => void send(event)} noValidate>
                 <div className={`ib-field${error ? " is-invalid" : ""}`}>
                     <label className="ib-field__label" htmlFor="fp-answer-text">{t("manage.fairplay.answer")}</label>
                     <textarea id="fp-answer-text" className="ib-input" rows={4} maxLength={MAX_FAIRPLAY_ANSWER} value={answer} aria-invalid={!!error} aria-describedby={error ? "fp-answer-error" : undefined} onChange={event => {setAnswer(event.target.value); setError("");}} />
                     {error && <p className="ib-field__error" id="fp-answer-error" role="alert">{error}</p>}
                 </div>
-                <div className="event-fairplay__actions"><EventButton type="submit" className="ib-btn ib-btn--primary" busy={busy === "answer"} busyLabel={t("common.busy.sending")}>{t("manage.fairplay.sendAnswer")}</EventButton></div>
             </form>}
-            {canDecide && (report.OpenedCaseID
-                ? <div><button type="button" className="ib-btn" onClick={() => onCase(report.OpenedCaseID!)}>{t("manage.fairplay.goToCase")}</button></div>
-                : <div><EventButton type="button" className="ib-btn" busy={busy === "case"} busyLabel={t("manage.fairplay.opening")} onClick={() => void openCase()}>{t("manage.fairplay.openCase")}</EventButton></div>)}
         </div>
     </DialogModal>;
 }

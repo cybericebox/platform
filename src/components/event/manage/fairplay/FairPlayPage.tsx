@@ -18,8 +18,10 @@ const all = "all";
 
 // «Чесна гра»: the cases (facts about one or two teams, one decision with a reason) and the reports of the teams.
 export function FairPlayPage() {
-    const {event, canManage} = useManager();
+    const {event, canManage, keys} = useManager();
     const eventID = event.EventID;
+    // The decision is the jury's (event.verdicts.decide); an organiser with the sensitive level only reads the facts.
+    const canDecide = keys ? keys.includes("event.verdicts.decide") : canManage;
     const [tab, setTab] = useState<Tab>("cases");
     const [openCase, setOpenCase] = useState<string | null>(null);
     const [openReport, setOpenReport] = useState<Report | null>(null);
@@ -31,8 +33,8 @@ export function FairPlayPage() {
             {(["cases", "reports"] as const).map(item => <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{t(`manage.fairplay.tab.${item}`)}</button>)}
         </div>
         {tab === "cases" ? <CasesTab eventID={eventID} onOpen={setOpenCase} /> : <ReportsTab eventID={eventID} onOpen={setOpenReport} />}
-        {openCase && <CaseDialog key={openCase} caseID={openCase} taskNames={taskNames} canDecide={canManage} onClose={() => setOpenCase(null)} />}
-        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canDecide={canManage} canAnswer={canManage} onCase={id => {setOpenReport(null); setTab("cases"); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
+        {openCase && <CaseDialog key={openCase} caseID={openCase} taskNames={taskNames} canDecide={canDecide} onClose={() => setOpenCase(null)} />}
+        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canDecide={canDecide} canAnswer={canManage || canDecide} onCase={id => {setOpenReport(null); setTab("cases"); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
     </div>;
 }
 
@@ -49,12 +51,12 @@ function CasesTab({eventID, onOpen}: {eventID: string; onOpen: (id: string) => v
             <div className="ib-seg" role="group" aria-label={t("manage.fairplay.status")}>{CASE_STATUSES.map(item => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)}>{t(`manage.fairplay.status.${item}`)}</button>)}</div>
             <EventSelect prefix={t("manage.fairplay.filter.rule")} ariaLabel={t("manage.fairplay.filter.rule")} value={rule} options={[{value: all, label: t("manage.fairplay.filter.all")}, ...CASE_RULES.map(value => ({value, label: ruleLabel(value)}))]} onValueChange={setRule} />
         </>}
-        head={<tr><th scope="col">{t("manage.fairplay.col.case")}</th><th scope="col">{t("manage.fairplay.col.teams")}</th><th scope="col" className="ib-num">{t("manage.fairplay.col.facts")}</th><th scope="col">{t("manage.fairplay.col.opened")}</th><th scope="col">{t("manage.fairplay.col.result")}</th></tr>}>
+        head={<tr><th scope="col">{t("manage.fairplay.col.case")}</th><th scope="col">{t("manage.fairplay.col.teams")}</th><th scope="col" className="ib-num">{t("manage.fairplay.col.facts")}</th><th scope="col">{t("manage.fairplay.col.opened")}</th>{status === "decided" && <th scope="col">{t("manage.fairplay.col.result")}</th>}</tr>}>
         <tbody>{items.map(item => <tr key={item.ID} className="is-clickable" tabIndex={0} onClick={() => onOpen(item.ID)} onKeyDown={key => {if (key.key === "Enter" || key.key === " ") {key.preventDefault(); onOpen(item.ID);}}} aria-label={`${ruleLabel(item.Rule)}: ${teams(item)}`}>
             <td><span className="event-manage-table__person"><strong>{ruleLabel(item.Rule)}</strong><small>{levelLabel(item.Level)}{item.Sequence > 1 ? ` · ${t("manage.fairplay.sequence", {number: item.Sequence})}` : ""}</small></span></td>
             <td>{teams(item)}</td><td className="ib-num">{item.FactCount}</td>
             <td className="event-manage-table__nowrap">{when(item.OpenedAt)}</td>
-            <td>{item.Status === "open" ? "" : item.Status === "withdrawn" ? t("manage.fairplay.status.withdrawn") : outcomeLabel(item.Outcome)}</td>
+            {status === "decided" && <td>{outcomeLabel(item.Outcome)}</td>}
         </tr>)}</tbody>
     </ManageTable>;
 }

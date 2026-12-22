@@ -26,7 +26,7 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
     const queryClient = useQueryClient();
     const query = useQuery({queryKey: ["event-fairplay-case", eventID, caseID], queryFn: () => getCase(eventID, caseID), retry: false, refetchOnWindowFocus: false});
     const [revising, setRevising] = useState(false);
-    const [outcome, setOutcome] = useState<Outcome>(0);
+    const [outcome, setOutcome] = useState<Outcome | null>(null);
     const [reason, setReason] = useState("");
     const [taskID, setTaskID] = useState("");
     const [userID, setUserID] = useState("");
@@ -44,13 +44,17 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
     const factTasks = [...new Set((data?.Facts ?? []).map(fact => fact.ChallengeID).filter((value): value is string => !!value))];
     const deciding = canDecide && !!data && (data.Status === "open" || revising);
 
+    // The task an annulment is about: the one task of the facts, or the one picked among several.
+    const annulTask = factTasks.length === 1 ? factTasks[0] : taskID;
     function input(): DecisionInput {
-        return {Outcome: outcome, Reason: reason.trim(), ...(outcome >= 2 && subject ? {TeamID: subject.ID} : {}), ...(outcome === 2 ? {ChallengeID: taskID} : {}), ...(outcome === 5 ? {UserID: userID} : {})};
+        if (outcome === null) throw new Error("no outcome");
+        return {Outcome: outcome, Reason: reason.trim(), ...(outcome >= 2 && subject ? {TeamID: subject.ID} : {}), ...(outcome === 2 ? {ChallengeID: annulTask} : {}), ...(outcome === 5 ? {UserID: userID} : {})};
     }
     function validate(): boolean {
         const next: Fields = {};
+        if (outcome === null) return false;
         if (outcome !== 0 && !reason.trim()) next.reason = t("manage.fairplay.reasonRequired");
-        if (outcome === 2 && !taskID) next.target = t("manage.fairplay.pickTask");
+        if (outcome === 2 && !annulTask) next.target = t("manage.fairplay.pickTask");
         if (outcome === 5 && !userID) next.target = t("manage.fairplay.pickPerson");
         setErrors(next);
         return Object.keys(next).length === 0;
@@ -59,14 +63,14 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
         formEvent.preventDefault();
         if (busy || !validate()) return;
         // The heavy outcomes (the answer, the team, the person) are asked about once more.
-        if (outcome >= 2) setAsking(true); else void send();
+        if (outcome !== null && outcome >= 2) setAsking(true); else void send();
     }
     async function send() {
         setBusy(true); setNotice("");
         try {
             await (revising ? reviseCase : decideCase)(eventID, caseID, input());
             await Promise.all([queryClient.invalidateQueries({queryKey: ["event-fairplay-case", eventID, caseID]}), queryClient.invalidateQueries({queryKey: ["event-fairplay-cases", eventID]}), queryClient.invalidateQueries({queryKey: ["event-fairplay-reports", eventID]})]);
-            setAsking(false); setRevising(false); setReason(""); setErrors({});
+            setAsking(false); setRevising(false); setOutcome(null); setReason(""); setErrors({});
             toast.success(t("manage.fairplay.decided"));
         } catch (failure) {
             setAsking(false);
@@ -79,7 +83,11 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
         } finally { setBusy(false); }
     }
 
-    const footer = <button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>;
+    // The foot holds the one main button (the form is above it); nothing is chosen in advance, so it waits for a choice.
+    const footer = deciding ? <>
+        {revising && <button type="button" className="ib-btn event-fairplay__foot-left" disabled={busy} onClick={() => {setRevising(false); setOutcome(null); setErrors({});}}>{t("common.cancel")}</button>}
+        <EventButton type="submit" form="fp-decision-form" className="ib-btn ib-btn--primary" disabled={outcome === null} busy={busy && !asking} busyLabel={t("common.busy.saving")}>{t("manage.fairplay.save")}</EventButton>
+    </> : undefined;
     return <DialogModal open onClose={onClose} size="lg" title={data ? ruleLabel(data.Rule) : t("manage.fairplay.case")} description={data ? data.Teams.map(team => team.Name).join(" · ") : undefined} footer={footer}>
         {query.isError && !data ? <EventLoadError message={t("manage.fairplay.caseFailed")} error={query.error} onRetry={() => void query.refetch()} />
             : !data ? <EventLoading event={event} />
@@ -94,8 +102,8 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                     <div className="event-fairplay__table" role="region" tabIndex={0} aria-label={t("manage.fairplay.timelineLabel")}><table>
                         <thead><tr><th scope="col">{t("manage.fairplay.col.task")}</th><th scope="col">{subject.Name}</th><th scope="col">{related.Name}</th><th scope="col">{t("manage.fairplay.col.wrong")}</th><th scope="col">{t("manage.fairplay.col.gap")}</th></tr></thead>
                         <tbody>{timeline.data.map(row => <tr key={row.challenge_id}>
-                            <td>{row.challenge_name || task(row.challenge_id)}</td><td className="ib-num">{when(row.solved_a)}</td><td className="ib-num">{when(row.solved_b)}</td>
-                            <td className="ib-num">{row.wrong_a} / {row.wrong_b}</td><td className="ib-num">{durationText(row.difference_seconds)}</td></tr>)}</tbody>
+                            <td data-label={t("manage.fairplay.col.task")}>{row.challenge_name || task(row.challenge_id)}</td><td className="ib-num" data-label={subject.Name}>{when(row.solved_a)}</td><td className="ib-num" data-label={related.Name}>{when(row.solved_b)}</td>
+                            <td className="ib-num" data-label={t("manage.fairplay.col.wrong")}>{row.wrong_a} / {row.wrong_b}</td><td className="ib-num" data-label={t("manage.fairplay.col.gap")}>{durationText(row.difference_seconds)}</td></tr>)}</tbody>
                     </table></div>}
                 </section>}
                 {data.Decisions.length > 0 && <section aria-labelledby="fp-decisions"><h3 id="fp-decisions">{t("manage.fairplay.decisions")}</h3>
@@ -103,14 +111,15 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                     {data.TeamMessage && <p className="event-fairplay__message">{t("manage.fairplay.teamHeard", {text: data.TeamMessage})}</p>}
                 </section>}
                 {canDecide && data.Status !== "withdrawn" && !deciding && <div><button type="button" className="ib-btn" onClick={() => setRevising(true)}>{t("manage.fairplay.revise")}</button></div>}
-                {deciding && <form className="event-fairplay__form" onSubmit={submit} noValidate>
+                {deciding && <form id="fp-decision-form" className="event-fairplay__form" onSubmit={submit} noValidate>
                     <fieldset>
                         <legend>{revising ? t("manage.fairplay.reviseTitle") : t("manage.fairplay.decision")}</legend>
-                        <div className="event-manage-choice-group">{OUTCOMES.map(value => <label key={value}><input type="radio" name="fp-outcome" checked={outcome === value} onChange={() => {setOutcome(value); setErrors({});}} /><span><strong>{outcomeAction(value)}</strong></span></label>)}</div>
+                        <div className="event-fairplay__choices" role="radiogroup" aria-label={t("manage.fairplay.decision")}>{OUTCOMES.filter(value => value !== 2 || factTasks.length > 0).map(value => <label key={value}><input type="radio" name="fp-outcome" checked={outcome === value} onChange={() => {setOutcome(value); setErrors({});}} /><span>{outcomeAction(value)}</span></label>)}</div>
                         {errors.outcome && <p className="ib-field__error" role="alert">{errors.outcome}</p>}
                     </fieldset>
                     {outcome === 2 && <div className={`ib-field${errors.target ? " is-invalid" : ""}`}><span className="ib-field__label">{t("manage.fairplay.whichTask")}</span>
-                        <EventSelect ariaLabel={t("manage.fairplay.whichTask")} value={taskID} placeholder={t("manage.fairplay.pickTask")} options={factTasks.map(value => ({value, label: task(value)}))} onValueChange={value => {setTaskID(value); setErrors({});}} />
+                        {factTasks.length === 1 ? <p className="event-fairplay__body">{task(factTasks[0])}</p>
+                            : <EventSelect ariaLabel={t("manage.fairplay.whichTask")} value={taskID} placeholder={t("manage.fairplay.pickTask")} options={factTasks.map(value => ({value, label: task(value)}))} onValueChange={value => {setTaskID(value); setErrors({});}} />}
                         {errors.target && <p className="ib-field__error" role="alert">{errors.target}</p>}</div>}
                     {outcome === 5 && <div className={`ib-field${errors.target ? " is-invalid" : ""}`}><span className="ib-field__label">{t("manage.fairplay.whichPerson")}</span>
                         <EventSelect ariaLabel={t("manage.fairplay.whichPerson")} value={userID} placeholder={t("manage.fairplay.pickPerson")} options={(members.data ?? []).map(member => ({value: member.UserID, label: member.Name || member.Pseudonym || member.Email || member.UserID.slice(0, 8)}))} onValueChange={value => {setUserID(value); setErrors({});}} />
@@ -120,13 +129,9 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                         <textarea id="fp-reason" className="ib-input" rows={3} maxLength={MAX_FAIRPLAY_REASON} value={reason} aria-invalid={!!errors.reason} aria-describedby={errors.reason ? "fp-reason-error" : undefined} onChange={event => {setReason(event.target.value); setErrors({});}} />
                         {errors.reason && <p className="ib-field__error" id="fp-reason-error" role="alert">{errors.reason}</p>}
                     </div>
-                    <div className="event-fairplay__actions">
-                        {revising && <button type="button" className="ib-btn" disabled={busy} onClick={() => {setRevising(false); setErrors({});}}>{t("common.cancel")}</button>}
-                        <EventButton type="submit" className="ib-btn ib-btn--primary" busy={busy && !asking} busyLabel={t("common.busy.saving")}>{t("manage.fairplay.save")}</EventButton>
-                    </div>
-                </form>}
+                    </form>}
                 <ConfirmDialog open={asking} tone="danger" busy={busy} busyLabel={t("common.busy.saving")} onCancel={() => setAsking(false)} onConfirm={() => void send()}
-                    title={t("manage.fairplay.confirmTitle")} description={t("manage.fairplay.confirmBody", {outcome: outcomeAction(outcome), team: subject?.Name ?? ""})} confirmLabel={t("manage.fairplay.confirm")} />
+                    title={t("manage.fairplay.confirmTitle")} description={t("manage.fairplay.confirmBody", {outcome: outcomeAction(outcome ?? 0), team: subject?.Name ?? ""})} confirmLabel={t("manage.fairplay.confirm")} />
             </div>}
     </DialogModal>;
 }

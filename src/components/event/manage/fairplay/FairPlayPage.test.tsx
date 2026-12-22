@@ -4,9 +4,10 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {caseDetailSchema, caseItemSchema, reportSchema} from "@/api/manageFairplay";
 
+const manager = vi.hoisted(() => ({keys: undefined as string[] | undefined}));
 const api = vi.hoisted(() => ({cases: vi.fn(), one: vi.fn(), timeline: vi.fn(), decide: vi.fn(), reports: vi.fn(), answer: vi.fn(), openCase: vi.fn()}));
 vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOriginal<typeof import("@/api/manageFairplay")>(), getCases: (...a: unknown[]) => api.cases(...a), getCase: (...a: unknown[]) => api.one(...a), getTimeline: (...a: unknown[]) => api.timeline(...a), decideCase: (...a: unknown[]) => api.decide(...a), getReports: (...a: unknown[]) => api.reports(...a), answerReport: (...a: unknown[]) => api.answer(...a), openCaseFromReport: (...a: unknown[]) => api.openCase(...a)}));
-vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true})}));
+vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true, keys: manager.keys})}));
 vi.mock("@/components/event/manage/journalShared", () => ({useJournalOptions: () => ({challenges: [{value: "all", label: "Усі"}, {value: ID(30), label: "Мережа"}], teams: [], participants: []})}));
 vi.mock("@/api/manageTeams", () => ({getManageTeamProfile: vi.fn().mockResolvedValue({Team: {Members: []}})}));
 
@@ -15,7 +16,7 @@ beforeEach(() => {
     HTMLDialogElement.prototype.showModal = function () {this.open = true;};
     HTMLDialogElement.prototype.close = function () {this.open = false;};
 });
-afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
+afterEach(() => { manager.keys = undefined; cleanup(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const teams = [{ID: ID(1), Role: "subject", Name: "Альфа"}, {ID: ID(2), Role: "related", Name: "Бета"}];
@@ -42,6 +43,31 @@ describe("FairPlayPage", () => {
         expect(field.getAttribute("aria-invalid")).toBe("true");
         expect(screen.getByText("Вкажіть причину")).toBeTruthy();
         expect(api.decide).not.toHaveBeenCalled();
+    });
+    it("preselects nothing: the save button waits for a choice", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]);
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        const save = await screen.findByRole("button", {name: "Зберегти рішення"}) as HTMLButtonElement;
+        expect(save.disabled).toBe(true);
+        expect((screen.getByLabelText("Попередити") as HTMLInputElement).checked).toBe(false);
+        fireEvent.click(screen.getByLabelText("Попередити"));
+        expect(save.disabled).toBe(false);
+    });
+    it("shows the facts but no decision to someone without the right to decide", async () => {
+        manager.keys = ["event.stats.sensitive.read"];
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]);
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        expect(await screen.findByText("Факти")).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Зберегти рішення"})).toBeNull();
+        expect(screen.queryByLabelText("Попередити")).toBeNull();
+    });
+    it("names the machine failure in words and hides an unknown code", async () => {
+        const make = (failure: string) => reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", Body: "X", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: 2, ready: 1, failure}}});
+        const {machinesLine} = await import("./ReportDialog");
+        expect(machinesLine(make("ImagePull"))).toBe("Машини: 1 з 2 · не вдалося завантажити образ");
+        expect(machinesLine(make("weird_code"))).toBe("Машини: 1 з 2");
     });
     it("sends a warning with the reason", async () => {
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
