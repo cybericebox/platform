@@ -98,6 +98,17 @@ func AfterCycle(edges map[uuid.UUID][]uuid.UUID, id uuid.UUID, after []uuid.UUID
 	return false
 }
 
+// CanPress says the button of this big task may be pressed: it is active and opens by the button.
+func (e EventExercise) CanPress() error {
+	if err := e.EnsureActive(); err != nil {
+		return err
+	}
+	if e.OpenMode != OpenByButton {
+		return ErrEventExerciseNotByButton.Err()
+	}
+	return nil
+}
+
 // IsOpen is the read rule: is the big task open for the teams at now. By the button it is open when OpenedAt is set and
 // not in the future; at a time, when OpenAt has come; with its part it is open as far as this task goes (the part
 // decides). The closing time and the "after" links are not part of this rule.

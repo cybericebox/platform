@@ -908,6 +908,8 @@ type Querier interface {
 	GetResourceCalendarSettings(ctx context.Context) (ResourceCalendarSetting, error)
 	GetResourceChangeRequest(ctx context.Context, id uuid.UUID) (ResourceChangeRequest, error)
 	GetResourceReservation(ctx context.Context, id uuid.UUID) (ResourceReservation, error)
+	// The solves of the counted teams so far and the last one.
+	GetRunPulseSolves(ctx context.Context, arg GetRunPulseSolvesParams) (GetRunPulseSolvesRow, error)
 	GetSecondFactorPending(ctx context.Context, userID uuid.UUID) (SecondFactorPending, error)
 	GetSecondFactorStarts(ctx context.Context, userID uuid.UUID) (SecondFactorStart, error)
 	GetSessionByID(ctx context.Context, id uuid.UUID) (Session, error)
@@ -1916,6 +1918,23 @@ type Querier interface {
 	// are not due yet (a later stage) are left alone. An old failure without failed_at counts from its creation.
 	ListRetryableFailedLabBindings(ctx context.Context, arg ListRetryableFailedLabBindingsParams) ([]ListRetryableFailedLabBindingsRow, error)
 	ListRevealSetLabs(ctx context.Context, arg ListRevealSetLabsParams) ([]EventTeamLab, error)
+	// The failed machines of the counted teams: one row per failed lab (the rule of the stand list: failed, or failed and
+	// being retried; a lab recreated by itself does not count yet).
+	ListRunPulseFailedStands(ctx context.Context, arg ListRunPulseFailedStandsParams) ([]ListRunPulseFailedStandsRow, error)
+	// The same wrong answer given by at least min_teams counted teams to one published task (sensitive: answer text, cut
+	// to 200 characters; spelling of case and outer spaces is folded).
+	ListRunPulseSameWrongAnswers(ctx context.Context, arg ListRunPulseSameWrongAnswersParams) ([]ListRunPulseSameWrongAnswersRow, error)
+	// Run pulse (organisers' "Now" page): the figures of a running event, read together and shared by every organiser.
+	// Only the competing teams count (event_team_visible, the same rule as the analytics; see event_analytics.sql).
+	// One row per counted team: the last sign of life, the last solve, the moment its counting starts (the latest opening of
+	// a part that runs for it; the start of the event for a task without a part) and the wrong attempts since the later of
+	// that moment and the last solve. has_unsolved: the team has an open task it has not solved; a team without one, a
+	// team outside every running part and the break between parts have nothing to be stuck on.
+	ListRunPulseTeams(ctx context.Context, arg ListRunPulseTeamsParams) ([]ListRunPulseTeamsRow, error)
+	// Published tasks that have been open for the teams of a running part for at least min_minutes and that no counted
+	// team has opened or tried. A task of a closed part, or of the break between parts, is not listed; a task behind
+	// another one ("after") is left out, nobody can reach it by itself.
+	ListRunPulseUnopened(ctx context.Context, arg ListRunPulseUnopenedParams) ([]ListRunPulseUnopenedRow, error)
 	// The labs of an event that still run in the given team groups (their cluster reservation is ending).
 	ListRunningEventTeamLabsInGroups(ctx context.Context, arg ListRunningEventTeamLabsInGroupsParams) ([]uuid.UUID, error)
 	// The poll: rows revoked after the watermark (the caller passes watermark - the 10 s overlap).
@@ -2180,6 +2199,9 @@ type Querier interface {
 	// never collides with (event_team_id, event_exercise_id, generation).
 	NextEventTeamLabGeneration(ctx context.Context, arg NextEventTeamLabGenerationParams) (int32, error)
 	ObserveClusterReservation(ctx context.Context, arg ObserveClusterReservationParams) error
+	// The press of the button: the clock of the database, once. A task that is already open (or not "by the button", or not
+	// active) matches no row; the caller reads it then.
+	OpenEventExercise(ctx context.Context, arg OpenEventExerciseParams) (EventExercise, error)
 	OpenEventStandRollout(ctx context.Context, arg OpenEventStandRolloutParams) error
 	OpenReadyEventLabRevealBarriers(ctx context.Context, arg OpenReadyEventLabRevealBarriersParams) (int64, error)
 	// The reveal timeout of an all_ready barrier that still waits: timeout_seconds after it would have opened (the latest

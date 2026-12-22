@@ -58,6 +58,18 @@ const ReasonAwaitingReservation = "awaiting_reservation"
 // because one of its images cannot be pulled ("ImageUnavailable: <image>").
 const ReasonImageUnavailable = "ImageUnavailable"
 
+// Prefixes of the stored failure reasons the stand engine writes ("<prefix>: <detail>"). The run pulse sorts a reason by
+// them, so the engine and the pulse use these constants and never a copy of the text.
+const (
+	ReasonStatusUnavailable   = "Laboratory status unavailable"
+	ReasonTopologyUnavailable = "Topology unavailable"
+	ReasonBootstrapFailed     = "Bootstrap resolution failed"
+	ReasonDeployFailed        = "Deploy failed"
+)
+
+// FailureReason is the stored failure reason of a Lab: a prefix above and the detail.
+func FailureReason(prefix, detail string) string { return Reason(prefix + ": " + detail) }
+
 // ImageUnavailableReason is the stored failure reason of a Lab refused for image.
 func ImageUnavailableReason(image string) string {
 	return Reason(ReasonImageUnavailable + ": " + image)

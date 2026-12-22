@@ -36,6 +36,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
 	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
 	"github.com/cybericebox/backend/pkg/labaccess"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -230,6 +231,7 @@ type (
 		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
 		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
 		SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error
+		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
 		BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error)
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
@@ -242,6 +244,7 @@ type (
 		SetStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.SetStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
 		CopyStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.CopyStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
 		GetRunState(ctx context.Context, eventID uuid.UUID) (eventUseCase.RunStateView, error)
+		GetRunPulse(ctx context.Context, eventID uuid.UUID) (eventAnalyticsUseCase.RunPulseView, error)
 		PressRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPressInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		CancelRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPartInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		ExtendRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunExtendInput, by uuid.UUID) (eventUseCase.RunStateView, error)
@@ -543,8 +546,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.copyStageTeams)
 		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.liveRun)
 		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getRun)
+		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.getRunPulse)
 		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.pressRun)
 		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
+		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
 		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
 		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
 		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)

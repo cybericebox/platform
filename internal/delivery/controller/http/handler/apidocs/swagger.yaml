@@ -3664,6 +3664,14 @@ definitions:
       Name:
         type: string
     type: object
+  event.openEventExerciseResponse:
+    properties:
+      OpenedAt:
+        description: OpenedAt is the moment of the press by the clock of the database;
+          a second press returns the same moment.
+        type: string
+        x-nullable: true
+    type: object
   event.organizerResponse:
     properties:
       Email:
@@ -4510,6 +4518,114 @@ definitions:
       T0:
         description: T0 is when everything would open if the button were pressed now.
         type: string
+    type: object
+  event.runPulseFailedStandResponse:
+    properties:
+      ChallengeID:
+        type: string
+      ChallengeName:
+        type: string
+      Device:
+        description: Device is what the reason names (the image of image_unavailable);
+          empty otherwise.
+        type: string
+      ReasonCode:
+        description: 'ReasonCode: image_unavailable | status_unavailable | topology_unavailable
+          | bootstrap_failed | deploy_failed | lab_failed.'
+        type: string
+      TeamID:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  event.runPulseResponse:
+    properties:
+      AnswersAllowed:
+        description: 'AnswersAllowed: the caller may see answer texts; without it
+          SameWrongAnswers is empty.'
+        type: boolean
+      AsOf:
+        type: string
+      FailedStands:
+        description: FailedStands are the first rows (at most 20); FailedStandsTotal
+          counts all of them.
+        items:
+          $ref: '#/definitions/event.runPulseFailedStandResponse'
+        type: array
+      FailedStandsTotal:
+        type: integer
+      LastSolveAt:
+        type: string
+        x-nullable: true
+      SameWrongAnswers:
+        description: 'SameWrongAnswers: the same wrong answer from at least 3 teams
+          to one task (at most 5 rows).'
+        items:
+          $ref: '#/definitions/event.runPulseWrongAnswerResponse'
+        type: array
+      Solves:
+        type: integer
+      Stuck:
+        description: 'Stuck: teams without a solve for 30 minutes that are quiet or
+          keep failing (at most 10 rows); StuckTotal counts all.'
+        items:
+          $ref: '#/definitions/event.runPulseStuckResponse'
+        type: array
+      StuckTotal:
+        type: integer
+      Teams:
+        $ref: '#/definitions/event.runPulseTeamsResponse'
+      Unopened:
+        description: 'Unopened: published tasks open for 30 minutes or more that no
+          team has opened.'
+        items:
+          $ref: '#/definitions/event.runPulseUnopenedResponse'
+        type: array
+    type: object
+  event.runPulseStuckResponse:
+    properties:
+      LastActivityAt:
+        type: string
+        x-nullable: true
+      MinutesWithoutSolve:
+        type: integer
+      Name:
+        type: string
+      TeamID:
+        type: string
+      WrongAttempts:
+        type: integer
+    type: object
+  event.runPulseTeamsResponse:
+    properties:
+      Active:
+        description: Active are the counted teams with a sign of life in the last
+          30 minutes.
+        type: integer
+      Total:
+        type: integer
+    type: object
+  event.runPulseUnopenedResponse:
+    properties:
+      ChallengeID:
+        type: string
+      Name:
+        type: string
+      OpenedForMinutes:
+        type: integer
+    type: object
+  event.runPulseWrongAnswerResponse:
+    properties:
+      Answer:
+        type: string
+      Attempts:
+        type: integer
+      ChallengeID:
+        type: string
+      Name:
+        type: string
+      Teams:
+        type: integer
     type: object
   event.runReadinessResponse:
     properties:
@@ -22456,6 +22572,38 @@ paths:
         exercise'
       tags:
       - events
+  /events/{id}/manage/exercises/{exerciseID}/open:
+    post:
+      description: Opens a big task that opens by the button, for its teams, once,
+        by the clock of the database; a second press returns the same moment and writes
+        nothing. Works only while the event and the part of the task run. Nothing
+        takes it back.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.openEventExerciseResponse'
+              type: object
+      summary: Press the button of a big task
+      tags:
+      - events
   /events/{id}/manage/exercises/{exerciseID}/placement:
     put:
       consumes:
@@ -26609,6 +26757,33 @@ paths:
           schema:
             type: string
       summary: Stream the changes of the run of the event
+      tags:
+      - events
+  /events/{id}/manage/run/pulse:
+    get:
+      description: Teams active and total, solves, failed machines, the same wrong
+        answer from several teams (answer texts only with the right to read answers),
+        stuck teams and tasks nobody opened. Computed once per event and shared by
+        every organiser (10 seconds).
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runPulseResponse'
+              type: object
+      summary: What is happening in the running event, in one read
       tags:
       - events
   /events/{id}/manage/run/start:
