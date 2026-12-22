@@ -253,6 +253,6 @@ func stageTeamsEntry(eventID uuid.UUID, stage eventModel.Stage, wasMode eventMod
 	return eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionStageTeamsChanged,
 		ObjectType: eventJournalModel.ObjectStage, ObjectID: stage.ID, ObjectLabel: stage.Name, Reason: reason,
 		Before: eventJournalModel.Facts{"mode": int(wasMode), "teams": len(before)},
-		After: eventJournalModel.Facts{"mode": int(choice.mode), "teams": len(now), "added": ids(now, before), "removed": ids(before, now),
+		After: eventJournalModel.Facts{"mode": int(choice.mode), "teams": len(now), "added_team_ids": ids(now, before), "removed_team_ids": ids(before, now),
 			"reason_code": choice.reasonCode}}
 }
