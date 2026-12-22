@@ -208,3 +208,13 @@ WHERE m.event_team_id=sqlc.arg(event_team_id) ORDER BY m.observed_at DESC,m.lab_
 
 -- name: GetEventLabAccessSync :one
 SELECT * FROM event_lab_access_syncs WHERE event_team_id=sqlc.arg(event_team_id);
+
+-- name: InsertLabClientDrop :exec
+-- A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
+INSERT INTO event_lab_client_drops (event_id, user_id) VALUES (sqlc.arg(event_id), sqlc.arg(user_id));
+
+-- name: ListLabClientDrops :many
+SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > sqlc.arg(after_id) ORDER BY id LIMIT 100;
+
+-- name: DeleteLabClientDrop :exec
+DELETE FROM event_lab_client_drops WHERE id = $1;

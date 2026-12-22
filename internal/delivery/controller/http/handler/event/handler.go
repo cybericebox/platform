@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
@@ -319,6 +320,8 @@ type (
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+		// VerdictHolder: whether the event has a live jury and whether the caller holds event.verdicts.decide (requireVerdict).
+		VerdictHolder(ctx context.Context, eventID uuid.UUID) (juryExists, holds bool, err error)
 		EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error)
 	}
 )
@@ -365,18 +368,19 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		ev.POST(":id/participants/:userID/reject", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.EventParticipantsDelete), h.prot.RequirePermission(rbac.PermEventsWrite)), h.rejectParticipant)
 
 		manage := ev.Group(":id/manage", h.prot.RequirePermission(rbac.PermSelf))
-		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getManagementAccess)
+		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireReadOrJury, h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getPublicName)
 		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.requireJournalRead, h.listJournal)
 		manage.GET("fairplay/cases", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayCases)
-		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
+		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
+		manage.GET("fairplay/tasks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayTasks)
 		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.fairPlayTimeline)
-		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.decideFairPlayCase)
+		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide).WithData(authz.EventAttemptsAnswersRead), nil), h.requireVerdict, h.decideFairPlayCase)
 		manage.GET("fairplay/reports", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayReports)
 		manage.GET("fairplay/reports/:reportId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayReport)
 		manage.POST("fairplay/reports/:reportId/answer", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.answerFairPlayReport)
 		manage.POST("fairplay/reports/:reportId/case", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.openFairPlayCaseFromReport)
-		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.reviseFairPlayCase)
+		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide).WithData(authz.EventAttemptsAnswersRead), nil), h.requireVerdict, h.reviseFairPlayCase)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)
@@ -457,7 +461,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
 		manage.GET("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getLifecycle)
 		manage.GET("lifecycle/changes", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.listScheduleChanges)
-		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getReadiness)
+		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventTasksRead), nil), h.requireRead, h.getReadiness)
 		manage.PUT("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateLifecycle)
 		manage.GET("scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getScoringProfile)
 		manage.PUT("scoring", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateScoringProfile)
@@ -578,11 +582,11 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.DELETE("stages/:stageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteEventStage)
 		manage.GET("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.getStageTeams)
 		manage.PUT("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.setStageTeams)
-		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.previewStageTeams)
+		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventTeamsRead, authz.EventScoreboardRead), nil), h.requireRead, h.previewStageTeams)
 		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.copyStageTeams)
 		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.liveRun)
 		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getRun)
-		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.getRunPulse)
+		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead, authz.EventLabsRead), nil), h.requireRead, h.getRunPulse)
 		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.pressRun)
 		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
 		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
@@ -2070,6 +2074,29 @@ func (h *Handler) exportAccess(ctx *gin.Context, eventID uuid.UUID, claims rbac.
 	return nil
 }
 
+// requireReadOrJury is requireRead that also admits a holder of the jury role (holdsJuryRole): the entry of the page of the jury.
+// The answer of the route then lists the keys of that page and no others (juryPageKeys).
+func (h *Handler) requireReadOrJury(ctx *gin.Context) {
+	id, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	if err := h.useCase.RequireReadEvent(ctx, id, claims.UserID); err != nil {
+		if errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) && h.holdsJuryRole(ctx, id) {
+			return
+		}
+		response.AbortWithError(ctx, err)
+	}
+}
+
+// juryPageKeys are the keys the panel shows a juror in the gate mode, and nothing else: to enter, to read the cases and to decide.
+var juryPageKeys = []authz.Key{authz.EventRead, authz.EventStatsSensitiveRead, authz.EventVerdictsDecide}
+
 func (h *Handler) requireRead(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
 	if !ok {
@@ -2126,6 +2153,22 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 	}
 	if keys == nil {
 		keys = []authz.Key{}
+	}
+	// In the gate mode a juror who is no organiser sees the page of the jury: the entry, the cases, the decision. While the
+	// event has a jury, an organiser who is not a juror does not decide, so the list does not offer it (verdictAllowed).
+	if authz.ModeOf(ctx.Request.Context()) != authz.ModeKeys {
+		if jury, holds, juryErr := h.useCase.VerdictHolder(ctx.Request.Context(), id); juryErr == nil {
+			switch {
+			case holds:
+				for _, k := range juryPageKeys {
+					if !slices.Contains(keys, k) {
+						keys = append(keys, k)
+					}
+				}
+			case jury:
+				keys = slices.DeleteFunc(slices.Clone(keys), func(k authz.Key) bool { return k == authz.EventVerdictsDecide })
+			}
+		}
 	}
 	response.AbortWithData(ctx, gin.H{"CanManage": err == nil, "CanExport": exportErr == nil, "InfrastructureAllowed": event.InfrastructureAllowed, "Keys": keys})
 }

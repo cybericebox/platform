@@ -46,4 +46,6 @@ const (
 	AccessGroupObjectCode
 	// FairPlayObjectCode is the errors of the cases, the reports and the decisions of the jury (detail codes from 1, never above 99).
 	FairPlayObjectCode
+	// EventStaffObjectCode is the errors of the staff page of an event (detail codes from 1, never above 99).
+	EventStaffObjectCode
 )

@@ -96,6 +96,7 @@ func (h *Handler) listFairPlayReports(ctx *gin.Context) {
 			return
 		}
 	}
+	f.JuryView = h.juryView(ctx, eventID)
 	items, err := h.useCase.ListFairPlayReports(ctx, eventID, f, limit)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -132,7 +133,30 @@ func (h *Handler) getFairPlayReport(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	// A problem that no case is tied to is the organisers': to a juror it is a report that is not there.
+	if reportHiddenFromJury(v) && h.juryView(ctx, eventID) {
+		response.AbortWithError(ctx, fairPlayCaseModel.ErrFairPlayReportNotFound.Err())
+		return
+	}
 	response.AbortWithData(ctx, toFairPlayReportResponse(v))
+}
+
+func reportHiddenFromJury(v eventUseCase.FairPlayReportView) bool {
+	return v.Kind == fairPlayCaseModel.ReportProblem && v.CaseID == nil && v.OpenedCaseID == nil
+}
+
+// abortIfHiddenFromJury answers "not found" to a juror who is no organiser on a report hidden from them, as for an id that is not there:
+// the answer does not tell that the report exists. It reports whether it answered.
+func (h *Handler) abortIfHiddenFromJury(ctx *gin.Context, eventID, reportID uuid.UUID) bool {
+	if !h.juryView(ctx, eventID) {
+		return false
+	}
+	v, err := h.useCase.GetFairPlayReport(ctx, eventID, reportID)
+	if err != nil || !reportHiddenFromJury(v) {
+		return false
+	}
+	response.AbortWithError(ctx, fairPlayCaseModel.ErrFairPlayReportNotFound.Err())
+	return true
 }
 
 // answerFairPlayReport godoc
@@ -162,6 +186,9 @@ func (h *Handler) answerFairPlayReport(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if h.abortIfHiddenFromJury(ctx, eventID, reportID) {
+		return
+	}
 	var req answerFairPlayReportRequest
 	if err = ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
@@ -172,7 +199,7 @@ func (h *Handler) answerFairPlayReport(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	mayDecide, err := h.holdsEventKey(ctx, eventID, "event.verdicts.decide", authz.EventVerdictsDecide)
+	mayDecide, err := h.verdictAllowed(ctx, eventID, claims)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -210,12 +237,20 @@ func (h *Handler) openFairPlayCaseFromReport(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if h.abortIfHiddenFromJury(ctx, eventID, reportID) {
+		return
+	}
 	v, err := h.useCase.OpenFairPlayCaseFromReport(ctx, eventID, reportID, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out, err := toFairPlayDetailResponse(v)
+	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -246,7 +281,7 @@ func (h *Handler) requireReportAnswer(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if !allowed {
+	if !allowed && !h.holdsJuryRole(ctx, eventID) {
 		response.AbortWithError(ctx, eventManagerForbidden())
 	}
 }

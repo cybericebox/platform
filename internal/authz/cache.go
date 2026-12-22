@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"sync"
+	"time"
 
 	"github.com/gofrs/uuid"
 )
@@ -12,8 +13,14 @@ import (
 // bumps users.access_version in the same transaction, the version is read with every request, so an entry made under
 // an older version is never used: a revocation made on one replica takes effect on the next request of any other.
 // The cache is bounded; the least recently used entries go first.
+//
+// An entry also ends after maxAge, whatever its version: a long request (a live stream that re-checks its reader every
+// minute) carries the version of its start, so a revocation made later would never move it; the age bound makes such a
+// check read the grants again, so a removed person loses a stream within the bound.
 type CachedStore struct {
 	next     GrantStore
+	maxAge   time.Duration
+	now      func() time.Time
 	mu       sync.Mutex
 	platform *lru[uuid.UUID, versioned[[]Grant]]
 	events   *lru[eventKey, versioned[[]Grant]]
@@ -24,8 +31,26 @@ type eventKey struct{ user, event uuid.UUID }
 
 type versioned[T any] struct {
 	version int64
+	at      time.Time
 	value   T
 }
+
+// DefaultCacheMaxAge is how long an entry is used when the version has not moved.
+const DefaultCacheMaxAge = 30 * time.Second
+
+// WithMaxAge sets the age bound of an entry and the clock that measures it (nil: time.Now); a non-positive bound
+// keeps the default. It returns the store for chaining and is meant to be called before the store is used.
+func (c *CachedStore) WithMaxAge(d time.Duration, now func() time.Time) *CachedStore {
+	if d > 0 {
+		c.maxAge = d
+	}
+	if now != nil {
+		c.now = now
+	}
+	return c
+}
+
+func (c *CachedStore) fresh(at time.Time) bool { return c.now().Sub(at) < c.maxAge }
 
 // NewCachedStore wraps next; size bounds each of the three caches (a non-positive size is 10000).
 func NewCachedStore(next GrantStore, size int) *CachedStore {
@@ -34,6 +59,8 @@ func NewCachedStore(next GrantStore, size int) *CachedStore {
 	}
 	return &CachedStore{
 		next:     next,
+		maxAge:   DefaultCacheMaxAge,
+		now:      time.Now,
 		platform: newLRU[uuid.UUID, versioned[[]Grant]](size),
 		events:   newLRU[eventKey, versioned[[]Grant]](size),
 		all:      newLRU[uuid.UUID, versioned[map[uuid.UUID][]Grant]](size),
@@ -45,7 +72,7 @@ func (c *CachedStore) PlatformGrants(ctx context.Context, s Subject) ([]Grant, e
 	c.mu.Lock()
 	hit, ok := c.platform.get(s.UserID)
 	c.mu.Unlock()
-	if ok && hit.version == s.Version {
+	if ok && hit.version == s.Version && c.fresh(hit.at) {
 		return hit.value, nil
 	}
 	grants, err := c.next.PlatformGrants(ctx, s)
@@ -53,7 +80,7 @@ func (c *CachedStore) PlatformGrants(ctx context.Context, s Subject) ([]Grant, e
 		return nil, err
 	}
 	c.mu.Lock()
-	c.platform.put(s.UserID, versioned[[]Grant]{s.Version, grants})
+	c.platform.put(s.UserID, versioned[[]Grant]{s.Version, c.now(), grants})
 	c.mu.Unlock()
 	return grants, nil
 }
@@ -64,7 +91,7 @@ func (c *CachedStore) EventGrants(ctx context.Context, s Subject, eventID uuid.U
 	c.mu.Lock()
 	hit, ok := c.events.get(key)
 	c.mu.Unlock()
-	if ok && hit.version == s.Version {
+	if ok && hit.version == s.Version && c.fresh(hit.at) {
 		return hit.value, nil
 	}
 	grants, err := c.next.EventGrants(ctx, s, eventID)
@@ -72,7 +99,7 @@ func (c *CachedStore) EventGrants(ctx context.Context, s Subject, eventID uuid.U
 		return nil, err
 	}
 	c.mu.Lock()
-	c.events.put(key, versioned[[]Grant]{s.Version, grants})
+	c.events.put(key, versioned[[]Grant]{s.Version, c.now(), grants})
 	c.mu.Unlock()
 	return grants, nil
 }
@@ -82,7 +109,7 @@ func (c *CachedStore) AllEventGrants(ctx context.Context, s Subject) (map[uuid.U
 	c.mu.Lock()
 	hit, ok := c.all.get(s.UserID)
 	c.mu.Unlock()
-	if ok && hit.version == s.Version {
+	if ok && hit.version == s.Version && c.fresh(hit.at) {
 		return hit.value, nil
 	}
 	grants, err := c.next.AllEventGrants(ctx, s)
@@ -90,7 +117,7 @@ func (c *CachedStore) AllEventGrants(ctx context.Context, s Subject) (map[uuid.U
 		return nil, err
 	}
 	c.mu.Lock()
-	c.all.put(s.UserID, versioned[map[uuid.UUID][]Grant]{s.Version, grants})
+	c.all.put(s.UserID, versioned[map[uuid.UUID][]Grant]{s.Version, c.now(), grants})
 	c.mu.Unlock()
 	return grants, nil
 }

@@ -405,7 +405,7 @@ func TestRouteInvariants(t *testing.T) {
 		}
 
 		// 3. The event manage area is only for the event's managers.
-		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requireJournalRead", "requireFairPlayRead", "requireVerdict", "requireReportAnswer", "requirePreviewCleanup") {
+		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requireJournalRead", "requireFairPlayRead", "requireVerdict", "requireReportAnswer", "requirePreviewCleanup", "requireStaffRead", "requireStaffUpdate", "requireStaffDelete", "requireReadOrJury") {
 			t.Errorf("%s: a /manage/ route without a manager-membership layer (requireManage/requireRead/requireSections)", id)
 		}
 	}

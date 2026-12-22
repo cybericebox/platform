@@ -135,7 +135,8 @@ type AuthUseCase struct {
 	avatar             IAvatarStorage
 	cfg                config.AuthConfig
 	rt                 *session.Runtime
-	inboxRequests      IInboxRequests // nil until wired
+	inboxRequests      IInboxRequests         // nil until wired
+	staffInvitations   StaffInvitationClaimer // nil until wired
 	limits             *authLimits
 	attempts           attemptCoalescer
 	attemptAsync       func(func())
@@ -153,6 +154,25 @@ type AuthUseCase struct {
 // every Event manager (satisfied by inbox.RequestRouter).
 type IInboxRequests interface {
 	UserDeleted(ctx context.Context, userID uuid.UUID) error
+}
+
+// StaffInvitationClaimer turns the staff invitations of a signed-in person's address into grants (the event staff page).
+type StaffInvitationClaimer interface {
+	ClaimInvitations(ctx context.Context, userID uuid.UUID) error
+}
+
+// SetStaffInvitations wires the claim of staff invitations that runs when a person signs in.
+func (u *AuthUseCase) SetStaffInvitations(c StaffInvitationClaimer) { u.staffInvitations = c }
+
+// claimStaffInvitations runs the claim of the invitations of the signed-in person's address. A failure never fails the
+// sign-in; the next sign-in tries again.
+func (u *AuthUseCase) claimStaffInvitations(ctx context.Context, userID uuid.UUID) {
+	if u.staffInvitations == nil {
+		return
+	}
+	if err := u.staffInvitations.ClaimInvitations(ctx, userID); err != nil {
+		log.Warn().Err(err).Str("user_id", userID.String()).Msg("Failed to claim the staff invitations of a signed-in person")
+	}
 }
 
 // SetInboxRequests wires the inbox request router after the dispatcher exists.

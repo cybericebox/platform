@@ -109,6 +109,7 @@ func (u *AuthUseCase) createSessionWithID(
 	}
 
 	u.evictOldestSessions(ctx, userID, session.ID)
+	u.claimStaffInvitations(ctx, userID)
 	cookie, err := u.rt.Codec.Seal(sessionPkg.NewTicket(session.ID, userID, now, u.lifetimes()))
 	if err != nil {
 		return "", uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to generate session cookie").Err()

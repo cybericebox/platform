@@ -17,13 +17,16 @@ import (
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
-// secondMember puts another person (the owner's account) into the captain's team.
+// secondMember puts another person into the captain's team.
 func (f *flagAttemptFixture) secondMember(t *testing.T) uuid.UUID {
 	t.Helper()
+	// A person of their own: the owner decides on requirements and never sits in the team they review.
+	var member uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `INSERT INTO users SELECT (jsonb_populate_record(NULL::users, to_jsonb(u) || jsonb_build_object('id', gen_random_uuid(), 'email', 'second-member@fair.test'))).* FROM users u WHERE u.id = $1 RETURNING id`, f.ownerID).Scan(&member))
 	_, err := f.db.Pool.Exec(context.Background(), `INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role)
-		VALUES ($1, $2, $3, now(), $4, 1)`, f.eventID, f.ownerID, int16(participantModel.StatusApproved), f.blueID)
+		VALUES ($1, $2, $3, now(), $4, 1)`, f.eventID, member, int16(participantModel.StatusApproved), f.blueID)
 	require.NoError(t, err)
-	return f.ownerID
+	return member
 }
 
 func (f *flagAttemptFixture) deliveryFor(t *testing.T, formID, userID uuid.UUID) (event.EventFormDeliveryView, bool) {

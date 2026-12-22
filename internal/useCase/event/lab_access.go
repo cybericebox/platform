@@ -72,6 +72,11 @@ func (u *EventUseCase) requestLabAccessSyncInTransaction(ctx context.Context, re
 // error intentionally leaves its revision dirty; a later worker pass retries
 // the same full replacement policy.
 func (u *EventUseCase) ReconcilePendingLabAccess(ctx context.Context) error {
+	// The VPN clients of people who left the moderators are dropped here, so a change that was committed and then lost its
+	// follow-up (the process died) is still done.
+	if err := u.DropPendingLabClients(ctx); err != nil {
+		log.Warn().Err(err).Msg("The lab clients of former moderators were not all dropped, the next pass retries")
+	}
 	if !u.laboratoriesConfigured() {
 		return nil
 	}

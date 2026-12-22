@@ -24,7 +24,8 @@ type fairPlayUseCase interface {
 	GetFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	DecideFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	ReviseFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
-	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error)
+	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error)
+	FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.FairPlayTaskView, error)
 }
 
 type (
@@ -103,7 +104,9 @@ func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseRespons
 		Outcome: v.Outcome, DecidedAt: v.DecidedAt, Teams: teams, FactCount: v.FactCount}
 }
 
-func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCaseDetailResponse, error) {
+// toFairPlayDetailResponse is the page of a case. The text of a wrong answer a team sent (payload.value) is shown only to who may read
+// answers (answers false: the key is the data key of the route, as for the pulse).
+func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers bool) (fairPlayCaseDetailResponse, error) {
 	out := fairPlayCaseDetailResponse{fairPlayCaseResponse: toFairPlayCaseResponse(v.FairPlayCaseView), Reason: v.Reason, DecidedBy: v.DecidedBy,
 		TeamMessage: v.TeamMessage, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts)),
 		Decisions: make([]fairPlayDecisionResponse, 0, len(v.Decisions))}
@@ -116,6 +119,9 @@ func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCa
 			if err := json.Unmarshal(f.Payload, &payload); err != nil {
 				return out, err
 			}
+		}
+		if !answers {
+			delete(payload, "value")
 		}
 		out.Facts = append(out.Facts, fairPlayFactResponse{Kind: f.Kind, ChallengeID: f.ChallengeID, At: f.At, Payload: payload})
 	}
@@ -201,7 +207,12 @@ func (h *Handler) getFairPlayCase(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out, err := toFairPlayDetailResponse(v)
+	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -267,7 +278,12 @@ func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out, err := toFairPlayDetailResponse(v)
+	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -297,7 +313,7 @@ func (h *Handler) fairPlayTimeline(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx)
 		return
 	}
-	rows, err := h.useCase.FairPlayTimeline(ctx, eventID, a, b)
+	rows, err := h.useCase.FairPlayTimeline(ctx, eventID, a, b, h.juryView(ctx, eventID))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -308,13 +324,138 @@ func (h *Handler) fairPlayTimeline(ctx *gin.Context) {
 // requireFairPlayRead admits who reads the cases: today the owner, write moderators and platform admins (the sensitive
 // analytics gate); under AUTHZ_MODE keys, event.stats.sensitive.read, which the jury holds.
 func (h *Handler) requireFairPlayRead(ctx *gin.Context) {
-	h.requireEventKey(ctx, "event.stats.sensitive.read", authz.EventStatsSensitiveRead)
+	h.requireEventKeyOrJury(ctx, "event.stats.sensitive.read", authz.EventStatsSensitiveRead)
 }
 
-// requireVerdict admits who decides: today the owner, write moderators and platform admins as for every manage write; under
-// AUTHZ_MODE keys only the holders of event.verdicts.decide (the jury; the owner does not hold it by default).
+// holdsJuryRole: in the gate and compare modes, whether the caller holds the jury role at the event (event.verdicts.decide,
+// to a person or through a group). A juror who is not an organiser gets through the gate of exactly the routes the page of
+// the jury uses (the entry, the cases and reports, the tasks' names, the decision) and no other: today's gate knows only the
+// members of event_managers. In the keys mode the key check already decides, so nothing is added.
+func (h *Handler) holdsJuryRole(ctx *gin.Context, eventID uuid.UUID) bool {
+	if authz.ModeOf(ctx.Request.Context()) == authz.ModeKeys {
+		return false
+	}
+	_, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
+	return err == nil && holds
+}
+
+// juryView: the caller is a juror who is no organiser, so the cases and reports they may read are the page of the jury's and no
+// more: in the gate and compare modes the gate does not let them in as an organiser (they came through the jury role), in the keys mode
+// they hold the jury key and no key to write the attempts, which every role that manages the event holds (reading does not widen it).
+func (h *Handler) juryView(ctx *gin.Context, eventID uuid.UUID) bool {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		return false
+	}
+	jury, err := authz.Decide(ctx.Request.Context(), "event.fairplay.jury-view",
+		func() (bool, error) {
+			manages, err := h.gateManages(ctx, eventID, claims)
+			if err != nil || manages {
+				return false, err
+			}
+			// Reading the event (an observer, an analyst) does not widen the view: nobody sees more by two roles than by the wider one.
+			return h.holdsJuryRole(ctx, eventID), nil
+		},
+		func(k authz.Holds) (bool, error) {
+			manages, err := k.Event(authz.EventAttemptsUpdate, eventID)
+			if err != nil || manages {
+				return false, err
+			}
+			return k.Event(authz.EventVerdictsDecide, eventID)
+		})
+	return err == nil && jury
+}
+
+// requireEventKeyOrJury is requireEventKey that also admits a holder of the jury role (holdsJuryRole).
+func (h *Handler) requireEventKeyOrJury(ctx *gin.Context, name string, key authz.Key) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	allowed, err := h.holdsEventKey(ctx, eventID, name, key)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !allowed && !h.holdsJuryRole(ctx, eventID) {
+		response.AbortWithError(ctx, eventManagerForbidden())
+	}
+}
+
+type fairPlayTaskResponse struct {
+	ID   uuid.UUID `json:"ID"`
+	Name string    `json:"Name"`
+}
+
+// listFairPlayTasks godoc
+// @Summary The names of the tasks of the event, for the page of fair play
+// @Description A case names a task by its id; the page of the jury shows the name and needs no other part of the panel for it.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=[]fairPlayTaskResponse}
+// @Failure 403 {object} response.Response
+// @Router /events/{id}/manage/fairplay/tasks [get]
+func (h *Handler) listFairPlayTasks(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	rows, err := h.useCase.FairPlayTasks(ctx.Request.Context(), eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := make([]fairPlayTaskResponse, len(rows))
+	for i, r := range rows {
+		out[i] = fairPlayTaskResponse{ID: r.ID, Name: r.Name}
+	}
+	response.AbortWithData(ctx, out)
+}
+
+// requireVerdict admits who decides (authz.VerdictAdmits): under AUTHZ_MODE keys only the holders of event.verdicts.decide
+// (the jury; the owner does not hold it by default); in the gate mode, while the event has no jury, today's gate (the owner,
+// write moderators and platform admins as for every manage write), and as soon as the event has a jury only its holders.
 func (h *Handler) requireVerdict(ctx *gin.Context) {
-	h.requireEventKey(ctx, "event.verdicts.decide", authz.EventVerdictsDecide)
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
+		return
+	}
+	allowed, err := h.verdictAllowed(ctx, eventID, claims)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !allowed {
+		response.AbortWithError(ctx, eventManagerForbidden())
+	}
+}
+
+// verdictAllowed is authz.VerdictAdmits for the caller of the request: the same rule for a decision and for the answer to an appeal.
+func (h *Handler) verdictAllowed(ctx *gin.Context, eventID uuid.UUID, claims rbac.Claims) (bool, error) {
+	jury, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
+	if err != nil {
+		return false, err
+	}
+	mode := authz.ModeOf(ctx.Request.Context())
+	gateAllowed := false
+	allowed, err := authz.VerdictAdmits(mode, jury, holds, func() (bool, error) {
+		var gateErr error
+		gateAllowed, gateErr = h.gateManages(ctx, eventID, claims)
+		return gateAllowed, gateErr
+	})
+	if err != nil {
+		return false, err
+	}
+	if mode == authz.ModeCompare && !jury && gateAllowed != holds {
+		authz.Disagree(ctx.Request.Context(), "event.requireVerdict", gateAllowed, holds)
+	}
+	return allowed, nil
 }
 
 func (h *Handler) requireEventKey(ctx *gin.Context, name string, key authz.Key) {

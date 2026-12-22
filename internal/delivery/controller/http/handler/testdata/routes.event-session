@@ -250,6 +250,7 @@ GET /api/events/:id/manage/fairplay/reports | refused
 GET /api/events/:id/manage/fairplay/reports/:reportId | refused
 POST /api/events/:id/manage/fairplay/reports/:reportId/answer | refused
 POST /api/events/:id/manage/fairplay/reports/:reportId/case | refused
+GET /api/events/:id/manage/fairplay/tasks | refused
 GET /api/events/:id/manage/fairplay/timeline | refused
 GET /api/events/:id/manage/forms | refused
 POST /api/events/:id/manage/forms | refused
@@ -412,6 +413,10 @@ PATCH /api/events/:id/manage/solution-attempts/:attemptID/decision | refused
 POST /api/events/:id/manage/solution-attempts/annul | refused
 GET /api/events/:id/manage/solution-attempts/export.csv | refused
 GET /api/events/:id/manage/solution-attempts/live | refused
+GET /api/events/:id/manage/staff | refused
+POST /api/events/:id/manage/staff | refused
+DELETE /api/events/:id/manage/staff/:staffID | refused
+PATCH /api/events/:id/manage/staff/:staffID | refused
 GET /api/events/:id/manage/stages | refused
 POST /api/events/:id/manage/stages | refused
 DELETE /api/events/:id/manage/stages/:stageID | refused

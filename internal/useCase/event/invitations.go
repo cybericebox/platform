@@ -389,6 +389,7 @@ func (u *EventUseCase) ChangeParticipantInvitationEmail(
 	}
 	if move.sameAddress {
 		// Nothing to correct: the same address just gets the invitation again.
+		restoreUnit(unit) // the locks and the connection are free before the other operation starts
 		return u.ResendParticipantInvitation(ctx, eventID, userID, by)
 	}
 	if err = u.moveInvitation(txCtx, txRepo, &move, by, noEmail); err != nil {
