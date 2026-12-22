@@ -372,6 +372,7 @@ func (h *Handler) setResultsOpened(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 

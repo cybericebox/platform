@@ -412,6 +412,7 @@ func (r *Repository) UpdateScoringProfile(ctx context.Context, e eventModel.Even
 		ScoringMode: int16(p.Mode), DynamicAlgorithm: dynamicAlgorithm(p.Mode), DynamicMinPoints: p.MinPoints,
 		DynamicMaxPoints: p.MaxPoints, DynamicFloorAtPercent: p.FloorAtPercent,
 		ForceEventScoring: e.ForceEventScoring, StaticPoints: staticPoints(e.StaticPoints),
+		FirstSolveBonus1: int16(e.FirstSolveBonus[0]), FirstSolveBonus2: int16(e.FirstSolveBonus[1]), FirstSolveBonus3: int16(e.FirstSolveBonus[2]),
 		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
 		UpdatedBy: e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
@@ -493,6 +494,7 @@ func ToDomain(row postgres.Event) eventModel.Event {
 		ScoringProfile:        eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode), MinPoints: row.DynamicMinPoints, MaxPoints: row.DynamicMaxPoints, FloorAtPercent: row.DynamicFloorAtPercent},
 		ForceEventScoring:     row.ForceEventScoring,
 		StaticPoints:          static,
+		FirstSolveBonus:       [3]int32{int32(row.FirstSolveBonus1), int32(row.FirstSolveBonus2), int32(row.FirstSolveBonus3)},
 		InfrastructureAllowed: row.InfrastructureAllowed,
 		AvailableFrom:         row.AvailableFrom,
 		ArchiveAt:             archiveAt,

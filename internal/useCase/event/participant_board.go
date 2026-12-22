@@ -264,6 +264,7 @@ func (u *EventUseCase) fillSolveAwards(ctx context.Context, teamID uuid.UUID, vi
 		if award, solved := awards[views[i].ID]; solved {
 			points, penalty := award.AwardedPoints, award.HintPenalty
 			views[i].AwardedPoints, views[i].HintPenalty = &points, &penalty
+			views[i].FirstSolveBonus = award.FirstSolveBonus
 			views[i].SolvedBy = &SolverView{UserID: award.SolverID, Name: award.SolverName}
 		}
 	}

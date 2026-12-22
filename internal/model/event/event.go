@@ -78,6 +78,9 @@ type Event struct {
 	// StaticPoints is the one value of static event scoring (required for
 	// static scoring; tasks "As in the event" and forced scoring use it).
 	StaticPoints *int32
+	// FirstSolveBonus is the percent of the maximum of a task the first, second and third team that solves it get on
+	// top of its points (static scoring and scoring by the number of solves); all zero is off.
+	FirstSolveBonus [3]int32
 	// InfrastructureAllowed is the platform administrator's decision, made
 	// whether the event may use challenges with team stands. It is set at
 	// creation and may be changed only before publication (SetInfrastructureAllowed).
@@ -250,6 +253,17 @@ func (e *Event) UpdateScoringProfile(profile ScoringProfile, force bool, staticP
 	e.StaticPoints = staticPoints
 	e.UpdatedAt = now
 	e.UpdatedBy = uuid.NullUUID{UUID: updatedBy, Valid: updatedBy != uuid.Nil}
+	return nil
+}
+
+// UpdateFirstSolveBonus replaces the percents of the first three solves.
+func (e *Event) UpdateFirstSolveBonus(percents [3]int32) error {
+	for _, percent := range percents {
+		if percent < 0 || percent > 100 {
+			return ErrEventScoringProfileInvalid.Err()
+		}
+	}
+	e.FirstSolveBonus = percents
 	return nil
 }
 

@@ -5062,6 +5062,13 @@ definitions:
     type: object
   event.scoringProfileResponse:
     properties:
+      FirstSolveBonus:
+        description: |-
+          FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.
+          It counts in static scoring and in scoring by the number of solves.
+        items:
+          type: integer
+        type: array
       FloorAtPercent:
         type: integer
       ForceEventScoring:
@@ -5774,6 +5781,11 @@ definitions:
     type: object
   event.updateEventScoringProfileRequest:
     properties:
+      FirstSolveBonus:
+        description: 'Absent: the saved percents stay.'
+        items:
+          type: integer
+        type: array
       FloorAtPercent:
         type: integer
       ForceEventScoring:
@@ -8436,6 +8448,10 @@ definitions:
         items:
           $ref: '#/definitions/eventself.challengeFileResponse'
         type: array
+      FirstSolveBonus:
+        description: FirstSolveBonus is the part of AwardedPoints for being among
+          the first three solves; 0 without one.
+        type: integer
       GroupID:
         type: string
       GroupName:

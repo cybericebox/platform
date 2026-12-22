@@ -88,6 +88,7 @@ type EventScoringProfileView struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
 	StaticPoints      *int32
+	FirstSolveBonus   [3]int32
 	UpdatedAt         time.Time
 }
 
@@ -815,7 +816,9 @@ type OwnChallengeView struct {
 	// holds for it now (after the hint penalty), the hint cost charged to the solve and the
 	// member who submitted the accepted answer.
 	AwardedPoints, HintPenalty *int32
-	SolvedBy                   *SolverView
+	// FirstSolveBonus is the part of AwardedPoints for being among the first three solves; zero without one.
+	FirstSolveBonus int32
+	SolvedBy        *SolverView
 }
 
 // SolverView is the team member who solved a task.
@@ -1232,8 +1235,8 @@ type SolutionAttemptsListResult struct {
 	NextCursor uuid.UUID
 	// NextSortCursor is the cursor of the next page of a sorted list.
 	NextSortCursor string
-	HasMore    bool
-	Total      int64
+	HasMore        bool
+	Total          int64
 }
 
 type SolutionAttemptDecisionView struct {
