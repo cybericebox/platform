@@ -65,9 +65,11 @@ type ownChallengeResponse struct {
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
 	// it now (after the hint penalty, the current value under dynamic scoring), the hint
 	// cost charged to the solve and the team member who submitted the accepted answer.
-	AwardedPoints *int32          `json:"AwardedPoints"`
-	HintPenalty   *int32          `json:"HintPenalty"`
-	SolvedBy      *solverResponse `json:"SolvedBy"`
+	AwardedPoints *int32 `json:"AwardedPoints"`
+	HintPenalty   *int32 `json:"HintPenalty"`
+	// FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.
+	FirstSolveBonus int32           `json:"FirstSolveBonus"`
+	SolvedBy        *solverResponse `json:"SolvedBy"`
 }
 
 // lastAnswerResponse: only ever the caller's own team's answer.
@@ -548,7 +550,7 @@ func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeRespons
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
-		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
+		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &solverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}

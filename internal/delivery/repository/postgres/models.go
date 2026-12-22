@@ -247,6 +247,9 @@ type Event struct {
 	PlannedFinishAt       pgtype.Timestamptz `json:"planned_finish_at"`
 	CountdownSeconds      int32              `json:"countdown_seconds"`
 	ReadyBy               pgtype.Timestamptz `json:"ready_by"`
+	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
+	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
+	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
 }
 
 type EventAnswerFile struct {

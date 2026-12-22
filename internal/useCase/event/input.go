@@ -102,6 +102,8 @@ type UpdateEventScoringProfileInput struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
 	StaticPoints      *int32
+	// FirstSolveBonus is nil when the client keeps the saved percents.
+	FirstSolveBonus *[3]int32
 }
 
 type BulkUpdateChallengeScoringInput struct {

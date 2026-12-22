@@ -20,7 +20,7 @@ func (u *EventUseCase) GetEventScoringProfile(ctx context.Context, id uuid.UUID)
 		}
 		return EventScoringProfileView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	return EventScoringProfileView{Profile: e.ScoringProfile, ForceEventScoring: e.ForceEventScoring, StaticPoints: e.StaticPoints, UpdatedAt: e.UpdatedAt}, nil
+	return scoringProfileView(e), nil
 }
 
 func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UUID, in UpdateEventScoringProfileInput, by uuid.UUID) (EventScoringProfileView, error) {
@@ -36,9 +36,14 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 	}
 	in.Profile = in.Profile.Normalized()
 	expected, now := e.UpdatedAt, time.Now()
-	profileBefore, forcedBefore := e.ScoringProfile, e.ForceEventScoring
+	profileBefore, forcedBefore, bonusBefore := e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus
 	if err = e.UpdateScoringProfile(in.Profile, in.ForceEventScoring, in.StaticPoints, by, now); err != nil {
 		return EventScoringProfileView{}, err
+	}
+	if in.FirstSolveBonus != nil {
+		if err = e.UpdateFirstSolveBonus(*in.FirstSolveBonus); err != nil {
+			return EventScoringProfileView{}, err
+		}
 	}
 	var affected int64
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
@@ -49,9 +54,15 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		if affected == 0 {
 			return nil
 		}
+		// The bonus is part of every table: its readers load the results again.
+		if e.FirstSolveBonus != bonusBefore {
+			if err := tx.announceScoreboardReload(txCtx, id, now); err != nil {
+				return err
+			}
+		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: by, Action: eventJournalModel.ActionScoringUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
-			Before: scoringFacts(profileBefore, forcedBefore), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring)})
+			Before: scoringFacts(profileBefore, forcedBefore, bonusBefore), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus)})
 	}); err != nil {
 		return EventScoringProfileView{}, err
 	}
@@ -61,10 +72,16 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		}
 		return EventScoringProfileView{}, eventModel.ErrEventModified.Err()
 	}
-	return EventScoringProfileView{Profile: e.ScoringProfile, ForceEventScoring: e.ForceEventScoring, StaticPoints: e.StaticPoints, UpdatedAt: e.UpdatedAt}, nil
+	return scoringProfileView(e), nil
 }
 
-func scoringFacts(p eventModel.ScoringProfile, forced bool) eventJournalModel.Facts {
+func scoringProfileView(e eventModel.Event) EventScoringProfileView {
+	return EventScoringProfileView{Profile: e.ScoringProfile, ForceEventScoring: e.ForceEventScoring, StaticPoints: e.StaticPoints,
+		FirstSolveBonus: e.FirstSolveBonus, UpdatedAt: e.UpdatedAt}
+}
+
+func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32) eventJournalModel.Facts {
 	return eventJournalModel.Facts{"mode": int(p.Mode), "min_points": int(p.MinPoints), "max_points": int(p.MaxPoints),
-		"floor_percent": int(p.FloorAtPercent), "forced": forced}
+		"floor_percent": int(p.FloorAtPercent), "forced": forced,
+		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2])}
 }

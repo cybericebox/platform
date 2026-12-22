@@ -294,8 +294,10 @@ func (r *Repository) Prerequisites(ctx context.Context, teamID uuid.UUID) (map[u
 // cost charged to the solve and the member who submitted the first accepted answer.
 type SolveAward struct {
 	AwardedPoints, HintPenalty int32
-	SolverID                   uuid.UUID
-	SolverName                 string
+	// FirstSolveBonus is the part of AwardedPoints given for being among the first three solves.
+	FirstSolveBonus int32
+	SolverID        uuid.UUID
+	SolverName      string
 }
 
 // SolveAwards returns the awards of the team's solved tasks, keyed by team challenge.
@@ -306,7 +308,7 @@ func (r *Repository) SolveAwards(ctx context.Context, teamID uuid.UUID) (map[uui
 	}
 	out := make(map[uuid.UUID]SolveAward, len(rows))
 	for _, row := range rows {
-		out[row.TeamChallengeID] = SolveAward{AwardedPoints: row.AwardedPoints, HintPenalty: row.HintPenalty, SolverID: row.SolverID, SolverName: row.SolverName}
+		out[row.TeamChallengeID] = SolveAward{AwardedPoints: row.AwardedPoints, HintPenalty: row.HintPenalty, FirstSolveBonus: row.FirstSolveBonus, SolverID: row.SolverID, SolverName: row.SolverName}
 	}
 	return out, nil
 }

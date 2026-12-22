@@ -54,6 +54,8 @@ func installOldScoring(t *testing.T, db *testhelpers.TestDB) {
 	start := strings.Index(text, "CREATE OR REPLACE FUNCTION event_solved_scores_at(")
 	end := start + strings.Index(text[start:], "$$;") + 3
 	fn := strings.Replace(text[start:end], "event_solved_scores_at(", "event_solved_scores_at_old(", 1)
+	// The row type has gained the bonus since: the old function states its own columns.
+	fn = strings.Replace(fn, "RETURNS SETOF event_solved_score", "RETURNS TABLE (event_id uuid, event_team_id uuid, team_challenge_id uuid, event_challenge_id uuid, solved_at timestamptz, points integer, solve boolean)", 1)
 	rtExec(t, db, fn)
 }
 
@@ -138,6 +140,9 @@ SELECT $1, u.team_challenge_id, u.hint_id FROM team_challenge_hint_unlocks u WHE
 	return event, cutoff, teams[2+rnd.Intn(len(teams)-2)], solves
 }
 
+// Everything the old function read; the bonus is off in these scenarios.
+const spColumns = "event_id, event_team_id, team_challenge_id, event_challenge_id, solved_at, points, solve"
+
 // The faster scoring function gives exactly the rows of the one of 0275, on random events with every kind of thing the formula reads:
 // static, popularity and ladder points (of the event and of a task), hidden teams, the moderators' team, a fixed population, awards,
 // hints in both modes, withdrawn questions (points kept and nobody's), an undone withdrawal and refunded hints; live, cut and with an own team.
@@ -157,10 +162,10 @@ func TestScoringPopulationOnceGivesTheSameRows(t *testing.T) {
 			if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM event_solved_scores_at($1, $2, $3)`, event, c.cutoff, c.own).Scan(&rows); err != nil {
 				t.Fatal(err)
 			}
-			if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT * FROM event_solved_scores_at($1, $2, $3) EXCEPT ALL SELECT * FROM event_solved_scores_at_old($1, $2, $3)) d`, event, c.cutoff, c.own).Scan(&onlyNew); err != nil {
+			if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT `+spColumns+` FROM event_solved_scores_at($1, $2, $3) EXCEPT ALL SELECT `+spColumns+` FROM event_solved_scores_at_old($1, $2, $3)) d`, event, c.cutoff, c.own).Scan(&onlyNew); err != nil {
 				t.Fatal(err)
 			}
-			if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT * FROM event_solved_scores_at_old($1, $2, $3) EXCEPT ALL SELECT * FROM event_solved_scores_at($1, $2, $3)) d`, event, c.cutoff, c.own).Scan(&onlyOld); err != nil {
+			if err := db.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT `+spColumns+` FROM event_solved_scores_at_old($1, $2, $3) EXCEPT ALL SELECT `+spColumns+` FROM event_solved_scores_at($1, $2, $3)) d`, event, c.cutoff, c.own).Scan(&onlyOld); err != nil {
 				t.Fatal(err)
 			}
 			if onlyNew != 0 || onlyOld != 0 {

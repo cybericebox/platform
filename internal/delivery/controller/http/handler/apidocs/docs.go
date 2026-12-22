@@ -41467,6 +41467,13 @@ const docTemplate = `{
         "event.scoringProfileResponse": {
             "type": "object",
             "properties": {
+                "FirstSolveBonus": {
+                    "description": "FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "FloorAtPercent": {
                     "type": "integer"
                 },
@@ -42481,6 +42488,13 @@ const docTemplate = `{
         "event.updateEventScoringProfileRequest": {
             "type": "object",
             "properties": {
+                "FirstSolveBonus": {
+                    "description": "Absent: the saved percents stay.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
                 "FloorAtPercent": {
                     "type": "integer"
                 },
@@ -46381,6 +46395,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/eventself.challengeFileResponse"
                     }
+                },
+                "FirstSolveBonus": {
+                    "description": "FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.",
+                    "type": "integer"
                 },
                 "GroupID": {
                     "type": "string"
