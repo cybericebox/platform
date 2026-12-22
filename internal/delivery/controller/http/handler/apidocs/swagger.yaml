@@ -834,6 +834,7 @@ definitions:
     - event.teams.delete
     - event.forms.read
     - event.forms.update
+    - event.requirements.review
     - event.tasks.list
     - event.tasks.read
     - event.tasks.update
@@ -968,6 +969,7 @@ definitions:
     - EventTeamsDelete
     - EventFormsRead
     - EventFormsUpdate
+    - EventRequirementsReview
     - EventTasksList
     - EventTasksRead
     - EventTasksUpdate
@@ -4455,6 +4457,11 @@ definitions:
         - minimal
         - normal
         - full
+        type: string
+    type: object
+  event.reviewFormDeliveryRequest:
+    properties:
+      Reason:
         type: string
     type: object
   event.runPartRequest:
@@ -23315,6 +23322,106 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Create an event form delivery assignment
+      tags:
+      - events
+  /events/{id}/manage/forms/{formID}/deliveries/{userID}/accept:
+    post:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: person ID
+        in: path
+        name: userID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Accept the answer of a person to a form that is checked
+      tags:
+      - events
+  /events/{id}/manage/forms/{formID}/deliveries/{userID}/return:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: person ID
+        in: path
+        name: userID
+        required: true
+        type: string
+      - description: reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.reviewFormDeliveryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Return the answer of a person with a reason
+      tags:
+      - events
+  /events/{id}/manage/forms/{formID}/deliveries/{userID}/waive:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: person ID
+        in: path
+        name: userID
+        required: true
+        type: string
+      - description: reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.reviewFormDeliveryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Waive a form for a person, with a reason
       tags:
       - events
   /events/{id}/manage/hint-unlocks:
