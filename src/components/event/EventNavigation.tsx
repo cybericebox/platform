@@ -159,7 +159,7 @@ export function EventHeaderActions({onSignIn, event, authenticated, approved = f
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: eventOnly ? "" : `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} /> : null;
+                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}

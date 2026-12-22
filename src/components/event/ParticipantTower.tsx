@@ -118,7 +118,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
                     {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}
                     {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
-                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: eventOnly ? "" : `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />
+                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} />
                 </nav>
                 <div className="ib-tower__foot">
                     <VpnTowerItem />

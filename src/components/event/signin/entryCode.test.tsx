@@ -100,7 +100,7 @@ describe("the step of an unfinished account", () => {
         api.complete.mockRejectedValue(new EntryCodeError(500));
         show(<ProfileStepScreen event={event} />);
         const lastName = await screen.findByLabelText("Прізвище");
-        expect(screen.queryByLabelText("Ім’я")).toBeNull();
+        expect(screen.queryByLabelText("Імʼя")).toBeNull();
         expect(screen.getByRole("link", {name: "Умови користування"}).getAttribute("href")).toBe("https://example.test/terms");
         expect(screen.queryByRole("link", {name: "Політику приватності"})).toBeNull();
         expect(screen.getByRole("button", {name: "Вийти"})).toBeTruthy();

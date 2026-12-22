@@ -41,7 +41,7 @@ export type InboxButtonProps = {
     /** Tab shown on every open: landing "all", id "personal", admin/exercises "requestsIfOpen", event "all" (/manage: "requests"). */
     defaultTab?: InboxDefaultTab;
     /** Event-site mode: the list is scoped to this event, event labels are hidden, and other events' unread show as a footer link. */
-    event?: {id: string; otherEventsHref: string};
+    event?: {id: string; otherEventsHref: string; thisSiteOnly?: boolean};
 };
 
 function EventLabel({name}: {name?: string | null}) {
@@ -427,7 +427,7 @@ export function InboxButton({defaultTab = "all", event, tower = false}: InboxBut
                     })}</ul>}
                     {loadingOlder && <div className="event-notifications__older"><EventLoading compact label={t("common.loading")} /></div>}
                 </div>
-                {event?.otherEventsHref && otherEvents > 0 && <a href={event.otherEventsHref} className="event-notifications__other cfg-main-only">
+                {event && !event.thisSiteOnly && otherEvents > 0 && <a href={event.otherEventsHref} className="event-notifications__other cfg-main-only">
                     {t("inbox.otherEvents", {count: otherEvents})}<ChevronRight size={16} aria-hidden="true" />
                 </a>}
             </PopoverContent>
