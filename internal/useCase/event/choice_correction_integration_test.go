@@ -42,8 +42,7 @@ func TestCorrectionAcceptsAnotherSetOfOptions(t *testing.T) {
 		f.blueID, f.staticChallenge, snapshot, key)
 	exec(`UPDATE team_challenges SET snapshot = $2, answer_key = $3, expected_flag = '' WHERE event_challenge_id = $1 AND event_team_id <> $4`,
 		f.staticChallenge, snapshot, key, f.blueID)
-	exec(`UPDATE event_challenges SET task_type = $2, snapshot = $3 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeMany, snapshot)
-	exec(`UPDATE event_configs SET max_choice_attempts = NULL WHERE event_id = $1`, f.eventID)
+	exec(`UPDATE event_challenges SET task_type = $2, points = 0, snapshot = $3 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeMany, snapshot)
 	var variant int32
 	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT variant_index FROM team_challenges WHERE event_team_id = $1 AND event_challenge_id = $2`, f.blueID, f.staticChallenge).Scan(&variant))
 	uc := event.NewEventUseCase(event.Dependencies{

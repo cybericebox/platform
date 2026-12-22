@@ -201,12 +201,12 @@ func TestFirstSolveBonusModes(t *testing.T) {
 		t.Errorf("own scoring by the number of solves: %+v", row)
 	}
 	for _, taskType := range []int{1, 2, 3, 4, 5} {
-		rtExec(t, x.db, `UPDATE event_challenges SET task_type = $2 WHERE id = $1`, x.f.challenge, taskType)
+		rtExec(t, x.db, `UPDATE event_challenges SET task_type = $2, points = 0 WHERE id = $1`, x.f.challenge, taskType)
 		if row := got(); row.bonus != 0 {
 			t.Errorf("task type %d is not a flag: %+v", taskType, row)
 		}
 	}
-	rtExec(t, x.db, `UPDATE event_challenges SET task_type = 0 WHERE id = $1`, x.f.challenge)
+	rtExec(t, x.db, `UPDATE event_challenges SET task_type = 0, points = 100 WHERE id = $1`, x.f.challenge)
 	rtExec(t, x.db, `UPDATE events SET first_solve_bonus_1 = 0, first_solve_bonus_2 = 0, first_solve_bonus_3 = 0 WHERE id = $1`, x.f.event)
 	if row := got(); row.bonus != 0 {
 		t.Errorf("all zero is off: %+v", row)

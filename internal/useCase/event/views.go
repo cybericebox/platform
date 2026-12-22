@@ -176,10 +176,6 @@ type EventConfigView struct {
 	BoardView       eventConfigModel.BoardView
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
-	// PartialPoints: a share of the points for a partly right choice or matching.
-	PartialPoints bool
-	// MaxChoiceAttempts limits the wrong answers to a choice or a matching task.
-	MaxChoiceAttempts *int32
 	Countdown         eventConfigModel.CountdownSettings
 	TaskRevealMode    eventConfigModel.TaskRevealMode
 	LabPolicy         eventLabModel.Policy
@@ -375,8 +371,6 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		BoardView:              c.BoardView,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
-		MaxChoiceAttempts:      c.MaxChoiceAttempts,
-		PartialPoints:          c.PartialPoints,
 		Countdown:              c.Countdown,
 		TaskRevealMode:         c.TaskRevealMode,
 		LabPolicy:              c.EffectiveLabPolicy(),
@@ -811,8 +805,6 @@ type OwnChallengeView struct {
 	// ContentFiles are the files of the file blocks of a theory task: downloadable like attachments, but the page
 	// draws them inside the content, so they are not listed in Files.
 	ContentFiles []ChallengeFileView
-	// PartialPoints is what the team holds for a question it has not solved (partial credit); null without any.
-	PartialPoints *int32
 	// Read: the participant marked this theory task as read.
 	Read bool
 	// Media are the pictures and films a theory task shows inside the page; empty while Locked.
@@ -1000,13 +992,10 @@ type OwnScoreTimelineEntryView struct {
 	EventChallengeID uuid.UUID
 	Points           int32
 	SolvedAt         time.Time
-	// Partial: points of a question that is not solved.
-	Partial bool
 }
 
-// IsSolve tells a solve from the other lines of a timeline: partial credit, and the penalty of a hint in the balance
-// mode (negative points).
-func (v OwnScoreTimelineEntryView) IsSolve() bool { return !v.Partial && v.Points >= 0 }
+// IsSolve tells a solve from the penalty of a hint in the balance mode (negative points).
+func (v OwnScoreTimelineEntryView) IsSolve() bool { return v.Points >= 0 }
 
 type EventScoreTimelineEntryView struct {
 	EventTeamID      uuid.UUID
@@ -1014,12 +1003,10 @@ type EventScoreTimelineEntryView struct {
 	ChallengeName    string
 	Points           int32
 	SolvedAt         time.Time
-	// Partial: points of a question that is not solved.
-	Partial bool
 }
 
 // IsSolve is OwnScoreTimelineEntryView.IsSolve for a line of the event's timeline.
-func (v EventScoreTimelineEntryView) IsSolve() bool { return !v.Partial && v.Points >= 0 }
+func (v EventScoreTimelineEntryView) IsSolve() bool { return v.Points >= 0 }
 
 // ResultsFactsView: how many solves, how many tasks are solved, the first solve.
 type ResultsFactsView struct {

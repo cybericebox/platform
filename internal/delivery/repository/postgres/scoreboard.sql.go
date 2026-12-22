@@ -29,7 +29,7 @@ SELECT ee.id AS event_exercise_id,
        now()::timestamptz AS at
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6 AND NOT event_question_withdrawn(ec.id)
+         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ec.task_type = 0 AND NOT event_question_withdrawn(ec.id)
          LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 WHERE ee.event_id = $1
   AND ee.status <> 2
@@ -50,7 +50,7 @@ type ListEventBigTaskQuestionsRow struct {
 	At               time.Time          `json:"at"`
 }
 
-// The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
+// The published questions answered by a flag, the only ones the results count (a withdrawn one is not counted), of every big task of the event with the facts of its place at the database clock: the part
 // is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
 // (model/taskAccess) says which of them a public screen may name.
 func (q *Queries) ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error) {
@@ -89,8 +89,7 @@ const listEventScoreTimeline = `-- name: ListEventScoreTimeline :many
 SELECT score.event_team_id::uuid AS event_team_id, score.event_challenge_id::uuid AS event_challenge_id,
        COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,
        score.points::integer AS points, score.solved_at::timestamptz AS solved_at,
-       score.team_challenge_id::uuid AS team_challenge_id,
-       (NOT score.solve AND score.points >= 0)::boolean AS partial
+       score.team_challenge_id::uuid AS team_challenge_id
 FROM event_solved_scores_at($1::uuid, $2::timestamptz, $3::uuid) score
 JOIN event_teams team ON team.id = score.event_team_id
 LEFT JOIN event_challenges challenge ON challenge.id = score.event_challenge_id
@@ -111,7 +110,6 @@ type ListEventScoreTimelineRow struct {
 	Points           int32     `json:"points"`
 	SolvedAt         time.Time `json:"solved_at"`
 	TeamChallengeID  uuid.UUID `json:"team_challenge_id"`
-	Partial          bool      `json:"partial"`
 }
 
 // Same cutoff rules as ListEventScoreboard.
@@ -131,7 +129,6 @@ func (q *Queries) ListEventScoreTimeline(ctx context.Context, arg ListEventScore
 			&i.Points,
 			&i.SolvedAt,
 			&i.TeamChallengeID,
-			&i.Partial,
 		); err != nil {
 			return nil, err
 		}
@@ -154,7 +151,7 @@ SELECT t.id AS team_id,
                                       AND named_config.allow_pseudonyms AND NULLIF(btrim(named.pseudonym), '') IS NOT NULL))::boolean AS name_is_real,
        COALESCE(SUM(score.points), 0)::bigint AS points,
        count(score.team_challenge_id) FILTER (WHERE score.solve)::bigint AS solved,
-       MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0) AS last_solve_at
+       MAX(score.solved_at) FILTER (WHERE score.solve) AS last_solve_at
 FROM event_teams t
 LEFT JOIN event_solved_scores_at($1::uuid, $2::timestamptz, $3::uuid) score
        ON score.event_team_id = t.id
@@ -324,7 +321,7 @@ SELECT t.id AS team_id,
        (CASE WHEN t.individual THEN COALESCE(NULLIF(btrim(participant.pseudonym), ''), '') ELSE '' END)::text AS pseudonym,
        COALESCE(SUM(score.points), 0)::bigint AS points,
        count(score.team_challenge_id) FILTER (WHERE score.solve)::bigint AS solved,
-       MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0) AS last_solve_at
+       MAX(score.solved_at) FILTER (WHERE score.solve) AS last_solve_at
 FROM event_teams t
 LEFT JOIN users person ON person.id = t.captain_id
 LEFT JOIN event_participants participant ON participant.event_id = t.event_id AND participant.user_id = t.captain_id
@@ -385,8 +382,7 @@ func (q *Queries) ListManageScoreboard(ctx context.Context, eventID uuid.UUID) (
 
 const listTeamScoreTimeline = `-- name: ListTeamScoreTimeline :many
 SELECT score.event_challenge_id::uuid AS event_challenge_id, score.points::integer AS points,
-       score.solved_at::timestamptz AS solved_at, score.team_challenge_id::uuid AS team_challenge_id,
-       (NOT score.solve AND score.points >= 0)::boolean AS partial
+       score.solved_at::timestamptz AS solved_at, score.team_challenge_id::uuid AS team_challenge_id
 FROM event_teams team
 CROSS JOIN LATERAL event_solved_scores_at(team.event_id, NULL, NULL) score
 WHERE team.id = $1
@@ -399,7 +395,6 @@ type ListTeamScoreTimelineRow struct {
 	Points           int32     `json:"points"`
 	SolvedAt         time.Time `json:"solved_at"`
 	TeamChallengeID  uuid.UUID `json:"team_challenge_id"`
-	Partial          bool      `json:"partial"`
 }
 
 // Includes balance-mode hint penalties (negative points) so the running
@@ -418,7 +413,6 @@ func (q *Queries) ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UU
 			&i.Points,
 			&i.SolvedAt,
 			&i.TeamChallengeID,
-			&i.Partial,
 		); err != nil {
 			return nil, err
 		}

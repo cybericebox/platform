@@ -49,8 +49,6 @@ type moderatorsBoardItemResponse struct {
 	Hints []boardHintResponse `json:"Hints"`
 	// AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved (see the participant board).
 	AwardedPoints *int32 `json:"AwardedPoints"`
-	// PartialPoints is what the counted partial answer of an unsolved question gives (see the participant board).
-	PartialPoints *int32               `json:"PartialPoints"`
 	HintPenalty   *int32               `json:"HintPenalty"`
 	SolvedBy      *boardSolverResponse `json:"SolvedBy"`
 }
@@ -133,7 +131,7 @@ func toModeratorsBoardItemResponse(v eventUseCase.OwnChallengeView) moderatorsBo
 		Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
 		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, Locked: v.Locked, SolveCount: v.SolveCount, BoardPublished: v.BoardPublished,
 		Prerequisites: make([]boardPrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]boardFileResponse, 0, len(v.Files)),
-		Hints: make([]boardHintResponse, 0, len(v.Hints)), AwardedPoints: v.AwardedPoints, PartialPoints: v.PartialPoints, HintPenalty: v.HintPenalty}
+		Hints: make([]boardHintResponse, 0, len(v.Hints)), AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
 	if v.LastAnswer != nil {
 		out.LastAnswer = &moderatorsLastAnswerResponse{Answer: v.LastAnswer.Answer, Correct: v.LastAnswer.Correct, At: v.LastAnswer.At, ByName: v.LastAnswer.ByName}
 	}
