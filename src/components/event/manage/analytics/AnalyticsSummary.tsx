@@ -10,6 +10,7 @@ import {AnalyticsFunnels} from "./AnalyticsFunnels";
 import {AnalyticsPage} from "./AnalyticsPage";
 import {ParticipantsSections} from "./AnalyticsParticipants";
 import {ReportActions, ReportSections, useReport} from "./AnalyticsReport";
+import {usePrintLayout} from "./usePrintLayout";
 
 // Invitations, registration and applications: how many went through each and how long it took.
 function Funnels() {
@@ -26,6 +27,7 @@ export function AnalyticsSummary() {
     const report = useReport();
     const data = report.data;
     const finished = data?.Available === true;
+    usePrintLayout();
 
     return <AnalyticsPage title={t("manage.analytics.summary.title")} description={t("manage.analytics.summary.description")} actions={<ReportActions ready={finished} />} className={finished ? "event-report" : ""}>
         {report.isPending && <div className="event-analytics__block"><EventLoading event={event} label={t("manage.analytics.report.loading")} /></div>}

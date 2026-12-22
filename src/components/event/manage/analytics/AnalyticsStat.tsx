@@ -1,6 +1,6 @@
 "use client";
 
-import {Children, type CSSProperties} from "react";
+import {type CSSProperties} from "react";
 import {CircleHelp} from "lucide-react";
 import Link from "next/link";
 import {EventTooltip} from "@/components/ui/EventTooltip";
@@ -26,7 +26,8 @@ export function AnalyticsStat({label, value, note, hint, href, icon}: {label: st
 // The rows fill evenly whatever the number of tiles: each tile learns, for every number of columns that may fit, how
 // many share its row; the styles pick the one for the width of the block.
 export function AnalyticsStatGrid({label, children}: {label: string; children: React.ReactNode}) {
-    const tiles = Children.toArray(children);
+    // Not Children.toArray: conditions leave `false` behind, which is no tile.
+    const tiles = [children].flat().filter(Boolean);
     const sizes = [2, 3, 4, 5, 6].map(max => [max, statRowSizes(tiles.length, max)] as const);
     return <section className="event-analytics-stats" aria-label={label}><div className="event-analytics-stats__rows">
         {tiles.map((tile, index) => <div className="event-analytics-stats__cell" key={index} style={Object.fromEntries(sizes.map(([max, row]) => [`--row-${max}`, row[index]])) as CSSProperties}>{tile}</div>)}
