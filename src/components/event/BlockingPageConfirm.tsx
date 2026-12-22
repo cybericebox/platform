@@ -24,6 +24,7 @@ export function BlockingPageConfirm({eventID, slug}: {eventID: string; slug: str
         setBusy(true);
         try {
             await confirmPage(eventID, slug);
+            queryClient.setQueryData(["event-page-awaits", eventID, slug], false);
             await queryClient.invalidateQueries({queryKey: ["event-own-challenges", eventID]});
             router.push("/challenges");
         } catch (failure) { toastFailure(failure, t("challenges.confirmFailed")); }
