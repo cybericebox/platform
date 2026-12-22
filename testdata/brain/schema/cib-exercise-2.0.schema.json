@@ -1962,6 +1962,12 @@
         "cover": {
           "type": "string"
         },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/archiveAttachmentV2"
+          },
+          "type": "array"
+        },
         "story": {
           "oneOf": [
             {

@@ -324,7 +324,7 @@ func (u *ExerciseUseCase) storeImport(ctx context.Context, parsed *ParsedExercis
 // version, linked variants included: their attachments are their own.
 func (u *ExerciseUseCase) adoptImportedFiles(ctx context.Context, exerciseID uuid.UUID, versions []exerciseModel.ExerciseVersion) error {
 	for i := range versions {
-		if err := u.adoptFiles(ctx, exerciseID, versions[i].Variants); err != nil {
+		if err := u.adoptFiles(ctx, exerciseID, exerciseModel.WithNarrativeFiles(versions[i].Variants, versions[i].Narrative)); err != nil {
 			return err
 		}
 	}
@@ -467,6 +467,10 @@ func (u *ExerciseUseCase) copyImportedAttachments(ctx context.Context, parsed *P
 		if cover := parsed.Versions[versionIndex].Narrative.CoverFileID; cover != nil {
 			target := mapped[*cover]
 			parsed.Versions[versionIndex].Narrative.CoverFileID = &target
+		}
+		files := parsed.Versions[versionIndex].Narrative.Files
+		for i := range files {
+			files[i].FileID = mapped[files[i].FileID]
 		}
 		for variantIndex := range parsed.Versions[versionIndex].Variants {
 			parsed.Versions[versionIndex].Variants[variantIndex].EachFileRef(
@@ -727,6 +731,27 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 				bodies[hash] = body
 			}
 			uses = append(uses, fileUse{Hash: hashOf[*cover], Name: mediaNames[*cover], Version: vi + 1})
+		}
+		// The files of the whole module lie with the version too.
+		for i := range versions[vi].Narrative.Files {
+			ref := &versions[vi].Narrative.Files[i]
+			if _, done := hashOf[ref.FileID]; !done {
+				hash, body, name, err := u.streamExportedFile(ctx, ref.FileID)
+				if err != nil {
+					return nil, nil, err
+				}
+				hashOf[ref.FileID], mediaNames[ref.FileID] = hash, name
+				if _, seen := bodies[hash]; !seen {
+					if err = budget.add(len(body)); err != nil {
+						return nil, nil, err
+					}
+				}
+				bodies[hash] = body
+			}
+			if ref.Name == "" {
+				ref.Name = mediaNames[ref.FileID]
+			}
+			uses = append(uses, fileUse{Hash: hashOf[ref.FileID], Name: ref.Name, Version: vi + 1})
 		}
 		for xi := range versions[vi].Variants {
 			for ti := range versions[vi].Variants[xi].Tasks {

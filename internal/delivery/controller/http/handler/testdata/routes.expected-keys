@@ -369,6 +369,7 @@ GET    /api/events/:id/manage/participant-preview/catalog | keys: event.preview.
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | keys: event.preview.participant @ event(:id) | data: - | A.3 #320
 DELETE /api/events/:id/manage/participant-preview/runs | keys: event.preview.participant @ event(:id) | data: - | A.3 #321
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | keys: event.preview.participant @ event(:id) | data: - | A.3 #N73
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | keys: event.preview.participant @ event(:id) | data: - | not in A.3; override: files of the whole module in the participant preview (owner decision 2026-12-22: a module opens with its description and files)
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | keys: event.preview.participant @ event(:id) | data: - | A.3 #322
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | keys: event.preview.participant @ event(:id) | data: - | A.3 #323
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | keys: event.preview.participant @ event(:id) | data: - | A.3 #324
@@ -501,6 +502,7 @@ GET    /api/events/:id/teams/challenges/:challengeID/solves | keys: (participant
 POST   /api/events/:id/teams/challenges/:challengeID/submit | keys: (participant) @ event(:id) | data: - | A.3 #414
 GET    /api/events/:id/teams/challenges/mine | keys: (participant) @ event(:id) | data: - | A.3 #415
 GET    /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | data: - | A.3 #N40
+GET    /api/events/:id/teams/exercises/:exerciseID/files/:fileID | keys: (participant) @ event(:id) | data: - | not in A.3; override: a file of the whole module, given while the module is open to the team (owner decision 2026-12-22)
 GET    /api/events/:id/teams/fairplay/reports | keys: (participant) @ event(:id) | data: - | A.3 #N60
 POST   /api/events/:id/teams/fairplay/reports | keys: (participant) @ event(:id) | data: - | A.3 #N59
 POST   /api/events/:id/teams/join | keys: (participant) @ event(:id) | data: - | A.3 #416

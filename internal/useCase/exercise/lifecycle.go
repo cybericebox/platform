@@ -172,7 +172,7 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = session.requireFilesClaimable(ctx, exerciseID, in.SavedBy, version.FileIDs()); err != nil {
 		return VersionView{}, err
 	}
-	if err = session.adoptFiles(ctx, exerciseID, version.Variants); err != nil {
+	if err = session.adoptFiles(ctx, exerciseID, exerciseModel.WithNarrativeFiles(version.Variants, version.Narrative)); err != nil {
 		return VersionView{}, err
 	}
 

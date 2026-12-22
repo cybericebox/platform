@@ -62,6 +62,10 @@ func (t archiveTaskV2) needsTheorySchema() bool {
 
 func (d archiveDocV2) needsTheorySchema() bool {
 	for _, version := range d.Versions {
+		// The files of the whole module are part of 2.0 only.
+		if version.Narrative != nil && len(version.Narrative.Files) > 0 {
+			return true
+		}
 		for _, variant := range version.Variants {
 			for _, task := range variant.Tasks {
 				if task.needsTheorySchema() {

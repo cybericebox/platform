@@ -73,6 +73,8 @@ type (
 	archiveNarrativeV2 struct {
 		Cover string          `json:"cover,omitempty"`
 		Story json.RawMessage `json:"story,omitempty"`
+		// Files (cib-exercise/2.0): the files of the whole module, written like the attachments of a task.
+		Files []archiveAttachmentV2 `json:"files,omitempty"`
 	}
 
 	archiveVariantV2 struct {
@@ -405,7 +407,7 @@ func decodeArchiveV2(payload []byte) (archiveDocV2, error) {
 		return archiveDocV2{}, archiveInvalid("schema must be " + archiveSchema + " or " + archiveSchemaTheory)
 	}
 	if doc.Schema == archiveSchema && doc.needsTheorySchema() {
-		return archiveDocV2{}, archiveInvalid("theory tasks and the new answer kinds need schema " + archiveSchemaTheory)
+		return archiveDocV2{}, archiveInvalid("theory tasks, the new answer kinds and the files of the module need schema " + archiveSchemaTheory)
 	}
 	return doc, nil
 }

@@ -3,6 +3,8 @@ package exerciseModel
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"slices"
 
 	"github.com/gofrs/uuid"
 )
@@ -18,11 +20,13 @@ type Narrative struct {
 	// CoverFileID is a stored picture (a raster type); it is referenced from the version like an attachment.
 	CoverFileID *uuid.UUID      `json:"cover,omitempty"`
 	Story       json.RawMessage `json:"story,omitempty"`
+	// Files are the files of the whole module, listed where it opens; like the attachments of a task.
+	Files []AttachmentRef `json:"files,omitempty"`
 }
 
 // IsZero reports a narrative with no part.
 func (n Narrative) IsZero() bool {
-	return n.CoverFileID == nil && len(n.Story) == 0
+	return n.CoverFileID == nil && len(n.Story) == 0 && len(n.Files) == 0
 }
 
 // Normalize drops the parts that say nothing (a null or an empty document) and compacts the rest, so two equal
@@ -31,6 +35,9 @@ func (n Narrative) Normalize() Narrative {
 	n.Story = compactDocument(n.Story)
 	if n.CoverFileID != nil && *n.CoverFileID == uuid.Nil {
 		n.CoverFileID = nil
+	}
+	if len(n.Files) == 0 {
+		n.Files = nil
 	}
 	return n
 }
@@ -47,15 +54,21 @@ func compactDocument(raw json.RawMessage) json.RawMessage {
 	return out.Bytes()
 }
 
-// Validate checks the shape of the story: a JSON object of at most MaxNarrativeBytes that holds no
-// substitution (nothing is substituted in a text the participant reads).
+// Validate checks the shape of the story (a JSON object of at most MaxNarrativeBytes that holds no substitution:
+// nothing is substituted in a text the participant reads) and that every file names a stored one.
 func (n Narrative) Validate() error {
-	if len(n.Story) == 0 {
-		return nil
-	}
+	bad := ""
 	var object map[string]json.RawMessage
-	if len(n.Story) > MaxNarrativeBytes || json.Unmarshal(n.Story, &object) != nil || object == nil || hasSubstitutionInJSON(n.Story) {
-		return ErrNarrativeInvalid.WithPublicContext("field", "story").Err()
+	if len(n.Story) > 0 && (len(n.Story) > MaxNarrativeBytes || json.Unmarshal(n.Story, &object) != nil || object == nil || hasSubstitutionInJSON(n.Story)) {
+		bad = "story"
+	}
+	for i, file := range n.Files {
+		if bad == "" && file.FileID == uuid.Nil {
+			bad = fmt.Sprintf("files[%d]", i+1)
+		}
+	}
+	if bad != "" {
+		return ErrNarrativeInvalid.WithPublicContext("field", bad).Err()
 	}
 	return nil
 }
@@ -83,5 +96,17 @@ func (v ExerciseVersion) FileIDs() []uuid.UUID {
 	if v.Narrative.CoverFileID != nil {
 		ids = append(ids, *v.Narrative.CoverFileID)
 	}
+	for _, file := range v.Narrative.Files {
+		ids = append(ids, file.FileID)
+	}
 	return ids
+}
+
+// WithNarrativeFiles is the variants and, as one more, the files of the narrative, so that what walks the files of the
+// variants walks these too. A change of a reference through it changes the narrative.
+func WithNarrativeFiles(variants []Variant, n Narrative) []Variant {
+	if len(n.Files) == 0 {
+		return variants
+	}
+	return append(slices.Clone(variants), Variant{Tasks: []Task{{Attachments: n.Files}}})
 }
