@@ -11,7 +11,7 @@ export const tableValid = (table: PointsTable) => POINTS_LEVELS.every(level => p
 export function PointsTableFields({title, table, onChange, disabled}: {title: string; table: PointsTable; onChange: (next: PointsTable) => void; disabled: boolean}) {
     return <fieldset className="event-challenge-settings__fields" disabled={disabled}>
         <legend>{title}</legend>
-        <div className="event-manage-fields-three">
+        <div className="event-manage-fields-three event-score-table">
             {POINTS_LEVELS.map(level => {
                 const value = table[level];
                 const invalid = !pointsValid(value);

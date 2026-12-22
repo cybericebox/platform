@@ -130,7 +130,7 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
             </>}
         </div>
         {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
-        {challenge.PointsManual && <EventButton busy={resetting} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--ghost" type="button" disabled={disabled} onClick={() => void takeFromTable()}>{t("manage.challenges.task.pointsFromTable")}</EventButton>}
+        {challenge.PointsManual && <EventButton busy={resetting} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm event-task__save" type="button" disabled={disabled} onClick={() => void takeFromTable()}>{t("manage.challenges.task.pointsFromTable")}</EventButton>}
         <EventButton saveDirty={changed} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={disabled || !valid || !!problem} onClick={() => void save()}>{t("common.save")}</EventButton>
     </section>;
 }
@@ -227,6 +227,7 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hin
     return <li className={`event-task${open ? " is-open" : ""}`}>
         {/* The row toggles the task; its buttons and links keep their own action. */}
         <div className="event-task__row" onClick={clickEvent => { if (practice && !(clickEvent.target as HTMLElement).closest("button, a")) toggle(); }}>
+            {!practice && <span className="event-task__toggle-space" aria-hidden="true" />}
             {practice && <EventTooltip content={t(open ? "manage.challenges.task.collapse" : "manage.challenges.task.expand", {name: challenge.Snapshot.name})} silent>{() => <button type="button" className="event-task__toggle" aria-expanded={open} aria-controls={panelID}
                 aria-label={t(open ? "manage.challenges.task.collapse" : "manage.challenges.task.expand", {name: challenge.Snapshot.name})} onClick={toggle}>
                 <ChevronRight className="event-task__chevron" size={16} aria-hidden="true" />
