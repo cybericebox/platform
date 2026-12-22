@@ -35,12 +35,13 @@ function CopyValue({value, plain = false}: {value: string; plain?: boolean}) {
     </span>;
 }
 
-// «11 команд» under the question's name; the list of who solved it opens on a click.
-export function TaskSolves({challenge, eventID, moderators, isPreview}: {challenge: OwnChallenge; eventID: string; moderators: boolean; isPreview: boolean}) {
+// «Розвʼязали: 11 команд» under the question's name; the list of who solved it opens on a click. Nobody yet: nothing.
+export function TaskSolves({challenge, eventID, teamMode, moderators, isPreview}: {challenge: OwnChallenge; eventID: string; teamMode: boolean; moderators: boolean; isPreview: boolean}) {
     const [open, setOpen] = useState(false);
     const count = challenge.SolveCount;
+    if (count === 0) return null;
     return <details className="event-task__solves" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-        <summary>{count !== null ? tPlural("challenges.task.solvedBy", count) : t("challenges.modal.solvesTab")}</summary>
+        <summary>{count !== null ? tPlural(teamMode ? "challenges.task.solvedBy" : "challenges.task.solvedByPeople", count) : t("challenges.modal.solvesTab")}</summary>
         {open && <ChallengeSolvesTab key={challenge.EventChallengeID} eventID={eventID} challengeID={challenge.EventChallengeID} moderators={moderators} previewTask={isPreview ? challenge : undefined} enabled />}
     </details>;
 }

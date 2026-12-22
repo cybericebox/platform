@@ -219,3 +219,33 @@ describe("reports without an answer", () => {
         expect(screen.getByRole("link", {name: "Чесна гра"})).toBeTruthy();
     });
 });
+
+describe("the menu by keys", () => {
+    const names = () => screen.getAllByRole("link").filter(link => (link.getAttribute("href") ?? "").startsWith("/manage")).map(link => link.textContent?.trim()).filter(Boolean).sort();
+    const render2 = (keys?: string[], pathname = "/manage/people") => {
+        render(<ManagerSidebar event={event} pathname={pathname} pages={[]} pagesError={false} canManage={!!keys && keys.length > 3 || keys === undefined} keys={keys} infrastructureAllowed analytics={{Sections: true, Sensitive: true, People: true}} onRetryPages={() => undefined} onNavigate={() => undefined} />);
+        return names();
+    };
+    const owner = ["event.read", "event.settings.read", "event.settings.update", "event.staff.read", "event.staff.update", "event.stats.sensitive.read"];
+    const moderator = ["event.read", "event.settings.read", "event.settings.update", "event.staff.read", "event.stats.sensitive.read"];
+    const observer = ["event.read", "event.settings.read", "event.staff.read"];
+    it("is the same for the owner, the moderator and the observer as without keys, with the staff page by its key", () => {
+        const without = render2(undefined);
+        cleanup();
+        for (const keys of [owner, moderator, observer]) {
+            expect(render2(keys)).toEqual(without);
+            cleanup();
+        }
+        expect(render2(["event.read", "event.settings.read", "event.settings.update"])).toEqual(without.filter(name => name !== "Персонал"));
+    });
+    it("is the page of fair play alone for a juror who is no organiser", () => {
+        expect(render2(["event.read", "event.stats.sensitive.read", "event.verdicts.decide"], "/manage/fairplay")).toEqual(["Чесна гра"]);
+    });
+    it("shows the page of fair play to a juror whose analytics are not loaded", () => {
+        render(<ManagerSidebar event={event} pathname="/manage" pages={[]} pagesError={false} canManage={false} keys={["event.read", "event.stats.sensitive.read", "event.verdicts.decide"]} infrastructureAllowed={false} onRetryPages={() => undefined} onNavigate={() => undefined} />);
+        expect(names()).toEqual(["Чесна гра"]);
+    });
+    it("keeps the whole menu for a juror who is also an organiser", () => {
+        expect(render2([...owner, "event.verdicts.decide"], "/manage/fairplay").length).toBeGreaterThan(5);
+    });
+});

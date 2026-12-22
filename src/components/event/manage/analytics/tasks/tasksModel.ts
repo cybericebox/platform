@@ -59,6 +59,26 @@ export function filterTasks(rows: AnalyticsTaskRow[], filters: TaskFilters): Ana
     });
 }
 
+const verdictOrder: CalibrationVerdict[] = ["too_hard", "too_easy", "ok", "insufficient", "unknown"];
+
+// What a column of the task table sorts by; nothing to measure sorts last.
+export function taskSortValue(row: AnalyticsTaskRow, key: string): string | number | null {
+    switch (key) {
+        case "task": return row.Name;
+        case "difficulty": return (difficultyOrder as readonly string[]).includes(row.Difficulty) ? (difficultyOrder as readonly string[]).indexOf(row.Difficulty) : null;
+        case "attempts": return row.Attempts;
+        case "tried": return row.TeamsTried;
+        case "solves": return row.Solves;
+        case "rate": return row.TeamsTried > 0 ? row.SolveRate : null;
+        case "calibration": return verdictOrder.indexOf(row.Calibration.Verdict);
+        case "sinceStart": return row.MedianSinceStartSeconds;
+        case "sinceOpen": return row.MedianSinceOpenSeconds;
+        case "firstBlood": return row.FirstBloodAt ? Date.parse(row.FirstBloodAt) : null;
+        case "hints": return row.HintsOpened;
+        default: return null;
+    }
+}
+
 export const groupName = (group: {GroupID: string; GroupName: string}) => group.GroupID === noGroupID || !group.GroupName ? t("manage.analytics.tasks.noGroup") : group.GroupName;
 
 export function groupOptions(groups: AnalyticsGroupRow[]): {value: string; label: string}[] {

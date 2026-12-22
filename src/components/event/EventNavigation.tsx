@@ -7,7 +7,8 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {Bell, ChevronDown, Menu, MessageSquare, UserRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
-import {getManageAccess, getManagePages} from "@/api/manage";
+import {getManagePages} from "@/api/manage";
+import {useManageAccess} from "./useManageAccess";
 import {signOut} from "@/api/authAPI";
 import {getCatalogAccess, getCurrentUser, profilePictureUrl} from "@/api/clientAuth";
 import {Popover, PopoverAnchor, PopoverContent, PopoverTrigger} from "@/components/ui/popover";
@@ -142,7 +143,7 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 
 // pinned: the participant's items sit in the bar (VPN, “My participation”) instead of the account menu.
 // Theme selection lives in the account menu on every authenticated page.
-export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean}) {
+export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean}) {
     // Managers land on “Requests” in /manage; participants see “All”.
     const manage = /^\/manage(\/|$)/.test(usePathname() ?? "");
     const preview = useParticipantPreview(event.EventID);
@@ -152,7 +153,7 @@ export function EventHeaderActions({event, authenticated, approved = false, pinn
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />;
+                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}
@@ -176,12 +177,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
         queryFn: () => getNavigationPages(event.EventID),
         retry: false, refetchOnWindowFocus: false,
     });
-    const managementAccess = useQuery({
-        queryKey: ["event-management-access", event.EventID],
-        queryFn: () => getManageAccess(event.EventID),
-        enabled: authenticated,
-        retry: false, refetchOnWindowFocus: false,
-    });
+    const managementAccess = useManageAccess(event.EventID, authenticated);
     const managedPages = useQuery({
         queryKey: ["event-management-pages", event.EventID],
         queryFn: () => getManagePages(event.EventID),
@@ -235,7 +231,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
     const overflow = links.slice(visibleCount);
     const showParticipation = authenticated && participant;
     const showManagement = authenticated && !preview.active && !!managementAccess.data;
-    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.isPending) || (!!managementAccess.data && managedPages.isPending);
+    const navigationPending = pending || pages.isPending || (authenticated && managementAccess.pending) || (!!managementAccess.data && managedPages.isPending);
     const hasMobileMenu = !navigationPending && (links.length > 0 || showParticipation || showManagement);
     const menuExpanded = hasMobileMenu && open;
     useLayoutEffect(() => {

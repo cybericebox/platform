@@ -21,3 +21,5 @@
 .event-results-settings__select{max-width:160px}
 .event-results-settings__hint{color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular,400)}
 .event-manage-fields-two>.event-manage-field>.ib-seg{justify-self:start}
+/* A phone: the choices of one setting go to a second line instead of being cut off. */
+.event-results-settings .ib-seg{max-width:100%;flex-wrap:wrap}

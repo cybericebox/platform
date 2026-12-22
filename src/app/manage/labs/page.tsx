@@ -4,7 +4,7 @@ import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/man
 
 import {eventVpnFileName} from "@/utils/wireguard";
 import Link from "next/link";
-import {Fragment, useState, type FormEvent} from "react";
+import {Fragment, useState, type FormEvent, type ReactNode} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {AlertTriangle, ChevronDown, Download, Layers, ListChecks, RotateCcw} from "lucide-react";
 import {toast} from "react-hot-toast";
@@ -29,7 +29,11 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {zoneOffset} from "@/utils/dateTime";
-import {TableEmptyBody} from "@/components/event/manage/TableEmptyBody";
+import {ManageTable} from "@/components/event/manage/ManageTable";
+import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
+import {useTableState} from "@/components/event/manage/useTableState";
+import {selectStands, standFilterSpecs} from "@/components/event/manage/standsTable";
+import type {PublicEventInfo} from "@/types/publicEventInfo";
 import "@/components/event/manage/stands.css";
 
 const timeFormat = new Intl.DateTimeFormat("uk-UA", {dateStyle: "medium", timeStyle: "short"});
@@ -114,6 +118,19 @@ function ModeratorChallengesDialog({eventID, open, onClose}: {eventID: string; o
     </ManageDialog>;
 }
 
+function StandsTable({event, items, expanded, row, detail}: {event: PublicEventInfo; items: ManageStand[]; expanded: string | null; row: (stand: ManageStand) => ReactNode; detail: (stand: ManageStand, open: boolean) => ReactNode}) {
+    const specs = standFilterSpecs(items);
+    const table = useTableState(specs, {key: "order", desc: false});
+    const rows = selectStands(items, table.debounced, table.appliedFilters, table.sort);
+    const head = (key: string, label: string) => <SortHeader columnKey={key} label={label} sort={table.sort} onSort={table.setSort} />;
+    return <ManageTable cards fit event={event} state={rows.length === 0 ? "empty" : "ready"} label={t("manage.labs.title")} loadingLabel={t("manage.labs.loading")} errorMessage={t("manage.labs.loadFailed")} onRetry={() => {}}
+        emptyMessage={table.filtered && items.length > 0 ? t("manage.labs.emptyFiltered") : t("manage.labs.empty")}
+        toolbar={<TableToolbar table={table} specs={specs} searchLabel={t("manage.labs.search")} />}
+        head={<tr>{head("team", t("manage.labs.column.team"))}{head("status", t("manage.labs.column.status"))}{head("updated", t("manage.labs.column.updated", {zone: zoneOffset()}))}{head("reason", t("manage.labs.column.reason"))}<th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.labs.column.actions")}</span></th></tr>}>
+        <tbody>{rows.map(stand => <Fragment key={stand.TeamID}>{row(stand)}{detail(stand, expanded === stand.TeamID)}</Fragment>)}</tbody>
+    </ManageTable>;
+}
+
 export default function ManageLabsPage() {
     const {event, canManage} = useManager();
     const eventID = event.EventID;
@@ -194,24 +211,14 @@ export default function ManageLabsPage() {
             </div>
             {expanded === moderators.TeamID && <div className="event-stands__labs">{labList(moderators)}</div>}
         </section>}
-        <section className="event-manage-section event-stands__table">
-            <div className="event-participants-table" role="region" tabIndex={0} aria-label={t("manage.labs.title")}><table>
-                <thead><tr><th scope="col">{t("manage.labs.column.team")}</th><th scope="col">{t("manage.labs.column.status")}</th><th scope="col">{t("manage.labs.column.updated", {zone: zoneOffset()})}</th><th scope="col">{t("manage.labs.column.reason")}</th><th scope="col"><span className="sr-only">{t("manage.labs.column.actions")}</span></th></tr></thead>
-                {items.length === 0 ? <TableEmptyBody colSpan={5} message={t("manage.labs.empty")} /> : <tbody>{items.map(stand => {
-                    const open = expanded === stand.TeamID;
-                    return <Fragment key={stand.TeamID}>
-                        <tr>
-                            <td><div className="event-participants-table__person"><strong>{standTeamName(stand)}</strong>{stand.Generation > 0 && <small>{t("manage.labs.generation", {count: stand.Generation})}</small>}</div></td>
-                            <td>{statusCell(stand)}</td>
-                            <td className="event-participants-table__dim">{formatTime(stand.UpdatedAt) ?? "—"}</td>
-                            <td>{reasonCell(stand)}</td>
-                            <td><div className="event-manage-participants__actions event-stands__actions">{standActions(stand)}</div></td>
-                        </tr>
-                        {open && <tr className="event-stands__labs"><td colSpan={5}>{labList(stand)}</td></tr>}
-                    </Fragment>;
-                })}</tbody>}
-            </table></div>
-        </section>
+        <StandsTable event={event} items={items} detail={(stand, open) => open && <tr className="event-stands__labs"><td colSpan={5}>{labList(stand)}</td></tr>}
+            row={stand => <tr>
+                <td><div className="event-manage-table__person"><strong>{standTeamName(stand)}</strong>{stand.Generation > 0 && <small>{t("manage.labs.generation", {count: stand.Generation})}</small>}</div></td>
+                <td>{statusCell(stand)}</td>
+                <td className="event-manage-table__dim">{formatTime(stand.UpdatedAt) ?? "—"}</td>
+                <td>{reasonCell(stand)}</td>
+                <td><div className="event-manage-table__actions event-stands__actions">{standActions(stand)}</div></td>
+            </tr>} expanded={expanded} />
         <ConfirmDialog open={confirm !== null} onCancel={() => {if (!confirm || !recreating.includes(confirm.TeamID)) setConfirm(null);}} tone="danger" busy={!!confirm && recreating.includes(confirm.TeamID)} error={confirmError}
             title={t("manage.labs.recreate.title")} description={t("manage.labs.recreate.description", {team: confirm ? standTeamName(confirm) : ""})}
             confirmLabel={t("manage.labs.recreate.confirm")} busyLabel={t("common.busy.recreating")} onConfirm={() => void recreate()} />

@@ -1,10 +1,10 @@
 "use client";
 
 import {useCallback, useContext, useEffect, useRef, useState, type ReactNode} from "react";
-import {ManagerContext} from "./managerContext";
+import {isJuryView, JURY_HOME, ManagerContext} from "./managerContext";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
 import Link from "next/link";
-import {usePathname} from "next/navigation";
+import {usePathname, useRouter} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import {Menu, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -41,6 +41,7 @@ export function useManager() {
 
 export function ManagerShell({event, children, onSection}: {event: PublicEventInfo; children: ReactNode; onSection?: (title: string | null) => void}) {
     const pathname = usePathname();
+    const router = useRouter();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const sidebarRef = useRef<HTMLElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
@@ -77,7 +78,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
     const pages = useQuery({
         queryKey: ["event-management-pages", event.EventID],
         queryFn: () => getManagePages(event.EventID),
-        enabled: !!access.data,
+        enabled: !!access.data && !isJuryView(access.data.Keys),
         retry: false, refetchOnWindowFocus: false,
     });
 
@@ -85,9 +86,17 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
     const profile = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, retry: false, refetchOnWindowFocus: false});
     const platformStaff = !!profile.data && profile.data.Role !== "user";
 
-    const analytics = useAnalyticsAccess(event.EventID, !!access.data);
-    const reviewCount = useReviewCount(event.EventID, !!access.data).data ?? 0;
-    const reportCount = useWaitingReports(event.EventID, !!access.data).length;
+    // A juror who is no organiser sees the page of fair play only: nothing else of the panel is asked for.
+    const jury = !!access.data && isJuryView(access.data.Keys);
+    const analytics = useAnalyticsAccess(event.EventID, !!access.data && !jury);
+    const reviewCount = useReviewCount(event.EventID, !!access.data && !jury).data ?? 0;
+    // Appeals and reports without an answer are the jury's own work, so a juror gets the number too.
+    const reportCount = useWaitingReports(event.EventID, {enabled: !!access.data, keys: access.data?.Keys}).length;
+    const juryPlace = pathname === JURY_HOME || pathname.startsWith(`${JURY_HOME}/`);
+    const juryEntry = jury && (pathname === "/manage" || pathname === "/manage/");
+    useEffect(() => {
+        if (juryEntry) router.replace(JURY_HOME);
+    }, [juryEntry, router]);
     const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? []) : null;
     const section = crumbs ? crumbs[crumbs.length - 1].label : null;
     useEffect(() => {
@@ -115,16 +124,16 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reviewCount={reviewCount} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} keys={access.data.Keys} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reviewCount={reviewCount} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
                 <header className="ib-topbar">
                     <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>
                     <ol ref={crumbsRef} className="ib-topbar__crumbs">{(crumbs ?? [{label: t("manage.nav.eventManagement")}]).map((crumb, index, all) => index === all.length - 1
                         ? <li key={index} aria-current="page">{crumb.label}</li>
                         : <li key={index}>{crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : crumb.label}</li>)}</ol>
-                    <div ref={actionsRef} className="ib-topbar__actions"><SetupChip eventID={event.EventID} />{access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}{!access.data.CanManage && <span className="event-manage-mode">{t("manage.shell.readOnly")}</span>}<EventHeaderActions event={event} authenticated /></div>
+                    <div ref={actionsRef} className="ib-topbar__actions">{!jury && <SetupChip eventID={event.EventID} />}{access.data.CanManage && <ParticipantPreviewEntry eventID={event.EventID} registration={event.Registration} />}{!access.data.CanManage && !jury && <span className="event-manage-mode">{t("manage.shell.readOnly")}</span>}<EventHeaderActions event={event} authenticated inbox={!jury} /></div>
                 </header>
-                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{children}</ManagerContext.Provider></main>
+                <main ref={scrollRef} id="main" tabIndex={-1} className="ib-admin-shell__scroll"><ManagerContext.Provider value={{event, canManage: access.data.CanManage, canExport: access.data.CanExport, keys: access.data.Keys}}>{jury && !juryPlace ? (juryEntry ? <EventLoading event={event} label={t("manage.shell.checkingAccess")} /> : <NoAccessScreen title={t("manage.shell.juryForbiddenTitle")} homeHref={JURY_HOME} homeLabel={t("manage.shell.juryHome")} noSwitch />) : children}</ManagerContext.Provider></main>
             </div>
         </div>
         <button className="ib-admin-shell__backdrop" type="button" aria-label={t("manage.shell.closeMenu")} onClick={closeDrawer} />

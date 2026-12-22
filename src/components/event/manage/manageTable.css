@@ -103,6 +103,13 @@ tr.is-locked{background:var(--ib-soft)}
   .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:is([data-label=""],:not([data-label]))::before{display:none}
   .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:has(.event-manage-table__actions) .event-manage-table__actions{justify-content:flex-start}
 }
+/* Cards keep sorting: the sortable column names stay as a row of buttons above the cards. */
+@container event-manage-table (max-width:560px){
+  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto;border-bottom:1px solid var(--ib-line)}
+  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead>tr{display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-4);padding:var(--ib-3) var(--ib-4)}
+  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th{display:none;position:static;padding:0;border:0}
+  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th[aria-sort]{display:flex;align-items:center;gap:var(--ib-1);min-height:32px}
+}
 /* On a phone card rows scroll with the page: a fixed-height block under a tall toolbar would show one card. */
 @media(max-width:640px){
   .event-manage-table.event-manage-table--cards{height:auto}

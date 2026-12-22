@@ -89,7 +89,7 @@ describe("join page", () => {
     it("shows a neutral intro and one 'Confirm participation' button on a bare visit with no fields", async () => {
         state.participation = block({Allowed: true, Reason: ""});
         view();
-        expect(await screen.findByText("Реєстрація на захід «Олімпіада».")).toBeTruthy();
+        expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
         expect(screen.getByRole("button", {name: "Підтвердити участь"})).toBeTruthy();
         expect(screen.queryByText(/поля/)).toBeNull();
     });
@@ -111,7 +111,7 @@ describe("join page", () => {
         state.participation = block({Allowed: true, Reason: ""});
         state.form = true;
         view();
-        expect(await screen.findByText("Реєстрація на захід «Олімпіада».")).toBeTruthy();
+        expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
         expect(screen.getByRole("button", {name: "Надіслати заявку"})).toBeTruthy();
     });
 

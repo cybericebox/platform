@@ -19,6 +19,7 @@ const pages: Record<string, [string, string]> = {
     "/manage/participation-settings": ["../../../app/manage/participation-settings/page.tsx", "manage.participation.title"],
     "/manage/schedule": ["../../../app/manage/schedule/page.tsx", "manage.schedule.title"],
     "/manage/journal": ["journal/EventJournalPage.tsx", "manage.eventJournal.title"],
+    "/manage/staff": ["staff/StaffPage.tsx", "manage.staff.title"],
     "/manage/registration": ["RegistrationSection.tsx", "manage.registration.title"],
     "/manage/people": ["people/PeopleManager.tsx", "manage.people.title"],
     "/manage/surveys": ["../../../app/manage/surveys/page.tsx", "manage.nav.surveys"],

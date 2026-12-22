@@ -41,3 +41,5 @@
 .event-now__rowaction{display:inline-flex;align-items:center;gap:var(--ib-2);flex:none}
 .event-now__more{margin:var(--ib-3) 0 0;font-size:var(--ib-fs-13)}
 .event-now__more a{color:var(--ib-dim)}
+/* The running event above the card of a part that waits for its button. */
+.event-now__bar + .event-now__grid,.event-now__grid + .event-now__blocks{margin-top:var(--ib-4)}
