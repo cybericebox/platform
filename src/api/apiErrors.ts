@@ -85,6 +85,9 @@ export const ApiErrorCode = {
     StageNotDeletable: 1150,
     StageNeedsFinish: 1151,
     StageClosed: 1940,
+    // Parts of the run: the unknown teams of a part, and the change that would take teams out of an open part (needs Confirm).
+    StageTeamsUnknown: 1192,
+    StageTeamsConfirm: 1193,
     // The same idempotency key is still being processed (an answer, a Lab command): ask again shortly.
     AnswerInProgress: 1926,
     LabCommandInProgress: 2620,
