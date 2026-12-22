@@ -26,6 +26,7 @@ POST /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | partic
 POST /api/events/:id/teams/challenges/:challengeID/lab/link | participant
 POST /api/events/:id/teams/challenges/:challengeID/open | participant
 POST /api/events/:id/teams/challenges/:challengeID/run-checks | participant
+POST /api/events/:id/teams/challenges/:challengeID/read | participant
 POST /api/events/:id/teams/challenges/:challengeID/submit | participant
 POST /api/events/:id/teams/join | participant
 POST /api/events/:id/teams/labs/:labID/restart | participant

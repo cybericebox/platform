@@ -70,6 +70,7 @@ FROM event_challenges c
 JOIN event_exercises ex ON ex.id = c.event_exercise_id
 WHERE ex.event_id = sqlc.arg(event_id)
   AND c.published
+  AND c.task_type <> 6
 ORDER BY ex.created_at, c.order_index, c.id;
 
 -- name: GetEventReportFunnel :one

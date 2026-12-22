@@ -72,6 +72,7 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"POST /api/events/:id/teams/:teamID/members/:userID/kick":                 eventSessionPath,
 	"DELETE /api/events/:id/teams/:teamID":                                    eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/submit":               eventSessionPath,
+	"POST /api/events/:id/teams/challenges/:challengeID/read":                 eventSessionPath,
 	"POST /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock": eventSessionPath,
 	"POST /api/events/:id/teams/fairplay/reports":                             eventSessionPath,
 	"GET /api/events/:id/teams/fairplay/reports":                              eventSessionPath,

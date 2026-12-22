@@ -15,6 +15,7 @@ FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = sqlc.arg(event_id) AND ee.status <> 2
 LEFT JOIN event_challenge_groups g ON g.id = ec.group_id
 WHERE ec.published
+  AND ec.task_type <> 6
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
 ORDER BY (g.id IS NULL), g.order_index, COALESCE(ec.board_order, ec.order_index), ec.order_index, ec.id;
 

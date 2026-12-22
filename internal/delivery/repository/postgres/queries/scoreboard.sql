@@ -125,7 +125,7 @@ SELECT ee.id AS event_exercise_id,
        now()::timestamptz AS at
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND NOT event_question_withdrawn(ec.id)
+         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6 AND NOT event_question_withdrawn(ec.id)
          LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 WHERE ee.event_id = sqlc.arg(event_id)
   AND ee.status <> 2

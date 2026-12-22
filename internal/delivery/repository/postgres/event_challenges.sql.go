@@ -298,6 +298,7 @@ WITH challenges AS (
     JOIN event_exercises ee ON ee.id = ec.event_exercise_id
     JOIN events e ON e.id = ee.event_id
     WHERE ee.event_id = $1
+      AND ec.task_type <> 6
 ), solves AS (
     SELECT count(DISTINCT tc.event_challenge_id)::bigint AS solved_challenge_count,
            count(*)::bigint AS solve_count

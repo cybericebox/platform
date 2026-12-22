@@ -64,6 +64,9 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 	if err = u.fillWithdrawn(ctx, eventID, views); err != nil {
 		return nil, err
 	}
+	if err = u.fillTheoryReads(ctx, eventID, userID, views); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
 	if err != nil {
@@ -689,6 +692,10 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 			}
 			view.Media, _ = teamChallengeModel.SnapshotMedia(challenge.Snapshot)
 			view.Snapshot = eventChallengeModel.OrderedFor(challenge.Snapshot, challenge.ID)
+			// A theory task is read, not credited: it is worth nothing.
+			if eventChallengeModel.IsTheorySnapshot(challenge.Snapshot) {
+				view.Points = 0
+			}
 		}
 		out = append(out, view)
 	}

@@ -21428,6 +21428,36 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/challenges/{challengeID}/read": {
+            "post": {
+                "description": "The caller's own mark, kept once however often it is sent. Only a theory task that is open for the caller now takes it.",
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Mark a theory task as read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/challenges/{challengeID}/run-checks": {
             "post": {
                 "description": "Only for a task checked by the state of the lab that allows a manual check. A task that waits for other tasks answers 409 with the names of what it waits for (public context waits_for). At most 3 asks a minute per team and task (429 with Retry-After). The answer only says the request was recorded.",
@@ -46621,6 +46651,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/eventself.challengePrerequisiteResponse"
                     }
+                },
+                "Read": {
+                    "description": "Read: the caller marked this theory task as read.",
+                    "type": "boolean"
                 },
                 "Readiness": {
                     "type": "integer"

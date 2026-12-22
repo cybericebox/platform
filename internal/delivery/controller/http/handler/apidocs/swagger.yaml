@@ -8520,6 +8520,9 @@ definitions:
         items:
           $ref: '#/definitions/eventself.challengePrerequisiteResponse'
         type: array
+      Read:
+        description: 'Read: the caller marked this theory task as read.'
+        type: boolean
       Readiness:
         type: integer
       ReviewPending:
@@ -30781,6 +30784,27 @@ paths:
         "204":
           description: No Content
       summary: Record that the caller opened a task of the team's board
+      tags:
+      - events-self
+  /events/{id}/teams/challenges/{challengeID}/read:
+    post:
+      description: The caller's own mark, kept once however often it is sent. Only
+        a theory task that is open for the caller now takes it.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      summary: Mark a theory task as read
       tags:
       - events-self
   /events/{id}/teams/challenges/{challengeID}/run-checks:

@@ -896,6 +896,9 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			for _, file := range task.Attachments {
 				challenge.Files = append(challenge.Files, ChallengeFileView{FileID: file.FileID, Name: file.Name})
 			}
+			if task.IsTheory() {
+				challenge.Points = 0
+			}
 			if active != nil {
 				challenge.PreviewAttempts = active.Attempts[task.ID.String()]
 				challenge.PreviewCorrectAttempts = active.CorrectAttempts[task.ID.String()]

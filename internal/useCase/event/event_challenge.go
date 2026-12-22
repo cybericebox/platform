@@ -374,9 +374,9 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
 	}
-	known := make(map[uuid.UUID]struct{}, len(current))
+	known := make(map[uuid.UUID]eventChallengeModel.TaskType, len(current))
 	for _, challenge := range current {
-		known[challenge.ID] = struct{}{}
+		known[challenge.ID] = challenge.TaskType
 	}
 	if _, ok := known[challengeID]; !ok {
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
@@ -386,7 +386,8 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 		if id == challengeID {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
-		if _, ok := known[id]; !ok {
+		// A theory task is never "done", so nothing can wait for it.
+		if taskType, ok := known[id]; !ok || taskType == eventChallengeModel.TaskTypeTheory {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
 		if _, duplicate := seen[id]; duplicate {

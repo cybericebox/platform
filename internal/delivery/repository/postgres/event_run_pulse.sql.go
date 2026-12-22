@@ -205,7 +205,7 @@ WITH ev AS (
                             AND event_part_phase(s.opens_at, s.closes_at, s.start_mode, s.started_at, $2::timestamptz) = 1)
                END AS opens_at
     ) base
-    WHERE ec.published AND base.opens_at IS NOT NULL
+    WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
       AND (ee.close_at IS NULL OR ee.close_at > $2::timestamptz)
 ), teams AS (
     SELECT t.id,
@@ -341,7 +341,7 @@ WITH ev AS (
                             AND event_part_phase(s.opens_at, s.closes_at, s.start_mode, s.started_at, $1::timestamptz) = 1)
                END AS opens_at
     ) base
-    WHERE ec.published AND base.opens_at IS NOT NULL
+    WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
       AND (ee.close_at IS NULL OR ee.close_at > $1::timestamptz)
 ), teams AS (
     SELECT t.id

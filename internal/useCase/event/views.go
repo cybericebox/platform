@@ -789,6 +789,8 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
+	// Read: the participant marked this theory task as read.
+	Read bool
 	// Media are the pictures and films a theory task shows inside the page; empty while Locked.
 	Media []uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).

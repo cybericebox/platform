@@ -444,12 +444,12 @@ SELECT ee.id,
        (SELECT count(*)
         FROM event_challenges ec
                  JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
-        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS total,
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS total,
        (SELECT count(*)
         FROM event_challenges ec
                  JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
                  JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
-        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS solved
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS solved
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
          LEFT JOIN event_stages stage ON stage.id = ee.stage_id

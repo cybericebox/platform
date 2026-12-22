@@ -14939,6 +14939,21 @@ func (mr *MockQuerierMockRecorder) ListTestDeployGroupNames(ctx, names any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTestDeployGroupNames", reflect.TypeOf((*MockQuerier)(nil).ListTestDeployGroupNames), ctx, names)
 }
 
+// ListTheoryReads mocks base method.
+func (m *MockQuerier) ListTheoryReads(ctx context.Context, arg postgres.ListTheoryReadsParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTheoryReads", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTheoryReads indicates an expected call of ListTheoryReads.
+func (mr *MockQuerierMockRecorder) ListTheoryReads(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTheoryReads", reflect.TypeOf((*MockQuerier)(nil).ListTheoryReads), ctx, arg)
+}
+
 // ListUnaccountedEventLabStarts mocks base method.
 func (m *MockQuerier) ListUnaccountedEventLabStarts(ctx context.Context) ([]postgres.ListUnaccountedEventLabStartsRow, error) {
 	m.ctrl.T.Helper()
@@ -16292,6 +16307,20 @@ func (m *MockQuerier) MarkStandLabReady(ctx context.Context, arg postgres.MarkSt
 func (mr *MockQuerierMockRecorder) MarkStandLabReady(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkStandLabReady", reflect.TypeOf((*MockQuerier)(nil).MarkStandLabReady), ctx, arg)
+}
+
+// MarkTheoryRead mocks base method.
+func (m *MockQuerier) MarkTheoryRead(ctx context.Context, arg postgres.MarkTheoryReadParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkTheoryRead", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// MarkTheoryRead indicates an expected call of MarkTheoryRead.
+func (mr *MockQuerierMockRecorder) MarkTheoryRead(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkTheoryRead", reflect.TypeOf((*MockQuerier)(nil).MarkTheoryRead), ctx, arg)
 }
 
 // MarkUserInvitationSent mocks base method.

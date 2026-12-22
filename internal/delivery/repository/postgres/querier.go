@@ -2180,6 +2180,7 @@ type Querier interface {
 	// (an expired row is cleaned up by the test deploy job, not by the sweep). A static test has no lab and
 	// an empty group name, which never protects a group.
 	ListTestDeployGroupNames(ctx context.Context, names []string) ([]string, error)
+	ListTheoryReads(ctx context.Context, arg ListTheoryReadsParams) ([]uuid.UUID, error)
 	// A historical dispatched generation with no persisted requests is unknown,
 	// never a zero-capacity certificate. Unlaunched objective pins do not hold CPU.
 	ListUnaccountedEventLabStarts(ctx context.Context) ([]ListUnaccountedEventLabStartsRow, error)
@@ -2369,6 +2370,7 @@ type Querier interface {
 	// it ready in the same statement. Returns the number of bindings changed
 	// (0 = stale generation or repeat).
 	MarkStandLabReady(ctx context.Context, arg MarkStandLabReadyParams) (int64, error)
+	MarkTheoryRead(ctx context.Context, arg MarkTheoryReadParams) error
 	// Narrow write outside the aggregate UPDATE set (like last_seen): the last
 	// time an invitation email was queued for a still unconfirmed account; the
 	// retention clock of unconfirmed accounts runs from it.

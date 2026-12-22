@@ -169,6 +169,7 @@ GET    /api/events/:id/teams/challenges/:challengeID/lab | event(:id) | :challen
 POST   /api/events/:id/teams/challenges/:challengeID/lab/link | event(:id) | :challengeID
 GET    /api/events/:id/teams/challenges/:challengeID/media/:fileID | event(:id) | :challengeID,:fileID
 POST   /api/events/:id/teams/challenges/:challengeID/open | event(:id) | :challengeID
+POST   /api/events/:id/teams/challenges/:challengeID/read | event(:id) | :challengeID
 POST   /api/events/:id/teams/challenges/:challengeID/run-checks | event(:id) | :challengeID
 GET    /api/events/:id/teams/challenges/:challengeID/solves | event(:id) | :challengeID
 POST   /api/events/:id/teams/challenges/:challengeID/submit | event(:id) | :challengeID
