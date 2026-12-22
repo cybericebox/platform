@@ -23,32 +23,22 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
 import {MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, staticPointsValid, type ScoringMode} from "./scoringModel";
+import {FirstSolveBonusFields, bonusDraftOf, bonusInputOf, bonusOffered, bonusValid, type BonusDraft} from "./FirstSolveBonusFields";
 import "./challengesManage.css";
 
-type Bonus = [number, number, number];
-type ScoringDraft = {Mode: ScoringMode; StaticPoints: string; MinPoints: number; MaxPoints: number; FloorAtPercent: number; ForceEventScoring: boolean; BonusOn: boolean; Bonus: Bonus};
-
-// Offered when the bonus is switched on.
-const suggestedBonus: Bonus = [10, 5, 3];
-// Scoring by order and by time rewards an early solve already: no bonus there.
-const bonusModes = (mode: ScoringMode) => mode === 0 || mode === 1;
-const percentValid = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100;
-const bonusPlaces = ["manage.challenges.scoring.bonusFirst", "manage.challenges.scoring.bonusSecond", "manage.challenges.scoring.bonusThird"] as const;
+type ScoringDraft = {Mode: ScoringMode; StaticPoints: string; MinPoints: number; MaxPoints: number; FloorAtPercent: number; ForceEventScoring: boolean; Bonus: BonusDraft};
 
 // An empty field stays empty (NaN) instead of showing NaN.
 const shown = (value: number) => Number.isNaN(value) ? "" : value;
 
 function draftOf(value: ManageScoring): ScoringDraft {
-    const bonusOn = !!value.FirstSolveBonus?.some(percent => percent > 0);
-    return {BonusOn: bonusOn, Bonus: bonusOn ? value.FirstSolveBonus! : suggestedBonus, Mode: value.Mode, StaticPoints: value.StaticPoints === null ? "" : String(value.StaticPoints), MinPoints: value.MinPoints, MaxPoints: value.MaxPoints, FloorAtPercent: value.FloorAtPercent, ForceEventScoring: value.ForceEventScoring};
+    return {Bonus: bonusDraftOf(value), Mode: value.Mode, StaticPoints: value.StaticPoints === null ? "" : String(value.StaticPoints), MinPoints: value.MinPoints, MaxPoints: value.MaxPoints, FloorAtPercent: value.FloorAtPercent, ForceEventScoring: value.ForceEventScoring};
 }
 
 function inputOf(draft: ScoringDraft, persistedStaticPoints: number | null): ManageScoringInput {
     // Dynamic saves retain the stored dormant value; switching modes keeps the unsaved static draft local.
     const raw = draft.StaticPoints.trim();
-    // Without the field the server keeps what it has.
-    const bonus: Pick<ManageScoringInput, "FirstSolveBonus"> = bonusModes(draft.Mode) ? {FirstSolveBonus: draft.BonusOn ? draft.Bonus : [0, 0, 0]} : {};
-    return withTimeDecayFloor({...bonus, Mode: draft.Mode, MinPoints: draft.MinPoints, MaxPoints: draft.MaxPoints, FloorAtPercent: draft.FloorAtPercent, ForceEventScoring: draft.ForceEventScoring, StaticPoints: draft.Mode !== 0 ? persistedStaticPoints : raw === "" ? null : Number(raw)});
+    return withTimeDecayFloor({...bonusInputOf(draft.Bonus, draft.Mode), Mode: draft.Mode, MinPoints: draft.MinPoints, MaxPoints: draft.MaxPoints, FloorAtPercent: draft.FloorAtPercent, ForceEventScoring: draft.ForceEventScoring, StaticPoints: draft.Mode !== 0 ? persistedStaticPoints : raw === "" ? null : Number(raw)});
 }
 
 // Draft retention includes inactive input; the Save button separately compares only request payloads.
@@ -95,10 +85,8 @@ export function ChallengeSettings() {
     const dirty = JSON.stringify(inputOf(value, persistedStaticPoints)) !== JSON.stringify(inputOf(original, persistedStaticPoints));
     const dynamic = value.Mode !== 0;
     const problem = dynamic ? decayProblem(value.Mode, lifecycle.data) : "";
-    // An older backend sends no percents: nothing to set.
-    const bonusOffered = !!scoring.data.FirstSolveBonus && bonusModes(value.Mode);
-    const bonusValid = !bonusOffered || !value.BonusOn || value.Bonus.every(percentValid);
-    const valid = (dynamic ? dynamicValid(value) : staticPointsValid(value.StaticPoints, true)) && bonusValid;
+    const bonusShown = bonusOffered(scoring.data, value.Mode);
+    const valid = (dynamic ? dynamicValid(value) : staticPointsValid(value.StaticPoints, true)) && (!bonusShown || bonusValid(value.Bonus));
     const errors = dynamic ? dynamicErrors(value) : {max: "", min: "", floor: ""};
     const disabled = !canManage;
     // The mode cannot change once the event has started (the backend answers 400 then).
@@ -186,20 +174,7 @@ export function ChallengeSettings() {
                         {errors.floor && <p className="event-manage-validation" id="score-floor-error" role="alert">{errors.floor}</p>}</div>}
                 </div>
             </div>}
-            {bonusOffered && <div className="event-challenge-settings__force">
-                <EventSwitch className="event-manage-form__switch" checked={value.BonusOn} onCheckedChange={checked => update({BonusOn: checked})} disabled={disabled} label={t("manage.challenges.scoring.bonus")} />
-                <p>{t("manage.challenges.scoring.bonusNote")}</p>
-            </div>}
-            {bonusOffered && value.BonusOn && <div className="event-manage-fields-three">
-                {bonusPlaces.map((label, place) => {
-                    const invalid = !percentValid(value.Bonus[place]);
-                    const field = `score-bonus-${place + 1}`;
-                    return <div className="event-manage-field" key={label}><ManageFieldLabel htmlFor={field} title={t(label)} required />
-                        <input id={field} className="event-manage-input" type="number" inputMode="numeric" min={0} max={100} step={1} required value={shown(value.Bonus[place])} aria-invalid={invalid} aria-describedby={invalid ? `${field}-error` : undefined}
-                            onChange={changeEvent => update({Bonus: value.Bonus.map((percent, i) => i === place ? numberOf(changeEvent.target.value) : percent) as Bonus})} disabled={disabled} />
-                        {invalid && <p className="event-manage-validation" id={`${field}-error`} role="alert">{t("manage.challenges.scoring.bonusInvalid")}</p>}</div>;
-                })}
-            </div>}
+            {bonusShown && <FirstSolveBonusFields draft={value.Bonus} onChange={Bonus => update({Bonus})} disabled={disabled} />}
             {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
             <div className="event-challenge-settings__force">
                 <EventSwitch className="event-manage-form__switch" checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />
