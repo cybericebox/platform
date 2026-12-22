@@ -7,7 +7,7 @@ import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
 import { t } from "@/i18n/t"
 import { accessInfo } from "@/lib/catalogList"
 import { cn } from "@/utils/cn"
-import { StatusCell, UpdatedCell } from "./CatalogCells"
+import { StatusCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { CatalogFooter } from "./CatalogFooter"
 
 /** Who may use the task, in one short line (the card has no popover for the event list). */
@@ -43,7 +43,7 @@ export function CatalogCards({ rows, sortBy, sortDir, total, page, pageSize, onP
           <InfrastructureIcon show={item.Infrastructure} />
           <StatusCell item={item} compact />
         </div>
-        <p className="catalog-card-line">{accessLine(item)}</p>
+        <p className="catalog-card-line flex flex-wrap items-center gap-x-2">{accessLine(item)}<SuitabilityBadge suitability={item.Suitability} /></p>
         <p className="catalog-card-line">
           {item.TaskCount !== null && <span>{t("exercises.catalog.cardSubtasks", { count: item.TaskCount })}</span>}
           {item.VariantCount !== null && <span>{t("exercises.catalog.cardVariants", { count: item.VariantCount })}</span>}

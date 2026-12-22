@@ -2,10 +2,11 @@
 
 import { useCallback } from "react"
 import { ArrowDown, ArrowUp } from "lucide-react"
-import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter } from "@/api/exercises/catalog"
+import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter, type SuitabilityFilter } from "@/api/exercises/catalog"
 import type { EventOption } from "@/api/events/list"
 import { t } from "@/i18n/t"
 import { STATUS_FILTERS, type CatalogFilters, type StatusFilter } from "@/lib/catalogList"
+import { SUITABILITY_OPTIONS } from "./CatalogToolbar"
 import { DifficultyRange, FilterField, helpLines, scopeTabs } from "./CatalogFilterFields"
 import { OptionsBlock, useLoadedOptions, type ChoiceOption } from "./FilterChip"
 import { TagFilter } from "./TagFilter"
@@ -93,6 +94,12 @@ export function PhoneFilters({ filters, isAdmin, eventOptions, authorLabel, onAu
       <Chips label={t("exercises.filter.infra")}>
         {([["", "exercises.filter.infraAll"], ["yes", "exercises.filter.infraYes"], ["no", "exercises.filter.infraNo"]] as const).map(([value, key]) =>
           <Chip key={value || "all"} on={filters.infrastructure === value} onClick={() => onChange({ infrastructure: value as InfrastructureFilter })}>{t(key)}</Chip>)}
+      </Chips>
+    </FilterField>
+    <FilterField label={t("exercises.filter.suitability.label")} help={helpLines("exercises.help.suitability", ["basis", "competition", "mixed", "not_for_events"])}>
+      <Chips label={t("exercises.filter.suitability.label")}>
+        {SUITABILITY_OPTIONS.map(([value, key]) =>
+          <Chip key={value || "all"} on={filters.suitability === value} onClick={() => onChange({ suitability: value as SuitabilityFilter })}>{t(key)}</Chip>)}
       </Chips>
     </FilterField>
     <FilterField label={t("exercises.filter.tags.label")} help={helpLines("exercises.help.tags", ["cycle", "match", "existing"])}>

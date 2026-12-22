@@ -60,6 +60,7 @@ import { SelectMenu } from "@/components/ui/select-menu"
 import { AccessDialog } from "./AccessDialog"
 import { EventReturnCallout, InfrastructureBlockedNote, ReadOnlyBanner } from "./EventBanners"
 import { ProposeDialog } from "./ProposeDialog"
+import { SuitabilityBadge } from "./catalog/CatalogCells"
 import { NoAccessScreen } from "@/components/shell/NoAccessScreen"
 
 // eventId: owner event of a new exercise (from /new?event=…), used from Phase 2 on.
@@ -338,6 +339,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
         mode={headerMode}
         title={exercise ? selectedName : t("admin.ex.create.title")}
         badge={badge}
+        meta={!isVersion && <SuitabilityBadge suitability={exercise?.Suitability} />}
         saveStatus={saveStatus}
         permissions={permissions}
         archived={archived}

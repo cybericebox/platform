@@ -30,6 +30,10 @@ export type ExercisePermissions = {
   CanExport: boolean
 }
 
+/** What the published version is fit for: «mixed» has some tasks without a flag; "" while nothing is published. */
+export type Suitability = "competition" | "mixed" | "not_for_events" | ""
+export type SuitabilityFilter = Suitability
+
 /** Ownership / scope fields shared by the list item and the card. */
 export type ExerciseOwnership = {
   Scope: ExerciseScope
@@ -47,6 +51,8 @@ export type ExerciseOwnership = {
   UsesConsole: boolean
   /** An approved resource elevation: the task is marked “Resource-heavy”. */
   ResourceHeavy: boolean
+  /** Absent from an older API. */
+  Suitability?: Suitability
   PendingProposalID: string | null
   /** null when the server sent none (older API) — callers fall back to RBAC. */
   Permissions: ExercisePermissions | null
@@ -164,6 +170,7 @@ export type ExercisesPageFilter = {
   /** Up to 100 events: catalog scope = available to any, event scope = owned by any, "" = union. */
   events?: string[]
   infrastructure?: InfrastructureFilter
+  suitability?: SuitabilityFilter
   page: number
   pageSize: number
   sortBy: string
@@ -193,6 +200,7 @@ export function normalizeOwnership(raw: RawOwnership): ExerciseOwnership {
   const scope: ExerciseScope = raw.Scope === "event" ? "event" : "catalog"
   return {
     Scope: scope,
+    ...(raw.Suitability ? { Suitability: raw.Suitability } : {}),
     OwnerEventID: raw.OwnerEventID ?? null,
     OwnerEventName: raw.OwnerEventName || raw.OwnerEvent?.Name || "",
     OwnerEvent: raw.OwnerEvent ?? null,
@@ -261,6 +269,7 @@ export async function listExercisesPage(filter: ExercisesPageFilter): Promise<Of
   if (filter.scope) p.set("scope", filter.scope)
   for (const event of filter.events ?? []) p.append("event", event)
   if (filter.infrastructure) p.set("infrastructure", filter.infrastructure)
+  if (filter.suitability) p.set("suitability", filter.suitability)
   p.set("page", String(filter.page))
   p.set("pageSize", String(filter.pageSize))
   p.set("sortBy", filter.sortBy)

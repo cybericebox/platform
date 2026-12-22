@@ -4,7 +4,7 @@
  * paging and sorting (several events, statuses and authors, tags with all of /
  * none of, the difficulty range) happen on the server.
  */
-import type { Exercise, ExerciseListItem, ExerciseStatus, InfrastructureFilter, ScopeFilter, ExercisesPageFilter } from "@/api/exercises/catalog"
+import type { Exercise, ExerciseListItem, ExerciseStatus, InfrastructureFilter, ScopeFilter, SuitabilityFilter, ExercisesPageFilter } from "@/api/exercises/catalog"
 import type { OffsetPage } from "@/api/pagination"
 
 /** The single status shown in the table. */
@@ -108,6 +108,7 @@ export type CatalogFilters = {
   scope: ScopeFilter
   events: string[]
   infrastructure: InfrastructureFilter
+  suitability: SuitabilityFilter
   sortBy: string
   sortDir: SortDir
 }
@@ -115,7 +116,7 @@ export type CatalogFilters = {
 export function defaultFilters(isAdmin: boolean): CatalogFilters {
   return {
     search: "", tags: [], tagMode: "all", notTags: [], statuses: [], authors: [], difficultyMin: null, difficultyMax: null,
-    scope: isAdmin ? "" : "event", events: [], infrastructure: "", sortBy: "updated", sortDir: "desc",
+    scope: isAdmin ? "" : "event", events: [], infrastructure: "", suitability: "", sortBy: "updated", sortDir: "desc",
   }
 }
 
@@ -130,7 +131,7 @@ export function countActiveFilters(filters: CatalogFilters, isAdmin: boolean): n
   return [
     filters.tags.length > 0, filters.notTags.length > 0, filters.statuses.length > 0, filters.authors.length > 0,
     filters.difficultyMin !== null || filters.difficultyMax !== null, filters.scope !== defaults.scope,
-    filters.events.length > 0, Boolean(filters.infrastructure),
+    filters.events.length > 0, Boolean(filters.infrastructure), Boolean(filters.suitability),
   ].filter(Boolean).length
 }
 
@@ -158,6 +159,7 @@ export function filtersFromSearch(search: string, isAdmin: boolean): CatalogFilt
   const scope = params.get("scope")
   const infra = params.get("infra")
   const sortBy = params.get("sort")
+  const suitability = params.get("suitability")
   const sortDir = params.get("dir")
   const statuses = unique(params.getAll("status").flatMap((value) => value.split(",")))
     .filter((status): status is StatusFilter => (STATUS_FILTERS as string[]).includes(status) && (status !== "archived" || isAdmin))
@@ -177,6 +179,7 @@ export function filtersFromSearch(search: string, isAdmin: boolean): CatalogFilt
     scope: scope === "catalog" || scope === "event" ? scope : scope === "all" && isAdmin ? "" : defaults.scope,
     events: unique(params.getAll("event")),
     infrastructure: infra === "yes" || infra === "no" ? infra : "",
+    suitability: suitability === "competition" || suitability === "mixed" || suitability === "not_for_events" ? suitability : "",
     sortBy: sortBy && (SORT_FIELDS as readonly string[]).includes(sortBy) ? sortBy : defaults.sortBy,
     sortDir: sortDir === "asc" || sortDir === "desc" ? sortDir : defaults.sortDir,
   }
@@ -197,6 +200,7 @@ export function filtersToSearch(filters: CatalogFilters, isAdmin: boolean): stri
   if (filters.scope !== defaults.scope) params.set("scope", filters.scope || "all")
   for (const event of filters.events) params.append("event", event)
   if (filters.infrastructure) params.set("infra", filters.infrastructure)
+  if (filters.suitability) params.set("suitability", filters.suitability)
   if (filters.sortBy !== defaults.sortBy || filters.sortDir !== defaults.sortDir) {
     params.set("sort", filters.sortBy)
     params.set("dir", filters.sortDir)
@@ -223,6 +227,7 @@ export function loadCatalogPage(fetchPage: PageFetcher, filters: CatalogFilters,
     ...(filters.scope ? { scope: filters.scope } : {}),
     ...(filters.events.length ? { events: filters.events.slice(0, MAX_EVENTS) } : {}),
     ...(filters.infrastructure ? { infrastructure: filters.infrastructure } : {}),
+    ...(filters.suitability ? { suitability: filters.suitability } : {}),
     sortBy: filters.sortBy, sortDir: filters.sortDir, page, pageSize,
   })
 }
