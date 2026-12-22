@@ -6,7 +6,7 @@ the first run against the backend found the schemas that did not fit the answers
     mise run contract
 
 raises the stack (the `test-stack` task of the backend checkout, `../backend` or `CONTRACT_BACKEND`: a throwaway Postgres in Docker and the backend, built and started on this
-machine with secrets generated for the run), seeds an event, runs one story and removes everything it started, also when it fails.
+machine with secrets generated for the run) with its own object storage (a MinIO container; `CONTRACT_MINIO_IMAGE` names another image), seeds an event, runs one story and removes everything it started, also when it fails.
 Docker, Go and Node are needed. Nothing is read from a file with secrets; the accounts are made by the backend's own tools.
 
 The story is one file in order (`walk.contract.ts`), each step in `scenarios/`: the organizer builds the event (two parts, a form with a
