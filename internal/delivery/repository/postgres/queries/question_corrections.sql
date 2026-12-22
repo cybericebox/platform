@@ -64,14 +64,12 @@ FOR NO KEY UPDATE OF ec;
 
 -- name: ListQuestionAttemptsToRejudge :many
 -- The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
--- accepted too. A reviewed question is not judged by value, and an answer after a verdict stays as the person decided.
+-- accepted too. An answer after a verdict stays as the person decided.
 SELECT e.id, e.event_team_id, e.team_challenge_id, e.answer, e.received_at, tc.variant_index
 FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 JOIN team_challenges tc ON tc.id = e.team_challenge_id
-WHERE tc.event_challenge_id = sqlc.arg(event_challenge_id)
-  AND NOT a.reviewed
-  AND e.decision = 0
+WHERE tc.event_challenge_id = sqlc.arg(event_challenge_id)  AND e.decision = 0
   AND NOT e.effective_correct
   -- a superset of what the options of the question accept (case and edge spaces); the exact comparison is made in code
   AND lower(btrim(e.answer)) = lower(btrim(sqlc.arg(value)::text))

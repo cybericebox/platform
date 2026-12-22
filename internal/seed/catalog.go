@@ -77,8 +77,8 @@ type (
 		Name       string
 		Difficulty exerciseModel.Difficulty
 		Flag       string
-		// Answer makes the task a text question: a typed text compared with Flag (kind "text"), or free text
-		// that a person reads and accepts ("reviewed"). Empty: a flag.
+		// Answer makes the task a text question: a typed text compared with Flag (kind "text"), or any
+		// text that is not blank ("any"). Empty: a flag.
 		Answer string
 		Text   []string
 		Hints  []hintSpec
@@ -157,13 +157,13 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 	return out
 }
 
-// check is the answer check of the task: a flag by default, a text compared with a value, or a text a person reviews.
+// check is the answer check of the task: a flag by default, a text compared with a value, or any non-blank text.
 func (t taskSpec) check() exerciseModel.Check {
 	switch t.Answer {
 	case "text":
 		return exerciseModel.TextCheck(t.Flag)
-	case "reviewed":
-		return exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{InputHint: "Describe what you found"}}
+	case "any":
+		return exerciseModel.Check{Answer: &exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeText, Pattern: `.*\S.*`, InputHint: "Describe what you found"}}
 	}
 	return exerciseModel.FlagCheck(t.Flag)
 }
@@ -290,8 +290,8 @@ func catalog() []exerciseSpec {
 					Text: []string{"Name the building on the photo and submit the flag."}},
 				{Key: "city", Name: "Name the city", Difficulty: exerciseModel.DifficultyElementary, Flag: "Lviv", Answer: "text",
 					Text: []string{"In which city was the photo taken? Type the name."}},
-				{Key: "write_up", Name: "Write what you found", Difficulty: exerciseModel.DifficultyEasy, Answer: "reviewed",
-					Text: []string{"Describe in a few sentences how you found the place. A person reads the answer."}},
+				{Key: "write_up", Name: "Write what you found", Difficulty: exerciseModel.DifficultyEasy, Answer: "any",
+					Text: []string{"Describe in a few sentences how you found the place. Any answer is accepted."}},
 			}}},
 		},
 		{

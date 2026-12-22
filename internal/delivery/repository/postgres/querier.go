@@ -686,8 +686,7 @@ type Querier interface {
 	GetAssistantSubject(ctx context.Context, userID uuid.UUID) (uuid.UUID, error)
 	// The user a pseudonym belongs to (the brain's requests name the pseudonym only).
 	GetAssistantSubjectUser(ctx context.Context, subject uuid.UUID) (uuid.UUID, error)
-	// The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
-	// reviewed question.
+	// The latest verdict on one attempt (the nil id and the epoch while it has none).
 	GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error)
 	// The stored connection to one brain endpoint.
 	GetBrainConnection(ctx context.Context, endpoint string) (BrainConnection, error)
@@ -2097,7 +2096,7 @@ type Querier interface {
 	// the container-device fields that decide a device's size (never the image, env vars or secrets).
 	ListPublishedVariantDevices(ctx context.Context, ids []uuid.UUID) ([]ListPublishedVariantDevicesRow, error)
 	// The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
-	// accepted too. A reviewed question is not judged by value, and an answer after a verdict stays as the person decided.
+	// accepted too. An answer after a verdict stays as the person decided.
 	ListQuestionAttemptsToRejudge(ctx context.Context, arg ListQuestionAttemptsToRejudgeParams) ([]ListQuestionAttemptsToRejudgeRow, error)
 	// The log of corrections of an event (newest first), with whether each stands. A question narrows it.
 	ListQuestionCorrections(ctx context.Context, arg ListQuestionCorrectionsParams) ([]ListQuestionCorrectionsRow, error)
@@ -2205,11 +2204,6 @@ type Querier interface {
 	// What the team holds on questions it has not solved: partial credit, live.
 	ListTeamPartialPoints(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamPartialPointsRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
-	// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
-	// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
-	// for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
-	// (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
-	ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.
 	ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamScoreTimelineRow, error)

@@ -20,7 +20,8 @@ type TaskType int16
 const (
 	TaskTypeFlag TaskType = iota
 	TaskTypeText
-	TaskTypeReviewed
+	// 2 was the answer a person reviewed; stored values keep their numbers.
+	_
 	TaskTypeOne
 	TaskTypeMany
 	TaskTypeMatch
@@ -33,8 +34,6 @@ func TaskTypeOf(task exerciseModel.Task) TaskType {
 	switch {
 	case task.IsTheory():
 		return TaskTypeTheory
-	case task.Check.Reviewed != nil:
-		return TaskTypeReviewed
 	case task.Check.Answer == nil:
 		return TaskTypeFlag
 	}
@@ -69,7 +68,7 @@ type AnswerKey struct {
 }
 
 // AnswerKeyFor is the key to pin with a team's copy of the task, as stored; nil for a task judged by the team's own
-// expected value, reviewed by a person or only read.
+// expected value or only read.
 func AnswerKeyFor(task exerciseModel.Task) (json.RawMessage, error) {
 	answer := task.Check.Answer
 	if task.IsTheory() || answer == nil || answer.Pinned() {
@@ -190,7 +189,7 @@ func (c Choice) Identity() string {
 // the task has one, else expected is the value pinned for the team; trimmed is the typed value (or the stored form of
 // a choice) without edge spaces, raw as sent.
 func (a SnapshotAnswer) Judge(keyRaw json.RawMessage, expected, trimmed, raw string) (bool, int16, error) {
-	if len(keyRaw) == 0 || a.Reviewed {
+	if len(keyRaw) == 0 {
 		if a.Matches(expected, trimmed, raw) {
 			return true, FullCredit, nil
 		}

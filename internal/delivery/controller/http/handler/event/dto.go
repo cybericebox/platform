@@ -129,46 +129,26 @@ type solutionAttemptResponse struct {
 	// submissions counted against it.
 	AttemptsAllowed *int32 `json:"AttemptsAllowed"`
 	AttemptsUsed    int64  `json:"AttemptsUsed"`
-	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the
-	// reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
-	Reviewed      bool `json:"Reviewed"`
-	ReviewPending bool `json:"ReviewPending"`
-	// QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no
-	// answers) and BigTaskName the name of its big task; both are null for other answers.
-	QuestionText json.RawMessage `json:"QuestionText" swaggertype:"object"`
-	BigTaskName  *string         `json:"BigTaskName"`
 }
 
 // toSolutionAttemptResponse leaves Answer and ExpectedFlag null for callers
 // who may not see them (event viewers).
 func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers bool) solutionAttemptResponse {
-	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, DecisionID: v.DecisionID, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
-	if v.Reviewed {
-		if v.QuestionText != "" {
-			out.QuestionText = json.RawMessage(v.QuestionText)
-		}
-		name := v.BigTaskName
-		out.BigTaskName = &name
-	}
+	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, DecisionID: v.DecisionID, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed}
 	if withAnswers {
 		answer, expected := v.Answer, v.ExpectedFlag
 		out.Answer, out.ExpectedFlag = &answer, &expected
-		if v.Reviewed {
-			out.ExpectedFlag = nil // a reviewed question has no expected value
-		}
 	}
 	return out
 }
 
 type decideSolutionAttemptRequest struct {
 	Decision string `json:"Decision"`
-	// Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
-	// on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
-	// stays internal.
+	// Reason is required, at most 1000 characters. It is the organizers' own note: the team never reads it.
 	Reason string `json:"Reason" maxLength:"1000"`
 	// SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict
-	// now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, a reviewed
-	// answer must still have no verdict and any other answer is not checked.
+	// now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, nothing is
+	// checked.
 	SeenDecisionID *uuid.UUID `json:"SeenDecisionID"`
 }
 

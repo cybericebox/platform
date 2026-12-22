@@ -98,7 +98,7 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
   `distractors[{id?, text}]` (match). Item ids are given on save when absent.
 * A `text` answer may list what is right instead of `values`: `accept[]` (spellings) and/or `pattern` (RE2).
 
-(`check.reviewed`, `check.state` and `narrative` are part of 1.0 too.)
+(`check.state` and `narrative` are part of 1.0 too.)
 
 ### Rules the import holds that the schema does not say
 
@@ -118,8 +118,8 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 
 * At least one variant; all variants have the same number of tasks, the same kind, difficulty, check and answer type, and
   hints with the same ids and levels at each position.
-* Every task: a name of 3 to 50 characters. A practice task: a difficulty, a description, exactly one of `answer`, `state`,
-  `reviewed`; at most 10 hints, each with text up to 20000 bytes. A theory task: at least one block that shows something.
+* Every task: a name of 3 to 50 characters. A practice task: a difficulty, a description, exactly one of `answer` and `state`;
+  at most 10 hints, each with text up to 20000 bytes. A theory task: at least one block that shows something.
 * One fixed value for a flag or a text whose value no device receives.
 * Pictures: PNG, JPEG or WebP up to 5 MB; videos: MP4 or WebM up to 50 MB (checked on save, import and publication).
 * A device graph that holds, placeholders that resolve, no secret variable without a value; a linked variant differs from

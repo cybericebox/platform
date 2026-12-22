@@ -1883,10 +1883,6 @@ definitions:
         type: boolean
       lab:
         $ref: '#/definitions/event.ParticipantLabView'
-      pending:
-        description: 'Pending: the question is reviewed by a person and has no verdict
-          yet; the answer is kept, not wrong.'
-        type: boolean
     type: object
   event.annulSolveRequest:
     properties:
@@ -2466,17 +2462,15 @@ definitions:
       Decision:
         type: string
       Reason:
-        description: |-
-          Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
-          on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
-          stays internal.
+        description: 'Reason is required, at most 1000 characters. It is the organizers''
+          own note: the team never reads it.'
         maxLength: 1000
         type: string
       SeenDecisionID:
         description: |-
           SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict
-          now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, a reviewed
-          answer must still have no verdict and any other answer is not checked.
+          now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, nothing is
+          checked.
         type: string
     type: object
   event.deleteEventRequest:
@@ -5370,8 +5364,6 @@ definitions:
         type: integer
       AutomaticCorrect:
         type: boolean
-      BigTaskName:
-        type: string
       ChallengeName:
         type: string
       Correct:
@@ -5404,20 +5396,8 @@ definitions:
         description: 'Points the attempt brought: set only on the attempt that solved
           the task.'
         type: integer
-      QuestionText:
-        description: |-
-          QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no
-          answers) and BigTaskName the name of its big task; both are null for other answers.
-        type: object
       ReceivedAt:
         type: string
-      ReviewPending:
-        type: boolean
-      Reviewed:
-        description: |-
-          Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the
-          reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
-        type: boolean
       TeamChallengeID:
         type: string
       TeamName:
@@ -8741,15 +8721,6 @@ definitions:
         type: boolean
       Readiness:
         type: integer
-      ReviewPending:
-        description: 'ReviewPending: an answer of the own team waits for a person
-          to check it (it is not wrong).'
-        type: boolean
-      ReviewReturnReason:
-        description: |-
-          ReviewReturnReason: the newest answer was returned by the reviewer, with these words; null otherwise. A new
-          answer can be sent at once and clears it.
-        type: string
       Snapshot:
         type: object
       SolveCount:
@@ -9447,10 +9418,6 @@ definitions:
         - $ref: '#/definitions/eventself.lastAnswerResponse'
         description: LastAnswer is the own team's newest answer to the task (the one
           just given); null when the event hides it.
-      Pending:
-        description: 'Pending: the question is reviewed by a person and the answer
-          waits for the verdict (not wrong, not accepted yet).'
-        type: boolean
     type: object
   eventself.submitEventFormResponseRequest:
     properties:
@@ -10012,11 +9979,6 @@ definitions:
     properties:
       Answer:
         $ref: '#/definitions/exercise.answerDTO'
-      Reviewed:
-        allOf:
-        - $ref: '#/definitions/exercise.reviewedDTO'
-        description: 'Reviewed: the answer is a free text that a person accepts or
-          rejects (AcceptAutomatically credits it at once).'
       State:
         $ref: '#/definitions/exercise.stateDTO'
     type: object
@@ -11954,13 +11916,6 @@ definitions:
       MemoryRequest:
         type: string
     type: object
-  exercise.reviewedDTO:
-    properties:
-      AcceptAutomatically:
-        type: boolean
-      InputHint:
-        type: string
-    type: object
   exercise.routeDTO:
     properties:
       Dst:
@@ -12092,8 +12047,8 @@ definitions:
       Check:
         allOf:
         - $ref: '#/definitions/exercise.checkDTO'
-        description: 'Check is what makes a practice task done: exactly one of Answer,
-          State and Reviewed.'
+        description: 'Check is what makes a practice task done: exactly one of Answer
+          and State.'
       Content:
         items:
           $ref: '#/definitions/exercise.contentDTO'
