@@ -16,6 +16,9 @@ function ownURL(request: NextRequest): URL {
     return url;
 }
 
+// Set by the API on the parent domain while a session exists (with the functional consent); always "1".
+const SIGNED_IN_HINT_COOKIE = "cib_signed_in";
+
 export const liveCacheControl = "private, no-store, max-age=0";
 
 export async function proxy(request: NextRequest) {
@@ -31,11 +34,16 @@ export async function proxy(request: NextRequest) {
     headers.set("x-event-pathname", request.nextUrl.pathname);
     headers.set("Content-Security-Policy", csp);
     // An unknown or hidden event answers 404 with the page it always had: the status is the only change.
-    // The check is anonymous, so a hidden event stays 200 for its staff: a valid preview grant for this host.
+    // The check is anonymous, so a hidden event stays 200 for its staff: a valid preview grant for this host. The
+    // grant comes only after the first page has loaded, so two readers are never told 404 either: the management pages
+    // (their status says nothing about the event) and a browser with the signed-in hint (it grants nothing, and the
+    // status stops depending on whether the event exists).
     const host = request.headers.get("host");
     // The live screen tells a missing event itself (a screen link may open an unpublished one): no 404 status here.
     const live = request.nextUrl.pathname === "/live";
-    const missing = !live && (await eventHostMissing(host)) && !(await hasStaffGrant(host, request.cookies.get(READ_COOKIE)?.value));
+    const unchecked = live || request.nextUrl.pathname === "/manage" || request.nextUrl.pathname.startsWith("/manage/")
+        || request.cookies.has(SIGNED_IN_HINT_COOKIE);
+    const missing = !unchecked && (await eventHostMissing(host)) && !(await hasStaffGrant(host, request.cookies.get(READ_COOKIE)?.value));
     const response = missing ? NextResponse.rewrite(ownURL(request), {request: {headers}, status: 404}) : NextResponse.next({request: {headers}});
     response.headers.set("Content-Security-Policy", csp);
     if (live) {
