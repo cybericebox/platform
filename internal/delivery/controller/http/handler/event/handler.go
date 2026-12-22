@@ -574,7 +574,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.DELETE("stages/:stageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteEventStage)
 		manage.GET("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.getStageTeams)
 		manage.PUT("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.setStageTeams)
-		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.previewStageTeams)
+		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AllOf(authz.SourceEventParam("id"), authz.EventTeamsRead, authz.EventScoreboardRead), nil), h.requireRead, h.previewStageTeams)
 		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.copyStageTeams)
 		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.liveRun)
 		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getRun)

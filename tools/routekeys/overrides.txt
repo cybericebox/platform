@@ -74,3 +74,4 @@ POST /api/events/:id/participants/:userID/approve | keys: event.participants.upd
 POST /api/events/:id/participants/:userID/reject | keys: event.participants.delete @ platform | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 GET /api/events/:id/solution-attempts | keys: event.attempts.read @ platform | data: event.attempts.answers.read | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 PATCH /api/events/:id/solution-attempts/:attemptID/decision | keys: event.attempts.update @ platform | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
+GET /api/events/:id/manage/stages/:stageID/teams/preview | keys: allOf(event.teams.read,event.scoreboard.read) @ event(:id) | the preview ranks every team by the rating of the results: it needs the right to read the teams and the right to read the results (hostile review, item 4)
