@@ -2,6 +2,8 @@ package event
 
 import (
 	"context"
+	"maps"
+	"time"
 
 	"github.com/gofrs/uuid"
 
@@ -111,10 +113,26 @@ func (u *EventUseCase) BulkUpdateChallengeScoring(ctx context.Context, eventID, 
 		}
 		items = append(items, item)
 	}
+	moved := false
 	for i := range items {
+		before := challengeFacts(items[i])
 		items[i].SetScoringOverride(in.Override)
 		if _, err = challenges.UpdateScoring(txCtx, items[i]); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to update event challenge scoring").Err()
+		}
+		after := challengeFacts(items[i])
+		if maps.Equal(before, after) {
+			continue
+		}
+		moved = true
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
+			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: items[i].ID, Before: before, After: after}); err != nil {
+			return err
+		}
+	}
+	if moved {
+		if err = u.announceScoreboardReloadIn(txCtx, txRepo, eventID, time.Now()); err != nil {
+			return err
 		}
 	}
 	if err = unit.Save(); err != nil {
@@ -174,6 +192,12 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 			}
 			if updated, updateErr = tx.eventChallenges.GetByID(txCtx, eventExerciseID, challengeID); updateErr != nil {
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to get event challenge").Err()
+			}
+		}
+		// A new value moves the points already earned for the task.
+		if updated.Points != previous.Points {
+			if updateErr = tx.announceScoreboardReload(txCtx, eventID, time.Now()); updateErr != nil {
+				return updateErr
 			}
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
@@ -566,5 +590,11 @@ func challengeFacts(c eventChallengeModel.EventChallenge) eventJournalModel.Fact
 	if c.MaxFlagAttempts != nil {
 		attempts = int(*c.MaxFlagAttempts)
 	}
-	return eventJournalModel.Facts{"points": int(c.Points), "hints_enabled": c.HintsEnabled, "max_flag_attempts": attempts}
+	// The task's own scoring; null while it follows the event's.
+	mode, percent, floor := any(nil), any(nil), any(nil)
+	if o := c.ScoringOverride; o != nil {
+		mode, percent, floor = int(o.Mode), int(o.MinPercent), int(o.FloorAtPercent)
+	}
+	return eventJournalModel.Facts{"points": int(c.Points), "hints_enabled": c.HintsEnabled, "max_flag_attempts": attempts,
+		"mode": mode, "min_percent": percent, "floor_percent": floor}
 }

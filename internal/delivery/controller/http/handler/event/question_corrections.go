@@ -10,18 +10,50 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
-// questionCorrectionRequest asks for, or confirms, a correction of a broken question. Kind: "answer" accepts Answer too,
-// "withdraw" takes the question out (Mode: "keep" the points of the solvers, "void" nobody has them), "undo" undoes the
+// choiceMatchDTO is one pair of a matching table.
+type choiceMatchDTO struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+// choiceDTO is a set of items of a choice (Options) or of a matching table (Matches).
+type choiceDTO struct {
+	Options []uuid.UUID      `json:"Options"`
+	Matches []choiceMatchDTO `json:"Matches"`
+}
+
+func (c choiceDTO) toChoice() eventChallengeModel.Choice {
+	out := eventChallengeModel.Choice{Options: c.Options}
+	for _, m := range c.Matches {
+		out.Matches = append(out.Matches, eventChallengeModel.Match{Left: m.Left, Right: m.Right})
+	}
+	return out
+}
+
+func toChoiceDTO(c eventChallengeModel.Choice) choiceDTO {
+	out := choiceDTO{Options: append([]uuid.UUID{}, c.Options...), Matches: make([]choiceMatchDTO, 0, len(c.Matches))}
+	for _, m := range c.Matches {
+		out.Matches = append(out.Matches, choiceMatchDTO{Left: m.Left, Right: m.Right})
+	}
+	return out
+}
+
+// questionCorrectionRequest asks for, or confirms, a correction of a broken question. Kind: "answer" accepts Answer too
+// (a typed question) or the set Choice of the variant VariantIndex (a choice or a matching question; it is added beside
+// the key, what was right stays right), "withdraw" takes the question out (Mode: "keep" the points of the solvers, "void" nobody has them), "undo" undoes the
 // correction CorrectionID. The preview needs no Reason; the confirmation needs the Reason and the Fingerprint of the preview.
 type questionCorrectionRequest struct {
 	ChallengeID  uuid.UUID `json:"ChallengeID"`
 	Kind         string    `json:"Kind" enums:"answer,withdraw,undo"`
 	Answer       string    `json:"Answer"`
+	Choice       choiceDTO `json:"Choice"`
+	VariantIndex *int32    `json:"VariantIndex"`
 	Mode         string    `json:"Mode" enums:"keep,void"`
 	CorrectionID uuid.UUID `json:"CorrectionID"`
 	Reason       string    `json:"Reason"`
@@ -65,8 +97,11 @@ type correctionEntryResponse struct {
 	ID          uuid.UUID `json:"ID"`
 	ChallengeID uuid.UUID `json:"ChallengeID"`
 	Kind        string    `json:"Kind" enums:"answer,withdraw,undo"`
-	// Answer is null for a reader without the right to read answers.
-	Answer    *string    `json:"Answer"`
+	// Answer, or Choice with VariantIndex for a choice or a matching question, is what was accepted too; all are null
+	// for a reader without the right to read answers.
+	Answer       *string    `json:"Answer"`
+	Choice       *choiceDTO `json:"Choice"`
+	VariantIndex *int32     `json:"VariantIndex"`
 	Mode      *string    `json:"Mode" enums:"keep,void"`
 	UndoesID  *uuid.UUID `json:"UndoesID"`
 	Reason    string     `json:"Reason"`
@@ -102,10 +137,16 @@ func toCorrectionEntryResponse(c eventChallengeModel.Correction, withAnswers boo
 	out := correctionEntryResponse{ID: c.ID, ChallengeID: c.EventChallengeID, Kind: correctionKindName(c.Kind), Reason: c.Reason, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, Standing: c.Standing}
 	switch c.Kind {
 	case eventChallengeModel.CorrectionAnswerAdded:
-		if withAnswers {
-			answer := c.Answer
-			out.Answer = &answer
+		if !withAnswers {
+			break
 		}
+		if set, ok := eventChallengeModel.ParseAcceptedChoice(c.Answer); ok {
+			choice, variant := toChoiceDTO(set.Choice), set.Variant
+			out.Choice, out.VariantIndex = &choice, &variant
+			break
+		}
+		answer := c.Answer
+		out.Answer = &answer
 	case eventChallengeModel.CorrectionWithdrawn:
 		mode := "keep"
 		if c.Mode == eventChallengeModel.WithdrawVoid {
@@ -142,7 +183,80 @@ func (h *Handler) correctionRequest(ctx *gin.Context) (eventUseCase.QuestionCorr
 	case "void":
 		mode = eventChallengeModel.WithdrawVoid
 	}
-	return eventUseCase.QuestionCorrectionInput{EventID: eventID, EventChallengeID: req.ChallengeID, Answer: req.Answer, Mode: mode, Reason: req.Reason, By: claims.UserID, Fingerprint: req.Fingerprint, Notify: req.Notify == nil || *req.Notify}, req, true
+	return eventUseCase.QuestionCorrectionInput{EventID: eventID, EventChallengeID: req.ChallengeID, Answer: req.Answer, Choice: req.Choice.toChoice(), Variant: req.VariantIndex, Mode: mode, Reason: req.Reason, By: claims.UserID, Fingerprint: req.Fingerprint, Notify: req.Notify == nil || *req.Notify}, req, true
+}
+
+type choiceItemResponse struct {
+	ID   uuid.UUID `json:"ID"`
+	Text string    `json:"Text"`
+}
+
+type questionChoiceVariantResponse struct {
+	VariantIndex int32                `json:"VariantIndex"`
+	Teams        int64                `json:"Teams"`
+	Options      []choiceItemResponse `json:"Options"`
+	Left         []choiceItemResponse `json:"Left"`
+	Right        []choiceItemResponse `json:"Right"`
+	Key          choiceDTO            `json:"Key"`
+	Accepted     []choiceDTO          `json:"Accepted"`
+}
+
+type questionChoicesResponse struct {
+	Type     string                          `json:"Type" enums:"one,many,match"`
+	Variants []questionChoiceVariantResponse `json:"Variants"`
+}
+
+func toChoiceItems(items []exerciseModel.AnswerItem) []choiceItemResponse {
+	out := make([]choiceItemResponse, 0, len(items))
+	for _, item := range items {
+		out = append(out, choiceItemResponse{ID: item.ID, Text: item.Text})
+	}
+	return out
+}
+
+// listQuestionChoices godoc
+// @Summary The items and right answers of a choice or a matching question, per variant, to accept another answer
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param challengeID query string true "the question"
+// @Success 200 {object} response.Response{data=questionChoicesResponse}
+// @Router /events/{id}/manage/question-corrections/choices [get]
+func (h *Handler) listQuestionChoices(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	challengeID, err := uuid.FromString(ctx.Query("challengeID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	// The whole list is answers.
+	if err = h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	view, err := h.useCase.ListQuestionChoices(ctx, eventID, challengeID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := questionChoicesResponse{Type: string(view.Type), Variants: make([]questionChoiceVariantResponse, 0, len(view.Variants))}
+	for _, v := range view.Variants {
+		item := questionChoiceVariantResponse{VariantIndex: v.Variant, Teams: v.Teams, Options: toChoiceItems(v.Options), Left: toChoiceItems(v.Left),
+			Right: toChoiceItems(v.Right), Key: toChoiceDTO(v.Key), Accepted: make([]choiceDTO, 0, len(v.Accepted))}
+		for _, set := range v.Accepted {
+			item.Accepted = append(item.Accepted, toChoiceDTO(set))
+		}
+		out.Variants = append(out.Variants, item)
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // previewQuestionCorrection godoc

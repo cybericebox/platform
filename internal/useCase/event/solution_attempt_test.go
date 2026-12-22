@@ -42,7 +42,7 @@ func TestDecideSolutionAttempt_Accepted_RecalculatesUsingOriginalAttemptTime(t *
 	})
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: true, SolvedAt: receivedAt}, nil)
 	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{EventID: eventID, EventChallengeID: eventChallengeID, TaskPoints: 100, FlagAnswer: true, EventScoringMode: 0, StartAt: receivedAt}, nil)
-	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: receivedAt, AwardedPoints: pgtype.Int4{Int32: 100, Valid: true}}).Return(nil)
+	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: receivedAt}).Return(nil)
 	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).Return(postgres.AdvanceEventResultRevisionRow{Revision: 1, UpdatedAt: receivedAt}, nil)
 	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).Return(postgres.EventResultChange{EventID: eventID, Revision: 1, Kind: "team_challenge_solved", CreatedAt: receivedAt}, nil)
 
@@ -74,6 +74,7 @@ func TestDecideSolutionAttempt_RejectedLastSolveRecordsUnsolvedChange(t *testing
 	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: eventChallengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: eventChallengeID, SolvedAt: pgtype.Timestamptz{Time: receivedAt, Valid: true}, CreatedAt: receivedAt}, nil)
 	q.EXPECT().CreateChallengeAttemptDecision(gomock.Any(), gomock.Any()).Return(postgres.ChallengeAttemptDecision{}, nil)
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: false}, nil)
+	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{FlagAnswer: true}, nil)
 	q.EXPECT().DeleteTeamChallengeSolve(gomock.Any(), teamChallengeID).Return(nil)
 	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).Return(postgres.AdvanceEventResultRevisionRow{Revision: 2, UpdatedAt: receivedAt}, nil)
 	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in postgres.CreateEventResultChangeParams) (postgres.EventResultChange, error) {

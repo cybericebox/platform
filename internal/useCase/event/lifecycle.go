@@ -92,6 +92,14 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 	before := e.Lifecycle
 	e.UpdateLifecycle(lifecycle, updatedBy, now)
 	record := func(txCtx context.Context) error {
+		// Time decay runs from the start to the planned finish: moving them moves points already earned.
+		if !before.StartAt.Equal(e.Lifecycle.StartAt) || !sameInstantPointer(before.FinishAt, e.Lifecycle.FinishAt) {
+			if err := u.inUnit(txCtx, func(ctx context.Context, tx *EventUseCase) error {
+				return tx.announceScoreboardReload(ctx, id, now)
+			}); err != nil {
+				return err
+			}
+		}
 		b, a := lifecycleFacts(before, e.Lifecycle)
 		if len(a) == 0 {
 			return nil
@@ -335,4 +343,12 @@ func (u *EventUseCase) ListEventScheduleChanges(
 		})
 	}
 	return out, nil
+}
+
+// sameInstantPointer reports the same moment, or none in both.
+func sameInstantPointer(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return a.Equal(*b)
 }

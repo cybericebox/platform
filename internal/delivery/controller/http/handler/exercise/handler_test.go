@@ -20,6 +20,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	exerciseHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/exercise"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	imageRegistryModel "github.com/cybericebox/backend/internal/model/imageRegistry"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
@@ -326,7 +327,7 @@ func (f *fakeUC) ListTestDeploys(_ context.Context, _, exerciseID uuid.UUID) ([]
 func (f *fakeUC) ExtendTestDeploy(_ context.Context, _, _ uuid.UUID) (exerciseModel.TestDeploy, error) {
 	return exerciseModel.TestDeploy{}, f.err
 }
-func (f *fakeUC) CheckTestFlag(_ context.Context, _, _, taskID uuid.UUID, flag string) (bool, error) {
+func (f *fakeUC) CheckTestAnswer(_ context.Context, _, _, taskID uuid.UUID, flag string, _ eventChallengeModel.Choice) (bool, error) {
 	f.checked = flag
 	return flag == "ICE{ok}" && taskID != uuid.Nil, f.err
 }

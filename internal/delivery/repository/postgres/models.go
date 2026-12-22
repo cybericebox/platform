@@ -372,6 +372,7 @@ type EventConfig struct {
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
 	MaxChoiceAttempts            pgtype.Int4        `json:"max_choice_attempts"`
+	PartialPoints                bool               `json:"partial_points"`
 }
 
 type EventExercise struct {
@@ -681,6 +682,7 @@ type EventStage struct {
 	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
 	TeamDetail          pgtype.Text        `json:"team_detail"`
 	RatingWeight        int16              `json:"rating_weight"`
+	ClosedEarlyFrom     pgtype.Timestamptz `json:"closed_early_from"`
 }
 
 type EventStageLabRuntimeMembership struct {

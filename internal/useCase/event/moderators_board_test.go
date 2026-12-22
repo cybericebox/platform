@@ -104,7 +104,7 @@ func TestSubmitModeratorsChallenge_RecordsSolveOfHiddenTeam(t *testing.T) {
 	q.EXPECT().DeleteTeamChallengeSolve(gomock.Any(), teamChallengeID).Return(nil)
 	q.EXPECT().GetEffectiveTeamChallengeSolvedAt(gomock.Any(), teamChallengeID).Return(postgres.GetEffectiveTeamChallengeSolvedAtRow{Solved: true, SolvedAt: now}, nil)
 	q.EXPECT().GetTeamChallengeScoringContext(gomock.Any(), teamChallengeID).Return(postgres.GetTeamChallengeScoringContextRow{EventID: eventID, EventChallengeID: challengeID, TaskPoints: 100, FlagAnswer: true, EventScoringMode: 0, StartAt: now}, nil)
-	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now, AwardedPoints: pgtype.Int4{Int32: 100, Valid: true}}).Return(nil)
+	q.EXPECT().UpsertTeamChallengeSolve(gomock.Any(), postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: now}).Return(nil)
 	q.EXPECT().GetEventTeamVisible(gomock.Any(), postgres.GetEventTeamVisibleParams{ID: teamID, EventID: eventID}).Return(false, nil)
 	q.EXPECT().CompleteRequestIdempotency(gomock.Any(), gomock.Any()).Return(int64(1), nil)
 	r, err := uc.SubmitModeratorsChallenge(context.Background(), eventID, userID, challengeID, event.SubmitChallengeInput{Answer: " ICE{ok} ", IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: now})

@@ -4442,6 +4442,21 @@ func (mr *MockQuerierMockRecorder) DeleteStaleUserDraftKeys(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteStaleUserDraftKeys", reflect.TypeOf((*MockQuerier)(nil).DeleteStaleUserDraftKeys), ctx, arg)
 }
 
+// DeleteTeamChallengePartials mocks base method.
+func (m *MockQuerier) DeleteTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteTeamChallengePartials", ctx, teamChallengeID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteTeamChallengePartials indicates an expected call of DeleteTeamChallengePartials.
+func (mr *MockQuerierMockRecorder) DeleteTeamChallengePartials(ctx, teamChallengeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteTeamChallengePartials", reflect.TypeOf((*MockQuerier)(nil).DeleteTeamChallengePartials), ctx, teamChallengeID)
+}
+
 // DeleteTeamChallengeSolve mocks base method.
 func (m *MockQuerier) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -9108,6 +9123,21 @@ func (mr *MockQuerierMockRecorder) InsertStaffLetterAttempt(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertStaffLetterAttempt", reflect.TypeOf((*MockQuerier)(nil).InsertStaffLetterAttempt), ctx, arg)
 }
 
+// InsertTeamChallengePartials mocks base method.
+func (m *MockQuerier) InsertTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertTeamChallengePartials", ctx, teamChallengeID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// InsertTeamChallengePartials indicates an expected call of InsertTeamChallengePartials.
+func (mr *MockQuerierMockRecorder) InsertTeamChallengePartials(ctx, teamChallengeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertTeamChallengePartials", reflect.TypeOf((*MockQuerier)(nil).InsertTeamChallengePartials), ctx, teamChallengeID)
+}
+
 // InsertUserDraftKey mocks base method.
 func (m *MockQuerier) InsertUserDraftKey(ctx context.Context, arg postgres.InsertUserDraftKeyParams) error {
 	m.ctrl.T.Helper()
@@ -10317,6 +10347,21 @@ func (m *MockQuerier) ListEventAnalyticsScoreEvents(ctx context.Context, arg pos
 func (mr *MockQuerierMockRecorder) ListEventAnalyticsScoreEvents(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAnalyticsScoreEvents", reflect.TypeOf((*MockQuerier)(nil).ListEventAnalyticsScoreEvents), ctx, arg)
+}
+
+// ListEventAnalyticsTaskChoices mocks base method.
+func (m *MockQuerier) ListEventAnalyticsTaskChoices(ctx context.Context, arg postgres.ListEventAnalyticsTaskChoicesParams) ([]postgres.ListEventAnalyticsTaskChoicesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventAnalyticsTaskChoices", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventAnalyticsTaskChoicesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventAnalyticsTaskChoices indicates an expected call of ListEventAnalyticsTaskChoices.
+func (mr *MockQuerierMockRecorder) ListEventAnalyticsTaskChoices(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAnalyticsTaskChoices", reflect.TypeOf((*MockQuerier)(nil).ListEventAnalyticsTaskChoices), ctx, arg)
 }
 
 // ListEventAnalyticsTaskFailedTeams mocks base method.
@@ -14354,6 +14399,21 @@ func (mr *MockQuerierMockRecorder) ListQuestionOpeners(ctx, eventChallengeID any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuestionOpeners", reflect.TypeOf((*MockQuerier)(nil).ListQuestionOpeners), ctx, eventChallengeID)
 }
 
+// ListQuestionVariants mocks base method.
+func (m *MockQuerier) ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]postgres.ListQuestionVariantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListQuestionVariants", ctx, eventChallengeID)
+	ret0, _ := ret[0].([]postgres.ListQuestionVariantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListQuestionVariants indicates an expected call of ListQuestionVariants.
+func (mr *MockQuerierMockRecorder) ListQuestionVariants(ctx, eventChallengeID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListQuestionVariants", reflect.TypeOf((*MockQuerier)(nil).ListQuestionVariants), ctx, eventChallengeID)
+}
+
 // ListRecentAssistantRunAnswers mocks base method.
 func (m *MockQuerier) ListRecentAssistantRunAnswers(ctx context.Context, arg postgres.ListRecentAssistantRunAnswersParams) ([]postgres.ListRecentAssistantRunAnswersRow, error) {
 	m.ctrl.T.Helper()
@@ -14922,6 +14982,21 @@ func (m *MockQuerier) ListTeamLastAnswers(ctx context.Context, arg postgres.List
 func (mr *MockQuerierMockRecorder) ListTeamLastAnswers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamLastAnswers", reflect.TypeOf((*MockQuerier)(nil).ListTeamLastAnswers), ctx, arg)
+}
+
+// ListTeamPartialPoints mocks base method.
+func (m *MockQuerier) ListTeamPartialPoints(ctx context.Context, eventTeamID uuid.UUID) ([]postgres.ListTeamPartialPointsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamPartialPoints", ctx, eventTeamID)
+	ret0, _ := ret[0].([]postgres.ListTeamPartialPointsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamPartialPoints indicates an expected call of ListTeamPartialPoints.
+func (mr *MockQuerierMockRecorder) ListTeamPartialPoints(ctx, eventTeamID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamPartialPoints", reflect.TypeOf((*MockQuerier)(nil).ListTeamPartialPoints), ctx, eventTeamID)
 }
 
 // ListTeamResultAttempts mocks base method.
@@ -20602,20 +20677,6 @@ func (m *MockQuerier) UpdateTeamChallengeReadiness(ctx context.Context, arg post
 func (mr *MockQuerierMockRecorder) UpdateTeamChallengeReadiness(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTeamChallengeReadiness", reflect.TypeOf((*MockQuerier)(nil).UpdateTeamChallengeReadiness), ctx, arg)
-}
-
-// UpdateTeamChallengeSolveAward mocks base method.
-func (m *MockQuerier) UpdateTeamChallengeSolveAward(ctx context.Context, arg postgres.UpdateTeamChallengeSolveAwardParams) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateTeamChallengeSolveAward", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// UpdateTeamChallengeSolveAward indicates an expected call of UpdateTeamChallengeSolveAward.
-func (mr *MockQuerierMockRecorder) UpdateTeamChallengeSolveAward(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTeamChallengeSolveAward", reflect.TypeOf((*MockQuerier)(nil).UpdateTeamChallengeSolveAward), ctx, arg)
 }
 
 // UpdateUser mocks base method.

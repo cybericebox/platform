@@ -76,6 +76,14 @@ func participantsSeeResults(visibility eventConfigModel.Visibility, lifecycle ev
 	return status == eventModel.LifecycleStarted || status == eventModel.LifecycleFinished
 }
 
+// announceScoreboardReloadIn is announceScoreboardReload inside a transaction the caller holds.
+func (u *EventUseCase) announceScoreboardReloadIn(ctx context.Context, repo IRepository, eventID uuid.UUID, now time.Time) error {
+	if _, err := eventResultRepo.New(repo).Advance(ctx, eventID, eventResultRepo.Change{Kind: eventResultRepo.ChangeScoreboardRecalculated, Payload: json.RawMessage(`{}`), CreatedAt: now.UTC()}); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+	}
+	return nil
+}
+
 func (u *EventUseCase) announceScoreboardReload(ctx context.Context, eventID uuid.UUID, now time.Time) error {
 	if _, err := u.results.Advance(ctx, eventID, eventResultRepo.Change{Kind: eventResultRepo.ChangeScoreboardRecalculated, Payload: json.RawMessage(`{}`), CreatedAt: now.UTC()}); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
@@ -258,7 +266,7 @@ func (u *EventUseCase) annulSolveIn(txCtx context.Context, txRepo IRepository, e
 	if err != nil {
 		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge result").Err()
 	}
-	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective, nil); err != nil {
+	if _, _, err = attempts.RefreshSolvedProjectionValue(txCtx, teamChallengeID, effective); err != nil {
 		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recalculate challenge result").Err()
 	}
 	// Removing a solve can move dynamic points of other solves: reload all.

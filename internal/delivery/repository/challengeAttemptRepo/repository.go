@@ -22,6 +22,8 @@ type Queries interface {
 	GetEffectiveTeamChallengeSolvedAt(context.Context, uuid.UUID) (postgres.GetEffectiveTeamChallengeSolvedAtRow, error)
 	GetTeamChallengeScoringContext(context.Context, uuid.UUID) (postgres.GetTeamChallengeScoringContextRow, error)
 	UpsertTeamChallengeSolve(context.Context, postgres.UpsertTeamChallengeSolveParams) error
+	DeleteTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
+	InsertTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
 	DeleteTeamChallengeSolve(context.Context, uuid.UUID) error
 	ListEventSolutionAttemptSortKeys(context.Context, postgres.ListEventSolutionAttemptSortKeysParams) ([]postgres.ListEventSolutionAttemptSortKeysRow, error)
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
@@ -414,18 +416,35 @@ func (r *Repository) RecordDecision(ctx context.Context, value challengeAttempt.
 	return err
 }
 
+// RefreshPartials rebuilds the improvements of a team's partial credit on a question and reports whether there were
+// or are any.
+func (r *Repository) RefreshPartials(ctx context.Context, teamChallengeID uuid.UUID) (bool, error) {
+	before, err := r.q.DeleteTeamChallengePartials(ctx, teamChallengeID)
+	if err != nil {
+		return false, err
+	}
+	after, err := r.q.InsertTeamChallengePartials(ctx, teamChallengeID)
+	if err != nil {
+		return false, err
+	}
+	return before > 0 || after > 0, nil
+}
+
 // RefreshSolvedProjection rebuilds the solved cache from immutable attempts.
-// awardedPoints is supplied only on the first fixed-mode solve; an existing
-// award is never overwritten when moderation recalculates effective attempts.
-func (r *Repository) RefreshSolvedProjection(ctx context.Context, teamChallengeID uuid.UUID, awardedPoints *int32) (time.Time, bool, error) {
+// Only the moment of the solve is kept: its points are computed when the results are read.
+func (r *Repository) RefreshSolvedProjection(ctx context.Context, teamChallengeID uuid.UUID) (time.Time, bool, error) {
 	value, err := r.EffectiveSolvedAt(ctx, teamChallengeID)
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	return r.RefreshSolvedProjectionValue(ctx, teamChallengeID, value, awardedPoints)
+	return r.RefreshSolvedProjectionValue(ctx, teamChallengeID, value)
 }
 
-func (r *Repository) RefreshSolvedProjectionValue(ctx context.Context, teamChallengeID uuid.UUID, value postgres.GetEffectiveTeamChallengeSolvedAtRow, awardedPoints *int32) (time.Time, bool, error) {
+func (r *Repository) RefreshSolvedProjectionValue(ctx context.Context, teamChallengeID uuid.UUID, value postgres.GetEffectiveTeamChallengeSolvedAtRow) (time.Time, bool, error) {
+	// Whatever changed the solve may have changed the partial credit: both are read from the same attempts.
+	if _, err := r.RefreshPartials(ctx, teamChallengeID); err != nil {
+		return time.Time{}, false, err
+	}
 	if !value.Solved {
 		if err := r.q.DeleteTeamChallengeSolve(ctx, teamChallengeID); err != nil {
 			return time.Time{}, false, err
@@ -433,9 +452,6 @@ func (r *Repository) RefreshSolvedProjectionValue(ctx context.Context, teamChall
 		return time.Time{}, false, nil
 	}
 	params := postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: value.SolvedAt}
-	if awardedPoints != nil {
-		params.AwardedPoints = pgtype.Int4{Int32: *awardedPoints, Valid: true}
-	}
 	if err := r.q.UpsertTeamChallengeSolve(ctx, params); err != nil {
 		return time.Time{}, false, err
 	}

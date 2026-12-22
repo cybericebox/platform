@@ -517,6 +517,9 @@ type configResponse struct {
 	MaxFlagAttempts *int32 `json:"MaxFlagAttempts"`
 	// MaxChoiceAttempts: the same limit for choice and matching tasks; null = unlimited.
 	MaxChoiceAttempts *int32 `json:"MaxChoiceAttempts"`
+	// PartialPoints gives a share of the points for a choice or a matching question that is not wholly right: wrong marks
+	// take points away, marking everything gives nothing. A partly credited question never counts as solved.
+	PartialPoints bool `json:"PartialPoints"`
 	// Participant countdown on the challenges and results pages.
 	ShowStartCountdown     bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    bool  `json:"ShowFinishCountdown"`
@@ -562,6 +565,9 @@ type updateConfigRequest struct {
 	MaxFlagAttempts eventUseCase.OptionalLimit `json:"MaxFlagAttempts" swaggertype:"integer"`
 	// MaxChoiceAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.
 	MaxChoiceAttempts eventUseCase.OptionalLimit `json:"MaxChoiceAttempts" swaggertype:"integer"`
+	// PartialPoints omitted keeps the current value; wrong marks take points away, marking everything gives nothing. It
+	// cannot be changed after the event starts.
+	PartialPoints *bool `json:"PartialPoints"`
 	// Countdown fields omitted keep the current value.
 	ShowStartCountdown     *bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    *bool  `json:"ShowFinishCountdown"`
@@ -1035,6 +1041,7 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
 		MaxFlagAttempts:        v.MaxFlagAttempts,
 		MaxChoiceAttempts:      v.MaxChoiceAttempts,
+		PartialPoints:          v.PartialPoints,
 		ShowStartCountdown:     v.Countdown.ShowStart,
 		ShowFinishCountdown:    v.Countdown.ShowFinish,
 		FinishCountdownMinutes: v.Countdown.FinishMinutes,
@@ -1069,6 +1076,7 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
 		MaxFlagAttempts:        r.MaxFlagAttempts,
 		MaxChoiceAttempts:      r.MaxChoiceAttempts,
+		PartialPoints:          r.PartialPoints,
 		ShowStartCountdown:     r.ShowStartCountdown,
 		ShowFinishCountdown:    r.ShowFinishCountdown,
 		FinishCountdownMinutes: r.FinishCountdownMinutes,

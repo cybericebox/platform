@@ -209,6 +209,9 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 				return err
 			}
 		}
+		if in.PartialPoints != nil {
+			cfg.SetPartialPoints(*in.PartialPoints, now, by)
+		}
 		if in.TaskRevealMode != nil {
 			started := false
 			if *in.TaskRevealMode != cfg.TaskRevealMode {

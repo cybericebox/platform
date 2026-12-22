@@ -7392,6 +7392,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/analytics/tasks/{challengeID}/choices": {
+            "get": {
+                "description": "Over all attempts of the period, a team once per option or pair, per variant; right is what the key or an accepted correction holds. It marks what is right, so it has the access of the wrong answer texts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "How many teams chose each option or pair of a choice or a matching question (restricted)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "period start (RFC 3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "period end, exclusive (RFC 3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventAnalytics.taskChoicesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/analytics/tasks/{challengeID}/wrong-answers": {
             "get": {
                 "description": "§7: answer texts are for the event owner, write moderators and platform admins only; read-only moderators get 403 (code 62202).",
@@ -17203,6 +17263,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/question-corrections/choices": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The items and right answers of a choice or a matching question, per variant, to accept another answer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the question",
+                        "name": "challengeID",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionChoicesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/question-corrections/preview": {
             "post": {
                 "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).",
@@ -23179,7 +23286,7 @@ const docTemplate = `{
         },
         "/exercises/deploys/{deployID}/check": {
             "post": {
-                "description": "The expected values stay on the server; the answer is only correct or not. Case-sensitive exact match, author of the deploy only.",
+                "description": "The expected values stay on the server; the answer is only correct or not. A flag is matched exactly (case-sensitive); a choice, a matching table and a text with spellings or a pattern are judged as an event judges them (Flag, or Options, or Matches). Author of the deploy only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23189,7 +23296,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Check a flag the author found in a test deploy",
+                "summary": "Check an answer the author gives in a test deploy",
                 "parameters": [
                     {
                         "type": "string",
@@ -37572,6 +37679,45 @@ const docTemplate = `{
                 }
             }
         },
+        "event.choiceDTO": {
+            "type": "object",
+            "properties": {
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceMatchDTO"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "event.choiceItemResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.choiceMatchDTO": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "event.configResponse": {
             "type": "object",
             "properties": {
@@ -37625,6 +37771,10 @@ const docTemplate = `{
                 },
                 "MinTeamSize": {
                     "type": "integer"
+                },
+                "PartialPoints": {
+                    "description": "PartialPoints gives a share of the points for a choice or a matching question that is not wholly right: wrong marks\ntake points away, marking everything gives nothing. A partly credited question never counts as solved.",
+                    "type": "boolean"
                 },
                 "ParticipantsVisibility": {
                     "type": "integer"
@@ -37709,11 +37859,14 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Answer": {
-                    "description": "Answer is null for a reader without the right to read answers.",
+                    "description": "Answer, or Choice with VariantIndex for a choice or a matching question, is what was accepted too; all are null\nfor a reader without the right to read answers.",
                     "type": "string"
                 },
                 "ChallengeID": {
                     "type": "string"
+                },
+                "Choice": {
+                    "$ref": "#/definitions/event.choiceDTO"
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -37748,6 +37901,9 @@ const docTemplate = `{
                 },
                 "UndoesID": {
                     "type": "string"
+                },
+                "VariantIndex": {
+                    "type": "integer"
                 }
             }
         },
@@ -39818,6 +39974,10 @@ const docTemplate = `{
                 "Order": {
                     "type": "integer"
                 },
+                "PartialPoints": {
+                    "description": "PartialPoints is what the counted partial answer of an unsolved question gives (see the participant board).",
+                    "type": "integer"
+                },
                 "Points": {
                     "type": "integer"
                 },
@@ -40456,6 +40616,10 @@ const docTemplate = `{
                 "Order": {
                     "type": "integer"
                 },
+                "PartialPoints": {
+                    "description": "PartialPoints is what the counted partial answer of an unsolved question gives (see the participant board).",
+                    "type": "integer"
+                },
                 "Points": {
                     "type": "integer"
                 },
@@ -40653,6 +40817,63 @@ const docTemplate = `{
                 }
             }
         },
+        "event.questionChoiceVariantResponse": {
+            "type": "object",
+            "properties": {
+                "Accepted": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceDTO"
+                    }
+                },
+                "Key": {
+                    "$ref": "#/definitions/event.choiceDTO"
+                },
+                "Left": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.choiceItemResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "VariantIndex": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.questionChoicesResponse": {
+            "type": "object",
+            "properties": {
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                },
+                "Variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.questionChoiceVariantResponse"
+                    }
+                }
+            }
+        },
         "event.questionCorrectionPreviewResponse": {
             "type": "object",
             "properties": {
@@ -40695,6 +40916,9 @@ const docTemplate = `{
                 "ChallengeID": {
                     "type": "string"
                 },
+                "Choice": {
+                    "$ref": "#/definitions/event.choiceDTO"
+                },
                 "CorrectionID": {
                     "type": "string"
                 },
@@ -40722,6 +40946,9 @@ const docTemplate = `{
                 },
                 "Reason": {
                     "type": "string"
+                },
+                "VariantIndex": {
+                    "type": "integer"
                 }
             }
         },
@@ -42633,6 +42860,10 @@ const docTemplate = `{
                 "MinTeamSize": {
                     "type": "integer"
                 },
+                "PartialPoints": {
+                    "description": "PartialPoints omitted keeps the current value; wrong marks take points away, marking everything gives nothing. It\ncannot be changed after the event starts.",
+                    "type": "boolean"
+                },
                 "ParticipantsVisibility": {
                     "type": "integer"
                 },
@@ -43022,6 +43253,69 @@ const docTemplate = `{
                 },
                 "Verdict": {
                     "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.choiceOptionResponse": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.choicePairResponse": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "LeftID": {
+                    "type": "string"
+                },
+                "LeftText": {
+                    "type": "string"
+                },
+                "RightID": {
+                    "type": "string"
+                },
+                "RightText": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.choiceVariantResponse": {
+            "type": "object",
+            "properties": {
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choiceOptionResponse"
+                    }
+                },
+                "Pairs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choicePairResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "VariantIndex": {
+                    "type": "integer"
                 }
             }
         },
@@ -44780,6 +45074,29 @@ const docTemplate = `{
                 }
             }
         },
+        "eventAnalytics.taskChoicesResponse": {
+            "type": "object",
+            "properties": {
+                "Period": {
+                    "$ref": "#/definitions/eventAnalytics.periodResponse"
+                },
+                "Type": {
+                    "description": "Type is empty (and Variants empty) for a question answered by typing.",
+                    "type": "string",
+                    "enum": [
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                },
+                "Variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choiceVariantResponse"
+                    }
+                }
+            }
+        },
         "eventAnalytics.taskDetailResponse": {
             "type": "object",
             "properties": {
@@ -46338,6 +46655,10 @@ const docTemplate = `{
                 "EventTeamID": {
                     "type": "string"
                 },
+                "Partial": {
+                    "description": "Partial: points of a question that is not solved.",
+                    "type": "boolean"
+                },
                 "Points": {
                     "type": "integer"
                 },
@@ -46743,6 +47064,10 @@ const docTemplate = `{
                 "Order": {
                     "type": "integer"
                 },
+                "PartialPoints": {
+                    "description": "PartialPoints is what the team holds for a question it has not solved (partial credit); null without any.",
+                    "type": "integer"
+                },
                 "Points": {
                     "type": "integer"
                 },
@@ -46862,6 +47187,10 @@ const docTemplate = `{
             "properties": {
                 "EventChallengeID": {
                     "type": "string"
+                },
+                "Partial": {
+                    "description": "Partial: points of a question that is not solved.",
+                    "type": "boolean"
                 },
                 "Points": {
                     "type": "integer"
@@ -48876,6 +49205,38 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.deployAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.deployItemResponse"
+                    }
+                },
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                }
+            }
+        },
         "exercise.deployCheckDetailResponse": {
             "type": "object",
             "properties": {
@@ -48910,6 +49271,27 @@ const docTemplate = `{
             "properties": {
                 "Flag": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "Left": {
+                                "type": "string"
+                            },
+                            "Right": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "Options": {
+                    "description": "Options (a choice) or Matches (a matching table) stand instead of Flag.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "TaskID": {
                     "type": "string"
@@ -48981,6 +49363,17 @@ const docTemplate = `{
                             "$ref": "#/definitions/labview.SnapshotResponse"
                         }
                     ]
+                }
+            }
+        },
+        "exercise.deployItemResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
                 }
             }
         },
@@ -49264,6 +49657,14 @@ const docTemplate = `{
         "exercise.deployTaskResponse": {
             "type": "object",
             "properties": {
+                "Answer": {
+                    "description": "Answer says how to answer a task that is not a typed value pinned for the test: a choice, a matching table or\na text judged by its spellings or pattern. null for a flag. What is right is never told.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.deployAnswerResponse"
+                        }
+                    ]
+                },
                 "Name": {
                     "type": "string"
                 },

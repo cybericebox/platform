@@ -227,9 +227,8 @@ func TestPreviewEventExerciseUpdate(t *testing.T) {
 	require.Empty(t, f.agent.deleted)
 }
 
-// Before the start a new version moves the values with the difficulty; after it only an added task takes the table's,
-// so a task teams may have solved keeps its value.
-func TestUpdateEventExercise_PointsFollowTheTableOnlyBeforeTheStart(t *testing.T) {
+// A new version moves the values with the difficulty, before and after the start: the points of the solves follow.
+func TestUpdateEventExercise_PointsFollowTheTable(t *testing.T) {
 	for _, started := range []bool{false, true} {
 		t.Run(fmt.Sprintf("started=%t", started), func(t *testing.T) {
 			f, set := readySetFixture(t)
@@ -255,11 +254,9 @@ func TestUpdateEventExercise_PointsFollowTheTableOnlyBeforeTheStart(t *testing.T
 			})
 			_, err = f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, true)
 			require.NoError(t, err)
-			want := 500
-			if started {
-				want = 7
-			}
-			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_challenges WHERE id = ANY($1) AND points = $2`, set.challenges, want))
+			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_challenges WHERE id = ANY($1) AND points = 500`, set.challenges))
+			// The journal says what each value was and what it is.
+			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_journal WHERE action = 'tasks.challenge_updated' AND before->>'points' = '7' AND after->>'points' = '500'`))
 			require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_challenges WHERE task_id = $1 AND points = 200`, added))
 		})
 	}

@@ -518,6 +518,7 @@ type Querier interface {
 	// A snapshot is the agent's full picture: groups it no longer reports are gone.
 	DeleteStaleLabMonitoringCurrent(ctx context.Context, arg DeleteStaleLabMonitoringCurrentParams) error
 	DeleteStaleUserDraftKeys(ctx context.Context, arg DeleteStaleUserDraftKeysParams) (int64, error)
+	DeleteTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
 	DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID uuid.UUID) error
 	DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error
 	DeleteTemporalCode(ctx context.Context, id uuid.UUID) (int64, error)
@@ -1085,6 +1086,8 @@ type Querier interface {
 	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
 	InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error
+	// The attempts that earned a share and stand: not right, not decided by hand (a rejected one earns nothing).
+	InsertTeamChallengePartials(ctx context.Context, teamChallengeID uuid.UUID) (int64, error)
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
 	// The grant of a role to a person at an event; a grant that exists keeps its row and takes the new end.
 	InsertUserEventGrant(ctx context.Context, arg InsertUserEventGrantParams) (InsertUserEventGrantRow, error)
@@ -1281,6 +1284,9 @@ type Querier interface {
 	// Every score change (solves and hint penalties) of the given teams, oldest
 	// first: the running total is the sum of Points, as on the scoreboard.
 	ListEventAnalyticsScoreEvents(ctx context.Context, arg ListEventAnalyticsScoreEventsParams) ([]ListEventAnalyticsScoreEventsRow, error)
+	// What the teams chose in a choice or a matching question, over all their attempts in the period: each different
+	// answer of a team once (the stored form of the choice), with the variant the team holds.
+	ListEventAnalyticsTaskChoices(ctx context.Context, arg ListEventAnalyticsTaskChoicesParams) ([]ListEventAnalyticsTaskChoicesRow, error)
 	// Teams with attempts on the challenge in the period and no solve of it at
 	// all, the most persistent first.
 	ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg ListEventAnalyticsTaskFailedTeamsParams) ([]ListEventAnalyticsTaskFailedTeamsRow, error)
@@ -2079,6 +2085,8 @@ type Querier interface {
 	ListQuestionCorrections(ctx context.Context, arg ListQuestionCorrectionsParams) ([]ListQuestionCorrectionsRow, error)
 	// The teams that opened a question (a lab, a hint, an answer): who is told when it is withdrawn.
 	ListQuestionOpeners(ctx context.Context, eventChallengeID uuid.UUID) ([]uuid.UUID, error)
+	// The variants of a question the teams hold: the items each shows, the key that judges it and how many teams have it.
+	ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]ListQuestionVariantsRow, error)
 	// The judged answers of the run since a moment, oldest first (the answer rate limit).
 	ListRecentAssistantRunAnswers(ctx context.Context, arg ListRecentAssistantRunAnswersParams) ([]ListRecentAssistantRunAnswersRow, error)
 	// Open alarms first, then the resolved ones, newest first; only_open leaves the resolved out.
@@ -2176,6 +2184,8 @@ type Querier interface {
 	ListTeamInfrastructureLabs(ctx context.Context, eventTeamID uuid.UUID) ([]LabBinding, error)
 	// The newest answer of one team to each of its tasks.
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
+	// What the team holds on questions it has not solved: partial credit, live.
+	ListTeamPartialPoints(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamPartialPointsRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
 	// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
 	// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
@@ -3038,8 +3048,6 @@ type Querier interface {
 	// content_changed marks a participant-visible change ("Updated").
 	UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeamChallengeContentParams) (int64, error)
 	UpdateTeamChallengeReadiness(ctx context.Context, arg UpdateTeamChallengeReadinessParams) (int64, error)
-	// A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-	UpdateTeamChallengeSolveAward(ctx context.Context, arg UpdateTeamChallengeSolveAwardParams) error
 	// Whole-aggregate write for the User entity: the repository maps the full
 	// domain model here. Deliberately excludes last_seen (owned by the async
 	// touch hot path — including it would race and lose updates) and created_at

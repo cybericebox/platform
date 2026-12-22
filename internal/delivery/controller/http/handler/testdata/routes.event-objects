@@ -6,6 +6,7 @@ DELETE /api/events/:id/manage/analytics/integrity/dismissals/:dismissalID | even
 DELETE /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event(:id) | :teamChallengeID
 PUT    /api/events/:id/manage/analytics/integrity/solves/:teamChallengeID/review | event(:id) | :teamChallengeID
 GET    /api/events/:id/manage/analytics/tasks/:challengeID | event(:id) | :challengeID
+GET    /api/events/:id/manage/analytics/tasks/:challengeID/choices | event(:id) | :challengeID
 GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | event(:id) | :challengeID
 GET    /api/events/:id/manage/answer-files/:fileID | event(:id) | :fileID
 DELETE /api/events/:id/manage/banners/:bannerID | event(:id) | :bannerID

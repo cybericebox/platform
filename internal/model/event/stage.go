@@ -106,6 +106,8 @@ type Stage struct {
 	PlannedOpensAt   *time.Time
 	PlannedClosesAt  *time.Time
 	CountdownSeconds int
+	// ClosedEarlyFrom is the end the part had when it was closed by hand: time-decay scoring keeps running to it.
+	ClosedEarlyFrom *time.Time
 	// ParticipantsMode: everybody, or the chosen teams (event_stage_teams).
 	ParticipantsMode ParticipantsMode
 	// KeepReadable: the tasks of a closed part stay readable (no answers, no machines).
@@ -399,7 +401,8 @@ func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt 
 		}
 		switch {
 		case edit.CloseNow:
-			next.ClosesAt, dates.ClosesWithEvent = micro(now), false
+			planned := s.ClosesAt
+			next.ClosesAt, next.ClosedEarlyFrom, dates.ClosesWithEvent = micro(now), &planned, false
 		case changesCloses:
 			if !dates.ClosesAt.After(micro(now)) {
 				return Stage{}, ErrEventStageInvalid.Err()

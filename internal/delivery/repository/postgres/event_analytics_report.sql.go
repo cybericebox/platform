@@ -55,7 +55,7 @@ SELECT t.id                                                                    A
        t.member_count::bigint                                                  AS member_count,
        COALESCE(SUM(score.points), 0)::bigint                                  AS points,
        count(score.team_challenge_id) FILTER (WHERE score.solve)::bigint       AS solved,
-       COALESCE(extract(epoch FROM MAX(score.solved_at) FILTER (WHERE score.solve)), 0)::bigint AS last_solve_unix,
+       COALESCE(extract(epoch FROM MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0)), 0)::bigint AS last_solve_unix,
        (SELECT count(*) FROM effective_challenge_attempts a
         WHERE a.event_team_id = t.id)::bigint                                  AS attempts
 FROM event_teams t
@@ -64,7 +64,7 @@ WHERE t.event_id = $1
   AND NOT t.moderators
   AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 GROUP BY t.id
-ORDER BY points DESC, MAX(score.solved_at) FILTER (WHERE score.solve) ASC NULLS LAST, t.id ASC
+ORDER BY points DESC, MAX(score.solved_at) FILTER (WHERE score.solve OR score.points > 0) ASC NULLS LAST, t.id ASC
 `
 
 type ListEventReportRankingRow struct {

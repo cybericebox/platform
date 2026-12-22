@@ -160,6 +160,7 @@ GET /api/events/:id/manage/analytics/submissions | refused
 GET /api/events/:id/manage/analytics/submissions/export.csv | refused
 GET /api/events/:id/manage/analytics/tasks | refused
 GET /api/events/:id/manage/analytics/tasks/:challengeID | refused
+GET /api/events/:id/manage/analytics/tasks/:challengeID/choices | refused
 GET /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | refused
 GET /api/events/:id/manage/analytics/tasks/export.csv | refused
 GET /api/events/:id/manage/analytics/usage | refused
@@ -384,6 +385,7 @@ DELETE /api/events/:id/manage/preview-picture | refused
 POST /api/events/:id/manage/preview-picture | refused
 GET /api/events/:id/manage/question-corrections | refused
 POST /api/events/:id/manage/question-corrections | refused
+GET /api/events/:id/manage/question-corrections/choices | refused
 POST /api/events/:id/manage/question-corrections/preview | refused
 GET /api/events/:id/manage/readiness | refused
 GET /api/events/:id/manage/registry-secrets | refused

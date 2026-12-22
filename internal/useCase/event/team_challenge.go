@@ -223,13 +223,20 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
 	// points at the correction accepts it, so undoing the correction takes it back.
 	var acceptedBy *eventCorrectionRepo.StandingAnswer
-	if !correct && !answerKind.Reviewed && !choosing {
+	if !correct && !answerKind.Reviewed {
 		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
 		if acceptedErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()
 		}
 		for i := range accepted {
-			if answerKind.Matches(accepted[i].Value, canonicalAnswer, in.Answer) {
+			matches := false
+			if choosing {
+				set, ok := eventChallengeModel.ParseAcceptedChoice(accepted[i].Value)
+				matches = ok && set.Accepts(tc.VariantIndex, canonicalAnswer)
+			} else {
+				matches = answerKind.Matches(accepted[i].Value, canonicalAnswer, in.Answer)
+			}
+			if matches {
 				acceptedBy, correct = &accepted[i], true
 				break
 			}
@@ -239,7 +246,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	var before *time.Time
 	wasSolved := false
 	if correct {
-		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID, nil)
+		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -270,6 +277,22 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record challenge attempt decision").Err()
 		}
 	}
+	// A partly right choice or matching may improve what the team holds; whether it counts is the event's setting, read
+	// by the scoring. Live results load again, as other teams' rows stay.
+	if !correct && credit > 0 {
+		if _, err = challengeAttemptRepo.New(txRepo).RefreshPartials(txCtx, tc.ID); err != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record the partial credit").Err()
+		}
+		visible, visibleErr := eventTeamRepo.New(txRepo).Visible(txCtx, eventID, teamID)
+		if visibleErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(visibleErr).WithMessage("Failed to read team visibility").Err()
+		}
+		if visible {
+			if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
+				return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+			}
+		}
+	}
 	first := false
 	if correct {
 		attempts := challengeAttemptRepo.New(txRepo)
@@ -277,14 +300,11 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		if refreshErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge result").Err()
 		}
-		var award *int32
-		if effective.Solved && !wasSolved {
-			award, refreshErr = fixedAward(txCtx, attempts, tc.ID, effective.SolvedAt)
-			if refreshErr != nil {
-				return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to calculate challenge award").Err()
-			}
+		movesOthers, refreshErr := solveMovesOthers(txCtx, attempts, tc.ID)
+		if refreshErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(refreshErr).WithMessage("Failed to read the scoring of the challenge").Err()
 		}
-		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective, award)
+		afterAt, afterSolved, refreshErr := attempts.RefreshSolvedProjectionValue(txCtx, tc.ID, effective)
 		if refreshErr != nil {
 			err = refreshErr
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to refresh challenge result").Err()
@@ -301,7 +321,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 		switch {
 		case !visible:
-		case award == nil && afterSolved && !wasSolved:
+		case movesOthers && afterSolved && !wasSolved:
 			err = recordScoreboardRecalculation(txCtx, txRepo, eventID)
 		default:
 			err = recordResultChange(txCtx, txRepo, eventID, teamID, tc.EventChallengeID, before, after)

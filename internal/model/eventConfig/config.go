@@ -95,6 +95,9 @@ type EventConfig struct {
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
 	// override it.
 	MaxFlagAttempts *int32
+	// PartialPoints gives a share of the points for a choice or a matching question that is not wholly right: wrong
+	// marks take points away, marking everything gives nothing. Off unless turned on; fixed once the event starts.
+	PartialPoints bool
 	// MaxChoiceAttempts is the same limit for choice and matching tasks, where guessing is cheap: one unless the event
 	// says otherwise; nil is unlimited.
 	MaxChoiceAttempts *int32
@@ -301,6 +304,16 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	c.Countdown = in.Countdown
 	c.touch(now, by)
 	return nil
+}
+
+// SetPartialPoints turns partial credit on or off, at any time: the results follow from the recorded answers. The rule
+// for the organiser: wrong marks take points away, marking everything gives nothing.
+func (c *EventConfig) SetPartialPoints(on bool, now time.Time, by uuid.UUID) {
+	if on == c.PartialPoints {
+		return
+	}
+	c.PartialPoints = on
+	c.touch(now, by)
 }
 
 // SetTaskRevealMode changes how infrastructure tasks are revealed. It is chosen before the event starts

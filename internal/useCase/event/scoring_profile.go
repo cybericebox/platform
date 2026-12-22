@@ -55,10 +55,8 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		}
 	}
 	tableChanged := table != e.PointsByDifficulty
-	// Points of a solve are kept with it: after the start a new table would give teams different points for one task.
-	if tableChanged && e.Lifecycle.HasStarted(now) {
-		return EventScoringProfileView{}, eventModel.ErrEventPointsTableLocked.Err()
-	}
+	// Points are computed from the solves when they are read: any change of the profile moves results at once.
+	scoringChanged := tableChanged || e.ScoringProfile != profileBefore || e.ForceEventScoring != forcedBefore || e.FirstSolveBonus != bonusBefore
 	var affected int64
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var updateErr error
@@ -73,15 +71,15 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
 			}
 		}
-		// The bonus and the values of the tasks are part of every table: its readers load the results again.
-		if e.FirstSolveBonus != bonusBefore || tableChanged {
+		// Readers of the results load them again.
+		if scoringChanged {
 			if err := tx.announceScoreboardReload(txCtx, id, now); err != nil {
 				return err
 			}
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: by, Action: eventJournalModel.ActionScoringUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
-			Before: scoringFacts(profileBefore, forcedBefore, bonusBefore), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus)})
+			Before: scoringFacts(profileBefore, forcedBefore, bonusBefore, table), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus, e.PointsByDifficulty)})
 	}); err != nil {
 		return EventScoringProfileView{}, err
 	}
@@ -99,8 +97,10 @@ func scoringProfileView(e eventModel.Event) EventScoringProfileView {
 		FirstSolveBonus: e.FirstSolveBonus, PointsByDifficulty: e.PointsByDifficulty, UpdatedAt: e.UpdatedAt}
 }
 
-func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32) eventJournalModel.Facts {
+func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32, table eventModel.PointsTable) eventJournalModel.Facts {
 	return eventJournalModel.Facts{"mode": int(p.Mode), "min_percent": int(p.MinPercent),
 		"floor_percent": int(p.FloorAtPercent), "forced": forced,
-		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2])}
+		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2]),
+		"points_elementary": int(table.Elementary), "points_trivial": int(table.Trivial), "points_easy": int(table.Easy),
+		"points_medium": int(table.Medium), "points_hard": int(table.Hard), "points_insane": int(table.Insane)}
 }

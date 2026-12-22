@@ -221,7 +221,7 @@ func (u *EventUseCase) GetModeratorsParticipationStats(ctx context.Context, even
 	view := ParticipationStatsView{Team: buildParticipationTeam(teamID, "", solves, members, totals, nil), Generated: time.Now().UTC(),
 		Timeline: make([]OwnScoreTimelineEntryView, 0, len(entries))}
 	for _, entry := range entries {
-		view.Timeline = append(view.Timeline, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt})
+		view.Timeline = append(view.Timeline, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt, Partial: entry.Partial})
 		view.Points += int64(entry.Points)
 	}
 	view.Solved = int64(len(view.Team.Solves))

@@ -187,14 +187,11 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 	if err != nil {
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge result").Err()
 	}
-	var award *int32
-	if effective.Solved && beforeChallenge.SolvedAt == nil {
-		award, err = fixedAward(txCtx, attempts, target.TeamChallengeID, effective.SolvedAt)
-		if err != nil {
-			return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to calculate challenge award").Err()
-		}
+	movesOthers, err := solveMovesOthers(txCtx, attempts, target.TeamChallengeID)
+	if err != nil {
+		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the scoring of the challenge").Err()
 	}
-	afterAt, afterSolved, err := attempts.RefreshSolvedProjectionValue(txCtx, target.TeamChallengeID, effective, award)
+	afterAt, afterSolved, err := attempts.RefreshSolvedProjectionValue(txCtx, target.TeamChallengeID, effective)
 	if err != nil {
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recalculate challenge result").Err()
 	}
@@ -202,7 +199,7 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 	if afterSolved {
 		after = &afterAt
 	}
-	if award == nil && afterSolved && beforeChallenge.SolvedAt == nil {
+	if movesOthers && afterSolved != (beforeChallenge.SolvedAt != nil) {
 		err = recordScoreboardRecalculation(txCtx, txRepo, eventID)
 	} else {
 		err = recordResultChange(txCtx, txRepo, eventID, target.EventTeamID, target.EventChallengeID, beforeChallenge.SolvedAt, after)

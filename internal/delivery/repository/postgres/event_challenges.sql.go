@@ -24,6 +24,8 @@ WHERE ec.event_exercise_id = ee.id
   AND NOT ec.points_manual
   AND ($2::uuid[] IS NULL OR ec.id = ANY ($2::uuid[]))
   AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL
+  -- only what moves is written, so the count says whether any value changed
+  AND ec.points IS DISTINCT FROM (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer
 `
 
 type ApplyEventPointsTableParams struct {

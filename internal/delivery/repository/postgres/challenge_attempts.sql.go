@@ -1145,20 +1145,18 @@ func (q *Queries) LockEventTeamChallenge(ctx context.Context, arg LockEventTeamC
 }
 
 const upsertTeamChallengeSolve = `-- name: UpsertTeamChallengeSolve :exec
-INSERT INTO team_challenge_solves (team_challenge_id, solved_at, awarded_points)
-VALUES ($1, $2, $3)
+INSERT INTO team_challenge_solves (team_challenge_id, solved_at)
+VALUES ($1, $2)
 ON CONFLICT (team_challenge_id) DO UPDATE
-SET solved_at = EXCLUDED.solved_at,
-    awarded_points = COALESCE(team_challenge_solves.awarded_points, EXCLUDED.awarded_points)
+SET solved_at = EXCLUDED.solved_at
 `
 
 type UpsertTeamChallengeSolveParams struct {
-	TeamChallengeID uuid.UUID   `json:"team_challenge_id"`
-	SolvedAt        time.Time   `json:"solved_at"`
-	AwardedPoints   pgtype.Int4 `json:"awarded_points"`
+	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
+	SolvedAt        time.Time `json:"solved_at"`
 }
 
 func (q *Queries) UpsertTeamChallengeSolve(ctx context.Context, arg UpsertTeamChallengeSolveParams) error {
-	_, err := q.db.Exec(ctx, upsertTeamChallengeSolve, arg.TeamChallengeID, arg.SolvedAt, arg.AwardedPoints)
+	_, err := q.db.Exec(ctx, upsertTeamChallengeSolve, arg.TeamChallengeID, arg.SolvedAt)
 	return err
 }

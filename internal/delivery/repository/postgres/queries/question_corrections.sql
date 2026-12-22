@@ -65,7 +65,7 @@ FOR NO KEY UPDATE OF ec;
 -- name: ListQuestionAttemptsToRejudge :many
 -- The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
 -- accepted too. A reviewed question is not judged by value, and an answer after a verdict stays as the person decided.
-SELECT e.id, e.event_team_id, e.team_challenge_id, e.answer, e.received_at
+SELECT e.id, e.event_team_id, e.team_challenge_id, e.answer, e.received_at, tc.variant_index
 FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 JOIN team_challenges tc ON tc.id = e.team_challenge_id
@@ -76,6 +76,14 @@ WHERE tc.event_challenge_id = sqlc.arg(event_challenge_id)
   -- a superset of what the options of the question accept (case and edge spaces); the exact comparison is made in code
   AND lower(btrim(e.answer)) = lower(btrim(sqlc.arg(value)::text))
 ORDER BY e.team_challenge_id, e.received_at, e.id;
+
+-- name: ListQuestionVariants :many
+-- The variants of a question the teams hold: the items each shows, the key that judges it and how many teams have it.
+SELECT DISTINCT ON (tc.variant_index) tc.variant_index, tc.snapshot, tc.answer_key,
+       count(*) OVER (PARTITION BY tc.variant_index)::bigint AS teams
+FROM team_challenges tc
+WHERE tc.event_challenge_id = sqlc.arg(event_challenge_id)
+ORDER BY tc.variant_index, tc.created_at, tc.id;
 
 -- name: GetQuestionExpectedValues :one
 -- How many different expected values the teams hold for one question (more than one: the answer is the team's own) and one of them.
@@ -114,13 +122,7 @@ WHERE team_challenge_id = sqlc.arg(team_challenge_id)
 INSERT INTO event_correction_frozen_points (correction_id, team_challenge_id, points)
 SELECT sqlc.arg(correction_id)::uuid, score.team_challenge_id::uuid, score.points::integer
 FROM event_solved_scores_at(sqlc.arg(event_id)::uuid, NULL::timestamptz, NULL::uuid) score
-WHERE score.event_challenge_id::uuid = sqlc.arg(event_challenge_id)::uuid AND score.solve;
-
--- name: UpdateTeamChallengeSolveAward :exec
--- A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-UPDATE team_challenge_solves
-SET awarded_points = sqlc.arg(awarded_points)
-WHERE team_challenge_id = sqlc.arg(team_challenge_id);
+WHERE score.event_challenge_id::uuid = sqlc.arg(event_challenge_id)::uuid AND (score.solve OR score.points > 0);
 
 -- name: ListTeamsMemberUserIDs :many
 -- The approved people of the given teams of an event: who a correction is told to.

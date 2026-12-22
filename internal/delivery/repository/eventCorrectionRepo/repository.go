@@ -25,13 +25,13 @@ type Queries interface {
 	LockEventChallengeForCorrection(context.Context, postgres.LockEventChallengeForCorrectionParams) (postgres.LockEventChallengeForCorrectionRow, error)
 	ListQuestionAttemptsToRejudge(context.Context, postgres.ListQuestionAttemptsToRejudgeParams) ([]postgres.ListQuestionAttemptsToRejudgeRow, error)
 	GetQuestionExpectedValues(context.Context, uuid.UUID) (postgres.GetQuestionExpectedValuesRow, error)
+	ListQuestionVariants(context.Context, uuid.UUID) ([]postgres.ListQuestionVariantsRow, error)
 	SetCorrectionPreviewSnapshot(context.Context) error
 	SetCorrectionPreviewTimeout(context.Context, string) error
 	ListCorrectionStandingDecisions(context.Context, uuid.NullUUID) ([]postgres.ListCorrectionStandingDecisionsRow, error)
 	CreateCorrectionHintRefund(context.Context, postgres.CreateCorrectionHintRefundParams) error
 	ListHintUnlocksAfter(context.Context, postgres.ListHintUnlocksAfterParams) ([]postgres.ListHintUnlocksAfterRow, error)
 	CreateCorrectionFrozenPoints(context.Context, postgres.CreateCorrectionFrozenPointsParams) error
-	UpdateTeamChallengeSolveAward(context.Context, postgres.UpdateTeamChallengeSolveAwardParams) error
 	ListQuestionOpeners(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ListTeamsMemberUserIDs(context.Context, postgres.ListTeamsMemberUserIDsParams) ([]uuid.UUID, error)
 }
@@ -185,6 +185,28 @@ type Attempt struct {
 	ID, TeamID, TeamChallengeID uuid.UUID
 	Answer                      string
 	ReceivedAt                  time.Time
+	// Variant is the variant the team answered (set by AttemptsToRejudge).
+	Variant int32
+}
+
+// Variant is one variant of a question as the teams hold it.
+type Variant struct {
+	Index               int32
+	Snapshot, AnswerKey []byte
+	Teams               int64
+}
+
+// Variants lists the variants of a question the teams hold, by index.
+func (r *Repository) Variants(ctx context.Context, eventChallengeID uuid.UUID) ([]Variant, error) {
+	rows, err := r.q.ListQuestionVariants(ctx, eventChallengeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Variant, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Variant{Index: row.VariantIndex, Snapshot: row.Snapshot, AnswerKey: row.AnswerKey, Teams: row.Teams})
+	}
+	return out, nil
 }
 
 // AttemptsToRejudge lists the answers of a question that may be the value (the comparison under the options of the
@@ -196,7 +218,7 @@ func (r *Repository) AttemptsToRejudge(ctx context.Context, eventChallengeID uui
 	}
 	out := make([]Attempt, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, Attempt{ID: row.ID, TeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, Answer: row.Answer, ReceivedAt: row.ReceivedAt})
+		out = append(out, Attempt{ID: row.ID, TeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, Answer: row.Answer, ReceivedAt: row.ReceivedAt, Variant: row.VariantIndex})
 	}
 	return out, nil
 }
@@ -256,9 +278,6 @@ func (r *Repository) FreezePoints(ctx context.Context, correctionID, eventID, ev
 	return r.q.CreateCorrectionFrozenPoints(ctx, postgres.CreateCorrectionFrozenPointsParams{CorrectionID: correctionID, EventID: eventID, EventChallengeID: eventChallengeID})
 }
 
-func (r *Repository) SetSolveAward(ctx context.Context, teamChallengeID uuid.UUID, points int32) error {
-	return r.q.UpdateTeamChallengeSolveAward(ctx, postgres.UpdateTeamChallengeSolveAwardParams{TeamChallengeID: teamChallengeID, AwardedPoints: pgtype.Int4{Int32: points, Valid: true}})
-}
 
 // Members are the approved people of the given teams.
 func (r *Repository) Members(ctx context.Context, eventID uuid.UUID, teamIDs []uuid.UUID) ([]uuid.UUID, error) {

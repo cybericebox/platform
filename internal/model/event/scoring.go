@@ -84,20 +84,6 @@ func (p ScoringProfile) ValidateFor(lifecycle Lifecycle) error {
 	return nil
 }
 
-// AwardPoints centralizes the three dynamic algorithms for a task worth points. Static scoring keeps them.
-func AwardPoints(profile ScoringProfile, points, population, solveRank, solveCount int32, elapsed, duration time.Duration) int32 {
-	switch profile.Mode {
-	case ScoringPopularityCurve:
-		return profile.AwardPopularity(points, solveCount, population)
-	case ScoringFirstSolvesLadder:
-		return profile.AwardFirstSolve(points, solveRank, population)
-	case ScoringTimeDecay:
-		return profile.AwardTime(points, elapsed, duration)
-	default:
-		return points
-	}
-}
-
 func (p ScoringProfile) AwardPopularity(max, solves, population int32) int32 {
 	return p.interpolate(max, progress(solves, population, p.FloorAtPercent))
 }

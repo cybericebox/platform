@@ -199,7 +199,8 @@ func TestStageApplyMatrix(t *testing.T) {
 	t.Run("open: close now", func(t *testing.T) {
 		s := mid(5, 8)
 		got, err := s.Apply(eventModel.StageEdit{CloseNow: true}, at(6), at(2), stageFinish())
-		if err != nil || !got.ClosesAt.Equal(at(6)) || got.State(at(6)) != eventModel.StageClosed {
+		// The planned end stays for time-decay scoring.
+		if err != nil || !got.ClosesAt.Equal(at(6)) || got.State(at(6)) != eventModel.StageClosed || got.ClosedEarlyFrom == nil || !got.ClosedEarlyFrom.Equal(at(8)) {
 			t.Fatalf("got %+v err=%v", got, err)
 		}
 	})

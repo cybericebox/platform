@@ -40,6 +40,7 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 	put("hints_disabled", before.HintsDisabled, after.HintsDisabled)
 	put("hint_charge_mode", int(before.HintChargeMode), int(after.HintChargeMode))
 	put("max_flag_attempts", limit(before.MaxFlagAttempts), limit(after.MaxFlagAttempts))
+	put("partial_points", before.PartialPoints, after.PartialPoints)
 	put("max_choice_attempts", limit(before.MaxChoiceAttempts), limit(after.MaxChoiceAttempts))
 	put("task_reveal_mode", string(before.TaskRevealMode), string(after.TaskRevealMode))
 	put("stand_teardown_minutes", int(before.StandTiming.TeardownDelayMinutes), int(after.StandTiming.TeardownDelayMinutes))

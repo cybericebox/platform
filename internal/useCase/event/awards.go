@@ -2,7 +2,6 @@ package event
 
 import (
 	"context"
-	"time"
 
 	"github.com/gofrs/uuid"
 
@@ -10,24 +9,14 @@ import (
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
 
-// fixedAward calculates the immutable award for static and time profiles.
-// Popularity and ladder return nil: their score is a read-time projection over
-// the currently visible teams, not a historical award.
-func fixedAward(ctx context.Context, attempts *challengeAttemptRepo.Repository, teamChallengeID uuid.UUID, solvedAt time.Time) (*int32, error) {
-	context, err := attempts.GetScoringContext(ctx, teamChallengeID)
+// solveMovesOthers reports whether a solve of this task, or taking one back, changes the points of other teams
+// (popularity and ladder scoring): live clients then load the results again instead of applying one team's change.
+// Points themselves are never stored: the results compute them from the solves and the settings in force.
+func solveMovesOthers(ctx context.Context, attempts *challengeAttemptRepo.Repository, teamChallengeID uuid.UUID) (bool, error) {
+	scoring, err := attempts.GetScoringContext(ctx, teamChallengeID)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	profile := eventModel.TaskScoringProfile(context.EventProfile, context.LocalProfile, context.ForceEventScoring, context.Flag)
-	// Popularity and ladder points depend on which teams are visible, so they
-	// are computed when results are read and never stored.
-	if profile.Mode == eventModel.ScoringPopularityCurve || profile.Mode == eventModel.ScoringFirstSolvesLadder {
-		return nil, nil
-	}
-	duration := time.Duration(0)
-	if context.FinishAt != nil {
-		duration = context.FinishAt.Sub(context.StartAt)
-	}
-	points := eventModel.AwardPoints(profile, context.TaskPoints, context.Population, 1, 0, solvedAt.Sub(context.StartAt), duration)
-	return &points, nil
+	profile := eventModel.TaskScoringProfile(scoring.EventProfile, scoring.LocalProfile, scoring.ForceEventScoring, scoring.Flag)
+	return profile.Mode == eventModel.ScoringPopularityCurve || profile.Mode == eventModel.ScoringFirstSolvesLadder, nil
 }

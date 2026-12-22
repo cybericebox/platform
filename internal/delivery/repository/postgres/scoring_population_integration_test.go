@@ -59,6 +59,9 @@ func installOldScoring(t *testing.T, db *testhelpers.TestDB) {
 	// The values have one source since: a task's own points, the lowest of a dynamic mode a percent of them. Everything
 	// else of the formula is unchanged, and that is what is compared.
 	for old, new := range map[string]string{
+		// Awards are not stored any more: the value of the task stands where the award stood (time decay, which used
+		// them, is not part of the scenarios).
+		`solved.awarded_points`: `NULL::integer AS awarded_points`,
 		`CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                      AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
                 THEN e.static_points ELSE ec.points END AS static_points`: `ec.points AS static_points`,
@@ -83,7 +86,7 @@ func scoringScenario(t *testing.T, db *testhelpers.TestDB, seed int64) (event uu
 	cutoff = anStart.Add(time.Duration(60+rnd.Intn(120)) * time.Minute)
 
 	// the event's own scoring: static (maybe with its own value), popularity or ladder, maybe forced over the tasks
-	mode := rnd.Intn(4)
+	mode := rnd.Intn(3)
 	rtExec(t, db, `UPDATE events SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_percent = $4, dynamic_floor_at_percent = $5,
 force_event_scoring = $6 WHERE id = $1`, event, mode, rnd.Intn(3), rnd.Intn(101), 1+rnd.Intn(100), rnd.Intn(2) == 0)
 	charge := rnd.Intn(2)
@@ -106,11 +109,11 @@ force_event_scoring = $6 WHERE id = $1`, event, mode, rnd.Intn(3), rnd.Intn(101)
 			rtExec(t, db, `UPDATE event_challenges SET scoring_mode = 0 WHERE id = $1`, id)
 		case 1, 2:
 			rtExec(t, db, `UPDATE event_challenges SET scoring_mode = $2, dynamic_algorithm = $3, dynamic_min_percent = $4, dynamic_floor_at_percent = $5 WHERE id = $1`,
-				id, 1+rnd.Intn(3), rnd.Intn(3), rnd.Intn(101), 1+rnd.Intn(100))
+				id, 1+rnd.Intn(2), rnd.Intn(3), rnd.Intn(101), 1+rnd.Intn(100))
 		}
 		rtExec(t, db, `UPDATE event_challenges SET published = true WHERE id = $1`, id)
 	}
-	// boards, solves (some with their own award), hints
+	// boards, solves, hints
 	rtExec(t, db, `
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at)
 SELECT gen_random_uuid(), $1, t.id, ec.id, 0, '{}'::jsonb, 'ICE{x}', 2, $2
@@ -118,8 +121,8 @@ FROM event_teams t CROSS JOIN event_challenges ec JOIN event_exercises ee ON ee.
 WHERE t.event_id = $1 AND NOT EXISTS (SELECT 1 FROM team_challenges x WHERE x.event_team_id = t.id AND x.event_challenge_id = ec.id)`, event, anStart)
 	rtExec(t, db, `SELECT setseed($1)`, float64(seed%1000)/1000)
 	rtExec(t, db, `
-INSERT INTO team_challenge_solves (team_challenge_id, solved_at, awarded_points)
-SELECT tc.id, $2::timestamptz + random() * interval '4 hours', CASE WHEN random() < 0.2 THEN 1 + (random() * 150)::int END
+INSERT INTO team_challenge_solves (team_challenge_id, solved_at)
+SELECT tc.id, $2::timestamptz + random() * interval '4 hours'
 FROM team_challenges tc WHERE tc.event_id = $1 AND random() < 0.6`, event, anStart)
 	rtExec(t, db, `
 INSERT INTO team_challenge_hint_unlocks (team_challenge_id, hint_id, event_id, event_team_id, event_challenge_id, unlocked_by, unlocked_at, cost)
@@ -156,7 +159,7 @@ SELECT $1, u.team_challenge_id, u.hint_id FROM team_challenge_hint_unlocks u WHE
 const spColumns = "event_id, event_team_id, team_challenge_id, event_challenge_id, solved_at, points, solve"
 
 // The faster scoring function gives exactly the rows of the one of 0275, on random events with every kind of thing the formula reads:
-// static, popularity and ladder points (of the event and of a task), hidden teams, the moderators' team, a fixed population, awards,
+// static, popularity and ladder points (of the event and of a task), hidden teams, the moderators' team, a fixed population,
 // hints in both modes, withdrawn questions (points kept and nobody's), an undone withdrawal and refunded hints; live, cut and with an own team.
 func TestScoringPopulationOnceGivesTheSameRows(t *testing.T) {
 	ctx := context.Background()

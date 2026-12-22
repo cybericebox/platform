@@ -288,7 +288,7 @@ func (u *EventUseCase) scoreTimeline(ctx context.Context, scores scoreReader, ev
 		if cutoff != nil && own != nil && item.EventTeamID == *own {
 			continue
 		}
-		out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
+		out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt, Partial: item.Partial})
 	}
 	if cutoff == nil || own == nil {
 		return out, nil
@@ -299,7 +299,7 @@ func (u *EventUseCase) scoreTimeline(ctx context.Context, scores scoreReader, ev
 	}
 	for _, item := range withOwn {
 		if item.EventTeamID == *own {
-			out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt})
+			out = append(out, EventScoreTimelineEntryView{EventTeamID: item.EventTeamID, EventChallengeID: item.EventChallengeID, ChallengeName: item.ChallengeName, Points: item.Points, SolvedAt: item.SolvedAt, Partial: item.Partial})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].SolvedAt.Before(out[j].SolvedAt) })
@@ -322,7 +322,7 @@ func (u *EventUseCase) ListOwnScoreTimeline(ctx context.Context, eventID, userID
 	}
 	out := make([]OwnScoreTimelineEntryView, 0, len(entries))
 	for _, entry := range entries {
-		out = append(out, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt})
+		out = append(out, OwnScoreTimelineEntryView{EventChallengeID: entry.EventChallengeID, Points: entry.Points, SolvedAt: entry.SolvedAt, Partial: entry.Partial})
 	}
 	return out, nil
 }
@@ -403,9 +403,14 @@ func (u *EventUseCase) unrankedOwnResults(ctx context.Context, eventID, userID, 
 	entry := ScoreboardEntryView{TeamID: team.ID, TeamName: name}
 	for _, item := range timeline {
 		entry.Points += int64(item.Points)
-		entry.Solved++
-		solvedAt := item.SolvedAt
-		entry.LastSolveAt = &solvedAt
+		if item.IsSolve() {
+			entry.Solved++
+		}
+		// The tie-break moment of the public table: the last time points were gained.
+		if item.IsSolve() || item.Points > 0 {
+			solvedAt := item.SolvedAt
+			entry.LastSolveAt = &solvedAt
+		}
 	}
 	return OwnResultsView{Entry: entry, Timeline: timeline}, nil
 }

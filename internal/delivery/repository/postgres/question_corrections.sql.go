@@ -17,7 +17,7 @@ const createCorrectionFrozenPoints = `-- name: CreateCorrectionFrozenPoints :exe
 INSERT INTO event_correction_frozen_points (correction_id, team_challenge_id, points)
 SELECT $1::uuid, score.team_challenge_id::uuid, score.points::integer
 FROM event_solved_scores_at($2::uuid, NULL::timestamptz, NULL::uuid) score
-WHERE score.event_challenge_id::uuid = $3::uuid AND score.solve
+WHERE score.event_challenge_id::uuid = $3::uuid AND (score.solve OR score.points > 0)
 `
 
 type CreateCorrectionFrozenPointsParams struct {
@@ -274,7 +274,7 @@ func (q *Queries) ListHintUnlocksAfter(ctx context.Context, arg ListHintUnlocksA
 }
 
 const listQuestionAttemptsToRejudge = `-- name: ListQuestionAttemptsToRejudge :many
-SELECT e.id, e.event_team_id, e.team_challenge_id, e.answer, e.received_at
+SELECT e.id, e.event_team_id, e.team_challenge_id, e.answer, e.received_at, tc.variant_index
 FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 JOIN team_challenges tc ON tc.id = e.team_challenge_id
@@ -298,6 +298,7 @@ type ListQuestionAttemptsToRejudgeRow struct {
 	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
 	Answer          string    `json:"answer"`
 	ReceivedAt      time.Time `json:"received_at"`
+	VariantIndex    int32     `json:"variant_index"`
 }
 
 // The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
@@ -317,6 +318,7 @@ func (q *Queries) ListQuestionAttemptsToRejudge(ctx context.Context, arg ListQue
 			&i.TeamChallengeID,
 			&i.Answer,
 			&i.ReceivedAt,
+			&i.VariantIndex,
 		); err != nil {
 			return nil, err
 		}
@@ -410,6 +412,47 @@ func (q *Queries) ListQuestionOpeners(ctx context.Context, eventChallengeID uuid
 			return nil, err
 		}
 		items = append(items, event_team_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestionVariants = `-- name: ListQuestionVariants :many
+SELECT DISTINCT ON (tc.variant_index) tc.variant_index, tc.snapshot, tc.answer_key,
+       count(*) OVER (PARTITION BY tc.variant_index)::bigint AS teams
+FROM team_challenges tc
+WHERE tc.event_challenge_id = $1
+ORDER BY tc.variant_index, tc.created_at, tc.id
+`
+
+type ListQuestionVariantsRow struct {
+	VariantIndex int32  `json:"variant_index"`
+	Snapshot     []byte `json:"snapshot"`
+	AnswerKey    []byte `json:"answer_key"`
+	Teams        int64  `json:"teams"`
+}
+
+// The variants of a question the teams hold: the items each shows, the key that judges it and how many teams have it.
+func (q *Queries) ListQuestionVariants(ctx context.Context, eventChallengeID uuid.UUID) ([]ListQuestionVariantsRow, error) {
+	rows, err := q.db.Query(ctx, listQuestionVariants, eventChallengeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuestionVariantsRow{}
+	for rows.Next() {
+		var i ListQuestionVariantsRow
+		if err := rows.Scan(
+			&i.VariantIndex,
+			&i.Snapshot,
+			&i.AnswerKey,
+			&i.Teams,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -573,22 +616,5 @@ SELECT set_config('statement_timeout', $1::text, true)
 
 func (q *Queries) SetCorrectionPreviewTimeout(ctx context.Context, milliseconds string) error {
 	_, err := q.db.Exec(ctx, setCorrectionPreviewTimeout, milliseconds)
-	return err
-}
-
-const updateTeamChallengeSolveAward = `-- name: UpdateTeamChallengeSolveAward :exec
-UPDATE team_challenge_solves
-SET awarded_points = $1
-WHERE team_challenge_id = $2
-`
-
-type UpdateTeamChallengeSolveAwardParams struct {
-	AwardedPoints   pgtype.Int4 `json:"awarded_points"`
-	TeamChallengeID uuid.UUID   `json:"team_challenge_id"`
-}
-
-// A solve that moved to the moment its answer was sent gets the fixed award of that moment.
-func (q *Queries) UpdateTeamChallengeSolveAward(ctx context.Context, arg UpdateTeamChallengeSolveAwardParams) error {
-	_, err := q.db.Exec(ctx, updateTeamChallengeSolveAward, arg.AwardedPoints, arg.TeamChallengeID)
 	return err
 }

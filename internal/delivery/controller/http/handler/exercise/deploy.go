@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"encoding/json"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	"github.com/cybericebox/backend/pkg/labaccess"
@@ -35,10 +37,27 @@ type deployListItem struct {
 	EndingAt *time.Time `json:"EndingAt"`
 }
 
+func deployTaskOf(f exerciseModel.DeployFlag) deployTaskResponse {
+	out := deployTaskResponse{TaskID: f.TaskID.String(), Name: f.Name}
+	var answer eventChallengeModel.SnapshotAnswer
+	if !f.Keyed() || json.Unmarshal(f.Answer, &answer) != nil {
+		return out
+	}
+	items := func(list []exerciseModel.AnswerItem) []deployItemResponse {
+		res := make([]deployItemResponse, 0, len(list))
+		for _, item := range list {
+			res = append(res, deployItemResponse{ID: item.ID.String(), Text: item.Text})
+		}
+		return res
+	}
+	out.Answer = &deployAnswerResponse{Type: string(answer.Type), Options: items(answer.Options), Left: items(answer.Left), Right: items(answer.Right)}
+	return out
+}
+
 func deployListItemOf(d exerciseModel.TestDeploy) deployListItem {
 	tasks := make([]deployTaskResponse, 0, len(d.Flags))
 	for _, f := range d.Flags {
-		tasks = append(tasks, deployTaskResponse{TaskID: f.TaskID.String(), Name: f.Name})
+		tasks = append(tasks, deployTaskOf(f))
 	}
 	return deployListItem{SolvedTaskIDs: solvedIDs(d.Solved), DeployID: d.ID.String(), ExpiresAt: d.ExpiresAt, CreatedAt: d.CreatedAt, Expired: d.Expired, Removing: d.Removing, ExerciseID: d.ExerciseID.String(), VersionID: d.VersionID.String(), VariantID: d.VariantID.String(), Lab: d.LabName, Kind: d.Kind(), Tasks: tasks, EndingAt: d.EndingAt}
 }
@@ -64,6 +83,21 @@ type (
 	deployTaskResponse struct {
 		TaskID string `json:"TaskID"`
 		Name   string `json:"Name"`
+		// Answer says how to answer a task that is not a typed value pinned for the test: a choice, a matching table or
+		// a text judged by its spellings or pattern. null for a flag. What is right is never told.
+		Answer *deployAnswerResponse `json:"Answer"`
+	}
+
+	deployAnswerResponse struct {
+		Type    string               `json:"Type" enums:"text,one,many,match"`
+		Options []deployItemResponse `json:"Options"`
+		Left    []deployItemResponse `json:"Left"`
+		Right   []deployItemResponse `json:"Right"`
+	}
+
+	deployItemResponse struct {
+		ID   string `json:"ID"`
+		Text string `json:"Text"`
 	}
 
 	// deployStateTaskResponse is a task checked by the state of the lab, as the author of the test sees it. Mode is "once"
@@ -200,7 +234,7 @@ func deployHandleToResponse(h exerciseModel.DeployHandle) deployResponse {
 	}
 	out := deployResponse{DeployID: h.Group, Lab: h.Lab, Kind: kind}
 	for _, f := range h.Flags {
-		out.Tasks = append(out.Tasks, deployTaskResponse{TaskID: f.TaskID.String(), Name: f.Name})
+		out.Tasks = append(out.Tasks, deployTaskOf(f))
 	}
 	return out
 }
@@ -355,6 +389,12 @@ func (h *Handler) destroyDeploy(ctx *gin.Context) {
 type deployCheckRequest struct {
 	TaskID string `json:"TaskID" binding:"required"`
 	Flag   string `json:"Flag"`
+	// Options (a choice) or Matches (a matching table) stand instead of Flag.
+	Options []uuid.UUID `json:"Options"`
+	Matches []struct {
+		Left  uuid.UUID `json:"Left"`
+		Right uuid.UUID `json:"Right"`
+	} `json:"Matches"`
 }
 
 type deployCheckResponse struct {
@@ -362,8 +402,8 @@ type deployCheckResponse struct {
 }
 
 // checkDeploy godoc
-// @Summary  Check a flag the author found in a test deploy
-// @Description The expected values stay on the server; the answer is only correct or not. Case-sensitive exact match, author of the deploy only.
+// @Summary  Check an answer the author gives in a test deploy
+// @Description The expected values stay on the server; the answer is only correct or not. A flag is matched exactly (case-sensitive); a choice, a matching table and a text with spellings or a pattern are judged as an event judges them (Flag, or Options, or Matches). Author of the deploy only.
 // @Tags     exercises
 // @Accept   json
 // @Produce  json
@@ -393,7 +433,11 @@ func (h *Handler) checkDeploy(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx)
 		return
 	}
-	correct, err := h.useCase.CheckTestFlag(ctx, claims.UserID, deployID, taskID, req.Flag)
+	choice := eventChallengeModel.Choice{Options: req.Options}
+	for _, m := range req.Matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: m.Left, Right: m.Right})
+	}
+	correct, err := h.useCase.CheckTestAnswer(ctx, claims.UserID, deployID, taskID, req.Flag, choice)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

@@ -131,7 +131,7 @@ func TestGetEventContentStatisticsCountsChallengesAndAcceptedSolves(t *testing.T
 			t.Fatalf("create team challenge: %v", err)
 		}
 		if err = db.Queries.UpsertTeamChallengeSolve(ctx, postgres.UpsertTeamChallengeSolveParams{
-			TeamChallengeID: teamChallenge.ID, SolvedAt: itNow, AwardedPoints: pgtype.Int4{Int32: 100, Valid: true},
+			TeamChallengeID: teamChallenge.ID, SolvedAt: itNow,
 		}); err != nil {
 			t.Fatalf("store solve: %v", err)
 		}
