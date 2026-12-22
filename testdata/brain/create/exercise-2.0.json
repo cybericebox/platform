@@ -205,8 +205,9 @@
               "description": "How would you hide the server version?",
               "difficulty": "medium",
               "check": {
-                "reviewed": {
-                  "accept_automatically": false,
+                "answer": {
+                  "type": "text",
+                  "pattern": ".*\\S.*",
                   "input_hint": "Two or three sentences"
                 }
               }

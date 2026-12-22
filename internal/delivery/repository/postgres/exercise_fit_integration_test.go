@@ -23,7 +23,7 @@ func TestExerciseFit(t *testing.T) {
 	flag := exerciseModel.Task{Name: "flag", Check: exerciseModel.FlagCheck()}
 	theory := exerciseModel.Task{Name: "read", Kind: exerciseModel.TaskKindTheory}
 	text := exerciseModel.Task{Name: "text", Check: exerciseModel.TextCheck("a")}
-	reviewed := exerciseModel.Task{Name: "report", Check: exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{}}}
+	report := exerciseModel.Task{Name: "report", Check: exerciseModel.TextCheck("b")}
 	state := exerciseModel.Task{Name: "state", Check: exerciseModel.Check{State: &exerciseModel.StateCheck{}}}
 
 	cases := map[string]struct {
@@ -32,7 +32,7 @@ func TestExerciseFit(t *testing.T) {
 		withoutFlag int
 	}{
 		"flags and theory": {[]exerciseModel.Task{flag, theory, flag}, "competition", 0},
-		"one is not":       {[]exerciseModel.Task{flag, text, reviewed, theory}, "mixed", 2},
+		"one is not":       {[]exerciseModel.Task{flag, text, report, theory}, "mixed", 2},
 		"theory alone":     {[]exerciseModel.Task{theory}, "mixed", 0},
 		"checked by lab":   {[]exerciseModel.Task{flag, text, state}, "not_for_events", 0},
 	}

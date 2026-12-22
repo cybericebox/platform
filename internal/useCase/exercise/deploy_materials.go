@@ -126,9 +126,6 @@ func answerKind(task exerciseModel.Task) string {
 	if answer := task.Check.Answer; answer != nil {
 		return string(answer.Type)
 	}
-	if task.Check.Reviewed != nil {
-		return "reviewed"
-	}
 	return "state"
 }
 

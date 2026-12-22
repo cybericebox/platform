@@ -147,7 +147,6 @@ SELECT a.id,
        a.user_id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
-       a.reviewed                                                                   AS reviewed,
        a.automatic_correct                                                          AS automatic_correct,
        a.received_at,
        COALESCE(c.task_type IN (3, 4, 5), false)::boolean                           AS choice
@@ -170,7 +169,6 @@ type ListEventIntegrityAttemptsRow struct {
 	UserID           uuid.UUID `json:"user_id"`
 	Answer           string    `json:"answer"`
 	Correct          bool      `json:"correct"`
-	Reviewed         bool      `json:"reviewed"`
 	AutomaticCorrect bool      `json:"automatic_correct"`
 	ReceivedAt       time.Time `json:"received_at"`
 	Choice           bool      `json:"choice"`
@@ -200,7 +198,6 @@ func (q *Queries) ListEventIntegrityAttempts(ctx context.Context, eventID uuid.U
 			&i.UserID,
 			&i.Answer,
 			&i.Correct,
-			&i.Reviewed,
 			&i.AutomaticCorrect,
 			&i.ReceivedAt,
 			&i.Choice,

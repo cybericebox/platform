@@ -1155,31 +1155,12 @@
               "state"
             ]
           }
-        },
-        {
-          "not": {
-            "required": [
-              "answer",
-              "reviewed"
-            ]
-          }
-        },
-        {
-          "not": {
-            "required": [
-              "state",
-              "reviewed"
-            ]
-          }
         }
       ],
-      "description": "at most one of answer, state and reviewed; publication requires exactly one in every practice task",
+      "description": "at most one of answer and state; publication requires exactly one in every practice task",
       "properties": {
         "answer": {
           "$ref": "#/$defs/archiveAnswerV2"
-        },
-        "reviewed": {
-          "$ref": "#/$defs/archiveReviewedV2"
         },
         "state": {
           "$ref": "#/$defs/archiveStateV2"
@@ -2023,20 +2004,6 @@
         "left",
         "right"
       ],
-      "type": "object"
-    },
-    "archiveReviewedV2": {
-      "additionalProperties": false,
-      "properties": {
-        "accept_automatically": {
-          "type": "boolean"
-        },
-        "input_hint": {
-          "maxLength": 100,
-          "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$",
-          "type": "string"
-        }
-      },
       "type": "object"
     },
     "archiveStateV2": {

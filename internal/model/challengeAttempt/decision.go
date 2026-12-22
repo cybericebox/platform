@@ -61,8 +61,7 @@ func (d Decision) EffectiveCorrect(automatic bool) bool {
 // NoReason is what the table keeps for an accepted answer given without a reason (the table refuses an empty one).
 const NoReason = "(no reason)"
 
-// MaxDecisionReasonRunes is the longest reason of a verdict. When a reviewed answer is returned the team reads it, and the
-// log of the organizers' actions keeps it, so it is a short note.
+// MaxDecisionReasonRunes is the longest reason of a verdict. The log of the organizers' actions keeps it, so it is a short note.
 const MaxDecisionReasonRunes = 1000
 
 // ManualDecision is append-only audit data. A later decision supersedes the

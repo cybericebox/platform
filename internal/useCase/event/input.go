@@ -268,8 +268,6 @@ type ListSolutionAttemptsFilter struct {
 	ParticipantID *uuid.UUID
 	ChallengeID   *uuid.UUID
 	Correct       *bool
-	// ReviewPending true: only the answers to reviewed questions that wait for a person (the queue of the reviewer).
-	ReviewPending *bool
 	FromAt, ToAt  *time.Time
 	Cursor        uuid.UUID
 	PageSize      int
@@ -284,8 +282,7 @@ type DecideSolutionAttemptInput struct {
 	Reason    string
 	DecidedBy uuid.UUID
 	// SeenDecisionID is the latest verdict the person saw when he decided (uuid.Nil: he saw none). When another verdict
-	// stands now, the decision is refused with ErrAttemptAlreadyDecided. Left out (nil), a reviewed answer is expected to
-	// have no verdict yet and any other answer is not checked.
+	// stands now, the decision is refused with ErrAttemptAlreadyDecided. Left out (nil), nothing is checked.
 	SeenDecisionID *uuid.UUID
 }
 

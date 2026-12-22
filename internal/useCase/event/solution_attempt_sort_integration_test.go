@@ -28,8 +28,8 @@ func TestSolutionAttemptsSortedPagesRowsWithEqualKeys(t *testing.T) {
 		id := uuid.Must(uuid.NewV7())
 		all = append(all, id)
 		// The time, the answer's result, the team and the task repeat: every column has rows with equal keys.
-		_, err := f.db.Pool.Exec(ctx, `INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, reviewed)
-			VALUES ($1, $2, $3, $4, $5, 'x', $6, $7, $7, false)`, id, f.eventID, team, teamChallenge, captain, i%4 == 0, at.Add(time.Duration(i%3)*time.Second))
+		_, err := f.db.Pool.Exec(ctx, `INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at)
+			VALUES ($1, $2, $3, $4, $5, 'x', $6, $7, $7)`, id, f.eventID, team, teamChallenge, captain, i%4 == 0, at.Add(time.Duration(i%3)*time.Second))
 		require.NoError(t, err)
 	}
 	list := func(by string, desc bool, size int) []uuid.UUID {

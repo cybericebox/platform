@@ -521,6 +521,7 @@ func TestEventPartsMigrationDownThenUp(t *testing.T) {
 		return rtCount(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = $1 AND column_name = $2`, table, name)
 	}
 	// Later migrations that rebuild the view of the answers go first, and come back at the end.
+	run("0298_drop_reviewed_answers.down.sql")
 	run("0286_judged_wrong_answers.down.sql")
 	run("0273_event_parts.down.sql")
 	if column("events", "start_mode") != 0 || column("event_stages", "kind") != 0 || column("event_stages", "returnable") != 1 {
@@ -537,6 +538,7 @@ func TestEventPartsMigrationDownThenUp(t *testing.T) {
 		t.Fatal("practice is gone")
 	}
 	run("0286_judged_wrong_answers.up.sql")
+	run("0298_drop_reviewed_answers.up.sql")
 }
 
 // Between parts and after the end the VPN stays connected: a boundary of a part only changes the reach (the stage epoch of

@@ -63,7 +63,7 @@ func TestToParsed_CheckShape(t *testing.T) {
 					`{}`,
 				),
 			),
-			"exactly one of answer, state and reviewed",
+			"exactly one of answer and state",
 		)
 	})
 	t.Run("answer type is required and named", func(t *testing.T) {
