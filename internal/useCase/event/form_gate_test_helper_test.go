@@ -39,6 +39,8 @@ func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// Nobody was told of a role a moment ago, unless a test says so.
+	q.EXPECT().HasRecentStaffNotice(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	// The board reads the clock of the database (the start by the button counts by it).
 	q.EXPECT().GetEventClock(gomock.Any()).DoAndReturn(func(context.Context) (time.Time, error) { return time.Now(), nil }).AnyTimes()
 	// No question is withdrawn and no answer was accepted afterwards, unless a test says so.

@@ -58,22 +58,41 @@ type fakeOld struct {
 	// unprotected: the fake overwrites any role, the owner's too, so a test proves that the use case never asks.
 	unprotected bool
 	calls       int
+	// refuse is returned before anything is written (the old model's refusals); failAfter after the write (the transaction must undo it).
+	refuse, failAfter error
 }
 
-func (o *fakeOld) SetModerator(ctx context.Context, eventID, userID uuid.UUID, observer bool) error {
+// The fake writes in the transaction of the page, as the real old model does.
+func (o *fakeOld) exec(ctx context.Context, sql string, args ...any) error {
+	tx, ok := postgres.TransactionFromContext(ctx)
+	if !ok {
+		_, err := o.db.Pool.Exec(ctx, sql, args...)
+		return err
+	}
+	_, err := tx.Exec(ctx, sql, args...)
+	return err
+}
+
+func (o *fakeOld) SetModerator(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID, observer bool) (func(context.Context) error, error) {
 	o.calls++
+	if o.refuse != nil {
+		return nil, o.refuse
+	}
 	role := 1
 	if observer {
 		role = 2
 	}
-	_, err := o.db.Pool.Exec(ctx, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())
+	err := o.exec(ctx, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())
 ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE $4 OR event_managers.role <> 0`, eventID, userID, role, o.unprotected)
-	return err
+	if err == nil && o.failAfter != nil {
+		err = o.failAfter
+	}
+	return nil, err
 }
 
-func (o *fakeOld) RemoveManager(ctx context.Context, eventID, userID uuid.UUID) error {
-	_, err := o.db.Pool.Exec(ctx, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role <> 0`, eventID, userID)
-	return err
+func (o *fakeOld) RemoveManager(ctx context.Context, _ eventStaff.Repository, eventID, userID uuid.UUID) (func(context.Context) error, error) {
+	err := o.exec(ctx, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role <> 0`, eventID, userID)
+	return nil, err
 }
 
 // denyKeys is an evaluator that refuses some keys, for a caller who lacks a key the built-in roles always come with.

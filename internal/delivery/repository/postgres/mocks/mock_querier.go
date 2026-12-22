@@ -89,6 +89,21 @@ func (mr *MockQuerierMockRecorder) AccessUserByEmail(ctx, email any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserByEmail", reflect.TypeOf((*MockQuerier)(nil).AccessUserByEmail), ctx, email)
 }
 
+// AccessUserByID mocks base method.
+func (m *MockQuerier) AccessUserByID(ctx context.Context, id uuid.UUID) (postgres.AccessUserByIDRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AccessUserByID", ctx, id)
+	ret0, _ := ret[0].(postgres.AccessUserByIDRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AccessUserByID indicates an expected call of AccessUserByID.
+func (mr *MockQuerierMockRecorder) AccessUserByID(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AccessUserByID", reflect.TypeOf((*MockQuerier)(nil).AccessUserByID), ctx, id)
+}
+
 // AccessUserRole mocks base method.
 func (m *MockQuerier) AccessUserRole(ctx context.Context, id uuid.UUID) (string, error) {
 	m.ctrl.T.Helper()

@@ -33,6 +33,26 @@ func (q *Queries) AccessUserByEmail(ctx context.Context, email string) (AccessUs
 	return i, err
 }
 
+const accessUserByID = `-- name: AccessUserByID :one
+SELECT id, status::text AS status
+FROM users
+WHERE id = $1
+  AND deleted_at IS NULL
+`
+
+type AccessUserByIDRow struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
+}
+
+// An account by its id: its status. Only the status and the id leave the use case.
+func (q *Queries) AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error) {
+	row := q.db.QueryRow(ctx, accessUserByID, id)
+	var i AccessUserByIDRow
+	err := row.Scan(&i.ID, &i.Status)
+	return i, err
+}
+
 const accessUserVersion = `-- name: AccessUserVersion :one
 SELECT access_version FROM users WHERE id = $1
 `

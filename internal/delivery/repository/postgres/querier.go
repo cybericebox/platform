@@ -17,6 +17,8 @@ type Querier interface {
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// An account by its normalised address: its id, status and whether it is gone. Only the status and the id leave the use case.
 	AccessUserByEmail(ctx context.Context, email string) (AccessUserByEmailRow, error)
+	// An account by its id: its status. Only the status and the id leave the use case.
+	AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error)
 	// The stored role of an active person (no row: not found or cannot hold access).
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The stored role of a person whatever their status (a blocked person still holds their role).
