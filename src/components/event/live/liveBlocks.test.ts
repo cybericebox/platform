@@ -163,7 +163,7 @@ describe("per-block text size and caption", () => {
 
 describe("stages block fit (I3)", () => {
     const hour = 3600_000, base = Date.parse("2026-10-20T07:00:00Z");
-    const stagesOf = (count: number, name = (i: number) => `Етап ${i + 1}`) => Array.from({length: count}, (_, i) => ({
+    const stagesOf = (count: number, name = (i: number) => `Частина ${i + 1}`) => Array.from({length: count}, (_, i) => ({
         Name: name(i), OpensAt: new Date(base + i * hour).toISOString(), ClosesAt: new Date(base + (i + 0.9) * hour).toISOString(),
     }));
     const stageLayout = (w: number, h: number) => livePreviewLayout({...defaultLiveLayout, widgets: [{id: "s", type: "stages", x: 1, y: 2, w, h, props: {}}]}, "720");
@@ -175,11 +175,11 @@ describe("stages block fit (I3)", () => {
 
     it("counts the real stages: 8 keep the floors in a 4×6 block at 720p, 10 do not", () => {
         expect(fits(stageLayout(4, 6), stagesOf(8))).toEqual([]);
-        expect(fits(stageLayout(4, 6), stagesOf(10)).map(item => item.text).join()).toMatch(/етапи \(10\)/);
+        expect(fits(stageLayout(4, 6), stagesOf(10)).map(item => item.text).join()).toMatch(/частини \(10\)/);
     });
 
     it("warns at 720p when long names do not fit a narrow block", () => {
-        expect(fits(stageLayout(3, 6), stagesOf(3, i => `Етап ${i + 1} · Реверс-інжиніринг і криптографія`))).toHaveLength(1);
+        expect(fits(stageLayout(3, 6), stagesOf(3, i => `Частина ${i + 1} · Реверс-інжиніринг і криптографія`))).toHaveLength(1);
     });
 
     it("never sizes the time line under the caption floor, nor the name under the body", () => {

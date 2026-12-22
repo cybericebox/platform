@@ -27,7 +27,7 @@ afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset())
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stage = (n: number, extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: id(n), Name: `Етап ${n}`, OpensAt: `2026-10-0${n}T10:00:00Z`, ClosesAt: `2026-10-0${n}T12:00:00Z`,
+    ID: id(n), Name: `Частина ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: `2026-10-0${n}T10:00:00Z`, ClosesAt: `2026-10-0${n}T12:00:00Z`,
     LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 const lifecycle = {Configured: true, StartAt: "2026-10-01T10:00:00Z", FinishAt: "2026-10-03T12:00:00Z"} as ManageLifecycle;
@@ -36,7 +36,7 @@ function renderManager(canManage = true) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     return render(<QueryClientProvider client={client}><StagesManager eventID="e1" lifecycle={lifecycle} canManage={canManage} /></QueryClientProvider>);
 }
-const row = (name: string) => screen.getByRole("listitem", {name: `Етап «${name}»`});
+const row = (name: string) => screen.getByRole("listitem", {name: `Частина «${name}»`});
 
 describe("the stages block", () => {
     it("asks for explicit dates on the first stage without needing an event finish", async () => {
@@ -44,14 +44,14 @@ describe("the stages block", () => {
         api.create.mockResolvedValue(stage(1));
         const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
         render(<QueryClientProvider client={client}><StagesManager eventID="e1" lifecycle={{...lifecycle, FinishAt: null}} canManage /></QueryClientProvider>);
-        fireEvent.click(await screen.findByRole("button", {name: "Додати етап"}));
-        const form = await screen.findByRole("form", {name: "Новий етап"});
+        fireEvent.click(await screen.findByRole("button", {name: "Додати частину"}));
+        const form = await screen.findByRole("form", {name: "Нова частина"});
         const opens = within(form).getByLabelText("Відкривається") as HTMLInputElement;
         const closes = within(form).getByLabelText("Закривається") as HTMLInputElement;
         expect(opens.disabled).toBe(false);
         expect(opens.value).toBe("");
         expect(closes.value).toBe("");
-        const add = within(form).getByRole("button", {name: "Додати етап"});
+        const add = within(form).getByRole("button", {name: "Додати частину"});
         fireEvent.change(within(form).getByRole("textbox", {name: /Назва/}), {target: {value: "Практика"}});
         fireEvent.change(opens, {target: {value: "2026-10-01T13:00"}});
         expect((add as HTMLButtonElement).disabled).toBe(true);
@@ -67,7 +67,7 @@ describe("the stages block", () => {
         api.list.mockResolvedValue([stage(1, {First: true, Last: true})]);
         api.update.mockResolvedValue(stage(1));
         renderManager();
-        const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         const opens = within(first).getByLabelText("Відкривається") as HTMLInputElement;
         const closes = within(first).getByLabelText("Закривається") as HTMLInputElement;
         expect(opens.disabled).toBe(false);
@@ -76,22 +76,23 @@ describe("the stages block", () => {
         fireEvent.change(closes, {target: {value: "2026-10-01T16:00"}});
         fireEvent.click(within(first).getByRole("button", {name: "Зберегти"}));
         await waitFor(() => expect(api.update).toHaveBeenCalledWith("e1", id(1), {
-            Name: "Етап 1", OpensAt: new Date("2026-10-01T14:00").toISOString(), ClosesAt: new Date("2026-10-01T16:00").toISOString(), OpensWithEvent: false, ClosesWithEvent: false,
+            Name: "Частина 1", OpensAt: new Date("2026-10-01T14:00").toISOString(), ClosesAt: new Date("2026-10-01T16:00").toISOString(), OpensWithEvent: false, ClosesWithEvent: false,
         }));
     });
 
 
-    it("locks what a state does not allow: a closed stage keeps only its name", async () => {
+    it("locks what a state does not allow: a closed stage is one plain line", async () => {
         api.list.mockResolvedValue([stage(1, {State: "closed", First: true}), stage(2, {State: "open"}), stage(3, {Last: true})]);
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
-        expect(within(row("Етап 1")).getByText("Закрито")).toBeTruthy();
-        expect((within(row("Етап 1")).getByRole("textbox", {name: /Назва/}) as HTMLInputElement).disabled).toBe(false);
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
+        expect(within(row("Частина 1")).getByText("Закрито")).toBeTruthy();
+        expect(within(row("Частина 1")).queryByRole("textbox")).toBeNull();
+        expect(within(row("Частина 1")).queryByRole("button", {name: "Зберегти"})).toBeNull();
         // an open stage can be closed now but never deleted; an upcoming one can be deleted but not closed
-        expect(within(row("Етап 2")).getByRole("button", {name: "Закрити зараз"})).toBeTruthy();
-        expect(within(row("Етап 2")).queryByRole("button", {name: "Видалити"})).toBeNull();
-        expect(within(row("Етап 3")).getByRole("button", {name: "Видалити"})).toBeTruthy();
-        expect(within(row("Етап 3")).queryByRole("button", {name: "Закрити зараз"})).toBeNull();
+        expect(within(row("Частина 2")).getByRole("button", {name: "Закрити зараз"})).toBeTruthy();
+        expect(within(row("Частина 2")).queryByRole("button", {name: "Видалити"})).toBeNull();
+        expect(within(row("Частина 3")).getByRole("button", {name: "Видалити"})).toBeTruthy();
+        expect(within(row("Частина 3")).queryByRole("button", {name: "Закрити зараз"})).toBeNull();
     });
 
 
@@ -100,9 +101,9 @@ describe("the stages block", () => {
         api.list.mockResolvedValue([stage(1, {State: "open", First: true, Last: true})]);
         api.update.mockResolvedValue(stage(1, {State: "closed", First: true, Last: true}));
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
-        fireEvent.click(within(row("Етап 1")).getByRole("button", {name: "Закрити зараз"}));
-        expect(screen.getByText("Закрити етап «Етап 1» зараз?")).toBeTruthy();
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
+        fireEvent.click(within(row("Частина 1")).getByRole("button", {name: "Закрити зараз"}));
+        expect(screen.getByText("Закрити частину «Частина 1» зараз?")).toBeTruthy();
         expect(api.update).not.toHaveBeenCalled();
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Закрити"}));});
         expect(api.update).toHaveBeenCalledWith("e1", id(1), {CloseNow: true});
@@ -112,8 +113,8 @@ describe("the stages block", () => {
         api.list.mockResolvedValue([stage(1, {First: true}), stage(2, {Last: true})]);
         api.remove.mockResolvedValue(undefined);
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 2»"});
-        fireEvent.click(within(row("Етап 2")).getByRole("button", {name: "Видалити"}));
+        await screen.findByRole("listitem", {name: "Частина «Частина 2»"});
+        fireEvent.click(within(row("Частина 2")).getByRole("button", {name: "Видалити"}));
         await act(async () => {fireEvent.click(screen.getAllByRole("button", {name: "Видалити"}).at(-1)!);});
         expect(api.remove).toHaveBeenCalledWith("e1", id(2));
     });
@@ -122,35 +123,35 @@ describe("the stages block", () => {
         api.list.mockResolvedValue([stage(1, {First: true}), stage(2, {Last: true})]);
         api.remove.mockRejectedValue(new Error("network"));
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 2»"});
-        fireEvent.click(within(row("Етап 2")).getByRole("button", {name: "Видалити"}));
+        await screen.findByRole("listitem", {name: "Частина «Частина 2»"});
+        fireEvent.click(within(row("Частина 2")).getByRole("button", {name: "Видалити"}));
         await act(async () => {fireEvent.click(screen.getAllByRole("button", {name: "Видалити"}).at(-1)!);});
-        expect(await screen.findByText("Не вдалося видалити етап")).toBeTruthy();
-        expect(screen.queryByText("Не вдалося зберегти етап")).toBeNull();
+        expect(await screen.findByText("Не вдалося видалити частину")).toBeTruthy();
+        expect(screen.queryByText("Не вдалося зберегти частину")).toBeNull();
     });
 
     it("says 'close' when closing a stage now fails", async () => {
         api.list.mockResolvedValue([stage(1, {State: "open", First: true, Last: true})]);
         api.update.mockRejectedValue(new Error("network"));
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
-        fireEvent.click(within(row("Етап 1")).getByRole("button", {name: "Закрити зараз"}));
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
+        fireEvent.click(within(row("Частина 1")).getByRole("button", {name: "Закрити зараз"}));
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Закрити"}));});
-        expect(await screen.findByText("Не вдалося закрити етап")).toBeTruthy();
+        expect(await screen.findByText("Не вдалося закрити частину")).toBeTruthy();
     });
 
 
     it("keeps the new-stage form closed behind 'Add a stage' until asked, and 'Cancel' closes it", async () => {
         api.list.mockResolvedValue([stage(1, {First: true, Last: true})]);
         renderManager();
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
-        expect(screen.queryByRole("form", {name: "Новий етап"})).toBeNull();
-        fireEvent.click(screen.getByRole("button", {name: "Додати етап"}));
-        const form = screen.getByRole("form", {name: "Новий етап"});
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
+        expect(screen.queryByRole("form", {name: "Нова частина"})).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Додати частину"}));
+        const form = screen.getByRole("form", {name: "Нова частина"});
         expect(within(form).getByRole("textbox", {name: /Назва/})).toBeTruthy();
         fireEvent.click(within(form).getByRole("button", {name: "Скасувати"}));
-        expect(screen.queryByRole("form", {name: "Новий етап"})).toBeNull();
-        expect(screen.getByRole("button", {name: "Додати етап"})).toBeTruthy();
+        expect(screen.queryByRole("form", {name: "Нова частина"})).toBeNull();
+        expect(screen.getByRole("button", {name: "Додати частину"})).toBeTruthy();
     });
 
     it("warns when a break is shorter than the lead the platform computes", async () => {
@@ -162,9 +163,9 @@ describe("the stages block", () => {
     it("is read-only for a viewer", async () => {
         api.list.mockResolvedValue([stage(1, {First: true, Last: true})]);
         renderManager(false);
-        await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+        await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
         expect(screen.queryByRole("button", {name: "Видалити"})).toBeNull();
-        expect(screen.queryByRole("button", {name: "Додати етап"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Додати частину"})).toBeNull();
     });
 });
 
@@ -173,8 +174,8 @@ describe("the stages block", () => {
 it("offers no retention setting on a stage", async () => {
     api.list.mockResolvedValue([stage(1, {State: "open", First: true, LabRetentionMinutes: 40})]);
     api.update.mockImplementation(() => new Promise(() => {}));
-    renderManager(); await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
-    expect(within(row("Етап 1")).queryByLabelText("Зберігати зупинене середовище (хвилини)")).toBeNull();
+    renderManager(); await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
+    expect(within(row("Частина 1")).queryByLabelText("Зберігати зупинене середовище (хвилини)")).toBeNull();
     expect(api.update).not.toHaveBeenCalled();
 });
 
@@ -185,17 +186,17 @@ it("offers explicit event or custom sources, follows changed event dates, and ke
     api.create.mockResolvedValue(stage(2));
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     const {rerender} = render(<QueryClientProvider client={client}><StagesManager eventID="e1" lifecycle={lifecycle} canManage /></QueryClientProvider>);
-    const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+    const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
     expect((within(first).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", {name: "Додати етап"}));
-    const form = screen.getByRole("form", {name: "Новий етап"});
+    fireEvent.click(screen.getByRole("button", {name: "Додати частину"}));
+    const form = screen.getByRole("form", {name: "Нова частина"});
     fireEvent.change(within(form).getByRole("textbox", {name: /Назва/}), {target: {value: "Прив’язаний"}});
     fireEvent.click(within(form).getByRole("radio", {name: "Початок заходу"}));
     fireEvent.click(within(form).getByRole("radio", {name: "Завершення заходу"}));
     expect((within(form).getByLabelText("Відкривається") as HTMLInputElement).disabled).toBe(true);
     const moved = {...lifecycle, StartAt: "2026-10-01T11:00:00Z", FinishAt: "2026-10-03T13:00:00Z"};
     rerender(<QueryClientProvider client={client}><StagesManager eventID="e1" lifecycle={moved} canManage /></QueryClientProvider>);
-    fireEvent.click(within(form).getByRole("button", {name: "Додати етап"}));
+    fireEvent.click(within(form).getByRole("button", {name: "Додати частину"}));
     await waitFor(() => expect(api.create).toHaveBeenCalledWith("e1", {Name: "Прив’язаний", OpensAt: moved.StartAt, ClosesAt: moved.FinishAt, OpensWithEvent: true, ClosesWithEvent: true}));
 });
 
@@ -203,8 +204,8 @@ it("explains why binding to an absent event finish is unavailable while custom c
     api.list.mockResolvedValue([]);
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     render(<QueryClientProvider client={client}><StagesManager eventID="e1" lifecycle={{...lifecycle, FinishAt: null}} canManage /></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole("button", {name: "Додати етап"}));
-    const form = await screen.findByRole("form", {name: "Новий етап"});
+    fireEvent.click(await screen.findByRole("button", {name: "Додати частину"}));
+    const form = await screen.findByRole("form", {name: "Нова частина"});
     expect((within(form).getByRole("radio", {name: "Завершення заходу"}) as HTMLInputElement).disabled).toBe(true);
     expect((within(form).getByLabelText("Закривається") as HTMLInputElement).disabled).toBe(false);
     expect(within(form).getByText(/Власний час закриття можна задати без нього/)).toBeTruthy();
@@ -215,13 +216,13 @@ it("saving only an opening source choice is dirty even when its date equals the 
     api.list.mockResolvedValue([original]);
     api.update.mockResolvedValue({...original, OpensWithEvent: true});
     renderManager();
-    const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+    const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
     const save = within(first).getByRole("button", {name: "Зберегти"}) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(within(first).getByRole("radio", {name: "Початок заходу"}));
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith("e1", id(1), {Name: "Етап 1", OpensWithEvent: true, ClosesWithEvent: false, ClosesAt: "2026-10-01T12:00:00Z"}));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith("e1", id(1), {Name: "Частина 1", OpensWithEvent: true, ClosesWithEvent: false, ClosesAt: "2026-10-01T12:00:00Z"}));
 });
 
 
@@ -230,7 +231,7 @@ it("a name or source save preserves untouched custom date precision", async () =
     api.list.mockResolvedValue([original]);
     api.update.mockResolvedValue({...original, Name: "Точний час"});
     renderManager();
-    const first = await screen.findByRole("listitem", {name: "Етап «Етап 1»"});
+    const first = await screen.findByRole("listitem", {name: "Частина «Частина 1»"});
     fireEvent.change(within(first).getByRole("textbox", {name: /Назва/}), {target: {value: "Точний час"}});
     fireEvent.click(within(first).getByRole("button", {name: "Зберегти"}));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith("e1", id(1), {Name: "Точний час", OpensAt: original.OpensAt, ClosesAt: original.ClosesAt, OpensWithEvent: false, ClosesWithEvent: false}));

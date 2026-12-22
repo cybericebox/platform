@@ -8,15 +8,16 @@ export function localDateTime(iso: string | null): string {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export type StageDraft = {Name: string; OpensAt: string; ClosesAt: string; OpensWithEvent: boolean; ClosesWithEvent: boolean};
+export type StageDraft = {Name: string; OpensAt: string; ClosesAt: string; OpensWithEvent: boolean; ClosesWithEvent: boolean; StartMode: number; CountdownSeconds: number};
 
-export const draftOfStage = (stage: ManageStage): StageDraft => ({Name: stage.Name, OpensAt: localDateTime(stage.OpensAt), ClosesAt: localDateTime(stage.ClosesAt), OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent});
+export const draftOfStage = (stage: ManageStage): StageDraft => ({Name: stage.Name, OpensAt: localDateTime(stage.OpensAt), ClosesAt: localDateTime(stage.ClosesAt), OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, StartMode: stage.StartMode, CountdownSeconds: stage.CountdownSeconds});
 
 export function stageDirty(stage: ManageStage, draft: StageDraft): boolean {
     const saved = draftOfStage(stage);
     const locks = stageLocks(stage);
     return draft.Name.trim() !== saved.Name.trim()
         || !locks.opens && (!!draft.OpensWithEvent !== saved.OpensWithEvent || !draft.OpensWithEvent && draft.OpensAt !== saved.OpensAt)
+        || !locks.opens && (draft.StartMode !== saved.StartMode || draft.StartMode === 1 && draft.CountdownSeconds !== saved.CountdownSeconds)
         || !locks.closes && (!!draft.ClosesWithEvent !== saved.ClosesWithEvent || !draft.ClosesWithEvent && draft.ClosesAt !== saved.ClosesAt);
 }
 
