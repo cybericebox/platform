@@ -15,7 +15,7 @@ import { flagTask, node, renderInEditor, task } from "./harness"
 const picker = () => screen.getByRole("button", { name: "ed.b.check.kindAria" })
 const choose = (name: string) => {
   fireEvent.pointerDown(picker(), { button: 0, ctrlKey: false })
-  fireEvent.click(screen.getByRole("menuitemradio", { name: new RegExp(name.replace(/\./g, "\\.")) }))
+  fireEvent.click(screen.getByRole("menuitemradio", { name: (label) => label.includes(name) }))
 }
 const valueInputs = () => screen.getAllByTestId("answer-value-row").map((row) => within(row).getByRole("textbox") as HTMLInputElement)
 
