@@ -527,6 +527,20 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 		return ownBoardResult{}, eventModel.ErrEventRuntimeNotOpen.Err()
 	}
 	result := ownBoardResult{TeamID: access.TeamID, Views: []OwnChallengeView{}, Blocking: access.Blocking, BigTasks: []BigTaskView{}}
+	// Static tasks are prepared before the start and published by the first read from it on, so they are there at
+	// the start moment itself and not at the next stand pass. The gates count the published tasks: read them again.
+	if access.Status == eventModel.LifecycleStarted {
+		published, publishErr := u.teamChallenges.PublishStartedStatic(ctx, access.TeamID, now)
+		if publishErr != nil {
+			return ownBoardResult{}, model.ErrPlatform.WithError(publishErr).WithMessage("Failed to publish the tasks of the team").Err()
+		}
+		if published > 0 {
+			if access, err = u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err()); err != nil {
+				return ownBoardResult{}, err
+			}
+			result.Blocking = access.Blocking
+		}
+	}
 	var places map[uuid.UUID]teamChallengeRepo.Place
 	if access.Gates.View {
 		return result, nil

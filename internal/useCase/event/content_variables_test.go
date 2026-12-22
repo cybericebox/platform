@@ -257,6 +257,7 @@ func TestParticipantPageCountsOnlyOwnAccessibleChallenges(t *testing.T) {
 			}, nil)
 			q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 			if tc.want > 0 {
+				q.EXPECT().PublishStartedStaticTeamChallenges(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{
 					{Readiness: int16(teamChallengeModel.ReadinessPublished)},
 					{Readiness: int16(teamChallengeModel.ReadinessPreparing)},

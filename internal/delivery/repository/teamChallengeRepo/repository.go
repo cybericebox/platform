@@ -33,6 +33,7 @@ type Queries interface {
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
 	UpdateTeamChallengeReadiness(context.Context, postgres.UpdateTeamChallengeReadinessParams) (int64, error)
 	PublishAvailableTeamChallenges(context.Context, postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error)
+	PublishStartedStaticTeamChallenges(context.Context, postgres.PublishStartedStaticTeamChallengesParams) (int64, error)
 	ListTeamChallengesForRefresh(context.Context, []uuid.UUID) ([]postgres.ListTeamChallengesForRefreshRow, error)
 	ListTeamChallengeCopies(context.Context, uuid.UUID) ([]postgres.ListTeamChallengeCopiesRow, error)
 	UpdateTeamChallengeContent(context.Context, postgres.UpdateTeamChallengeContentParams) (int64, error)
@@ -374,6 +375,12 @@ func (r *Repository) AvailabilityForExercise(ctx context.Context, eventExerciseI
 
 func (r *Repository) UpdateReadiness(ctx context.Context, id uuid.UUID, expected, next teamChallengeModel.Readiness) (int64, error) {
 	return r.q.UpdateTeamChallengeReadiness(ctx, postgres.UpdateTeamChallengeReadinessParams{ID: id, ExpectedReadiness: int16(expected), Readiness: int16(next)})
+}
+
+// PublishStartedStatic publishes one team's ready static tasks when the event has started at `at`; it returns how
+// many it published.
+func (r *Repository) PublishStartedStatic(ctx context.Context, teamID uuid.UUID, at time.Time) (int64, error) {
+	return r.q.PublishStartedStaticTeamChallenges(ctx, postgres.PublishStartedStaticTeamChallengesParams{EventTeamID: teamID, At: at})
 }
 
 // PublishAvailable moves ready assignments of board-published challenges to

@@ -1291,7 +1291,10 @@ WHERE tc.event_id = $1
   AND EXISTS (SELECT 1
               FROM event_teams team
               WHERE team.id = tc.event_team_id
-                AND (team.moderators OR event_team_formed(team.event_id, team.formed_at)))
+                AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+                  -- static tasks are prepared before a team forms: one that lost its admission meanwhile gets none
+                  AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                                          team.admission_locked, team.member_count))))
   AND (NOT EXISTS(SELECT 1 FROM lab_bindings lb WHERE lb.event_team_id=tc.event_team_id AND lb.event_challenge_id=tc.event_challenge_id)
  OR (NOT $2::boolean AND $3::boolean)
  OR ($2::boolean
@@ -1342,6 +1345,42 @@ func (q *Queries) PublishAvailableTeamChallenges(ctx context.Context, arg Publis
 		return nil, err
 	}
 	return items, nil
+}
+
+const publishStartedStaticTeamChallenges = `-- name: PublishStartedStaticTeamChallenges :execrows
+UPDATE team_challenges tc
+SET readiness = 2
+FROM event_challenges ec, events e, event_teams team
+WHERE tc.event_team_id = $1
+  AND tc.readiness = 1
+  AND ec.id = tc.event_challenge_id
+  AND ec.published
+  AND e.id = tc.event_id
+  AND e.lifecycle_configured
+  AND event_started(e.start_at, e.start_mode, e.started_at, $2::timestamptz)
+  AND team.id = tc.event_team_id
+  AND (team.moderators OR (event_team_formed(team.event_id, team.formed_at)
+    AND event_team_admitted(team.event_id, team.individual, team.admitted_manually,
+                            team.admission_locked, team.member_count)))
+  AND NOT EXISTS (SELECT 1 FROM lab_bindings lb
+                  WHERE lb.event_team_id = tc.event_team_id AND lb.event_challenge_id = tc.event_challenge_id)
+`
+
+type PublishStartedStaticTeamChallengesParams struct {
+	EventTeamID uuid.UUID `json:"event_team_id"`
+	At          time.Time `json:"at"`
+}
+
+// One team's static tasks (no lab binding), Ready -> Published, from the start
+// of the event on. A board read runs it, so tasks prepared before the start are
+// there at the start itself, not at the next stand pass. `at` is the clock of
+// the database.
+func (q *Queries) PublishStartedStaticTeamChallenges(ctx context.Context, arg PublishStartedStaticTeamChallengesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, publishStartedStaticTeamChallenges, arg.EventTeamID, arg.At)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateTeamChallengeContent = `-- name: UpdateTeamChallengeContent :execrows

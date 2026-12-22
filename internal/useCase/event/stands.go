@@ -124,11 +124,16 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err = u.ensureModeratorsTeam(ctx, eventID, now, e.InfrastructureAllowed); err != nil {
 		return err
 	}
+	// Static tasks need no Lab and no lead: they are also prepared while the deploy waits. A started-by-button
+	// event waits for the press, which may come long before the planned moment the lead counts from.
 	if now.Before(schedule.InitialDeployAt) {
+		if e.Lifecycle.StartMode == eventModel.StartByButton && !e.Lifecycle.Pressed() {
+			return u.prepareMissingAssignments(ctx, e, now, true)
+		}
 		return nil
 	}
 	if u.holdForPrewarm(e, schedule.InitialDeployAt, now) {
-		return nil
+		return u.prepareMissingAssignments(ctx, e, now, true)
 	}
 	var errs []error
 	if e.InfrastructureAllowed && u.laboratoriesUsable(ctx) {
@@ -141,7 +146,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 			errs = append(errs, err)
 		}
 	}
-	if err = u.prepareMissingAssignments(ctx, e, now); err != nil {
+	if err = u.prepareMissingAssignments(ctx, e, now, false); err != nil {
 		errs = append(errs, err)
 	}
 	if u.lifecycleControls {
@@ -325,7 +330,9 @@ func (u *EventUseCase) ensureModeratorsTeamInTransaction(ctx context.Context, re
 	return nil
 }
 
-func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time) error {
+// prepareMissingAssignments prepares what the listed teams lack. A set with Labs waits for its lead and for the
+// team to form; a static set needs neither, so it is ready before the moment it opens (staticOnly: nothing else).
+func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventModel.Event, now time.Time, staticOnly bool) error {
 	assignments, err := u.stands.ListMissingAssignments(ctx, e.ID, e.InfrastructureAllowed)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list missing team assignments").Err()
@@ -337,15 +344,40 @@ func (u *EventUseCase) prepareMissingAssignments(ctx context.Context, e eventMod
 		}
 	}
 	var errs []error
+	labSets := map[uuid.UUID]bool{}
 	for _, assignment := range assignments {
-		if notDue[assignment.EventExerciseID] {
-			continue
+		if staticOnly || !assignment.Formed || notDue[assignment.EventExerciseID] {
+			hasLab, readErr := u.exerciseHasLab(ctx, e.ID, assignment.EventExerciseID, labSets)
+			if readErr != nil {
+				errs = append(errs, readErr)
+				continue
+			}
+			if hasLab {
+				continue
+			}
 		}
 		if err = u.prepareTeamAssignment(ctx, e, assignment, now); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// exerciseHasLab says whether a variant of the pinned exercise needs a Lab; known keeps the answers of one pass.
+func (u *EventUseCase) exerciseHasLab(ctx context.Context, eventID, eventExerciseID uuid.UUID, known map[uuid.UUID]bool) (bool, error) {
+	if hasLab, ok := known[eventExerciseID]; ok {
+		return hasLab, nil
+	}
+	attachment, err := eventExerciseRepo.New(u.repo).GetByID(ctx, eventID, eventExerciseID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
+	}
+	version, err := exerciseRepo.New(u.repo).GetVersion(ctx, attachment.ExerciseVersionID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to get pinned exercise version").Err()
+	}
+	known[eventExerciseID] = exerciseModel.HasInfrastructure(version.Variants)
+	return known[eventExerciseID], nil
 }
 
 // prepareTeamAssignment pins one team's variant of one active exercise and

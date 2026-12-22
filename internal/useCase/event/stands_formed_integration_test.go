@@ -60,8 +60,8 @@ func TestStandsStartForFormedTeamsAndNeverWaitForUnformedOnes(t *testing.T) {
 	)
 }
 
-// In an event that closes joining at its start an unformed team generates nothing before the start; from the start
-// it forms by itself and its stand is deployed.
+// In an event that closes joining at its start an unformed team gets no Lab before the start, only its static tasks,
+// unpublished; from the start it forms by itself and its stand is deployed.
 func TestStandsOfALockedAtStartEventWaitForTheStartToFormTheTeams(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
@@ -77,8 +77,13 @@ func TestStandsOfALockedAtStartEventWaitForTheStartToFormTheTeams(t *testing.T) 
 	f.pass(t)
 	require.Zero(
 		t,
-		f.count(t, `SELECT count(*) FROM team_challenges WHERE event_team_id = $1`, f.smallID),
+		f.count(t, `SELECT count(*) FROM lab_bindings WHERE event_team_id = $1`, f.smallID),
 		"unformed before the start",
+	)
+	require.Zero(
+		t,
+		f.count(t, `SELECT count(*) FROM team_challenges WHERE event_team_id = $1 AND readiness = 2`, f.smallID),
+		"nothing published before the start",
 	)
 	require.NotZero(
 		t,

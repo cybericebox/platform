@@ -1791,7 +1791,9 @@ type Querier interface {
 	ListManagedExerciseAttachments(ctx context.Context, arg ListManagedExerciseAttachmentsParams) ([]ListManagedExerciseAttachmentsRow, error)
 	// (team, active exercise) pairs the engine still has to prepare: an admitted
 	// team (or the moderators team) lacks a team challenge, or has a preparing
-	// one without its Lab binding while infrastructure is allowed.
+	// one without its Lab binding while infrastructure is allowed. A team that is
+	// not formed yet is listed only when it forms by itself at the start (formed =
+	// false): its static tasks are prepared ahead, unpublished.
 	ListMissingTeamAssignments(ctx context.Context, arg ListMissingTeamAssignmentsParams) ([]ListMissingTeamAssignmentsRow, error)
 	// The roster of the moderators team: the event managers (owner first), each
 	// with the counters of what they did as the team. Same shape as
@@ -2404,6 +2406,11 @@ type Querier interface {
 	// caller re-reads to discriminate.
 	PublishExerciseDraft(ctx context.Context, arg PublishExerciseDraftParams) (PublishExerciseDraftRow, error)
 	PublishInAppTemplate(ctx context.Context, arg PublishInAppTemplateParams) (NotificationInAppTemplate, error)
+	// One team's static tasks (no lab binding), Ready -> Published, from the start
+	// of the event on. A board read runs it, so tasks prepared before the start are
+	// there at the start itself, not at the next stand pass. `at` is the clock of
+	// the database.
+	PublishStartedStaticTeamChallenges(ctx context.Context, arg PublishStartedStaticTeamChallengesParams) (int64, error)
 	// Atomic family transition: demote the current published row, promote the
 	// draft, move both pointers. Zero rows -> no draft (or no exercise); the
 	// caller re-reads to discriminate.
