@@ -61,7 +61,7 @@
 .live-table td.live-table__points small{margin-left:.5em;color:var(--live-dim);font-size:.7em;font-weight:500}
 .live-table__pick{display:block;max-width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:inherit;cursor:pointer}
 .live-table__pick:hover{text-decoration:underline}
-.live-rating-parts{position:absolute;inset:auto 0 0;z-index:2;display:grid;gap:.25em;padding:.6em .8em;border-radius:.4em;background:color-mix(in srgb,var(--live-bg) 94%,transparent);box-shadow:none;border:1px solid var(--live-line);color:var(--live-ink)}
+.live-rating-parts{position:absolute;inset:auto 0 0;z-index:2;display:grid;gap:.25em;padding:.6em .8em;border-radius:.4em;background:var(--live-bg);border:1px solid var(--live-line);color:var(--live-ink)}
 .live-rating-parts p{display:flex;align-items:baseline;gap:.6em;margin:0;color:var(--live-ink)}
 .live-rating-parts span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live-rating-parts b{font-family:var(--font-geist-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;font-weight:600}

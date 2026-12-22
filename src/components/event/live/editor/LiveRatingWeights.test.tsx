@@ -50,7 +50,7 @@ describe("LiveRatingWeights", () => {
         mount([part(1), part(2)]);
         api.update.mockRejectedValueOnce(new ManageApiError(409, 71195)).mockResolvedValueOnce(part(1, 0));
         await type("Частина 1", "0");
-        expect(await screen.findByText("Змінити вагу почавшої частини?")).toBeTruthy();
+        expect(await screen.findByText("Змінити вагу частини, що вже почалася?")).toBeTruthy();
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Змінити"}));});
         await waitFor(() => expect(api.update).toHaveBeenLastCalledWith("e", part(1).ID, {RatingWeight: 0, ConfirmRating: true}));
     });

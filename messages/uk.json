@@ -523,7 +523,7 @@
   "manage.live.rating.weightsHelp": "Скільки частина важить у загальному рейтингу. 0 — частина не враховується.",
   "manage.live.rating.weightRange": "Вага має бути цілим числом від 0 до 100.",
   "manage.live.rating.saveFailed": "Не вдалося зберегти вагу.",
-  "manage.live.rating.confirmTitle": "Змінити вагу почавшої частини?",
+  "manage.live.rating.confirmTitle": "Змінити вагу частини, що вже почалася?",
   "manage.live.rating.confirmBody": "Місця в загальному рейтингу зміняться.",
   "manage.live.rating.confirm": "Змінити",
   "live.table.rank": "№",
