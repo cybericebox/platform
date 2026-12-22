@@ -29,10 +29,12 @@ const pageSchema = z.object({Items: list(broadcastSchema), Total: z.number().int
 const deliverySchema = z.object({
     DispatchID: id, RecipientUserID: id, RecipientEmail: text, DispatchStatus: text, Channel: text, TargetStatus: text, Error: text,
 });
+const deliveryPageSchema = z.object({Items: list(deliverySchema), Total: z.number().int()});
 
 export type Broadcast = z.infer<typeof broadcastSchema>;
 export type BroadcastPage = z.infer<typeof pageSchema>;
 export type BroadcastDelivery = z.infer<typeof deliverySchema>;
+export type BroadcastDeliveryPage = z.infer<typeof deliveryPageSchema>;
 export type BroadcastStatus = Broadcast["Status"];
 
 export type BroadcastInput = {
@@ -62,8 +64,8 @@ export function getEventBroadcast(eventID: string, broadcastID: string): Promise
 }
 
 // Failures come first, so the first page is the one worth reading.
-export function getEventBroadcastDeliveries(eventID: string, broadcastID: string, limit: number, offset: number): Promise<BroadcastDelivery[]> {
-    return request(eventID, `/${encodeURIComponent(broadcastID)}/deliveries?limit=${limit}&offset=${offset}`, z.array(deliverySchema).nullish().transform(value => value ?? []));
+export function getEventBroadcastDeliveries(eventID: string, broadcastID: string, page: number, pageSize: number): Promise<BroadcastDeliveryPage> {
+    return request(eventID, `/${encodeURIComponent(broadcastID)}/deliveries?page=${page}&pageSize=${pageSize}`, deliveryPageSchema);
 }
 
 export async function countEventBroadcastAudience(eventID: string, audience: BroadcastAudience): Promise<number> {

@@ -39,9 +39,9 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
     });
     const deliveries = useInfiniteQuery({
         queryKey: ["event-manage-broadcast-deliveries", eventID, broadcastID, broadcast.data?.Status, broadcast.data?.SentCount, broadcast.data?.FailedCount],
-        enabled: !!broadcast.data, refetchOnWindowFocus: false, retry: false, initialPageParam: 0,
-        queryFn: ({pageParam}) => getEventBroadcastDeliveries(eventID, broadcastID, PAGE, pageParam),
-        getNextPageParam: (last, all) => last.length === PAGE ? all.length * PAGE : undefined,
+        enabled: !!broadcast.data, refetchOnWindowFocus: false, retry: false, initialPageParam: 1,
+        queryFn: ({pageParam}) => getEventBroadcastDeliveries(eventID, broadcastID, pageParam, PAGE),
+        getNextPageParam: (last, all) => last.Items.length > 0 && all.reduce((sum, page) => sum + page.Items.length, 0) < last.Total ? all.length + 1 : undefined,
     });
     const back = <Link className="event-template-header__back" href="/manage/broadcasts"><ArrowLeft size={15} aria-hidden="true" /> {t("manage.broadcasts.title")}</Link>;
 
@@ -49,7 +49,7 @@ export function BroadcastDetails({broadcastID}: {broadcastID: string}) {
     if (broadcast.isError) return <div className="event-manage-settings">{back}<EventLoadError message={t("manage.broadcasts.detailsError")} error={broadcast.error} onRetry={() => void broadcast.refetch()} /></div>;
 
     const item = broadcast.data;
-    const rows = (deliveries.data?.pages ?? []).flat();
+    const rows = (deliveries.data?.pages ?? []).flatMap(page => page.Items);
     const state = deliveries.isPending ? "loading" : deliveries.isError && rows.length === 0 ? "error" : rows.length === 0 ? "empty" : "ready";
     const emailBody = Array.isArray(item.EmailBody) ? item.EmailBody as Array<{type: string}> : [];
     const emailInput = item.Channels.includes("email") ? {NotificationType: "broadcast", Subject: item.Subject, Preheader: item.Preheader, Body: emailBody, Styling: (item.EmailStyling ?? {}) as Record<string, unknown>} : null;

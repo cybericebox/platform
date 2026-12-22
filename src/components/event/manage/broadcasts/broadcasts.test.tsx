@@ -109,10 +109,10 @@ describe("Broadcast history", () => {
 
 describe("Broadcast: details", () => {
     it("shows the facts and the recipients with the failures", async () => {
-        mockServer(call => call.path.includes("/deliveries") ? [
+        const calls = mockServer(call => call.path.includes("/deliveries") ? {Total: 2, Items: [
             {DispatchID: uuid(20), RecipientUserID: uuid(30), RecipientEmail: "bad@example.com", DispatchStatus: "error", Channel: "email", TargetStatus: "error", Error: "550 rejected"},
             {DispatchID: uuid(21), RecipientUserID: uuid(31), RecipientEmail: "ok@example.com", DispatchStatus: "done", Channel: "in_app", TargetStatus: "done", Error: ""},
-        ] : call.path.includes("/preview") ? {Subject: "s", Preheader: "", HTML: "<p>x</p>"} : broadcast(1));
+        ]} : call.path.includes("/preview") ? {Subject: "s", Preheader: "", HTML: "<p>x</p>"} : broadcast(1));
         wrap(<BroadcastDetails broadcastID={uuid(1)} />);
         expect(await screen.findByRole("heading", {name: "Тема 1"})).toBeTruthy();
         const table = await screen.findByRole("table");
@@ -120,6 +120,7 @@ describe("Broadcast: details", () => {
         const rows = within(table).getAllByRole("row").slice(1);
         expect(rows[0].textContent).toContain("bad@example.com");
         expect(rows[1].textContent).toContain("ok@example.com");
+        expect(calls.some(call => call.path.endsWith("/deliveries?page=1&pageSize=50"))).toBe(true);
     });
 
     it("shows a load error with a retry", async () => {
@@ -174,6 +175,13 @@ describe("New broadcast", () => {
         fireEvent.input(title);
     }
 
+    it("names the empty field in place of the email preview", async () => {
+        server();
+        wrap(<BroadcastCompose />);
+        expect(await screen.findByText("Вкажіть тему листа.")).toBeTruthy();
+        expect(screen.queryByText("Виправте помилки в шаблоні, щоб побачити попередній вигляд.")).toBeNull();
+    });
+
     it("counts the audience live, confirms with the count and sends the payload", async () => {
         const calls = server();
         wrap(<BroadcastCompose />);
@@ -209,14 +217,13 @@ describe("New broadcast", () => {
         wrap(<BroadcastCompose />);
         const subject = await screen.findByRole("textbox", {name: "Тема листа"});
         expect(subject.getAttribute("aria-invalid")).toBeNull();
-        expect(screen.queryByText("Вкажіть тему листа.")).toBeNull();
-        expect(screen.queryByText("Додайте до листа текст або кнопку.")).toBeNull();
+        // The preview names what is missing; no field is marked yet.
         expect(screen.queryByRole("alert")).toBeNull();
         const send = screen.getByRole("button", {name: /Надіслати повідомлення/}) as HTMLButtonElement;
         expect(send.disabled).toBe(false);
         fireEvent.click(send);
         expect(subject.getAttribute("aria-invalid")).toBe("true");
-        expect(screen.getByText("Вкажіть тему листа.")).toBeTruthy();
+        expect(screen.getAllByRole("alert").map(alert => alert.textContent)).toContain("Вкажіть тему листа.");
         expect(document.activeElement).toBe(subject);
         expect(screen.queryByText("Надіслати 0 отримувачам?")).toBeNull();
     });

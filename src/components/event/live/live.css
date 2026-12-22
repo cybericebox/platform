@@ -350,6 +350,9 @@
 /* A phone: the blocks one under another; the page scrolls, not the canvas. */
 .live-canvas--stack{container-type:inline-size;display:flex;flex-direction:column;gap:0;height:auto;overflow:visible}
 .live-canvas--stack .live-widget{flex:none;width:100%}
+/* A phone wraps a long caption (the freeze note) instead of cutting it. */
+.live-canvas--stack .live-widget h2{height:auto!important;min-height:calc(var(--live-fs-caption) * 1.8);white-space:normal}
+.live-canvas--stack .live-list h2>span:first-child{overflow:visible}
 .live-fullscreen--stack{overflow:hidden auto}
 .live-fullscreen--stack .live-area{position:static;min-height:100%}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

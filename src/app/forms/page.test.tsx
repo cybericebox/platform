@@ -50,7 +50,8 @@ describe("forms page: requirements", () => {
         await waitFor(() => expect(api.pending.mock.calls.length).toBeGreaterThan(1));
     });
     it("opens the first form that needs an answer at once, and says the time for a deadline today", async () => {
-        const soon = new Date(Date.now() + 2 * 3600_000).toISOString();
+        // Later today whatever the hour of the run.
+        const soon = new Date(new Date().setHours(23, 59, 59, 0)).toISOString();
         api.pending.mockResolvedValue([pending({State: "submitted", Form: form({ID: ID(5), Title: "Вже надіслана"})}), pending({DeadlineAt: soon})]);
         api.own.mockImplementation((_event: string, formID: string) => Promise.resolve(formID === ID(1) ? form() : form({ID: formID, Title: "Вже надіслана"})));
         mount();

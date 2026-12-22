@@ -44,6 +44,16 @@ describe("FairPlayPage", () => {
         expect(empty.closest("[data-empty-state]")).toBeTruthy();
         expect(screen.queryByRole("region", {name: "Розвʼязання й хибні відповіді двох команд"})).toBeNull();
     });
+    it("shows the words of the report a case was opened from", async () => {
+        const fromReport = caseDetailSchema.parse({...item, Rule: "report", Teams: [teams[0]], Facts: [], Decisions: []});
+        api.cases.mockResolvedValue([caseItemSchema.parse({...item, Rule: "report", Teams: [teams[0]]})]); api.one.mockResolvedValue(fromReport);
+        const report = (n: number, over: object) => reportSchema.parse({ID: ID(n), TeamID: ID(1), Kind: "problem", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", ...over});
+        api.reports.mockResolvedValue([report(50, {Body: "Хтось підказує прапори", OpenedCaseID: ID(10)}), report(51, {Body: "Інше", OpenedCaseID: ID(11)})]);
+        mount();
+        fireEvent.click(await screen.findByText(/Альфа/));
+        expect(await screen.findByText("Хтось підказує прапори")).toBeTruthy();
+        expect(screen.queryByText("Інше")).toBeNull();
+    });
     it("shows deleted texts of an old case and reads nothing from its facts", async () => {
         const erased = caseDetailSchema.parse({...item, Status: "decided", TextsErased: true, TeamNotifiedAt: "2026-10-02T10:00:00Z", Facts: [{Kind: "rare_wrong_shared", ChallengeID: ID(30), At: "2026-10-01T10:00:00Z", Payload: {}}, {Kind: "report_filed", ChallengeID: null, At: "2026-10-01T10:00:00Z", Payload: {}}],
             Decisions: [{Kind: "decision", Outcome: 1, Reason: "", DecidedAt: "2026-10-02T10:00:00Z"}]});
