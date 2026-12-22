@@ -214,7 +214,7 @@ SELECT * FROM event_lab_access_syncs WHERE event_team_id=sqlc.arg(event_team_id)
 INSERT INTO event_lab_client_drops (event_id, user_id) VALUES (sqlc.arg(event_id), sqlc.arg(user_id));
 
 -- name: ListLabClientDrops :many
-SELECT id, event_id, user_id FROM event_lab_client_drops ORDER BY id LIMIT 100;
+SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > sqlc.arg(after_id) ORDER BY id LIMIT 100;
 
 -- name: DeleteLabClientDrop :exec
 DELETE FROM event_lab_client_drops WHERE id = $1;

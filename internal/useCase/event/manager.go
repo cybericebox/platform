@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
@@ -206,13 +207,15 @@ func (u *EventUseCase) SetEventManagerIn(ctx context.Context, txRepo IRepository
 		return EventManagerView{}, nil, err
 	}
 	view := EventManagerView{UserID: value.UserID, Role: int16(value.Role), CreatedAt: value.CreatedAt}
-	return view, u.dropPendingAfterCommit, nil
+	return view, u.dropPendingAfterCommit(eventID, in.UserID), nil
 }
 
-// dropPendingAfterCommit does at once what the pass of the lab access would do later: the VPN clients that the changes of the
-// managers left to drop. It is a promptness, not a guarantee; a failure is the pass's to retry.
-func (u *EventUseCase) dropPendingAfterCommit(ctx context.Context) error {
-	return u.DropPendingLabClients(ctx)
+// dropPendingAfterCommit does at once what the pass of the lab access would do later: the drop of the VPN client of the person of
+// this change. Only theirs, so the request never waits for the drops of others that fail. A promptness, not a guarantee.
+func (u *EventUseCase) dropPendingAfterCommit(eventID, userID uuid.UUID) AfterCommit {
+	return func(ctx context.Context) error {
+		return u.dropLabClients(ctx, func(r postgres.EventLabClientDrop) bool { return r.EventID == eventID && r.UserID == userID })
+	}
 }
 
 // enqueueModeratorsChange writes, in the transaction of a change of the managers, what has to follow it outside the database: the
@@ -226,33 +229,57 @@ func (u *EventUseCase) enqueueModeratorsChange(txCtx context.Context, eventID, u
 	return u.requestModeratorsLabAccess(txCtx, eventID)
 }
 
+// labClientDropTTL is how long a drop that keeps failing is retried: the agent may be gone for good. The access policy already
+// revokes the person, so giving up leaves only an unused client behind.
+const labClientDropTTL = 7 * 24 * time.Hour
+
 // DropPendingLabClients removes the VPN clients of people who left the moderators and are not moderators now. A drop that fails stays
-// for the next pass.
+// for the next pass, at most for labClientDropTTL.
 func (u *EventUseCase) DropPendingLabClients(ctx context.Context) error {
-	rows, err := u.repo.ListLabClientDrops(ctx)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list the lab clients to drop").Err()
-	}
+	return u.dropLabClients(ctx, func(postgres.EventLabClientDrop) bool { return true })
+}
+
+// dropLabClients does the wanted drops. It reads every page, so drops that fail do not hold back the ones behind them.
+func (u *EventUseCase) dropLabClients(ctx context.Context, wanted func(postgres.EventLabClientDrop) bool) error {
 	var errs []error
-	for _, r := range rows {
-		// A person made a moderator again meanwhile keeps the client (an observer has none).
-		if m, getErr := u.managers.Get(ctx, r.EventID, r.UserID); getErr == nil && m.Role != eventManagerModel.RoleViewer {
+	for after := int64(0); ; {
+		rows, err := u.repo.ListLabClientDrops(ctx, after)
+		if err != nil {
+			return errors.Join(append(errs, model.ErrPlatform.WithError(err).WithMessage("Failed to list the lab clients to drop").Err())...)
+		}
+		if len(rows) == 0 {
+			return errors.Join(errs...)
+		}
+		for _, r := range rows {
+			after = r.ID
+			if !wanted(r) {
+				continue
+			}
+			if err = u.dropLabClient(ctx, r); err != nil {
+				if time.Since(r.CreatedAt) < labClientDropTTL {
+					errs = append(errs, err)
+					continue
+				}
+				log.Warn().Err(err).Stringer("event_id", r.EventID).Msg("lab client: the drop is given up, the client stays unused")
+			}
 			if err = u.repo.DeleteLabClientDrop(ctx, r.ID); err != nil {
 				errs = append(errs, err)
 			}
-			continue
-		}
-		if team, teamErr := u.stands.GetModeratorsTeam(ctx, r.EventID); teamErr == nil {
-			if err = u.tryDropMemberLabClient(ctx, r.EventID, team.ID, r.UserID); err != nil {
-				errs = append(errs, err)
-				continue
-			}
-		}
-		if err = u.repo.DeleteLabClientDrop(ctx, r.ID); err != nil {
-			errs = append(errs, err)
 		}
 	}
-	return errors.Join(errs...)
+}
+
+// dropLabClient does one drop; nil means there is nothing left to do for it.
+func (u *EventUseCase) dropLabClient(ctx context.Context, r postgres.EventLabClientDrop) error {
+	// A person made a moderator again meanwhile keeps the client (an observer has none).
+	if m, err := u.managers.Get(ctx, r.EventID, r.UserID); err == nil && m.Role != eventManagerModel.RoleViewer {
+		return nil
+	}
+	team, err := u.stands.GetModeratorsTeam(ctx, r.EventID)
+	if err != nil {
+		return nil
+	}
+	return u.tryDropMemberLabClient(ctx, r.EventID, team.ID, r.UserID)
 }
 
 // dropModeratorLabClient removes the lab VPN client of a person who is no
@@ -318,7 +345,7 @@ func (u *EventUseCase) RemoveEventManager(ctx context.Context, eventID, userID u
 	}); err != nil {
 		return err
 	}
-	return u.DropPendingLabClients(ctx)
+	return u.dropPendingAfterCommit(eventID, userID)(ctx)
 }
 
 // deleteManagerRow removes the row of a moderator or an observer and writes the entry of the log, in the transaction of the context.
@@ -355,7 +382,7 @@ func (u *EventUseCase) RemoveEventManagerIn(ctx context.Context, txRepo IReposit
 	if err = tx.deleteManagerRow(txCtx, eventID, userID, membership.Role); err != nil {
 		return nil, err
 	}
-	return u.dropPendingAfterCommit, nil
+	return u.dropPendingAfterCommit(eventID, userID), nil
 }
 
 // requestModeratorsLabAccess re-derives the moderators team VPN clients after

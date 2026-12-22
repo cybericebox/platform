@@ -30,7 +30,7 @@ func userClockMarksOf(q *postgresMocks.MockQuerier) []uuid.UUID {
 // describe a pending form, so their default is the non-blocking case. Gate
 // behavior itself is asserted by the focused internal-package tests.
 // pendingLabClientDrops is what the mock answers to the list of lab clients to drop; a test that needs some sets it and clears it.
-var pendingLabClientDrops []postgres.ListLabClientDropsRow
+var pendingLabClientDrops []postgres.EventLabClientDrop
 
 func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := newFormGateMockWithoutJournal(ctrl)
@@ -44,7 +44,15 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// No lab client waits to be dropped, unless a test says so.
 	q.EXPECT().InsertLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	q.EXPECT().ListLabClientDrops(gomock.Any()).DoAndReturn(func(context.Context) ([]postgres.ListLabClientDropsRow, error) { return pendingLabClientDrops, nil }).AnyTimes()
+	q.EXPECT().ListLabClientDrops(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, after int64) ([]postgres.EventLabClientDrop, error) {
+		var page []postgres.EventLabClientDrop
+		for _, drop := range pendingLabClientDrops {
+			if drop.ID > after {
+				page = append(page, drop)
+			}
+		}
+		return page, nil
+	}).AnyTimes()
 	q.EXPECT().DeleteLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	// Nobody was told of a role a moment ago, unless a test says so.
 	q.EXPECT().HasRecentStaffNotice(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()

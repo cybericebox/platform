@@ -291,25 +291,24 @@ func (q *Queries) ListEventLabAccessLabs(ctx context.Context, eventTeamID uuid.U
 }
 
 const listLabClientDrops = `-- name: ListLabClientDrops :many
-SELECT id, event_id, user_id FROM event_lab_client_drops ORDER BY id LIMIT 100
+SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > $1 ORDER BY id LIMIT 100
 `
 
-type ListLabClientDropsRow struct {
-	ID      int64     `json:"id"`
-	EventID uuid.UUID `json:"event_id"`
-	UserID  uuid.UUID `json:"user_id"`
-}
-
-func (q *Queries) ListLabClientDrops(ctx context.Context) ([]ListLabClientDropsRow, error) {
-	rows, err := q.db.Query(ctx, listLabClientDrops)
+func (q *Queries) ListLabClientDrops(ctx context.Context, afterID int64) ([]EventLabClientDrop, error) {
+	rows, err := q.db.Query(ctx, listLabClientDrops, afterID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListLabClientDropsRow{}
+	items := []EventLabClientDrop{}
 	for rows.Next() {
-		var i ListLabClientDropsRow
-		if err := rows.Scan(&i.ID, &i.EventID, &i.UserID); err != nil {
+		var i EventLabClientDrop
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.UserID,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

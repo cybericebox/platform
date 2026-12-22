@@ -135,7 +135,7 @@ type IRepository interface {
 	// ListFairPlayTasks names the tasks of an event for the page of the jury.
 	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayTasksRow, error)
 	InsertLabClientDrop(ctx context.Context, arg postgres.InsertLabClientDropParams) error
-	ListLabClientDrops(ctx context.Context) ([]postgres.ListLabClientDropsRow, error)
+	ListLabClientDrops(ctx context.Context, afterID int64) ([]postgres.EventLabClientDrop, error)
 	DeleteLabClientDrop(ctx context.Context, id int64) error
 	// HasRecentStaffNotice says whether the person was told of this role at this event within the window.
 	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)

@@ -488,6 +488,13 @@ type EventLabAccessSync struct {
 	AccessFenceVpnBootID string        `json:"access_fence_vpn_boot_id"`
 }
 
+type EventLabClientDrop struct {
+	ID        int64     `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type EventLabObservation struct {
 	ID            uuid.UUID `json:"id"`
 	EventID       uuid.UUID `json:"event_id"`

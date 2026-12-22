@@ -1758,7 +1758,7 @@ type Querier interface {
 	ListLabBindingChallenges(ctx context.Context, arg ListLabBindingChallengesParams) ([]uuid.UUID, error)
 	// The platform admin's view of one person's lab client addresses (the same table as the person's export).
 	ListLabClientAddressesForAdmin(ctx context.Context, arg ListLabClientAddressesForAdminParams) ([]ListLabClientAddressesForAdminRow, error)
-	ListLabClientDrops(ctx context.Context) ([]ListLabClientDropsRow, error)
+	ListLabClientDrops(ctx context.Context, afterID int64) ([]EventLabClientDrop, error)
 	// Accounts erased from the lab telemetry that have not settled yet, a page at a time by (queued_at, user_id).
 	ListLabTelemetryErasures(ctx context.Context, arg ListLabTelemetryErasuresParams) ([]LabTelemetryErasure, error)
 	// Spans of a team that overlap [since, until].
