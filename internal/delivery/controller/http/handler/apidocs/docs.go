@@ -4590,10 +4590,16 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "participant or team",
+                        "description": "participant, team or form",
                         "name": "scope",
                         "in": "formData",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID, for the scope form",
+                        "name": "form",
+                        "in": "formData"
                     },
                     {
                         "type": "string",
@@ -11285,6 +11291,138 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/forms/{formID}/assignments": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "List the delivery rules of an event form",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks": {
+            "put": {
+                "description": "Switching on carries ExpectedPeople, the number the organizer saw in the impact; if it has changed the request is refused and the numbers now are in the error.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Switch the gates of a requirement on or off",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "assignment ID",
+                        "name": "assignmentID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "blocks",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setFormAssignmentBlocksRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/assignments/{assignmentID}/impact": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "How many people and teams a requirement would stop if it blocked now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "assignment ID",
+                        "name": "assignmentID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/forms/{formID}/deliveries": {
             "get": {
                 "produces": [
@@ -11352,6 +11490,156 @@ const docTemplate = `{
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/event.eventFormAssignmentSwaggerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/deliveries/{userID}/accept": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Accept the answer of a person to a form that is checked",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "person ID",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/deliveries/{userID}/return": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Return the answer of a person with a reason",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "person ID",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.reviewFormDeliveryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/deliveries/{userID}/waive": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Waive a form for a person, with a reason",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "person ID",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.reviewFormDeliveryRequest"
                         }
                     }
                 ],
@@ -33877,6 +34165,7 @@ const docTemplate = `{
                 "event.teams.delete",
                 "event.forms.read",
                 "event.forms.update",
+                "event.requirements.review",
                 "event.tasks.list",
                 "event.tasks.read",
                 "event.tasks.update",
@@ -34012,6 +34301,7 @@ const docTemplate = `{
                 "EventTeamsDelete",
                 "EventFormsRead",
                 "EventFormsUpdate",
+                "EventRequirementsReview",
                 "EventTasksList",
                 "EventTasksRead",
                 "EventTasksUpdate",
@@ -36501,6 +36791,11 @@ const docTemplate = `{
                 "OpenMode": {
                     "type": "integer"
                 },
+                "OpenedAt": {
+                    "description": "OpenedAt is the moment the button of the big task was pressed (by the clock of the database); null until then.",
+                    "type": "string",
+                    "x-nullable": true
+                },
                 "PublishedCount": {
                     "type": "integer"
                 },
@@ -38334,11 +38629,14 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "RequireExisting": {
-                    "description": "RequireExisting/BlockSubmissions: the policy for people who answered\nbefore a required field was added; Answered counts them.",
                     "type": "boolean"
                 },
                 "Required": {
                     "type": "boolean"
+                },
+                "SensitiveRetentionDays": {
+                    "description": "RequireExisting/BlockSubmissions: the policy for people who answered\nbefore a required field was added; Answered counts them.\nSensitiveRetentionDays: the days after the event the answers to sensitive questions are kept (0: none asked).",
+                    "type": "integer"
                 },
                 "Version": {
                     "type": "integer"
@@ -39264,6 +39562,14 @@ const docTemplate = `{
                 }
             }
         },
+        "event.reviewFormDeliveryRequest": {
+            "type": "object",
+            "properties": {
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
         "event.runPartRequest": {
             "type": "object",
             "properties": {
@@ -39686,6 +39992,17 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Role": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.setFormAssignmentBlocksRequest": {
+            "type": "object",
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
+                },
+                "ExpectedPeople": {
                     "type": "integer"
                 }
             }
@@ -43201,6 +43518,10 @@ const docTemplate = `{
                 "secondaryAction": {
                     "$ref": "#/definitions/eventContentModel.BlockAction"
                 },
+                "sensitive": {
+                    "description": "Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it\nis never in an export, and it is deleted SensitiveRetentionDays after the event ends.",
+                    "type": "boolean"
+                },
                 "showFromDate": {
                     "type": "string"
                 },
@@ -44505,6 +44826,10 @@ const docTemplate = `{
                 },
                 "Required": {
                     "type": "boolean"
+                },
+                "SensitiveRetentionDays": {
+                    "description": "SensitiveRetentionDays: the days after the event the answer to a sensitive question is kept (0: none asked).",
+                    "type": "integer"
                 },
                 "Version": {
                     "type": "integer"

@@ -35,6 +35,9 @@ func (s *formDeliveryStore) ResolveFormDeliveryRecipients(_ context.Context, _ u
 	}
 	return s.recipients, nil
 }
+func (s *formDeliveryStore) ExpandFormDeliveryToTeams(_ context.Context, _ uuid.UUID, users []uuid.UUID) ([]uuid.UUID, error) {
+	return users, nil
+}
 func mustSignalPayload(t *testing.T, value any) []byte {
 	t.Helper()
 	payload, err := json.Marshal(value)

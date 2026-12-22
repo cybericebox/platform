@@ -88,6 +88,7 @@ super_admin (platform) | event.teams.update | event | -
 super_admin (platform) | event.teams.delete | event | -
 super_admin (platform) | event.forms.read | event | P
 super_admin (platform) | event.forms.update | event | -
+super_admin (platform) | event.requirements.review | event | -
 super_admin (platform) | event.tasks.list | event | P
 super_admin (platform) | event.tasks.read | event | P
 super_admin (platform) | event.tasks.update | event | -
@@ -285,6 +286,7 @@ event_owner (event) | event.teams.update | event | -
 event_owner (event) | event.teams.delete | event | -
 event_owner (event) | event.forms.read | event | P
 event_owner (event) | event.forms.update | event | -
+event_owner (event) | event.requirements.review | event | -
 event_owner (event) | event.tasks.list | event | P
 event_owner (event) | event.tasks.read | event | P
 event_owner (event) | event.tasks.update | event | -
@@ -344,6 +346,7 @@ event_manager (event) | event.teams.update | event | -
 event_manager (event) | event.teams.delete | event | -
 event_manager (event) | event.forms.read | event | P
 event_manager (event) | event.forms.update | event | -
+event_manager (event) | event.requirements.review | event | -
 event_manager (event) | event.tasks.list | event | P
 event_manager (event) | event.tasks.read | event | P
 event_manager (event) | event.tasks.update | event | -
@@ -494,6 +497,7 @@ event_teams (event) | event.personal-data.read | event | P
 event_teams (event) | event.teams.read | event | P
 event_teams (event) | event.teams.update | event | -
 event_teams (event) | event.teams.delete | event | -
+event_teams (event) | event.requirements.review | event | -
 event_lab_operator (event) | event.read | event | P,E
 event_lab_operator (event) | event.tasks.list | event | P
 event_lab_operator (event) | event.tasks.read | event | P

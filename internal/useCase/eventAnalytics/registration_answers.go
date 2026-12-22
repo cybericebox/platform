@@ -46,7 +46,8 @@ func buildQuestions(versions []eventAnalyticsRepo.FormVersion, answers []eventAn
 	for _, v := range versions { // oldest first: a later version overrides
 		fields := map[string]eventContentModel.Block{}
 		for _, b := range v.Blocks {
-			if b.Type != eventContentModel.BlockField || b.Key == "" {
+			// A sensitive question is not summarized: a small group in its breakdown would tell who answered what.
+			if b.Type != eventContentModel.BlockField || b.Key == "" || b.Sensitive {
 				continue
 			}
 			fields[b.Key] = b
@@ -62,7 +63,7 @@ func buildQuestions(versions []eventAnalyticsRepo.FormVersion, answers []eventAn
 		var latest []string
 		inLatest := map[string]bool{}
 		for _, b := range versions[len(versions)-1].Blocks {
-			if b.Type == eventContentModel.BlockField && b.Key != "" && !inLatest[b.Key] {
+			if b.Type == eventContentModel.BlockField && b.Key != "" && !b.Sensitive && !inLatest[b.Key] {
 				latest = append(latest, b.Key)
 				inLatest[b.Key] = true
 			}

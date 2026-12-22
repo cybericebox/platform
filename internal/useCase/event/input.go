@@ -83,6 +83,9 @@ type CreateEventFormAssignmentInput struct {
 	Rule          eventFormModel.Assignment
 	IncludeFuture bool
 	Enabled       bool
+	// BlocksEnabled: nil means by the state of the event: a requirement made while the event runs does not block until the
+	// organizer switches it on (see SetEventFormAssignmentBlocks); before that it blocks from the start.
+	BlocksEnabled *bool
 }
 
 type SubmitEventFormResponseInput struct {

@@ -24,9 +24,18 @@ type AnswerScope string
 const (
 	AnswerScopeParticipant AnswerScope = "participant"
 	AnswerScopeTeam        AnswerScope = "team"
+	// AnswerScopeForm is a file question of a form delivered to a person (a requirement). The owner of such a file is
+	// FormAnswerOwner(form, person): one answer of one person to one form.
+	AnswerScopeForm AnswerScope = "form"
 )
 
-func (s AnswerScope) Valid() bool { return s == AnswerScopeParticipant || s == AnswerScopeTeam }
+func (s AnswerScope) Valid() bool {
+	return s == AnswerScopeParticipant || s == AnswerScopeTeam || s == AnswerScopeForm
+}
+
+// FormAnswerOwner is the owner id the files of one person's answer to one form are attached to: the same pair always gives
+// the same id, and another form or another person never does.
+func FormAnswerOwner(formID, userID uuid.UUID) uuid.UUID { return uuid.NewV5(formID, userID.String()) }
 
 // FileLimitBytes is the size limit of a file question.
 func FileLimitBytes(block eventContentModel.Block) int64 {
@@ -50,8 +59,16 @@ type AnswerFile struct {
 	ContentType string
 	UploadedBy  uuid.UUID
 	OwnerID     uuid.NullUUID
-	AttachedAt  *time.Time
-	CreatedAt   time.Time
+	// FormID is the form of a file of scope "form"; nil for the others.
+	FormID     uuid.NullUUID
+	AttachedAt *time.Time
+	CreatedAt  time.Time
+}
+
+// ForForm marks the upload as an answer to a question of a delivered form.
+func (f AnswerFile) ForForm(formID uuid.UUID) AnswerFile {
+	f.FormID = uuid.NullUUID{UUID: formID, Valid: true}
+	return f
 }
 
 // NewAnswerFile records an upload for a file question.
@@ -83,6 +100,8 @@ func (f AnswerFile) VisibleTo(userID uuid.UUID, teamID *uuid.UUID) bool {
 		return false
 	}
 	switch f.Scope {
+	case AnswerScopeForm:
+		return f.FormID.Valid && f.OwnerID.UUID == FormAnswerOwner(f.FormID.UUID, userID)
 	case AnswerScopeParticipant:
 		return f.OwnerID.UUID == userID
 	case AnswerScopeTeam:

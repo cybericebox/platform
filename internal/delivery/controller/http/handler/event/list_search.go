@@ -75,6 +75,9 @@ func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, status *
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if !h.allowSortKey(ctx, id, private, false, sort) {
+		return
+	}
 	res, err := h.useCase.ListParticipantsTable(ctx, eventUseCase.ParticipantsTableQuery{
 		EventID: id, Status: status, Kind: kind, Search: search, Filters: fields, Sort: sort, Page: page.Page, PageSize: page.PageSize,
 		HideEmails: !private,
@@ -88,6 +91,9 @@ func (h *Handler) listParticipantsTable(ctx *gin.Context, id uuid.UUID, status *
 		items = append(items, toParticipantResponse(p))
 	}
 	maskParticipantEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, items, nil) {
+		return
+	}
 	response.AbortWithData(ctx, participantsTablePageResponse{
 		OffsetPage: pagination.NewOffsetPage(items, res.Total, res.Page, res.PageSize),
 		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},
@@ -107,6 +113,9 @@ func (h *Handler) listTeamsTable(ctx *gin.Context, id uuid.UUID, search string, 
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
+	if !h.allowSortKey(ctx, id, private, true, sort) {
+		return
+	}
 	res, err := h.useCase.ListTeamsTable(ctx, eventUseCase.TeamsTableQuery{EventID: id, Search: search, Filters: fields, Sort: sort, Page: page.Page, PageSize: page.PageSize, HideEmails: !private})
 	if err != nil {
 		tableQueryError(ctx, err)
@@ -117,5 +126,8 @@ func (h *Handler) listTeamsTable(ctx *gin.Context, id uuid.UUID, search string, 
 		items = append(items, toTeamResponse(team))
 	}
 	maskTeamEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, nil, items) {
+		return
+	}
 	response.AbortWithData(ctx, pagination.NewOffsetPage(items, res.Total, res.Page, res.PageSize))
 }

@@ -186,6 +186,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.teams.delete",
 		"event.forms.read",
 		"event.forms.update",
+		"event.requirements.review",
 		"event.tasks.list",
 		"event.tasks.read",
 		"event.tasks.update",
@@ -247,6 +248,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.teams.delete",
 		"event.forms.read",
 		"event.forms.update",
+		"event.requirements.review",
 		"event.tasks.list",
 		"event.tasks.read",
 		"event.tasks.update",
@@ -410,6 +412,7 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.teams.read",
 		"event.teams.update",
 		"event.teams.delete",
+		"event.requirements.review",
 	},
 	"event_lab_operator": {
 		"event.read",

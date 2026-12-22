@@ -433,6 +433,12 @@ func (u *EventUseCase) planCorrection(ctx context.Context, repo IRepository, cor
 			}
 			plan.targets = groupByTeamChallenge(judged)
 		}
+		if target.Kind == eventChallengeModel.CorrectionWithdrawn {
+			// The teams that were told of the withdrawal are told that it is taken back.
+			if plan.openers, err = corrections.Openers(ctx, challenge.ID); err != nil {
+				return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams that opened the question").Err()
+			}
+		}
 		return plan, nil
 	}
 }
@@ -595,6 +601,9 @@ func (u *EventUseCase) applyCorrection(ctx context.Context, repo IRepository, co
 		return recordScoreboardRecalculation(ctx, repo, spec.in.EventID)
 	case eventChallengeModel.CorrectionUndone:
 		if plan.target.Kind != eventChallengeModel.CorrectionAnswerAdded {
+			for _, teamID := range plan.openers {
+				preview.touch(teamID)
+			}
 			return recordScoreboardRecalculation(ctx, repo, spec.in.EventID)
 		}
 	}

@@ -43,6 +43,7 @@ func newPolicyFixture(t *testing.T, previous postgres.EventFormVersion) policyFi
 	f := policyFixture{q: q, uc: newUC(q), eventID: uuid.Must(uuid.NewV7()), formID: uuid.Must(uuid.NewV7()), versionID: uuid.Must(uuid.NewV7())}
 	previous.ID, previous.FormID, previous.EventID = f.versionID, f.formID, f.eventID
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), f.eventID).Return(previous, nil).AnyTimes()
+	q.EXPECT().ListEventRegistrationSensitiveKeys(gomock.Any(), f.eventID).Return(nil, nil).AnyTimes()
 	return f
 }
 

@@ -224,6 +224,8 @@ type ParticipantFormView struct {
 	// filled for the manager editor.
 	RequireExisting, BlockSubmissions bool
 	Answered                          int64
+	// SensitiveRetentionDays: see EventFormView.
+	SensitiveRetentionDays int
 }
 
 // ForParticipant is the form as a participant may see it: no staff-only
@@ -251,6 +253,8 @@ type EventFormView struct {
 	Version              int32
 	Document             eventContentModel.Document
 	CreatedAt, UpdatedAt time.Time
+	// SensitiveRetentionDays is how long after the event the answers to its sensitive questions are kept; 0 when it asks none.
+	SensitiveRetentionDays int
 }
 
 type PendingEventFormView struct {
@@ -260,6 +264,14 @@ type PendingEventFormView struct {
 	Dismissible   bool
 	Gates         []eventFormModel.Capability
 	CreatedAt     time.Time
+	// State is pending, submitted (waits for the organizer) or returned (answer again; ReturnReason says why).
+	State        eventFormModel.State
+	ReturnReason string
+	// DeadlineAt is when it should be done (nil: none); BlocksNow says it holds back what its gates name at this moment;
+	// Overdue says the deadline has passed.
+	DeadlineAt *time.Time
+	BlocksNow  bool
+	Overdue    bool
 }
 
 type EventFormAnswerView struct {
@@ -281,6 +293,19 @@ type EventFormDeliveryView struct {
 	Gates         []eventFormModel.Capability
 	CompletedAt   *time.Time
 	CreatedAt     time.Time
+	// State is where the delivery stands; the reasons are the organizer's words to this person.
+	State                             eventFormModel.State
+	SubmittedAt, ReviewedAt, WaivedAt *time.Time
+	ReviewedBy, WaivedBy              *uuid.UUID
+	ReturnReason, WaiveReason         string
+	// DeadlineAt and Overdue come from the assignment of the delivery.
+	DeadlineAt *time.Time
+	Overdue    bool
+	// AnsweredBy is who answered; for a requirement of a team, the member whose answer is the team's.
+	AnsweredBy *uuid.UUID
+	// TeamID and Members are set for a requirement of a team: the list has one row per team, not per member.
+	TeamID  *uuid.UUID
+	Members int
 }
 
 // EventContentView is the renderer-neutral response for landing and static

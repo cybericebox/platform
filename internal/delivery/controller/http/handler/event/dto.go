@@ -243,9 +243,11 @@ type participantFormResponse struct {
 	Document eventContentModel.Document `json:"Document"`
 	// RequireExisting/BlockSubmissions: the policy for people who answered
 	// before a required field was added; Answered counts them.
-	RequireExisting  bool  `json:"RequireExisting"`
-	BlockSubmissions bool  `json:"BlockSubmissions"`
-	Answered         int64 `json:"Answered"`
+	// SensitiveRetentionDays: the days after the event the answers to sensitive questions are kept (0: none asked).
+	SensitiveRetentionDays int   `json:"SensitiveRetentionDays"`
+	RequireExisting        bool  `json:"RequireExisting"`
+	BlockSubmissions       bool  `json:"BlockSubmissions"`
+	Answered               int64 `json:"Answered"`
 }
 type configureParticipantFormRequest struct {
 	Enabled  bool                       `json:"Enabled"`
@@ -287,6 +289,8 @@ type assignEventFormRequest struct {
 	Rule          eventFormModel.Assignment `json:"Rule"`
 	IncludeFuture bool                      `json:"IncludeFuture"`
 	Enabled       bool                      `json:"Enabled"`
+	// BlocksEnabled: omitted means by the state of the event (not while it runs).
+	BlocksEnabled *bool `json:"BlocksEnabled"`
 }
 
 // eventFormAssignmentSwaggerRequest keeps selector/gate polymorphism opaque
@@ -295,6 +299,15 @@ type eventFormAssignmentSwaggerRequest struct {
 	Rule          any  `json:"Rule"`
 	IncludeFuture bool `json:"IncludeFuture"`
 	Enabled       bool `json:"Enabled"`
+}
+
+type setFormAssignmentBlocksRequest struct {
+	Enabled        bool `json:"Enabled"`
+	ExpectedPeople int  `json:"ExpectedPeople"`
+}
+
+type reviewFormDeliveryRequest struct {
+	Reason string `json:"Reason"`
 }
 
 type scoringProfileResponse struct {
@@ -404,7 +417,7 @@ func (r configureParticipantFormRequest) toInput() eventUseCase.ConfigurePartici
 }
 func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFormResponse {
 	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document,
-		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered}
+		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
 	return participantFormAnswerResponse{UserID: v.UserID, Name: v.Name, Email: v.Email, FormVersion: v.FormVersion, Answers: v.Answers, Document: v.Document, SubmittedAt: v.SubmittedAt}
@@ -414,7 +427,7 @@ func (r createEventFormRequest) toInput() eventUseCase.CreateEventFormInput {
 	return eventUseCase.CreateEventFormInput{Title: r.Title, Enabled: r.Enabled, Required: r.Required, Document: r.Document}
 }
 func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignmentInput {
-	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled}
+	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled, BlocksEnabled: r.BlocksEnabled}
 }
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {
@@ -688,11 +701,13 @@ type eventExerciseResponse struct {
 	StageID *uuid.UUID `json:"StageID"`
 	// SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
 	// comes after) are the place of the big task in the event.
-	SortOrder int32       `json:"SortOrder"`
-	OpenMode  int16       `json:"OpenMode"`
-	OpenAt    *time.Time  `json:"OpenAt"`
-	CloseAt   *time.Time  `json:"CloseAt"`
-	After     []uuid.UUID `json:"After"`
+	SortOrder int32      `json:"SortOrder"`
+	OpenMode  int16      `json:"OpenMode"`
+	OpenAt    *time.Time `json:"OpenAt"`
+	CloseAt   *time.Time `json:"CloseAt"`
+	// OpenedAt is the moment the button of the big task was pressed (by the clock of the database); null until then.
+	OpenedAt *time.Time  `json:"OpenedAt" extensions:"x-nullable"`
+	After    []uuid.UUID `json:"After"`
 	// Narrative is the cover and the story of the pinned version.
 	Narrative eventNarrativeResponse `json:"Narrative"`
 	// W4: version N is the catalog version ordinal, not the event revision.
@@ -1176,7 +1191,7 @@ func (r updateEventChallengeRelationsRequest) toInput() eventUseCase.UpdateEvent
 
 func toEventExerciseResponse(v eventUseCase.EventExerciseView) eventExerciseResponse {
 	out := eventExerciseResponse{ID: v.ID, ExerciseID: v.ExerciseID, ExerciseName: v.ExerciseName, ExerciseVersionID: v.ExerciseVersionID, VariantMode: int16(v.VariantMode), FixedVariantIndex: v.FixedVariantIndex, Revision: v.Revision, Status: int16(v.Status), ReplacesID: v.ReplacesID, SupersededAt: v.SupersededAt, DetachedAt: v.DetachedAt, CreatedAt: v.CreatedAt, StageID: v.StageID,
-		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, After: append([]uuid.UUID{}, v.After...),
+		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, OpenedAt: v.OpenedAt, After: append([]uuid.UUID{}, v.After...),
 		Narrative: eventNarrativeResponse{CoverFileID: v.Narrative.CoverFileID, Story: v.Narrative.Story},
 		Scope:     v.Scope, VersionNumber: v.VersionNumber, LatestVersionID: v.LatestVersionID, LatestVersionNumber: v.LatestVersionNumber, UpdateAvailable: v.UpdateAvailable,
 		Infrastructure: v.Infrastructure, UsesConsole: v.UsesConsole, VariantCount: v.VariantCount, ChallengeCount: v.ChallengeCount, PublishedCount: v.PublishedCount, HasAttempts: v.HasAttempts,

@@ -756,3 +756,50 @@ func TestCorrection_ATeamThatIsHiddenOrCannotSeeTheTaskIsNotTold(t *testing.T) {
 		t.Fatalf("a team that cannot see the task is not told: %v, %+v", err, inbox.sent[sent:])
 	}
 }
+
+// Taking a withdrawal back tells the teams that were told of it, once; switched off, it tells nobody.
+func TestCorrection_UndoingAWithdrawalTellsTheTeamsThatOpenedTheQuestionOnce(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	inbox := &correctionInboxFake{}
+	f.uc.SetCorrectionInbox(inbox)
+	for _, user := range []uuid.UUID{f.red, f.blue} {
+		if _, err := f.submit(t, user, "ICE{one}"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	withdraw := func() uuid.UUID {
+		in := f.input("")
+		in.Mode = eventChallengeModel.WithdrawKeep
+		preview, err := f.uc.PreviewWithdrawQuestion(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.Fingerprint = preview.Fingerprint
+		done, err := f.uc.WithdrawQuestion(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return done.ID
+	}
+	undo := func(id uuid.UUID, notify bool) error {
+		in := f.input("")
+		preview, err := f.uc.PreviewUndoCorrection(ctx, in, id)
+		if err != nil {
+			return err
+		}
+		in.Fingerprint, in.Notify = preview.Fingerprint, notify
+		_, err = f.uc.UndoCorrection(ctx, in, id)
+		return err
+	}
+	if err := undo(withdraw(), false); err != nil || len(inbox.sent) != 0 {
+		t.Fatalf("switched off: %v, told %d", err, len(inbox.sent))
+	}
+	id := withdraw()
+	if err := undo(id, true); err != nil || len(inbox.sent) != 1 || !told(inbox.sent, f.red) || !told(inbox.sent, f.blue) {
+		t.Fatalf("both teams that opened the question are told: %v, %+v", err, inbox.sent)
+	}
+	if err := undo(id, true); err == nil || len(inbox.sent) != 1 {
+		t.Fatalf("a second undo: %v, messages %d", err, len(inbox.sent))
+	}
+}

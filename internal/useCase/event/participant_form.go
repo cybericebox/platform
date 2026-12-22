@@ -38,6 +38,16 @@ func (u *EventUseCase) ConfigureParticipantForm(ctx context.Context, eventID uui
 	}
 	form.Version = version
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
+	earlier, err := u.forms.RegistrationSensitiveKeys(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the participant form").Err()
+	}
+	if err = eventFormModel.KeepSensitive(earlier, form.Document); err != nil {
+		return ParticipantFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
+	if err = u.checkSensitiveNotPicked(ctx, eventID, form.Document.SensitiveKeys()); err != nil {
+		return ParticipantFormView{}, err
+	}
 	var created eventFormRepo.Version
 	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var createErr error
@@ -168,7 +178,7 @@ func (u *EventUseCase) ListParticipantFormAnswers(ctx context.Context, eventID u
 
 func toParticipantFormView(value eventFormRepo.Version) ParticipantFormView {
 	return ParticipantFormView{UpdatedAt: value.CreatedAt, Version: value.Form.Version, Enabled: value.Form.Enabled, Required: value.Form.Required, Document: value.Form.Document,
-		RequireExisting: value.Form.RequireExisting, BlockSubmissions: value.Form.BlockSubmissions}
+		RequireExisting: value.Form.RequireExisting, BlockSubmissions: value.Form.BlockSubmissions, SensitiveRetentionDays: sensitiveDays(value.Form.Document)}
 }
 
 // participantAnswersError maps what the form validation refuses to the API error: a missing required

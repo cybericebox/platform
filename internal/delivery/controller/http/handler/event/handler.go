@@ -146,7 +146,7 @@ type (
 		ConfigureParticipantForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.ConfigureParticipantFormInput) (eventUseCase.ParticipantFormView, error)
 		ListParticipantFormAnswers(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.ParticipantFormAnswerView, error)
 		UploadAnswerFile(ctx context.Context, eventID, actorID uuid.UUID, scope eventFormModel.AnswerScope, fieldKey, name string, r io.Reader) (eventUseCase.AnswerFileView, error)
-		StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID) (io.ReadCloser, eventUseCase.AnswerFileView, error)
+		StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID, private bool) (io.ReadCloser, eventUseCase.AnswerFileView, error)
 		InviteParticipants(ctx context.Context, eventID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		InviteTeamMembers(ctx context.Context, eventID, teamID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		ResendParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) (eventUseCase.ParticipantInvitationResult, error)
@@ -193,6 +193,13 @@ type (
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
+		SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		SensitiveFormKeys(ctx context.Context, eventID, formID uuid.UUID) (map[string]bool, error)
+		SensitiveTeamKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
+		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
+		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
+		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
 		SetIndividualParticipantHidden(ctx context.Context, eventID, userID uuid.UUID, hidden bool) error
@@ -426,6 +433,12 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.requireRead, h.listFormAnswers)
 		manage.GET("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormDeliveries)
 		manage.POST("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.assignForm)
+		manage.GET("forms/:formID/assignments", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormAssignments)
+		manage.GET("forms/:formID/assignments/:assignmentID/impact", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.formAssignmentImpact)
+		manage.PUT("forms/:formID/assignments/:assignmentID/blocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentBlocks)
+		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
+		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
+		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
 		manage.GET("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getLifecycle)
 		manage.GET("lifecycle/changes", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.listScheduleChanges)
 		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getReadiness)
@@ -1196,6 +1209,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, true, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listTeamsTable(ctx, id, search, fields, private)
 		return
@@ -1210,6 +1226,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 		items = append(items, toTeamResponse(team))
 	}
 	maskTeamEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, nil, items) {
+		return
+	}
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total))
 }
 
@@ -1320,11 +1339,21 @@ func (h *Handler) listParticipantFormAnswers(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	var sensitive map[string]bool
+	if !private {
+		keys, keysErr := h.useCase.SensitiveRegistrationKeys(ctx, id)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
+		sensitive = keys
+	}
 	out := make([]participantFormAnswerResponse, 0, len(values))
 	for _, value := range values {
 		item := toParticipantFormAnswerResponse(value)
 		if !private {
 			item.Email = dispatchModel.MaskEmail(item.Email)
+			item.Answers = eventContentModel.WithoutSensitiveAnswers(item.Answers, sensitive)
 		}
 		out = append(out, item)
 	}
@@ -1467,8 +1496,14 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 		return
 	}
 	if !private {
+		keys, keysErr := h.useCase.SensitiveFormKeys(ctx, id, formID)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
 		for i := range values {
 			values[i].Email = dispatchModel.MaskEmail(values[i].Email)
+			values[i].Answers = eventContentModel.WithoutSensitiveAnswers(values[i].Answers, keys)
 		}
 	}
 	response.AbortWithData(ctx, values)
@@ -1531,6 +1566,178 @@ func (h *Handler) assignForm(ctx *gin.Context) {
 	}
 	response.AbortWithData(ctx, gin.H{"ok": true})
 }
+
+func (h *Handler) formIDs(ctx *gin.Context) (eventID, formID, assignmentID uuid.UUID, ok bool) {
+	eventID, ok = parseEventID(ctx)
+	if !ok {
+		return
+	}
+	var err error
+	if formID, err = uuid.FromString(ctx.Param("formID")); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return eventID, formID, assignmentID, false
+	}
+	if raw := ctx.Param("assignmentID"); raw != "" {
+		if assignmentID, err = uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return eventID, formID, assignmentID, false
+		}
+	}
+	return eventID, formID, assignmentID, true
+}
+
+// listFormAssignments godoc
+// @Summary List the delivery rules of an event form
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments [get]
+func (h *Handler) listFormAssignments(ctx *gin.Context) {
+	id, formID, _, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	values, err := h.useCase.ListEventFormAssignments(ctx, id, formID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, values)
+}
+
+// formAssignmentImpact godoc
+// @Summary How many people and teams a requirement would stop if it blocked now
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/impact [get]
+func (h *Handler) formAssignmentImpact(ctx *gin.Context) {
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	value, err := h.useCase.GetEventFormAssignmentImpact(ctx, id, formID, assignmentID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
+}
+
+// setFormAssignmentBlocks godoc
+// @Summary Switch the gates of a requirement on or off
+// @Description Switching on carries ExpectedPeople, the number the organizer saw in the impact; if it has changed the request is refused and the numbers now are in the error.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Param body body setFormAssignmentBlocksRequest true "blocks"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks [put]
+func (h *Handler) setFormAssignmentBlocks(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	var req setFormAssignmentBlocksRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	value, err := h.useCase.SetEventFormAssignmentBlocks(ctx, id, formID, assignmentID, req.Enabled, req.ExpectedPeople, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
+}
+
+// reviewFormDelivery decides on the delivery of one person: accept an answer, return it with a reason, or waive the form.
+func (h *Handler) reviewFormDelivery(action eventUseCase.ReviewAction) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		id, ok := parseEventID(ctx)
+		if !ok {
+			return
+		}
+		formID, err := uuid.FromString(ctx.Param("formID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		userID, err := uuid.FromString(ctx.Param("userID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		var req reviewFormDeliveryRequest
+		if action != eventUseCase.ReviewAccept {
+			if err = ctx.ShouldBindJSON(&req); err != nil {
+				response.AbortWithBadRequest(ctx, err)
+				return
+			}
+		}
+		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		if !ok {
+			response.AbortWithUnauthenticated(ctx)
+			return
+		}
+		view, err := h.useCase.ReviewEventFormDelivery(ctx, id, formID, userID, action, req.Reason, claims.UserID)
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+		response.AbortWithData(ctx, view)
+	}
+}
+
+// acceptFormDelivery godoc
+// @Summary Accept the answer of a person to a form that is checked
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/accept [post]
+func acceptFormDeliveryDoc() {}
+
+// returnFormDelivery godoc
+// @Summary Return the answer of a person with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/return [post]
+func returnFormDeliveryDoc() {}
+
+// waiveFormDelivery godoc
+// @Summary Waive a form for a person, with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/waive [post]
+func waiveFormDeliveryDoc() {}
 
 // getScoringProfile godoc
 // @Summary Get the event scoring profile
@@ -2225,6 +2432,9 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, false, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listParticipantsTable(ctx, id, status, kind, search, fields, private)
 		return
@@ -2248,6 +2458,9 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 		items = append(items, toParticipantResponse(p))
 	}
 	maskParticipantEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, items, nil) {
+		return
+	}
 	response.AbortWithData(ctx, participantsPageResponse{
 		CursorPage: pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total),
 		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},

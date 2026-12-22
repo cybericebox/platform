@@ -13,6 +13,7 @@ import (
 )
 
 type Querier interface {
+	AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error)
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// The stored role of an active person (no row: not found or cannot hold access).
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
@@ -107,6 +108,7 @@ type Querier interface {
 	CollectLabClientIPWindows(ctx context.Context, arg CollectLabClientIPWindowsParams) ([]CollectLabClientIPWindowsRow, error)
 	// The task exists: the save is done.
 	CompleteAssistantSave(ctx context.Context, arg CompleteAssistantSaveParams) (int64, error)
+	// An answer that needs no check: the delivery is accepted at once.
 	CompleteEventFormDelivery(ctx context.Context, arg CompleteEventFormDeliveryParams) (int64, error)
 	CompleteRequestIdempotency(ctx context.Context, arg CompleteRequestIdempotencyParams) (int64, error)
 	CompleteSignalHookExecution(ctx context.Context, arg CompleteSignalHookExecutionParams) (int64, error)
@@ -149,6 +151,8 @@ type Querier interface {
 	// keeps the event exercise and its challenges). The moderators team takes no
 	// variant slot.
 	CountEventExerciseVariantTeams(ctx context.Context, eventExerciseID uuid.UUID) ([]CountEventExerciseVariantTeamsRow, error)
+	// Who the requirement would stop if it blocked now: the admitted people whose delivery still holds, and their teams.
+	CountEventFormAssignmentImpact(ctx context.Context, assignmentID uuid.UUID) (CountEventFormAssignmentImpactRow, error)
 	// Active attachments whose pinned set has a lab topology: they block turning
 	// the event's infrastructure off.
 	CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error)
@@ -170,6 +174,8 @@ type Querier interface {
 	// Every set that still points at the stage (detached ones too: the foreign key would refuse the delete).
 	CountEventStageSets(ctx context.Context, stageID uuid.NullUUID) (int32, error)
 	CountEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error)
+	// How many teams answered one of the questions.
+	CountEventTeamsAnsweredAny(ctx context.Context, arg CountEventTeamsAnsweredAnyParams) (int64, error)
 	// Mirrors ListEventTeams' search, admission and field filters for the management list.
 	CountEventTeamsFiltered(ctx context.Context, arg CountEventTeamsFilteredParams) (int64, error)
 	// Mirrors ListEventTeamsTable's filters.
@@ -675,6 +681,9 @@ type Querier interface {
 	GetEventFlagFilter(ctx context.Context, arg GetEventFlagFilterParams) (EventFlagFilter, error)
 	GetEventForm(ctx context.Context, arg GetEventFormParams) (GetEventFormRow, error)
 	GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswerParams) (EventFormAnswer, error)
+	GetEventFormAssignmentOfForm(ctx context.Context, arg GetEventFormAssignmentOfFormParams) (EventFormAssignment, error)
+	GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error)
+	GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUID) (string, error)
 	GetEventFormDelivery(ctx context.Context, arg GetEventFormDeliveryParams) (EventFormDelivery, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
@@ -1205,6 +1214,8 @@ type Querier interface {
 	// kind: all_participants (approved and pending) | approved | pending |
 	// captains | teams | participants | staff.
 	ListEventBroadcastAudience(ctx context.Context, arg ListEventBroadcastAudienceParams) ([]ListEventBroadcastAudienceRow, error)
+	// The rules that pick people by an answer: which form, which question.
+	ListEventByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]ListEventByAnswerAudiencesRow, error)
 	// Published exercises an event may attach: its own and the catalog entries
 	// available to it. attached: the event already uses it or its fork family.
 	ListEventCatalog(ctx context.Context, arg ListEventCatalogParams) ([]ListEventCatalogRow, error)
@@ -1252,11 +1263,14 @@ type Querier interface {
 	ListEventFlagFilters(ctx context.Context, eventID uuid.UUID) ([]ListEventFlagFiltersRow, error)
 	ListEventFormAnswers(ctx context.Context, arg ListEventFormAnswersParams) ([]ListEventFormAnswersRow, error)
 	ListEventFormAssignmentsByTrigger(ctx context.Context, arg ListEventFormAssignmentsByTriggerParams) ([]EventFormAssignment, error)
+	ListEventFormAssignmentsOfForm(ctx context.Context, arg ListEventFormAssignmentsOfFormParams) ([]EventFormAssignment, error)
 	// Per form: deliveries assigned and completed in the window, and the answers
 	// submitted (the registration form is answered without a delivery).
 	ListEventFormCompletion(ctx context.Context, arg ListEventFormCompletionParams) ([]ListEventFormCompletionRow, error)
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
+	// The keys of the sensitive questions of every version of one form.
+	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).
@@ -1372,6 +1386,8 @@ type Querier interface {
 	ListEventRegistrationDays(ctx context.Context, arg ListEventRegistrationDaysParams) ([]ListEventRegistrationDaysRow, error)
 	// Versions of the event's registration form (at most one form per event).
 	ListEventRegistrationFormVersions(ctx context.Context, eventID uuid.UUID) ([]ListEventRegistrationFormVersionsRow, error)
+	// The keys of the sensitive questions of every version of the registration form of the event.
+	ListEventRegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error)
 	ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]EventRegistrySecret, error)
 	// The secrets the periodic check covers: those of events that are not finished and not archived.
 	ListEventRegistrySecretsToCheck(ctx context.Context, now time.Time) ([]ListEventRegistrySecretsToCheckRow, error)
@@ -1438,6 +1454,7 @@ type Querier interface {
 	// averages from the sums, restarts, ready samples, last pod phase.
 	ListEventTeamLabUsageMinutes(ctx context.Context, arg ListEventTeamLabUsageMinutesParams) ([]ListEventTeamLabUsageMinutesRow, error)
 	ListEventTeamMembers(ctx context.Context, arg ListEventTeamMembersParams) ([]ListEventTeamMembersRow, error)
+	ListEventTeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error)
 	// Per VPN client (participant) and minute: traffic of the minute and the
 	// samples that saw the peer connected.
 	ListEventTeamVPNClientMinutes(ctx context.Context, arg ListEventTeamVPNClientMinutesParams) ([]ListEventTeamVPNClientMinutesRow, error)
@@ -2138,6 +2155,11 @@ type Querier interface {
 	LockEventForLiveScreenChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Serializes team creation inside one event while the surrounding UoW is open.
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Publishing a version and giving a rule are decided on the same form: they take turns.
+	LockEventForm(ctx context.Context, arg LockEventFormParams) error
+	// Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
+	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
+	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
 	LockEventPreviewOwner(ctx context.Context, lockKey string) error
 	LockEventStageRuntimeSelection(ctx context.Context, arg LockEventStageRuntimeSelectionParams) (EventStageLabRuntimeMembership, error)
 	// Locks one team challenge so an annulment serializes with submission-time
@@ -2246,6 +2268,9 @@ type Querier interface {
 	OpenTimedOutEventLabRevealBarriers(ctx context.Context, arg OpenTimedOutEventLabRevealBarriersParams) (int64, error)
 	// Whether a row of another digest already maps this tag: CreateImage refuses then instead of re-pointing the tag.
 	PlatformImageTagTakenByOtherDigest(ctx context.Context, arg PlatformImageTagTakenByOtherDigestParams) (bool, error)
+	// A requirement of a team as a whole: what happened to the delivery of one member (an answer, a decision) happens to the
+	// deliveries of the other members of the same team.
+	PropagateEventFormDeliveryToTeam(ctx context.Context, arg PropagateEventFormDeliveryToTeamParams) (int64, error)
 	// Ready -> Published for board-published challenges. A challenge without a lab
 	// binding is static and opens at once; one with a binding is infrastructure
 	// and opens only when the caller passes the event's strict barrier.
@@ -2359,6 +2384,14 @@ type Querier interface {
 	PurgeSecondFactorPending(ctx context.Context, arg PurgeSecondFactorPendingParams) (int64, error)
 	// The counts of enrolment starts of a window that ended (the window is an hour long) hold nothing worth keeping.
 	PurgeSecondFactorStarts(ctx context.Context, arg PurgeSecondFactorStartsParams) (int64, error)
+	// The files uploaded to sensitive questions, on the same terms: the references go and media GC reclaims the blobs.
+	PurgeSensitiveAnswerFiles(ctx context.Context, arg PurgeSensitiveAnswerFilesParams) (int64, error)
+	// The answers to sensitive questions (a field block with "sensitive": true) of events that ended before the cutoff, and of
+	// applications rejected before it: the keys go from the answers, the rest of the answer stays. The end is the effective
+	// finish, as in PurgeEventFormAnswers. A row without a sensitive key left matches no more.
+	PurgeSensitiveFormAnswers(ctx context.Context, arg PurgeSensitiveFormAnswersParams) (int64, error)
+	// The same for the answers of the team fields.
+	PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensitiveTeamFieldsParams) (int64, error)
 	PurgeSignInAttempts(ctx context.Context, arg PurgeSignInAttemptsParams) (int64, error)
 	// Accounts whose registration was never finished (invited or self sign-up)
 	// whose creation and last (re)sent invitation are both before
@@ -2424,6 +2457,8 @@ type Querier interface {
 	RefundUserTOTPAttempt(ctx context.Context, arg RefundUserTOTPAttemptParams) error
 	RegistrationsByDaySince(ctx context.Context, createdAt time.Time) ([]RegistrationsByDaySinceRow, error)
 	ReleaseClusterReservationUnit(ctx context.Context, arg ReleaseClusterReservationUnitParams) error
+	// The files uploaded to questions that are removed from the team fields; media GC reclaims the blobs.
+	ReleaseEventTeamAnswerFiles(ctx context.Context, arg ReleaseEventTeamAnswerFilesParams) (int64, error)
 	// A claimed message that was not sent: gives the slot back and keeps the
 	// provider error (empty = not a provider error, the last one stays).
 	ReleasePlatformSMTPSend(ctx context.Context, arg ReleasePlatformSMTPSendParams) error
@@ -2432,6 +2467,8 @@ type Querier interface {
 	RemoveEventParticipantFromEvent(ctx context.Context, arg RemoveEventParticipantFromEventParams) (int64, error)
 	RemoveEventSetRuntimeSelections(ctx context.Context, arg RemoveEventSetRuntimeSelectionsParams) error
 	RemoveEventStageRuntimeSelections(ctx context.Context, stageID uuid.UUID) error
+	// The answers to questions that are removed from the team fields.
+	RemoveEventTeamAnswers(ctx context.Context, arg RemoveEventTeamAnswersParams) (int64, error)
 	RemoveEventTeamStands(ctx context.Context, arg RemoveEventTeamStandsParams) error
 	// Gives the rollups' rows that were built from telemetry still carrying the client name the pseudonym. A row whose
 	// pseudonymous twin exists already is dropped instead of renamed (the primary keys would collide).
@@ -2509,6 +2546,7 @@ type Querier interface {
 	RetryFailedLabBinding(ctx context.Context, arg RetryFailedLabBindingParams) (int64, error)
 	RetrySignalHookExecution(ctx context.Context, arg RetrySignalHookExecutionParams) (int64, error)
 	RetrySignalOutbox(ctx context.Context, arg RetrySignalOutboxParams) (int64, error)
+	ReturnEventFormDelivery(ctx context.Context, arg ReturnEventFormDeliveryParams) (int64, error)
 	// A decided case takes a new decision over the old one (the old one stays in fair_play_case_decisions).
 	ReviseFairPlayCase(ctx context.Context, arg ReviseFairPlayCaseParams) (uuid.UUID, error)
 	// "Disable": the screen has no working link afterwards.
@@ -2613,6 +2651,7 @@ type Querier interface {
 	// A set is shown or hidden as a whole: its tasks share one infrastructure.
 	SetEventExerciseChallengesPublished(ctx context.Context, arg SetEventExerciseChallengesPublishedParams) error
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
+	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	// Recompute of an event's lab telemetry rollups from the archive
 	// (docs/LAB-TRAFFIC-ACCOUNTING.md): a hold that keeps the jobs away, a reset
 	// of the derived tables and cursors, and a restore of archived raw rows.
@@ -2673,12 +2712,16 @@ type Querier interface {
 	// Stores a new setup that waits for its first code, replacing an older unconfirmed one. No row when the person already
 	// has a confirmed authenticator app.
 	StartUserTOTP(ctx context.Context, arg StartUserTOTPParams) (int64, error)
+	// An answer that waits for the organizer: it still holds what the form blocks.
+	SubmitEventFormDelivery(ctx context.Context, arg SubmitEventFormDeliveryParams) (int64, error)
 	// What a user (or, with a nil user, anybody in the team) did against one task
 	// before a moment. Keep lab-only rows separate from participant observations:
 	// their packets cannot supply missing participant response evidence.
 	// A teammate's known date must not hide another participant's missing date.
 	SummarizeLabTouches(ctx context.Context, arg SummarizeLabTouchesParams) ([]SummarizeLabTouchesRow, error)
 	SupersedeEventExercise(ctx context.Context, arg SupersedeEventExerciseParams) (int64, error)
+	// A member who joins a team that has already answered a requirement of the team gets its state.
+	SyncEventFormDeliveryFromTeam(ctx context.Context, arg SyncEventFormDeliveryFromTeamParams) (int64, error)
 	TearDownEventStandRollout(ctx context.Context, arg TearDownEventStandRolloutParams) error
 	// A time only. The write is skipped while the stored time is under a minute
 	// old, so a burst of requests costs one row update.
@@ -2885,6 +2928,7 @@ type Querier interface {
 	UserTOTPExists(ctx context.Context) (bool, error)
 	VacateEventChallengeGroupOrders(ctx context.Context, eventID uuid.UUID) error
 	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
+	WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error)
 	// An organiser waives the page for one person at the current version: who, when and why stay.
 	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
 	// Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.

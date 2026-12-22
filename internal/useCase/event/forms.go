@@ -92,6 +92,20 @@ func (u *EventUseCase) GetOwnEventForm(ctx context.Context, eventID, formID, use
 // UpdateEventForm publishes a new immutable document version. Existing
 // deliveries retain their prior version and answers remain interpretable.
 func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormInput) (EventFormView, error) {
+	var view EventFormView
+	err := u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		view, updateErr = tx.updateEventForm(ctx, eventID, formID, in)
+		return updateErr
+	})
+	return view, err
+}
+
+func (u *EventUseCase) updateEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormInput) (EventFormView, error) {
+	// The form is locked first: a version published now and a rule given now are checked against each other.
+	if err := u.forms.LockForm(ctx, eventID, formID); err != nil {
+		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+	}
 	current, err := u.forms.GetForm(ctx, eventID, formID)
 	if err != nil {
 		return EventFormView{}, err
@@ -106,6 +120,24 @@ func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid
 	next := eventFormModel.Form{Version: current.Current.Form.Version + 1, Enabled: in.Enabled, Required: in.Required, Document: in.Document}
 	if err = validateSurveyForm(next); err != nil {
 		return EventFormView{}, err
+	}
+	previous, err := u.forms.FormSensitiveKeys(ctx, formID)
+	if err != nil {
+		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the form").Err()
+	}
+	if err = eventFormModel.KeepSensitive(previous, next.Document); err != nil {
+		return EventFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
+	if len(next.FileFields()) > 0 {
+		assignments, listErr := u.forms.ListAssignments(ctx, eventID, formID)
+		if listErr != nil {
+			return EventFormView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the assignments of the form").Err()
+		}
+		for _, assignment := range assignments {
+			if err = eventFormModel.FileNeedsReview(next, assignment.Rule.Review); err != nil {
+				return EventFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+			}
+		}
 	}
 	now := time.Now().UTC()
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
@@ -149,11 +181,67 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event form deliveries").Err()
 	}
-	result := make([]EventFormDeliveryView, 0, len(deliveries))
+	assignments, err := u.forms.ListAssignments(ctx, eventID, formID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the assignments of the form").Err()
+	}
+	deadlines := make(map[uuid.UUID]*time.Time, len(assignments))
+	teamSubject := make(map[uuid.UUID]bool, len(assignments))
+	for _, assignment := range assignments {
+		deadlines[assignment.ID] = assignment.Rule.Deadline
+		teamSubject[assignment.ID] = assignment.Rule.Subject.ForTeam()
+	}
+	teamOf := map[uuid.UUID]uuid.UUID{}
 	for _, delivery := range deliveries {
-		result = append(result, EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt})
+		if teamSubject[delivery.AssignmentID] {
+			candidates, cerr := u.forms.ListRecipientCandidates(ctx, eventID)
+			if cerr != nil {
+				return nil, model.ErrPlatform.WithError(cerr).WithMessage("Failed to list the teams of the deliveries").Err()
+			}
+			for _, candidate := range candidates {
+				if candidate.TeamID != nil {
+					teamOf[candidate.UserID] = *candidate.TeamID
+				}
+			}
+			break
+		}
+	}
+	now := time.Now().UTC()
+	result := make([]EventFormDeliveryView, 0, len(deliveries))
+	// A requirement of a team is one row per team: the delivery of the member who answered stands for it (the
+	// first one while nobody has), so the reviewer sees the team once; Members is how many people it covers.
+	type teamKey struct{ assignment, team uuid.UUID }
+	grouped := map[teamKey]int{}
+	for _, delivery := range deliveries {
+		deadline := deadlines[delivery.AssignmentID]
+		var teamID *uuid.UUID
+		if team, ok := teamOf[delivery.UserID]; ok && teamSubject[delivery.AssignmentID] {
+			teamID = &team
+			key := teamKey{delivery.AssignmentID, team}
+			if at, seen := grouped[key]; seen {
+				result[at].Members++
+				if delivery.AnsweredBy != nil && delivery.UserID == *delivery.AnsweredBy && result[at].UserID != *delivery.AnsweredBy {
+					members := result[at].Members
+					result[at] = toListedDeliveryView(delivery, deadline, teamID, now)
+					result[at].Members = members
+				}
+				continue
+			}
+			grouped[key] = len(result)
+		}
+		view := toListedDeliveryView(delivery, deadline, teamID, now)
+		if teamID != nil {
+			view.Members = 1
+		}
+		result = append(result, view)
 	}
 	return result, nil
+}
+
+func toListedDeliveryView(delivery eventFormRepo.Delivery, deadline *time.Time, teamID *uuid.UUID, now time.Time) EventFormDeliveryView {
+	return EventFormDeliveryView{TeamID: teamID, DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt, AnsweredBy: delivery.AnsweredBy,
+		State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
+		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason}
 }
 
 func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
@@ -161,10 +249,24 @@ func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid
 }
 
 func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
-	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
+	if err := u.forms.LockForm(ctx, eventID, formID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+	}
+	form, err := u.forms.GetForm(ctx, eventID, formID)
+	if err != nil {
 		return err
 	}
-	assignment, err := u.forms.CreateAssignment(ctx, eventFormRepo.Assignment{ID: uuid.Must(uuid.NewV7()), EventID: eventID, FormID: formID, Rule: in.Rule}, in.IncludeFuture, in.Enabled, time.Now().UTC())
+	if err = u.checkAudienceNotSensitive(ctx, eventID, in.Rule.Audience); err != nil {
+		return err
+	}
+	if err = eventFormModel.FileNeedsReview(form.Current.Form, in.Rule.Review); err != nil {
+		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
+	blocks, err := u.blocksOnCreation(ctx, eventID, in.BlocksEnabled)
+	if err != nil {
+		return err
+	}
+	assignment, err := u.forms.CreateAssignment(ctx, eventFormRepo.Assignment{ID: uuid.Must(uuid.NewV7()), EventID: eventID, FormID: formID, Rule: in.Rule, BlocksEnabled: blocks}, in.IncludeFuture, in.Enabled, time.Now().UTC())
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to assign event form").Err()
 	}
@@ -183,7 +285,7 @@ func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid
 	}
 	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormAssigned,
 		ObjectType: eventJournalModel.ObjectForm, ObjectID: formID,
-		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture}})
+		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture, "blocks": blocks}})
 }
 
 func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userID uuid.UUID) ([]PendingEventFormView, error) {
@@ -193,18 +295,46 @@ func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userI
 	}
 	out := make([]PendingEventFormView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt})
+		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason,
+			DeadlineAt: row.Deadline, BlocksNow: eventFormModel.BlocksNow(row.BlocksEnabled, row.Deadline, row.AfterDeadline, time.Now().UTC()), Overdue: eventFormModel.Overdue(row.Deadline, false, time.Now().UTC())})
 	}
 	return out, nil
 }
 
 func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, formID, userID uuid.UUID, in SubmitEventFormResponseInput) error {
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		return tx.submitEventFormResponse(ctx, eventID, formID, userID, in)
+	})
+}
+
+// lockedDelivery reads the delivery of a person and takes the row locks of an answer or a decision on it (for a requirement
+// of a team, the deliveries of the whole team, in the order of user_id), then reads it again: the state it returns is the one
+// nobody else can change until the end of the transaction.
+func (u *EventUseCase) lockedDelivery(ctx context.Context, eventID, formID, userID uuid.UUID) (eventFormRepo.Delivery, error) {
 	delivery, err := u.forms.GetDelivery(ctx, eventID, formID, userID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
-			return participantModel.ErrEventFormNotFoundForAnswer.Err()
+			return eventFormRepo.Delivery{}, participantModel.ErrEventFormNotFoundForAnswer.Err()
 		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+	}
+	subject, err := u.forms.SubjectOf(ctx, delivery.AssignmentID)
+	if err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read who the form is for").Err()
+	}
+	if err = u.forms.LockDeliveryGroup(ctx, eventID, delivery.AssignmentID, userID, subject.ForTeam()); err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form delivery").Err()
+	}
+	if delivery, err = u.forms.GetDelivery(ctx, eventID, formID, userID); err != nil {
+		return eventFormRepo.Delivery{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+	}
+	return delivery, nil
+}
+
+func (u *EventUseCase) submitEventFormResponse(ctx context.Context, eventID, formID, userID uuid.UUID, in SubmitEventFormResponseInput) error {
+	delivery, err := u.lockedDelivery(ctx, eventID, formID, userID)
+	if err != nil {
+		return err
 	}
 	if delivery.FormVersionID != in.FormVersionID {
 		return model.ErrPlatform.WithMessage("Event form version does not match its delivery").Err()
@@ -213,28 +343,158 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get delivered event form version").Err()
 	}
-	if err = version.Form.ValidateAnswers(in.Answers); err != nil {
+	bound, err := bindFormAnswerFiles(ctx, u.answerFiles, eventID, formID, userID, version.Form, in.Answers)
+	if err != nil {
+		return err
+	}
+	if err = version.Form.ValidateAnswers(bound.values); err != nil {
 		return participantAnswersError(err)
 	}
+	review, err := u.forms.ReviewOf(ctx, delivery.AssignmentID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read how the form is checked").Err()
+	}
+	next, err := eventFormModel.OnSubmit(delivery.State, review)
+	if err != nil {
+		return participantModel.ErrEventFormAnswerLocked.Err()
+	}
 	now := time.Now().UTC()
-	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: in.Answers, SubmittedAt: now}); err != nil {
+	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: bound.values, SubmittedAt: now}); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save event form response").Err()
 	}
-	if _, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
+	if err = bound.attach(ctx, u.answerFiles, eventID, eventFormModel.AnswerScopeForm, eventFormModel.FormAnswerOwner(formID, userID)); err != nil {
+		return err
+	}
+	var changed bool
+	if next == eventFormModel.StateSubmitted {
+		if changed, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to hand the event form response in for a check").Err()
+		}
+	} else if changed, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to complete event form delivery").Err()
+	}
+	// An answer without a check may be corrected after it was accepted: nothing changes in the delivery then.
+	if !changed && !(next == eventFormModel.StateAccepted && delivery.State == eventFormModel.StateAccepted) {
+		// The delivery moved on between the read and the write: the answer is not kept (the transaction is rolled back).
+		return participantModel.ErrEventFormAnswerLocked.Err()
+	}
+	return u.followTeam(ctx, delivery.AssignmentID, version.ID, userID)
+}
+
+// followTeam gives the other members of the team the state of the delivery of one member when the requirement is of a team as a
+// whole: an answer or a decision on one delivery is the team's.
+func (u *EventUseCase) followTeam(ctx context.Context, assignmentID, formVersionID, userID uuid.UUID) error {
+	subject, err := u.forms.SubjectOf(ctx, assignmentID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read who the form is for").Err()
+	}
+	if !subject.ForTeam() {
+		return nil
+	}
+	if err = u.forms.PropagateToTeam(ctx, formVersionID, userID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to give the answer to the team").Err()
 	}
 	return nil
 }
 
-func toEventFormView(value eventFormRepo.Form) EventFormView {
-	return EventFormView{ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt}
+// ReviewAction is what an organizer does with the delivery of one person.
+type ReviewAction string
+
+const (
+	ReviewAccept ReviewAction = "accept"
+	ReviewReturn ReviewAction = "return"
+	ReviewWaive  ReviewAction = "waive"
+)
+
+// ReviewEventFormDelivery accepts or returns an answer that waits for a check, or waives what a person has still to do.
+// A return and a waiver need a reason; every decision is in the journal (who, whom, why). Nobody answers in the name of
+// a person: the organizer can only let the person off.
+func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action ReviewAction, reason string, by uuid.UUID) (EventFormDeliveryView, error) {
+	form, err := u.forms.GetForm(ctx, eventID, formID)
+	if err != nil {
+		return EventFormDeliveryView{}, err
+	}
+	var cleaned string
+	if action == ReviewReturn || action == ReviewWaive {
+		if cleaned, err = eventFormModel.CleanReason(reason); err != nil {
+			return EventFormDeliveryView{}, participantModel.ErrEventFormReasonInvalid.Err()
+		}
+	}
+	var view EventFormDeliveryView
+	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		delivery, getErr := tx.lockedDelivery(ctx, eventID, formID, userID)
+		if getErr != nil {
+			return getErr
+		}
+		now := time.Now().UTC()
+		var (
+			next          eventFormModel.State
+			changed       bool
+			journalAction string
+			transitionErr error
+		)
+		switch action {
+		case ReviewAccept:
+			if next, transitionErr = eventFormModel.OnAccept(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Accept(ctx, delivery.FormVersionID, userID, by, now)
+			}
+			journalAction = eventJournalModel.ActionRequirementAccepted
+		case ReviewReturn:
+			if next, transitionErr = eventFormModel.OnReturn(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Return(ctx, delivery.FormVersionID, userID, by, now, cleaned)
+			}
+			journalAction = eventJournalModel.ActionRequirementReturned
+		case ReviewWaive:
+			if next, transitionErr = eventFormModel.OnWaive(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Waive(ctx, delivery.FormVersionID, userID, by, now, cleaned)
+			}
+			journalAction = eventJournalModel.ActionRequirementWaived
+		default:
+			return participantModel.ErrEventFormReviewTransition.Err()
+		}
+		if transitionErr != nil || (getErr == nil && !changed) {
+			return participantModel.ErrEventFormReviewTransition.Err()
+		}
+		if getErr != nil {
+			return model.ErrPlatform.WithError(getErr).WithMessage("Failed to decide on the event form answer").Err()
+		}
+		if journalErr := tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: journalAction,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: form.Title,
+			Before: eventJournalModel.Facts{"state": string(delivery.State)},
+			After:  eventJournalModel.Facts{"state": string(next), "person": userID}, Reason: cleaned}); journalErr != nil {
+			return journalErr
+		}
+		if followErr := tx.followTeam(ctx, delivery.AssignmentID, delivery.FormVersionID, userID); followErr != nil {
+			return followErr
+		}
+		updated, readErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
+		if readErr != nil {
+			return model.ErrPlatform.WithError(readErr).WithMessage("Failed to read the event form delivery").Err()
+		}
+		view = toEventFormDeliveryView(updated)
+		return nil
+	})
+	return view, err
 }
 
-// validateSurveyForm checks a survey: file questions exist only in the
-// participant form and team fields, where uploads are bound to their answers.
+func toEventFormDeliveryView(delivery eventFormRepo.Delivery) EventFormDeliveryView {
+	return EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
+		State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
+		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason, AnsweredBy: delivery.AnsweredBy}
+}
+
+func toEventFormView(value eventFormRepo.Form) EventFormView {
+	return EventFormView{ID: value.ID, EventID: value.EventID, Title: value.Title, Enabled: value.Enabled, Required: value.Required, CurrentVersionID: value.Current.ID, Version: value.Current.Form.Version, Document: value.Current.Form.Document, CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt,
+		SensitiveRetentionDays: sensitiveDays(value.Current.Form.Document)}
+}
+
+// validateSurveyForm checks a form that is delivered: its file questions are all sensitive (deleted 30 days after the event).
 func validateSurveyForm(form eventFormModel.Form) error {
-	if len(form.FileFields()) > 0 {
-		return participantModel.ErrParticipantFormInvalid.WithMessage("survey forms cannot have file questions").Err()
+	// A file is asked only as a sensitive question: a document with no deletion date is never collected.
+	for key, field := range form.FileFields() {
+		if !field.Sensitive {
+			return participantModel.ErrParticipantFormInvalid.WithMessage("a file question of a form must be sensitive: " + key).Err()
+		}
 	}
 	if err := form.Validate(); err != nil {
 		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()

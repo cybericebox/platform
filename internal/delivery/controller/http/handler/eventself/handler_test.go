@@ -89,6 +89,10 @@ type fakeUseCase struct {
 	block        func(context.Context, uuid.UUID, eventUseCase.ResultsBlockRef, eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 }
 
+func (f fakeUseCase) UploadOwnFormAnswerFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
+	return eventUseCase.AnswerFileView{}, nil
+}
+
 func (f fakeUseCase) UploadOwnAnswerFile(context.Context, uuid.UUID, uuid.UUID, eventFormModel.AnswerScope, string, string, io.Reader) (eventUseCase.AnswerFileView, error) {
 	return eventUseCase.AnswerFileView{}, f.readErr
 }

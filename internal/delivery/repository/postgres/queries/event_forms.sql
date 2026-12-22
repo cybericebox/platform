@@ -128,12 +128,14 @@ ORDER BY answer.submitted_at DESC, answer.user_id ASC;
 -- name: CreateEventFormAssignment :one
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
-    presentation, dismissible, gates, at, enabled, created_at, updated_at
+    presentation, dismissible, gates, at, enabled, created_at, updated_at, review,
+    deadline_at, after_deadline, blocks_enabled, subject
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(form_id), sqlc.arg(trigger), sqlc.arg(audience),
     sqlc.arg(include_future_participants), sqlc.arg(presentation), sqlc.arg(dismissible),
-    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at)
+    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review),
+    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled), sqlc.arg(subject)
 )
 RETURNING *;
 
@@ -157,10 +159,12 @@ ORDER BY delivery.created_at ASC, delivery.user_id ASC;
 
 -- name: ListPendingEventFormDeliveries :many
 SELECT delivery.*, form.id AS form_id, form.title, form.enabled AS form_enabled,
-       form.required AS form_required, version.version, version.document
+       form.required AS form_required, version.version, version.document,
+       assignment.deadline_at, assignment.after_deadline, assignment.blocks_enabled
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 JOIN event_forms form ON form.id = version.form_id
+JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
@@ -168,11 +172,98 @@ WHERE version.event_id = sqlc.arg(event_id)
 ORDER BY delivery.created_at ASC, delivery.form_version_id ASC;
 
 -- name: CompleteEventFormDelivery :execrows
+-- An answer that needs no check: the delivery is accepted at once.
 UPDATE event_form_deliveries
-SET completed_at = sqlc.arg(completed_at)
+SET completed_at = sqlc.arg(completed_at),
+    state        = 'accepted',
+    submitted_at = sqlc.arg(completed_at),
+    answered_by  = user_id,
+    return_reason = NULL
 WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
   AND completed_at IS NULL;
+
+-- name: LockEventForm :exec
+-- Publishing a version and giving a rule are decided on the same form: they take turns.
+SELECT id
+FROM event_forms
+WHERE id = sqlc.arg(form_id)
+  AND event_id = sqlc.arg(event_id)
+FOR UPDATE;
+
+-- name: ListEventByAnswerAudiences :many
+-- The rules that pick people by an answer: which form, which question.
+SELECT form.title AS form_title, COALESCE(assignment.audience -> 'answer' ->> 'key', '')::text AS answer_key
+FROM event_form_assignments assignment
+         JOIN event_forms form ON form.id = assignment.form_id
+WHERE assignment.event_id = sqlc.arg(event_id)
+  AND assignment.audience ->> 'kind' = 'by_answer'
+ORDER BY form.title, assignment.created_at;
+
+-- name: LockEventFormDeliveryGroup :exec
+-- Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
+-- deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
+SELECT d.user_id
+FROM event_form_deliveries d
+WHERE d.assignment_id = sqlc.arg(assignment_id)
+  AND (d.user_id = sqlc.arg(user_id)
+    OR (sqlc.arg(for_team)::boolean
+        AND EXISTS (SELECT 1
+                    FROM event_participants me
+                             JOIN event_participants mate ON mate.event_id = me.event_id AND mate.team_id = me.team_id
+                    WHERE me.event_id = sqlc.arg(event_id)
+                      AND me.user_id = sqlc.arg(user_id)
+                      AND me.team_id IS NOT NULL
+                      AND mate.user_id = d.user_id)))
+ORDER BY d.user_id
+FOR UPDATE OF d;
+
+-- name: SubmitEventFormDelivery :execrows
+-- An answer that waits for the organizer: it still holds what the form blocks.
+UPDATE event_form_deliveries
+SET state        = 'submitted',
+    answered_by  = user_id,
+    submitted_at = sqlc.arg(submitted_at)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state IN ('pending', 'returned');
+
+-- name: AcceptEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'accepted',
+    completed_at  = sqlc.arg(at),
+    reviewed_by   = sqlc.arg(by),
+    reviewed_at   = sqlc.arg(at),
+    return_reason = NULL
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state = 'submitted';
+
+-- name: ReturnEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'returned',
+    reviewed_by   = sqlc.arg(by),
+    reviewed_at   = sqlc.arg(at),
+    return_reason = sqlc.arg(reason)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state = 'submitted';
+
+-- name: WaiveEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state        = 'waived',
+    completed_at = sqlc.arg(at),
+    waived_by    = sqlc.arg(by),
+    waived_at    = sqlc.arg(at),
+    waive_reason = sqlc.arg(reason)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state IN ('pending', 'submitted', 'returned');
+
+-- name: GetEventFormAssignmentReview :one
+SELECT review
+FROM event_form_assignments
+WHERE id = sqlc.arg(id);
 
 -- name: CreateEventFormDelivery :execrows
 INSERT INTO event_form_deliveries (
@@ -246,12 +337,15 @@ SELECT EXISTS (
     FROM event_form_deliveries delivery
     JOIN event_form_versions version ON version.id = delivery.form_version_id
     JOIN event_forms form ON form.id = version.form_id
+    JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
     WHERE version.event_id = sqlc.arg(event_id)
       AND delivery.user_id = sqlc.arg(user_id)
       AND delivery.completed_at IS NULL
       AND form.enabled
       AND form.required
       AND version.enabled
+      AND assignment.blocks_enabled
+      AND (assignment.after_deadline <> 'block' OR now() >= assignment.deadline_at)
       AND delivery.gates ? sqlc.arg(capability)
 );
 
@@ -273,10 +367,123 @@ SELECT form.id AS form_id, form.title, delivery.gates
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
          JOIN event_forms form ON form.id = version.form_id
+         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
   AND form.enabled
   AND form.required
   AND version.enabled
+  AND assignment.blocks_enabled
+  AND (assignment.after_deadline <> 'block' OR now() >= assignment.deadline_at)
   AND jsonb_array_length(delivery.gates) > 0;
+
+-- name: ListEventFormAssignmentsOfForm :many
+SELECT assignment.*
+FROM event_form_assignments assignment
+WHERE assignment.event_id = sqlc.arg(event_id)
+  AND assignment.form_id = sqlc.arg(form_id)
+ORDER BY assignment.created_at ASC, assignment.id ASC;
+
+-- name: GetEventFormAssignmentOfForm :one
+SELECT assignment.*
+FROM event_form_assignments assignment
+WHERE assignment.id = sqlc.arg(id)
+  AND assignment.event_id = sqlc.arg(event_id)
+  AND assignment.form_id = sqlc.arg(form_id);
+
+-- name: CountEventFormAssignmentImpact :one
+-- Who the requirement would stop if it blocked now: the admitted people whose delivery still holds, and their teams.
+SELECT count(*)::int AS people,
+       count(DISTINCT participant.team_id)::int AS teams
+FROM event_form_deliveries delivery
+JOIN event_form_versions version ON version.id = delivery.form_version_id
+JOIN event_participants participant ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id
+WHERE delivery.assignment_id = sqlc.arg(assignment_id)
+  AND delivery.completed_at IS NULL
+  AND participant.status = 2;
+
+-- name: SetEventFormAssignmentBlocks :execrows
+UPDATE event_form_assignments
+SET blocks_enabled = sqlc.arg(blocks_enabled),
+    updated_at     = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND form_id = sqlc.arg(form_id);
+
+-- name: ListEventRegistrationSensitiveKeys :many
+-- The keys of the sensitive questions of every version of the registration form of the event.
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+JOIN event_forms form ON form.id = version.form_id
+WHERE version.event_id = sqlc.arg(event_id)
+  AND form.purpose = 'registration';
+
+-- name: ListEventTeamSensitiveKeys :many
+SELECT unnest(event_sensitive_keys(document))::text AS key
+FROM event_team_field_configs
+WHERE event_id = sqlc.arg(event_id);
+
+-- name: ListEventFormSensitiveKeys :many
+-- The keys of the sensitive questions of every version of one form.
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+WHERE version.form_id = sqlc.arg(form_id);
+
+-- name: GetEventFormAssignmentSubject :one
+SELECT subject
+FROM event_form_assignments
+WHERE id = sqlc.arg(id);
+
+-- name: PropagateEventFormDeliveryToTeam :execrows
+-- A requirement of a team as a whole: what happened to the delivery of one member (an answer, a decision) happens to the
+-- deliveries of the other members of the same team.
+UPDATE event_form_deliveries d
+SET state         = s.state,
+    submitted_at  = s.submitted_at,
+    completed_at  = s.completed_at,
+    reviewed_by   = s.reviewed_by,
+    reviewed_at   = s.reviewed_at,
+    return_reason = s.return_reason,
+    waived_by     = s.waived_by,
+    waived_at     = s.waived_at,
+    waive_reason  = s.waive_reason,
+    answered_by   = COALESCE(s.answered_by, s.user_id)
+FROM event_form_deliveries s
+         JOIN event_form_versions v ON v.id = s.form_version_id
+         JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
+WHERE s.form_version_id = sqlc.arg(form_version_id)
+  AND s.user_id = sqlc.arg(user_id)
+  AND d.form_version_id = s.form_version_id
+  AND d.assignment_id = s.assignment_id
+  AND d.user_id <> s.user_id
+  AND EXISTS (SELECT 1
+              FROM event_participants dp
+              WHERE dp.event_id = sp.event_id
+                AND dp.user_id = d.user_id
+                AND dp.team_id = sp.team_id);
+
+-- name: SyncEventFormDeliveryFromTeam :execrows
+-- A member who joins a team that has already answered a requirement of the team gets its state.
+UPDATE event_form_deliveries d
+SET state         = s.state,
+    submitted_at  = s.submitted_at,
+    completed_at  = s.completed_at,
+    reviewed_by   = s.reviewed_by,
+    reviewed_at   = s.reviewed_at,
+    return_reason = s.return_reason,
+    waived_by     = s.waived_by,
+    waived_at     = s.waived_at,
+    waive_reason  = s.waive_reason,
+    answered_by   = COALESCE(s.answered_by, s.user_id)
+FROM event_form_deliveries s
+         JOIN event_form_versions v ON v.id = s.form_version_id
+         JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
+         JOIN event_participants dp ON dp.event_id = sp.event_id AND dp.team_id = sp.team_id AND dp.user_id = sqlc.arg(user_id)
+WHERE d.form_version_id = sqlc.arg(form_version_id)
+  AND d.user_id = sqlc.arg(user_id)
+  AND s.form_version_id = d.form_version_id
+  AND s.assignment_id = d.assignment_id
+  AND s.user_id <> d.user_id
+  AND s.state <> 'pending'
+  AND d.state = 'pending';

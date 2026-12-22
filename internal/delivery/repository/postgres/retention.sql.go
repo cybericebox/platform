@@ -1161,6 +1161,118 @@ func (q *Queries) PurgeSecondFactorStarts(ctx context.Context, arg PurgeSecondFa
 	return result.RowsAffected(), nil
 }
 
+const purgeSensitiveAnswerFiles = `-- name: PurgeSensitiveAnswerFiles :execrows
+WITH doomed AS (
+    DELETE FROM event_answer_files f
+    WHERE f.file_id IN (
+        SELECT af.file_id
+        FROM event_answer_files af
+        JOIN events e ON e.id = af.event_id
+        WHERE ((af.scope = 'participant' AND af.field_key IN (SELECT unnest(event_sensitive_keys(v.document))
+                                                                FROM event_form_versions v
+                                                                JOIN event_forms form ON form.id = v.form_id
+                                                                WHERE v.event_id = af.event_id AND form.purpose = 'registration'))
+            OR (af.scope = 'team' AND af.field_key IN (SELECT unnest(event_sensitive_keys(c.document))
+                                                         FROM event_team_field_configs c
+                                                         WHERE c.event_id = af.event_id))
+            OR (af.scope = 'form' AND af.field_key IN (SELECT unnest(event_sensitive_keys(v.document))
+                                                         FROM event_form_versions v
+                                                         WHERE v.form_id = af.form_id)))
+          AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz)
+            OR (af.scope IN ('participant', 'form') AND EXISTS (SELECT 1
+                                                      FROM event_participants p
+                                                      WHERE p.event_id = af.event_id
+                                                        AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
+                                                        AND p.status = 3
+                                                        AND p.decided_at < $1::timestamptz)))
+        LIMIT $2
+        FOR UPDATE OF af SKIP LOCKED)
+    RETURNING f.file_id)
+DELETE FROM file_references r
+WHERE r.ref_type = 'event_answer_file'
+  AND r.ref_id IN (SELECT file_id FROM doomed)
+`
+
+type PurgeSensitiveAnswerFilesParams struct {
+	Before    time.Time `json:"before"`
+	BatchSize int32     `json:"batch_size"`
+}
+
+// The files uploaded to sensitive questions, on the same terms: the references go and media GC reclaims the blobs.
+func (q *Queries) PurgeSensitiveAnswerFiles(ctx context.Context, arg PurgeSensitiveAnswerFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeSensitiveAnswerFiles, arg.Before, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeSensitiveFormAnswers = `-- name: PurgeSensitiveFormAnswers :execrows
+WITH doomed AS (
+    SELECT a.form_version_id, a.user_id, event_form_sensitive_keys(v.form_id) AS keys
+    FROM event_form_answers a
+    JOIN event_form_versions v ON v.id = a.form_version_id
+    JOIN events e ON e.id = a.event_id
+    LEFT JOIN event_participants p ON p.event_id = a.event_id AND p.user_id = a.user_id
+    WHERE a.answers ?| event_form_sensitive_keys(v.form_id)
+      AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz)
+        OR (p.status = 3 AND p.decided_at < $1::timestamptz))
+    LIMIT $2
+    FOR UPDATE OF a SKIP LOCKED)
+UPDATE event_form_answers a
+SET answers = a.answers - doomed.keys
+FROM doomed
+WHERE a.form_version_id = doomed.form_version_id
+  AND a.user_id = doomed.user_id
+`
+
+type PurgeSensitiveFormAnswersParams struct {
+	Before    time.Time `json:"before"`
+	BatchSize int32     `json:"batch_size"`
+}
+
+// The answers to sensitive questions (a field block with "sensitive": true) of events that ended before the cutoff, and of
+// applications rejected before it: the keys go from the answers, the rest of the answer stays. The end is the effective
+// finish, as in PurgeEventFormAnswers. A row without a sensitive key left matches no more.
+func (q *Queries) PurgeSensitiveFormAnswers(ctx context.Context, arg PurgeSensitiveFormAnswersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeSensitiveFormAnswers, arg.Before, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeSensitiveTeamFields = `-- name: PurgeSensitiveTeamFields :execrows
+WITH doomed AS (
+    SELECT t.id, event_sensitive_keys(c.document) AS keys
+    FROM event_teams t
+    JOIN event_team_field_configs c ON c.event_id = t.event_id
+    JOIN events e ON e.id = t.event_id
+    WHERE t.extra_fields ?| event_sensitive_keys(c.document)
+      AND e.lifecycle_configured
+      AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+    LIMIT $2
+    FOR UPDATE OF t SKIP LOCKED)
+UPDATE event_teams t
+SET extra_fields = t.extra_fields - doomed.keys
+FROM doomed
+WHERE t.id = doomed.id
+`
+
+type PurgeSensitiveTeamFieldsParams struct {
+	Before    time.Time `json:"before"`
+	BatchSize int32     `json:"batch_size"`
+}
+
+// The same for the answers of the team fields.
+func (q *Queries) PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensitiveTeamFieldsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeSensitiveTeamFields, arg.Before, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeUnconfirmedAccounts = `-- name: PurgeUnconfirmedAccounts :one
 SELECT purge_unconfirmed_accounts($1::timestamptz, $2::timestamptz, $3::integer)::bigint AS purged
 `

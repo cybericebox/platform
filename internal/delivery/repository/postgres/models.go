@@ -261,6 +261,7 @@ type EventAnswerFile struct {
 	OwnerID     uuid.NullUUID      `json:"owner_id"`
 	AttachedAt  pgtype.Timestamptz `json:"attached_at"`
 	CreatedAt   time.Time          `json:"created_at"`
+	FormID      uuid.NullUUID      `json:"form_id"`
 }
 
 type EventArchiveSnapshot struct {
@@ -426,6 +427,11 @@ type EventFormAssignment struct {
 	CreatedAt                 time.Time          `json:"created_at"`
 	UpdatedAt                 time.Time          `json:"updated_at"`
 	MaterializedAt            pgtype.Timestamptz `json:"materialized_at"`
+	Review                    string             `json:"review"`
+	DeadlineAt                pgtype.Timestamptz `json:"deadline_at"`
+	AfterDeadline             string             `json:"after_deadline"`
+	BlocksEnabled             bool               `json:"blocks_enabled"`
+	Subject                   string             `json:"subject"`
 }
 
 type EventFormDelivery struct {
@@ -437,6 +443,15 @@ type EventFormDelivery struct {
 	Gates         []byte             `json:"gates"`
 	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt     time.Time          `json:"created_at"`
+	State         string             `json:"state"`
+	SubmittedAt   pgtype.Timestamptz `json:"submitted_at"`
+	ReviewedBy    uuid.NullUUID      `json:"reviewed_by"`
+	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
+	ReturnReason  pgtype.Text        `json:"return_reason"`
+	WaivedBy      uuid.NullUUID      `json:"waived_by"`
+	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason   pgtype.Text        `json:"waive_reason"`
+	AnsweredBy    uuid.NullUUID      `json:"answered_by"`
 }
 
 type EventFormVersion struct {

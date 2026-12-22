@@ -28,6 +28,18 @@ func (q *fakeQueries) CountEventTeamsTable(context.Context, postgres.CountEventT
 	return 1, nil
 }
 
+func (q *fakeQueries) CountEventTeamsAnsweredAny(context.Context, postgres.CountEventTeamsAnsweredAnyParams) (int64, error) {
+	return 0, nil
+}
+
+func (q *fakeQueries) RemoveEventTeamAnswers(context.Context, postgres.RemoveEventTeamAnswersParams) (int64, error) {
+	return 0, nil
+}
+
+func (q *fakeQueries) ReleaseEventTeamAnswerFiles(context.Context, postgres.ReleaseEventTeamAnswerFilesParams) (int64, error) {
+	return 0, nil
+}
+
 func (q *fakeQueries) CreateEventTeam(_ context.Context, arg postgres.CreateEventTeamParams) (postgres.EventTeam, error) {
 	q.created = arg
 	return postgres.EventTeam{ID: arg.ID, EventID: arg.EventID, Name: arg.Name, JoinCode: arg.JoinCode,

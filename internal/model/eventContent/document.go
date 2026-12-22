@@ -196,7 +196,10 @@ type Block struct {
 	Editable bool `json:"editable,omitempty"`
 	// StaffOnly hides a participant/team field from participants: organizers
 	// fill it in the manage tables, and it never counts as required.
-	StaffOnly         bool                              `json:"staffOnly,omitempty"`
+	StaffOnly bool `json:"staffOnly,omitempty"`
+	// Sensitive marks a question whose answer is asked only when needed: staff see it only with the personal-data key, it
+	// is never in an export, and it is deleted SensitiveRetentionDays after the event ends.
+	Sensitive         bool                              `json:"sensitive,omitempty"`
 	Options           []string                          `json:"options,omitempty"`
 	FileTypes         []string                          `json:"fileTypes,omitempty"` // formats a file question accepts
 	MaxSizeMB         int                               `json:"maxSizeMB,omitempty"` // size limit of a file question

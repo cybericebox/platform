@@ -44,6 +44,21 @@ func (m *MockQuerier) EXPECT() *MockQuerierMockRecorder {
 	return m.recorder
 }
 
+// AcceptEventFormDelivery mocks base method.
+func (m *MockQuerier) AcceptEventFormDelivery(ctx context.Context, arg postgres.AcceptEventFormDeliveryParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AcceptEventFormDelivery", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AcceptEventFormDelivery indicates an expected call of AcceptEventFormDelivery.
+func (mr *MockQuerierMockRecorder) AcceptEventFormDelivery(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AcceptEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).AcceptEventFormDelivery), ctx, arg)
+}
+
 // AccessEventExists mocks base method.
 func (m *MockQuerier) AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	m.ctrl.T.Helper()
@@ -1051,6 +1066,21 @@ func (mr *MockQuerierMockRecorder) CountEventExerciseVariantTeams(ctx, eventExer
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventExerciseVariantTeams", reflect.TypeOf((*MockQuerier)(nil).CountEventExerciseVariantTeams), ctx, eventExerciseID)
 }
 
+// CountEventFormAssignmentImpact mocks base method.
+func (m *MockQuerier) CountEventFormAssignmentImpact(ctx context.Context, assignmentID uuid.UUID) (postgres.CountEventFormAssignmentImpactRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventFormAssignmentImpact", ctx, assignmentID)
+	ret0, _ := ret[0].(postgres.CountEventFormAssignmentImpactRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventFormAssignmentImpact indicates an expected call of CountEventFormAssignmentImpact.
+func (mr *MockQuerierMockRecorder) CountEventFormAssignmentImpact(ctx, assignmentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventFormAssignmentImpact", reflect.TypeOf((*MockQuerier)(nil).CountEventFormAssignmentImpact), ctx, assignmentID)
+}
+
 // CountEventInfrastructureExercises mocks base method.
 func (m *MockQuerier) CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error) {
 	m.ctrl.T.Helper()
@@ -1214,6 +1244,21 @@ func (m *MockQuerier) CountEventTeams(ctx context.Context, eventID uuid.UUID) (i
 func (mr *MockQuerierMockRecorder) CountEventTeams(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventTeams", reflect.TypeOf((*MockQuerier)(nil).CountEventTeams), ctx, eventID)
+}
+
+// CountEventTeamsAnsweredAny mocks base method.
+func (m *MockQuerier) CountEventTeamsAnsweredAny(ctx context.Context, arg postgres.CountEventTeamsAnsweredAnyParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventTeamsAnsweredAny", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventTeamsAnsweredAny indicates an expected call of CountEventTeamsAnsweredAny.
+func (mr *MockQuerierMockRecorder) CountEventTeamsAnsweredAny(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventTeamsAnsweredAny", reflect.TypeOf((*MockQuerier)(nil).CountEventTeamsAnsweredAny), ctx, arg)
 }
 
 // CountEventTeamsFiltered mocks base method.
@@ -5718,6 +5763,51 @@ func (mr *MockQuerierMockRecorder) GetEventFormAnswer(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAnswer", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAnswer), ctx, arg)
 }
 
+// GetEventFormAssignmentOfForm mocks base method.
+func (m *MockQuerier) GetEventFormAssignmentOfForm(ctx context.Context, arg postgres.GetEventFormAssignmentOfFormParams) (postgres.EventFormAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormAssignmentOfForm", ctx, arg)
+	ret0, _ := ret[0].(postgres.EventFormAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormAssignmentOfForm indicates an expected call of GetEventFormAssignmentOfForm.
+func (mr *MockQuerierMockRecorder) GetEventFormAssignmentOfForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentOfForm", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentOfForm), ctx, arg)
+}
+
+// GetEventFormAssignmentReview mocks base method.
+func (m *MockQuerier) GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormAssignmentReview", ctx, id)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormAssignmentReview indicates an expected call of GetEventFormAssignmentReview.
+func (mr *MockQuerierMockRecorder) GetEventFormAssignmentReview(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentReview", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentReview), ctx, id)
+}
+
+// GetEventFormAssignmentSubject mocks base method.
+func (m *MockQuerier) GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUID) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormAssignmentSubject", ctx, id)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormAssignmentSubject indicates an expected call of GetEventFormAssignmentSubject.
+func (mr *MockQuerierMockRecorder) GetEventFormAssignmentSubject(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentSubject", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentSubject), ctx, id)
+}
+
 // GetEventFormDelivery mocks base method.
 func (m *MockQuerier) GetEventFormDelivery(ctx context.Context, arg postgres.GetEventFormDeliveryParams) (postgres.EventFormDelivery, error) {
 	m.ctrl.T.Helper()
@@ -9622,6 +9712,21 @@ func (mr *MockQuerierMockRecorder) ListEventBroadcastAudience(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventBroadcastAudience", reflect.TypeOf((*MockQuerier)(nil).ListEventBroadcastAudience), ctx, arg)
 }
 
+// ListEventByAnswerAudiences mocks base method.
+func (m *MockQuerier) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventByAnswerAudiencesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventByAnswerAudiences", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListEventByAnswerAudiencesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventByAnswerAudiences indicates an expected call of ListEventByAnswerAudiences.
+func (mr *MockQuerierMockRecorder) ListEventByAnswerAudiences(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventByAnswerAudiences", reflect.TypeOf((*MockQuerier)(nil).ListEventByAnswerAudiences), ctx, eventID)
+}
+
 // ListEventCatalog mocks base method.
 func (m *MockQuerier) ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error) {
 	m.ctrl.T.Helper()
@@ -9922,6 +10027,21 @@ func (mr *MockQuerierMockRecorder) ListEventFormAssignmentsByTrigger(ctx, arg an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormAssignmentsByTrigger", reflect.TypeOf((*MockQuerier)(nil).ListEventFormAssignmentsByTrigger), ctx, arg)
 }
 
+// ListEventFormAssignmentsOfForm mocks base method.
+func (m *MockQuerier) ListEventFormAssignmentsOfForm(ctx context.Context, arg postgres.ListEventFormAssignmentsOfFormParams) ([]postgres.EventFormAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormAssignmentsOfForm", ctx, arg)
+	ret0, _ := ret[0].([]postgres.EventFormAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormAssignmentsOfForm indicates an expected call of ListEventFormAssignmentsOfForm.
+func (mr *MockQuerierMockRecorder) ListEventFormAssignmentsOfForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormAssignmentsOfForm", reflect.TypeOf((*MockQuerier)(nil).ListEventFormAssignmentsOfForm), ctx, arg)
+}
+
 // ListEventFormCompletion mocks base method.
 func (m *MockQuerier) ListEventFormCompletion(ctx context.Context, arg postgres.ListEventFormCompletionParams) ([]postgres.ListEventFormCompletionRow, error) {
 	m.ctrl.T.Helper()
@@ -9965,6 +10085,21 @@ func (m *MockQuerier) ListEventFormRecipientCandidates(ctx context.Context, even
 func (mr *MockQuerierMockRecorder) ListEventFormRecipientCandidates(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormRecipientCandidates", reflect.TypeOf((*MockQuerier)(nil).ListEventFormRecipientCandidates), ctx, eventID)
+}
+
+// ListEventFormSensitiveKeys mocks base method.
+func (m *MockQuerier) ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormSensitiveKeys", ctx, formID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormSensitiveKeys indicates an expected call of ListEventFormSensitiveKeys.
+func (mr *MockQuerierMockRecorder) ListEventFormSensitiveKeys(ctx, formID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventFormSensitiveKeys), ctx, formID)
 }
 
 // ListEventForms mocks base method.
@@ -10582,6 +10717,21 @@ func (mr *MockQuerierMockRecorder) ListEventRegistrationFormVersions(ctx, eventI
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationFormVersions", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationFormVersions), ctx, eventID)
 }
 
+// ListEventRegistrationSensitiveKeys mocks base method.
+func (m *MockQuerier) ListEventRegistrationSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventRegistrationSensitiveKeys", ctx, eventID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventRegistrationSensitiveKeys indicates an expected call of ListEventRegistrationSensitiveKeys.
+func (mr *MockQuerierMockRecorder) ListEventRegistrationSensitiveKeys(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRegistrationSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventRegistrationSensitiveKeys), ctx, eventID)
+}
+
 // ListEventRegistrySecrets mocks base method.
 func (m *MockQuerier) ListEventRegistrySecrets(ctx context.Context, eventID uuid.UUID) ([]postgres.EventRegistrySecret, error) {
 	m.ctrl.T.Helper()
@@ -10955,6 +11105,21 @@ func (m *MockQuerier) ListEventTeamMembers(ctx context.Context, arg postgres.Lis
 func (mr *MockQuerierMockRecorder) ListEventTeamMembers(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventTeamMembers", reflect.TypeOf((*MockQuerier)(nil).ListEventTeamMembers), ctx, arg)
+}
+
+// ListEventTeamSensitiveKeys mocks base method.
+func (m *MockQuerier) ListEventTeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventTeamSensitiveKeys", ctx, eventID)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventTeamSensitiveKeys indicates an expected call of ListEventTeamSensitiveKeys.
+func (mr *MockQuerierMockRecorder) ListEventTeamSensitiveKeys(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventTeamSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventTeamSensitiveKeys), ctx, eventID)
 }
 
 // ListEventTeamVPNClientMinutes mocks base method.
@@ -14509,6 +14674,34 @@ func (mr *MockQuerierMockRecorder) LockEventForTeamChange(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventForTeamChange", reflect.TypeOf((*MockQuerier)(nil).LockEventForTeamChange), ctx, id)
 }
 
+// LockEventForm mocks base method.
+func (m *MockQuerier) LockEventForm(ctx context.Context, arg postgres.LockEventFormParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventForm", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventForm indicates an expected call of LockEventForm.
+func (mr *MockQuerierMockRecorder) LockEventForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventForm", reflect.TypeOf((*MockQuerier)(nil).LockEventForm), ctx, arg)
+}
+
+// LockEventFormDeliveryGroup mocks base method.
+func (m *MockQuerier) LockEventFormDeliveryGroup(ctx context.Context, arg postgres.LockEventFormDeliveryGroupParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventFormDeliveryGroup", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventFormDeliveryGroup indicates an expected call of LockEventFormDeliveryGroup.
+func (mr *MockQuerierMockRecorder) LockEventFormDeliveryGroup(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventFormDeliveryGroup", reflect.TypeOf((*MockQuerier)(nil).LockEventFormDeliveryGroup), ctx, arg)
+}
+
 // LockEventPreviewOwner mocks base method.
 func (m *MockQuerier) LockEventPreviewOwner(ctx context.Context, lockKey string) error {
 	m.ctrl.T.Helper()
@@ -15318,6 +15511,21 @@ func (mr *MockQuerierMockRecorder) PlatformImageTagTakenByOtherDigest(ctx, arg a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PlatformImageTagTakenByOtherDigest", reflect.TypeOf((*MockQuerier)(nil).PlatformImageTagTakenByOtherDigest), ctx, arg)
 }
 
+// PropagateEventFormDeliveryToTeam mocks base method.
+func (m *MockQuerier) PropagateEventFormDeliveryToTeam(ctx context.Context, arg postgres.PropagateEventFormDeliveryToTeamParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PropagateEventFormDeliveryToTeam", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PropagateEventFormDeliveryToTeam indicates an expected call of PropagateEventFormDeliveryToTeam.
+func (mr *MockQuerierMockRecorder) PropagateEventFormDeliveryToTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PropagateEventFormDeliveryToTeam", reflect.TypeOf((*MockQuerier)(nil).PropagateEventFormDeliveryToTeam), ctx, arg)
+}
+
 // PublishAvailableTeamChallenges mocks base method.
 func (m *MockQuerier) PublishAvailableTeamChallenges(ctx context.Context, arg postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -15946,6 +16154,51 @@ func (mr *MockQuerierMockRecorder) PurgeSecondFactorStarts(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSecondFactorStarts", reflect.TypeOf((*MockQuerier)(nil).PurgeSecondFactorStarts), ctx, arg)
 }
 
+// PurgeSensitiveAnswerFiles mocks base method.
+func (m *MockQuerier) PurgeSensitiveAnswerFiles(ctx context.Context, arg postgres.PurgeSensitiveAnswerFilesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveAnswerFiles", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveAnswerFiles indicates an expected call of PurgeSensitiveAnswerFiles.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveAnswerFiles(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveAnswerFiles", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveAnswerFiles), ctx, arg)
+}
+
+// PurgeSensitiveFormAnswers mocks base method.
+func (m *MockQuerier) PurgeSensitiveFormAnswers(ctx context.Context, arg postgres.PurgeSensitiveFormAnswersParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveFormAnswers", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveFormAnswers indicates an expected call of PurgeSensitiveFormAnswers.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveFormAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveFormAnswers", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveFormAnswers), ctx, arg)
+}
+
+// PurgeSensitiveTeamFields mocks base method.
+func (m *MockQuerier) PurgeSensitiveTeamFields(ctx context.Context, arg postgres.PurgeSensitiveTeamFieldsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeSensitiveTeamFields", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeSensitiveTeamFields indicates an expected call of PurgeSensitiveTeamFields.
+func (mr *MockQuerierMockRecorder) PurgeSensitiveTeamFields(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSensitiveTeamFields", reflect.TypeOf((*MockQuerier)(nil).PurgeSensitiveTeamFields), ctx, arg)
+}
+
 // PurgeSignInAttempts mocks base method.
 func (m *MockQuerier) PurgeSignInAttempts(ctx context.Context, arg postgres.PurgeSignInAttemptsParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -16312,6 +16565,21 @@ func (mr *MockQuerierMockRecorder) ReleaseClusterReservationUnit(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseClusterReservationUnit", reflect.TypeOf((*MockQuerier)(nil).ReleaseClusterReservationUnit), ctx, arg)
 }
 
+// ReleaseEventTeamAnswerFiles mocks base method.
+func (m *MockQuerier) ReleaseEventTeamAnswerFiles(ctx context.Context, arg postgres.ReleaseEventTeamAnswerFilesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleaseEventTeamAnswerFiles", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReleaseEventTeamAnswerFiles indicates an expected call of ReleaseEventTeamAnswerFiles.
+func (mr *MockQuerierMockRecorder) ReleaseEventTeamAnswerFiles(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseEventTeamAnswerFiles", reflect.TypeOf((*MockQuerier)(nil).ReleaseEventTeamAnswerFiles), ctx, arg)
+}
+
 // ReleasePlatformSMTPSend mocks base method.
 func (m *MockQuerier) ReleasePlatformSMTPSend(ctx context.Context, arg postgres.ReleasePlatformSMTPSendParams) error {
 	m.ctrl.T.Helper()
@@ -16382,6 +16650,21 @@ func (m *MockQuerier) RemoveEventStageRuntimeSelections(ctx context.Context, sta
 func (mr *MockQuerierMockRecorder) RemoveEventStageRuntimeSelections(ctx, stageID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveEventStageRuntimeSelections", reflect.TypeOf((*MockQuerier)(nil).RemoveEventStageRuntimeSelections), ctx, stageID)
+}
+
+// RemoveEventTeamAnswers mocks base method.
+func (m *MockQuerier) RemoveEventTeamAnswers(ctx context.Context, arg postgres.RemoveEventTeamAnswersParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveEventTeamAnswers", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveEventTeamAnswers indicates an expected call of RemoveEventTeamAnswers.
+func (mr *MockQuerierMockRecorder) RemoveEventTeamAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveEventTeamAnswers", reflect.TypeOf((*MockQuerier)(nil).RemoveEventTeamAnswers), ctx, arg)
 }
 
 // RemoveEventTeamStands mocks base method.
@@ -16822,6 +17105,21 @@ func (m *MockQuerier) RetrySignalOutbox(ctx context.Context, arg postgres.RetryS
 func (mr *MockQuerierMockRecorder) RetrySignalOutbox(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RetrySignalOutbox", reflect.TypeOf((*MockQuerier)(nil).RetrySignalOutbox), ctx, arg)
+}
+
+// ReturnEventFormDelivery mocks base method.
+func (m *MockQuerier) ReturnEventFormDelivery(ctx context.Context, arg postgres.ReturnEventFormDeliveryParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReturnEventFormDelivery", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReturnEventFormDelivery indicates an expected call of ReturnEventFormDelivery.
+func (mr *MockQuerierMockRecorder) ReturnEventFormDelivery(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReturnEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).ReturnEventFormDelivery), ctx, arg)
 }
 
 // ReviseFairPlayCase mocks base method.
@@ -17547,6 +17845,21 @@ func (mr *MockQuerierMockRecorder) SetEventExerciseStage(ctx, arg any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventExerciseStage", reflect.TypeOf((*MockQuerier)(nil).SetEventExerciseStage), ctx, arg)
 }
 
+// SetEventFormAssignmentBlocks mocks base method.
+func (m *MockQuerier) SetEventFormAssignmentBlocks(ctx context.Context, arg postgres.SetEventFormAssignmentBlocksParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventFormAssignmentBlocks", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetEventFormAssignmentBlocks indicates an expected call of SetEventFormAssignmentBlocks.
+func (mr *MockQuerierMockRecorder) SetEventFormAssignmentBlocks(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventFormAssignmentBlocks", reflect.TypeOf((*MockQuerier)(nil).SetEventFormAssignmentBlocks), ctx, arg)
+}
+
 // SetEventLabTelemetryHold mocks base method.
 func (m *MockQuerier) SetEventLabTelemetryHold(ctx context.Context, arg postgres.SetEventLabTelemetryHoldParams) error {
 	m.ctrl.T.Helper()
@@ -18001,6 +18314,21 @@ func (mr *MockQuerierMockRecorder) StartUserTOTP(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StartUserTOTP", reflect.TypeOf((*MockQuerier)(nil).StartUserTOTP), ctx, arg)
 }
 
+// SubmitEventFormDelivery mocks base method.
+func (m *MockQuerier) SubmitEventFormDelivery(ctx context.Context, arg postgres.SubmitEventFormDeliveryParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SubmitEventFormDelivery", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SubmitEventFormDelivery indicates an expected call of SubmitEventFormDelivery.
+func (mr *MockQuerierMockRecorder) SubmitEventFormDelivery(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SubmitEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).SubmitEventFormDelivery), ctx, arg)
+}
+
 // SummarizeLabTouches mocks base method.
 func (m *MockQuerier) SummarizeLabTouches(ctx context.Context, arg postgres.SummarizeLabTouchesParams) ([]postgres.SummarizeLabTouchesRow, error) {
 	m.ctrl.T.Helper()
@@ -18029,6 +18357,21 @@ func (m *MockQuerier) SupersedeEventExercise(ctx context.Context, arg postgres.S
 func (mr *MockQuerierMockRecorder) SupersedeEventExercise(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SupersedeEventExercise", reflect.TypeOf((*MockQuerier)(nil).SupersedeEventExercise), ctx, arg)
+}
+
+// SyncEventFormDeliveryFromTeam mocks base method.
+func (m *MockQuerier) SyncEventFormDeliveryFromTeam(ctx context.Context, arg postgres.SyncEventFormDeliveryFromTeamParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SyncEventFormDeliveryFromTeam", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SyncEventFormDeliveryFromTeam indicates an expected call of SyncEventFormDeliveryFromTeam.
+func (mr *MockQuerierMockRecorder) SyncEventFormDeliveryFromTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SyncEventFormDeliveryFromTeam", reflect.TypeOf((*MockQuerier)(nil).SyncEventFormDeliveryFromTeam), ctx, arg)
 }
 
 // TearDownEventStandRollout mocks base method.
@@ -19522,6 +19865,21 @@ func (m *MockQuerier) VacateEventChallengeOrders(ctx context.Context, eventExerc
 func (mr *MockQuerierMockRecorder) VacateEventChallengeOrders(ctx, eventExerciseID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VacateEventChallengeOrders", reflect.TypeOf((*MockQuerier)(nil).VacateEventChallengeOrders), ctx, eventExerciseID)
+}
+
+// WaiveEventFormDelivery mocks base method.
+func (m *MockQuerier) WaiveEventFormDelivery(ctx context.Context, arg postgres.WaiveEventFormDeliveryParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WaiveEventFormDelivery", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// WaiveEventFormDelivery indicates an expected call of WaiveEventFormDelivery.
+func (mr *MockQuerierMockRecorder) WaiveEventFormDelivery(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WaiveEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).WaiveEventFormDelivery), ctx, arg)
 }
 
 // WaiveEventPage mocks base method.

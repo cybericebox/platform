@@ -64,6 +64,11 @@ func (h *Handler) getParticipantDetail(ctx *gin.Context) {
 	if !private {
 		out.Email = dispatchModel.MaskEmail(out.Email)
 	}
+	one := []participantResponse{out.participantResponse}
+	if !h.redactSensitive(ctx, eventID, private, one, nil) {
+		return
+	}
+	out.participantResponse = one[0]
 	response.AbortWithData(ctx, out)
 }
 

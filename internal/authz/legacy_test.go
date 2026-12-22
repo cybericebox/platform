@@ -137,8 +137,9 @@ var intendedEventChanges = map[RoleName]map[Key]string{
 		EventVerdictsDecide:   "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
 	},
 	EventModerator: {
-		EventStaffRead:      "gained: the staff list (Q4)",
-		EventVerdictsDecide: "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
+		EventStaffRead:          "gained: the staff list (Q4)",
+		EventVerdictsDecide:     "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
+		EventRequirementsReview: "lost: checking answers of the requirements is for the owner, the manager and the people role (agreed 2026-12-22)",
 	},
 	EventObserver: {
 		EventStaffRead:     "gained: the staff list (Q4)",
