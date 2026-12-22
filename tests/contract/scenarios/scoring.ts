@@ -24,7 +24,7 @@ async function firstTasks() {
 // The choice task of the module added before the start, for the attempts after it.
 let challengeID = "", wrong = "", right = "";
 
-// Called inside the organizer's steps before the start: the table is open then.
+// Called inside the organizer's steps before the start.
 export function pointsBeforeStart() {
     it("a new table moves the points of the tasks and leaves the one set by hand, which the table can take back", async () => {
         as("org");
@@ -69,15 +69,8 @@ export function pointsBeforeStart() {
 }
 
 export function scoringAndChoices() {
-    describe("the points table after the start, and attempts of a choice task", () => {
-                it("the table is locked; the same table with another setting is taken", async () => {
-            as("org");
-            const table = (await manage.getManageScoring(E)).PointsByDifficulty;
-            await expect(putTable(raised(table, 1))).rejects.toMatchObject({status: 400});
-            expect((await putTable(table)).PointsByDifficulty).toEqual(table);
-        });
-
-        const pick = async (option: string) => {
+    describe("attempts of a choice task", () => {
+                const pick = async (option: string) => {
             const response = await fetch("https://api.example.test/api/events/" + E + "/teams/challenges/" + challengeID + "/submit", {
                 method: "POST", headers: {Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": randomUUID()}, body: JSON.stringify({Options: [option]}),
             });

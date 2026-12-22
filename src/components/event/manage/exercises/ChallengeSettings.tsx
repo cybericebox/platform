@@ -24,6 +24,7 @@ import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
 import {decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type ScoringMode} from "./scoringModel";
 import {PointsTableFields, tableValid} from "./PointsTableFields";
+import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 import {FirstSolveBonusFields, bonusDraftOf, bonusInputOf, bonusOffered, bonusValid, type BonusDraft} from "./FirstSolveBonusFields";
 import "./challengesManage.css";
 
@@ -64,6 +65,7 @@ export function ChallengeSettings() {
     const config = useQuery({queryKey: ["event-management-config", eventID], queryFn: () => getManageConfig(eventID), refetchOnWindowFocus: false});
     const [edit, setEdit] = useSessionDraftState<{eventID: string; value: ScoringDraft} | null>("challenge-scoring-table", null, {reconcile: true, dirty: current => !scoring.data ? undefined : !!current && JSON.stringify(current.value) !== JSON.stringify(draftOf(scoring.data))});
     const [saving, setSaving] = useState(false);
+    const [confirming, setConfirming] = useState(false);
     // Config saves run one after another; the controls never wait for them.
     const configQueue = useRef<Promise<void>>(Promise.resolve());
     const configVersion = useRef(0);
@@ -84,13 +86,19 @@ export function ChallengeSettings() {
     const valid = tableValid(value.PointsByDifficulty) && (!dynamic || dynamicValid(value)) && (!bonusShown || bonusValid(value.Bonus));
     const errors = dynamic ? dynamicErrors(value) : {min: "", floor: ""};
     const disabled = !canManage;
-    // The reveal mode and the points table are locked once the event has started (the backend refuses a change then).
+    // The reveal mode is locked once the event has started (the backend refuses a change then).
     const started = lifecycle.data.Status === "started" || lifecycle.data.Status === "finished" || lifecycle.data.Status === "withdrawn";
     const update = (patch: Partial<ScoringDraft>) => setEdit({eventID, value: {...value, ...patch}});
 
-    async function save(submitEvent: FormEvent<HTMLFormElement>) {
+    function save(submitEvent: FormEvent<HTMLFormElement>) {
         submitEvent.preventDefault();
         if (!dirty || !valid || problem || disabled || saving) return;
+        if (recomputesResults(lifecycle.data!)) setConfirming(true);
+        else void store();
+    }
+
+    async function store() {
+        setConfirming(false);
         setSaving(true);
         try {
             const stored = await putManageScoring(eventID, inputOf(value, saved));
@@ -156,7 +164,7 @@ export function ChallengeSettings() {
                 </div>
             </fieldset>
             <PointsTableFields title={t(dynamic ? "manage.challenges.scoring.tableMaximum" : "manage.challenges.scoring.table")} table={value.PointsByDifficulty}
-                onChange={PointsByDifficulty => update({PointsByDifficulty})} disabled={disabled || started} />
+                onChange={PointsByDifficulty => update({PointsByDifficulty})} disabled={disabled} />
             {dynamic && <div className="event-challenge-settings__fields">
                 <div className="event-manage-field"><ManageFieldLabel title={t("manage.challenges.scoring.decay")} help={t("manage.scoring.modeHelp")} />
                     <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} value={String(value.Mode)} options={decayOptions()} onValueChange={mode => update({Mode: Number(mode) as ScoringMode})} disabled={disabled} /></div>
@@ -177,6 +185,7 @@ export function ChallengeSettings() {
             </div>
             <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !valid || !!problem} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
         </form>
+        <ScoringChangeConfirm open={confirming} onCancel={() => setConfirming(false)} onConfirm={() => void store()} />
         {config.data.LabPolicy && <section className="event-manage-section" aria-labelledby="lab-policy-title">
             <div className="event-manage-section__head"><h2 id="lab-policy-title">{t("manage.labs.policy.title")}</h2><p>{t("manage.labs.policy.help")}</p></div>
             <div className="event-manage-field"><ManageFieldLabel title={t("manage.labs.policy.snapshot")} help={t("manage.labs.policy.snapshotHelp")} />

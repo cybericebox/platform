@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import type {EventBoardChallenge, EventExerciseAttachment} from "@/api/manageChallenges";
 import type {ManageLifecycle, ManageScoring} from "@/api/manage";
@@ -12,6 +12,10 @@ vi.mock("@/components/event/manage/corrections/QuestionCorrectionDialog", () => 
     <div role="dialog">{eventID} {challengeID} {challengeName}<button type="button" onClick={onClose}>close</button></div>}));
 
 afterEach(cleanup);
+beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {this.setAttribute("open", "");};
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {this.removeAttribute("open");};
+});
 
 const challenge = {
     ID: "01900000-0000-7000-8000-0000000000c1", TaskID: "01900000-0000-7000-8000-0000000000t1", GroupID: null, PrerequisiteIDs: [],
@@ -154,6 +158,23 @@ it("opens nothing on a theory task and takes the choice limit for a choice one",
     row({answer: {type: "one"}});
     fireEvent.click(screen.getByRole("button", {expanded: false}));
     expect(screen.getByRole("spinbutton", {name: /для цього підзавдання/}).getAttribute("placeholder")).toBe("Як у заході: 1");
+});
+
+it("asks before changing the points of a started event, by hand and from the table", async () => {
+    render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, PointsManual: true}} scoring={scoring} lifecycle={{...lifecycle, Status: "started"}} hintsDisabled={false} stand={null}
+        canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+    api.update.mockClear();
+    fireEvent.click(screen.getByRole("button", {expanded: false}));
+    fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за підзавдання/}), {target: {value: "175"}});
+    fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
+    expect(api.update).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith("e", attachment.ID, challenge.ID, expect.objectContaining({Points: 175})));
+    api.update.mockClear();
+    fireEvent.click(screen.getByRole("button", {name: "Взяти з таблиці"}));
+    expect(api.update).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Змінити"}));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith("e", attachment.ID, challenge.ID, expect.objectContaining({PointsFromTable: true})));
 });
 
 it("keeps legacy task points visible and blocks values over 999 with a field error", () => {

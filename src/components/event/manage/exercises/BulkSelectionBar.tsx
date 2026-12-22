@@ -19,6 +19,7 @@ import {runBulk, type BulkOutcome} from "./bulkModel";
 import type {BoardSet} from "./challengeOrder";
 import {DEFAULT_PROFILE, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
 import {RequiredNumber} from "./TaskRow";
+import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 
 type Kind = "show" | "hide" | "scoring" | "detach";
 type ScoringKind = "event" | "static" | "dynamic";
@@ -37,6 +38,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
     const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
     const [kind, setKind] = useState<ScoringKind>("event");
     const [profile, setProfile] = useState<DynamicProfile>(DEFAULT_PROFILE);
+    const [asking, setAsking] = useState(false);
     const names = new Map(sets.map(set => [set.attachment.ID, set.attachment.ExerciseName || t("manage.exercises.set")]));
     const chosen = sets.filter(set => selected.includes(set.attachment.ID));
     const attempted = chosen.filter(set => set.attachment.HasAttempts);
@@ -116,7 +118,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
         </ConfirmDialog>
         <DialogModal open={dialog === "scoring"} onClose={() => {if (!busy) setDialog(null);}} size="md" title={tPlural("manage.exercises.bulk.scoringTitle", count)} description={t("manage.exercises.bulk.scoringBody")}
             footer={<><button className="ib-btn" type="button" disabled={!!busy} onClick={() => setDialog(null)}>{t("common.cancel")}</button>
-                <EventButton className="ib-btn ib-btn--primary" type="button" disabled={!scoringValid} busy={busy?.kind === "scoring"} busyLabel={label("scoring")} onClick={() => void applyScoring()}>{t("manage.exercises.bulk.apply")}</EventButton></>}>
+                <EventButton className="ib-btn ib-btn--primary" type="button" disabled={!scoringValid} busy={busy?.kind === "scoring"} busyLabel={label("scoring")} onClick={() => recomputesResults(lifecycle) ? setAsking(true) : void applyScoring()}>{t("manage.exercises.bulk.apply")}</EventButton></>}>
             <div className="event-task__fields">
                 <div className="event-manage-field event-task__kind">{t("manage.challenges.task.scoringKind")}
                     <EventSelect ariaLabel={t("manage.challenges.task.scoringKind")} value={kind} onValueChange={value => setKind(value as ScoringKind)} disabled={!!busy} options={[
@@ -135,6 +137,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
                 </>}
             </div>
             {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
+            <ScoringChangeConfirm open={asking} onCancel={() => setAsking(false)} onConfirm={() => {setAsking(false); void applyScoring();}} />
         </DialogModal>
     </div>;
 }
