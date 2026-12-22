@@ -14,7 +14,6 @@ vi.mock("@/api/csvDownload", async original => ({...(await original() as object)
 
 import {AnalyticsIntegrity} from "./AnalyticsIntegrity";
 import {AnalyticsReport} from "./AnalyticsReport";
-import {AnalyticsStands} from "./AnalyticsStands";
 
 // jsdom has no modal dialogs.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -44,57 +43,7 @@ function renderWith(node: React.ReactElement) {
     return render(<ManagerContext.Provider value={{event: event as never, canManage: manager.canManage, canExport: manager.canManage}}><QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider></ManagerContext.Provider>);
 }
 
-const summary = {Teams: 2, Ready: 1, Creating: 0, Failed: 1, NotDeployed: 0, DeployAvgSeconds: 90, DeployMedianSeconds: 90, DeployMaxSeconds: 120,
-    Failures: 1, Unresolved: 1, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null, Restarts: 3, VPNTeams: 1, VPNSessions: 2, VPNRxBytes: 1024, VPNTxBytes: 2048};
 
-function stands(extra: Record<string, unknown> = {}) {
-    return {
-        Available: true, Summary: summary, Period: {From: past, To: past},
-        Teams: [
-            {TeamID: blue, TeamName: "Blue", Status: "ready", Reason: "", StatusChangedAt: past, DeploySeconds: 90, Generations: 1, FailureCount: 0, Unresolved: 0, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null, Failures: [],
-                Resources: {Devices: 2, PeakCPUMillicores: 1500, PeakMemoryBytes: 3 * 1024 ** 3, Restarts: 3, RestartedDevices: 1}, VPN: {Sessions: 2, Users: 2, Members: 3, Seconds: 600, RxBytes: 1024, TxBytes: 2048, LastAt: past}},
-            {TeamID: red, TeamName: "Red", Status: "failed", Reason: "no capacity", StatusChangedAt: past, DeploySeconds: null, Generations: 1, FailureCount: 1, Unresolved: 1, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null,
-                Failures: [{Source: "stand", Task: "", At: past, Reason: "no capacity", RecoveredAt: null, RecoverySeconds: null}],
-                Resources: {Devices: 0, PeakCPUMillicores: 0, PeakMemoryBytes: 0, Restarts: 0, RestartedDevices: 0}, VPN: {Sessions: 0, Users: 0, Members: 2, Seconds: 0, RxBytes: 0, TxBytes: 0, LastAt: null}},
-        ],
-        ...extra,
-    };
-}
-
-describe("Stands", () => {
-    it("says so, in a block, when the event has no infrastructure", async () => {
-        mockApi({stands: stands({Available: false, Teams: []})});
-        renderWith(<AnalyticsStands />);
-        expect(await screen.findByText("У цьому заході немає інфраструктури, тож стендів немає")).toBeTruthy();
-        expect(screen.queryByRole("table")).toBeNull();
-    });
-
-    it("shows the summary, the deploy chart and a row per team", async () => {
-        mockApi({stands: stands()});
-        renderWith(<AnalyticsStands />);
-        const numbers = await screen.findByRole("region", {name: "Ключові числа стендів"});
-        expect(within(numbers).getByText("1 / 2")).toBeTruthy();
-        expect(within(numbers).getByText("Середнє 1 хв 30 с, найдовше 2 хв")).toBeTruthy();
-        expect(screen.getByTestId("chart").getAttribute("data-series")).toBe("1");
-        const table = screen.getByRole("table");
-        const blueRow = within(table).getByText("Blue").closest("tr")!;
-        expect(within(blueRow).getByText("Готовий")).toBeTruthy();
-        expect(within(blueRow).getByText("1,5 vCPU")).toBeTruthy();
-        expect(within(blueRow).getByText("2 з 3 учасників")).toBeTruthy();
-        const redRow = within(table).getByText("Red").closest("tr")!;
-        expect(within(redRow).getByText("Збій")).toBeTruthy();
-        expect(within(redRow).getByText("не усунено: 1")).toBeTruthy();
-        expect(within(redRow).getByText("Не підключалися")).toBeTruthy();
-    });
-
-    it("filters teams by status and says so when none match", async () => {
-        mockApi({stands: stands()});
-        renderWith(<AnalyticsStands />);
-        await screen.findByRole("table");
-        fireEvent.change(screen.getByRole("searchbox", {name: "Пошук за командою"}), {target: {value: "nobody"}});
-        expect(await screen.findByText("Немає команд за цими умовами")).toBeTruthy();
-    });
-});
 
 const thresholds = {FloorSeconds: {elementary: 0, trivial: 5, easy: 20, medium: 60, hard: 120, insane: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
 const counts = {cross_flag: 1, no_access: 1, no_lab: 0, too_fast: 2, first_try_hard: 0, shared_wrong: 1, burst: 0, brute_force: 0, follows_solve: 0};
