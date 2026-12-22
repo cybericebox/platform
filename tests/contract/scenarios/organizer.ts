@@ -116,7 +116,9 @@ export function organizer() {
         it("undoes it with the message switched off: nobody is told", async () => {
             as("org");
             const preview = await corrections.previewCorrection(E, {ChallengeID: HIDDEN(), Kind: "undo", CorrectionID: state.corrected});
-            const before = await unread();
+            // Messages of earlier steps still arrive one by one: count once they have stopped.
+            let before = await unread();
+            await until("the inbox to stand", async () => { await new Promise(resolve => setTimeout(resolve, 1500)); const now = await unread(); const still = now === before; before = now; return still; }, 30_000);
             as("org");
             await corrections.applyCorrection(E, {ChallengeID: HIDDEN(), Kind: "undo", CorrectionID: state.corrected, Reason: "Wrong decision", Fingerprint: preview.Fingerprint, Notify: false});
             await new Promise(resolve => setTimeout(resolve, 1500));
