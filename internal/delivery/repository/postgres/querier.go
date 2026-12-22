@@ -1656,7 +1656,9 @@ type Querier interface {
 	// Wrong values (normalised: trimmed, lower case, 200 characters) that exactly two or three teams sent to one task. A value
 	// many teams sent is a common mistake and is not returned at all.
 	ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]ListFairPlaySharedWrongAnswersRow, error)
-	// The names of the tasks of an event, for the page of the jury: a case names a task by its id, and the page shows its name.
+	// The names of the tasks the page of the jury may name: a case names a task by its id, and the page shows its name. Only a task that a
+	// team has been given (opened, or tried) or that a case or an appeal of the event names: the name of a task no team sees yet stays
+	// with the organisers.
 	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]ListFairPlayTasksRow, error)
 	// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
 	// chose) shows. Computed on the open of the page; nothing is kept.
