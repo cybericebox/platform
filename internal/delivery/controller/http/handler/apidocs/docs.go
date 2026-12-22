@@ -38214,7 +38214,7 @@ const docTemplate = `{
                     ]
                 },
                 "Notify": {
-                    "description": "Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had\nopened a withdrawn question and the teams whose place or points changed. false sends nothing.",
+                    "description": "Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had\nopened a withdrawn question and the teams whose own result changed. false sends nothing.",
                     "type": "boolean"
                 },
                 "Reason": {
