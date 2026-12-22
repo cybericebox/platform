@@ -11,6 +11,8 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {filterChips, nextSort, NUMBER_OPS, TEXT_OPS, withoutFilter, type FilterDraft, type FilterDrafts, type FilterSpec, type TableSort} from "./tableFilterModel";
 import {t} from "@/i18n/t";
 import "./tableFilters.css";
+import {ManageTableSearch} from "./ManageTable";
+import type {useTableState} from "./useTableState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
 function FilterControl({spec, draft, onChange}: {spec: FilterSpec; draft: FilterDraft; onChange: (draft: FilterDraft) => void}) {
@@ -87,6 +89,19 @@ export function TableFilterChips({specs, drafts, onChange, onReset, extra}: {spe
         </span>)}
         <button className="ib-btn ib-btn--sm ib-btn--ghost" type="button" onClick={onReset}>{t("manage.table.filters.reset")}</button>
     </div>;
+}
+
+// The one toolbar of a filtered table: search (when the rows have text to search), “Filters”, the page's own actions
+// and the active filters as chips.
+export function TableToolbar({table, specs, searchLabel, children}: {table: ReturnType<typeof useTableState>; specs: FilterSpec[]; searchLabel?: string; children?: ReactNode}) {
+    const search = table.search.trim();
+    return <>
+        {searchLabel && <ManageTableSearch value={table.search} onChange={table.setSearch} label={searchLabel} />}
+        <TableFiltersButton specs={specs} drafts={table.drafts} onChange={table.setDrafts} active={table.active} />
+        {children}
+        <TableFilterChips specs={specs} drafts={table.drafts} onChange={table.setDrafts} onReset={table.reset}
+            extra={searchLabel && search ? [{key: "@search", text: t("manage.table.filters.searchChip", {text: search}), onRemove: () => table.setSearch("")}] : []} />
+    </>;
 }
 
 // A sortable column header: click toggles asc/desc, aria-sort reflects it.

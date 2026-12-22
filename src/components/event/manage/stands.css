@@ -5,5 +5,3 @@
 .event-stands__moderators-head h2{margin:0;font-size:var(--ib-fs-16)}
 .event-stands__moderators-state{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2) var(--ib-4);font-size:var(--ib-fs-13)}
 .event-stands__moderators .event-stands__labs{padding:var(--ib-3);border-radius:var(--ib-r);background:var(--ib-soft)}
-/* Two actions per team row stay on one line from tablets up. */
-@media(min-width:761px){.event-stands__table .event-stands__actions{flex-wrap:nowrap;justify-content:flex-end}}
