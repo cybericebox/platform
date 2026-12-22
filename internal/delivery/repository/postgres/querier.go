@@ -577,6 +577,9 @@ type Querier interface {
 	EraseFairPlayReportTexts(ctx context.Context, arg EraseFairPlayReportTextsParams) (int64, error)
 	// The queued copies of the same messages, and the errors of their delivery, which may quote them.
 	EraseFairPlaySignalMessages(ctx context.Context, arg EraseFairPlaySignalMessagesParams) (int64, error)
+	// The note of a reviewed solve is the text of a fair play decision: it goes on the same terms. The review, who gave it
+	// and when stay.
+	EraseSolveReviewNotes(ctx context.Context, arg EraseSolveReviewNotesParams) (int64, error)
 	EventChallengeInEvent(ctx context.Context, arg EventChallengeInEventParams) (bool, error)
 	EventExerciseHasAttempts(ctx context.Context, eventExerciseID uuid.UUID) (bool, error)
 	// Whether an active attachment of the event already uses the exercise, a fork

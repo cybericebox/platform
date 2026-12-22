@@ -34,6 +34,8 @@ func (f *fairPlayFixture) eraseFairPlay(t *testing.T, at time.Time) {
 	require.NoError(t, err)
 	_, err = repo.EraseFairPlaySignalMessages(ctx, cut, 100)
 	require.NoError(t, err)
+	_, err = repo.EraseSolveReviewNotes(ctx, cut, 100)
+	require.NoError(t, err)
 }
 
 func (f *fairPlayFixture) exec(t *testing.T, sql string, args ...any) {
@@ -53,7 +55,7 @@ func (f *fairPlayFixture) secrets(t *testing.T) map[string]int {
 	out := map[string]int{}
 	for table, row := range map[string]string{
 		"fair_play_cases": "x", "fair_play_case_decisions": "x", "fair_play_case_facts": "x", "fair_play_reports": "x",
-		"event_journal": "x", "challenge_attempt_decisions": "x", "in_app_notifications": "x", "signal_outbox": "x", "signal_hook_executions": "x",
+		"event_journal": "x", "solve_integrity_reviews": "x", "challenge_attempt_decisions": "x", "in_app_notifications": "x", "signal_outbox": "x", "signal_hook_executions": "x",
 	} {
 		var n int
 		require.NoError(t, f.db.Pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table+" "+row+" WHERE to_jsonb(x)::text LIKE '%SECRET%'").Scan(&n))
@@ -200,4 +202,33 @@ func TestFairPlayTextsOfAPermanentEventGoThirtyDaysAfterTheDecision(t *testing.T
 	require.NotZero(t, f.secrets(t)["fair_play_reports"])
 	f.eraseFairPlay(t, now.AddDate(0, 0, 31))
 	require.Empty(t, f.secrets(t))
+}
+
+// The organiser's note on a reviewed solve is the text of a fair play decision: it goes on the same terms, the review stays.
+func TestSolveReviewNoteGoesWithTheFairPlayTexts(t *testing.T) {
+	now := time.Now().UTC()
+	for name, c := range map[string]struct {
+		finish     *time.Time
+		kept, gone int // days after the review
+	}{
+		"an event that ends":  {finish: ptr(now.Add(time.Hour)), kept: 29, gone: 31},
+		"a review given late": {finish: ptr(now.AddDate(0, 0, -40)), kept: 6, gone: 8},
+		"a permanent event":   {kept: 29, gone: 31},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFairPlayFixture(t)
+			f.send(t, f.captainID, f.staticChallenge, "ICE{wrong}")
+			f.exec(t, `UPDATE events SET lifecycle_configured = true, manual_finished_at = NULL, publish_at = $2::timestamptz - interval '3 days',
+				start_at = $2::timestamptz - interval '2 days', finish_at = $3, withdraw_at = NULL, archive_at = NULL WHERE id = $1`,
+				f.eventID, now.AddDate(0, 0, -41), c.finish)
+			f.exec(t, `INSERT INTO solve_integrity_reviews (team_challenge_id, event_id, note, reviewed_by, reviewed_at)
+				SELECT id, event_id, 'SECRET note', $2, $3 FROM team_challenges WHERE event_team_id = $1 LIMIT 1`, f.blueID, f.ownerID, now)
+
+			f.eraseFairPlay(t, now.AddDate(0, 0, c.kept))
+			require.Equal(t, 1, f.secrets(t)["solve_integrity_reviews"])
+			f.eraseFairPlay(t, now.AddDate(0, 0, c.gone))
+			require.Empty(t, f.secrets(t)["solve_integrity_reviews"])
+			require.Equal(t, 1, f.count(t, "SELECT count(*) FROM solve_integrity_reviews WHERE reviewed_by = $1 AND note = ''", f.ownerID), "the review stays")
+		})
+	}
 }

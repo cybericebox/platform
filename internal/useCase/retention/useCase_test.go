@@ -195,6 +195,9 @@ func (s *fakeStore) DeleteOldFairPlayNotifications(_ context.Context, cut retent
 func (s *fakeStore) EraseFairPlaySignalMessages(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
 	return s.purge("fair_play_signals", cut.SensitiveBefore)
 }
+func (s *fakeStore) EraseSolveReviewNotes(_ context.Context, cut retentionModel.Cutoffs, _ int32) (int64, error) {
+	return s.purge("solve_review_notes", cut.SensitiveBefore)
+}
 func (s *fakeStore) PurgeExpiredEventSignInCodes(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("sign_in_codes", before)
 }
@@ -401,7 +404,7 @@ func TestEnforceDataRetention_DrainsBatchesWithPolicyCutoffs(t *testing.T) {
 		"answer_files": want.EventsEndedBefore, "sensitive_answers": want.SensitiveBefore, "sensitive_team_fields": want.SensitiveBefore, "sensitive_files": want.SensitiveBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
 		"sign_in_attempts": want.ClientAddressesBefore, "attempt_addresses": want.ClientAddressesBefore, "audit_addresses": want.ClientAddressesBefore, "lab_client_addresses": want.ClientAddressesBefore, "fairplay_addresses": want.ClientAddressesBefore,
 		"sign_in_codes": now, "sign_in_failures": now.Add(-authModel.EntryCodeWindow), "fairplay_scan_states": want.ClientAddressesBefore,
-		"fair_play_cases": want.SensitiveBefore, "fair_play_reports": want.FairPlayDecidedBefore, "fair_play_notifications": want.SensitiveBefore, "fair_play_signals": want.SensitiveBefore,
+		"fair_play_cases": want.SensitiveBefore, "fair_play_reports": want.FairPlayDecidedBefore, "fair_play_notifications": want.SensitiveBefore, "fair_play_signals": want.SensitiveBefore, "solve_review_notes": want.SensitiveBefore,
 	} {
 		if !store.cutoffs[name].Equal(cutoff) {
 			t.Errorf("%s cutoff: got %s, want %s", name, store.cutoffs[name], cutoff)

@@ -4964,6 +4964,21 @@ func (mr *MockQuerierMockRecorder) EraseFairPlaySignalMessages(ctx, arg any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseFairPlaySignalMessages", reflect.TypeOf((*MockQuerier)(nil).EraseFairPlaySignalMessages), ctx, arg)
 }
 
+// EraseSolveReviewNotes mocks base method.
+func (m *MockQuerier) EraseSolveReviewNotes(ctx context.Context, arg postgres.EraseSolveReviewNotesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseSolveReviewNotes", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseSolveReviewNotes indicates an expected call of EraseSolveReviewNotes.
+func (mr *MockQuerierMockRecorder) EraseSolveReviewNotes(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseSolveReviewNotes", reflect.TypeOf((*MockQuerier)(nil).EraseSolveReviewNotes), ctx, arg)
+}
+
 // EventChallengeInEvent mocks base method.
 func (m *MockQuerier) EventChallengeInEvent(ctx context.Context, arg postgres.EventChallengeInEventParams) (bool, error) {
 	m.ctrl.T.Helper()
