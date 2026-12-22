@@ -32,7 +32,7 @@ INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, opens_with_ev
                           kind, start_mode, countdown_seconds, keep_readable, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
  $9, $10, $11, $12, $13, $14)
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 `
 
 type CreateEventStageParams struct {
@@ -92,6 +92,7 @@ func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStagePara
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }
@@ -116,7 +117,7 @@ func (q *Queries) DeleteEventStage(ctx context.Context, arg DeleteEventStagePara
 }
 
 const getEventStage = `-- name: GetEventStage :one
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 FROM event_stages
 WHERE id = $1
   AND event_id = $2
@@ -152,12 +153,13 @@ func (q *Queries) GetEventStage(ctx context.Context, arg GetEventStageParams) (E
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }
 
 const listEventStages = `-- name: ListEventStages :many
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 FROM event_stages
 WHERE event_id = $1
 ORDER BY opens_at ASC, id ASC
@@ -195,6 +197,7 @@ func (q *Queries) ListEventStages(ctx context.Context, eventID uuid.UUID) ([]Eve
 			&i.SolvesVisibility,
 			&i.ShowOwnPoints,
 			&i.TeamDetail,
+			&i.RatingWeight,
 		); err != nil {
 			return nil, err
 		}
@@ -279,7 +282,7 @@ WHERE id = $19
   AND ($22::timestamptz IS NULL OR updated_at = $22::timestamptz)
   AND (NOT $23::boolean OR started_at IS NULL)
   AND (NOT $24::boolean OR closes_at > clock_timestamp())
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 `
 
 type UpdateEventStageParams struct {
@@ -359,6 +362,7 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }
