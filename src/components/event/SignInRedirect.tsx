@@ -2,8 +2,7 @@
 
 import {useEffect} from "react";
 import type {PublicEventInfo} from "@/types/publicEventInfo";
-import {signInRedirectTarget} from "@/utils/signInRedirect";
-import {createJoinIntent} from "@/utils/joinIntent";
+import {signInHref} from "@/utils/signInRedirect";
 import {t} from "@/i18n/t";
 import {EventLoading} from "./EventLoading";
 
@@ -13,12 +12,7 @@ import {EventLoading} from "./EventLoading";
 // configured, or already on the sign-in page) it does nothing, so two redirects never bounce.
 export function SignInRedirect({event}: {event?: PublicEventInfo | null}) {
     useEffect(() => {
-        // Registration continues by itself after the sign-in, but only for this browser's own flow:
-        // the join page needs the nonce kept here (joinIntent.ts).
-        const here = new URL(window.location.href);
-        here.searchParams.delete("continue");
-        if (here.pathname === "/join" && event) here.searchParams.set("continue", createJoinIntent(event.EventID));
-        const target = signInRedirectTarget(here.toString());
+        const target = signInHref(event?.EventID, window.location.href);
         if (target !== "/") window.location.replace(target);
     }, []);
     return <EventLoading event={event} full label={t("auth.signInRedirect")} />;

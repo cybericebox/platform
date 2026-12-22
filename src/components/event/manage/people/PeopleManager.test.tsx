@@ -28,6 +28,8 @@ vi.mock("@/api/managePeople", () => ({
 }));
 vi.mock("@/api/manageParticipants", async original => ({...(await original() as object), resendManageInvitation: (...args: unknown[]) => api.resend(...args), revokeManageInvitation: vi.fn(), decideManageParticipant: (...args: unknown[]) => api.decide(...args)}));
 vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn(), deleteManageTeam: (...args: unknown[]) => api.del(...args), setManageTeamHidden: (...args: unknown[]) => api.hide(...args), getManageTeamProfile: (...args: unknown[]) => api.profile(...args), updateManageTeam: vi.fn(), formManageTeam: (...args: unknown[]) => api.form(...args), formAllManageTeams: (...args: unknown[]) => api.formAll(...args)}));
+const codes = vi.hoisted(() => ({enabled: vi.fn(), issue: vi.fn()}));
+vi.mock("@/api/entryCode", () => ({getSignInCodeEnabled: () => codes.enabled(), issueSignInCode: (_: string, userID: string) => codes.issue(userID)}));
 vi.mock("../InviteParticipantsDialog", () => ({InviteParticipantsDialog: () => null}));
 vi.mock("../CreateTeamDialog", () => ({CreateTeamDialog: () => <div role="dialog">create teams</div>}));
 vi.mock("@/api/manageTeamFields", () => ({getManageTeamFields: async () => api.teamFields() ?? null}));
@@ -235,5 +237,41 @@ describe("page of people", () => {
         renderPage();
         expect(await screen.findByText("Київ")).toBeTruthy();
         expect(screen.getByText("Місто")).toBeTruthy();
+    });
+});
+
+describe("«Код для входу»", () => {
+    const open = (n: number) => {nav.set(`person=${uid(n)}`); renderPage();};
+    afterEach(() => vi.resetAllMocks());
+
+    it("is not there with the switch off", async () => {
+        codes.enabled.mockResolvedValue(false);
+        open(1);
+        await screen.findByRole("complementary", {name: "Деталі"});
+        await waitFor(() => expect(codes.enabled).toHaveBeenCalled());
+        expect(screen.queryByRole("button", {name: "Код для входу"})).toBeNull();
+    });
+
+    it("gives one code per opening, shows it in two groups and makes a new one on request", async () => {
+        codes.enabled.mockResolvedValue(true);
+        codes.issue.mockResolvedValueOnce({Code: "ABCD-EFGH", ExpiresAt: "2026-12-22T12:15:00Z"}).mockResolvedValueOnce({Code: "JKLM-NPQR", ExpiresAt: "2026-12-22T12:20:00Z"});
+        open(1);
+        fireEvent.click(await screen.findByRole("button", {name: "Код для входу"}));
+        expect(await screen.findByText("ABCD")).toBeTruthy();
+        expect(screen.getByText("EFGH")).toBeTruthy();
+        expect(screen.getByText(/^Діє до /)).toBeTruthy();
+        expect(codes.issue).toHaveBeenCalledTimes(1);
+        expect(codes.issue).toHaveBeenCalledWith(uid(1));
+        expect(screen.queryByRole("button", {name: /Копіювати/})).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Новий код"}));
+        expect(await screen.findByText("JKLM")).toBeTruthy();
+    });
+
+    it("shows why a person gets none", async () => {
+        codes.enabled.mockResolvedValue(true);
+        codes.issue.mockRejectedValue(Object.assign(new Error("409"), {status: 409, code: 440}));
+        open(4);
+        fireEvent.click(await screen.findByRole("button", {name: "Код для входу"}));
+        expect(await screen.findByText("Персонал і ролі платформи входять зі своїм акаунтом")).toBeTruthy();
     });
 });

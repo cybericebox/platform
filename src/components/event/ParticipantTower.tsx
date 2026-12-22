@@ -13,6 +13,7 @@ import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {AccountMenu} from "./EventNavigation";
 import {InboxButton} from "./InboxButton";
+import {useEventOnly} from "./signin/useEventOnly";
 import {VpnTowerItem} from "./vpn/EventVpn";
 import {comparePageOrder} from "./content/pageNavigationOrder";
 import {useDrawerContract} from "./manage/useDrawerContract";
@@ -58,6 +59,7 @@ function useCollapsed(): [boolean, (next: boolean) => void] {
 // Esc, a tap outside or a link closes it.
 export function ParticipantFrame({event, participant, children}: {event: PublicEventInfo; participant: ParticipantContextValue; children: ReactNode}) {
     const path = usePathname() ?? "";
+    const eventOnly = useEventOnly();
     const [open, setOpen] = useState(false);
     const [collapsed, setCollapsed] = useCollapsed();
     const towerRef = useRef<HTMLElement>(null);
@@ -116,7 +118,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
                     {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}
                     {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
-                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />
+                    <InboxButton tower defaultTab="all" event={{id: event.EventID, otherEventsHref: eventOnly ? "" : `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} />
                 </nav>
                 <div className="ib-tower__foot">
                     <VpnTowerItem />

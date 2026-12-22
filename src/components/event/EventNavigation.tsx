@@ -1,6 +1,6 @@
 "use client";
 
-import {useLayoutEffect, useMemo, useRef, useState} from "react";
+import {useLayoutEffect, useMemo, useRef, useState, type MouseEvent} from "react";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
@@ -30,6 +30,9 @@ import {COOKIE_POLICY_HREF} from "@/components/consent/CookieSettingsLink";
 import {t} from "@/i18n/t";
 import {useParticipantPreview} from "./ParticipantPreview";
 import {initials} from "@/utils/initials";
+import {SignInWindow} from "./signin/SignInWindow";
+import {useCodeSignIn} from "./signin/useCodeSignIn";
+import {useEventOnly} from "./signin/useEventOnly";
 
 type Props = {
     event: PublicEventInfo;
@@ -61,15 +64,17 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
         retry: false, refetchOnWindowFocus: false,
     });
     const adminTier = !!profile.data && profile.data.Role !== "user";
+    // Signed in with a code: the session works on this site only, so the menu leads nowhere else.
+    const eventOnly = !!profile.data?.EventOnly;
     // Organizers open the participant pages too, to try them out.
     const {staff} = useStaffAccess(event.EventID);
     const preview = useParticipantPreview(event.EventID);
     const catalog = useQuery({
         queryKey: ["event-catalog-access"], queryFn: getCatalogAccess,
-        enabled: !!profile.data && !adminTier,
+        enabled: !!profile.data && !adminTier && !eventOnly,
         retry: false, refetchOnWindowFocus: false,
     });
-    const entries = accountMenu("event", {
+    const entries = eventOnly ? [] : accountMenu("event", {
         adminTier, catalog: adminTier || catalog.data === true,
         returnTo: typeof window !== "undefined" ? window.location.href : `${eventOrigin(event.Tag)}/`,
     }, {id: idOrigin, admin: adminOrigin, exercises: exercisesOrigin});
@@ -107,7 +112,7 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
         <PopoverContent align={tower ? "start" : "end"} side={tower ? "top" : "bottom"} sideOffset={8} collisionPadding={12} className="event-account__menu">
             {profile.data && <div className="event-account__head">
                 <b>{`${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email}</b>
-                <span>{profile.data.Email}</span>
+                {eventOnly ? profile.data.ProfileUnfinished && <span>{t("account.finishLater")}</span> : <span>{profile.data.Email}</span>}
             </div>}
             {profileEntry?.kind === "link" && <a href={profileEntry.href}><ACCOUNT_MENU_ICONS.profile {...ACCOUNT_MENU_ICON_PROPS} />{t(ACCOUNT_MENU_LABELS.profile)}</a>}
             {theme && <ThemeToggle compact />}
@@ -143,21 +148,22 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 
 // pinned: the participant's items sit in the bar (VPN, “My participation”) instead of the account menu.
 // Theme selection lives in the account menu on every authenticated page.
-export function EventHeaderActions({event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean}) {
+export function EventHeaderActions({onSignIn, event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean; onSignIn?: (event: MouseEvent<HTMLAnchorElement>) => void}) {
     // Managers land on “Requests” in /manage; participants see “All”.
     const manage = /^\/manage(\/|$)/.test(usePathname() ?? "");
     const preview = useParticipantPreview(event.EventID);
+    const eventOnly = useEventOnly();
     const items = navigationRight({authenticated, approved: approved || preview.active && !!preview.state?.tasks, pinned});
     return <>
         {authenticated && <>
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} /> : null;
+                if (item === "inbox") return inbox ? <InboxButton key={item} defaultTab={manage ? "requests" : "all"} event={{id: event.EventID, otherEventsHref: eventOnly ? "" : `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}
-        {!authenticated && <a className="ib-btn ib-btn--sm ib-btn--ghost ib-navbar__signin" href={identityHref("/sign-in", event)}>{t("account.signIn")}</a>}
+        {!authenticated && <a className="ib-btn ib-btn--sm ib-btn--ghost ib-navbar__signin" href={identityHref("/sign-in", event)} onClick={onSignIn}>{t("account.signIn")}</a>}
     </>;
 }
 
@@ -178,6 +184,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
         retry: false, refetchOnWindowFocus: false,
     });
     const managementAccess = useManageAccess(event.EventID, authenticated);
+    const signIn = useCodeSignIn(!authenticated && !pending);
     const managedPages = useQuery({
         queryKey: ["event-management-pages", event.EventID],
         queryFn: () => getManagePages(event.EventID),
@@ -261,7 +268,7 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
                     <button type="button" className="event-account__trigger" aria-label={t("account.menu")} disabled><UserRound size={18} aria-hidden="true" /></button>
                 </> : <>
                 {authenticated && !preview.active && <ManagerEntry eventID={event.EventID} variant="nav" />}
-                <EventHeaderActions event={event} authenticated={authenticated} approved={approved} pinned={participant} />
+                <EventHeaderActions event={event} authenticated={authenticated} approved={approved} pinned={participant} onSignIn={signIn.onClick} />
                 </>}
                 {(hasMobileMenu || navigationPending) && <PopoverTrigger asChild><button ref={toggleRef} className="ib-navbar__toggle" type="button" disabled={navigationPending} aria-expanded={menuExpanded} aria-controls="event-menu" aria-label={menuExpanded ? t("nav.closeMenu") : t("nav.openMenu")}>{menuExpanded ? <X size={20} /> : <Menu size={20} />}</button></PopoverTrigger>}
             </div>
@@ -278,7 +285,8 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
                                 <Link href="/participation" aria-current={path === "/participation" ? "page" : undefined} onClick={() => setOpen(false)}>{t("nav.participation")}</Link>
             </>}
             {showManagement && <ManagerEntry eventID={event.EventID} variant="panel" />}
-            {!authenticated && !pending && <a className="event-navbar__panel-signin" href={identityHref("/sign-in", event)}>{t("account.signIn")}</a>}
+            {!authenticated && !pending && <a className="event-navbar__panel-signin" href={identityHref("/sign-in", event)} onClick={signIn.onClick}>{t("account.signIn")}</a>}
         </nav></PopoverContent>}
+        {signIn.accountHref && <SignInWindow open onClose={signIn.close} accountHref={signIn.accountHref} />}
     </Popover>;
 }
