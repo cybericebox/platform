@@ -150,7 +150,7 @@ it("asks before changing the scoring of a started event", async () => {
     api.scoring.mockImplementation(async (_: string, ids: string[]) => ok(ids));
     api.board.mockResolvedValue([]);
     const bar = await selectAll(); fireEvent.click(within(bar).getByRole("button", {name: "Система оцінювання…"}));
-    const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 завдань"});
+    const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 модулів"});
     fireEvent.click(within(dialog).getByRole("button", {name: "Застосувати"}));
     expect(api.scoring).not.toHaveBeenCalled();
     await act(async () => {fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));});

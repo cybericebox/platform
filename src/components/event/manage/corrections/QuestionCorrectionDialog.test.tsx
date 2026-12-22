@@ -139,7 +139,7 @@ describe("QuestionCorrectionDialog", () => {
         expect(await screen.findByText("Правильна відповідь: Альфа 1")).toBeTruthy();
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
-        expect(await screen.findByText("Оберіть хоча б один варіант")).toBeTruthy();
+        expect(await screen.findByText("Оберіть хоча б одну відповідь")).toBeTruthy();
         expect(api.preview).not.toHaveBeenCalled();
         fireEvent.click(screen.getByLabelText("Бета 1"));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));

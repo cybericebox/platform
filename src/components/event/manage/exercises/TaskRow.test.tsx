@@ -165,7 +165,7 @@ it("asks before changing the points of a started event, by hand and from the tab
         canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     api.update.mockClear();
     fireEvent.click(screen.getByRole("button", {expanded: false}));
-    fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за підзавдання/}), {target: {value: "175"}});
+    fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за завдання/}), {target: {value: "175"}});
     fireEvent.click(screen.getByRole("button", {name: "Зберегти"}));
     expect(api.update).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));
