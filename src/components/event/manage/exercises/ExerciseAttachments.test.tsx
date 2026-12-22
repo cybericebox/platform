@@ -29,7 +29,7 @@ vi.mock("./useBoardSets", () => ({
         retry: vi.fn(), refreshSets: vi.fn(), refreshGroups: vi.fn(), refreshAll,
     }),
 }));
-vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({setPublished: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
+vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({saveShowing: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
 vi.mock("./ResourcePlanSummary", () => ({ResourcePlanSummary: () => null}));
 vi.mock("./TaskRow", () => ({TaskRow: () => null, HintMark: () => null}));
 

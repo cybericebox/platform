@@ -2,11 +2,13 @@
 
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
-import {setEventExerciseVisibility, updateEventBoardChallenge, type EventBoardChallenge} from "@/api/manageChallenges";
+import {setModulesShowing, updateEventBoardChallenge, type EventBoardChallenge, type EventExerciseAttachment} from "@/api/manageChallenges";
 import {t} from "@/i18n/t";
 import {attachmentActionError} from "./attachmentModel";
 import type {BoardSet} from "./challengeOrder";
-import {hiddenTasksKey, hintsSwitchKey} from "./taskFlagKeys";
+import type {Showing} from "./showingModel";
+import {hintsSwitchKey, moduleShowingKey} from "./taskFlagKeys";
+import {exerciseListKey} from "./useBoardSets";
 
 // Saves of one event run one after another, whichever component started them.
 const queues = new Map<string, Promise<void>>();
@@ -14,7 +16,7 @@ const waiting = new Map<string, number>();
 
 const boardsKey = (eventID: string) => ["event-exercise-boards", eventID];
 
-// Instant board controls (a set's visibility, a task's hints switch, its attempt limit): the board
+// Instant board controls (a task's hints switch, its attempt limit): the board
 // cache changes before the server answers, nothing is disabled or reloaded, the
 // server answer is applied only when it differs and no newer save waits, and a
 // failure refetches the board and shows a toast.
@@ -40,12 +42,14 @@ export function useBoardMutations(eventID: string) {
         queues.set(eventID, run);
     }
 
-    function setPublished(attachmentID: string, published: boolean) {
-        patchSets(set => set.attachment.ID === attachmentID ? {...set, challenges: set.challenges.map(challenge => ({...challenge, Published: published}))} : set);
-        enqueue(async () => {
-            await setEventExerciseVisibility(eventID, attachmentID, published);
-            void queryClient.invalidateQueries({queryKey: hiddenTasksKey(eventID)});
-        }, t("manage.challenges.set.visibilityFailed"));
+    // The "show" setting of one or several modules, saved from its dialog: the answer is awaited there (its own button is
+    // busy), then the shown sets and the warnings follow without a reload of the page.
+    async function saveShowing(ids: string[], showing: Showing) {
+        await setModulesShowing(eventID, ids, showing);
+        const patch = <T extends {ID: string}>(item: T): T => ids.includes(item.ID) ? {...item, ...showing} : item;
+        patchSets(set => ({...set, attachment: patch(set.attachment)}));
+        queryClient.setQueryData<EventExerciseAttachment[]>(exerciseListKey(eventID), current => current?.map(patch));
+        void queryClient.invalidateQueries({queryKey: moduleShowingKey(eventID)});
     }
 
     // One task's PUT: the board cache already shows the change; the PUT carries the task's current board fields
@@ -72,5 +76,5 @@ export function useBoardMutations(eventID: string) {
     const setMaxFlagAttempts = (attachmentID: string, challengeID: string, limit: number | null) =>
         saveChallenge(attachmentID, challengeID, {MaxFlagAttempts: limit}, t("manage.exercises.challenge.saveFailed"));
 
-    return {setPublished, setHintsEnabled, setMaxFlagAttempts};
+    return {saveShowing, setHintsEnabled, setMaxFlagAttempts};
 }

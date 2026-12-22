@@ -43,10 +43,10 @@ export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride
 export type SetStatus = "shown" | "hidden" | "broken";
 
 // A set's state for its header icon (and its tasks in “Groups and order”):
-// a set that needs missing infrastructure cannot work, whatever its visibility.
-export function setStatus(challenges: Array<Pick<EventBoardChallenge, "Published">>, broken: boolean): SetStatus {
+// a set that needs missing infrastructure cannot work, whatever its setting; one with no showing chosen never shows.
+export function setStatus(challenges: Array<Pick<EventBoardChallenge, "Published">>, broken: boolean, unscheduled = false): SetStatus {
     if (broken) return "broken";
-    return challenges.some(challenge => challenge.Published) ? "shown" : "hidden";
+    return !unscheduled && challenges.some(challenge => challenge.Published) ? "shown" : "hidden";
 }
 
 export type HintIndicator = {count: number; shown: boolean; tooltip: string};

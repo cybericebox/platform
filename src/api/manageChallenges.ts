@@ -1,4 +1,5 @@
 import {z} from "zod";
+import type {Showing} from "@/components/event/manage/exercises/showingModel";
 import {attemptLimit} from "@/api/attemptLimit";
 import {manageApiError} from "@/api/manage";
 import {hintLevelSchema, placeholderSchema} from "@/api/participantChallenges";
@@ -41,13 +42,16 @@ const attachmentSchema = z.object({
     DetachedAt: z.string().nullish().transform(value => value ?? null), CreatedAt: z.string(),
     // The stage the set belongs to; null lives for the whole event.
     StageID: id.nullish().transform(value => value ?? null),
-    // The place of the big task: OpenMode 0 with its part, 1 at OpenAt, 2 by the button (OpenedAt: the press, null until then).
+    // When the module shows: OpenMode 0 at the start, 1 at OpenAt, 2 by the button (OpenedAt: the press), 3 after the
+    // start, 4 not chosen (it never shows).
     OpenMode: z.number().int().nullish().transform(value => value ?? 0),
     OpenAt: z.string().nullish().transform(value => value ?? null),
     OpenedAt: z.string().nullish().transform(value => value ?? null),
     // The rest of the place of the big task: its order on the participant list, its closing time and what it comes after.
     SortOrder: z.number().int().optional(),
     CloseAt: z.string().nullable().optional(),
+    OpenAfterSeconds: z.number().int().nullable().optional(),
+    CloseAfterSeconds: z.number().int().nullable().optional(),
     After: z.array(id).nullable().optional(),
     Scope: z.enum(["catalog", "event"]).catch("catalog"),
     // Catalog version ordinal: the “version N” label (Revision is the event's own counter).
@@ -209,8 +213,6 @@ export const getEventBoardChallenges = (eventID: string, attachmentID: string) =
 export const setEventChallengeGroup = (eventID: string, attachmentID: string, challenge: EventBoardChallenge, groupID: string | null) => request(eventID, `exercises/${attachmentID}/challenges/${challenge.ID}/relations`, z.null(), "PUT", {GroupID: groupID, PrerequisiteIDs: challenge.PrerequisiteIDs});
 // Complete order of one group's challenges across the event's sets (null = “No group”).
 export const reorderGroupChallenges = (eventID: string, groupID: string | null, challengeIDs: string[]) => request(eventID, "challenge-order", z.null(), "PUT", {GroupID: groupID, ChallengeIDs: challengeIDs});
-// Shows or hides a whole set (its tasks share one infrastructure).
-export const setEventExerciseVisibility = (eventID: string, attachmentID: string, published: boolean) => request(eventID, `exercises/${attachmentID}/visibility`, z.unknown(), "PUT", {Published: published}).then(() => undefined);
 export const reorderEventBoardChallenges = (eventID: string, attachmentID: string, challengeIDs: string[]) => request(eventID, `exercises/${attachmentID}/challenges/order`, z.null(), "PUT", {ChallengeIDs: challengeIDs});
 // Own event exercises first, then the catalog ones available to the event; tags match any.
 export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, list(catalogChoiceSchema));
@@ -233,23 +235,24 @@ const bulkResultSchema = z.object({
     Results: list(z.object({ID: id, Changed: z.boolean(), Code: z.number().int().optional(), Message: z.string().optional()})),
 });
 export type BulkExerciseResult = z.infer<typeof bulkResultSchema>;
-export const bulkSetEventExerciseVisibility = (eventID: string, ids: string[], published: boolean) => request(eventID, "exercises/bulk/visibility", bulkResultSchema, "PUT", {ExerciseIDs: ids, Published: published});
+// One “show” setting for one or several modules, in one operation.
+export const setModulesShowing = (eventID: string, ids: string[], showing: Showing) => request(eventID, "exercises/bulk/showing", z.unknown(), "PUT", {ExerciseIDs: ids, ...showing}).then(() => undefined);
 export const bulkSetEventExerciseScoring = (eventID: string, ids: string[], override: ChallengeScoringOverride | null) => request(eventID, "exercises/bulk/scoring", bulkResultSchema, "PUT", {ExerciseIDs: ids, Override: override});
 export const bulkDetachEventExercises = (eventID: string, ids: string[], confirm: boolean) => request(eventID, "exercises/bulk/detach", bulkResultSchema, "POST", {ExerciseIDs: ids, Confirm: confirm});
 export const detachEventExercise = (eventID: string, attachmentID: string, confirm = false) => request(eventID, `exercises/${attachmentID}${confirm ? "?confirm=true" : ""}`, z.unknown(), "DELETE").then(() => undefined);
-// Visibility is per set: see setEventExerciseVisibility.
 export const updateEventBoardChallenge = (eventID: string, attachmentID: string, challengeID: string, input: {Points: number; HintsEnabled: boolean; MaxFlagAttempts?: number | null; PointsFromTable?: boolean}) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}`, challengeSchema, "PUT", input);
 export const updateEventChallengeScoring = (eventID: string, attachmentID: string, challengeID: string, override: ChallengeScoringOverride | null) => request(eventID, `exercises/${attachmentID}/challenges/scoring`, z.object({updated: z.number().int()}), "PUT", {ChallengeIDs: [challengeID], Override: override});
 // Cost null clears the event's price (the hint becomes free).
 export const updateEventChallengeHintCosts = (eventID: string, attachmentID: string, challengeID: string, costs: HintCostInput[]) => request(eventID, `exercises/${attachmentID}/challenges/${challengeID}/hints`, challengeSchema, "PUT", {Costs: costs});
 export const getHintUnlocks = (eventID: string) => request(eventID, "hint-unlocks", z.array(hintUnlockSchema).nullable().transform(value => value ?? []));
 
-// The strip of the organisers: the tasks participants will not see.
-const hiddenTasksSchema = z.object({Total: z.number().int(), Hidden: z.number().int(), Intended: z.boolean(), Finished: z.boolean()});
-export type HiddenTasks = z.infer<typeof hiddenTasksSchema>;
-export const getHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks", hiddenTasksSchema);
-export const showHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks/show", hiddenTasksSchema, "PUT");
-export const intendHiddenTasks = (eventID: string) => request(eventID, "hidden-tasks/intended", hiddenTasksSchema, "PUT");
+// What the organisers are warned about: modules that never show and a running event without a visible module.
+const moduleShowingSchema = z.object({
+    Modules: z.number().int(), Unscheduled: z.array(id), Started: z.boolean(), Finished: z.boolean(), Visible: z.number().int(),
+    NextShowAt: z.string().nullable(), AwaitingButton: z.boolean(),
+});
+export type ModuleShowing = z.infer<typeof moduleShowingSchema>;
+export const getModuleShowing = (eventID: string) => request(eventID, "showing", moduleShowingSchema);
 // The one switch of hints: Enabled of the WithHints tasks show them.
 const hintsSwitchSchema = z.object({WithHints: z.number().int(), Enabled: z.number().int()});
 export type HintsSwitch = z.infer<typeof hintsSwitchSchema>;

@@ -3,7 +3,7 @@
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {getEventBoardChallenges, getEventChallengeGroups, getEventExerciseAttachments} from "@/api/manageChallenges";
 import type {BoardSet} from "./challengeOrder";
-import {hiddenTasksKey, hintsSwitchKey} from "./taskFlagKeys";
+import {hintsSwitchKey, moduleShowingKey} from "./taskFlagKeys";
 
 // The event's attachments list (with each set's flag-repeat warning).
 export const exerciseListKey = (eventID: string) => ["event-exercise-attachments", eventID];
@@ -31,7 +31,7 @@ export function useBoardSets(eventID: string, {enabled = true}: {enabled?: boole
         queryClient.invalidateQueries({queryKey: ["event-exercise-attachments", eventID]}),
         refreshSets(), refreshGroups(),
         queryClient.invalidateQueries({queryKey: ["event-exercise-catalog", eventID]}),
-        queryClient.invalidateQueries({queryKey: hiddenTasksKey(eventID)}),
+        queryClient.invalidateQueries({queryKey: moduleShowingKey(eventID)}),
         queryClient.invalidateQueries({queryKey: hintsSwitchKey(eventID)}),
     ]);
     return {
