@@ -78,3 +78,64 @@ it or any other: `files/v<V>/variant-<N>/<T>/<name>` for a file of one subtask, 
 variants of a version, `files/shared/<name>` for one used in several versions. `<V>` is the 1-based position of the version in
 `versions[]`, `<N>` the 1-based position of the variant in the version, `<T>` the 1-based position of the task in the variant; the
 same bytes are stored once. A new task has one version, so `files/v1/...`.
+
+## cib-exercise/2.0
+
+`exercise-2.0.json` is a hand-written example with every kind of task; the files it names are in `files/`. Its schema is
+`../schema/cib-exercise-2.0.schema.json` (the 1.0 schema file stays as it is).
+
+### What differs from 1.0
+
+* `schema` is `"cib-exercise/2.0"`. The keys below are refused in a document that declares 1.0. The export writes 2.0 only for a
+  task that needs it.
+* A task has `kind`: `practice` (also when absent) or `theory`, the same at a position in all variants. A theory task has
+  `content` and may have `attachments` and `requires`; it has no `check`, `difficulty`, `description`, `hints` or
+  `placeholders`, and no task may require it.
+* `content[]` blocks: `text {doc}`, `image {file, name?, alt?}`, `video {file, name?, title?}`, `file {file, name?}`,
+  `embed {provider: youtube|vimeo, video_id, title?}` (an id, never an address). `doc` is plain text or an editor document.
+* `check.answer.type` also takes `one`, `many` and `match`:
+  `options[{id?, text, correct?}]` (one, many), `pairs[{left_id?, left, right_id?, right}]` and
+  `distractors[{id?, text}]` (match). Item ids are given on save when absent.
+* A `text` answer may list what is right instead of `values`: `accept[]` (spellings) and/or `pattern` (RE2).
+
+(`check.reviewed`, `check.state` and `narrative` are part of 1.0 too.)
+
+### Rules the import holds that the schema does not say
+
+* The example must be a ZIP with every file the document names and no other file.
+* Names are trimmed before they are counted; tag limits are in bytes; the limits of `doc`, of expected texts and of a custom
+  command are in bytes too (the schema counts characters).
+* Text blocks of one task: at most 200 KiB of documents in all, without `{{...}}` substitutions.
+* Item texts of a column are unique regardless of case and edge spaces; ids are UUIDs, no two the same in one answer.
+* `accept` spellings are unique after `trim` and `ignore_case`; `pattern` compiles, matches the whole answer and not the
+  empty one; a flag value is `ICE{...}` or `template:...`, a template is well-formed.
+* `requires` names other tasks of the same variant, practice ones, without a cycle; task keys are unique in a variant.
+* A state condition looks at a node device of the variant; `interval` is 5s to 24h, a condition `timeout` 1s to 1m.
+* A linked variant names an unlinked variant; its tasks are as many as the base's (or absent), and its `check` holds
+  only `answer`, without `type` and settings (see below).
+
+### Only publication requires (an incomplete draft imports)
+
+* At least one variant; all variants have the same number of tasks, the same kind, difficulty, check and answer type, and
+  hints with the same ids and levels at each position.
+* Every task: a name of 3 to 50 characters. A practice task: a difficulty, a description, exactly one of `answer`, `state`,
+  `reviewed`; at most 10 hints, each with text up to 20000 bytes. A theory task: at least one block that shows something.
+* One fixed value for a flag or a text whose value no device receives.
+* Pictures: PNG, JPEG or WebP up to 5 MB; videos: MP4 or WebM up to 50 MB (checked on save, import and publication).
+* A device graph that holds, placeholders that resolve, no secret variable without a value; a linked variant differs from
+  its base, has files where the base has them and does not repeat its fixed values.
+
+### Linked variants
+
+A task of a linked variant has no type and no settings of its own: they are the base's. In `check.answer` it may give
+`values` and, of its own, `accept`, `pattern`, `options`, `pairs` or `distractors`, under the limits of any answer.
+
+* A task that lists nothing of its own takes the base's spellings and pattern, options, or pairs and distractors, with the
+  same item ids, and follows the base when it changes. An export does not repeat them.
+* `values` are never inherited: give them for a flag (absent: a random flag) and for a text whose base uses `values`.
+* Own lists replace the base's as a whole: `accept` with `pattern`, `options`, or `pairs` with `distractors`.
+* A linked variant must still differ from its base (a value, a list, a file or an image), or it cannot be published.
+
+### Events
+
+An event takes theory tasks and all answer kinds. A task with `check.state` cannot be put on an event yet.

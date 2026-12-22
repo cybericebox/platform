@@ -50,6 +50,12 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 		linked := v.Variants[i]
 		if !linked.LinkedTo.Valid {
 			v.Variants[i].ImageOverrides = nil
+			// A variant that is no longer linked keeps what it had, now as its own.
+			for _, task := range v.Variants[i].Tasks {
+				if task.Check.Answer != nil {
+					task.Check.Answer.Inherited = false
+				}
+			}
 			continue
 		}
 		rebuilt, err := deepCopyVariant(v.Variants[positionByID[linked.LinkedTo.UUID]])
@@ -58,18 +64,15 @@ func (v *ExerciseVersion) SyncLinkedVariants() error {
 		}
 		for taskIndex := range rebuilt.Tasks {
 			rebuilt.Tasks[taskIndex].Attachments = nil
+			own, ok := matchLinkedTask(linked.Tasks, rebuilt.Tasks[taskIndex].ID, taskIndex)
 			if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil {
-				answer.takeKey(AnswerCheck{})
-			}
-			if own, ok := matchLinkedTask(
-				linked.Tasks,
-				rebuilt.Tasks[taskIndex].ID,
-				taskIndex,
-			); ok {
-				if answer := rebuilt.Tasks[taskIndex].Check.Answer; answer != nil &&
-					own.Check.Answer != nil {
-					answer.takeKey(*own.Check.Answer)
+				lists := AnswerCheck{}
+				if ok && own.Check.Answer != nil {
+					lists = *own.Check.Answer
 				}
+				answer.takeKey(lists)
+			}
+			if ok {
 				rebuilt.Tasks[taskIndex].Attachments = own.Attachments
 			}
 		}
@@ -172,6 +175,26 @@ func matchLinkedTask(tasks []Task, baseID uuid.UUID, position int) (Task, bool) 
 		return tasks[position], true
 	}
 	return Task{}, false
+}
+
+// ValidateLinkedAnswers holds the lists a linked variant has of its own to the shape and the limits of any answer.
+// Inherited lists are the base's and are checked there; values alone are checked as before, on publication.
+func (v ExerciseVersion) ValidateLinkedAnswers() error {
+	for i, variant := range v.Variants {
+		if !variant.IsLinked() {
+			continue
+		}
+		for _, task := range variant.Tasks {
+			answer := task.Check.Answer
+			if answer == nil || answer.Inherited || !answer.hasLists() {
+				continue
+			}
+			if field := validAnswerShape(*answer); field != "" {
+				return InVariant(forTask(ErrAnswerInvalid, task).WithPublicContext("field", "check.answer."+field).Err(), i+1)
+			}
+		}
+	}
+	return nil
 }
 
 // validateLinkedFlags: within a base and its linked variants, a fixed answer

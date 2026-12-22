@@ -112,9 +112,12 @@ func exportChoices(a exerciseModel.AnswerCheck, out *archiveAnswerV2) {
 	}
 }
 
-// linkedAnswer is the part of an answer a linked variant writes: its own key.
+// linkedAnswer is the part of an answer a linked variant writes: its own values and lists. Inherited lists are the
+// base's and are not repeated.
 func linkedAnswer(a exerciseModel.AnswerCheck) *archiveAnswerV2 {
 	out := &archiveAnswerV2{Values: a.Values}
-	exportChoices(a, out)
+	if !a.Inherited {
+		exportChoices(a, out)
+	}
 	return out
 }

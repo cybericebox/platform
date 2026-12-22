@@ -176,6 +176,25 @@ func TestVariantDTO_LinkedToRoundTrip(t *testing.T) {
 	}
 }
 
+// What a linked variant inherits is the base's: the editor gets it empty, so that sending it back keeps the link.
+func TestVariantDTO_LinkedLeavesOutInheritedLists(t *testing.T) {
+	answer := exerciseModel.AnswerCheck{Type: exerciseModel.AnswerTypeText, Accept: []string{"inherited"}, Inherited: true}
+	variant := exerciseModel.Variant{
+		LinkedTo: uuid.NullUUID{UUID: uuid.FromStringOrNil("0192f0a0-0000-7000-8000-00000000d101"), Valid: true},
+		Tasks:    []exerciseModel.Task{{Check: exerciseModel.Check{Answer: &answer}}},
+	}
+	if got := variantToDTO(variant).Tasks[0].Check.Answer; got.Accept != nil || got.Type != "text" {
+		t.Fatalf("inherited answer = %+v", got)
+	}
+	if answer.Accept == nil {
+		t.Fatal("the stored answer must not change")
+	}
+	answer.Inherited = false
+	if got := variantToDTO(variant).Tasks[0].Check.Answer; len(got.Accept) != 1 {
+		t.Fatalf("own answer = %+v", got)
+	}
+}
+
 func TestTopologyDTOCarriesDeviceWaitReadyFileBothWays(t *testing.T) {
 	in := topologyDTO{Devices: []deviceDTO{
 		{Name: "web", Type: "container", WaitReadyFile: true},

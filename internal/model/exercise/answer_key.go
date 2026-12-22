@@ -45,10 +45,38 @@ func (c Check) AnswerKey() []string {
 	return c.Answer.Key()
 }
 
-// takeKey replaces what is right in the answer with what own lists (a linked variant has its own).
+// takeKey turns a copy of the base's answer into the answer of a linked variant. The kind of the answer and its
+// settings stay the base's. What is right is own's; a variant that lists nothing of its own takes the base's spellings,
+// pattern, options or matching table (with the same item ids) and is marked Inherited. Values are never inherited: a
+// linked variant is meant to differ by them. Lists already inherited by an earlier sync do not count as own, so a change
+// of the base reaches them.
 func (a *AnswerCheck) takeKey(own AnswerCheck) {
+	if own.Inherited {
+		own = AnswerCheck{Values: own.Values}
+	}
+	base := *a
 	a.Values, a.Accept, a.Pattern = own.Values, own.Accept, own.Pattern
 	a.Options, a.Pairs, a.Distractors = own.Options, own.Pairs, own.Distractors
+	a.Inherited = false
+	switch base.Type {
+	case AnswerTypeText:
+		if len(own.Values) == 0 && len(own.Accept) == 0 && own.Pattern == "" && !base.Pinned() {
+			a.Accept, a.Pattern, a.Inherited = base.Accept, base.Pattern, true
+		}
+	case AnswerTypeOne, AnswerTypeMany:
+		if len(own.Options) == 0 && len(base.Options) > 0 {
+			a.Options, a.Inherited = base.Options, true
+		}
+	case AnswerTypeMatch:
+		if len(own.Pairs) == 0 && len(own.Distractors) == 0 && len(base.Pairs) > 0 {
+			a.Pairs, a.Distractors, a.Inherited = base.Pairs, base.Distractors, true
+		}
+	}
+}
+
+// hasLists reports whether the answer lists what is right (spellings, a pattern, options or a matching table).
+func (a AnswerCheck) hasLists() bool {
+	return len(a.Accept) > 0 || a.Pattern != "" || len(a.Options) > 0 || len(a.Pairs) > 0 || len(a.Distractors) > 0
 }
 
 // shuffled orders items by a digest of their ids: an order that says nothing about how the author listed them or which

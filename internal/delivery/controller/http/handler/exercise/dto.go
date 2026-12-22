@@ -1499,7 +1499,14 @@ func variantToDTO(v exerciseModel.Variant) variantDTO {
 		d.LinkedTo = &base
 	}
 	for _, t := range v.Tasks {
-		d.Tasks = append(d.Tasks, taskToDTO(t))
+		mapped := taskToDTO(t)
+		// What a linked variant inherits is not its own: the editor gets it empty and sends it back empty, so it keeps
+		// following the base.
+		if answer := t.Check.Answer; v.LinkedTo.Valid && answer != nil && answer.Inherited {
+			mapped.Check.Answer.Accept, mapped.Check.Answer.Pattern = nil, ""
+			mapped.Check.Answer.Options, mapped.Check.Answer.Pairs, mapped.Check.Answer.Distractors = nil, nil, nil
+		}
+		d.Tasks = append(d.Tasks, mapped)
 	}
 	for _, o := range v.Opponents {
 		d.Opponents = append(d.Opponents, opponentDTO{

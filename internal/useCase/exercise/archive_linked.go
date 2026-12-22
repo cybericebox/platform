@@ -13,7 +13,7 @@ import (
 
 // A linked variant of the archive carries linked_to (the 1-based position of its base in the version) and only
 // its own parts: note (with optional id, index and weight), device_images (its own image for base devices, by
-// device name) and, per task, check.answer.values and attachments (with an optional id).
+// device name) and, per task, its own check.answer values or lists and attachments (with an optional id).
 // Everything else is the base's: SyncLinkedVariants fills it in on import.
 var (
 	linkedVariantKeys = map[string]bool{
@@ -26,6 +26,8 @@ var (
 		"tasks":         true,
 	}
 	linkedTaskKeys = map[string]bool{"id": true, "check": true, "attachments": true}
+	// What a linked task may answer on its own; the type and its settings are the base's.
+	linkedAnswerKeys = map[string]bool{"values": true, "accept": true, "pattern": true, "options": true, "pairs": true, "distractors": true}
 )
 
 // archiveLinkedVariantField is the one place ErrArchiveLinkedVariantField is raised; field is the 1-based path.
@@ -77,7 +79,7 @@ func checkLinkedVariantKeys(payload []byte) error {
 	return nil
 }
 
-// foreignCheckKey is the first key of a linked task's check that is not answer.values ("answer.type", "state"), or "".
+// foreignCheckKey is the first key of a linked task's check that is not its own answer ("answer.type", "state"), or "".
 func foreignCheckKey(raw json.RawMessage) string {
 	var check map[string]json.RawMessage
 	if json.Unmarshal(raw, &check) != nil {
@@ -90,7 +92,7 @@ func foreignCheckKey(raw json.RawMessage) string {
 	if json.Unmarshal(check["answer"], &answer) != nil {
 		return ""
 	}
-	if key := firstForeignKey(answer, map[string]bool{"values": true}); key != "" {
+	if key := firstForeignKey(answer, linkedAnswerKeys); key != "" {
 		return "answer." + key
 	}
 	return ""
