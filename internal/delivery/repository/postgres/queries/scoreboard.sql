@@ -106,3 +106,25 @@ LEFT JOIN event_configs config ON config.event_id = unlock.event_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = unlock.team_challenge_id
 WHERE unlock.event_id = sqlc.arg(event_id)::uuid
 GROUP BY unlock.event_team_id;
+
+-- name: ListEventBigTaskQuestions :many
+-- The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
+-- is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
+-- (model/taskAccess) says which of them a public screen may name.
+SELECT ee.id AS event_exercise_id,
+       pinned.name::text AS name,
+       ee.sort_order,
+       ec.id AS event_challenge_id,
+       ee.open_mode,
+       ee.open_at,
+       ee.close_at,
+       ee.opened_at,
+       event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
+       now()::timestamptz AS at
+FROM event_exercises ee
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND NOT event_question_withdrawn(ec.id)
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = sqlc.arg(event_id)
+  AND ee.status <> 2
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.id;

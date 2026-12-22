@@ -224,3 +224,27 @@ func TestWithdrawnQuestionChangesOnlyWhatWouldBeWorkingOrOver(t *testing.T) {
 		})
 	}
 }
+
+func TestBigTaskQuestionsListedFollowsTheDecision(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Facts)
+		want   bool
+	}{
+		{"open", func(*Facts) {}, true},
+		{"part not begun", func(f *Facts) { f.Stage = eventModel.StagePhaseUpcoming }, false},
+		{"not open by the button", func(f *Facts) { f.Placement = Placement{NotOpen: true, ByButton: true} }, false},
+		{"not open by its time", func(f *Facts) { f.Placement = Placement{NotOpen: true} }, false},
+		{"spare task never opened, event over", func(f *Facts) { f.Placement = Placement{NotOpen: true}; f.Event = eventModel.LifecycleFinished }, false},
+		{"closed on its own time", func(f *Facts) { f.Placement = Placement{Closed: true} }, true},
+		{"part closed", func(f *Facts) { f.Stage = eventModel.StagePhaseClosed }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := running()
+			tc.mutate(&f)
+			if got := DecideBigTask(f).QuestionsListed(); got != tc.want {
+				t.Fatalf("QuestionsListed = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

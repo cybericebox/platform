@@ -85,6 +85,12 @@ func (v participantVisibility) presentSnapshot(rows []ScoreboardEntryView, timel
 	return outRows, outTimeline
 }
 
+// showsTaskProgress: how many questions a team solved in a big task tells which questions it solved, so a reader who
+// may not see that, or the totals, gets no progress.
+func (v participantVisibility) showsTaskProgress() bool {
+	return !v.detail.Totals() && v.solves.ShowsNames()
+}
+
 // fillSolveCounts sets the number of teams that solved each task, when the reader may see it (cutoff: the applied freeze).
 func (u *EventUseCase) fillSolveCounts(ctx context.Context, eventID, teamID uuid.UUID, cutoff *time.Time, views []OwnChallengeView) error {
 	counts, err := u.teamChallenges.SolveCounts(ctx, eventID, teamID, cutoff)

@@ -13,6 +13,73 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listEventBigTaskQuestions = `-- name: ListEventBigTaskQuestions :many
+SELECT ee.id AS event_exercise_id,
+       pinned.name::text AS name,
+       ee.sort_order,
+       ec.id AS event_challenge_id,
+       ee.open_mode,
+       ee.open_at,
+       ee.close_at,
+       ee.opened_at,
+       event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
+       now()::timestamptz AS at
+FROM event_exercises ee
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND NOT event_question_withdrawn(ec.id)
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = $1
+  AND ee.status <> 2
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.id
+`
+
+type ListEventBigTaskQuestionsRow struct {
+	EventExerciseID  uuid.UUID          `json:"event_exercise_id"`
+	Name             string             `json:"name"`
+	SortOrder        int32              `json:"sort_order"`
+	EventChallengeID uuid.UUID          `json:"event_challenge_id"`
+	OpenMode         int16              `json:"open_mode"`
+	OpenAt           pgtype.Timestamptz `json:"open_at"`
+	CloseAt          pgtype.Timestamptz `json:"close_at"`
+	OpenedAt         pgtype.Timestamptz `json:"opened_at"`
+	StagePhase       int16              `json:"stage_phase"`
+	At               time.Time          `json:"at"`
+}
+
+// The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
+// is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
+// (model/taskAccess) says which of them a public screen may name.
+func (q *Queries) ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error) {
+	rows, err := q.db.Query(ctx, listEventBigTaskQuestions, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventBigTaskQuestionsRow{}
+	for rows.Next() {
+		var i ListEventBigTaskQuestionsRow
+		if err := rows.Scan(
+			&i.EventExerciseID,
+			&i.Name,
+			&i.SortOrder,
+			&i.EventChallengeID,
+			&i.OpenMode,
+			&i.OpenAt,
+			&i.CloseAt,
+			&i.OpenedAt,
+			&i.StagePhase,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventScoreTimeline = `-- name: ListEventScoreTimeline :many
 SELECT score.event_team_id::uuid AS event_team_id, score.event_challenge_id::uuid AS event_challenge_id,
        COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,

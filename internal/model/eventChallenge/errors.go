@@ -27,7 +27,7 @@ var (
 						WithMessage("Challenge prerequisites must be distinct challenges from the same board revision").WithDetailCode(8)
 	// ErrEventChallengeStageClosed: the task's stage has closed.
 	ErrEventChallengeStageClosed = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
-					WithMessage("The stage of this task is closed").WithDetailCode(40)
+					WithMessage("The part of this task is closed").WithDetailCode(40)
 	ErrEventChallengePrerequisitesCycle = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 						WithMessage("Challenge prerequisites form a cycle").WithDetailCode(41)
 )

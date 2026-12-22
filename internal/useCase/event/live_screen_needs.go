@@ -24,6 +24,11 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	scoreboard := make([]ScoreboardEntryView, 0)
 	if needs.Scoreboard {
 		scoreboard = append(scoreboard, full...)
+		if !needs.BigTasks {
+			for index := range scoreboard {
+				scoreboard[index].TaskDone = nil
+			}
+		}
 		if needs.ScoreboardRows > 0 && len(scoreboard) > needs.ScoreboardRows {
 			scoreboard = scoreboard[:needs.ScoreboardRows]
 		}
@@ -103,6 +108,10 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	for _, team := range scoreboard {
 		shown[team.TeamID] = true
 	}
+	listed := make(map[uuid.UUID]bool, len(shown))
+	for id := range shown {
+		listed[id] = true
+	}
 	named := append(append([]EventScoreTimelineEntryView{}, cut...), factSolve(view.Facts)...)
 	for _, item := range named {
 		if place, ok := rank[item.EventTeamID]; ok && !shown[item.EventTeamID] {
@@ -112,6 +121,7 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 		}
 	}
 	view.Scoreboard = scoreboard
+	view.BigTasks = cutBigTasks(view.BigTasks, needs.BigTasks, listed)
 
 	if !needs.TotalTeams {
 		view.TotalTeams = 0
@@ -142,6 +152,43 @@ func withOwnRow(cut, full []ScoreboardEntryView, own uuid.UUID, shownRows int) [
 		}
 	}
 	return append(rows, full[place])
+}
+
+// cutBigTasks keeps the big tasks only for a screen that shows them; the team that finished a task first is named
+// only when its row is among the rows shown.
+func cutBigTasks(tasks []BigTaskResultView, needed bool, rows map[uuid.UUID]bool) []BigTaskResultView {
+	if !needed || len(tasks) == 0 {
+		return nil
+	}
+	out := make([]BigTaskResultView, len(tasks))
+	copy(out, tasks)
+	for index := range out {
+		if out[index].FirstTeamID != nil && !rows[*out[index].FirstTeamID] {
+			out[index].FirstTeamID = nil
+		}
+	}
+	return out
+}
+
+// keepOwnFirstFinish names the viewer's own team as the first finisher of a big task when it is one: its row stands
+// among the rows shown (see withOwnRow), though the rows of the cut did not hold it.
+func keepOwnFirstFinish(cut, full []BigTaskResultView, own uuid.UUID) []BigTaskResultView {
+	if len(cut) != len(full) {
+		return cut
+	}
+	var out []BigTaskResultView
+	for index := range cut {
+		if cut[index].FirstTeamID == nil && full[index].FirstTeamID != nil && *full[index].FirstTeamID == own {
+			if out == nil {
+				out = append([]BigTaskResultView{}, cut...)
+			}
+			out[index].FirstTeamID = full[index].FirstTeamID
+		}
+	}
+	if out == nil {
+		return cut
+	}
+	return out
 }
 
 func factSolve(facts *ResultsFactsView) []EventScoreTimelineEntryView {

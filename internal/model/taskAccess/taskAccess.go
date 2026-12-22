@@ -244,14 +244,20 @@ type BigTask struct {
 	State  BigTaskState
 	Reason Reason
 	Cause  Cause
+	// questions: the questions of the task may be listed (see Decision.QuestionsListed).
+	questions bool
 }
+
+// QuestionsListed says the questions of the big task may be listed or counted for the team; a screen that tells
+// everybody the same has the same rule.
+func (b BigTask) QuestionsListed() bool { return b.questions }
 
 // DecideBigTask answers for a big task. The facts hold what is known of the task as a whole (its publication, its part,
 // its place); the question prerequisites are not part of it.
 func DecideBigTask(f Facts) BigTask {
 	f.PrerequisitesSolved = true
 	d := Decide(f)
-	out := BigTask{Listed: d.Listed(), Reason: d.Reason, Cause: d.Cause}
+	out := BigTask{Listed: d.Listed(), Reason: d.Reason, Cause: d.Cause, questions: d.QuestionsListed()}
 	switch d.State {
 	case StateOpen:
 		out.State = BigTaskOpen

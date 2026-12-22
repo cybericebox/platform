@@ -52,16 +52,18 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return ResultsSnapshotView{}, err
 	}
-	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
+	needs, scene := scope.needsAt(policy, now, liveScreen)
+	// The progress columns are read only for a screen whose table asks for them (the editor draws its own sample).
+	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, needs.BigTasks)
 	if err != nil || !scope.cut {
 		return view, err
 	}
-	needs, scene := scope.needsAt(policy, now, liveScreen)
-	full := view.Scoreboard
+	full, fullTasks := view.Scoreboard, view.BigTasks
 	view = cutResultsForScreen(view, needs)
 	// A participant reading a page's table sees their own team even below the table's last place; a screen link has no viewer.
 	if own := policy.ownTeam(); own != nil && !access.Screen && needs.Scoreboard {
 		view.Scoreboard = withOwnRow(view.Scoreboard, full, *own, needs.ScoreboardRows)
+		view.BigTasks = keepOwnFirstFinish(view.BigTasks, fullTasks, *own)
 	}
 	view.Scene = scene
 	if needs.Tasks && view.Tasks == nil {
@@ -72,7 +74,7 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and
 // frozen subscriptions, without repeating the subscription's viewer lookup.
-func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen bool) (ResultsSnapshotView, error) {
+func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen, withTasks bool) (ResultsSnapshotView, error) {
 	// The cursor was read before the projections below. A result transaction
 	// cannot expose a changed projection without committing its matching
 	// revision/change record. If a new commit races the following reads, SSE
@@ -123,6 +125,9 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 	vis := policy.visibility()
 	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
 	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
+	if withTasks && vis.showsTaskProgress() {
+		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
+	}
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)
 	}
