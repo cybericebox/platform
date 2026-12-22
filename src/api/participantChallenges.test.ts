@@ -132,15 +132,17 @@ describe("getOwnBoard", () => {
         const {getOwnBoard} = await import("./participantChallenges");
         const task = {ID: "11111111-1111-4111-8111-111111111111", EventChallengeID: "22222222-2222-4222-8222-222222222222", Snapshot: {name: "T", difficulty: "easy"}, Readiness: 2, SolvedAt: null, Points: 10, Order: 1, GroupID: null, GroupName: "", GroupOrder: 0};
         fetchMock.mockResolvedValue(reply({Data: {
-            Challenges: [task, {...task, EventChallengeID: "33333333-3333-4333-8333-333333333333", StageID: "44444444-4444-4444-8444-444444444444", Closed: true, Practice: true}],
-            Stages: [{ID: "44444444-4444-4444-8444-444444444444", Name: "Один", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: true, State: "closed"}],
+            Challenges: [task, {...task, EventChallengeID: "33333333-3333-4333-8333-333333333333", StageID: "44444444-4444-4444-8444-444444444444", Closed: true}],
+            Stages: [{ID: "44444444-4444-4444-8444-444444444444", Name: "Один", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "closed"}, {ID: "55555555-5555-4555-8555-555555555555", Name: "Кнопка", State: "open"}],
             ServerNow: "2026-10-01T12:30:00Z", CurrentStage: null, NextOpensAt: "2026-10-01T13:00:00Z", NextChangeAt: "2026-10-01T13:00:00Z",
         }}));
         const board = await getOwnBoard("e1");
         expect(fetchMock.mock.calls[0][0]).toBe("https://api.test/api/events/e1/teams/challenges/mine");
-        expect(board.Challenges[0]).toMatchObject({StageID: null, Closed: false, Practice: false});
-        expect(board.Challenges[1]).toMatchObject({Closed: true, Practice: true});
+        expect(board.Challenges[0]).toMatchObject({StageID: null, Closed: false});
+        expect(board.Challenges[1]).toMatchObject({Closed: true});
         expect(board.Stages[0].State).toBe("closed");
+        // a part started by its button has no times yet
+        expect(board.Stages[1]).toMatchObject({OpensAt: null, ClosesAt: null});
         expect(board.NextOpensAt).toBe("2026-10-01T13:00:00Z");
         expect(board.CurrentStage).toBeNull();
     });
@@ -161,10 +163,10 @@ describe("getOwnChallengeLab", () => {
 });
 
 describe("submission lifecycle transport", () => {
-    it.each([false, true])("preserves authoritative closure on correct submission with Practice=%s", async Practice => {
+    it("preserves authoritative closure on correct submission", async () => {
         const {submitChallenge} = await import("./participantChallenges");
-        fetchMock.mockResolvedValue(reply({Data: {Correct: true, FirstSolve: true, Practice, Lab: completedLab}}));
-        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: true, FirstSolve: true, Practice, Lab: completedLab});
+        fetchMock.mockResolvedValue(reply({Data: {Correct: true, FirstSolve: true, Lab: completedLab}}));
+        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: true, FirstSolve: true, Lab: completedLab});
         expect(fetchMock.mock.calls[0]).toEqual(["https://api.test/api/events/e1/teams/challenges/c1/submit", expect.objectContaining({
             method: "POST", body: JSON.stringify({Answer: "answer"}), headers: expect.objectContaining({"Idempotency-Key": "key"}),
         })]);
@@ -173,7 +175,7 @@ describe("submission lifecycle transport", () => {
     it.each([undefined, null])("normalizes static/legacy submission Lab=%s", async Lab => {
         const {submitChallenge} = await import("./participantChallenges");
         fetchMock.mockResolvedValue(reply({Data: {Correct: false, Lab}}));
-        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: false, FirstSolve: false, Practice: false, Lab: null});
+        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: false, FirstSolve: false, Lab: null});
     });
 
     it("rejects malformed submission lifecycle", async () => {
@@ -184,7 +186,7 @@ describe("submission lifecycle transport", () => {
 
     it("keeps the moderator route and parses its shared closure", async () => {
         const {submitModeratorFlag} = await import("./moderatorsBoard");
-        fetchMock.mockResolvedValue(reply({Data: {Correct: true, FirstSolve: true, Practice: false, Lab: completedLab}}));
+        fetchMock.mockResolvedValue(reply({Data: {Correct: true, FirstSolve: true, Lab: completedLab}}));
         expect(await submitModeratorFlag("e1", "c1", "answer")).toMatchObject({Correct: true, Lab: completedLab});
         expect(fetchMock.mock.calls[0][0]).toBe("https://api.test/api/events/e1/manage/labs/moderators/challenges/c1/submit");
     });

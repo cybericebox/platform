@@ -2,9 +2,9 @@
 
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
-import {useRef, useState, type FormEvent} from "react";
-import {CircleHelp, Plus} from "lucide-react";
-import {keepPreviousData, replaceEqualDeep, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useState, type FormEvent} from "react";
+import {Plus} from "lucide-react";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorMessage, apiErrorText, ApiErrorCode} from "@/api/apiErrors";
@@ -19,8 +19,6 @@ import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
-import {EventSwitch} from "@/components/ui/EventSwitch";
-import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
 import {draftOfStage, isoOf, localDateTime, shortBreaks, stageDirty, stageLocks, type StageDraft} from "./stagesModel";
 import "./stagesManage.css";
@@ -40,16 +38,6 @@ function stageFailureFields(failure: unknown): StageFieldErrors | null {
 
 const stateTag = (state: ManageStage["State"]) => <span className={`ib-tag ib-tag--sm${state === "open" ? " ib-tag--ok" : ""}`}>{t(`manage.stages.state.${state}`)}</span>;
 
-function ReturnableSwitch({checked, disabled, onCheckedChange}: {checked: boolean; disabled: boolean; onCheckedChange: (checked: boolean) => void}) {
-    const title = t("manage.stages.returnable");
-    return <div className="event-stage__returnable-control">
-        <EventSwitch className="event-manage-form__switch" checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} label={title} />
-        <EventTooltip help content={<span className="event-brand-tooltip-copy">{t("manage.stages.returnableHelp")}</span>}>
-            {id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title})} aria-describedby={id}><CircleHelp size={15} /></button>}
-        </EventTooltip>
-    </div>;
-}
-
 function StageBoundaryField({id, title, help, value, bound, eventDate, disabled, opening, onChange, onBoundChange, error}: {
     id: string; title: string; help: string; value: string; bound: boolean; eventDate: string | null;
     disabled: boolean; opening: boolean; error?: string; onChange: (value: string) => void; onBoundChange: (bound: boolean) => void;
@@ -65,8 +53,8 @@ function StageBoundaryField({id, title, help, value, bound, eventDate, disabled,
     </div>;
 }
 
-function StageRow({eventID, stage, lifecycle, canManage, onPatch}: {
-    eventID: string; stage: ManageStage; lifecycle: ManageLifecycle; canManage: boolean; onPatch: (stage: ManageStage, patch: Partial<Pick<ManageStage, "Returnable">>) => void;
+function StageRow({eventID, stage, lifecycle, canManage}: {
+    eventID: string; stage: ManageStage; lifecycle: ManageLifecycle; canManage: boolean;
 }) {
     const queryClient = useQueryClient();
     const locks = stageLocks(stage);
@@ -144,12 +132,6 @@ function StageRow({eventID, stage, lifecycle, canManage, onPatch}: {
             </div>
             <p className="event-stage__lead">{t("manage.labs.group.prepareHelp")}</p>
             <div className="event-stage__foot">
-                <div className="event-stage__returnable">
-                    <ReturnableSwitch checked={stage.Returnable} disabled={disabled || locks.returnable}
-                        onCheckedChange={checked => onPatch(stage, {Returnable: checked})} />
-                    <p>{t(stage.Returnable ? "manage.stages.returnableOn" : "manage.stages.returnableOff")}</p>
-                    {locks.returnable ? <p>{t("manage.stages.returnableLocked")}</p> : canManage && <p>{t("manage.stages.savedAtOnce")}</p>}
-                </div>
                 {canManage && <div className="event-stage__actions">
                     {locks.canClose && <button className="ib-btn" type="button" onClick={() => {setDialogError(""); setDialog("close");}}>{t("manage.stages.closeNow")}</button>}
                     {locks.canDelete && <button className="ib-btn" type="button" onClick={() => {setDialogError(""); setDialog("delete");}}>{t("manage.stages.delete")}</button>}
@@ -171,7 +153,6 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
     const [closes, setCloses] = useSessionDraftState("new-stage-closes", "");
     const [opensWithEvent, setOpensWithEvent] = useSessionDraftState("new-stage-opens-with-event", false);
     const [closesWithEvent, setClosesWithEvent] = useSessionDraftState("new-stage-closes-with-event", false);
-    const [returnable, setReturnable] = useSessionDraftState("new-stage-returnable", false);
     const [saving, setSaving] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<StageFieldErrors>({});
     const opensISO = opensWithEvent ? lifecycle.StartAt : isoOf(opens);
@@ -184,15 +165,14 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
         setSaving(true);
         setFieldErrors({});
         try {
-            await createManageStage(eventID, {Name: name.trim(), OpensAt: opensISO, ClosesAt: closesISO, Returnable: returnable, OpensWithEvent: opensWithEvent, ClosesWithEvent: closesWithEvent});
+            await createManageStage(eventID, {Name: name.trim(), OpensAt: opensISO, ClosesAt: closesISO, OpensWithEvent: opensWithEvent, ClosesWithEvent: closesWithEvent});
             await queryClient.invalidateQueries({queryKey: stagesKey(eventID), exact: true});
             setName("");
             setOpens("");
             setCloses("");
             setOpensWithEvent(false);
             setClosesWithEvent(false);
-            setReturnable(false);
-            onDone();
+                onDone();
             toast.success(t("manage.stages.created"));
         } catch (failure) {const fields = stageFailureFields(failure); if (fields) setFieldErrors(fields); else toastFailure(failure, failureText(failure, t("manage.stages.saveFailed")));}
         finally {setSaving(false);}
@@ -204,7 +184,6 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
         setCloses("");
         setOpensWithEvent(false);
         setClosesWithEvent(false);
-        setReturnable(false);
         setFieldErrors({});
         onDone();
     }
@@ -220,10 +199,6 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
                 value={closesWithEvent ? localDateTime(lifecycle.FinishAt) : closes} bound={closesWithEvent} eventDate={lifecycle.FinishAt} opening={false} onChange={value => {setCloses(value); setFieldErrors(current => ({...current, closes: undefined}));}} onBoundChange={setClosesWithEvent} disabled={!canManage || saving} />
         </div>
         <div className="event-stage__foot">
-            <div className="event-stage__returnable">
-                <ReturnableSwitch checked={returnable} disabled={!canManage || saving} onCheckedChange={setReturnable} />
-                <p>{t(returnable ? "manage.stages.returnableOn" : "manage.stages.returnableOff")}</p>
-            </div>
             <div className="event-stage__actions">
                 <button className="ib-btn" type="button" onClick={cancel} disabled={saving}>{t("common.cancel")}</button>
                 <EventButton className="ib-btn ib-btn--primary" type="submit" disabled={!canManage || saving || !valid} busy={saving} busyLabel={t("common.busy.adding")}>{t("manage.stages.add")}</EventButton>
@@ -232,90 +207,16 @@ function AddStage({eventID, lifecycle, canManage, onDone}: {eventID: string; lif
     </form>;
 }
 
-// “Stages” on the schedule page: the ordered stages with what each state allows, the instant “Returnable” switch
-// (optimistic, queued, rolled back on error), “Close now” and delete behind a confirmation, and the form for the next stage.
+// “Stages” on the schedule page: the ordered stages with what each state allows, “Close now” and delete behind a confirmation, and the form for the next stage.
 export function StagesManager({eventID, lifecycle, canManage}: {eventID: string; lifecycle: ManageLifecycle; canManage: boolean}) {
-    const queryClient = useQueryClient();
     // The new-stage form stays behind “Add a stage”; an open draft reopens it after navigation, but being open is not unsaved work.
     const [adding, setAdding] = useSessionDraftState("new-stage-open", false, {dirty: () => false});
     // Labs live only until the reservation window ends: no retention control (the field stays in the API).
-    type Controls = Pick<ManageStage, "Returnable">;
-    type Intent = {desired: Controls; confirmed: Controls; pending: number; version: number};
-    const byEvent = useRef(new Map<string, Map<string, Intent>>());
-    function eventIntents() {
-        if (!byEvent.current.has(eventID)) byEvent.current.set(eventID, new Map());
-        return byEvent.current.get(eventID)!;
-    }
-    const queue = useRef<Promise<void>>(Promise.resolve());
-    const controlsOf = (stage: ManageStage): Controls => ({Returnable: stage.Returnable});
-    const preservePending = (rows: ManageStage[]) => rows.map(row => {
-        const intent = eventIntents().get(row.ID);
-        return intent?.pending ? {...row, ...intent.desired} : row;
-    });
     const stages = useQuery({
         queryKey: stagesKey(eventID),
-        queryFn: async ({signal}) => {
-            // A GET that started before or during a write cannot publish stale control values afterwards.
-            const intents = eventIntents();
-            const started = new Map([...intents].map(([id, intent]) => [id, {version: intent.version, pending: intent.pending}]));
-            const rows = await getManageStages(eventID);
-            signal.throwIfAborted();
-            return rows.map(row => {
-                const intent = intents.get(row.ID);
-                if (!intent) return row;
-                const before = started.get(row.ID);
-                if (intent.pending || before?.pending || before?.version !== intent.version) return {...row, ...intent.desired};
-                intent.confirmed = controlsOf(row);
-                intent.desired = intent.confirmed;
-                return row;
-            });
-        },
-        // Protect other cache publications too, including explicit form/close replies.
-        structuralSharing: (previous, next) => replaceEqualDeep(previous, preservePending(next as ManageStage[])),
+        queryFn: () => getManageStages(eventID),
         refetchOnWindowFocus: false, refetchInterval: 30_000, placeholderData: keepPreviousData,
     });
-
-    function saveStagePatch(stage: ManageStage, patch: Partial<Controls>) {
-        if (!canManage) return;
-        const key = stagesKey(eventID);
-        const before = queryClient.getQueryData<ManageStage[]>(key)?.find(item => item.ID === stage.ID);
-        if (!before) return;
-        const intents = eventIntents();
-        let intent = intents.get(stage.ID);
-        if (!intent) {
-            const controls = controlsOf(before);
-            intent = {desired: controls, confirmed: controls, pending: 0, version: 0};
-            intents.set(stage.ID, intent);
-        }
-        const wanted = {...intent.desired, ...patch};
-        intent.desired = wanted;
-        intent.pending++;
-        const version = ++intent.version;
-        const operation = intent;
-        queryClient.setQueryData<ManageStage[]>(key, current => current?.map(item => item.ID === stage.ID ? {...item, ...wanted} : item));
-        queue.current = queue.current.then(async () => {
-            try {
-                const saved = await updateManageStage(eventID, stage.ID, wanted);
-                operation.confirmed = controlsOf(saved);
-                operation.pending--;
-                if (operation.version === version) operation.desired = operation.confirmed;
-                queryClient.setQueryData<ManageStage[]>(key, current => current?.map(item => item.ID === stage.ID ? {
-                    ...saved,
-                    // Keep schedule/name/state updates published after this control command started.
-                    ...Object.fromEntries((["Name", "OpensAt", "ClosesAt", "OpensWithEvent", "ClosesWithEvent", "State", "First", "Last", "DeployLeadMinutes"] as const)
-                        .filter(field => item[field] !== before[field]).map(field => [field, item[field]])),
-                    ...(operation.pending ? operation.desired : {}),
-                } : item));
-            } catch (failure) {
-                operation.pending--;
-                if (operation.version === version) operation.desired = operation.confirmed;
-                // Roll back only the failed final choice; newer queued intent survives its exact refetch.
-                queryClient.setQueryData<ManageStage[]>(key, current => current?.map(item => item.ID === stage.ID ? {...item, ...operation.desired} : item));
-                await queryClient.invalidateQueries({queryKey: key, exact: true});
-                toastFailure(failure, failureText(failure, t("manage.stages.saveFailed")));
-            }
-        });
-    }
 
     if (stages.isPending) return <section className="event-manage-section event-stages"><EventLoading compact /></section>;
     if (stages.isError && !stages.data) return <section className="event-manage-section event-stages"><EventLoadError compact message={t("manage.stages.loadFailed")} error={stages.error} onRetry={() => void stages.refetch()} /></section>;
@@ -327,7 +228,7 @@ export function StagesManager({eventID, lifecycle, canManage}: {eventID: string;
         <div className="event-manage-section__head"><h2 id="stages-title">{t("manage.stages.title")}</h2><p>{t("manage.stages.help")}</p></div>
         {!hasSchedule && <p className="event-manage-feedback" role="status">{t("manage.stages.needsSchedule")}</p>}
         {items.length === 0 ? <EmptyState compact message={t("manage.stages.empty")} /> : <ol className="event-stage-list">
-            {items.map(stage => <StageRow key={stage.ID} eventID={eventID} stage={stage} lifecycle={lifecycle} canManage={canManage} onPatch={saveStagePatch} />)}
+            {items.map(stage => <StageRow key={stage.ID} eventID={eventID} stage={stage} lifecycle={lifecycle} canManage={canManage} />)}
         </ol>}
         {breaks.map(item => <p className="event-manage-feedback" role="status" key={item.name}>{t("manage.stages.shortBreak", {name: item.name, minutes: item.minutes})}</p>)}
         {hasSchedule && canManage && (adding

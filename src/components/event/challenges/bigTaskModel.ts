@@ -15,7 +15,7 @@ export type BigTask = {
     closesAt: string | null; lock: BigTaskLock | null;
 };
 
-const isSolved = (challenge: OwnChallenge) => !!challenge.SolvedAt || challenge.Practice;
+const isSolved = (challenge: OwnChallenge) => !!challenge.SolvedAt;
 
 function lockOf(info: BigTaskInfo): BigTaskLock | null {
     if (info.State !== "closed") return null;

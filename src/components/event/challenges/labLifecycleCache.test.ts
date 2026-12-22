@@ -16,7 +16,7 @@ const makeBoard = (): OwnBoard => ({...ownBoardSchema.parse({ServerNow: "2026-10
     {...fixtureChallenge, EventChallengeID: "other", Lab: otherLab, SolvedAt: null},
     {...fixtureChallenge, EventChallengeID: "legacy", Lab: null, SolvedAt: null},
 ]});
-const accepted = (Lab = runningLab, Practice = false): ChallengeSubmission => ({Correct: true, FirstSolve: true, Practice, Lab});
+const accepted = (Lab = runningLab): ChallengeSubmission => ({Correct: true, FirstSolve: true, Lab});
 
 describe("authoritative shared Lab lifecycle", () => {
     it("retains solved closure across smaller, equal and conflicting larger revisions", () => {
@@ -91,12 +91,12 @@ describe("authoritative shared Lab lifecycle", () => {
         expect(reconcileBoard(client, "participant", "event-a", makeBoard()).Challenges.map(item => item.Lab?.LogicalClosed ?? null)).toEqual([true, true, false, null]);
     });
 
-    it("records practice without rated solve or score and remembers Lab from rejected answers", () => {
+    it("records a solve and remembers Lab from rejected answers", () => {
         const client = new QueryClient();
         client.setQueryData(["event-own-challenges", "event-a"], makeBoard());
-        applySubmission(client, "event-a", "first", accepted(runningLab, true), "practice-at");
-        const practiced = client.getQueryData<ReturnType<typeof makeBoard>>(["event-own-challenges", "event-a"])!.Challenges[0];
-        expect(practiced).toMatchObject({Practice: true, SolvedAt: null, AwardedPoints: null, AttemptsLeft: null});
+        applySubmission(client, "event-a", "first", accepted(runningLab), "solve-at");
+        const solved = client.getQueryData<ReturnType<typeof makeBoard>>(["event-own-challenges", "event-a"])!.Challenges[0];
+        expect(solved.SolvedAt).toBe("solve-at");
         applySubmission(client, "event-a", "second", {...accepted(completedLab), Correct: false}, "ignored-at");
         expect(client.getQueryData(labLifecycleKey("participant", "event-a", runningLab.ID))).toEqual(completedLab);
         const final = client.getQueryData<ReturnType<typeof makeBoard>>(["event-own-challenges", "event-a"])!;
@@ -125,11 +125,10 @@ describe("authoritative shared Lab lifecycle", () => {
 });
 
 
-it("manual closure/restart shares only lifecycle and preserves practice, scored history, points and unrelated Lab", () => {
+it("manual closure/restart shares only lifecycle and preserves scored history, points and unrelated Lab", () => {
     const client = new QueryClient();
     const original = makeBoard();
     original.Challenges[0] = {...original.Challenges[0], SolvedAt: "scored-at", AwardedPoints: 42};
-    original.Challenges[1] = {...original.Challenges[1], Practice: true};
     rememberLab(client, "participant", "event-a", manuallyStoppedLab);
     const stopped = reconcileBoard(client, "participant", "event-a", original);
     expect(stopped.Challenges[0]).toEqual({...original.Challenges[0], Lab: manuallyStoppedLab});

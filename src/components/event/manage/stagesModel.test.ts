@@ -3,20 +3,20 @@ import type {ManageStage} from "@/api/manageStages";
 import {draftOfStage, isoOf, localDateTime, shortBreaks, stageDirty, stageLocks} from "./stagesModel";
 
 const stage = (extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: "11111111-1111-4111-8111-111111111111", Name: "Етап", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: false,
+    ID: "11111111-1111-4111-8111-111111111111", Name: "Етап", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z",
     LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 
 describe("stage locks", () => {
     it("upcoming: both dates edit even on the first and last stage", () => {
-        expect(stageLocks(stage())).toEqual({name: false, opens: false, closes: false, returnable: false, canClose: false, canDelete: true});
+        expect(stageLocks(stage())).toEqual({name: false, opens: false, closes: false, canClose: false, canDelete: true});
         expect(stageLocks(stage({First: true, Last: true}))).toMatchObject({opens: false, closes: false});
     });
     it("open: the start is locked, the rest edits, 'Close now' is offered, it is never deletable", () => {
-        expect(stageLocks(stage({State: "open"}))).toEqual({name: false, opens: true, closes: false, returnable: false, canClose: true, canDelete: false});
+        expect(stageLocks(stage({State: "open"}))).toEqual({name: false, opens: true, closes: false, canClose: true, canDelete: false});
     });
     it("closed: only the name edits", () => {
-        expect(stageLocks(stage({State: "closed"}))).toEqual({name: false, opens: true, closes: true, returnable: true, canClose: false, canDelete: false});
+        expect(stageLocks(stage({State: "closed"}))).toEqual({name: false, opens: true, closes: true, canClose: false, canDelete: false});
     });
 });
 

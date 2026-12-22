@@ -93,7 +93,7 @@ describe("pending lifecycle work across actual account-menu logout", () => {
             runtimeReply.resolve(runtime);
             if (failedSubmission) submissionReply.reject(new ParticipantChallengeError(409, ApiErrorCode.StageClosed));
             else submissionReply.resolve(moderators ? {Correct: true, FirstSolve: true, Lab: completedLab}
-                : {Correct: true, FirstSolve: true, Practice: false, Lab: completedLab});
+                : {Correct: true, FirstSolve: true, Lab: completedLab});
         });
         expect(client.getQueryCache().getAll()).toHaveLength(0);
         expect(client.getQueryDefaults(["event-lab-lifecycle", moderators ? "moderators" : "participant", event.EventID, runningLab.ID])).toEqual({});

@@ -59,10 +59,9 @@ export function buildGroups(challenges: OwnChallenge[], names?: Map<string, {nam
         .map(group => ({...group, challenges: [...group.challenges].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"))}));
 }
 
-// What the team has done with a task, whatever its stage says: solved counts a practice solve too (it is shown as
-// solved, only the rating ignores it); closed is a task of a closed stage that is not solved; the rest is open.
+// What the team has done with a task, whatever its stage says: closed is a task of a closed stage that is not solved; the rest is open.
 export function boardStatus(challenge: OwnChallenge, stages: BoardStage[] = []): Exclude<BoardStatus, ""> {
-    if (challenge.SolvedAt || challenge.Practice) return "solved";
+    if (challenge.SolvedAt) return "solved";
     return challenge.Closed || stageOf(challenge, stages)?.State === "closed" ? "closed" : "open";
 }
 
@@ -71,7 +70,7 @@ const stageOf = (challenge: OwnChallenge, stages: BoardStage[]) => challenge.Sta
 // “Open” = can be solved now: not solved, not locked by an unmet prerequisite, and its stage (if any) is open. A stage the
 // board does not list yet has not opened.
 export function isSolvableNow(challenge: OwnChallenge, stages: BoardStage[]): boolean {
-    if (challenge.SolvedAt || challenge.Practice || challenge.Closed || challenge.Locked) return false;
+    if (challenge.SolvedAt || challenge.Closed || challenge.Locked) return false;
     return !challenge.StageID || stageOf(challenge, stages)?.State === "open";
 }
 
@@ -119,7 +118,7 @@ export function awardedPoints(challenge: Pick<OwnChallenge, "Points" | "AwardedP
 }
 
 export function solvedCount(challenges: OwnChallenge[]): string {
-    return `${challenges.filter(item => item.SolvedAt || item.Practice).length} / ${challenges.length}`;
+    return `${challenges.filter(item => item.SolvedAt).length} / ${challenges.length}`;
 }
 
 export function lockedLabel(challenge: OwnChallenge): string {

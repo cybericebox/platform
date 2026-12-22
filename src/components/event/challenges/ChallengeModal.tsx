@@ -120,16 +120,16 @@ function ModeratorsBlock({lab, lifecycle, infrastructure}: {lab: LabRuntime | un
     </section>;
 }
 
-// The solved state replaces the answer form: the points the team got (with the hint price), when and by whom. A practice solve earns nothing.
-function SolvedPanel({challenge, practice, at}: {challenge: OwnChallenge; practice: boolean; at: string}) {
+// The solved state replaces the answer form: the points the team got (with the hint price), when and by whom.
+function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
     const awarded = awardedPoints(challenge);
     const penalty = challenge.HintPenalty ?? 0;
     const when = [challenge.SolvedBy?.Name, formatClock(at)].filter(Boolean).join(", ");
     return <div className="ib-cmodal__ok event-cmodal__solved" role="status">
         {ICON.check}
         <span className="event-cmodal__solved-main">
-            <b>{practice ? t("challenges.modal.solvedPractice") : t("challenges.modal.solved")}</b>
-            {!practice && <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>}
+            <b>{t("challenges.modal.solved")}</b>
+            <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>
             {when && <small>{when}</small>}
         </span>
     </div>;
@@ -269,8 +269,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     // server replays a completed attempt instead of counting another; a changed answer or a verdict ends it.
     const submitKey = useRef<{answer: string; key: string} | null>(null);
     const [accepted, setAccepted] = useState(false);
-    // The accepted answer was a practice one (the stage had already closed): no points are shown for it.
-    const [practiceAnswer, setPracticeAnswer] = useState(false);
     const [spend, setSpend] = useState<AttemptSpend>(NO_SPEND);
     const [waitUntil, setWaitUntil] = useState(0);
     // The announced text stays constant (the full wait); only the visible countdown ticks.
@@ -380,7 +378,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         setAnswer("");
         setMessage(null);
         setAccepted(false);
-        setPracticeAnswer(false);
         setStartError(undefined);
         submitKey.current = null;
     }
@@ -423,11 +420,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             if (!currentSession()) return;
             if (result.Lab) rememberLab(queryClient, cacheMode, eventID, result.Lab);
             const correct = result.Correct;
-            // The server says whether it was rated: a stage that closed while the modal was open turns it into practice.
-            const practiced = !moderators && "Practice" in result && result.Practice === true;
             if (correct) {
                 setNow(Date.now());
-                setPracticeAnswer(practiced);
                 setAccepted(true);
                 setAnswer("");
                 onAccepted(challenge.EventChallengeID, result);
@@ -470,7 +464,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const previewLeaseEnded = isPreview && !!previewRunID && !previewRunStarted;
     // A solved question can still use a shared live lab. Only actual closure
     // or withdrawal bypasses initial runtime admission for history/review.
-    const review = !!challenge && (runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || (runtimeEnded || previewLeaseEnded) && (!!challenge.SolvedAt || challenge.Practice));
+    const review = !!challenge && (runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || (runtimeEnded || previewLeaseEnded) && !!challenge.SolvedAt);
     const noPreviewRun = isPreview && !!challenge?.Infrastructure && (!previewRunStarted || runtimeEnded);
     const unavailable = contentState === "unavailable" || effectiveLifecycle?.RuntimeState === "unavailable" || runtime?.Phase.toLowerCase() === "failed" || (errorIsCurrent && !retryingRuntime && !lab.isFetching);
     const contentScope = challengeID ? `${challengeID}:${isPreview ? `${previewRunID ?? ""}:${previewRunStarted && !runtimeEnded}` : ""}` : null;
@@ -522,11 +516,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     }));
     const files = challenge ? challengeFiles(challenge) : [];
     const solved = !!challenge?.SolvedAt;
-    // A closed stage that is not returnable refuses answers and hints; one that is returnable and has ended takes them
-    // as practice (checked and shown, never rated, hints free).
+    // A closed part refuses answers and hints; its tasks stay visible.
     const stageClosed = !moderators && !!challenge?.Closed;
-    const practice = !moderators && !stageClosed && !!stage && stage.State === "closed" && stage.Returnable;
-    const practiceSolved = !!challenge?.Practice && !solved;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
     const exhausted = left === 0;
     const submitBlocked = blockingOf(blocking, BLOCKS_SUBMIT);
@@ -534,8 +525,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     // The attempts the team has made on this question, known while the number is limited (MaxAttempts and what is left).
     const usedAttempts = challenge && !moderators && challenge.MaxAttempts != null && left !== null ? Math.max(0, challenge.MaxAttempts - left) : null;
     const shownHints = showHints && challenge?.HintsEnabled ? challenge.Hints : [];
-    // Hints are free once the task is solved, after the finish and as practice (the server charges 0 then).
-    const freeHints = practice || solved || (finished && !moderators);
+    // Hints are free once the task is solved and after the finish (the server charges 0 then).
+    const freeHints = solved || (finished && !moderators);
     const hints = freeHints ? shownHints.map(hint => hint.Unlocked ? hint : {...hint, Cost: 0}) : shownHints;
     const fileUrl = (fileID: string) => isPreview ? previewFileUrl(eventID, challenge!, fileID) : moderators ? moderatorFileUrl(eventID, challengeID!, fileID) : challengeAttachmentUrl(eventID, challengeID!, fileID);
 
@@ -571,7 +562,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
                     {showDifficulty && !inline && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
                     {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
-                    {practiceSolved && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.tile.practice")}</span>}
                     {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
                     {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
                 </p>
@@ -620,12 +610,11 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
 
                 {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
-                {practice && !solved && <p className="ib-cmodal__hint event-cmodal__note" role="status">{t("challenges.modal.practiceNote")}</p>}
-                {(solved || practiceSolved || accepted) && <SolvedPanel challenge={challenge} practice={practiceSolved || (accepted && practiceAnswer)} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
+                {(solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
                 {!solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>
-                {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
-                {!solved && !accepted && !practiceSolved && (moderators || (!finished && !stageClosed)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
+                {!solved && !accepted && (moderators || (!finished && !stageClosed)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
+                {!solved && !accepted && (moderators || (!finished && !stageClosed)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
                     <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.flag")}</label>
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">

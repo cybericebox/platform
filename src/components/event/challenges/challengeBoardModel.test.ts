@@ -90,15 +90,14 @@ describe("attempts left", () => {
 });
 
 describe("board filters", () => {
-    const open = {ID: uuid(1), Name: "Open", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: false, State: "open" as const};
-    const closed = {ID: uuid(2), Name: "Closed", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", Returnable: true, State: "closed" as const};
+    const open = {ID: uuid(1), Name: "Open", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "open" as const};
+    const closed = {ID: uuid(2), Name: "Closed", OpensAt: "2026-10-01T08:00:00Z", ClosesAt: "2026-10-01T10:00:00Z", State: "closed" as const};
     const stages = [closed, open];
     const unstaged = challenge(1, 1);
     const inOpen = challenge(2, 1, {StageID: open.ID});
     const inClosed = challenge(3, 1, {StageID: closed.ID, Closed: true});
     const solvedInClosed = challenge(4, 1, {StageID: closed.ID, Closed: true, SolvedAt: "2026-10-01T09:00:00Z"});
-    const practice = challenge(5, 1, {StageID: closed.ID, Practice: true});
-    const all = [unstaged, inOpen, inClosed, solvedInClosed, practice];
+    const all = [unstaged, inOpen, inClosed, solvedInClosed];
 
     it("defaults to 'All' so a just-solved task stays; 'Open' narrows to the unsolved, not closed", () => {
         expect(DEFAULT_BOARD_FILTERS.status).toBe("");
@@ -109,26 +108,25 @@ describe("board filters", () => {
     it("'Open' means can be solved now: no locked tasks, no tasks of a stage that is closed or not open yet", () => {
         const locked = challenge(7, 1, {Locked: true});
         const future = challenge(8, 1, {StageID: uuid(99)});
-        const returnable = challenge(9, 1, {StageID: closed.ID});
-        const pool = [unstaged, inOpen, locked, future, returnable];
+        const afterClose = challenge(9, 1, {StageID: closed.ID});
+        const pool = [unstaged, inOpen, locked, future, afterClose];
         expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "open"}, stages)).toEqual([unstaged, inOpen]);
         expect(applyBoardFilters(pool, DEFAULT_BOARD_FILTERS, stages)).toEqual(pool);
-        expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "closed"}, stages)).toEqual([returnable]);
+        expect(applyBoardFilters(pool, {...DEFAULT_BOARD_FILTERS, status: "closed"}, stages)).toEqual([afterClose]);
     });
 
     it("narrows by stage, including the sets without one", () => {
         const wide = {...DEFAULT_BOARD_FILTERS, status: "" as const};
-        expect(applyBoardFilters(all, {...wide, stage: closed.ID})).toEqual([inClosed, solvedInClosed, practice]);
+        expect(applyBoardFilters(all, {...wide, stage: closed.ID})).toEqual([inClosed, solvedInClosed]);
         expect(applyBoardFilters(all, {...wide, stage: UNSTAGED})).toEqual([unstaged]);
     });
 
-    it("status: solved is the team's (any lock, a practice solve too), closed is locked and unsolved, open is the rest", () => {
+    it("status: solved is the team's (any lock), closed is locked and unsolved, open is the rest", () => {
         expect(boardStatus(unstaged)).toBe("open");
         expect(boardStatus(inClosed)).toBe("closed");
         expect(boardStatus(solvedInClosed)).toBe("solved");
-        expect(boardStatus(practice)).toBe("solved");
         const wide = {...DEFAULT_BOARD_FILTERS, status: "" as const};
-        expect(applyBoardFilters(all, {...wide, status: "solved"})).toEqual([solvedInClosed, practice]);
+        expect(applyBoardFilters(all, {...wide, status: "solved"})).toEqual([solvedInClosed]);
         expect(applyBoardFilters(all, {...wide, status: "closed"})).toEqual([inClosed]);
         expect(applyBoardFilters(all, {...wide, status: "open"}, stages)).toEqual([unstaged, inOpen]);
     });

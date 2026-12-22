@@ -14,7 +14,7 @@ let n = 0;
 const question = (exercise: string, over: Partial<OwnChallenge> = {}): OwnChallenge => {
     n += 1;
     const id = `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-    return {...fixtureChallenge, ID: id, EventChallengeID: id, EventExerciseID: exercise, SolvedAt: null, Practice: false, Locked: false, Closed: false, Order: n, Snapshot: {...fixtureChallenge.Snapshot, name: `Question ${n}`}, ...over};
+    return {...fixtureChallenge, ID: id, EventChallengeID: id, EventExerciseID: exercise, SolvedAt: null, Locked: false, Closed: false, Order: n, Snapshot: {...fixtureChallenge.Snapshot, name: `Question ${n}`}, ...over};
 };
 const info = (over: Record<string, unknown>): BigTaskInfo => bigTaskSchema.parse({ID: A, Name: "Task", Order: 0, State: "open", Reason: "", Solved: 0, Total: null, ...over});
 const story = (text: string) => ({root: {type: "root", children: [{type: "paragraph", children: [{type: "text", text}]}]}});
