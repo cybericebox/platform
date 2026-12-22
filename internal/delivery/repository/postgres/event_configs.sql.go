@@ -276,25 +276,6 @@ func (q *Queries) GetEventConfig(ctx context.Context, eventID uuid.UUID) (EventC
 	return i, err
 }
 
-const setEventBoardView = `-- name: SetEventBoardView :execrows
-UPDATE event_configs
-SET board_view = $1
-WHERE event_id = $2
-`
-
-type SetEventBoardViewParams struct {
-	BoardView int16     `json:"board_view"`
-	EventID   uuid.UUID `json:"event_id"`
-}
-
-func (q *Queries) SetEventBoardView(ctx context.Context, arg SetEventBoardViewParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setEventBoardView, arg.BoardView, arg.EventID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const setEventCapacityEstimate = `-- name: SetEventCapacityEstimate :execrows
 UPDATE event_configs
 SET capacity_expected_dynamic_tasks  = $1,
@@ -368,9 +349,10 @@ SET participation            = $2,
     solves_visibility            = $42,
     show_own_points              = $43,
     results_detail               = $44,
-    team_detail             = $45
+    team_detail             = $45,
+    board_view                   = $46
 WHERE event_id = $1
-  AND updated_at IS NOT DISTINCT FROM $46
+  AND updated_at IS NOT DISTINCT FROM $47
 `
 
 type UpdateEventConfigParams struct {
@@ -419,6 +401,7 @@ type UpdateEventConfigParams struct {
 	ShowOwnPoints             bool               `json:"show_own_points"`
 	ResultsDetail             string             `json:"results_detail"`
 	TeamDetail                string             `json:"team_detail"`
+	BoardView                 int16              `json:"board_view"`
 	ExpectedUpdatedAt         pgtype.Timestamptz `json:"expected_updated_at"`
 }
 
@@ -472,6 +455,7 @@ func (q *Queries) UpdateEventConfig(ctx context.Context, arg UpdateEventConfigPa
 		arg.ShowOwnPoints,
 		arg.ResultsDetail,
 		arg.TeamDetail,
+		arg.BoardView,
 		arg.ExpectedUpdatedAt,
 	)
 	if err != nil {

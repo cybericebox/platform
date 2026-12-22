@@ -16274,21 +16274,6 @@ func (mr *MockQuerierMockRecorder) SetEventAssistantStatsMode(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventAssistantStatsMode", reflect.TypeOf((*MockQuerier)(nil).SetEventAssistantStatsMode), ctx, arg)
 }
 
-// SetEventBoardView mocks base method.
-func (m *MockQuerier) SetEventBoardView(ctx context.Context, arg postgres.SetEventBoardViewParams) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetEventBoardView", ctx, arg)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SetEventBoardView indicates an expected call of SetEventBoardView.
-func (mr *MockQuerierMockRecorder) SetEventBoardView(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventBoardView", reflect.TypeOf((*MockQuerier)(nil).SetEventBoardView), ctx, arg)
-}
-
 // SetEventCapacityEstimate mocks base method.
 func (m *MockQuerier) SetEventCapacityEstimate(ctx context.Context, arg postgres.SetEventCapacityEstimateParams) (int64, error) {
 	m.ctrl.T.Helper()

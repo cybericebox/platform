@@ -44,6 +44,16 @@ func TestDecide(t *testing.T) {
 		{"big task waits for the button", func(f *Facts) { f.Placement = Placement{NotOpen: true, ByButton: true} }, StateClosed, ReasonButton, CauseNotOpen, false, false, false, false},
 		{"big task comes after another", func(f *Facts) { f.Placement = Placement{WaitsForAfter: true} }, StateClosed, ReasonDependency, CauseAfter, false, false, false, false},
 		{"big task closed on its time: readable, nothing accepted", func(f *Facts) { f.Placement = Placement{Closed: true} }, StateOver, ReasonTime, CauseTaskClosed, true, false, false, false},
+		{"never opened and its time is over: hidden", func(f *Facts) { f.Placement = Placement{NotOpen: true, ByButton: true, Closed: true} }, StateHidden, ReasonNone, CauseNeverOpened, false, false, false, false},
+		{"never opened and the event is over: hidden", func(f *Facts) {
+			f.Placement, f.Event = Placement{NotOpen: true, ByButton: true}, eventModel.LifecycleFinished
+		}, StateHidden, ReasonNone, CauseNeverOpened, false, false, false, false},
+		{"never opened and the part is closed: hidden", func(f *Facts) {
+			f.Placement, f.Stage = Placement{NotOpen: true}, eventModel.StagePhaseClosed
+		}, StateHidden, ReasonNone, CauseNeverOpened, false, false, false, false},
+		{"waits for another big task after the event: still readable", func(f *Facts) {
+			f.Placement, f.Event = Placement{WaitsForAfter: true}, eventModel.LifecycleFinished
+		}, StateOver, ReasonTime, CauseEventFinished, true, false, true, false},
 		{"closed big task in a finished event: no free hints either", func(f *Facts) {
 			f.Placement, f.Event = Placement{Closed: true}, eventModel.LifecycleFinished
 		}, StateOver, ReasonTime, CauseTaskClosed, true, false, false, false},

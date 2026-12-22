@@ -36,6 +36,7 @@ func configFacts(before, after eventConfigModel.EventConfig) (b, a eventJournalM
 	put("max_teams", limit(before.MaxTeams), limit(after.MaxTeams))
 	put("allow_pseudonyms", before.AllowPseudonyms, after.AllowPseudonyms)
 	put("show_difficulty", before.ShowDifficulty, after.ShowDifficulty)
+	put("board_view", before.BoardView.String(), after.BoardView.String())
 	put("hints_disabled", before.HintsDisabled, after.HintsDisabled)
 	put("hint_charge_mode", int(before.HintChargeMode), int(after.HintChargeMode))
 	put("max_flag_attempts", limit(before.MaxFlagAttempts), limit(after.MaxFlagAttempts))

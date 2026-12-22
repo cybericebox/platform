@@ -195,6 +195,12 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 		if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
 			return err
 		}
+		if in.BoardView != nil {
+			if !in.BoardView.Valid() {
+				return eventConfigModel.ErrBoardViewInvalid.Err()
+			}
+			cfg.BoardView = *in.BoardView
+		}
 		if in.LabPolicy != nil {
 			if err := cfg.SetLabPolicy(in.LabPolicy.Resolve(cfg.EffectiveLabPolicy()), now, by); err != nil {
 				return err
@@ -227,17 +233,6 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 	})
 	if err != nil {
 		return EventConfigView{}, false, err
-	}
-	if in.BoardView != nil {
-		if !in.BoardView.Valid() {
-			return EventConfigView{}, false, eventConfigModel.ErrBoardViewInvalid.Err()
-		}
-		if _, err = u.configs.SetBoardView(ctx, eventID, *in.BoardView); err != nil {
-			return EventConfigView{}, false, model.ErrPlatform.WithError(err).WithMessage("Failed to set the board view").Err()
-		}
-	}
-	if in.BoardView != nil {
-		c.BoardView = *in.BoardView
 	}
 	return toEventConfigView(c), teamsChanged, nil
 }

@@ -9,6 +9,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 )
 
@@ -92,7 +93,8 @@ func (u *EventUseCase) GetEventPageGate(ctx context.Context, eventID, pageID uui
 // reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.
 // An empty list switches the gate off.
 func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (PageGateView, error) {
-	if _, err := u.eventPage(ctx, eventID, pageID); err != nil {
+	page, err := u.eventPage(ctx, eventID, pageID)
+	if err != nil {
 		return PageGateView{}, err
 	}
 	typed := make([]eventContentModel.PageBlock, 0, len(blocks))
@@ -103,15 +105,41 @@ func (u *EventUseCase) SetEventPageGate(ctx context.Context, eventID, pageID uui
 	if err != nil {
 		return PageGateView{}, err
 	}
-	gate, err := u.pageGates.Save(ctx, eventID, pageID, clean, reconfirm, &by, time.Now().UTC())
+	var view PageGateView
+	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		before, beforeErr := tx.pageGates.Get(ctx, eventID, pageID)
+		if beforeErr != nil && !repositoryTools.IsObjectNotFoundError(beforeErr) {
+			return model.ErrPlatform.WithError(beforeErr).WithMessage("Failed to get the page gate").Err()
+		}
+		gate, saveErr := tx.pageGates.Save(ctx, eventID, pageID, clean, reconfirm, &by, time.Now().UTC())
+		if saveErr != nil {
+			return model.ErrPlatform.WithError(saveErr).WithMessage("Failed to save the page gate").Err()
+		}
+		confirmed, waived, countErr := tx.pageGates.Counts(ctx, eventID, pageID)
+		if countErr != nil {
+			return model.ErrPlatform.WithError(countErr).WithMessage("Failed to count page confirmations").Err()
+		}
+		view = toPageGateView(gate, confirmed, waived)
+		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPageGateUpdated, ActorID: by,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: pageID, ObjectLabel: page.Title,
+			Before: gateFacts(before, beforeErr == nil), After: gateFacts(gate, true)})
+	})
 	if err != nil {
-		return PageGateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save the page gate").Err()
+		return PageGateView{}, err
 	}
-	confirmed, waived, err := u.pageGates.Counts(ctx, eventID, pageID)
-	if err != nil {
-		return PageGateView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count page confirmations").Err()
+	return view, nil
+}
+
+// gateFacts is the short form of a page gate for the journal: what it blocks and the version asked for.
+func gateFacts(g eventContentModel.PageGate, exists bool) eventJournalModel.Facts {
+	if !exists {
+		return eventJournalModel.Facts{"blocks": []string{}, "version": 0}
 	}
-	return toPageGateView(gate, confirmed, waived), nil
+	blocks := make([]string, 0, len(g.Blocks))
+	for _, block := range g.Blocks {
+		blocks = append(blocks, string(block))
+	}
+	return eventJournalModel.Facts{"blocks": blocks, "version": int(g.Version)}
 }
 
 // ConfirmEventPage records that the caller confirmed the current version of a published page that blocks something.
@@ -170,8 +198,17 @@ func (u *EventUseCase) WaiveEventPage(ctx context.Context, eventID, pageID, user
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the page gate").Err()
 	}
-	if _, err = u.pageGates.Waive(ctx, eventID, pageID, userID, by, gate.Version, reason, time.Now().UTC()); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to waive the page").Err()
+	page, err := u.eventPage(ctx, eventID, pageID)
+	if err != nil {
+		return err
 	}
-	return nil
+	return u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		if _, waiveErr := tx.pageGates.Waive(ctx, eventID, pageID, userID, by, gate.Version, reason, time.Now().UTC()); waiveErr != nil {
+			return model.ErrPlatform.WithError(waiveErr).WithMessage("Failed to waive the page").Err()
+		}
+		// Who waived it is the actor of the entry; the person is named by id only.
+		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPageConfirmWaived, ActorID: by,
+			ObjectType: eventJournalModel.ObjectPage, ObjectID: pageID, ObjectLabel: page.Title,
+			After: eventJournalModel.Facts{"person": userID, "version": int(gate.Version)}, Reason: reason})
+	})
 }

@@ -187,3 +187,92 @@ func TestBigTaskCover_ClosedTaskShowsItHiddenTaskDoesNot(t *testing.T) {
 	_, _, err = f.uc.StreamOwnBigTaskCover(ctx, f.eventID, f.captainID, task.ID)
 	require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err(), "a big task that is not on the board gives no cover")
 }
+
+// A big task that never opened is never shown once its time or the event is over, on any path.
+func TestBigTaskBoard_NeverOpenedIsNeverShownAfterTheEnd(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		shape func(t *testing.T, f *flagAttemptFixture)
+	}{
+		{"its closing time passed", func(t *testing.T, f *flagAttemptFixture) {
+			closes := time.Now().Add(-time.Minute).UTC()
+			f.setPlace(t, 2, nil, &closes, nil)
+		}},
+		{"the event is over", func(t *testing.T, f *flagAttemptFixture) {
+			f.setPlace(t, 2, nil, nil, nil)
+			f.shiftLifecycle(t, -2*time.Hour, -time.Minute)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFlagAttemptFixture(t)
+			cover := uuid.Must(uuid.NewV7())
+			_, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
+				WHERE id = (SELECT exercise_version_id FROM event_exercises WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1))`, f.staticChallenge, cover.String())
+			require.NoError(t, err)
+			var exerciseID uuid.UUID
+			require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT event_exercise_id FROM event_challenges WHERE id = $1`, f.staticChallenge).Scan(&exerciseID))
+			tc.shape(t, f)
+			board := f.board(t)
+			require.Empty(t, board.Challenges, "no question")
+			for _, task := range board.BigTasks {
+				require.NotEqual(t, exerciseID, task.ID, "not even the name of the big task")
+			}
+			_, err = f.submit("ICE{x}")
+			require.Error(t, err)
+			require.Error(t, f.hint(t))
+			_, err = f.uc.GetOwnChallengeRuntime(ctx, f.eventID, f.captainID, f.staticChallenge)
+			require.Error(t, err)
+			_, _, err = f.uc.StreamOwnBigTaskCover(ctx, f.eventID, f.captainID, exerciseID)
+			require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err(), "and no cover")
+			_, _, err = f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.staticChallenge, uuid.Must(uuid.NewV7()))
+			require.Error(t, err, "and no file")
+		})
+	}
+}
+
+// The cover address is one relative path on the whole platform.
+func TestBigTaskBoard_CoverIsARelativePath(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	cover := uuid.Must(uuid.NewV7())
+	_, err := f.db.Pool.Exec(context.Background(), `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
+		WHERE id = (SELECT exercise_version_id FROM event_exercises WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1))`, f.staticChallenge, cover.String())
+	require.NoError(t, err)
+	task := f.mainBigTask(t)
+	require.NotNil(t, task.CoverURL)
+	require.Equal(t, "/api/events/"+f.eventID.String()+"/teams/exercises/"+task.ID.String()+"/cover", *task.CoverURL)
+}
+
+// "After" reads the set the board counts: published questions ready for the team. A big task whose questions are not ready
+// for the team is not finished; one with nothing published has nothing to finish.
+func TestBigTaskFinished_CountsWhatTheBoardCounts(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	finished := func(exercise uuid.UUID) bool {
+		var done bool
+		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT event_exercise_finished($1, $2)`, f.blueID, exercise).Scan(&done))
+		return done
+	}
+	var exercise uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT event_exercise_id FROM event_challenges WHERE id = $1`, f.staticChallenge).Scan(&exercise))
+	require.False(t, finished(exercise), "ready and unsolved")
+	_, err := f.db.Pool.Exec(ctx, `UPDATE team_challenges SET readiness = 1 WHERE event_challenge_id = $1 AND event_team_id = $2`, f.staticChallenge, f.blueID)
+	require.NoError(t, err)
+	require.False(t, finished(exercise), "published questions, none of them ready for the team: not finished")
+	_, err = f.db.Pool.Exec(ctx, `UPDATE team_challenges SET readiness = 2 WHERE event_challenge_id = $1 AND event_team_id = $2`, f.staticChallenge, f.blueID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `INSERT INTO team_challenge_solves (team_challenge_id, solved_at)
+		SELECT id, now() FROM team_challenges WHERE event_challenge_id = $1 AND event_team_id = $2`, f.staticChallenge, f.blueID)
+	require.NoError(t, err)
+	require.True(t, finished(exercise), "every ready question solved")
+	other := f.otherBigTask(t, 3)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET published = false WHERE event_exercise_id = $1`, other)
+	require.NoError(t, err)
+	require.True(t, finished(other), "nothing published: nothing to finish")
+	// A question the team has not got ready does not count either way on the board.
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET published = true WHERE event_exercise_id = $1`, other)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE team_challenges SET readiness = 1 WHERE event_challenge_id IN (SELECT id FROM event_challenges WHERE event_exercise_id = $1)`, other)
+	require.NoError(t, err)
+	require.False(t, finished(other))
+}

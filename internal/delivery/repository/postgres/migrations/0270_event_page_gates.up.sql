@@ -33,20 +33,27 @@ CREATE TABLE event_page_confirmations
 
 CREATE INDEX event_page_confirmations_user_idx ON event_page_confirmations (event_id, user_id);
 
--- A big task is finished for a team when every published question of it is solved by the team (no question: nothing to
--- finish). The "after" links of the big tasks read it.
+-- A big task is finished for a team when every published question that is ready for the team is solved by it: the same
+-- set the board counts as Total and Solved. A big task with published questions of which none is ready for the team is
+-- not finished; one with no published question has nothing to finish. The "after" links of the big tasks read it.
 CREATE FUNCTION event_exercise_finished(p_team uuid, p_exercise uuid) RETURNS boolean
     LANGUAGE sql
     STABLE
 AS
 $$
-SELECT NOT EXISTS (SELECT 1
+SELECT NOT EXISTS (SELECT 1 FROM event_challenges ec WHERE ec.event_exercise_id = p_exercise AND ec.published)
+       OR (EXISTS (SELECT 1
                    FROM event_challenges ec
-                            LEFT JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team
-                            LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+                            JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team AND tc.readiness = 2
                    WHERE ec.event_exercise_id = p_exercise
-                     AND ec.published
-                     AND solved.team_challenge_id IS NULL)
+                     AND ec.published)
+           AND NOT EXISTS (SELECT 1
+                           FROM event_challenges ec
+                                    JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team AND tc.readiness = 2
+                                    LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+                           WHERE ec.event_exercise_id = p_exercise
+                             AND ec.published
+                             AND solved.team_challenge_id IS NULL))
 $$;
 
 -- How the participant board of the event is drawn: 0 a list of big tasks, 1 tiles. A setting of the event.

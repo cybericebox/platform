@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
@@ -222,4 +223,41 @@ func TestPublicPageSaysWhetherItAwaitsConfirmation(t *testing.T) {
 	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"), "a repeat is harmless")
 	f.gate(t, page, true, "challenge.submit")
 	require.True(t, read(&f.captainID), "a new version asks again")
+}
+
+// The organizer's changes of a page gate and a waiver are in the journal (who is the actor); a person's own confirmation is not.
+func TestPageGateChangesAreJournaled(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	page := f.taskAccessPage(t, "rules")
+	f.gate(t, page, false, "challenge.submit")
+	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
+	require.NoError(t, f.uc.WaiveEventPage(ctx, f.eventID, page, f.captainID, f.ownerID, "read it aloud"))
+	journal, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{ObjectID: page}, uuid.Nil, 50)
+	require.NoError(t, err)
+	actions := map[string]int{}
+	for _, item := range journal.Items {
+		actions[item.Action]++
+		require.Equal(t, f.ownerID, item.ActorID)
+	}
+	require.Equal(t, map[string]int{"pages.gate_updated": 1, "pages.confirmation_waived": 1}, actions, "the confirmation of a person is not written")
+}
+
+// The way the board is drawn is part of the settings and is in the journal like them.
+func TestBoardViewChangeIsJournaled(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	cfg, err := f.uc.GetEventConfig(ctx, f.eventID)
+	require.NoError(t, err)
+	tiles := eventConfigModel.BoardViewTiles
+	view, err := f.uc.UpdateEventConfig(ctx, f.eventID, event.UpdateConfigInput{
+		Registration: cfg.Registration, ScoreboardVisibility: cfg.ScoreboardVisibility, ParticipantsVisibility: cfg.ParticipantsVisibility,
+		MaxTeamSize: cfg.MaxTeamSize, MinTeamSize: cfg.MinTeamSize, MaxTeams: cfg.MaxTeams, Participation: cfg.Participation, BoardView: &tiles,
+	}, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, tiles, view.BoardView)
+	journal, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{Action: "settings.updated"}, uuid.Nil, 50)
+	require.NoError(t, err)
+	require.NotEmpty(t, journal.Items)
+	require.Contains(t, string(journal.Items[0].After), "board_view")
 }

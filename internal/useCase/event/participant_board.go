@@ -490,7 +490,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
 	for i := range result.BigTasks {
 		if result.BigTasks[i].CoverFileID != nil {
-			cover := u.BigTaskCoverURL(eventID, result.BigTasks[i].ID)
+			cover := BigTaskCoverURL(eventID, result.BigTasks[i].ID)
 			result.BigTasks[i].CoverURL = &cover
 		}
 	}
@@ -523,7 +523,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	// The rows already carry the facts of the one rule; it decides here what is listed, locked and readable.
 	decide := func(row teamChallengeRepo.PublishedChallenge, prerequisitesSolved bool) taskAccessModel.Decision {
 		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
-			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: placementFacts(placeOf(places, row.EventExerciseID), now), Gates: access.Gates})
+			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: taskPlacement(placeOf(places, row.EventExerciseID), now), Gates: access.Gates})
 	}
 	views := boardViews(rows, prerequisites, unlocks, onBoard, true, decide)
 	if err = u.fillBoardLabs(ctx, rows, views); err != nil {

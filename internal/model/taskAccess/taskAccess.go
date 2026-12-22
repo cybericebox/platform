@@ -56,6 +56,8 @@ const (
 	CauseConfirmation    Cause = "confirmation"
 	// CauseNotOpen: the big task is not open yet (at a time or by the button; Reason tells which).
 	CauseNotOpen Cause = "not_open"
+	// CauseNeverOpened: the big task never opened and its time or the event is over; it is not shown at all.
+	CauseNeverOpened Cause = "never_opened"
 	// CauseAfter: the big task comes after other big tasks the team has not finished.
 	CauseAfter Cause = "after"
 	// Over.
@@ -147,6 +149,11 @@ func Decide(f Facts) Decision {
 		return d.with(StateHidden, ReasonNone, CauseDetached)
 	case f.Stage.Hidden():
 		return d.with(StateHidden, ReasonTime, CauseStageUpcoming)
+	}
+	// A big task that never opened (a spare one the organizer kept shut) is never shown once its time or the event is over: there
+	// is nothing the team ever had to read.
+	if f.Placement.NotOpen && (f.Stage == eventModel.StagePhaseClosed || f.Placement.Closed || f.Event == eventModel.LifecycleFinished) {
+		return d.with(StateHidden, ReasonNone, CauseNeverOpened)
 	}
 	if f.Stage == eventModel.StagePhaseClosed {
 		return d.with(StateOver, ReasonTime, CauseStageClosed)

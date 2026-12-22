@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -54,7 +52,7 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 	for _, task := range tasks {
 		places[task.ID] = task.Place
 		decision := taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: access.Status, TeamPublished: true, Published: true, Stage: task.Stage,
-			Placement: placementFacts(task.Place, now), Gates: access.Gates})
+			Placement: taskPlacement(task.Place, now), Gates: access.Gates})
 		if !decision.Listed {
 			continue
 		}
@@ -78,15 +76,10 @@ func bigTaskViews(tasks []teamChallengeRepo.BigTaskOfTeam, access teamAccess, no
 	return out, places
 }
 
-// BigTaskCoverURL is the address of a big task's cover for the participant board; relative when the public API address
-// is not configured.
-func (u *EventUseCase) BigTaskCoverURL(eventID, exerciseID uuid.UUID) string {
-	path := fmt.Sprintf("/api/events/%s/teams/exercises/%s/cover", eventID, exerciseID)
-	base, err := url.Parse(strings.TrimRight(u.publicAPIBaseURL, "/"))
-	if err != nil || base.Scheme != "https" || base.Host == "" {
-		return path
-	}
-	return base.String() + path
+// BigTaskCoverURL is the address of a big task's cover: one relative path on the whole platform, the client knows the address
+// of the API.
+func BigTaskCoverURL(eventID, exerciseID uuid.UUID) string {
+	return fmt.Sprintf("/api/events/%s/teams/exercises/%s/cover", eventID, exerciseID)
 }
 
 // StreamOwnBigTaskCover opens the cover of a big task the team has on its board. The cover is part of what the board

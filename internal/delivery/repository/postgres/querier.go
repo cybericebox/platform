@@ -2445,7 +2445,6 @@ type Querier interface {
 	SetErrorTelegramChatFailing(ctx context.Context, arg SetErrorTelegramChatFailingParams) error
 	// Sets the event's own mode (0 rows: no such event).
 	SetEventAssistantStatsMode(ctx context.Context, arg SetEventAssistantStatsModeParams) (int64, error)
-	SetEventBoardView(ctx context.Context, arg SetEventBoardViewParams) (int64, error)
 	SetEventCapacityEstimate(ctx context.Context, arg SetEventCapacityEstimateParams) (int64, error)
 	SetEventChallengeBoardOrder(ctx context.Context, arg SetEventChallengeBoardOrderParams) (int64, error)
 	// A move to another group places the challenge after that group's ordered

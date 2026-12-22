@@ -24,6 +24,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventNotificationRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventPageGateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
@@ -141,6 +142,7 @@ func (u *EventUseCase) withTx(q IRepository) *EventUseCase {
 	tx.challengeGroups, tx.notificationDefaults, tx.emailTemplates = eventChallengeGroupRepo.New(q), eventNotificationRepo.New(q), emailTemplateRepo.New(q)
 	tx.inAppTemplates, tx.exercises, tx.mail = inAppTemplateRepo.New(q), exerciseRepo.New(q), mailRepo.New(q)
 	tx.activity, tx.journal = eventActivityRepo.New(q), eventJournalRepo.New(q)
+	tx.pageGates = eventPageGateRepo.New(q)
 	return &tx
 }
 
