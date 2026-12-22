@@ -7,6 +7,10 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/golang-migrate/migrate/v4"
+	migratepgx "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/stretchr/testify/require"
 
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
@@ -547,8 +551,12 @@ func TestFairPlayAppealIsAnsweredByAnother(t *testing.T) {
 	// nobody else holds the jury key yet: the one who decided may answer
 	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.ownerID, false, true)
 	require.NoError(t, err)
-	appeal, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "once more"})
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "once more"})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportLimit.Err(), "one appeal against one decision")
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "keep to the rules, again"}, f.ownerID)
 	require.NoError(t, err)
+	appeal, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "against the revision"})
+	require.NoError(t, err, "a revision is a new decision")
 	// the second juror holds the key through a group
 	var group uuid.UUID
 	require.NoError(t, f.db.Pool.QueryRow(ctx, "INSERT INTO access_groups (name) VALUES ('Jury') RETURNING id").Scan(&group))
@@ -561,4 +569,112 @@ func TestFairPlayAppealIsAnsweredByAnother(t *testing.T) {
 	answered, err := f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "the decision stands", other, false, true)
 	require.NoError(t, err)
 	require.Equal(t, "answered", answered.Status)
+}
+
+// Two cases stand on the suspension of one team: revising one does not lift it, revising the last one does.
+func TestFairPlayStandingStaysWhileAnotherDecisionStands(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	var caseIDs []uuid.UUID
+	for _, body := range []string{"the first", "the second"} {
+		report, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: body})
+		require.NoError(t, err)
+		opened, err := f.uc.OpenFairPlayCaseFromReport(ctx, f.eventID, report.ID, f.ownerID)
+		require.NoError(t, err)
+		_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, opened.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamSuspended, Reason: "x", TeamID: f.redID}, f.ownerID)
+		require.NoError(t, err)
+		caseIDs = append(caseIDs, opened.ID)
+	}
+	suspended := func() bool {
+		var at *time.Time
+		require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT suspended_at FROM event_teams WHERE id = $1", f.redID).Scan(&at))
+		return at != nil
+	}
+	require.True(t, suspended())
+	_, err := f.uc.ReviseFairPlayCase(ctx, f.eventID, caseIDs[0], event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "not this one"}, f.ownerID)
+	require.NoError(t, err)
+	require.True(t, suspended(), "the second decision still stands")
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, caseIDs[1], event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "nor this one"}, f.ownerID)
+	require.NoError(t, err)
+	require.False(t, suspended(), "no decision stands any more")
+}
+
+// A report names only a task the team sees now; a task that does not exist and a task hidden from the team give the same answer.
+func TestFairPlayReportTaskMustBeVisible(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	_, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "the machine", ChallengeID: uuid.Must(uuid.NewV7())})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportInvalid.Err())
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "the machine", ChallengeID: f.staticChallenge})
+	require.NoError(t, err, "a task of the board")
+	_, err = f.db.Pool.Exec(ctx, "UPDATE event_challenges SET published = false WHERE id = $1", f.staticChallenge)
+	require.NoError(t, err)
+	_, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "the machine", ChallengeID: f.staticChallenge})
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportInvalid.Err(), "a task the team does not see")
+}
+
+// In an individual event the team is the person: excluding the person is not offered (exclude the team).
+func TestFairPlayPersonExclusionIsNotOfferedInAnIndividualEvent(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	c := f.openCase(t, "ICE{blue-own-flag-0012}")
+	_, err := f.db.Pool.Exec(ctx, "UPDATE event_teams SET individual = true WHERE id = $1", f.redID)
+	require.NoError(t, err)
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomePersonExcluded, Reason: "x", TeamID: f.redID, UserID: f.redCaptain}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOutcomeUnavailable.Err())
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamExcluded, Reason: "x", TeamID: f.redID}, f.ownerID)
+	require.NoError(t, err, "the team goes instead")
+}
+
+// A decision of the jury and an answer happen one after the other: an answer that waits for a decision in flight is refused once it commits.
+func TestFairPlayAnswerWaitsForTheDecisionInFlight(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	tx, err := f.db.Pool.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, "UPDATE event_teams SET suspended_at = now() WHERE id = $1", f.redID)
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() { done <- f.submit(f.redCaptain, "ICE{wrong}") }()
+	select {
+	case got := <-done:
+		t.Fatalf("the answer did not wait for the decision: %v", got)
+	case <-time.After(500 * time.Millisecond):
+	}
+	require.NoError(t, tx.Commit(ctx))
+	select {
+	case got := <-done:
+		require.ErrorIs(t, got, eventTeamModel.ErrEventTeamStanding.Err(), "an answer after the decision does not count")
+	case <-time.After(10 * time.Second):
+		t.Fatal("the answer never finished")
+	}
+}
+
+// The migration of step 2 goes down and up again with its data in place (reports, a case of a report, a decision with its notice).
+func TestFairPlayStatesMigrationGoesDownAndUpWithData(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	report, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "x"})
+	require.NoError(t, err)
+	opened, err := f.uc.OpenFairPlayCaseFromReport(ctx, f.eventID, report.ID, f.ownerID)
+	require.NoError(t, err)
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, opened.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamSuspended, Reason: "x", TeamID: f.redID}, f.ownerID)
+	require.NoError(t, err)
+
+	sqlDB := stdlib.OpenDBFromPool(f.db.Pool)
+	defer func() { _ = sqlDB.Close() }()
+	driver, err := migratepgx.WithInstance(sqlDB, &migratepgx.Config{})
+	require.NoError(t, err)
+	m, err := migrate.NewWithDatabaseInstance("file://../../delivery/repository/postgres/migrations", "postgres", driver)
+	require.NoError(t, err)
+	defer func() { _, _ = m.Close() }()
+	before, _, err := m.Version()
+	require.NoError(t, err)
+	require.NoError(t, m.Steps(-1), "down with data")
+	require.NoError(t, m.Up(), "and up again")
+	after, dirty, err := m.Version()
+	require.NoError(t, err)
+	require.False(t, dirty)
+	require.Equal(t, before, after)
 }

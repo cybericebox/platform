@@ -7,6 +7,38 @@ FROM event_teams
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id);
 
+-- name: GetEventTeamStandingForShare :one
+-- The standing of one team, locked against a decision of the jury: an answer or a hint read it inside its transaction, so the decision
+-- and the answer happen one after the other.
+SELECT suspended_at, excluded_at
+FROM event_teams
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+FOR SHARE;
+
+-- name: CountFairPlayDecisionsInForce :one
+-- How many cases other than the given one still stand on the same outcome against the same team (and person): a revision lifts a
+-- standing only when none is left.
+SELECT count(*)::int AS n
+FROM (SELECT DISTINCT ON (d.case_id) d.case_id, d.outcome, d.target_team_id, d.target_user_id
+      FROM fair_play_case_decisions d
+               JOIN fair_play_cases c ON c.id = d.case_id
+      WHERE c.event_id = sqlc.arg(in_event)::uuid
+      ORDER BY d.case_id, d.decided_at DESC, d.id DESC) latest
+WHERE latest.case_id <> sqlc.arg(except_case)::uuid
+  AND latest.outcome = sqlc.arg(in_outcome)::smallint
+  AND latest.target_team_id = sqlc.arg(in_team)::uuid
+  AND latest.target_user_id IS NOT DISTINCT FROM sqlc.narg(in_user)::uuid;
+
+-- name: CountFairPlayAppealsOfCase :one
+-- The appeals a team already sent against the decision of a case (the decision is as of its time: a revision is a new decision).
+SELECT count(*)::int AS n
+FROM fair_play_reports
+WHERE team_id = sqlc.arg(in_team)::uuid
+  AND case_id = sqlc.arg(in_case)::uuid
+  AND kind = 'appeal'
+  AND created_at >= sqlc.arg(since)::timestamptz;
+
 -- name: SetEventTeamStanding :execrows
 -- The standing a decision of the jury gives a team: suspended and excluded; an excluded team is hidden too (hidden_before keeps the flag
 -- it had). The moderators team has no standing.
@@ -95,7 +127,7 @@ SELECT EXISTS (SELECT 1
 
 -- name: GetLatestDecidedFairPlayCaseOfTeam :one
 -- The latest decided case that concerns a team: what an appeal of the team is against.
-SELECT c.id, c.decided_by
+SELECT c.id, c.decided_by, c.decided_at
 FROM fair_play_cases c
          JOIN fair_play_case_teams ct ON ct.case_id = c.id
 WHERE c.event_id = sqlc.arg(event_id) AND ct.team_id = sqlc.arg(team_id) AND c.status = 'decided' AND c.team_message <> ''

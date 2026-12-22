@@ -193,6 +193,27 @@ func (a teamAccess) decide(facts teamChallengeRepo.AccessFacts) taskAccessModel.
 		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: taskPlacement(facts.Place, a.at), Gates: a.Gates, Standing: a.Standing})
 }
 
+// lockStanding reads the standing again with the row of the team locked, so a decision of the jury and a hint happen one after the
+// other. It runs inside the transaction of the hint (an answer gets the same from the lock of its lab, see SubmitChallenge).
+func (a *teamAccess) lockStanding(ctx context.Context) error {
+	team, err := a.repos.teams.StandingForShare(ctx, a.EventID, a.TeamID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the standing of the event team").Err()
+	}
+	a.Standing = standingOf(team)
+	return nil
+}
+
+// refreshStanding reads the standing again (the caller holds the lock of the team row, so a decision cannot slip in after it).
+func (a *teamAccess) refreshStanding(ctx context.Context) error {
+	team, err := a.repos.teams.Standing(ctx, a.EventID, a.TeamID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the standing of the event team").Err()
+	}
+	a.Standing = standingOf(team)
+	return nil
+}
+
 // standingOf is what the jury decided about a team, as the rule of task access reads it.
 func standingOf(team eventTeamModel.EventTeam) taskAccessModel.Standing {
 	switch {

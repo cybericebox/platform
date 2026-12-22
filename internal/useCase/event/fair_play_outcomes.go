@@ -82,7 +82,19 @@ func (u *EventUseCase) applyOutcome(ctx context.Context, repo IRepository, event
 
 // undoOutcome takes back what the earlier decision did: the annulled answer comes back, a standing is lifted, a person returns to their
 // team as a member. It returns how many answers came back.
-func (u *EventUseCase) undoOutcome(ctx context.Context, repo IRepository, eventID uuid.UUID, last postgres.GetFairPlayDecisionTargetsRow, reason string, by uuid.UUID, now time.Time) (int, error) {
+func (u *EventUseCase) undoOutcome(ctx context.Context, repo IRepository, eventID, caseID uuid.UUID, last postgres.GetFairPlayDecisionTargetsRow, reason string, by uuid.UUID, now time.Time) (int, error) {
+	// A standing (or an excluded person) stays while another case still stands on the same outcome against the same team (person).
+	if outcome := fairPlayCaseModel.Outcome(last.Outcome); last.TargetTeamID.Valid &&
+		(outcome == fairPlayCaseModel.OutcomeTeamSuspended || outcome == fairPlayCaseModel.OutcomeTeamExcluded || outcome == fairPlayCaseModel.OutcomePersonExcluded) {
+		others, err := repo.CountFairPlayDecisionsInForce(ctx, postgres.CountFairPlayDecisionsInForceParams{InEvent: eventID, ExceptCase: caseID, InOutcome: last.Outcome,
+			InTeam: last.TargetTeamID.UUID, InUser: last.TargetUserID})
+		if err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to count the decisions still in force").Err()
+		}
+		if others > 0 {
+			return 0, nil
+		}
+	}
 	switch fairPlayCaseModel.Outcome(last.Outcome) {
 	case fairPlayCaseModel.OutcomeAnswerAnnulled:
 		if len(last.AnnulledAttempts) == 0 || !last.AnnulTeamID.Valid || !last.AnnulChallengeID.Valid {
@@ -188,6 +200,10 @@ func (u *EventUseCase) excludePerson(ctx context.Context, repo IRepository, even
 	}
 	if participant.TeamID == nil || *participant.TeamID != teamID || participant.Status != participantModel.StatusApproved {
 		return out, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
+	}
+	// In an individual event the team is the person: excluding the person would leave an empty team and nobody to appeal.
+	if team.Individual {
+		return out, fairPlayCaseModel.ErrFairPlayOutcomeUnavailable.Err()
 	}
 	if team.IsCaptain(userID) {
 		members, listErr := participants.TeamMembers(ctx, eventID, []uuid.UUID{teamID})

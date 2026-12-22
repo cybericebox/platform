@@ -189,6 +189,11 @@ type Querier interface {
 	CountEventsPage(ctx context.Context, arg CountEventsPageParams) (int64, error)
 	CountExercises(ctx context.Context, arg CountExercisesParams) (int64, error)
 	CountExercisesPage(ctx context.Context, arg CountExercisesPageParams) (int64, error)
+	// The appeals a team already sent against the decision of a case (the decision is as of its time: a revision is a new decision).
+	CountFairPlayAppealsOfCase(ctx context.Context, arg CountFairPlayAppealsOfCaseParams) (int32, error)
+	// How many cases other than the given one still stand on the same outcome against the same team (and person): a revision lifts a
+	// standing only when none is left.
+	CountFairPlayDecisionsInForce(ctx context.Context, arg CountFairPlayDecisionsInForceParams) (int32, error)
 	// Counts one check of the mailed code and returns how many were made; zero rows: no attempts are left.
 	CountGoogleLinkTicketCodeAttempt(ctx context.Context, arg CountGoogleLinkTicketCodeAttemptParams) (int32, error)
 	// Tab badges. An item needs attention while it is an open request (whether
@@ -785,6 +790,9 @@ type Querier interface {
 	// Fair play, step 2 (migration 0278): the standing of a team and the reports of participants.
 	// The standing of one team, read by the single rule of task access.
 	GetEventTeamStanding(ctx context.Context, arg GetEventTeamStandingParams) (GetEventTeamStandingRow, error)
+	// The standing of one team, locked against a decision of the jury: an answer or a hint read it inside its transaction, so the decision
+	// and the answer happen one after the other.
+	GetEventTeamStandingForShare(ctx context.Context, arg GetEventTeamStandingForShareParams) (GetEventTeamStandingForShareRow, error)
 	GetEventTeamVisible(ctx context.Context, arg GetEventTeamVisibleParams) (bool, error)
 	GetExerciseByID(ctx context.Context, id uuid.UUID) (Exercise, error)
 	GetExerciseExportJob(ctx context.Context, id uuid.UUID) (ExerciseExportJob, error)

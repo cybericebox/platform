@@ -42,6 +42,9 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 	if err != nil {
 		return OwnHintView{}, err
 	}
+	if err = access.lockStanding(txCtx); err != nil {
+		return OwnHintView{}, err
+	}
 	// One rule for every path: a hint is the team's own business, so the same locks as an answer apply (publication, the
 	// part, what it waits for, what the person still has to confirm), and a hint after the end is free.
 	decision, _, err := access.task(txCtx, challengeID)

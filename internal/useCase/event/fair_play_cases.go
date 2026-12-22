@@ -500,7 +500,7 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 		}
 		if lastErr == nil {
 			previous = &last
-			if restored, err = tx.undoOutcome(txCtx, txRepo, eventID, last, reason, by, now); err != nil {
+			if restored, err = tx.undoOutcome(txCtx, txRepo, eventID, caseID, last, reason, by, now); err != nil {
 				return FairPlayCaseDetailView{}, err
 			}
 		}

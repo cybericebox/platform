@@ -124,6 +124,7 @@ func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
 	q.EXPECT().GetEventTeamStanding(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingRow{}, nil)
+	q.EXPECT().GetEventTeamStandingForShare(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingForShareRow{}, nil)
 	q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).

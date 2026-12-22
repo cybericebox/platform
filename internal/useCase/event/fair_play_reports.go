@@ -18,11 +18,13 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
+	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
 // "Report a problem": one form for a problem (it goes to the organisers) and for an appeal against a decision (it goes to the
@@ -118,13 +120,26 @@ func (u *EventUseCase) SendFairPlayReport(ctx context.Context, eventID, userID u
 			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(decidedErr).WithMessage("Failed to find the decision").Err()
 		}
 		params.CaseID = uuid.NullUUID{UUID: decided.ID, Valid: true}
+		// One appeal per decision: a revision is a new decision, an answer is the end of that one.
+		sent, countErr := txRepo.CountFairPlayAppealsOfCase(txCtx, postgres.CountFairPlayAppealsOfCaseParams{InTeam: teamID, InCase: decided.ID, Since: decided.DecidedAt.Time})
+		if countErr != nil {
+			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(countErr).WithMessage("Failed to count the appeals").Err()
+		}
+		if sent > 0 {
+			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportLimit.Err()
+		}
 	}
 	if in.ChallengeID != uuid.Nil {
-		found, findErr := txRepo.EventChallengeInEvent(txCtx, postgres.EventChallengeInEventParams{ChallengeID: in.ChallengeID, EventID: eventID})
-		if findErr != nil {
-			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(findErr).WithMessage("Failed to check the task").Err()
+		// Only a task the team sees now: the answer must not tell a task that is hidden from them. "No such task" and "not for you" are one error.
+		access, accessErr := u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
+		if accessErr != nil {
+			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportInvalid.Err()
 		}
-		if !found {
+		decision, _, taskErr := access.task(txCtx, in.ChallengeID)
+		if taskErr != nil && !errors.Is(taskErr, eventChallengeModel.ErrEventChallengeNotFound.Err()) && !errors.Is(taskErr, teamChallengeModel.ErrTeamChallengeTransition.Err()) {
+			return OwnFairPlayReportView{}, taskErr
+		}
+		if taskErr != nil || !decision.Listed() {
 			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportInvalid.Err()
 		}
 		params.ChallengeID = uuid.NullUUID{UUID: in.ChallengeID, Valid: true}

@@ -90,6 +90,10 @@ func (q *fakeQueries) GetEventTeamStanding(context.Context, postgres.GetEventTea
 	return postgres.GetEventTeamStandingRow{}, nil
 }
 
+func (q *fakeQueries) GetEventTeamStandingForShare(context.Context, postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error) {
+	return postgres.GetEventTeamStandingForShareRow{}, nil
+}
+
 func (q *fakeQueries) SetEventTeamStanding(context.Context, postgres.SetEventTeamStandingParams) (int64, error) {
 	return 1, nil
 }

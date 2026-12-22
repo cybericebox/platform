@@ -34,6 +34,7 @@ type Queries interface {
 	GetEventTeamVisible(ctx context.Context, arg postgres.GetEventTeamVisibleParams) (bool, error)
 	SetEventTeamStanding(ctx context.Context, arg postgres.SetEventTeamStandingParams) (int64, error)
 	GetEventTeamStanding(ctx context.Context, arg postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error)
+	GetEventTeamStandingForShare(ctx context.Context, arg postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error)
 	SetEventTeamHidden(ctx context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	DeleteEventTeam(ctx context.Context, arg postgres.DeleteEventTeamParams) (int64, error)
@@ -307,6 +308,15 @@ func (r *Repository) SetStanding(ctx context.Context, eventID, teamID uuid.UUID,
 // Standing reads the standing the jury gave a team; only SuspendedAt and ExcludedAt of the result are filled.
 func (r *Repository) Standing(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
 	row, err := r.q.GetEventTeamStanding(ctx, postgres.GetEventTeamStandingParams{ID: teamID, EventID: eventID})
+	if err != nil {
+		return eventTeamModel.EventTeam{}, err
+	}
+	return eventTeamModel.EventTeam{ID: teamID, EventID: eventID, SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt)}, nil
+}
+
+// StandingForShare is Standing with the row of the team locked against a decision of the jury until the transaction ends.
+func (r *Repository) StandingForShare(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
+	row, err := r.q.GetEventTeamStandingForShare(ctx, postgres.GetEventTeamStandingForShareParams{ID: teamID, EventID: eventID})
 	if err != nil {
 		return eventTeamModel.EventTeam{}, err
 	}

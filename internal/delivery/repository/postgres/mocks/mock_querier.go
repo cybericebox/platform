@@ -1381,6 +1381,36 @@ func (mr *MockQuerierMockRecorder) CountExercisesPage(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountExercisesPage", reflect.TypeOf((*MockQuerier)(nil).CountExercisesPage), ctx, arg)
 }
 
+// CountFairPlayAppealsOfCase mocks base method.
+func (m *MockQuerier) CountFairPlayAppealsOfCase(ctx context.Context, arg postgres.CountFairPlayAppealsOfCaseParams) (int32, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountFairPlayAppealsOfCase", ctx, arg)
+	ret0, _ := ret[0].(int32)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountFairPlayAppealsOfCase indicates an expected call of CountFairPlayAppealsOfCase.
+func (mr *MockQuerierMockRecorder) CountFairPlayAppealsOfCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountFairPlayAppealsOfCase", reflect.TypeOf((*MockQuerier)(nil).CountFairPlayAppealsOfCase), ctx, arg)
+}
+
+// CountFairPlayDecisionsInForce mocks base method.
+func (m *MockQuerier) CountFairPlayDecisionsInForce(ctx context.Context, arg postgres.CountFairPlayDecisionsInForceParams) (int32, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountFairPlayDecisionsInForce", ctx, arg)
+	ret0, _ := ret[0].(int32)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountFairPlayDecisionsInForce indicates an expected call of CountFairPlayDecisionsInForce.
+func (mr *MockQuerierMockRecorder) CountFairPlayDecisionsInForce(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountFairPlayDecisionsInForce", reflect.TypeOf((*MockQuerier)(nil).CountFairPlayDecisionsInForce), ctx, arg)
+}
+
 // CountGoogleLinkTicketCodeAttempt mocks base method.
 func (m *MockQuerier) CountGoogleLinkTicketCodeAttempt(ctx context.Context, arg postgres.CountGoogleLinkTicketCodeAttemptParams) (int32, error) {
 	m.ctrl.T.Helper()
@@ -6690,6 +6720,21 @@ func (m *MockQuerier) GetEventTeamStanding(ctx context.Context, arg postgres.Get
 func (mr *MockQuerierMockRecorder) GetEventTeamStanding(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventTeamStanding", reflect.TypeOf((*MockQuerier)(nil).GetEventTeamStanding), ctx, arg)
+}
+
+// GetEventTeamStandingForShare mocks base method.
+func (m *MockQuerier) GetEventTeamStandingForShare(ctx context.Context, arg postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventTeamStandingForShare", ctx, arg)
+	ret0, _ := ret[0].(postgres.GetEventTeamStandingForShareRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventTeamStandingForShare indicates an expected call of GetEventTeamStandingForShare.
+func (mr *MockQuerierMockRecorder) GetEventTeamStandingForShare(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventTeamStandingForShare", reflect.TypeOf((*MockQuerier)(nil).GetEventTeamStandingForShare), ctx, arg)
 }
 
 // GetEventTeamVisible mocks base method.

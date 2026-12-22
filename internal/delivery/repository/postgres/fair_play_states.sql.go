@@ -42,6 +42,65 @@ func (q *Queries) AnswerFairPlayReport(ctx context.Context, arg AnswerFairPlayRe
 	return id, err
 }
 
+const countFairPlayAppealsOfCase = `-- name: CountFairPlayAppealsOfCase :one
+SELECT count(*)::int AS n
+FROM fair_play_reports
+WHERE team_id = $1::uuid
+  AND case_id = $2::uuid
+  AND kind = 'appeal'
+  AND created_at >= $3::timestamptz
+`
+
+type CountFairPlayAppealsOfCaseParams struct {
+	InTeam uuid.UUID `json:"in_team"`
+	InCase uuid.UUID `json:"in_case"`
+	Since  time.Time `json:"since"`
+}
+
+// The appeals a team already sent against the decision of a case (the decision is as of its time: a revision is a new decision).
+func (q *Queries) CountFairPlayAppealsOfCase(ctx context.Context, arg CountFairPlayAppealsOfCaseParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countFairPlayAppealsOfCase, arg.InTeam, arg.InCase, arg.Since)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const countFairPlayDecisionsInForce = `-- name: CountFairPlayDecisionsInForce :one
+SELECT count(*)::int AS n
+FROM (SELECT DISTINCT ON (d.case_id) d.case_id, d.outcome, d.target_team_id, d.target_user_id
+      FROM fair_play_case_decisions d
+               JOIN fair_play_cases c ON c.id = d.case_id
+      WHERE c.event_id = $1::uuid
+      ORDER BY d.case_id, d.decided_at DESC, d.id DESC) latest
+WHERE latest.case_id <> $2::uuid
+  AND latest.outcome = $3::smallint
+  AND latest.target_team_id = $4::uuid
+  AND latest.target_user_id IS NOT DISTINCT FROM $5::uuid
+`
+
+type CountFairPlayDecisionsInForceParams struct {
+	InEvent    uuid.UUID     `json:"in_event"`
+	ExceptCase uuid.UUID     `json:"except_case"`
+	InOutcome  int16         `json:"in_outcome"`
+	InTeam     uuid.UUID     `json:"in_team"`
+	InUser     uuid.NullUUID `json:"in_user"`
+}
+
+// How many cases other than the given one still stand on the same outcome against the same team (and person): a revision lifts a
+// standing only when none is left.
+func (q *Queries) CountFairPlayDecisionsInForce(ctx context.Context, arg CountFairPlayDecisionsInForceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countFairPlayDecisionsInForce,
+		arg.InEvent,
+		arg.ExceptCase,
+		arg.InOutcome,
+		arg.InTeam,
+		arg.InUser,
+	)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
 const countOpenFairPlayReportsOfTeam = `-- name: CountOpenFairPlayReportsOfTeam :one
 SELECT count(*)::int FROM fair_play_reports WHERE team_id = $1 AND status = 'open'
 `
@@ -130,6 +189,33 @@ type GetEventTeamStandingRow struct {
 func (q *Queries) GetEventTeamStanding(ctx context.Context, arg GetEventTeamStandingParams) (GetEventTeamStandingRow, error) {
 	row := q.db.QueryRow(ctx, getEventTeamStanding, arg.ID, arg.EventID)
 	var i GetEventTeamStandingRow
+	err := row.Scan(&i.SuspendedAt, &i.ExcludedAt)
+	return i, err
+}
+
+const getEventTeamStandingForShare = `-- name: GetEventTeamStandingForShare :one
+SELECT suspended_at, excluded_at
+FROM event_teams
+WHERE id = $1
+  AND event_id = $2
+FOR SHARE
+`
+
+type GetEventTeamStandingForShareParams struct {
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+type GetEventTeamStandingForShareRow struct {
+	SuspendedAt pgtype.Timestamptz `json:"suspended_at"`
+	ExcludedAt  pgtype.Timestamptz `json:"excluded_at"`
+}
+
+// The standing of one team, locked against a decision of the jury: an answer or a hint read it inside its transaction, so the decision
+// and the answer happen one after the other.
+func (q *Queries) GetEventTeamStandingForShare(ctx context.Context, arg GetEventTeamStandingForShareParams) (GetEventTeamStandingForShareRow, error) {
+	row := q.db.QueryRow(ctx, getEventTeamStandingForShare, arg.ID, arg.EventID)
+	var i GetEventTeamStandingForShareRow
 	err := row.Scan(&i.SuspendedAt, &i.ExcludedAt)
 	return i, err
 }
@@ -229,7 +315,7 @@ func (q *Queries) GetFairPlayReport(ctx context.Context, arg GetFairPlayReportPa
 }
 
 const getLatestDecidedFairPlayCaseOfTeam = `-- name: GetLatestDecidedFairPlayCaseOfTeam :one
-SELECT c.id, c.decided_by
+SELECT c.id, c.decided_by, c.decided_at
 FROM fair_play_cases c
          JOIN fair_play_case_teams ct ON ct.case_id = c.id
 WHERE c.event_id = $1 AND ct.team_id = $2 AND c.status = 'decided' AND c.team_message <> ''
@@ -243,15 +329,16 @@ type GetLatestDecidedFairPlayCaseOfTeamParams struct {
 }
 
 type GetLatestDecidedFairPlayCaseOfTeamRow struct {
-	ID        uuid.UUID     `json:"id"`
-	DecidedBy uuid.NullUUID `json:"decided_by"`
+	ID        uuid.UUID          `json:"id"`
+	DecidedBy uuid.NullUUID      `json:"decided_by"`
+	DecidedAt pgtype.Timestamptz `json:"decided_at"`
 }
 
 // The latest decided case that concerns a team: what an appeal of the team is against.
 func (q *Queries) GetLatestDecidedFairPlayCaseOfTeam(ctx context.Context, arg GetLatestDecidedFairPlayCaseOfTeamParams) (GetLatestDecidedFairPlayCaseOfTeamRow, error) {
 	row := q.db.QueryRow(ctx, getLatestDecidedFairPlayCaseOfTeam, arg.EventID, arg.TeamID)
 	var i GetLatestDecidedFairPlayCaseOfTeamRow
-	err := row.Scan(&i.ID, &i.DecidedBy)
+	err := row.Scan(&i.ID, &i.DecidedBy, &i.DecidedAt)
 	return i, err
 }
 
