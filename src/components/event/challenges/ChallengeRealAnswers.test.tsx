@@ -31,7 +31,7 @@ const modal = (challenge: typeof open) => <QueryClientProvider client={client}>
 describe("what the server says about an answer and a question", () => {
     it("says a withdrawn question takes no answers, and still shows its text", () => {
         render(modal({...open, Withdrawn: true}));
-        expect(screen.getByText(/Це питання скасовано/)).toBeTruthy();
+        expect(screen.getByText(/Питання скасовано/)).toBeTruthy();
         expect(screen.queryByLabelText("Прапор")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });
@@ -41,7 +41,7 @@ describe("what the server says about an answer and a question", () => {
         render(modal(open));
         fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "My long answer"}});
         await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
-        expect(screen.getByText("Відповідь надіслано: її перевірить людина")).toBeTruthy();
+        expect(screen.getByText("Відповідь надіслано на перевірку")).toBeTruthy();
         expect(screen.queryByText(/Невірно|Неправильно/)).toBeNull();
     });
 
