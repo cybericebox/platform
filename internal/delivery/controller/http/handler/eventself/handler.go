@@ -716,7 +716,7 @@ func (h *Handler) listOwnChallenges(ctx *gin.Context) {
 	}
 	// The board carries the lab lifecycle the description addresses are checked against: never served from a cache.
 	ctx.Header("Cache-Control", "private, no-store")
-	response.AbortWithData(ctx, toOwnBoardResponse(board))
+	response.AbortWithData(ctx, toOwnBoardResponse(eventID, board))
 }
 
 // ownResults godoc

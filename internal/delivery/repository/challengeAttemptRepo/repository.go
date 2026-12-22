@@ -25,9 +25,10 @@ type Queries interface {
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
-	ListTeamReviewPending(context.Context, postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error)
+	ListTeamReviewState(context.Context, postgres.ListTeamReviewStateParams) ([]postgres.ListTeamReviewStateRow, error)
 	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
+	GetAttemptCurrentDecision(context.Context, uuid.UUID) (postgres.GetAttemptCurrentDecisionRow, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
 	LockEventTeamChallenge(context.Context, postgres.LockEventTeamChallengeParams) (uuid.UUID, error)
 	ListEffectiveCorrectAttemptIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
@@ -210,15 +211,23 @@ func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, tea
 	return out, nil
 }
 
-// ListTeamReviewPending returns the tasks (event challenges) on which the team has an answer waiting for a person.
-func (r *Repository) ListTeamReviewPending(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]bool, error) {
-	ids, err := r.q.ListTeamReviewPending(ctx, postgres.ListTeamReviewPendingParams{EventID: eventID, EventTeamID: teamID})
+// ReviewState is where the newest reviewed answer of a task of a team stands: it waits for a person (Pending) or was
+// returned with Reason.
+type ReviewState struct {
+	Pending bool
+	Reason  string
+}
+
+// ListTeamReviewState returns, by event challenge, the tasks on which the team has a reviewed answer that nobody
+// accepted: waiting or returned. A task with no such answer is absent.
+func (r *Repository) ListTeamReviewState(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]ReviewState, error) {
+	rows, err := r.q.ListTeamReviewState(ctx, postgres.ListTeamReviewStateParams{EventID: eventID, EventTeamID: teamID})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	out := make(map[uuid.UUID]ReviewState, len(rows))
+	for _, row := range rows {
+		out[row.EventChallengeID] = ReviewState{Pending: row.Pending, Reason: row.Reason}
 	}
 	return out, nil
 }
@@ -276,7 +285,9 @@ type SolutionAttempt struct {
 	DecisionReason                                                                       *string
 	DecidedBy                                                                            *uuid.UUID
 	DecidedAt                                                                            *time.Time
-	ReceivedAt                                                                           time.Time
+	// DecisionID is the latest verdict on the attempt (nil while it has none): what a person who decides next says he saw.
+	DecisionID *uuid.UUID
+	ReceivedAt time.Time
 	// Points is set only on the attempt that solved the task (the earliest
 	// effective correct one): the task's live points for that team.
 	Points *int32
@@ -308,6 +319,8 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 		if row.LatestDecisionID != uuid.Nil {
 			reason, decidedBy, decidedAt := row.DecisionReason, row.DecidedBy, row.DecidedAt
 			item.DecisionReason, item.DecidedBy, item.DecidedAt = &reason, &decidedBy, &decidedAt
+			decisionID := row.LatestDecisionID
+			item.DecisionID = &decisionID
 		}
 		out = append(out, item)
 	}
@@ -321,6 +334,24 @@ func (r *Repository) Count(ctx context.Context, f ListFilter) (int64, error) {
 func (r *Repository) Cursor(ctx context.Context, eventID, id uuid.UUID) (time.Time, uuid.UUID, error) {
 	row, err := r.q.GetEventSolutionAttemptCursor(ctx, postgres.GetEventSolutionAttemptCursorParams{ID: id, EventID: eventID})
 	return row.ReceivedAt, row.ID, err
+}
+
+// CurrentDecision is the latest verdict on an attempt: its id (uuid.Nil while there is none), who gave it and when.
+type CurrentDecision struct {
+	ID        uuid.UUID
+	DecidedBy uuid.UUID
+	DecidedAt time.Time
+	Reviewed  bool
+}
+
+// GetCurrentDecision reads the latest verdict on an attempt. A caller that decides locks the attempt first (GetForDecision),
+// so what it reads is the verdict its own will follow.
+func (r *Repository) GetCurrentDecision(ctx context.Context, attemptID uuid.UUID) (CurrentDecision, error) {
+	row, err := r.q.GetAttemptCurrentDecision(ctx, attemptID)
+	if err != nil {
+		return CurrentDecision{}, err
+	}
+	return CurrentDecision{ID: row.DecisionID, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Reviewed: row.Reviewed}, nil
 }
 
 type DecisionTarget struct {

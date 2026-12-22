@@ -136,7 +136,7 @@ func (h *Handler) decideSolutionAttempt(ctx *gin.Context) {
 		response.AbortWithError(ctx, challengeAttemptModel.ErrDecisionInvalid.Err())
 		return
 	}
-	v, err := h.useCase.DecideSolutionAttempt(ctx, eventID, attemptID, eventUseCase.DecideSolutionAttemptInput{Decision: decision, Reason: req.Reason, DecidedBy: claims.UserID})
+	v, err := h.useCase.DecideSolutionAttempt(ctx, eventID, attemptID, eventUseCase.DecideSolutionAttemptInput{Decision: decision, Reason: req.Reason, DecidedBy: claims.UserID, SeenDecisionID: req.SeenDecisionID})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
