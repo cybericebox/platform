@@ -49,3 +49,19 @@ func TestFairPlayReports_AJurorListsNoProblemWithoutACase(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, seen, 1)
 }
+
+// A pair whose only case was withdrawn no longer opens a timeline for the juror.
+func TestFairPlayTimeline_AWithdrawnCaseOpensNothingForAJuror(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	f.makeForeignFlag(t, "ICE{blue-own-flag-0008}")
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0008}")
+	f.scan(t)
+	require.Len(t, f.cases(t, event.FairPlayCaseFilter{}), 1)
+	_, err := f.uc.FairPlayTimeline(ctx, f.eventID, f.blueID, f.redID, true)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, "UPDATE fair_play_cases SET status = 'withdrawn' WHERE event_id = $1", f.eventID)
+	require.NoError(t, err)
+	_, err = f.uc.FairPlayTimeline(ctx, f.eventID, f.blueID, f.redID, true)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayCaseNotFound.Err())
+}

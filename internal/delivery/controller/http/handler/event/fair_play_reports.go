@@ -134,11 +134,29 @@ func (h *Handler) getFairPlayReport(ctx *gin.Context) {
 		return
 	}
 	// A problem that no case is tied to is the organisers': to a juror it is a report that is not there.
-	if v.Kind == fairPlayCaseModel.ReportProblem && v.CaseID == nil && v.OpenedCaseID == nil && h.juryView(ctx, eventID) {
+	if reportHiddenFromJury(v) && h.juryView(ctx, eventID) {
 		response.AbortWithError(ctx, fairPlayCaseModel.ErrFairPlayReportNotFound.Err())
 		return
 	}
 	response.AbortWithData(ctx, toFairPlayReportResponse(v))
+}
+
+func reportHiddenFromJury(v eventUseCase.FairPlayReportView) bool {
+	return v.Kind == fairPlayCaseModel.ReportProblem && v.CaseID == nil && v.OpenedCaseID == nil
+}
+
+// abortIfHiddenFromJury answers "not found" to a juror who is no organiser on a report hidden from them, as for an id that is not there:
+// the answer does not tell that the report exists. It reports whether it answered.
+func (h *Handler) abortIfHiddenFromJury(ctx *gin.Context, eventID, reportID uuid.UUID) bool {
+	if !h.juryView(ctx, eventID) {
+		return false
+	}
+	v, err := h.useCase.GetFairPlayReport(ctx, eventID, reportID)
+	if err != nil || !reportHiddenFromJury(v) {
+		return false
+	}
+	response.AbortWithError(ctx, fairPlayCaseModel.ErrFairPlayReportNotFound.Err())
+	return true
 }
 
 // answerFairPlayReport godoc
@@ -166,6 +184,9 @@ func (h *Handler) answerFairPlayReport(ctx *gin.Context) {
 	reportID, err := uuid.FromString(ctx.Param("reportId"))
 	if err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if h.abortIfHiddenFromJury(ctx, eventID, reportID) {
 		return
 	}
 	var req answerFairPlayReportRequest
@@ -214,6 +235,9 @@ func (h *Handler) openFairPlayCaseFromReport(ctx *gin.Context) {
 	reportID, err := uuid.FromString(ctx.Param("reportId"))
 	if err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if h.abortIfHiddenFromJury(ctx, eventID, reportID) {
 		return
 	}
 	v, err := h.useCase.OpenFairPlayCaseFromReport(ctx, eventID, reportID, claims.UserID)

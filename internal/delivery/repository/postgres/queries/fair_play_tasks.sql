@@ -20,10 +20,10 @@ SELECT (EXISTS (SELECT 1
                 FROM fair_play_cases c
                          JOIN fair_play_case_teams x ON x.case_id = c.id AND x.team_id = sqlc.arg(team_a)::uuid
                          JOIN fair_play_case_teams y ON y.case_id = c.id AND y.team_id = sqlc.arg(team_b)::uuid
-                WHERE c.event_id = sqlc.arg(event_id)::uuid)
+                WHERE c.event_id = sqlc.arg(event_id)::uuid AND c.status <> 'withdrawn')
     OR EXISTS (SELECT 1
                FROM fair_play_reports r
-                        JOIN fair_play_cases c ON c.id = COALESCE(r.case_id, r.opened_case_id) AND c.event_id = r.event_id
+                        JOIN fair_play_cases c ON c.id = COALESCE(r.case_id, r.opened_case_id) AND c.event_id = r.event_id AND c.status <> 'withdrawn'
                         JOIN fair_play_case_teams y ON y.case_id = c.id
                WHERE r.event_id = sqlc.arg(event_id)::uuid
                  AND ((r.team_id = sqlc.arg(team_a)::uuid AND y.team_id = sqlc.arg(team_b)::uuid)

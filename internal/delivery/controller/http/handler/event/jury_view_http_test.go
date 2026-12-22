@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -65,4 +66,38 @@ func TestJuryView_TheTimelineKnowsWhoAsks(t *testing.T) {
 	organiser := &fairPlayHTTPUC{}
 	require.Equal(t, http.StatusOK, get(journalRouter(organiser, actor), path))
 	require.False(t, organiser.juryView)
+}
+
+// A juror who is also an observer (a reader of the event) stays in the jury view: reading does not widen it.
+type observerJurorUC struct{ jurorUC }
+
+func (u observerJurorUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
+func TestJuryView_ReadingTheEventDoesNotWidenIt(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	uc := &fairPlayHTTPUC{}
+	router := jurorRouter(observerJurorUC{jurorUC{fairPlayHTTPUC: uc, jury: true, holds: true}}, actor)
+	require.Equal(t, http.StatusOK, get(router, "/api/events/"+eventID.String()+"/manage/fairplay/reports?kind=problem"))
+	require.True(t, uc.reportFilter.JuryView, "a juror who is also an observer reads every problem report")
+}
+
+func post(router http.Handler, path string) int {
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"Answer":"x"}`)))
+	return w.Code
+}
+
+// The answer to a report and the case opened from it say "not found" to a juror on a report hidden from them, as for an id that is not there.
+func TestJuryView_AHiddenReportIsNotFoundToAnswerOrOpenACaseFrom(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	base := "/api/events/" + eventID.String() + "/manage/fairplay/reports/" + uuid.Must(uuid.NewV7()).String()
+	uc := &fairPlayHTTPUC{}
+	hidden := jurorRouter(reportsUC{jurorUC: jurorUC{fairPlayHTTPUC: uc, jury: true, holds: true}, problem: eventUseCase.FairPlayReportView{Kind: "problem"}}, actor)
+	require.Equal(t, http.StatusNotFound, post(hidden, base+"/answer"))
+	require.Equal(t, http.StatusNotFound, post(hidden, base+"/case"))
+	require.Empty(t, uc.answer)
+	require.Equal(t, uuid.Nil, uc.opened)
+	tied := uuid.Must(uuid.NewV7())
+	shown := jurorRouter(reportsUC{jurorUC: jurorUC{fairPlayHTTPUC: uc, jury: true, holds: true}, problem: eventUseCase.FairPlayReportView{Kind: "problem", OpenedCaseID: &tied}}, actor)
+	require.Equal(t, http.StatusOK, post(shown, base+"/answer"))
 }

@@ -341,7 +341,7 @@ func (h *Handler) holdsJuryRole(ctx *gin.Context, eventID uuid.UUID) bool {
 
 // juryView: the caller is a juror who is no organiser, so the cases and reports they may read are the page of the jury's and no
 // more: in the gate and compare modes the gate does not let them in as an organiser (they came through the jury role), in the keys mode
-// they hold the jury key and not the settings of the event, which every organiser role holds.
+// they hold the jury key and no key to write the attempts, which every role that manages the event holds (reading does not widen it).
 func (h *Handler) juryView(ctx *gin.Context, eventID uuid.UUID) bool {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 	if !ok {
@@ -353,14 +353,12 @@ func (h *Handler) juryView(ctx *gin.Context, eventID uuid.UUID) bool {
 			if err != nil || manages {
 				return false, err
 			}
-			if h.useCase.RequireReadEvent(ctx.Request.Context(), eventID, claims.UserID) == nil {
-				return false, nil
-			}
+			// Reading the event (an observer, an analyst) does not widen the view: nobody sees more by two roles than by the wider one.
 			return h.holdsJuryRole(ctx, eventID), nil
 		},
 		func(k authz.Holds) (bool, error) {
-			settings, err := k.Event(authz.EventSettingsRead, eventID)
-			if err != nil || settings {
+			manages, err := k.Event(authz.EventAttemptsUpdate, eventID)
+			if err != nil || manages {
 				return false, err
 			}
 			return k.Event(authz.EventVerdictsDecide, eventID)
