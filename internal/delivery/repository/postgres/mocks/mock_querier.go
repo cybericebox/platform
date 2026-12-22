@@ -785,6 +785,21 @@ func (mr *MockQuerierMockRecorder) CloseAssistantRun(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloseAssistantRun", reflect.TypeOf((*MockQuerier)(nil).CloseAssistantRun), ctx, arg)
 }
 
+// CloseHeadInvitations mocks base method.
+func (m *MockQuerier) CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CloseHeadInvitations", ctx, eventID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CloseHeadInvitations indicates an expected call of CloseHeadInvitations.
+func (mr *MockQuerierMockRecorder) CloseHeadInvitations(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CloseHeadInvitations", reflect.TypeOf((*MockQuerier)(nil).CloseHeadInvitations), ctx, eventID)
+}
+
 // CloseStaffInvitation mocks base method.
 func (m *MockQuerier) CloseStaffInvitation(ctx context.Context, arg postgres.CloseStaffInvitationParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -3624,6 +3639,20 @@ func (mr *MockQuerierMockRecorder) DeleteEventFormAssignment(ctx, arg any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventFormAssignment", reflect.TypeOf((*MockQuerier)(nil).DeleteEventFormAssignment), ctx, arg)
 }
 
+// DeleteEventHeadRow mocks base method.
+func (m *MockQuerier) DeleteEventHeadRow(ctx context.Context, arg postgres.DeleteEventHeadRowParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteEventHeadRow", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteEventHeadRow indicates an expected call of DeleteEventHeadRow.
+func (mr *MockQuerierMockRecorder) DeleteEventHeadRow(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventHeadRow", reflect.TypeOf((*MockQuerier)(nil).DeleteEventHeadRow), ctx, arg)
+}
+
 // DeleteEventInAppTemplatesOfType mocks base method.
 func (m *MockQuerier) DeleteEventInAppTemplatesOfType(ctx context.Context, arg postgres.DeleteEventInAppTemplatesOfTypeParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4723,6 +4752,20 @@ func (m *MockQuerier) DeleteUserVPNConfig(ctx context.Context, arg postgres.Dele
 func (mr *MockQuerierMockRecorder) DeleteUserVPNConfig(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteUserVPNConfig", reflect.TypeOf((*MockQuerier)(nil).DeleteUserVPNConfig), ctx, arg)
+}
+
+// DemoteEventHeadRow mocks base method.
+func (m *MockQuerier) DemoteEventHeadRow(ctx context.Context, arg postgres.DemoteEventHeadRowParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DemoteEventHeadRow", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DemoteEventHeadRow indicates an expected call of DemoteEventHeadRow.
+func (mr *MockQuerierMockRecorder) DemoteEventHeadRow(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DemoteEventHeadRow", reflect.TypeOf((*MockQuerier)(nil).DemoteEventHeadRow), ctx, arg)
 }
 
 // DetachEventExercise mocks base method.
@@ -6385,6 +6428,21 @@ func (m *MockQuerier) GetEventFormVersionByID(ctx context.Context, arg postgres.
 func (mr *MockQuerierMockRecorder) GetEventFormVersionByID(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormVersionByID", reflect.TypeOf((*MockQuerier)(nil).GetEventFormVersionByID), ctx, arg)
+}
+
+// GetEventHeadID mocks base method.
+func (m *MockQuerier) GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventHeadID", ctx, eventID)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventHeadID indicates an expected call of GetEventHeadID.
+func (mr *MockQuerierMockRecorder) GetEventHeadID(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventHeadID", reflect.TypeOf((*MockQuerier)(nil).GetEventHeadID), ctx, eventID)
 }
 
 // GetEventInfrastructureAllowed mocks base method.
@@ -8577,6 +8635,21 @@ func (mr *MockQuerierMockRecorder) GetStaffInvitation(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetStaffInvitation", reflect.TypeOf((*MockQuerier)(nil).GetStaffInvitation), ctx, arg)
 }
 
+// GetStaffInvitationHead mocks base method.
+func (m *MockQuerier) GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (postgres.GetStaffInvitationHeadRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetStaffInvitationHead", ctx, id)
+	ret0, _ := ret[0].(postgres.GetStaffInvitationHeadRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetStaffInvitationHead indicates an expected call of GetStaffInvitationHead.
+func (mr *MockQuerierMockRecorder) GetStaffInvitationHead(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetStaffInvitationHead", reflect.TypeOf((*MockQuerier)(nil).GetStaffInvitationHead), ctx, id)
+}
+
 // GetStandTeam mocks base method.
 func (m *MockQuerier) GetStandTeam(ctx context.Context, arg postgres.GetStandTeamParams) (postgres.EventTeam, error) {
 	m.ctrl.T.Helper()
@@ -9627,6 +9700,21 @@ func (m *MockQuerier) ListActiveEventLiveScreenLinks(ctx context.Context, arg po
 func (mr *MockQuerierMockRecorder) ListActiveEventLiveScreenLinks(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveEventLiveScreenLinks", reflect.TypeOf((*MockQuerier)(nil).ListActiveEventLiveScreenLinks), ctx, arg)
+}
+
+// ListActiveEventsHeadedBy mocks base method.
+func (m *MockQuerier) ListActiveEventsHeadedBy(ctx context.Context, userID uuid.UUID) ([]postgres.ListActiveEventsHeadedByRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveEventsHeadedBy", ctx, userID)
+	ret0, _ := ret[0].([]postgres.ListActiveEventsHeadedByRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveEventsHeadedBy indicates an expected call of ListActiveEventsHeadedBy.
+func (mr *MockQuerierMockRecorder) ListActiveEventsHeadedBy(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveEventsHeadedBy", reflect.TypeOf((*MockQuerier)(nil).ListActiveEventsHeadedBy), ctx, userID)
 }
 
 // ListActiveFutureTimedEventFormAssignments mocks base method.
@@ -11067,6 +11155,36 @@ func (m *MockQuerier) ListEventGroupChallengeIDs(ctx context.Context, arg postgr
 func (mr *MockQuerierMockRecorder) ListEventGroupChallengeIDs(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventGroupChallengeIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventGroupChallengeIDs), ctx, arg)
+}
+
+// ListEventHeadRows mocks base method.
+func (m *MockQuerier) ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventHeadRows", ctx, eventID)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventHeadRows indicates an expected call of ListEventHeadRows.
+func (mr *MockQuerierMockRecorder) ListEventHeadRows(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventHeadRows", reflect.TypeOf((*MockQuerier)(nil).ListEventHeadRows), ctx, eventID)
+}
+
+// ListEventHeads mocks base method.
+func (m *MockQuerier) ListEventHeads(ctx context.Context, eventIds []uuid.UUID) ([]postgres.ListEventHeadsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventHeads", ctx, eventIds)
+	ret0, _ := ret[0].([]postgres.ListEventHeadsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventHeads indicates an expected call of ListEventHeads.
+func (mr *MockQuerierMockRecorder) ListEventHeads(ctx, eventIds any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventHeads", reflect.TypeOf((*MockQuerier)(nil).ListEventHeads), ctx, eventIds)
 }
 
 // ListEventHintUnlocks mocks base method.
@@ -19315,6 +19433,20 @@ func (mr *MockQuerierMockRecorder) SetEventFormAssignmentRemind(ctx, arg any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventFormAssignmentRemind", reflect.TypeOf((*MockQuerier)(nil).SetEventFormAssignmentRemind), ctx, arg)
 }
 
+// SetEventHeadRow mocks base method.
+func (m *MockQuerier) SetEventHeadRow(ctx context.Context, arg postgres.SetEventHeadRowParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventHeadRow", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetEventHeadRow indicates an expected call of SetEventHeadRow.
+func (mr *MockQuerierMockRecorder) SetEventHeadRow(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventHeadRow", reflect.TypeOf((*MockQuerier)(nil).SetEventHeadRow), ctx, arg)
+}
+
 // SetEventLabTelemetryHold mocks base method.
 func (m *MockQuerier) SetEventLabTelemetryHold(ctx context.Context, arg postgres.SetEventLabTelemetryHoldParams) error {
 	m.ctrl.T.Helper()
@@ -19753,6 +19885,20 @@ func (m *MockQuerier) SetSessionStepUp(ctx context.Context, arg postgres.SetSess
 func (mr *MockQuerierMockRecorder) SetSessionStepUp(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetSessionStepUp", reflect.TypeOf((*MockQuerier)(nil).SetSessionStepUp), ctx, arg)
+}
+
+// SetStaffInvitationHead mocks base method.
+func (m *MockQuerier) SetStaffInvitationHead(ctx context.Context, arg postgres.SetStaffInvitationHeadParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetStaffInvitationHead", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetStaffInvitationHead indicates an expected call of SetStaffInvitationHead.
+func (mr *MockQuerierMockRecorder) SetStaffInvitationHead(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetStaffInvitationHead", reflect.TypeOf((*MockQuerier)(nil).SetStaffInvitationHead), ctx, arg)
 }
 
 // SettleSupersededEventFormDeliveries mocks base method.

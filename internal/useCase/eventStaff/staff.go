@@ -95,6 +95,11 @@ type Repository interface {
 	CloseStaffInvitation(ctx context.Context, arg postgres.CloseStaffInvitationParams) (int64, error)
 	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]postgres.ListClaimableStaffInvitationsRow, error)
 	InsertAccessGroupLog(ctx context.Context, arg postgres.InsertAccessGroupLogParams) error
+	// The head of the event.
+	GetEventHeadID(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error)
+	CloseHeadInvitations(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	SetStaffInvitationHead(ctx context.Context, arg postgres.SetStaffInvitationHeadParams) error
+	GetStaffInvitationHead(ctx context.Context, id uuid.UUID) (postgres.GetStaffInvitationHeadRow, error)
 	// The event journal and the signal outbox are written in the transaction of the change.
 	CreateEventJournalEntry(context.Context, postgres.CreateEventJournalEntryParams) error
 	ListEventJournal(context.Context, postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error)
@@ -112,6 +117,8 @@ type OldRoles interface {
 	// it): the checks of the staff page and the write are one transaction. The follow-up it returns reaches outside the database and
 	// runs after the caller's commit.
 	SetModerator(ctx context.Context, repo Repository, eventID, userID uuid.UUID, observer bool) (after func(context.Context) error, err error)
+	// SetHead makes the person the one head of the event, in the transaction of the caller, and returns the former heads.
+	SetHead(ctx context.Context, repo Repository, eventID, userID uuid.UUID, keepPrevious bool) (previous []uuid.UUID, after func(context.Context) error, err error)
 	// RemoveManager removes the moderator or the observer, in the transaction of the caller.
 	RemoveManager(ctx context.Context, repo Repository, eventID, userID uuid.UUID) (after func(context.Context) error, err error)
 }
@@ -248,8 +255,10 @@ type List struct {
 	JuryDecides bool
 	// CanChange: the caller may give roles at this event.
 	CanChange bool
-	Roles     []OfferedRole
-	Items     []Item
+	// CanTransferHead: the caller may pass the role of the head on.
+	CanTransferHead bool
+	Roles           []OfferedRole
+	Items           []Item
 }
 
 func caller(ctx context.Context) (authz.Subject, error) {
@@ -407,6 +416,8 @@ const (
 	LevelUpdate
 	// LevelDelete: event.staff.delete, or events.staff.delete at the platform.
 	LevelDelete
+	// LevelTransfer: event.owner.transfer, or events.owner.transfer at the platform.
+	LevelTransfer
 )
 
 // RequireStaff refuses a caller who does not hold the keys of the level at the event; a missing event is not found. The
@@ -418,6 +429,8 @@ func (u *Staff) RequireStaff(ctx context.Context, eventID uuid.UUID, level Level
 	}
 	keys := []authz.Key{authz.EventStaffRead, authz.EventsRead}
 	switch level {
+	case LevelTransfer:
+		keys = []authz.Key{authz.EventOwnerTransfer, authz.EventsOwnerTransfer}
 	case LevelUpdate:
 		keys = []authz.Key{authz.EventStaffUpdate, authz.EventsStaffUpdate}
 	case LevelDelete:
@@ -465,13 +478,17 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 	if err != nil {
 		return List{}, err
 	}
+	canAppoint, err := u.mayAppoint(ctx, s, eventID)
+	if err != nil {
+		return List{}, err
+	}
 	now := u.now()
 	// Addresses are for those who may change the staff: the others read names and roles, and the invitations, which have no
 	// name yet, are not listed to them (they are not staff yet).
 	if !canChange {
 		invitations = nil
 	}
-	out := List{Mode: string(u.mode), JuryDecides: jury, CanChange: canChange, Items: make([]Item, 0, len(grants)+len(invitations))}
+	out := List{Mode: string(u.mode), JuryDecides: jury, CanChange: canChange, CanTransferHead: canAppoint, Items: make([]Item, 0, len(grants)+len(invitations))}
 	for _, g := range grants {
 		role := authz.RoleName(g.RoleKey)
 		through := g.SubjectType == "group"
@@ -503,6 +520,10 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 			GrantedAt: i.CreatedAt, Pending: true, Mailed: i.MailedAt.Valid, ValidUntil: &valid, Effect: EffectLater,
 			Removable: true, ChangeUntil: !old}
 		it.Expired = !now.Before(valid)
+		// The invitation of a head has no end to change; those who appoint a head withdraw it.
+		if role == authz.EventOwner {
+			it.Removable, it.ChangeUntil = canAppoint, false
+		}
 		out.Items = append(out.Items, it)
 	}
 	for _, r := range offered() {
@@ -513,8 +534,12 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 }
 
 func (u *Staff) journal(ctx context.Context, repo Repository, eventID uuid.UUID, actor uuid.UUID, action string, objectID uuid.UUID, before, after eventJournalModel.Facts) error {
-	e := eventJournalModel.Entry{EventID: eventID, At: u.now().UTC(), ActorID: actor, Action: action, ObjectType: eventJournalModel.ObjectStaff,
-		ObjectID: objectID, Before: before, After: after}
+	return u.appendJournal(ctx, repo, eventJournalModel.Entry{EventID: eventID, ActorID: actor, Action: action, ObjectType: eventJournalModel.ObjectStaff,
+		ObjectID: objectID, Before: before, After: after})
+}
+
+func (u *Staff) appendJournal(ctx context.Context, repo Repository, e eventJournalModel.Entry) error {
+	e.At = u.now().UTC()
 	if id, err := uuid.NewV7(); err == nil {
 		e.ID = id
 	}
@@ -1026,7 +1051,11 @@ func (u *Staff) guard(ctx context.Context, repo Repository, s authz.Subject, eve
 		return false, eventStaffModel.ErrThroughGroup.Err()
 	}
 	if role == authz.EventOwner {
-		return false, eventStaffModel.ErrOwnerProtected.Err()
+		// The head moves only by the transfer; the invitation of a head that waits is withdrawn by those who appoint one.
+		if t.invitation == nil || !remove {
+			return false, eventStaffModel.ErrOwnerProtected.Err()
+		}
+		return false, u.requireAppoint(ctx, s, eventID)
 	}
 	keys := []authz.Key{authz.EventStaffUpdate, authz.EventsStaffUpdate}
 	if remove {
@@ -1257,6 +1286,8 @@ func (u *Staff) claimOne(ctx context.Context, userID uuid.UUID, inv postgres.Lis
 	switch {
 	case participant:
 		err = u.refuse(txCtx, repo, inv, "participant")
+	case role == authz.EventOwner:
+		after, err = u.claimHead(txCtx, repo, e, inv, userID)
 	default:
 		// The invitation does not outlive the rights of its author: they must still be able to give the role.
 		still, stillErr := u.authorStillMayGive(txCtx, repo, inv, userID)

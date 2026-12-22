@@ -1,0 +1,85 @@
+-- The head of an event: event_managers role 0, mirrored into the grant event_owner.
+
+-- name: SetEventHeadRow :exec
+INSERT INTO event_managers (event_id, user_id, role, created_at)
+VALUES (sqlc.arg(event_id), sqlc.arg(user_id), 0, now())
+ON CONFLICT (event_id, user_id) DO UPDATE SET role = 0;
+
+-- name: ListEventHeadRows :many
+-- Every role 0 row of the event, the holder of the grant last: demoting in this order promotes nobody in passing.
+SELECT m.user_id
+FROM event_managers m
+WHERE m.event_id = sqlc.arg(event_id)
+  AND m.role = 0
+ORDER BY EXISTS (SELECT 1
+                 FROM event_access_grants g
+                 WHERE g.event_id = m.event_id
+                   AND g.subject_id = m.user_id
+                   AND g.role_key = 'event_owner'), m.created_at, m.user_id;
+
+-- name: DemoteEventHeadRow :exec
+UPDATE event_managers
+SET role = 1
+WHERE event_id = sqlc.arg(event_id)
+  AND user_id = sqlc.arg(user_id)
+  AND role = 0;
+
+-- name: DeleteEventHeadRow :exec
+DELETE
+FROM event_managers
+WHERE event_id = sqlc.arg(event_id)
+  AND user_id = sqlc.arg(user_id)
+  AND role = 0;
+
+-- name: GetEventHeadID :one
+SELECT subject_id
+FROM event_access_grants
+WHERE event_id = sqlc.arg(event_id)
+  AND role_key = 'event_owner';
+
+-- name: ListEventHeads :many
+-- The head of each of the events that has one, and the invitation of a head that waits.
+SELECT e.id                                  AS event_id,
+       u.id                                  AS user_id,
+       coalesce(u.email, '')::text           AS email,
+       coalesce(u.first_name, '')::text      AS first_name,
+       coalesce(u.last_name, '')::text       AS last_name,
+       (u.inactivity_warned_at IS NOT NULL)::boolean AS inactive,
+       coalesce(i.email, '')::text           AS invited_email
+FROM events e
+         LEFT JOIN event_access_grants g ON g.event_id = e.id AND g.role_key = 'event_owner'
+         LEFT JOIN users u ON u.id = g.subject_id AND u.deleted_at IS NULL
+         LEFT JOIN event_staff_invitations i
+                   ON i.event_id = e.id AND i.role_key = 'event_owner' AND i.closed_at IS NULL AND i.valid_until > now()
+WHERE e.id = ANY (sqlc.arg(event_ids)::uuid[]);
+
+-- name: ListActiveEventsHeadedBy :many
+-- The events that are not archived whose head is the person.
+SELECT e.id, e.name
+FROM event_access_grants g
+         JOIN events e ON e.id = g.event_id
+WHERE g.role_key = 'event_owner'
+  AND g.subject_id = sqlc.arg(user_id)
+  AND (e.archive_at IS NULL OR e.archive_at > now())
+ORDER BY e.available_from, e.id
+LIMIT 20;
+
+-- name: CloseHeadInvitations :many
+UPDATE event_staff_invitations
+SET closed_at     = now(),
+    closed_reason = 'withdrawn'
+WHERE event_id = sqlc.arg(event_id)
+  AND role_key = 'event_owner'
+  AND closed_at IS NULL
+RETURNING id;
+
+-- name: SetStaffInvitationHead :exec
+UPDATE event_staff_invitations
+SET keep_previous = sqlc.arg(keep_previous),
+    reason        = sqlc.arg(reason)
+WHERE id = sqlc.arg(id);
+
+-- name: GetStaffInvitationHead :one
+SELECT keep_previous, reason
+FROM event_staff_invitations
+WHERE id = sqlc.arg(id);

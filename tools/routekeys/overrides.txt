@@ -94,3 +94,4 @@ GET /api/events/:id/manage/stages/:stageID/teams/preview | keys: allOf(event.tea
 +GET /api/events/:id/teams/challenges/:challengeID/media/:fileID | keys: (participant) @ event(:id) | theory media: the pictures and films of a theory task shown inside the page, the same access as its attachments
 +POST /api/events/:id/teams/challenges/:challengeID/read | keys: (participant) @ event(:id) | theory: a participant marks a theory task as read, the access of an answer to it
 +GET /api/exercises/files/:fileID/inline | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | theory media: the same access as GET /api/exercises/files/:fileID, shown inside the page
++PUT /api/events/:id/manage/head | keys: anyOf(event.owner.transfer,events.owner.transfer) @ event(:id) | not in A.3; the head of an event passes the role on, or the platform appoints another (owner decision 2026-12-22)

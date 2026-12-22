@@ -95,6 +95,8 @@ const (
 	ActionStaffInvited              = "staff.invited"
 	ActionStaffInvitationWithdrawn  = "staff.invitation_withdrawn"
 	ActionStaffInvitationRefused    = "staff.invitation_refused"
+	ActionStaffHeadChanged          = "staff.head_changed"
+	ActionStaffHeadInvited          = "staff.head_invited"
 	ActionCaseDecided               = "cases.decided"
 	ActionCaseRevised               = "cases.revised"
 	ActionTeamSuspended             = "team.suspended"

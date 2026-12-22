@@ -164,7 +164,8 @@ func shiftedLifecycle(source, created eventModel.Event) (eventModel.Lifecycle, b
 	return lifecycle, true
 }
 
-// copyEventManagers makes the source's managers the copy's too; the creator stays its owner.
+// copyEventManagers makes the source's moderators and observers the copy's too; its head is not copied: every event is
+// given its head by name.
 func copyEventManagers(
 	ctx context.Context,
 	repo IRepository,
@@ -177,7 +178,7 @@ func copyEventManagers(
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event managers").Err()
 	}
 	for _, manager := range list {
-		if manager.UserID == by {
+		if manager.UserID == by || manager.Role == eventManagerModel.RoleOwner {
 			continue
 		}
 		copied, newErr := eventManagerModel.New(newID, manager.UserID, manager.Role, now)

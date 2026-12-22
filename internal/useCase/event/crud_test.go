@@ -159,14 +159,6 @@ func TestCreateEvent_WritesRow(t *testing.T) {
 		func(_ context.Context, arg postgres.CreateEventConfigParams) (postgres.EventConfig, error) {
 			return postgres.EventConfig{EventID: arg.EventID, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
-	q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg postgres.CreateEventManagerParams) (postgres.EventManager, error) {
-			if arg.EventID == uuid.Nil || arg.UserID != adminID || arg.Role != 0 || arg.CreatedAt.IsZero() {
-				t.Fatalf("unexpected owner membership: %+v", arg)
-			}
-			return postgres.EventManager{EventID: arg.EventID, UserID: arg.UserID, Role: arg.Role, CreatedAt: arg.CreatedAt}, nil
-		})
-
 	v, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "myevent", Name: "My Event", AvailableFrom: availableFrom, ArchiveAt: archiveAt, CreatedBy: adminID,
 	})
@@ -202,7 +194,6 @@ func TestCreateEvent_DoesNotCopyNotificationDefaults(t *testing.T) {
 				UpdatedAt: arg.UpdatedAt, UpdatedBy: arg.UpdatedBy}, nil
 		})
 	tx.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-	tx.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 
 	_, err := uc.CreateEvent(context.Background(), event.CreateEventInput{
 		Tag: "nocopy", Name: "No Copy", AvailableFrom: start,
@@ -686,7 +677,6 @@ func TestCreateEvent_InfrastructureFlagIsDecidedAtCreation(t *testing.T) {
 					return postgres.Event{ID: arg.ID, Tag: arg.Tag, Name: arg.Name, AvailableFrom: arg.AvailableFrom, CreatedAt: arg.CreatedAt, InfrastructureAllowed: arg.InfrastructureAllowed}, nil
 				})
 				q.EXPECT().CreateEventConfig(gomock.Any(), gomock.Any()).Return(postgres.EventConfig{}, nil)
-				q.EXPECT().CreateEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 			}
 			view, err := uc.CreateEvent(context.Background(), event.CreateEventInput{Tag: "infra", Name: "Infra", AvailableFrom: start, CreatedBy: uuid.Must(uuid.NewV7()), InfrastructureAllowed: tc.requested})
 			if tc.wantErr != nil {

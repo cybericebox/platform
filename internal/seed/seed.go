@@ -152,6 +152,21 @@ func New(deps Deps) *Seeder {
 	}
 }
 
+// appointHead makes the account the head of a seeded event: the seeder writes data only, so it sends no invitation
+// and no notice.
+func (s *Seeder) appointHead(ctx context.Context, eventID, userID uuid.UUID) error {
+	uow := postgres.NewUnitOfWorker[eventUseCase.IRepository](postgres.NewUoWFactory(s.deps.Pool))
+	txCtx, repo, unit, err := uow.UnitOfWork(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unit.Restore() }()
+	if _, _, err = s.eventUC.SetEventHeadIn(txCtx, repo, eventID, userID, false); err != nil {
+		return err
+	}
+	return unit.Save()
+}
+
 func (s *Seeder) logf(format string, args ...any) {
 	_, _ = fmt.Fprintf(s.out, format+"\n", args...)
 }

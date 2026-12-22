@@ -99,6 +99,8 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	"participant.requirement.overdue":             {"": CategoryPersonal},
 	TypeResultsPublished:                          {"": CategoryActivity},
 	"event.manager.assigned":                      {"": CategoryPersonal},
+	"event.head.assigned":                         {"": CategoryPersonal},
+	"event.head.removed":                          {"": CategoryPersonal},
 	// A broadcast is an announcement: activity for an Event audience,
 	// personal for a platform one.
 	"broadcast": {RoleParticipant: CategoryActivity, "": CategoryPersonal},

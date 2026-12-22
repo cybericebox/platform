@@ -631,6 +631,20 @@ func NewUseCase(deps Dependencies) *UseCase {
 		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, Mode: authzMode, EventDomain: deps.AuthConfig.Hosts.EventDomain,
 	})
 	authUC.SetStaffInvitations(eventStaffUC)
+	// The head of a new event is appointed by the staff of the event, in the transaction of the creation.
+	eventUC.SetHeadAppointer(headAppointer(eventStaffUC))
+	// An account that heads an event that is not archived is not removed.
+	authUC.SetHeadedEvents(func(ctx context.Context, userID uuid.UUID) ([]string, error) {
+		rows, err := deps.Repo.ListActiveEventsHeadedBy(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		names := make([]string, 0, len(rows))
+		for _, row := range rows {
+			names = append(names, row.Name)
+		}
+		return names, nil
+	})
 	// A test lab's group policy keeps the clients of the active runs, or a run would lose its lab when the author deploys another.
 	exerciseUC.SetLabClientSource(assistantUC.LabClients)
 	exerciseUC.SetToolsImage(deps.Brain.ToolsImage)

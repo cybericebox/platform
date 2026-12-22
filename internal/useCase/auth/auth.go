@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	temporalCodeModel "github.com/cybericebox/backend/internal/model/temporalCode"
 	userModel "github.com/cybericebox/backend/internal/model/user"
 	"github.com/cybericebox/backend/internal/session"
+	appError "github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/oauth"
 	"github.com/cybericebox/backend/pkg/password"
 	"github.com/cybericebox/backend/pkg/secret"
@@ -137,6 +139,7 @@ type AuthUseCase struct {
 	rt                 *session.Runtime
 	inboxRequests      IInboxRequests         // nil until wired
 	staffInvitations   StaffInvitationClaimer // nil until wired
+	headedEvents       func(ctx context.Context, userID uuid.UUID) ([]string, error)
 	limits             *authLimits
 	attempts           attemptCoalescer
 	attemptAsync       func(func())
@@ -163,6 +166,27 @@ type StaffInvitationClaimer interface {
 
 // SetStaffInvitations wires the claim of staff invitations that runs when a person signs in.
 func (u *AuthUseCase) SetStaffInvitations(c StaffInvitationClaimer) { u.staffInvitations = c }
+
+// SetHeadedEvents wires the names of the events that are not archived whose head a person is: such an account is not
+// removed (the database holds the same rule).
+func (u *AuthUseCase) SetHeadedEvents(f func(ctx context.Context, userID uuid.UUID) ([]string, error)) {
+	u.headedEvents = f
+}
+
+// requireNoHeadedEvents refuses with the given error, naming the events in its context.
+func (u *AuthUseCase) requireNoHeadedEvents(ctx context.Context, userID uuid.UUID, refusal appError.ErrorCreator) error {
+	if u.headedEvents == nil {
+		return nil
+	}
+	names, err := u.headedEvents(ctx, userID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read the events of the head").Err()
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return refusal.WithPublicContext("events", strings.Join(names, ", ")).Err()
+}
 
 // claimStaffInvitations runs the claim of the invitations of the signed-in person's address. A failure never fails the
 // sign-in; the next sign-in tries again.

@@ -59,6 +59,8 @@ var DefaultRegistry = newDefaultRegistry()
 func newDefaultRegistry() *Registry {
 	registry := NewRegistry()
 	registry.Register(TypeEventManagerAssigned, func() Payload { return &EventManagerPayload{} })
+	registry.Register(TypeEventHeadAssigned, func() Payload { return &EventHeadPayload{} })
+	registry.Register(TypeEventHeadRemoved, func() Payload { return &EventHeadPayload{} })
 	registry.Register(TypeEventLabFailed, func() Payload { return &EventLabFailedPayload{} })
 	registry.Register(TypeParticipantEventStartReminder, func() Payload { return &EventNoticePayload{} })
 	registry.Register(TypeParticipantEventFinished, func() Payload { return &EventNoticePayload{} })
