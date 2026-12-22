@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
@@ -283,6 +284,13 @@ type (
 		RollbackEventInAppTemplate(ctx context.Context, eventID, sourceID, updatedBy uuid.UUID) (inAppModel.InAppTemplate, error)
 		DecideSolutionAttempt(ctx context.Context, eventID, attemptID uuid.UUID, in eventUseCase.DecideSolutionAttemptInput) (eventUseCase.SolutionAttemptDecisionView, error)
 		AnnulSolve(ctx context.Context, eventID, teamID, challengeID uuid.UUID, reason string, by uuid.UUID) (eventUseCase.AnnulSolveView, error)
+		PreviewAcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		AcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewWithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		WithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewUndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionPreview, error)
+		UndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionView, error)
+		ListQuestionCorrections(ctx context.Context, eventID uuid.UUID, eventChallengeID *uuid.UUID) ([]eventChallengeModel.Correction, error)
 		GetSolutionAttemptsStamp(ctx context.Context, eventID uuid.UUID) (eventUseCase.SolutionAttemptsStampView, error)
 		GetManageResults(ctx context.Context, eventID uuid.UUID) (eventUseCase.ManageResultsView, error)
 		GetResultsSettings(ctx context.Context, eventID uuid.UUID) (eventUseCase.ResultsSettingsView, error)
@@ -443,6 +451,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("solution-attempts/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.requireExport, h.exportSolutionAttempts)
 		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.liveSolutionAttempts)
 		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.annulSolve)
+		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
+		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead), nil), h.requireRead, h.listQuestionCorrections)
+		manage.POST("question-corrections/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.previewQuestionCorrection)
+		manage.POST("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.applyQuestionCorrection)
 		manage.PATCH("solution-attempts/:attemptID/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.decideSolutionAttempt)
 		// Moderators' own results: always live, every team (R4).
 		manage.GET("results", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardRead), nil), h.requireRead, h.getManageResults)

@@ -37,8 +37,8 @@ WHERE ca.id = sqlc.arg(id)
 FOR UPDATE OF ca, tc;
 
 -- name: CreateChallengeAttemptDecision :one
-INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-VALUES (sqlc.arg(id), sqlc.arg(challenge_attempt_id), sqlc.arg(decision), sqlc.arg(reason), sqlc.arg(decided_by), sqlc.arg(decided_at))
+INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id)
+VALUES (sqlc.arg(id), sqlc.arg(challenge_attempt_id), sqlc.arg(decision), sqlc.arg(reason), sqlc.arg(decided_by), sqlc.arg(decided_at), sqlc.narg(correction_id))
 RETURNING *;
 
 -- name: ListEventSolutionAttempts :many

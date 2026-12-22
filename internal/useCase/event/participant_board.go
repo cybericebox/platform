@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -60,6 +61,9 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 		return nil, err
 	}
 	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
+		return nil, err
+	}
+	if err = u.fillWithdrawn(ctx, eventID, views); err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -254,6 +258,18 @@ func (u *EventUseCase) fillReviewPending(ctx context.Context, eventID, teamID uu
 				views[i].ReviewReturnReason = &reason
 			}
 		}
+	}
+	return nil
+}
+
+// fillWithdrawn marks the questions the organizers withdrew.
+func (u *EventUseCase) fillWithdrawn(ctx context.Context, eventID uuid.UUID, views []OwnChallengeView) error {
+	withdrawn, err := eventCorrectionRepo.New(u.repo).Withdrawn(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the withdrawn questions").Err()
+	}
+	for i := range views {
+		views[i].Withdrawn = withdrawn[views[i].EventChallengeID]
 	}
 	return nil
 }

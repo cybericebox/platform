@@ -41,6 +41,10 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// The board reads the clock of the database (the start by the button counts by it).
 	q.EXPECT().GetEventClock(gomock.Any()).DoAndReturn(func(context.Context) (time.Time, error) { return time.Now(), nil }).AnyTimes()
+	// No question is withdrawn and no answer was accepted afterwards, unless a test says so.
+	q.EXPECT().GetStandingWithdrawal(gomock.Any(), gomock.Any()).Return(postgres.GetStandingWithdrawalRow{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().ListStandingAnswerCorrections(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListWithdrawnQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// Existing unrelated source-change fixtures have no canonical Lab rows;
 	// actual lock/terminal behavior is tested against PostgreSQL.
 	q.EXPECT().LockEventForLabSourceChange(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()

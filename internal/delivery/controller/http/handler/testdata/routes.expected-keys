@@ -372,6 +372,9 @@ PUT    /api/events/:id/manage/participants/:userID/visibility | keys: event.part
 POST   /api/events/:id/manage/participants/invitations | keys: event.participants.update @ event(:id) | data: - | A.3 #345
 DELETE /api/events/:id/manage/preview-picture | keys: event.settings.update @ event(:id) | data: - | A.3 #346
 POST   /api/events/:id/manage/preview-picture | keys: event.settings.update @ event(:id) | data: - | A.3 #347
+GET    /api/events/:id/manage/question-corrections | keys: event.attempts.read @ event(:id) | data: - | not in A.3; override: the log of corrections of broken questions of an event
+POST   /api/events/:id/manage/question-corrections | keys: event.attempts.update @ event(:id) | data: - | not in A.3; override: correct a broken question: accept one more answer, withdraw it, or undo a correction (owner decision 2026-12-22)
+POST   /api/events/:id/manage/question-corrections/preview | keys: event.attempts.update @ event(:id) | data: - | not in A.3; override: how the places change under a correction of a broken question; changes nothing
 GET    /api/events/:id/manage/readiness | keys: event.read @ event(:id) | data: - | A.3 #348
 GET    /api/events/:id/manage/registry-secrets | keys: event.registry.read @ event(:id) | data: - | A.3 #349
 POST   /api/events/:id/manage/registry-secrets | keys: event.registry.update @ event(:id) | data: - | A.3 #350

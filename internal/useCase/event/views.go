@@ -748,6 +748,8 @@ type OwnChallengeView struct {
 	CoverFileID *uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
 	ReviewPending bool
+	// Withdrawn: the question was withdrawn by the organizers: its text stays readable and it takes no answers or hints.
+	Withdrawn bool
 	// ReviewReturnReason is set when the newest answer of the team to a reviewed question was returned: the words of the
 	// reviewer. Sending a new answer clears it.
 	ReviewReturnReason *string
