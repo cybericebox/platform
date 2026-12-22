@@ -68,8 +68,8 @@ export function contentToDTO(block: ContentFormValues): ContentDTO {
   const some = <K extends "FileID" | "Name" | "Alt" | "Title">(key: K, value: string) => (value ? ({ [key]: value } as Pick<ContentDTO, K>) : {})
   switch (block.Type) {
     case "text": return { Type: "text", ...(block.Doc ? { Doc: block.Doc } : {}) }
-    case "image": return { Type: "image", ...some("FileID", block.FileID), ...some("Alt", block.Alt) }
-    case "video": return { Type: "video", ...some("FileID", block.FileID), ...some("Title", block.Title) }
+    case "image": return { Type: "image", ...some("FileID", block.FileID), ...some("Name", block.Name), ...some("Alt", block.Alt) }
+    case "video": return { Type: "video", ...some("FileID", block.FileID), ...some("Name", block.Name), ...some("Title", block.Title) }
     case "file": return { Type: "file", ...some("FileID", block.FileID), ...some("Name", block.Name) }
     default: return { Type: "embed", ...(parseVideoLink(block.Url) ?? {}), ...some("Title", block.Title) }
   }

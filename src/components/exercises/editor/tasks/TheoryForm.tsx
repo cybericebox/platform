@@ -99,7 +99,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
                 // eslint-disable-next-line @next/next/no-img-element -- a stored file of the API, not a static asset.
                 ? <img src={exerciseInlineURL(block.FileID)} alt={block.Alt} className="max-h-64 max-w-full rounded-md border border-border" />
                 : <video src={exerciseInlineURL(block.FileID)} controls preload="metadata" className="max-h-64 w-full rounded-md border border-border" />)}
-              <FileBlock name="" picked={Boolean(block.FileID)} media={MEDIA[block.Type]} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID } : item)))} />
+              <FileBlock name="" picked={Boolean(block.FileID)} media={MEDIA[block.Type]} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID, Name: file.Name } : item)))} />
               <FieldError path={`${at}.FileID`} />
               {block.Type === "image"
                 ? <Field path={`${at}.Alt`} label={t("ed.b.block.alt")}><TextControl path={`${at}.Alt`} ariaLabel={t("ed.b.block.alt")} disabled={lock} maxLength={200} onValue={(value) => setSharedTaskValue(form, taskIndex, `Content.${index}.Alt`, value)} /></Field>

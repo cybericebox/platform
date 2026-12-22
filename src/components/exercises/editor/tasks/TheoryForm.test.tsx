@@ -67,7 +67,7 @@ describe("a picture of the theory", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("ed.b.block.imageType")
     expect(api.upload).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { files: [new File(["png"], "arp.png", { type: "image/png" })] } })
-    await waitFor(() => expect(values().Variants[0].Tasks[1].Content[0].FileID).toBe("f1"))
+    await waitFor(() => expect(values().Variants[0].Tasks[1].Content[0]).toMatchObject({ FileID: "f1", Name: "arp.png" }))
     expect(document.querySelector("img[src$='/api/exercises/files/f1/inline']")).not.toBeNull()
   })
 })

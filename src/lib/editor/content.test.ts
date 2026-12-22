@@ -17,6 +17,12 @@ describe("video links", () => {
     const dto = { Type: "embed" as const, Provider: "youtube" as const, VideoID: "dQw4w9WgXcQ", Title: "Lecture" }
     expect(contentToDTO(contentToForm(dto, 0))).toEqual(dto)
   })
+
+  it("sends the file name of a picture and a film: the server refuses a stored file without one", () => {
+    for (const dto of [{ Type: "image" as const, FileID: "f1", Name: "arp.png", Alt: "ARP" }, { Type: "video" as const, FileID: "f2", Name: "clip.mp4" }]) {
+      expect(contentToDTO(contentToForm(dto, 0))).toEqual(dto)
+    }
+  })
 })
 
 describe("the wire of the new kinds", () => {

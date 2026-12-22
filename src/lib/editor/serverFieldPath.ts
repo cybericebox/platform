@@ -57,7 +57,8 @@ export function taskFieldPath(field: string): Segment[] | null {
     if (typeof rest[0] !== "number") return ["Content"]
     const key = rest[1] === undefined ? undefined : String(rest[1])
     if (key === undefined) return ["Content", rest[0]]
-    if (key === "file_id" || key === "file") return ["Content", rest[0], "FileID"]
+    // A stored file has one control: the name travels with the file.
+    if (key === "file_id" || key === "file" || key === "name") return ["Content", rest[0], "FileID"]
     return ["Content", rest[0], key === "video_id" || key === "provider" || key === "id" ? "Url" : pascal(key)]
   }
   // `hints[N].text`, N from 1 on the wire
