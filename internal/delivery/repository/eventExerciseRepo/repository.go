@@ -245,6 +245,8 @@ type CatalogItem struct {
 	Scope              int16
 	PublishedVersionID uuid.UUID
 	Infrastructure     bool
+	Fit                string
+	WithoutFlag        int
 	Attached           bool
 	// The published version's first variant: the average difficulty (nil: none), the subtask count (nil: no
 	// variant) and the subtask names in order.
@@ -262,6 +264,7 @@ type CatalogItem struct {
 type CatalogFilter struct {
 	Search         string
 	Infrastructure string
+	Fit            string
 	Tags           []string
 	Difficulties   []int32
 	Attached       string
@@ -276,14 +279,14 @@ func (r *Repository) Catalog(ctx context.Context, eventID uuid.UUID, filter Cata
 	if difficulties == nil {
 		difficulties = []int32{}
 	}
-	rows, err := r.q.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventID, Search: filter.Search, Infrastructure: filter.Infrastructure,
+	rows, err := r.q.ListEventCatalog(ctx, postgres.ListEventCatalogParams{EventID: eventID, Search: filter.Search, Infrastructure: filter.Infrastructure, Fit: filter.Fit,
 		Tags: tags, Difficulties: difficulties, Attached: filter.Attached})
 	if err != nil {
 		return nil, err
 	}
 	out := make([]CatalogItem, 0, len(rows))
 	for _, row := range rows {
-		item := CatalogItem{ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
+		item := CatalogItem{Fit: row.Fit, WithoutFlag: int(row.WithoutFlag), ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: row.Scope,
 			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, TaskNames: row.TaskNames,
 			MatchedCount: int(row.MatchedCount), AvailableCount: int(row.AvailableCount)}
 		if item.TaskNames == nil {

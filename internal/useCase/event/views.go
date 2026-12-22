@@ -645,6 +645,8 @@ type EventCatalogItem struct {
 	Scope              string
 	PublishedVersionID uuid.UUID
 	Infrastructure     bool
+	Fit                string
+	WithoutFlag        int
 	UsesConsole        bool
 	Attached           bool
 	// Resources is the total of the published version (min and max over its variants); ResourceHeavy: an
@@ -667,6 +669,8 @@ type EventCatalogFilter struct {
 	Search string
 	// Infrastructure: yes or no (with or without a lab topology).
 	Infrastructure string
+	// Fit: competition, mixed or not_for_events.
+	Fit string
 	// Tags: any of them.
 	Tags []string
 	// Difficulties: any of these levels of the rounded average difficulty, or "none" for sets without one.

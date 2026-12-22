@@ -663,6 +663,7 @@ func (h *Handler) getResourcePlan(ctx *gin.Context) {
 // @Param infrastructure query string false "yes or no: only exercises with or without a lab topology"
 // @Param tags query []string false "keep exercises with any of these tags (union); combined with the other filters by AND" collectionFormat(multi)
 // @Param difficulty query []string false "keep exercises whose rounded average difficulty is any of these levels (elementary, trivial, easy, medium, hard, insane; none: no difficulty)" collectionFormat(multi)
+// @Param suitability query string false "competition, mixed or not_for_events: only modules of that fit"
 // @Param attached query string false "yes or no: only exercises the event already uses (or does not)"
 // @Success 200 {object} response.Response{data=[]publishedExerciseChoiceResponse}
 // @Failure 400 {object} response.Response
@@ -680,7 +681,7 @@ func (h *Handler) listPublishedExercisesForEvent(ctx *gin.Context) {
 		}
 	}
 	items, err := h.useCase.ListPublishedExercisesForEvent(ctx, eventID, eventUseCase.EventCatalogFilter{Search: ctx.Query("search"),
-		Infrastructure: ctx.Query("infrastructure"), Tags: ctx.QueryArray("tags"), Difficulties: difficulties, Attached: ctx.Query("attached")})
+		Infrastructure: ctx.Query("infrastructure"), Fit: ctx.Query("suitability"), Tags: ctx.QueryArray("tags"), Difficulties: difficulties, Attached: ctx.Query("attached")})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -692,7 +693,7 @@ func (h *Handler) listPublishedExercisesForEvent(ctx *gin.Context) {
 			tags = []string{}
 		}
 		out = append(out, publishedExerciseChoiceResponse{ID: item.ID, Name: item.Name, Description: item.Description, PublishedVersionID: item.PublishedVersionID,
-			Tags: tags, Scope: item.Scope, Infrastructure: item.Infrastructure, UsesConsole: item.UsesConsole, Attached: item.Attached,
+			Tags: tags, Scope: item.Scope, Infrastructure: item.Infrastructure, UsesConsole: item.UsesConsole, Attached: item.Attached, Fit: item.Fit, WithoutFlag: item.WithoutFlag,
 			Resources: rangeResponse(item.Resources), ResourceHeavy: item.ResourceHeavy,
 			AvgDifficulty: item.AvgDifficulty, TaskCount: item.TaskCount, TaskNames: nonNilStrings(item.TaskNames),
 			MatchedCount: item.MatchedCount, AvailableCount: item.AvailableCount})

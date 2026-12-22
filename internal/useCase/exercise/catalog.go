@@ -160,6 +160,7 @@ func applyExtras(v *ExerciseScopeView, extras exerciseRepo.CardExtras) {
 		v.OwnerEvent = &EventRef{ID: *v.OwnerEventID, Name: extras.OwnerEventName}
 	}
 	v.Infrastructure = extras.Infrastructure
+	v.Fit, v.WithoutFlag = extras.Fit, extras.WithoutFlag
 	v.PendingProposalID = uuidPtr(extras.PendingProposalID)
 	if v.ForkedFrom != nil {
 		v.ForkedFrom.ExerciseName = extras.ForkedFromName

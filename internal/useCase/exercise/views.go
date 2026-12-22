@@ -94,8 +94,12 @@ type ExerciseScopeView struct {
 	HasMissingSecrets bool
 	// Resources is the total of the published version (min and max over its variants); zero without one.
 	// ResourceHeavy: an approved elevation holds a device of the published version above the platform frame.
-	Resources         ResourceRange
-	ResourceHeavy     bool
+	Resources     ResourceRange
+	ResourceHeavy bool
+	// Fit is what the published version fits (competition | mixed | not_for_events, "" without one); WithoutFlag: the
+	// tasks of a mixed one that are not answered by a flag.
+	Fit               string
+	WithoutFlag       int
 	PendingProposalID *uuid.UUID
 	Permissions       ExercisePermissions
 }

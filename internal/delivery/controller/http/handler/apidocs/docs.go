@@ -9605,6 +9605,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "competition, mixed or not_for_events: only modules of that fit",
+                        "name": "suitability",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "yes or no: only exercises the event already uses (or does not)",
                         "name": "attached",
                         "in": "query"
@@ -22694,6 +22700,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "yes or no",
                         "name": "infrastructure",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "competition, mixed or not_for_events (by the published version)",
+                        "name": "suitability",
                         "in": "query"
                     }
                 ],
@@ -40538,6 +40550,15 @@ const docTemplate = `{
                     "description": "Scope: catalog | event (the event's own exercise).",
                     "type": "string"
                 },
+                "Suitability": {
+                    "description": "Fit: competition | mixed | not_for_events; WithoutFlag: the tasks of a mixed one without a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -40556,6 +40577,9 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a console (terminal access). Not meant for events.",
                     "type": "boolean"
+                },
+                "WithoutFlag": {
+                    "type": "integer"
                 }
             }
         },
@@ -49705,6 +49729,15 @@ const docTemplate = `{
                         "archived"
                     ]
                 },
+                "Suitability": {
+                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -49731,6 +49764,9 @@ const docTemplate = `{
                 },
                 "VariantCount": {
                     "description": "VariantCount is how many variants the visible snapshot has; null without one (offset pages only).",
+                    "type": "integer"
+                },
+                "WithoutFlag": {
                     "type": "integer"
                 }
             }
@@ -49865,6 +49901,15 @@ const docTemplate = `{
                 "Scope": {
                     "type": "string"
                 },
+                "Suitability": {
+                    "description": "Fit of the published version: competition | mixed | not_for_events, \"\" without one; WithoutFlag: the tasks of a\nmixed one that are not answered by a flag.",
+                    "type": "string",
+                    "enum": [
+                        "competition",
+                        "mixed",
+                        "not_for_events"
+                    ]
+                },
                 "Tags": {
                     "type": "array",
                     "items": {
@@ -49883,6 +49928,9 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a terminal access entry (a console in the browser). A console\nis not meant for events; the event side shows it.",
                     "type": "boolean"
+                },
+                "WithoutFlag": {
+                    "type": "integer"
                 }
             }
         },
