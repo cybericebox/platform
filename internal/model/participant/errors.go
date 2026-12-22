@@ -75,6 +75,9 @@ var (
 	// ErrEventFormReviewTransition: the organizer's action does not fit the state of the answer.
 	ErrEventFormReviewTransition = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("This action does not fit the state of the answer").WithDetailCode(32)
+	// ErrEventFormReviewOwn: nobody accepts, returns or waives their own requirement, or that of their own team.
+	ErrEventFormReviewOwn = err.ErrForbidden.WithObjectCode(model.ParticipantObjectCode).
+				WithMessage("A person cannot decide on their own requirement or that of their own team").WithDetailCode(35)
 	// ErrEventFormImpactChanged: the number of people a requirement would stop is not the one the organizer saw; the
 	// public context gives the numbers now.
 	ErrEventFormImpactChanged = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).

@@ -257,6 +257,20 @@ func (u *EventUseCase) AnswerFairPlayReport(ctx context.Context, eventID, report
 	if r.Status != "open" {
 		return FairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportAnswered.Err()
 	}
+	// Nobody answers a report of their own team, or an appeal about a case of their own team.
+	own := []uuid.UUID{r.TeamID}
+	if r.CaseID.Valid {
+		caseTeams, listErr := txRepo.ListFairPlayCaseTeamIDs(txCtx, r.CaseID.UUID)
+		if listErr != nil {
+			return FairPlayReportView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the teams of the case").Err()
+		}
+		for _, t := range caseTeams {
+			own = append(own, t.TeamID)
+		}
+	}
+	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, own); err != nil {
+		return FairPlayReportView{}, err
+	}
 	switch r.Kind {
 	case fairPlayCaseModel.ReportAppeal:
 		if !mayDecide {
@@ -332,6 +346,13 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	// The report is locked first: a second call (another organiser, a double click) waits and then finds the case the first one made.
+	if _, err = txRepo.LockFairPlayReport(txCtx, postgres.LockFairPlayReportParams{ID: reportID, EventID: eventID}); err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayReportNotFound.Err()
+		}
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the report").Err()
+	}
 	r, err := u.getFairPlayReport(txCtx, txRepo, eventID, reportID)
 	if err != nil {
 		return FairPlayCaseDetailView{}, err

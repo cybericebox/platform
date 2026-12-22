@@ -15282,6 +15282,21 @@ func (mr *MockQuerierMockRecorder) LockExerciseTestDeploysOf(ctx, owner any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockExerciseTestDeploysOf", reflect.TypeOf((*MockQuerier)(nil).LockExerciseTestDeploysOf), ctx, owner)
 }
 
+// LockFairPlayReport mocks base method.
+func (m *MockQuerier) LockFairPlayReport(ctx context.Context, arg postgres.LockFairPlayReportParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockFairPlayReport", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LockFairPlayReport indicates an expected call of LockFairPlayReport.
+func (mr *MockQuerierMockRecorder) LockFairPlayReport(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockFairPlayReport", reflect.TypeOf((*MockQuerier)(nil).LockFairPlayReport), ctx, arg)
+}
+
 // LockResourceCalendar mocks base method.
 func (m *MockQuerier) LockResourceCalendar(ctx context.Context) error {
 	m.ctrl.T.Helper()
@@ -20343,6 +20358,21 @@ func (m *MockQuerier) WaiveEventPage(ctx context.Context, arg postgres.WaiveEven
 func (mr *MockQuerierMockRecorder) WaiveEventPage(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WaiveEventPage", reflect.TypeOf((*MockQuerier)(nil).WaiveEventPage), ctx, arg)
+}
+
+// WasMemberOfTeams mocks base method.
+func (m *MockQuerier) WasMemberOfTeams(ctx context.Context, arg postgres.WasMemberOfTeamsParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WasMemberOfTeams", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// WasMemberOfTeams indicates an expected call of WasMemberOfTeams.
+func (mr *MockQuerierMockRecorder) WasMemberOfTeams(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WasMemberOfTeams", reflect.TypeOf((*MockQuerier)(nil).WasMemberOfTeams), ctx, arg)
 }
 
 // WithdrawEventFormAssignmentDeliveries mocks base method.
