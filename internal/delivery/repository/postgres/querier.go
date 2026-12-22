@@ -24,6 +24,7 @@ type Querier interface {
 	// Only teams of the event, never the moderators' own team; the rows written are counted, so the caller sees teams it asked for
 	// that were not accepted.
 	AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) (int64, error)
+	AddFairPlayCaseTeam(ctx context.Context, arg AddFairPlayCaseTeamParams) error
 	// A venue network found once stays a venue of the event.
 	AddFairplayVenueNetworks(ctx context.Context, arg AddFairplayVenueNetworksParams) error
 	// An email image is owned by its draft as soon as it is uploaded. Inserting
@@ -303,6 +304,9 @@ type Querier interface {
 	// exercise.
 	CreateExerciseResourceElevation(ctx context.Context, arg CreateExerciseResourceElevationParams) error
 	CreateExerciseTestDeploy(ctx context.Context, arg CreateExerciseTestDeployParams) (ExerciseTestDeployment, error)
+	CreateFairPlayCase(ctx context.Context, arg CreateFairPlayCaseParams) error
+	CreateFairPlayCaseFact(ctx context.Context, arg CreateFairPlayCaseFactParams) error
+	CreateFairPlayDecision(ctx context.Context, arg CreateFairPlayDecisionParams) error
 	// One statement: bump (or create) the blob's refcount and insert the logical
 	// file row pointing at it. Also (re)stamps the blob's touched_at to this
 	// call's `now` — both on first insert and on a dedup-hit conflict — so GC's
@@ -374,6 +378,8 @@ type Querier interface {
 	DecideExerciseProposal(ctx context.Context, arg DecideExerciseProposalParams) (int64, error)
 	// Only a pending request can be decided; 0 rows: it was decided meanwhile.
 	DecideExerciseResourceElevation(ctx context.Context, arg DecideExerciseResourceElevationParams) (int64, error)
+	// Only an open case is decided; no row when it is not.
+	DecideFairPlayCase(ctx context.Context, arg DecideFairPlayCaseParams) (uuid.UUID, error)
 	// Writes the decision of a pending request; 0 rows: it was decided meanwhile.
 	DecideResourceChangeRequest(ctx context.Context, arg DecideResourceChangeRequestParams) (int64, error)
 	// Keeps a team out of a task's cohort for lack of room: recorded for the task's current revision and reveal mode, and
@@ -428,6 +434,7 @@ type Querier interface {
 	DeleteExpiredRequestIdempotency(ctx context.Context, expiresAt time.Time) (int64, error)
 	DeleteExpiredResourceTestLabHolds(ctx context.Context, now time.Time) (int64, error)
 	DeleteExpiredSessionRevocations(ctx context.Context) (int64, error)
+	DeleteFairPlayCaseFacts(ctx context.Context, caseID uuid.UUID) error
 	DeleteFileReferences(ctx context.Context, arg DeleteFileReferencesParams) (int64, error)
 	DeleteFileReferencesBatch(ctx context.Context, arg DeleteFileReferencesBatchParams) (int64, error)
 	DeleteGoogleLinkTicket(ctx context.Context, id uuid.UUID) (int64, error)
@@ -774,6 +781,7 @@ type Querier interface {
 	GetExerciseProposal(ctx context.Context, id uuid.UUID) (ExerciseProposal, error)
 	GetExerciseResourceElevation(ctx context.Context, id uuid.UUID) (ExerciseResourceElevation, error)
 	GetExerciseVersionByID(ctx context.Context, id uuid.UUID) (ExerciseVersion, error)
+	GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams) (GetFairPlayCaseRow, error)
 	GetFileBlob(ctx context.Context, contentHash string) (GetFileBlobRow, error)
 	GetFileByID(ctx context.Context, id uuid.UUID) (File, error)
 	// Read path for an owner's current file set (e.g. resolving a user's avatar
@@ -813,6 +821,7 @@ type Querier interface {
 	GetLabGroupPlacement(ctx context.Context, labGroupName string) (uuid.UUID, error)
 	GetLabMonitoringCurrent(ctx context.Context, arg GetLabMonitoringCurrentParams) (LabMonitoringCurrent, error)
 	GetLastEventStaffFieldChange(ctx context.Context, arg GetLastEventStaffFieldChangeParams) (GetLastEventStaffFieldChangeRow, error)
+	GetLastFairPlayDecision(ctx context.Context, caseID uuid.UUID) (GetLastFairPlayDecisionRow, error)
 	GetLatestEventFormVersion(ctx context.Context, eventID uuid.UUID) (EventFormVersion, error)
 	GetLatestEventFormVersionByFormID(ctx context.Context, formID uuid.UUID) (EventFormVersion, error)
 	// The participant's newest registration answer row (its version id keeps the
@@ -820,6 +829,8 @@ type Querier interface {
 	GetLatestEventRegistrationAnswerRow(ctx context.Context, arg GetLatestEventRegistrationAnswerRowParams) (GetLatestEventRegistrationAnswerRowRow, error)
 	// The open request of the exercise, else its latest decided one.
 	GetLatestExerciseResourceElevation(ctx context.Context, exerciseID uuid.UUID) (ExerciseResourceElevation, error)
+	// The latest case of one key and the facts every decided case of that key already covers.
+	GetLatestFairPlayCaseByKey(ctx context.Context, arg GetLatestFairPlayCaseByKeyParams) (GetLatestFairPlayCaseByKeyRow, error)
 	GetLatestInboxCursor(ctx context.Context, arg GetLatestInboxCursorParams) (GetLatestInboxCursorRow, error)
 	// Resolve the tenant event from a subdomain tag: the single non-archived event
 	// sharing the tag and currently inside its platform availability window.
@@ -1542,6 +1553,22 @@ type Querier interface {
 	ListExistingEventTeamIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	ListExpiredExerciseTestDeploys(ctx context.Context, expiresAt time.Time) ([]ExerciseTestDeployment, error)
 	ListExpiredMediaUploads(ctx context.Context, arg ListExpiredMediaUploadsParams) ([]MediaUpload, error)
+	// Fair play cases (migration 0276). The raw facts the two rules read; hidden teams and the moderators team are never
+	// counted (event_team_visible). A value the rules compare never leaves SQL as an address; answers are cut to 200 characters.
+	// A running event whose attempts changed since its last scan, and a finished event once more after its end (until not_before).
+	ListFairPlayCaseEventsToScan(ctx context.Context, arg ListFairPlayCaseEventsToScanParams) ([]ListFairPlayCaseEventsToScanRow, error)
+	ListFairPlayCaseTeamIDs(ctx context.Context, caseID uuid.UUID) ([]ListFairPlayCaseTeamIDsRow, error)
+	ListFairPlayCases(ctx context.Context, arg ListFairPlayCasesParams) ([]ListFairPlayCasesRow, error)
+	// Submissions equal to the expected flag of ANOTHER team's task, where the value is not one of the submitting team's own
+	// flags and no other team task holds it (a flag shared by all is skipped). What the pinned flag of the owner's task is made of
+	// (version, variant, task) comes with the row, so the Go rule can tell a flag no one can guess from a short template.
+	ListFairPlayForeignFlagHits(ctx context.Context, eventID uuid.UUID) ([]ListFairPlayForeignFlagHitsRow, error)
+	// Wrong values (normalised: trimmed, lower case, 200 characters) that exactly two or three teams sent to one task. A value
+	// many teams sent is a common mistake and is not returned at all.
+	ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]ListFairPlaySharedWrongAnswersRow, error)
+	// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
+	// chose) shows. Computed on the open of the page; nothing is kept.
+	ListFairPlayTimeline(ctx context.Context, arg ListFairPlayTimelineParams) ([]ListFairPlayTimelineRow, error)
 	// Pairs of teams of the event whose play also matches: the same wrong answer (normalized, at least 6 characters) to the
 	// same task, or solves of the same task within 60 seconds (the signals of anti-cheat.md). team_a < team_b. Bounded: only
 	// what happened after since, and at most 1000 pairs of each kind.
@@ -2161,6 +2188,7 @@ type Querier interface {
 	MarkEventStartReminderSent(ctx context.Context, arg MarkEventStartReminderSentParams) error
 	// Adds a task the author checked correctly; idempotent (no duplicates).
 	MarkExerciseTestDeploySolved(ctx context.Context, arg MarkExerciseTestDeploySolvedParams) (ExerciseTestDeployment, error)
+	MarkFairPlayCaseScanned(ctx context.Context, arg MarkFairPlayCaseScannedParams) error
 	MarkFairplayEventScanned(ctx context.Context, arg MarkFairplayEventScannedParams) error
 	MarkInAppRead(ctx context.Context, arg MarkInAppReadParams) (int64, error)
 	MarkInactivityWarned(ctx context.Context, arg MarkInactivityWarnedParams) (int64, error)
@@ -2380,6 +2408,8 @@ type Querier interface {
 	RefreshEventActivityBuckets(ctx context.Context, eventID uuid.UUID) error
 	RefreshEventGroupProtectedUntil(ctx context.Context, eventID uuid.UUID) error
 	RefreshEventLabProtectedUntil(ctx context.Context, eventID uuid.UUID) error
+	// An open case is refreshed; a withdrawn one whose facts came back is open again. A decided case is never touched.
+	RefreshFairPlayCase(ctx context.Context, arg RefreshFairPlayCaseParams) error
 	// The addresses behind one finding: what the given people were seen at inside the given networks in this event. Replaces
 	// the previous evidence of the finding.
 	RefreshFairplayEvidence(ctx context.Context, arg RefreshFairplayEvidenceParams) (int64, error)
@@ -2479,6 +2509,8 @@ type Querier interface {
 	RetryFailedLabBinding(ctx context.Context, arg RetryFailedLabBindingParams) (int64, error)
 	RetrySignalHookExecution(ctx context.Context, arg RetrySignalHookExecutionParams) (int64, error)
 	RetrySignalOutbox(ctx context.Context, arg RetrySignalOutboxParams) (int64, error)
+	// A decided case takes a new decision over the old one (the old one stays in fair_play_case_decisions).
+	ReviseFairPlayCase(ctx context.Context, arg ReviseFairPlayCaseParams) (uuid.UUID, error)
 	// "Disable": the screen has no working link afterwards.
 	RevokeEventLiveScreenLinks(ctx context.Context, arg RevokeEventLiveScreenLinksParams) (int64, error)
 	// Ending a session deletes its row and writes the revocation row in ONE statement (a session never ends
@@ -2855,6 +2887,8 @@ type Querier interface {
 	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
 	// An organiser waives the page for one person at the current version: who, when and why stay.
 	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
+	// Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.
+	WithdrawFairPlayCases(ctx context.Context, arg WithdrawFairPlayCasesParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

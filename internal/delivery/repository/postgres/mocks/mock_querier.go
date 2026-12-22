@@ -148,6 +148,20 @@ func (mr *MockQuerierMockRecorder) AddEventStageTeams(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddEventStageTeams", reflect.TypeOf((*MockQuerier)(nil).AddEventStageTeams), ctx, arg)
 }
 
+// AddFairPlayCaseTeam mocks base method.
+func (m *MockQuerier) AddFairPlayCaseTeam(ctx context.Context, arg postgres.AddFairPlayCaseTeamParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddFairPlayCaseTeam", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddFairPlayCaseTeam indicates an expected call of AddFairPlayCaseTeam.
+func (mr *MockQuerierMockRecorder) AddFairPlayCaseTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddFairPlayCaseTeam", reflect.TypeOf((*MockQuerier)(nil).AddFairPlayCaseTeam), ctx, arg)
+}
+
 // AddFairplayVenueNetworks mocks base method.
 func (m *MockQuerier) AddFairplayVenueNetworks(ctx context.Context, arg postgres.AddFairplayVenueNetworksParams) error {
 	m.ctrl.T.Helper()
@@ -2433,6 +2447,48 @@ func (mr *MockQuerierMockRecorder) CreateExerciseTestDeploy(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateExerciseTestDeploy", reflect.TypeOf((*MockQuerier)(nil).CreateExerciseTestDeploy), ctx, arg)
 }
 
+// CreateFairPlayCase mocks base method.
+func (m *MockQuerier) CreateFairPlayCase(ctx context.Context, arg postgres.CreateFairPlayCaseParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateFairPlayCase", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateFairPlayCase indicates an expected call of CreateFairPlayCase.
+func (mr *MockQuerierMockRecorder) CreateFairPlayCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateFairPlayCase", reflect.TypeOf((*MockQuerier)(nil).CreateFairPlayCase), ctx, arg)
+}
+
+// CreateFairPlayCaseFact mocks base method.
+func (m *MockQuerier) CreateFairPlayCaseFact(ctx context.Context, arg postgres.CreateFairPlayCaseFactParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateFairPlayCaseFact", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateFairPlayCaseFact indicates an expected call of CreateFairPlayCaseFact.
+func (mr *MockQuerierMockRecorder) CreateFairPlayCaseFact(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateFairPlayCaseFact", reflect.TypeOf((*MockQuerier)(nil).CreateFairPlayCaseFact), ctx, arg)
+}
+
+// CreateFairPlayDecision mocks base method.
+func (m *MockQuerier) CreateFairPlayDecision(ctx context.Context, arg postgres.CreateFairPlayDecisionParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateFairPlayDecision", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateFairPlayDecision indicates an expected call of CreateFairPlayDecision.
+func (mr *MockQuerierMockRecorder) CreateFairPlayDecision(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateFairPlayDecision", reflect.TypeOf((*MockQuerier)(nil).CreateFairPlayDecision), ctx, arg)
+}
+
 // CreateFile mocks base method.
 func (m *MockQuerier) CreateFile(ctx context.Context, arg postgres.CreateFileParams) (postgres.CreateFileRow, error) {
 	m.ctrl.T.Helper()
@@ -2977,6 +3033,21 @@ func (m *MockQuerier) DecideExerciseResourceElevation(ctx context.Context, arg p
 func (mr *MockQuerierMockRecorder) DecideExerciseResourceElevation(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecideExerciseResourceElevation", reflect.TypeOf((*MockQuerier)(nil).DecideExerciseResourceElevation), ctx, arg)
+}
+
+// DecideFairPlayCase mocks base method.
+func (m *MockQuerier) DecideFairPlayCase(ctx context.Context, arg postgres.DecideFairPlayCaseParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DecideFairPlayCase", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DecideFairPlayCase indicates an expected call of DecideFairPlayCase.
+func (mr *MockQuerierMockRecorder) DecideFairPlayCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DecideFairPlayCase", reflect.TypeOf((*MockQuerier)(nil).DecideFairPlayCase), ctx, arg)
 }
 
 // DecideResourceChangeRequest mocks base method.
@@ -3532,6 +3603,20 @@ func (m *MockQuerier) DeleteExpiredSessionRevocations(ctx context.Context) (int6
 func (mr *MockQuerierMockRecorder) DeleteExpiredSessionRevocations(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteExpiredSessionRevocations", reflect.TypeOf((*MockQuerier)(nil).DeleteExpiredSessionRevocations), ctx)
+}
+
+// DeleteFairPlayCaseFacts mocks base method.
+func (m *MockQuerier) DeleteFairPlayCaseFacts(ctx context.Context, caseID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteFairPlayCaseFacts", ctx, caseID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteFairPlayCaseFacts indicates an expected call of DeleteFairPlayCaseFacts.
+func (mr *MockQuerierMockRecorder) DeleteFairPlayCaseFacts(ctx, caseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteFairPlayCaseFacts", reflect.TypeOf((*MockQuerier)(nil).DeleteFairPlayCaseFacts), ctx, caseID)
 }
 
 // DeleteFileReferences mocks base method.
@@ -6578,6 +6663,21 @@ func (mr *MockQuerierMockRecorder) GetExerciseVersionByID(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetExerciseVersionByID", reflect.TypeOf((*MockQuerier)(nil).GetExerciseVersionByID), ctx, id)
 }
 
+// GetFairPlayCase mocks base method.
+func (m *MockQuerier) GetFairPlayCase(ctx context.Context, arg postgres.GetFairPlayCaseParams) (postgres.GetFairPlayCaseRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFairPlayCase", ctx, arg)
+	ret0, _ := ret[0].(postgres.GetFairPlayCaseRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetFairPlayCase indicates an expected call of GetFairPlayCase.
+func (mr *MockQuerierMockRecorder) GetFairPlayCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFairPlayCase", reflect.TypeOf((*MockQuerier)(nil).GetFairPlayCase), ctx, arg)
+}
+
 // GetFileBlob mocks base method.
 func (m *MockQuerier) GetFileBlob(ctx context.Context, contentHash string) (postgres.GetFileBlobRow, error) {
 	m.ctrl.T.Helper()
@@ -6908,6 +7008,21 @@ func (mr *MockQuerierMockRecorder) GetLastEventStaffFieldChange(ctx, arg any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLastEventStaffFieldChange", reflect.TypeOf((*MockQuerier)(nil).GetLastEventStaffFieldChange), ctx, arg)
 }
 
+// GetLastFairPlayDecision mocks base method.
+func (m *MockQuerier) GetLastFairPlayDecision(ctx context.Context, caseID uuid.UUID) (postgres.GetLastFairPlayDecisionRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetLastFairPlayDecision", ctx, caseID)
+	ret0, _ := ret[0].(postgres.GetLastFairPlayDecisionRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetLastFairPlayDecision indicates an expected call of GetLastFairPlayDecision.
+func (mr *MockQuerierMockRecorder) GetLastFairPlayDecision(ctx, caseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLastFairPlayDecision", reflect.TypeOf((*MockQuerier)(nil).GetLastFairPlayDecision), ctx, caseID)
+}
+
 // GetLatestEventFormVersion mocks base method.
 func (m *MockQuerier) GetLatestEventFormVersion(ctx context.Context, eventID uuid.UUID) (postgres.EventFormVersion, error) {
 	m.ctrl.T.Helper()
@@ -6966,6 +7081,21 @@ func (m *MockQuerier) GetLatestExerciseResourceElevation(ctx context.Context, ex
 func (mr *MockQuerierMockRecorder) GetLatestExerciseResourceElevation(ctx, exerciseID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestExerciseResourceElevation", reflect.TypeOf((*MockQuerier)(nil).GetLatestExerciseResourceElevation), ctx, exerciseID)
+}
+
+// GetLatestFairPlayCaseByKey mocks base method.
+func (m *MockQuerier) GetLatestFairPlayCaseByKey(ctx context.Context, arg postgres.GetLatestFairPlayCaseByKeyParams) (postgres.GetLatestFairPlayCaseByKeyRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetLatestFairPlayCaseByKey", ctx, arg)
+	ret0, _ := ret[0].(postgres.GetLatestFairPlayCaseByKeyRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetLatestFairPlayCaseByKey indicates an expected call of GetLatestFairPlayCaseByKey.
+func (mr *MockQuerierMockRecorder) GetLatestFairPlayCaseByKey(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLatestFairPlayCaseByKey", reflect.TypeOf((*MockQuerier)(nil).GetLatestFairPlayCaseByKey), ctx, arg)
 }
 
 // GetLatestInboxCursor mocks base method.
@@ -11412,6 +11542,96 @@ func (mr *MockQuerierMockRecorder) ListExpiredMediaUploads(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListExpiredMediaUploads", reflect.TypeOf((*MockQuerier)(nil).ListExpiredMediaUploads), ctx, arg)
 }
 
+// ListFairPlayCaseEventsToScan mocks base method.
+func (m *MockQuerier) ListFairPlayCaseEventsToScan(ctx context.Context, arg postgres.ListFairPlayCaseEventsToScanParams) ([]postgres.ListFairPlayCaseEventsToScanRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlayCaseEventsToScan", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListFairPlayCaseEventsToScanRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlayCaseEventsToScan indicates an expected call of ListFairPlayCaseEventsToScan.
+func (mr *MockQuerierMockRecorder) ListFairPlayCaseEventsToScan(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlayCaseEventsToScan", reflect.TypeOf((*MockQuerier)(nil).ListFairPlayCaseEventsToScan), ctx, arg)
+}
+
+// ListFairPlayCaseTeamIDs mocks base method.
+func (m *MockQuerier) ListFairPlayCaseTeamIDs(ctx context.Context, caseID uuid.UUID) ([]postgres.ListFairPlayCaseTeamIDsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlayCaseTeamIDs", ctx, caseID)
+	ret0, _ := ret[0].([]postgres.ListFairPlayCaseTeamIDsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlayCaseTeamIDs indicates an expected call of ListFairPlayCaseTeamIDs.
+func (mr *MockQuerierMockRecorder) ListFairPlayCaseTeamIDs(ctx, caseID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlayCaseTeamIDs", reflect.TypeOf((*MockQuerier)(nil).ListFairPlayCaseTeamIDs), ctx, caseID)
+}
+
+// ListFairPlayCases mocks base method.
+func (m *MockQuerier) ListFairPlayCases(ctx context.Context, arg postgres.ListFairPlayCasesParams) ([]postgres.ListFairPlayCasesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlayCases", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListFairPlayCasesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlayCases indicates an expected call of ListFairPlayCases.
+func (mr *MockQuerierMockRecorder) ListFairPlayCases(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlayCases", reflect.TypeOf((*MockQuerier)(nil).ListFairPlayCases), ctx, arg)
+}
+
+// ListFairPlayForeignFlagHits mocks base method.
+func (m *MockQuerier) ListFairPlayForeignFlagHits(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayForeignFlagHitsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlayForeignFlagHits", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListFairPlayForeignFlagHitsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlayForeignFlagHits indicates an expected call of ListFairPlayForeignFlagHits.
+func (mr *MockQuerierMockRecorder) ListFairPlayForeignFlagHits(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlayForeignFlagHits", reflect.TypeOf((*MockQuerier)(nil).ListFairPlayForeignFlagHits), ctx, eventID)
+}
+
+// ListFairPlaySharedWrongAnswers mocks base method.
+func (m *MockQuerier) ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlaySharedWrongAnswersRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlaySharedWrongAnswers", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListFairPlaySharedWrongAnswersRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlaySharedWrongAnswers indicates an expected call of ListFairPlaySharedWrongAnswers.
+func (mr *MockQuerierMockRecorder) ListFairPlaySharedWrongAnswers(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlaySharedWrongAnswers", reflect.TypeOf((*MockQuerier)(nil).ListFairPlaySharedWrongAnswers), ctx, eventID)
+}
+
+// ListFairPlayTimeline mocks base method.
+func (m *MockQuerier) ListFairPlayTimeline(ctx context.Context, arg postgres.ListFairPlayTimelineParams) ([]postgres.ListFairPlayTimelineRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFairPlayTimeline", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListFairPlayTimelineRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFairPlayTimeline indicates an expected call of ListFairPlayTimeline.
+func (mr *MockQuerierMockRecorder) ListFairPlayTimeline(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFairPlayTimeline", reflect.TypeOf((*MockQuerier)(nil).ListFairPlayTimeline), ctx, arg)
+}
+
 // ListFairplayBehaviourPairs mocks base method.
 func (m *MockQuerier) ListFairplayBehaviourPairs(ctx context.Context, arg postgres.ListFairplayBehaviourPairsParams) ([]postgres.ListFairplayBehaviourPairsRow, error) {
 	m.ctrl.T.Helper()
@@ -14713,6 +14933,20 @@ func (mr *MockQuerierMockRecorder) MarkExerciseTestDeploySolved(ctx, arg any) *g
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkExerciseTestDeploySolved", reflect.TypeOf((*MockQuerier)(nil).MarkExerciseTestDeploySolved), ctx, arg)
 }
 
+// MarkFairPlayCaseScanned mocks base method.
+func (m *MockQuerier) MarkFairPlayCaseScanned(ctx context.Context, arg postgres.MarkFairPlayCaseScannedParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkFairPlayCaseScanned", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// MarkFairPlayCaseScanned indicates an expected call of MarkFairPlayCaseScanned.
+func (mr *MockQuerierMockRecorder) MarkFairPlayCaseScanned(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkFairPlayCaseScanned", reflect.TypeOf((*MockQuerier)(nil).MarkFairPlayCaseScanned), ctx, arg)
+}
+
 // MarkFairplayEventScanned mocks base method.
 func (m *MockQuerier) MarkFairplayEventScanned(ctx context.Context, arg postgres.MarkFairplayEventScannedParams) error {
 	m.ctrl.T.Helper()
@@ -15976,6 +16210,20 @@ func (mr *MockQuerierMockRecorder) RefreshEventLabProtectedUntil(ctx, eventID an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefreshEventLabProtectedUntil", reflect.TypeOf((*MockQuerier)(nil).RefreshEventLabProtectedUntil), ctx, eventID)
 }
 
+// RefreshFairPlayCase mocks base method.
+func (m *MockQuerier) RefreshFairPlayCase(ctx context.Context, arg postgres.RefreshFairPlayCaseParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefreshFairPlayCase", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RefreshFairPlayCase indicates an expected call of RefreshFairPlayCase.
+func (mr *MockQuerierMockRecorder) RefreshFairPlayCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefreshFairPlayCase", reflect.TypeOf((*MockQuerier)(nil).RefreshFairPlayCase), ctx, arg)
+}
+
 // RefreshFairplayEvidence mocks base method.
 func (m *MockQuerier) RefreshFairplayEvidence(ctx context.Context, arg postgres.RefreshFairplayEvidenceParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -16574,6 +16822,21 @@ func (m *MockQuerier) RetrySignalOutbox(ctx context.Context, arg postgres.RetryS
 func (mr *MockQuerierMockRecorder) RetrySignalOutbox(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RetrySignalOutbox", reflect.TypeOf((*MockQuerier)(nil).RetrySignalOutbox), ctx, arg)
+}
+
+// ReviseFairPlayCase mocks base method.
+func (m *MockQuerier) ReviseFairPlayCase(ctx context.Context, arg postgres.ReviseFairPlayCaseParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReviseFairPlayCase", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReviseFairPlayCase indicates an expected call of ReviseFairPlayCase.
+func (mr *MockQuerierMockRecorder) ReviseFairPlayCase(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReviseFairPlayCase", reflect.TypeOf((*MockQuerier)(nil).ReviseFairPlayCase), ctx, arg)
 }
 
 // RevokeEventLiveScreenLinks mocks base method.
@@ -19274,4 +19537,19 @@ func (m *MockQuerier) WaiveEventPage(ctx context.Context, arg postgres.WaiveEven
 func (mr *MockQuerierMockRecorder) WaiveEventPage(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WaiveEventPage", reflect.TypeOf((*MockQuerier)(nil).WaiveEventPage), ctx, arg)
+}
+
+// WithdrawFairPlayCases mocks base method.
+func (m *MockQuerier) WithdrawFairPlayCases(ctx context.Context, arg postgres.WithdrawFairPlayCasesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "WithdrawFairPlayCases", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// WithdrawFairPlayCases indicates an expected call of WithdrawFairPlayCases.
+func (mr *MockQuerierMockRecorder) WithdrawFairPlayCases(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithdrawFairPlayCases", reflect.TypeOf((*MockQuerier)(nil).WithdrawFairPlayCases), ctx, arg)
 }

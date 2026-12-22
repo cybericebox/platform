@@ -874,6 +874,7 @@ definitions:
     - event.preview.participant
     - event.access.audit.read
     - event.journal.read
+    - event.verdicts.decide
     - event.exercises.request
     - event.archive
     - event.archived.read
@@ -1008,6 +1009,7 @@ definitions:
     - EventPreviewParticipant
     - EventAccessAuditRead
     - EventJournalRead
+    - EventVerdictsDecide
     - EventExercisesRequest
     - EventArchive
     - EventArchivedRead
@@ -1583,6 +1585,25 @@ definitions:
         type: string
       MemoryBytes:
         type: string
+    type: object
+  event.FairPlayTimelineRow:
+    properties:
+      challenge_id:
+        type: string
+      challenge_name:
+        type: string
+      difference_seconds:
+        description: DifferenceSeconds is B minus A when both solved the task, else
+          null.
+        type: integer
+      solved_a:
+        type: string
+      solved_b:
+        type: string
+      wrong_a:
+        type: integer
+      wrong_b:
+        type: integer
     type: object
   event.LiveResultChangeView:
     properties:
@@ -3061,6 +3082,146 @@ definitions:
           Counts maps a value of the field to the number of events with it under the other filters; values with no
           events are absent.
         type: object
+    type: object
+  event.fairPlayCaseDetailResponse:
+    properties:
+      DecidedAt:
+        type: string
+      DecidedBy:
+        type: string
+      Decisions:
+        description: 'Decisions is the history: the first decision and every revision,
+          oldest first.'
+        items:
+          $ref: '#/definitions/event.fairPlayDecisionResponse'
+        type: array
+      FactCount:
+        type: integer
+      Facts:
+        items:
+          $ref: '#/definitions/event.fairPlayFactResponse'
+        type: array
+      ID:
+        type: string
+      Level:
+        type: string
+      OpenedAt:
+        type: string
+      Outcome:
+        type: integer
+      PreviousID:
+        type: string
+      Reason:
+        type: string
+      Rule:
+        type: string
+      Sequence:
+        description: Sequence counts the cases of one key; PreviousID is the one before
+          (a new fact after a decision opens the next).
+        type: integer
+      Status:
+        type: string
+      TeamMessage:
+        type: string
+      TeamNotifiedAt:
+        type: string
+      Teams:
+        items:
+          $ref: '#/definitions/event.fairPlayTeamResponse'
+        type: array
+      UpdatedAt:
+        type: string
+    type: object
+  event.fairPlayCaseResponse:
+    properties:
+      DecidedAt:
+        type: string
+      FactCount:
+        type: integer
+      ID:
+        type: string
+      Level:
+        type: string
+      OpenedAt:
+        type: string
+      Outcome:
+        type: integer
+      PreviousID:
+        type: string
+      Rule:
+        type: string
+      Sequence:
+        description: Sequence counts the cases of one key; PreviousID is the one before
+          (a new fact after a decision opens the next).
+        type: integer
+      Status:
+        type: string
+      Teams:
+        items:
+          $ref: '#/definitions/event.fairPlayTeamResponse'
+        type: array
+      UpdatedAt:
+        type: string
+    type: object
+  event.fairPlayDecisionRequest:
+    properties:
+      ChallengeID:
+        type: string
+      Outcome:
+        description: 'Outcome: 0 nothing, 1 warning, 2 answer annulled. 3-5 (suspended,
+          excluded) are refused until they are applied.'
+        type: integer
+      Reason:
+        description: Reason is required for every outcome but 0; at most 1000 characters.
+        maxLength: 2000
+        type: string
+      TeamID:
+        description: 'TeamID and ChallengeID name the solve to annul (outcome 2):
+          a team of the case and one of its tasks.'
+        type: string
+    type: object
+  event.fairPlayDecisionResponse:
+    properties:
+      DecidedAt:
+        type: string
+      DecidedBy:
+        type: string
+      Kind:
+        type: string
+      Outcome:
+        type: integer
+      Reason:
+        type: string
+    type: object
+  event.fairPlayFactResponse:
+    properties:
+      At:
+        type: string
+      ChallengeID:
+        type: string
+      Kind:
+        type: string
+      Payload:
+        additionalProperties: {}
+        description: Payload is a derived statement of fixed shape per kind; never
+          an address.
+        type: object
+    type: object
+  event.fairPlayTeamResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
+      Role:
+        type: string
+    type: object
+  event.fairPlayTimelineResponse:
+    properties:
+      Rows:
+        items:
+          $ref: '#/definitions/event.FairPlayTimelineRow'
+        type: array
     type: object
   event.flagsRepeatResponse:
     properties:
@@ -7422,6 +7583,19 @@ definitions:
       Total:
         type: integer
     type: object
+  eventself.bigTaskResultResponse:
+    properties:
+      FirstTeamID:
+        description: 'FirstTeamID: the team that finished the task first; absent while
+          none did.'
+        type: string
+      ID:
+        type: string
+      Name:
+        type: string
+      Total:
+        type: integer
+    type: object
   eventself.blockingItemResponse:
     properties:
       Blocks:
@@ -8367,6 +8541,12 @@ definitions:
     type: object
   eventself.resultsSnapshotResponse:
     properties:
+      BigTasks:
+        description: 'BigTasks: the big tasks of the progress columns, only when a
+          table shows them.'
+        items:
+          $ref: '#/definitions/eventself.bigTaskResultResponse'
+        type: array
       Display:
         $ref: '#/definitions/eventself.resultsDisplayResponse'
       Facts:
@@ -8422,6 +8602,12 @@ definitions:
         type: integer
       Solved:
         type: integer
+      TaskDone:
+        description: 'TaskDone: the questions solved in every big task of the snapshot''s
+          BigTasks, in the same order; only when a table shows them.'
+        items:
+          type: integer
+        type: array
       TeamID:
         type: string
       TeamName:
@@ -23034,6 +23220,217 @@ paths:
               type: object
       summary: Show or hide 1..200 sets on the participant board; each set as the
         single action would
+      tags:
+      - events
+  /events/{id}/manage/fairplay/cases:
+    get:
+      description: A case is a short list of facts about one or two teams that a rule
+        found or a person opened; nobody is accused and nothing is applied until the
+        jury decides. The open and the stronger first. Facts are derived statements,
+        never an address.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: open, decided or withdrawn; without it the withdrawn ones are
+          left out
+        in: query
+        name: status
+        type: string
+      - description: foreign_flag, rare_wrong, report or manual
+        in: query
+        name: rule
+        type: string
+      - description: cases that concern this team
+        in: query
+        name: teamId
+        type: string
+      - description: 1-200, default 200
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.fairPlayCaseResponse'
+                  type: array
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The cases of fair play of an event
+      tags:
+      - events
+  /events/{id}/manage/fairplay/cases/{caseId}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: case ID
+        in: path
+        name: caseId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The page of a case of fair play
+      tags:
+      - events
+  /events/{id}/manage/fairplay/cases/{caseId}/decision:
+    post:
+      consumes:
+      - application/json
+      description: 'The jury decides: nothing (the team hears nothing), a warning,
+        or an annulled answer (needs the team and the task). The decision and its
+        reason are written to the event journal in the same transaction. Suspending
+        and excluding are refused until the platform applies them. A decided case
+        is not decided again.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: case ID
+        in: path
+        name: caseId
+        required: true
+        type: string
+      - description: the decision
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.fairPlayDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Decide a case of fair play
+      tags:
+      - events
+  /events/{id}/manage/fairplay/cases/{caseId}/revision:
+    post:
+      consumes:
+      - application/json
+      description: The jury puts a new decision over the old one of a decided case;
+        a reason is required. The old decision stays in the history, an answer it
+        annulled comes back, the team gets a neutral message that the decision changed.
+        The same key as deciding.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: case ID
+        in: path
+        name: caseId
+        required: true
+        type: string
+      - description: the new decision
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.fairPlayDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Revise the decision of a case of fair play
+      tags:
+      - events
+  /events/{id}/manage/fairplay/timeline:
+    get:
+      description: 'For the page of a case and for any two teams of the event a person
+        chose: the time each solved a task, the wrong answers sent and the difference.
+        Computed when asked; nothing is kept.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team ID
+        in: query
+        name: teamA
+        required: true
+        type: string
+      - description: team ID
+        in: query
+        name: teamB
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayTimelineResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Two teams side by side, task by task
       tags:
       - events
   /events/{id}/manage/forms:
