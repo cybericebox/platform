@@ -22,6 +22,7 @@ import (
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	mailUseCase "github.com/cybericebox/backend/internal/useCase/mail"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 type (
@@ -52,6 +53,7 @@ type (
 		DeleteEventSMTP(ctx context.Context, eventID uuid.UUID) (mailUseCase.EventSettingsView, error)
 		TestEventSMTP(ctx context.Context, eventID uuid.UUID, in *mailModel.SMTPInput, userID uuid.UUID) (mailUseCase.TestResult, error)
 		ListEventMailJournal(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter) ([]dispatchModel.DispatchDetail, int64, error)
+		ListEventMailJournalSorted(ctx context.Context, eventID uuid.UUID, f dispatchModel.ListDispatchesFilter, sort dispatchModel.EventSort) ([]dispatchModel.DispatchDetail, int64, string, error)
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
 	}
@@ -556,12 +558,18 @@ func (h *Handler) testEventSMTP(ctx *gin.Context) {
 // @Param    result     query  string  false  "target status (done, error)"
 // @Param    transport  query  string  false  "email route (event, platform, env)"
 // @Param    limit      query  int     false  "page size (default 50)"
-// @Param    cursor     query  string  false  "last dispatch ID from the previous page"
+// @Param    cursor     query  string  false  "last dispatch ID from the previous page; with sortBy the NextCursor of the previous page"
+// @Param    sortBy     query  string  false  "time | recipient | type | status | attempts | transport (of the target of channel)"
+// @Param    sortDir    query  string  false  "asc | desc (default desc), with sortBy"
 // @Success  200  {object}  response.Response
 // @Router   /events/{id}/manage/mail/journal [get]
 func (h *Handler) eventJournal(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)
 	if !ok {
+		return
+	}
+	if ctx.Query("sortBy") != "" || ctx.Query("sortDir") != "" {
+		h.sortedEventJournal(ctx, eventID)
 		return
 	}
 	f, limit, ok := stats.ParseJournalFilter(ctx)
@@ -582,6 +590,44 @@ func (h *Handler) eventJournal(ctx *gin.Context) {
 		rows = dispatchModel.MaskRecipients(rows)
 	}
 	stats.WriteJournalPage(ctx, rows, total, limit)
+}
+
+// journalSorts are the columns the event journal can be sorted by.
+var journalSorts = map[string]bool{"time": true, "recipient": true, "type": true, "status": true, "attempts": true, "transport": true}
+
+func (h *Handler) sortedEventJournal(ctx *gin.Context, eventID uuid.UUID) {
+	sortBy, sortDir := ctx.Query("sortBy"), ctx.Query("sortDir")
+	if !journalSorts[sortBy] || sortDir != "" && sortDir != "asc" && sortDir != "desc" {
+		response.AbortWithBadRequest(ctx, errors.New("sortBy or sortDir is not valid"))
+		return
+	}
+	f, _, ok := stats.ParseJournalFields(ctx)
+	if !ok {
+		return
+	}
+	private, err := h.seesPrivate(ctx, eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	channel := f.Channel
+	if channel == "" {
+		channel = "email"
+	}
+	rows, total, next, err := h.useCase.ListEventMailJournalSorted(ctx.Request.Context(), eventID, f,
+		dispatchModel.EventSort{By: sortBy, Desc: sortDir != "asc", Channel: channel, WithAddress: private, Cursor: ctx.Query("cursor")})
+	if errors.Is(err, pagination.ErrInvalidCursor) {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !private {
+		rows = dispatchModel.MaskRecipients(rows)
+	}
+	stats.WriteSortedJournalPage(ctx, rows, total, next)
 }
 
 func (h *Handler) requireManage(ctx *gin.Context) {

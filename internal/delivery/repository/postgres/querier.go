@@ -1195,6 +1195,11 @@ type Querier interface {
 	ListDirtyEventLabAccessSyncs(ctx context.Context, limitVal int32) ([]ListDirtyEventLabAccessSyncsRow, error)
 	// A lab the cluster deleted with its reservation (Deleted, retirement Deleted, no retirement target) is settled.
 	ListDirtyEventTeamLabs(ctx context.Context, arg ListDirtyEventTeamLabsParams) ([]EventTeamLab, error)
+	// One page of an event's sending log sorted by a chosen column: the ids in order with their sort keys (text for every
+	// column, so one keyset (key, id) pages all of them). Time, status, attempts and transport are those of the target of
+	// the shown channel, as the log shows them; the recipient sorts by the address only for a reader who sees it. The
+	// filters are those of ListDispatches; event_filter is always set.
+	ListDispatchSortKeys(ctx context.Context, arg ListDispatchSortKeysParams) ([]ListDispatchSortKeysRow, error)
 	ListDispatchTargets(ctx context.Context, dispatchID uuid.UUID) ([]NotificationDispatchTarget, error)
 	ListDispatchTargetsByDispatches(ctx context.Context, dispatchIds []uuid.UUID) ([]NotificationDispatchTarget, error)
 	// Journal page. channel/result/transport filter on the per-channel targets:
@@ -1505,6 +1510,11 @@ type Querier interface {
 	// Ranked public teams. A NULL cutoff reads live scores; a cutoff reads the
 	// table as of that moment (freeze), plus every solve of include_team.
 	ListEventScoreboard(ctx context.Context, arg ListEventScoreboardParams) ([]ListEventScoreboardRow, error)
+	// One page of the attempts log sorted by a chosen column: the ids in order with their sort keys. The key is text for
+	// every column (a time and a number are padded so that text order is their order), so one keyset (key, id) pages all of
+	// them; an unknown column sorts by nothing, the caller accepts only the listed ones. The filters are those of
+	// ListEventSolutionAttempts.
+	ListEventSolutionAttemptSortKeys(ctx context.Context, arg ListEventSolutionAttemptSortKeysParams) ([]ListEventSolutionAttemptSortKeysRow, error)
 	ListEventSolutionAttempts(ctx context.Context, arg ListEventSolutionAttemptsParams) ([]ListEventSolutionAttemptsRow, error)
 	// Every grant at one event, a person's own and a group's, with who they are. Expired ones are included (flagged by the
 	// caller); a group that is archived grants nothing but stays visible.

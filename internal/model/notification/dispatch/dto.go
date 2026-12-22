@@ -169,4 +169,25 @@ type ListDispatchesFilter struct {
 	// rows for the page-number mode; the cursor and a sort do not go together.
 	SortBy, SortDir string
 	Offset          int32
+	// IDs, when set, keeps only these rows (one page of a sorted event journal).
+	IDs []uuid.UUID
+}
+
+// SortKey is one row of a sorted page of an event journal: the dispatch and the value it is sorted by.
+type SortKey struct {
+	ID  uuid.UUID
+	Key string
+}
+
+// EventSort is the order of a sorted event journal.
+type EventSort struct {
+	// By is time, recipient, type, status, attempts or transport.
+	By   string
+	Desc bool
+	// Channel is the target whose time, status, attempts and transport are shown.
+	Channel string
+	// WithAddress lets the recipient order look at the address (the reader sees it).
+	WithAddress bool
+	// Cursor is the opaque cursor of the previous page; "" = the first page.
+	Cursor string
 }
