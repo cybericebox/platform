@@ -62,7 +62,10 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if page.Page.Visibility != eventContentModel.PageVisibilityPublic {
+	// The answer carries a personal field (AwaitsConfirmation): a signed-in caller's answer is never shared, and a shared
+	// cache must not hand a guest's answer to a signed-in person.
+	ctx.Writer.Header().Add("Vary", "Cookie, Authorization")
+	if page.Page.Visibility != eventContentModel.PageVisibilityPublic || contentAccess(ctx).UserID != nil {
 		ctx.Header("Cache-Control", "private, no-store")
 	}
 	response.AbortWithData(ctx, toPublicEventPageResponse(page))

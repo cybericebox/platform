@@ -12,7 +12,6 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnswerFileRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labBindingRepo"
@@ -78,7 +77,7 @@ func (u *EventUseCase) JoinTeam(ctx context.Context, eventID, userID uuid.UUID, 
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, userID, eventFormModel.CapabilityTeamJoinOrCreate); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, userID, eventFormModel.CapabilityTeamJoinOrCreate); err != nil {
 		return err
 	}
 	if err = participant.AssignTeam(team.ID, participantModel.TeamRoleMember); err != nil {
@@ -1277,7 +1276,7 @@ func (u *EventUseCase) CreateTeamWithFields(ctx context.Context, eventID, userID
 	if participant.Status != participantModel.StatusApproved {
 		return participantModel.ErrParticipantNotApproved.Err()
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, userID, eventFormModel.CapabilityTeamJoinOrCreate); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, userID, eventFormModel.CapabilityTeamJoinOrCreate); err != nil {
 		return err
 	}
 	if participant.TeamID != nil {
@@ -1379,7 +1378,7 @@ func (u *EventUseCase) DisbandTeam(ctx context.Context, eventID, teamID, captain
 	if team.Formed(rosterEvent.Lifecycle.FormsTeamsAtStart(time.Now())) {
 		return eventTeamModel.ErrEventTeamSwitchLocked.Err()
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, captainID, eventFormModel.CapabilityTeamManage); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, captainID, eventFormModel.CapabilityTeamManage); err != nil {
 		return err
 	}
 	if _, err = labBindingRepo.New(txRepo).QueueTeamCleanup(txCtx, teamID, time.Now()); err != nil {
@@ -1433,7 +1432,7 @@ func (u *EventUseCase) TransferTeamCaptaincy(ctx context.Context, eventID, teamI
 	if err != nil {
 		return err
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, captainID, eventFormModel.CapabilityTeamManage); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, captainID, eventFormModel.CapabilityTeamManage); err != nil {
 		return err
 	}
 	teams := eventTeamRepo.New(txRepo)
@@ -1518,7 +1517,7 @@ func (u *EventUseCase) mutateCaptainTeam(ctx context.Context, eventID, teamID, u
 	if err != nil {
 		return err
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, userID, eventFormModel.CapabilityTeamManage); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, userID, eventFormModel.CapabilityTeamManage); err != nil {
 		return err
 	}
 	team, err := eventTeamRepo.New(txRepo).GetByID(txCtx, eventID, teamID)
@@ -1566,7 +1565,7 @@ func (u *EventUseCase) removeTeamMember(ctx context.Context, eventID, actorID, t
 	if err != nil {
 		return err
 	}
-	if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, actorID, eventFormModel.CapabilityTeamManage); err != nil {
+	if err = requireTeamCapability(txCtx, txRepo, eventID, actorID, eventFormModel.CapabilityTeamManage); err != nil {
 		return err
 	}
 	participants := participantRepo.New(txRepo)
@@ -1859,7 +1858,7 @@ func (u *EventUseCase) formTeam(ctx context.Context, eventID, teamID, by uuid.UU
 		if err = rosterOpen(txCtx, txRepo, eventID, now); err != nil {
 			return err
 		}
-		if err = requireEventCapability(txCtx, eventFormRepo.New(txRepo), eventID, by, eventFormModel.CapabilityTeamManage); err != nil {
+		if err = requireTeamCapability(txCtx, txRepo, eventID, by, eventFormModel.CapabilityTeamManage); err != nil {
 			return err
 		}
 	}

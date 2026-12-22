@@ -37,6 +37,8 @@ const (
 	ActionStandDeviceRescue     = "stands.device_rescue"
 	ActionPublishedLanding      = "pages.landing_published"
 	ActionPublishedPage         = "pages.page_published"
+	ActionPageGateUpdated       = "pages.gate_updated"
+	ActionPageConfirmWaived     = "pages.confirmation_waived"
 	ActionPublishedLiveLayout   = "pages.live_published"
 	ActionFormAssigned          = "forms.assigned"
 	ActionFormCreated           = "forms.created"

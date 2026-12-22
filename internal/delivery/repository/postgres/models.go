@@ -356,6 +356,7 @@ type EventConfig struct {
 	ShowOwnPoints                bool               `json:"show_own_points"`
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
+	BoardView                    int16              `json:"board_view"`
 }
 
 type EventExercise struct {
@@ -535,6 +536,27 @@ type EventPage struct {
 	UpdatedAt       time.Time          `json:"updated_at"`
 	Draft           []byte             `json:"draft"`
 	PublishedAt     pgtype.Timestamptz `json:"published_at"`
+}
+
+type EventPageConfirmation struct {
+	PageID           uuid.UUID          `json:"page_id"`
+	EventID          uuid.UUID          `json:"event_id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ConfirmedVersion pgtype.Int4        `json:"confirmed_version"`
+	ConfirmedAt      pgtype.Timestamptz `json:"confirmed_at"`
+	WaivedVersion    pgtype.Int4        `json:"waived_version"`
+	WaivedBy         uuid.NullUUID      `json:"waived_by"`
+	WaivedAt         pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason      string             `json:"waive_reason"`
+}
+
+type EventPageGate struct {
+	PageID    uuid.UUID     `json:"page_id"`
+	EventID   uuid.UUID     `json:"event_id"`
+	Blocks    []byte        `json:"blocks"`
+	Version   int32         `json:"version"`
+	UpdatedBy uuid.NullUUID `json:"updated_by"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 type EventParticipant struct {

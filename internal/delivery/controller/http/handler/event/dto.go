@@ -436,7 +436,9 @@ type configResponse struct {
 	MaxTeams               *int32          `json:"MaxTeams"`
 	AllowPseudonyms        bool            `json:"AllowPseudonyms"`
 	ShowDifficulty         bool            `json:"ShowDifficulty"`
-	HintsDisabled          bool            `json:"HintsDisabled"`
+	// BoardView: how the participant board is drawn: list | tiles.
+	BoardView     string `json:"BoardView"`
+	HintsDisabled bool   `json:"HintsDisabled"`
 	// HintChargeMode: reward (A, default) | balance (B).
 	HintChargeMode string `json:"HintChargeMode"`
 	// MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.
@@ -475,6 +477,8 @@ type updateConfigRequest struct {
 	MaxTeams               *int32 `json:"MaxTeams"`
 	// AllowPseudonyms omitted keeps the current value.
 	AllowPseudonyms *bool `json:"AllowPseudonyms"`
+	// BoardView omitted keeps the current value: list | tiles.
+	BoardView *string `json:"BoardView"`
 	// ShowDifficulty / HintsDisabled omitted keep the current value.
 	ShowDifficulty *bool `json:"ShowDifficulty"`
 	HintsDisabled  *bool `json:"HintsDisabled"`
@@ -941,6 +945,7 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		MaxTeams:               v.MaxTeams,
 		AllowPseudonyms:        v.AllowPseudonyms,
 		ShowDifficulty:         v.ShowDifficulty,
+		BoardView:              v.BoardView.String(),
 		HintsDisabled:          v.HintsDisabled,
 		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
 		MaxFlagAttempts:        v.MaxFlagAttempts,
@@ -974,6 +979,7 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		AllowPseudonyms:        r.AllowPseudonyms,
 		ShowDifficulty:         r.ShowDifficulty,
 		HintsDisabled:          r.HintsDisabled,
+		BoardView:              parseBoardView(r.BoardView),
 		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
 		MaxFlagAttempts:        r.MaxFlagAttempts,
 		ShowStartCountdown:     r.ShowStartCountdown,
@@ -983,6 +989,18 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		TaskRevealMode:         parseTaskRevealMode(r.TaskRevealMode),
 		LabPolicy:              r.LabPolicy.toInput(),
 	}
+}
+
+// parseBoardView: nil keeps the current view; an unknown name becomes an invalid view the domain rejects.
+func parseBoardView(name *string) *eventConfigModel.BoardView {
+	if name == nil {
+		return nil
+	}
+	view, ok := eventConfigModel.ParseBoardView(*name)
+	if !ok {
+		view = eventConfigModel.BoardView(-1)
+	}
+	return &view
 }
 
 // parseTaskRevealMode: nil keeps the current mode; an unknown name is passed on for the domain to reject.

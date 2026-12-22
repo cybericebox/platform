@@ -10,7 +10,7 @@ import (
 // Error-code convention: see internal/model/exercise/errors.go. Enforced by
 // `mise run lint:errors`. Each var has exactly one non-test call site.
 //
-// EventConfigObjectCode — next free detail code: 24
+// EventConfigObjectCode — next free detail code: 25
 var (
 	ErrFooterSignatureInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).WithMessage("Website footer signature is invalid").WithDetailCode(23)
 	ErrParticipationLocked    = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
@@ -60,6 +60,8 @@ var (
 						WithMessage("The live screen is available to event managers only").WithDetailCode(18)
 	ErrHintChargeModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Hint charge mode must be reward or balance").WithDetailCode(19)
+	ErrBoardViewInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("Board view must be list or tiles").WithDetailCode(24)
 	ErrCountdownSettingsInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Finish countdown minutes must be between 1 and 1440").WithDetailCode(20)
 

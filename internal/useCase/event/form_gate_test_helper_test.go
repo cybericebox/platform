@@ -54,6 +54,12 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 			return false, nil
 		}).
 		AnyTimes()
+	// Nothing waits for a confirmation (the gates of the one rule of task access): no required form, no gated page.
+	q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// No big tasks on the board unless a test describes them.
+	q.EXPECT().ListTeamBigTasks(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListTeamBigTaskAfter(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// Every roster change starts with the event's team lock.
 	q.EXPECT().LockEventForTeamChange(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()
 	stubParticipationModelReads(q)

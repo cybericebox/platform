@@ -62,6 +62,8 @@ const (
 	CapabilityTeamManage       Capability = "team.manage"
 	CapabilityChallengeSubmit  Capability = "challenge.submit"
 	CapabilityLabAccess        Capability = "lab.access"
+	// CapabilityChallengeView holds back the tasks themselves: the board, their texts, files and hints.
+	CapabilityChallengeView Capability = "challenge.view"
 )
 
 // Assignment describes a reusable, manager-configured delivery rule. IDs and
@@ -145,7 +147,7 @@ func validPresentation(v Presentation) bool {
 
 func validCapability(v Capability) bool {
 	switch v {
-	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeSubmit, CapabilityLabAccess:
+	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeSubmit, CapabilityLabAccess, CapabilityChallengeView:
 		return true
 	default:
 		return false

@@ -9,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -89,6 +90,8 @@ type eventPageSwaggerResponse struct {
 	PublishedAt     *time.Time `json:"PublishedAt"`
 	CreatedAt       time.Time  `json:"CreatedAt"`
 	UpdatedAt       time.Time  `json:"UpdatedAt"`
+	// Gate is what the page blocks until it is confirmed; null when it blocks nothing (the organizer's list only).
+	Gate *pageGateResponse `json:"Gate"`
 }
 
 // getContent godoc
@@ -314,7 +317,7 @@ func (h *Handler) listEventPages(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	pages, err := h.useCase.ListEventPages(ctx, eventID)
+	pages, err := h.useCase.ListManagedEventPages(ctx, eventID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -441,6 +444,133 @@ func (h *Handler) publishEventPage(ctx *gin.Context) {
 	}
 	setVersionHeader(ctx, page.UpdatedAt)
 	response.AbortWithData(ctx, page)
+}
+
+type pageGateRequest struct {
+	// Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,
+	// team.join_or_create, team.manage. An empty list switches the gate off.
+	Blocks []string `json:"Blocks"`
+	// Reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.
+	Reconfirm bool `json:"Reconfirm"`
+}
+
+type pageGateResponse struct {
+	Blocks    []string   `json:"Blocks"`
+	Version   int32      `json:"Version"`
+	UpdatedBy *uuid.UUID `json:"UpdatedBy"`
+	UpdatedAt time.Time  `json:"UpdatedAt"`
+	Confirmed int64      `json:"Confirmed"`
+	Waived    int64      `json:"Waived"`
+}
+
+func toPageGateResponse(v eventUseCase.PageGateView) pageGateResponse {
+	return pageGateResponse{Blocks: v.Blocks, Version: v.Version, UpdatedBy: v.UpdatedBy, UpdatedAt: v.UpdatedAt, Confirmed: v.Confirmed, Waived: v.Waived}
+}
+
+type waivePageRequest struct {
+	UserID uuid.UUID `json:"UserID"`
+	// Reason is kept with the waiver: who waived, when and why.
+	Reason string `json:"Reason"`
+}
+
+// getEventPageGate godoc
+// @Summary Read what a page blocks until it is confirmed
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param pageID path string true "page ID"
+// @Success 200 {object} response.Response{data=pageGateResponse}
+// @Router /events/{id}/manage/page-gates/{pageID} [get]
+func (h *Handler) getEventPageGate(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	pageID, ok := pageIDParam(ctx)
+	if !ok {
+		return
+	}
+	gate, err := h.useCase.GetEventPageGate(ctx, eventID, pageID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, toPageGateResponse(gate))
+}
+
+// setEventPageGate godoc
+// @Summary Set what a page blocks until a person confirms it
+// @Description It holds at once and is not part of the page draft. People confirm for themselves; an organizer can only waive.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param pageID path string true "page ID"
+// @Param body body pageGateRequest true "what the page blocks"
+// @Success 200 {object} response.Response{data=pageGateResponse}
+// @Router /events/{id}/manage/page-gates/{pageID} [put]
+func (h *Handler) setEventPageGate(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	pageID, ok := pageIDParam(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	var req pageGateRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	gate, err := h.useCase.SetEventPageGate(ctx, eventID, pageID, req.Blocks, req.Reconfirm, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, toPageGateResponse(gate))
+}
+
+// waiveEventPage godoc
+// @Summary Waive the confirmation of a page for one person
+// @Description Nobody confirms for another person; the organizer releases them instead, with a reason that is kept with who and when.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param pageID path string true "page ID"
+// @Param body body waivePageRequest true "the person and the reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/page-gates/{pageID}/waive [post]
+func (h *Handler) waiveEventPage(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	pageID, ok := pageIDParam(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	var req waivePageRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err := h.useCase.WaiveEventPage(ctx, eventID, pageID, req.UserID, claims.UserID, req.Reason); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithSuccess(ctx)
 }
 
 // discardEventPageDraft godoc

@@ -322,6 +322,9 @@ POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | keys: event.comms.update @ event(:id) | data: - | A.3 #306
 GET    /api/events/:id/manage/notification-types | keys: event.comms.read @ event(:id) | data: - | A.3 #307
 POST   /api/events/:id/manage/owner | keys: event.owner.transfer @ event(:id) | data: - | A.3 #N16
+GET    /api/events/:id/manage/page-gates/:pageID | keys: event.pages.read @ event(:id) | data: - | not in A.3; override: what a page blocks until a person confirms it (rules, a briefing): the organizer's reading of the page gate; event redesign wave 1
+PUT    /api/events/:id/manage/page-gates/:pageID | keys: event.pages.update @ event(:id) | data: - | not in A.3; override: the organizer sets what a page blocks until it is confirmed; it holds at once and is not part of the page draft; event redesign wave 1
+POST   /api/events/:id/manage/page-gates/:pageID/waive | keys: event.pages.update @ event(:id) | data: - | not in A.3; override: the organizer waives a confirmation for one person with a reason (nobody confirms for another); event redesign wave 1
 GET    /api/events/:id/manage/pages | keys: event.pages.read @ event(:id) | data: - | A.3 #308
 POST   /api/events/:id/manage/pages | keys: event.pages.update @ event(:id) | data: - | A.3 #309
 DELETE /api/events/:id/manage/pages/:pageID | keys: event.pages.delete @ event(:id) | data: - | A.3 #310
@@ -411,6 +414,7 @@ GET    /api/events/:id/managers | keys: events.read @ platform | data: - | A.3 #
 DELETE /api/events/:id/managers/:userID | keys: events.staff.delete @ platform | data: - | A.3 #393; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 PUT    /api/events/:id/managers/:userID | keys: events.staff.update @ platform | data: - | A.3 #394; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/owner | keys: events.owner.transfer @ platform | data: - | A.3 #N17
+POST   /api/events/:id/pages/:slug/confirm | keys: self @ event(:id) | data: - | not in A.3; override: a person confirms a page of the event for themself; event redesign wave 1
 GET    /api/events/:id/participants | keys: event.participants.list @ platform | data: event.personal-data.read | A.3 #106; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/participants/:userID/approve | keys: event.participants.update @ platform | data: - | A.3 #107; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/participants/:userID/reject | keys: event.participants.delete @ platform | data: - | A.3 #108; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
@@ -439,6 +443,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | keys: (partici
 GET    /api/events/:id/teams/challenges/:challengeID/solves | keys: (participant) @ event(:id) | data: - | A.3 #413
 POST   /api/events/:id/teams/challenges/:challengeID/submit | keys: (participant) @ event(:id) | data: - | A.3 #414
 GET    /api/events/:id/teams/challenges/mine | keys: (participant) @ event(:id) | data: - | A.3 #415
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | data: - | not in A.3; override: a participant downloads the cover of a big task they may see on their board; event redesign wave 1
 POST   /api/events/:id/teams/join | keys: (participant) @ event(:id) | data: - | A.3 #416
 GET    /api/events/:id/teams/labs/:labID | keys: (participant) @ event(:id) | data: - | A.3 #417
 POST   /api/events/:id/teams/labs/:labID/restart | keys: (participant) @ event(:id) | data: - | A.3 #418

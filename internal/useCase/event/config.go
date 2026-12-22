@@ -94,6 +94,7 @@ func (u *EventUseCase) GetApprovedParticipantInfo(ctx context.Context, eventID, 
 		ShowDifficulty:      config.ShowDifficulty,
 		HintsDisabled:       config.HintsDisabled,
 		HintChargeMode:      config.HintChargeMode,
+		BoardView:           config.BoardView,
 	}
 	if view.HasInfrastructureChallenges, err = u.hasInfrastructureChallenges(ctx, e); err != nil {
 		return ParticipantEventInfoView{}, err
@@ -193,6 +194,12 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 		}
 		if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
 			return err
+		}
+		if in.BoardView != nil {
+			if !in.BoardView.Valid() {
+				return eventConfigModel.ErrBoardViewInvalid.Err()
+			}
+			cfg.BoardView = *in.BoardView
 		}
 		if in.LabPolicy != nil {
 			if err := cfg.SetLabPolicy(in.LabPolicy.Resolve(cfg.EffectiveLabPolicy()), now, by); err != nil {

@@ -109,6 +109,8 @@ type (
 		GetOwnVPNProbeStatus(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.VPNProbeStatusView, error)
 		OwnStandVPNReady(ctx context.Context, eventID, userID uuid.UUID) (bool, error)
 		GetOwnStandStatus(ctx context.Context, eventID, userID uuid.UUID) (eventStandModel.Status, error)
+		ConfirmEventPage(ctx context.Context, eventID, userID uuid.UUID, slug string) error
+		StreamOwnBigTaskCover(ctx context.Context, eventID, userID, exerciseID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	}
 )
 
@@ -162,6 +164,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		teams.POST("challenges/:challengeID/submit", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), middleware.ReceivedAfterBody, h.submitChallenge)
 		teams.POST("challenges/:challengeID/hints/:hintID/unlock", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.unlockHint)
 		teams.GET("challenges/mine", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnChallenges)
+		teams.GET("exercises/:exerciseID/cover", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskCover)
 		teams.GET("challenges/:challengeID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadChallengeAttachment)
 		teams.POST("challenges/:challengeID/open", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.openChallenge)
 		teams.POST("challenges/:challengeID/run-checks", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.runChecks)
@@ -202,6 +205,11 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	{
 		teamResults.GET("team", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.ownResults)
 		teamResults.GET("participation", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse).Or(authz.RelParticipant), nil), h.participationStats)
+	}
+	// A page of the event that blocks something until the person confirms it: the confirmation is always the person's own.
+	pages := router.Group("events/:id/pages", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
+	{
+		pages.POST(":slug/confirm", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.Self), nil), middleware.RateLimitPerUser(confirmPagePerMinute, time.Minute), h.confirmPage)
 	}
 	forms := router.Group("events/:id/forms", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
 	{
@@ -567,6 +575,35 @@ func eventIDFromPath(ctx *gin.Context) (uuid.UUID, bool) {
 		return uuid.Nil, false
 	}
 	return eventID, true
+}
+
+// confirmPagePerMinute bounds one user's page confirmations: a person confirms a handful of pages once.
+const confirmPagePerMinute = 30
+
+// confirmPage godoc
+// @Summary Confirm a page of the event that blocks something until it is confirmed
+// @Description The caller confirms for themself the current version of the page; an organizer can only waive. A repeat is harmless.
+// @Tags events-self
+// @Produce json
+// @Param id path string true "event ID"
+// @Param slug path string true "page address"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/pages/{slug}/confirm [post]
+func (h *Handler) confirmPage(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.ConfirmEventPage(ctx, eventID, claims.UserID, ctx.Param("slug")); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithSuccess(ctx)
 }
 
 // submitChallenge godoc

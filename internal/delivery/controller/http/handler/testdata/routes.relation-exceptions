@@ -3,6 +3,7 @@
 GET /api/events/:id/forms/:formID | A.3 #395: self; Participant-facing; the caller's own deliveries (delivery row = the grant). Applicants included, so no role key
 GET /api/events/:id/forms/pending | A.3 #397: self; Participant-facing; the caller's own deliveries (delivery row = the grant). Applicants included, so no role key
 POST /api/events/:id/forms/:formID/response | A.3 #396: self; Participant-facing; own delivery only
+POST /api/events/:id/pages/:slug/confirm | event redesign wave 1: self; a person confirms a page of the event for themself, keyed (event, caller). Applicants included, so no role key
 GET /api/events/self/answer-files/:fileID | A.3 #428: self; Own or own team's file (file.VisibleTo)
 GET /api/events/self/info | A.3 #429: self; Before joining; public-ish event data
 GET /api/events/self/join/info | A.3 #433: self; Before joining; public-ish event data

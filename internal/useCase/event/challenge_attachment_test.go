@@ -56,7 +56,7 @@ func TestOwnChallengeAttachmentRequiresPublishedSnapshotReference(t *testing.T) 
 				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil)
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{{
 					ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID,
-					Readiness: int16(tc.readiness), Snapshot: []byte(`{"attachments":[{"file_id":"` + fileID.String() + `","name":"brief.pdf"}]}`),
+					Readiness: int16(tc.readiness), Published: true, StagePhase: 1, Snapshot: []byte(`{"attachments":[{"file_id":"` + fileID.String() + `","name":"brief.pdf"}]}`),
 				}}, nil)
 				var prerequisites []postgres.ListTeamChallengePrerequisitesRow
 				if tc.locked {

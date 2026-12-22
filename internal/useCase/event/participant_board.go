@@ -21,6 +21,7 @@ import (
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
@@ -29,10 +30,23 @@ import (
 // file sizes, the own team's last answers and the solve counts, each when the event's participant visibility settings
 // allow (every team's solves only before an applied freeze).
 func (u *EventUseCase) ListOwnChallenges(ctx context.Context, eventID, userID uuid.UUID) ([]OwnChallengeView, error) {
-	teamID, views, err := u.ownBoard(ctx, eventID, userID, true)
+	views, _, err := u.listOwnChallenges(ctx, eventID, userID)
+	return views, err
+}
+
+// listOwnChallenges is ListOwnChallenges with what still blocks the board: the pages and forms to confirm.
+func (u *EventUseCase) listOwnChallenges(ctx context.Context, eventID, userID uuid.UUID) ([]OwnChallengeView, ownBoardResult, error) {
+	board, err := u.ownBoardAccess(ctx, eventID, userID, true)
 	if err != nil {
-		return nil, err
+		return nil, ownBoardResult{}, err
 	}
+	views, err := u.decorateOwnBoard(ctx, eventID, userID, board)
+	return views, board, err
+}
+
+func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uuid.UUID, board ownBoardResult) ([]OwnChallengeView, error) {
+	teamID, views := board.TeamID, board.Views
+	var err error
 	if err = u.fillFileSizes(ctx, views); err != nil {
 		return nil, err
 	}
@@ -74,7 +88,7 @@ func (u *EventUseCase) ListOwnChallenges(ctx context.Context, eventID, userID uu
 // now with its countdown, the break countdown and the next boundary to refetch at.
 func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UUID) (OwnBoardView, error) {
 	now := time.Now()
-	challenges, err := u.ListOwnChallenges(ctx, eventID, userID)
+	challenges, board, err := u.listOwnChallenges(ctx, eventID, userID)
 	if err != nil {
 		return OwnBoardView{}, err
 	}
@@ -86,7 +100,9 @@ func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UU
 	if err != nil {
 		return OwnBoardView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
-	return buildOwnBoard(challenges, stages, config.Countdown, now), nil
+	view := buildOwnBoard(challenges, stages, config.Countdown, now)
+	view.Blocking, view.BigTasks = board.Blocking, board.BigTasks
+	return view, nil
 }
 
 // buildOwnBoard derives the stage context of the board at a moment (see OwnBoardView).
@@ -432,45 +448,70 @@ func (u *EventUseCase) StreamModeratorsChallengeAttachment(ctx context.Context, 
 	return u.streamBoardFile(ctx, views, challengeID, fileID)
 }
 
-// ownBoard applies the participant board gates (approved, admitted team,
-// board visible) and returns the caller's team with its board views.
+// ownBoard applies the participant board gates (approved, admitted and formed team, board visible, nothing left to
+// confirm) and returns the caller's team with its board views.
 // withHints loads the team's hint unlocks (the board list only).
 func (u *EventUseCase) ownBoard(ctx context.Context, eventID, userID uuid.UUID, withHints bool) (uuid.UUID, []OwnChallengeView, error) {
-	p, err := u.participants.Get(ctx, eventID, userID)
+	board, err := u.ownBoardAccess(ctx, eventID, userID, withHints)
+	return board.TeamID, board.Views, err
+}
+
+// ownBoardResult is the board of a team and what stops it from being shown: the pages and forms the person has to
+// confirm before the tasks open (then Views is empty).
+type ownBoardResult struct {
+	TeamID   uuid.UUID
+	Views    []OwnChallengeView
+	Blocking []BlockingItem
+	// BigTasks are the big tasks of the board with the state the one rule gives each.
+	BigTasks []BigTaskView
+}
+
+func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.UUID, withHints bool) (ownBoardResult, error) {
+	now := time.Now()
+	// Not a participant of this event: the same refusal the lab routes give, not a server error.
+	access, err := u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
-		// Not a participant of this event: the same refusal the lab routes give, not a server error.
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return uuid.Nil, nil, participantModel.ErrParticipantAccessForbidden.WithError(err).Err()
+		return ownBoardResult{}, err
+	}
+	// The board remains readable after the competition ends so participants can review tasks and solutions.
+	// Mutations still require an open runtime.
+	if !taskAccessModel.ReadsBoard(access.Status) {
+		return ownBoardResult{}, eventModel.ErrEventRuntimeNotOpen.Err()
+	}
+	result := ownBoardResult{TeamID: access.TeamID, Views: []OwnChallengeView{}, Blocking: access.Blocking, BigTasks: []BigTaskView{}}
+	var places map[uuid.UUID]teamChallengeRepo.Place
+	if access.Gates.View {
+		return result, nil
+	}
+	bigTasks, err := u.teamChallenges.BigTasks(ctx, eventID, access.TeamID, now)
+	if err != nil {
+		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the big tasks of the team").Err()
+	}
+	result.BigTasks, places = bigTaskViews(bigTasks, access, now)
+	for i := range result.BigTasks {
+		if result.BigTasks[i].CoverFileID != nil {
+			cover := BigTaskCoverURL(eventID, result.BigTasks[i].ID)
+			result.BigTasks[i].CoverURL = &cover
 		}
-		return uuid.Nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
 	}
-	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-		return uuid.Nil, nil, participantModel.ErrParticipantNotApproved.Err()
-	}
-	if err = requireTeamAdmitted(ctx, u.teams, eventID, *p.TeamID); err != nil {
-		return uuid.Nil, nil, err
-	}
-	if err = u.requireChallengeBoardVisible(ctx, eventID); err != nil {
-		return uuid.Nil, nil, err
-	}
-	rows, err := u.teamChallenges.ListPublished(ctx, *p.TeamID, time.Now())
+	rows, err := u.teamChallenges.ListPublished(ctx, access.TeamID, now)
 	if err != nil {
-		return uuid.Nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list team challenges").Err()
+		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list team challenges").Err()
 	}
-	prerequisites, err := u.teamChallenges.Prerequisites(ctx, *p.TeamID)
+	prerequisites, err := u.teamChallenges.Prerequisites(ctx, access.TeamID)
 	if err != nil {
-		return uuid.Nil, nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list challenge prerequisites").Err()
+		return ownBoardResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list challenge prerequisites").Err()
 	}
 	var unlocks map[hintUnlockKey]teamChallengeRepo.HintUnlock
 	if withHints {
-		if unlocks, err = u.teamUnlocks(ctx, *p.TeamID); err != nil {
-			return uuid.Nil, nil, err
+		if unlocks, err = u.teamUnlocks(ctx, access.TeamID); err != nil {
+			return ownBoardResult{}, err
 		}
 		// Hints show only where the task enables them and the event does not
 		// disable them for every task.
 		config, configErr := u.configs.Get(ctx, eventID)
 		if configErr != nil {
-			return uuid.Nil, nil, model.ErrPlatform.WithError(configErr).WithMessage("Failed to get event config").Err()
+			return ownBoardResult{}, model.ErrPlatform.WithError(configErr).WithMessage("Failed to get event config").Err()
 		}
 		if config.HintsDisabled {
 			for i := range rows {
@@ -479,11 +520,17 @@ func (u *EventUseCase) ownBoard(ctx context.Context, eventID, userID uuid.UUID, 
 		}
 	}
 	onBoard := func(r teamChallengeModel.Readiness) bool { return r == teamChallengeModel.ReadinessPublished }
-	views := boardViews(rows, prerequisites, unlocks, onBoard, true)
-	if err = u.fillBoardLabs(ctx, rows, views); err != nil {
-		return uuid.Nil, nil, err
+	// The rows already carry the facts of the one rule; it decides here what is listed, locked and readable.
+	decide := func(row teamChallengeRepo.PublishedChallenge, prerequisitesSolved bool) taskAccessModel.Decision {
+		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
+			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: taskPlacement(placeOf(places, row.EventExerciseID), now), Gates: access.Gates})
 	}
-	return *p.TeamID, views, nil
+	views := boardViews(rows, prerequisites, unlocks, onBoard, true, decide)
+	if err = u.fillBoardLabs(ctx, rows, views); err != nil {
+		return ownBoardResult{}, err
+	}
+	result.Views = views
+	return result, nil
 }
 
 func (u *EventUseCase) moderatorsBoard(ctx context.Context, teamID uuid.UUID) ([]OwnChallengeView, error) {
@@ -495,7 +542,7 @@ func (u *EventUseCase) moderatorsBoard(ctx context.Context, teamID uuid.UUID) ([
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list challenge prerequisites").Err()
 	}
-	views := boardViews(rows, prerequisites, nil, onModeratorsBoard, false)
+	views := boardViews(rows, prerequisites, nil, onModeratorsBoard, false, nil)
 	if err = u.fillBoardLabs(ctx, rows, views); err != nil {
 		return nil, err
 	}
@@ -513,7 +560,7 @@ func onModeratorsBoard(r teamChallengeModel.Readiness) bool {
 // difficulty and it lists no files. Corrupt snapshots are forgiven on read.
 // Hints: a participant board (lockByPrerequisites) shows texts only once the
 // team unlocked them; the moderators board reveals every text.
-func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[uuid.UUID][]teamChallengeRepo.Prerequisite, unlocks map[hintUnlockKey]teamChallengeRepo.HintUnlock, onBoard func(teamChallengeModel.Readiness) bool, lockByPrerequisites bool) []OwnChallengeView {
+func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[uuid.UUID][]teamChallengeRepo.Prerequisite, unlocks map[hintUnlockKey]teamChallengeRepo.HintUnlock, onBoard func(teamChallengeModel.Readiness) bool, lockByPrerequisites bool, decide func(teamChallengeRepo.PublishedChallenge, bool) taskAccessModel.Decision) []OwnChallengeView {
 	out := make([]OwnChallengeView, 0, len(rows))
 	for _, row := range rows {
 		challenge := row.Challenge
@@ -533,6 +580,14 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 			solved = append(solved, prerequisite.Solved)
 		}
 		view.Locked = lockByPrerequisites && teamChallengeModel.PrerequisitesLock(solved)
+		if decide != nil {
+			decision := decide(row, !teamChallengeModel.PrerequisitesLock(solved))
+			// A big task that is not open (or waits for another) lists no question at all, not even its name.
+			if !decision.QuestionsListed() {
+				continue
+			}
+			view.Locked = decision.Locked
+		}
 		view.Hints, view.HintCostTotal = boardHints(row, unlocks, !lockByPrerequisites, view.Locked)
 		if view.Locked {
 			locked, err := teamChallengeModel.LockedSnapshot(challenge.Snapshot)

@@ -161,15 +161,17 @@ type EventConfigView struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
-	HintsDisabled          bool
-	HintChargeMode         eventConfigModel.HintChargeMode
-	MaxFlagAttempts        *int32
-	Countdown              eventConfigModel.CountdownSettings
-	TaskRevealMode         eventConfigModel.TaskRevealMode
-	LabPolicy              eventLabModel.Policy
-	Theme                  eventConfigModel.Theme
-	StandTiming            eventStandModel.Timing
-	UpdatedAt              time.Time
+	// BoardView is how the participant board is drawn: list or tiles.
+	BoardView       eventConfigModel.BoardView
+	HintsDisabled   bool
+	HintChargeMode  eventConfigModel.HintChargeMode
+	MaxFlagAttempts *int32
+	Countdown       eventConfigModel.CountdownSettings
+	TaskRevealMode  eventConfigModel.TaskRevealMode
+	LabPolicy       eventLabModel.Policy
+	Theme           eventConfigModel.Theme
+	StandTiming     eventStandModel.Timing
+	UpdatedAt       time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -198,6 +200,7 @@ type ParticipantEventInfoView struct {
 	HintsDisabled               bool
 	HasInfrastructureChallenges bool
 	HintChargeMode              eventConfigModel.HintChargeMode
+	BoardView                   eventConfigModel.BoardView
 }
 
 type ParticipantFormView struct {
@@ -297,6 +300,8 @@ type EventPageView struct {
 	PublishedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Gate is what the page blocks until it is confirmed; nil when it blocks nothing. Set only on the organizer's reads.
+	Gate *PageGateView
 }
 
 func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
@@ -314,6 +319,7 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		MaxTeams:               c.MaxTeams,
 		AllowPseudonyms:        c.AllowPseudonyms,
 		ShowDifficulty:         c.ShowDifficulty,
+		BoardView:              c.BoardView,
 		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
@@ -799,6 +805,12 @@ type OwnBoardView struct {
 	NextOpensAt *time.Time
 	// NextChangeAt is the nearest stage boundary after ServerNow.
 	NextChangeAt *time.Time
+	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks, answers or
+	// machines); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
+	Blocking []BlockingItem
+	// BigTasks are the big tasks in the order of the screen, each with the state and the reason the one rule of task
+	// access gives it; a closed one lists no question and gives nothing of its text away.
+	BigTasks []BigTaskView
 }
 
 type ChallengePrerequisiteView struct {

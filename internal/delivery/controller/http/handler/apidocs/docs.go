@@ -13624,6 +13624,159 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/page-gates/{pageID}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Read what a page blocks until it is confirmed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.pageGateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "It holds at once and is not part of the page draft. People confirm for themselves; an organizer can only waive.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Set what a page blocks until a person confirms it",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what the page blocks",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.pageGateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.pageGateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/page-gates/{pageID}/waive": {
+            "post": {
+                "description": "Nobody confirms for another person; the organizer releases them instead, with a reason that is kept with who and when.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Waive the confirmation of a page for one person",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the person and the reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.waivePageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/pages": {
             "get": {
                 "produces": [
@@ -17268,6 +17421,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/pages/{slug}/confirm": {
+            "post": {
+                "description": "The caller confirms for themself the current version of the page; an organizer can only waive. A repeat is harmless.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Confirm a page of the event that blocks something until it is confirmed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page address",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/participants": {
             "get": {
                 "produces": [
@@ -18379,6 +18568,41 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/teams/exercises/{exerciseID}/cover": {
+            "get": {
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Download the cover picture of a big task on the participant's board",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "big task (event exercise) ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
                         }
                     }
                 }
@@ -33856,6 +34080,10 @@ const docTemplate = `{
                 "AllowPseudonyms": {
                     "type": "boolean"
                 },
+                "BoardView": {
+                    "description": "BoardView: how the participant board is drawn: list | tiles.",
+                    "type": "string"
+                },
                 "EventID": {
                     "type": "string"
                 },
@@ -34801,6 +35029,14 @@ const docTemplate = `{
                 },
                 "Document": {},
                 "Draft": {},
+                "Gate": {
+                    "description": "Gate is what the page blocks until it is confirmed; null when it blocks nothing (the organizer's list only).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.pageGateResponse"
+                        }
+                    ]
+                },
                 "ID": {
                     "type": "string"
                 },
@@ -35889,6 +36125,48 @@ const docTemplate = `{
                 },
                 "UserID": {
                     "type": "string"
+                }
+            }
+        },
+        "event.pageGateRequest": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "description": "Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,\nteam.join_or_create, team.manage. An empty list switches the gate off.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Reconfirm": {
+                    "description": "Reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "event.pageGateResponse": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Confirmed": {
+                    "type": "integer"
+                },
+                "UpdatedAt": {
+                    "type": "string"
+                },
+                "UpdatedBy": {
+                    "type": "string"
+                },
+                "Version": {
+                    "type": "integer"
+                },
+                "Waived": {
+                    "type": "integer"
                 }
             }
         },
@@ -37623,6 +37901,10 @@ const docTemplate = `{
                     "description": "AllowPseudonyms omitted keeps the current value.",
                     "type": "boolean"
                 },
+                "BoardView": {
+                    "description": "BoardView omitted keeps the current value: list | tiles.",
+                    "type": "string"
+                },
                 "FinishCountdownMinutes": {
                     "type": "integer"
                 },
@@ -37920,6 +38202,18 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "SignalType": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.waivePageRequest": {
+            "type": "object",
+            "properties": {
+                "Reason": {
+                    "description": "Reason is kept with the waiver: who waived, when and why.",
+                    "type": "string"
+                },
+                "UserID": {
                     "type": "string"
                 }
             }
@@ -40679,6 +40973,86 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.bigTaskAfterResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventself.bigTaskResponse": {
+            "type": "object",
+            "properties": {
+                "After": {
+                    "description": "After lists the big tasks it comes after that the team has not finished yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskAfterResponse"
+                    }
+                },
+                "ClosesAt": {
+                    "type": "string"
+                },
+                "CoverURL": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpensAt": {
+                    "description": "OpensAt is set only for the reason \"time\".",
+                    "type": "string"
+                },
+                "Order": {
+                    "type": "integer"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "State": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventself.blockingItemResponse": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Slug": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "string"
+                }
+            }
+        },
         "eventself.boardStageResponse": {
             "type": "object",
             "properties": {
@@ -41234,6 +41608,20 @@ const docTemplate = `{
         "eventself.ownBoardResponse": {
             "type": "object",
             "properties": {
+                "BigTasks": {
+                    "description": "BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is \"\" | time | button\n| dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskResponse"
+                    }
+                },
+                "Blocking": {
+                    "description": "Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is\nleft. While one blocks the tasks, Challenges is empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.blockingItemResponse"
+                    }
+                },
                 "Challenges": {
                     "type": "array",
                     "items": {
@@ -41831,6 +42219,10 @@ const docTemplate = `{
         "eventself.publicEventPageResponse": {
             "type": "object",
             "properties": {
+                "AwaitsConfirmation": {
+                    "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
+                    "type": "boolean"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.publicEventPageContentResponse"
                 },

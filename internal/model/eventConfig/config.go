@@ -84,7 +84,9 @@ type EventConfig struct {
 	// ShowDifficulty is a participant presentation toggle. HintsDisabled hides
 	// hints of every task (it can only hide them; each task decides otherwise).
 	ShowDifficulty bool
-	HintsDisabled  bool
+	// BoardView is read with the row; it is written by its own query, not by Update.
+	BoardView     BoardView
+	HintsDisabled bool
 	// HintChargeMode: how unlocked hint costs are charged (W4).
 	HintChargeMode HintChargeMode
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
@@ -155,6 +157,36 @@ const (
 )
 
 func (m HintChargeMode) Valid() bool { return m == HintChargeReward || m == HintChargeBalance }
+
+// BoardView is how the participant board of the event is drawn: a list of big tasks, or tiles. A setting of the event; it
+// changes nothing about what a team may do.
+type BoardView int16
+
+const (
+	BoardViewList BoardView = iota
+	BoardViewTiles
+)
+
+func (v BoardView) Valid() bool { return v == BoardViewList || v == BoardViewTiles }
+
+// String is the name the API uses.
+func (v BoardView) String() string {
+	if v == BoardViewTiles {
+		return "tiles"
+	}
+	return "list"
+}
+
+// ParseBoardView reads the name the API uses.
+func ParseBoardView(name string) (BoardView, bool) {
+	switch name {
+	case "list":
+		return BoardViewList, true
+	case "tiles":
+		return BoardViewTiles, true
+	}
+	return BoardViewList, false
+}
 
 // NewEventConfig builds the 1:1 config row created alongside a new Event, with
 // safe closed/hidden defaults and Participation unset.
