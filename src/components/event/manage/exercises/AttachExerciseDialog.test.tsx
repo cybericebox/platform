@@ -22,7 +22,7 @@ beforeAll(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 beforeEach(() => sessionStorage.clear());
 
-const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, MatchedCount: null, AvailableCount: null}) as PublishedExerciseChoice;
+const choice = (id: string, name: string, infrastructure: boolean) => ({ID: id, Name: name, Description: "", PublishedVersionID: id, Tags: [], Scope: "catalog", Infrastructure: infrastructure, Attached: false, ResourceHeavy: false, Resources: null, AvgDifficulty: null, TaskCount: null, TaskNames: [], Suitability: "", WithoutFlag: 0, MatchedCount: null, AvailableCount: null, ShownCount: 0, LastShownAt: null, ShownEventNames: []}) as PublishedExerciseChoice;
 
 // The filters are selects: open one, then pick an option (a radio item for one choice, a check for several).
 async function pick(label: string, option: string) {
@@ -44,6 +44,14 @@ function renderDialog(infrastructureAllowed: boolean, withDrafts = false) {
 }
 
 describe("AttachExerciseDialog", () => {
+    it("says how often a module was shown and names only the caller's own events", async () => {
+        const shown = {...choice("22222222-2222-4222-8222-222222222222", "Web", false), ShownCount: 3, LastShownAt: "2026-11-15T10:00:00Z", ShownEventNames: ["Own CTF"]};
+        api.choices.mockResolvedValue([shown, choice("33333333-3333-4333-8333-333333333333", "Crypto", false)]);
+        renderDialog(true);
+        expect(await screen.findByText(/Вже показували: 3 рази, востаннє листопад 2026 · ваші заходи: Own CTF/)).toBeTruthy();
+        expect(screen.getAllByText(/Вже показували/)).toHaveLength(1);
+    });
+
     it("restores a pending attachment and its variant policy after refresh, then clears it after success", async () => {
         const web = choice("22222222-2222-4222-8222-222222222222", "Web", false);
         api.choices.mockResolvedValue([web]);
