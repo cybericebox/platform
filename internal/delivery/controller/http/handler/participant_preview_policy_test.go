@@ -33,7 +33,7 @@ func TestParticipantPreviewRoutesKeepEventAndPlatformPermissionsSeparate(t *test
 	if global != 3 {
 		t.Fatalf("global routes %d want 3", global)
 	}
-	if count != 16 {
-		t.Fatalf("preview event routes %d want 16", count)
+	if count != 17 {
+		t.Fatalf("preview event routes %d want 17", count)
 	}
 }

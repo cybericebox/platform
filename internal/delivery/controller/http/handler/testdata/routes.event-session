@@ -357,6 +357,7 @@ GET /api/events/:id/manage/participant-preview/catalog | refused
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | refused
 DELETE /api/events/:id/manage/participant-preview/runs | refused
 GET /api/events/:id/manage/participant-preview/selections/:selectionID/cover | refused
+GET /api/events/:id/manage/participant-preview/selections/:selectionID/files/:fileID | refused
 GET /api/events/:id/manage/participant-preview/selections/:selectionID/lab | refused
 POST /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | refused
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | refused
@@ -489,6 +490,7 @@ GET /api/events/:id/teams/challenges/:challengeID/solves | event
 POST /api/events/:id/teams/challenges/:challengeID/submit | event
 GET /api/events/:id/teams/challenges/mine | event
 GET /api/events/:id/teams/exercises/:exerciseID/cover | event
+GET /api/events/:id/teams/exercises/:exerciseID/files/:fileID | event
 GET /api/events/:id/teams/fairplay/reports | event
 POST /api/events/:id/teams/fairplay/reports | event
 POST /api/events/:id/teams/join | event

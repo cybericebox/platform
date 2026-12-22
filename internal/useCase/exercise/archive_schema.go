@@ -23,6 +23,8 @@ import (
 func ArchiveDocumentSchema() ([]byte, error) {
 	g := &schemaGenerator{defs: map[string]any{}, names: map[reflect.Type]string{}}
 	root := g.ref(reflect.TypeFor[archiveDocV2]())
+	// The files of the whole module are part of 2.0 only.
+	delete(g.defs["archiveNarrativeV2"].(map[string]any)["properties"].(map[string]any), "files")
 	doc := map[string]any{
 		"$schema":     "https://json-schema.org/draft/2020-12/schema",
 		"title":       archiveSchema,

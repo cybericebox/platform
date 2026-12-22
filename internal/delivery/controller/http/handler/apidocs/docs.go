@@ -16163,6 +16163,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participant-preview/selections/{selectionID}/files/{fileID}": {
+            "get": {
+                "tags": [
+                    "participant-preview"
+                ],
+                "summary": "Download a file of the whole module of a preview selection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "selectionID",
+                        "name": "selectionID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "fileID",
+                        "name": "fileID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participant-preview/selections/{selectionID}/lab": {
             "get": {
                 "tags": [
@@ -21874,6 +21913,48 @@ const docTemplate = `{
                         "type": "string",
                         "description": "big task (event exercise) ID",
                         "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/teams/exercises/{exerciseID}/files/{fileID}": {
+            "get": {
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Download a file of a whole module open to the participant's team",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "big task (event exercise) ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "file ID",
+                        "name": "fileID",
                         "in": "path",
                         "required": true
                     }
@@ -46412,6 +46493,13 @@ const docTemplate = `{
                 "CoverURL": {
                     "type": "string"
                 },
+                "Files": {
+                    "description": "Files are the files of the whole module; empty while it is closed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.challengeFileResponse"
+                    }
+                },
                 "ID": {
                     "type": "string"
                 },
@@ -51246,6 +51334,13 @@ const docTemplate = `{
             "properties": {
                 "CoverFileID": {
                     "type": "string"
+                },
+                "Files": {
+                    "description": "Files are the files of the whole module.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.attachmentDTO"
+                    }
                 },
                 "Story": {
                     "type": "object"

@@ -72,7 +72,7 @@ func (u *ExerciseUseCase) versionView(ctx context.Context, v exerciseModel.Exerc
 	names := u.authorNames(ctx, v.CreatedBy, v.UpdatedBy)
 	view.AuthorName, view.UpdatedByName = names[v.CreatedBy.UUID], names[v.UpdatedBy.UUID]
 	view.SecretGroups = u.secretValueGroups(v.Variants)
-	view.FileHashes = u.attachmentHashes(ctx, v.Variants)
+	view.FileHashes = u.attachmentHashes(ctx, exerciseModel.WithNarrativeFiles(v.Variants, v.Narrative))
 	return view
 }
 

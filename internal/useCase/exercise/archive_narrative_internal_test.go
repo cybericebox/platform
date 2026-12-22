@@ -6,9 +6,11 @@ import (
 	"image"
 	"image/png"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gofrs/uuid"
+	"github.com/stretchr/testify/require"
 
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
@@ -94,6 +96,31 @@ func TestExportWritesWhatImportReadsOfTextChecksAndTheNarrative(t *testing.T) {
 			t.Fatalf("task %d check changed: %+v vs %+v", i+1, have, want)
 		}
 	}
+}
+
+func TestTheFilesOfAModuleTravelThroughImportAndExport(t *testing.T) {
+	document := `{"schema":"cib-exercise/2.0","exercise":{"name":"Incident day"},"versions":[{"narrative":{"files":[{"file":"files/map.txt","name":"network.txt"}]},
+	 "variants":[{"tasks":[{"name":"Flag","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}}}]}]}]}`
+	body := []byte("10.0.0.1 gateway")
+	parsed, err := mustDecodeV2(t, document).toParsed(map[string][]byte{"files/map.txt": body})
+	require.NoError(t, err)
+	version := parsed.Versions[0]
+	require.Len(t, version.Narrative.Files, 1)
+	file := version.Narrative.Files[0]
+	require.Equal(t, "network.txt", file.Name)
+	require.Contains(t, version.FileIDs(), file.FileID, "the file is referenced, so it is kept")
+
+	out, err := buildV2DocumentWithImages(parsed.Exercise, parsed.Versions, map[uuid.UUID]string{file.FileID: "files/v1/shared/network.txt"}, nil)
+	require.NoError(t, err)
+	again, err := decodeArchiveV2(out)
+	require.NoError(t, err)
+	require.Equal(t, "cib-exercise/2.0", again.Schema, "files of a module need 2.0")
+	reparsed, err := again.toParsed(map[string][]byte{"files/v1/shared/network.txt": body})
+	require.NoError(t, err)
+	require.Equal(t, "network.txt", reparsed.Versions[0].Narrative.Files[0].Name)
+
+	_, err = decodeArchiveV2([]byte(strings.Replace(document, "cib-exercise/2.0", "cib-exercise/1.0", 1)))
+	require.Error(t, err, "1.0 has no files of a module")
 }
 
 func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {

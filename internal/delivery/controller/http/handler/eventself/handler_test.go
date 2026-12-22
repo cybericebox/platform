@@ -609,6 +609,10 @@ func TestLivePollIntervalUsesBoundedOptionalSeconds(t *testing.T) {
 func (fakeUseCase) OwnStandVPNReady(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
 }
+func (fakeUseCase) StreamOwnBigTaskFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, nil
+}
+
 func (fakeUseCase) StreamOwnBigTaskCover(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
 	return nil, mediaModel.File{}, nil
 }

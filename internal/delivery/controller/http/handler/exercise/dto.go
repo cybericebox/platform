@@ -1087,14 +1087,25 @@ type saveDraftRequest struct {
 type narrativeDTO struct {
 	CoverFileID *uuid.UUID      `json:"CoverFileID"`
 	Story       json.RawMessage `json:"Story" swaggertype:"object"`
+	// Files are the files of the whole module.
+	Files []attachmentDTO `json:"Files"`
 }
 
-func narrativeToDTO(n exerciseModel.Narrative) narrativeDTO {
-	return narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story}
+// narrativeToDTO writes the narrative; hashes are the content hashes by file id (nil leaves them out).
+func narrativeToDTO(n exerciseModel.Narrative, hashes map[uuid.UUID]string) narrativeDTO {
+	out := narrativeDTO{CoverFileID: n.CoverFileID, Story: n.Story, Files: []attachmentDTO{}}
+	for _, file := range n.Files {
+		out.Files = append(out.Files, attachmentDTO{FileID: file.FileID, Name: file.Name, ContentHash: hashes[file.FileID]})
+	}
+	return out
 }
 
 func (n narrativeDTO) toDomain() exerciseModel.Narrative {
-	return exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story}
+	out := exerciseModel.Narrative{CoverFileID: n.CoverFileID, Story: n.Story}
+	for _, file := range n.Files {
+		out.Files = append(out.Files, exerciseModel.AttachmentRef{FileID: file.FileID, Name: file.Name})
+	}
+	return out
 }
 
 // checkpointRequest: the whole body is optional. Note (≤ 500 characters,
@@ -1620,7 +1631,7 @@ func elevationPtr(e *exerciseUseCase.ElevationView) *elevationResponse {
 
 func versionToResponse(v exerciseUseCase.VersionView) versionResponse {
 	return versionResponse{
-		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative),
+		ID: v.ID, ExerciseID: v.ExerciseID, Status: v.Status, AdminNote: v.AdminNote, Label: v.Label, Narrative: narrativeToDTO(v.Narrative, v.FileHashes),
 		Name: v.Name, Description: v.Description, Tags: taskNames(v.Tags),
 		Variants:  withContentHashes(variantsToDTO(v.Variants), v.SecretGroups, v.FileHashes),
 		CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, AuthorName: v.AuthorName, PublishedAt: v.PublishedAt,

@@ -190,6 +190,32 @@ func TestBigTaskCover_ClosedTaskShowsItHiddenTaskDoesNot(t *testing.T) {
 	require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err(), "a big task that is not on the board gives no cover")
 }
 
+// The files of a module are given like the files of a task: only while the module is open to the team.
+func TestModuleFiles_GivenOnlyWhileTheModuleIsOpen(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	fileID := uuid.Must(uuid.NewV7())
+	_, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('files', jsonb_build_array(jsonb_build_object('file_id', $2::text, 'name', 'hosts.txt')))
+		WHERE id = (SELECT exercise_version_id FROM event_exercises WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1))`, f.staticChallenge, fileID.String())
+	require.NoError(t, err)
+	task := f.mainBigTask(t)
+	require.Equal(t, "open", task.State)
+	require.Len(t, task.Files, 1)
+	require.Equal(t, "hosts.txt", task.Files[0].Name)
+	// No media store in the test: reaching it means the rule let the file through.
+	_, _, err = f.uc.StreamOwnBigTaskFile(ctx, f.eventID, f.captainID, task.ID, fileID)
+	require.ErrorIs(t, err, mediaModel.ErrMediaStorageNotConfigured.Err())
+	_, _, err = f.uc.StreamOwnBigTaskFile(ctx, f.eventID, f.captainID, task.ID, uuid.Must(uuid.NewV7()))
+	require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err(), "a file the module does not list")
+
+	f.setPlace(t, 2, nil, nil, nil)
+	closed := f.mainBigTask(t)
+	require.Equal(t, "closed", closed.State)
+	require.Empty(t, closed.Files, "a closed module lists no file")
+	_, _, err = f.uc.StreamOwnBigTaskFile(ctx, f.eventID, f.captainID, task.ID, fileID)
+	require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err())
+}
+
 // A big task that never opened is never shown once its time or the event is over, on any path.
 func TestBigTaskBoard_NeverOpenedIsNeverShownAfterTheEnd(t *testing.T) {
 	ctx := context.Background()
