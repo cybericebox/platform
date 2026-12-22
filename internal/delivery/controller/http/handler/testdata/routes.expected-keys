@@ -412,7 +412,7 @@ PUT    /api/events/:id/manage/results/opened | keys: event.scoreboard.update @ e
 GET    /api/events/:id/manage/run | keys: event.read @ event(:id) | data: - | A.3 #N45
 POST   /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | data: - | A.3 #N49
 GET    /api/events/:id/manage/run/live | keys: event.read @ event(:id) | data: - | A.3 #N46
-GET    /api/events/:id/manage/run/pulse | keys: event.read @ event(:id) | data: event.attempts.answers.read | A.3 #N71
+GET    /api/events/:id/manage/run/pulse | keys: event.read @ event(:id) | data: event.attempts.answers.read,event.labs.read | A.3 #N71; override: hostile review 2026-12-23: the failed stands name teams, tasks and images, which is the right to read the stands
 POST   /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) | data: - | A.3 #N47
 POST   /api/events/:id/manage/run/start/cancel | keys: event.run.control @ event(:id) | data: - | A.3 #N48
 GET    /api/events/:id/manage/scoring | keys: event.settings.read @ event(:id) | data: - | A.3 #362

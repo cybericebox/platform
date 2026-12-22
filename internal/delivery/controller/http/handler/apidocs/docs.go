@@ -40420,6 +40420,10 @@ const docTemplate = `{
                 "Solves": {
                     "type": "integer"
                 },
+                "StandsAllowed": {
+                    "description": "StandsAllowed: the caller may read the stands; without it FailedStands is empty and only the count stays.",
+                    "type": "boolean"
+                },
                 "Stuck": {
                     "description": "Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.",
                     "type": "array",

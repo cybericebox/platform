@@ -398,7 +398,7 @@ PUT    /api/events/:id/manage/results/opened | gate: self | layers: event.requir
 GET    /api/events/:id/manage/run | gate: self | layers: event.requireRead | keys: event.read @ event(:id)
 POST   /api/events/:id/manage/run/extend | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
 GET    /api/events/:id/manage/run/live | gate: self | layers: event.requireRead | keys: event.read @ event(:id)
-GET    /api/events/:id/manage/run/pulse | gate: self | layers: event.requireRead | keys: event.read @ event(:id) data(event.attempts.answers.read)
+GET    /api/events/:id/manage/run/pulse | gate: self | layers: event.requireRead | keys: event.read @ event(:id) data(event.attempts.answers.read,event.labs.read)
 POST   /api/events/:id/manage/run/start | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
 POST   /api/events/:id/manage/run/start/cancel | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
 GET    /api/events/:id/manage/scoring | gate: self | layers: event.requireRead | keys: event.settings.read @ event(:id)

@@ -78,3 +78,4 @@ GET /api/events/:id/manage/fairplay/cases/:caseId | keys: event.stats.sensitive.
 POST /api/events/:id/manage/fairplay/cases/:caseId/decision | keys: event.verdicts.decide @ event(:id) | data: event.attempts.answers.read | hostile review 2026-12-23: the answer is the page of the case, with its facts
 POST /api/events/:id/manage/fairplay/cases/:caseId/revision | keys: event.verdicts.decide @ event(:id) | data: event.attempts.answers.read | hostile review 2026-12-23: the answer is the page of the case, with its facts
 GET /api/events/:id/manage/readiness | keys: event.read @ event(:id) | data: event.tasks.read | hostile review 2026-12-23: the list of sets with a short flag template is a fact about the tasks
+GET /api/events/:id/manage/run/pulse | keys: event.read @ event(:id) | data: event.attempts.answers.read,event.labs.read | hostile review 2026-12-23: the failed stands name teams, tasks and images, which is the right to read the stands

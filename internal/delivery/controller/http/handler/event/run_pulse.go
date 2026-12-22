@@ -61,6 +61,8 @@ type runPulseResponse struct {
 	// FailedStands are the first rows (at most 20); FailedStandsTotal counts all of them.
 	FailedStands      []runPulseFailedStandResponse `json:"FailedStands"`
 	FailedStandsTotal int                           `json:"FailedStandsTotal"`
+	// StandsAllowed: the caller may read the stands; without it FailedStands is empty and only the count stays.
+	StandsAllowed bool `json:"StandsAllowed"`
 	// AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.
 	AnswersAllowed bool `json:"AnswersAllowed"`
 	// SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).
@@ -72,14 +74,19 @@ type runPulseResponse struct {
 	Unopened []runPulseUnopenedResponse `json:"Unopened"`
 }
 
-func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers bool) runPulseResponse {
+// toRunPulseResponse: answers is the right to read answers (the texts of the same wrong answer); stands is the right to read the stands (the
+// teams, tasks and images of the failed machines): without it only the count of failed stands stays.
+func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers, stands bool) runPulseResponse {
 	out := runPulseResponse{
 		AsOf: v.AsOf, Teams: runPulseTeamsResponse{Active: v.Teams.Active, Total: v.Teams.Total}, Solves: v.Solves, LastSolveAt: v.LastSolveAt,
-		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers,
+		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers, StandsAllowed: stands,
 		SameWrongAnswers: []runPulseWrongAnswerResponse{}, Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
 		Unopened: make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
 	}
 	for _, s := range v.FailedStands {
+		if !stands {
+			break
+		}
 		out.FailedStands = append(out.FailedStands, runPulseFailedStandResponse{TeamID: s.TeamID, TeamName: s.TeamName, ChallengeID: s.ChallengeID, ChallengeName: s.ChallengeName, ReasonCode: s.ReasonCode, Device: s.Device})
 	}
 	if answers {
@@ -119,10 +126,15 @@ func (h *Handler) getRunPulse(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	standsErr := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventLabsRead)
+	if standsErr != nil && !errors.Is(standsErr, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		response.AbortWithError(ctx, standsErr)
+		return
+	}
 	v, err2 := h.useCase.GetRunPulse(ctx, eventID)
 	if err2 != nil {
 		response.AbortWithError(ctx, err2)
 		return
 	}
-	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil))
+	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil, standsErr == nil))
 }
