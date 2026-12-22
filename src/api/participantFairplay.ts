@@ -12,8 +12,9 @@ export const ownReportSchema = z.object({
 });
 export type OwnReport = z.infer<typeof ownReportSchema>;
 
-// Full codes of the server: model/fairPlayCase/errors.go (inform code * 10000 + object code 11 * 100 + detail).
-export const reportError = {limit: 71216, invalid: 21217, noDecision: 71219} as const;
+// Full codes of the server: model/fairPlayCase/errors.go (inform code * 10000 + the fair play object code 40 * 100 + detail).
+// limit: too many waiting reports, or a second appeal waiting.
+export const reportError = {limit: 74007, invalid: 24008, noDecision: 74010} as const;
 // The team is suspended or excluded: it cannot answer now (model/eventTeam/errors.go, 25 and 26 of the team object).
 export const TEAM_STANDING_CODES: readonly number[] = [71725, 71726];
 export const MAX_REPORT_BODY = 2000;
