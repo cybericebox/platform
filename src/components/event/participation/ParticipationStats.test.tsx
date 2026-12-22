@@ -82,15 +82,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it.each([
-    ["profile", true, false], ["profile", false, true], ["profile", undefined, false],
-    ["team", true, false], ["team", false, true], ["team", undefined, false],
-])("shows hints only when allowed: tab=%s disabled=%s", async (tab, disabled, visible) => {
+it.each([["profile", 0], ["profile", 1], ["team", 0], ["team", 1]] as const)("shows the hints figure only after a hint was opened: tab=%s used=%i", async (tab, used) => {
     window.history.replaceState(null, "", `/participation?tab=${tab}`);
-    state.participant = {event, participantInfo: {...info, HintsDisabled: disabled}, ownTeam: team(TeamRole.Member)};
+    const base = stats();
+    state.stats = stats({Me: {...base.Me, Hints: used}, Team: {...base.Team, Hints: used}});
+    state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
     view();
-    await screen.findByText(tab === "team" ? "Сині" : "Олена Коваль");
-    expect(!!screen.queryByText("Підказки", {selector: ".event-analytics-stat__label span"})).toBe(visible);
+    await screen.findByText("Веб-один");
+    expect(!!screen.queryByText("Підказки", {selector: ".event-analytics-stat__label span"})).toBe(used > 0);
 });
 
 it("shows the participant their place, own figures and only their own solves, never the wrong answers", async () => {

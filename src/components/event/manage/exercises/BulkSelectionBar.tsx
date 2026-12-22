@@ -2,9 +2,9 @@
 
 import {useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import {Eye, EyeOff, SlidersHorizontal, Unlink, X} from "lucide-react";
+import {Clock, SlidersHorizontal, Unlink, X} from "lucide-react";
 import {
-    bulkDetachEventExercises, bulkSetEventExerciseScoring, bulkSetEventExerciseVisibility, getEventBoardChallenges, getEventExerciseAttachments,
+    bulkDetachEventExercises, bulkSetEventExerciseScoring, getEventBoardChallenges, getEventExerciseAttachments,
     type BulkExerciseResult, type ChallengeScoringOverride,
 } from "@/api/manageChallenges";
 import type {ManageLifecycle} from "@/api/manage";
@@ -20,8 +20,12 @@ import type {BoardSet} from "./challengeOrder";
 import {DEFAULT_PROFILE, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, type DynamicProfile, type ScoringMode} from "./scoringModel";
 import {RequiredNumber} from "./TaskRow";
 import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
+import {ShowingDialog} from "./ShowingDialog";
+import {SHOWING, type Showing} from "./showingModel";
+import {useBoardMutations} from "./useBoardMutations";
+import {toastFailure} from "@/components/ui/toastApiError";
 
-type Kind = "show" | "hide" | "scoring" | "detach";
+type Kind = "scoring" | "detach";
 type ScoringKind = "event" | "static" | "dynamic";
 const boardsKey = (eventID: string) => ["event-exercise-boards", eventID];
 
@@ -34,7 +38,9 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
 }) {
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState<{kind: Kind; done: number; total: number} | null>(null);
-    const [dialog, setDialog] = useState<"scoring" | "detach" | null>(null);
+    const [dialog, setDialog] = useState<"showing" | "scoring" | "detach" | null>(null);
+    const [savingShowing, setSavingShowing] = useState(false);
+    const mutations = useBoardMutations(eventID);
     const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
     const [kind, setKind] = useState<ScoringKind>("event");
     const [profile, setProfile] = useState<DynamicProfile>(DEFAULT_PROFILE);
@@ -57,8 +63,11 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
         return result;
     }
 
-    const visibility = (published: boolean) => void run(published ? "show" : "hide", chunk => bulkSetEventExerciseVisibility(eventID, chunk, published),
-        changed => patchSets(changed, set => ({...set, challenges: set.challenges.map(challenge => ({...challenge, Published: published}))})));
+    function saveShowing(showing: Showing) {
+        setSavingShowing(true);
+        mutations.saveShowing(selected, showing).then(() => setDialog(null))
+            .catch(error => toastFailure(error, t("manage.showing.failed"))).finally(() => setSavingShowing(false));
+    }
 
     async function applyScoring() {
         const override: ChallengeScoringOverride | null = kind === "event" ? null : kind === "static" ? {Mode: 0, MinPercent: 0, FloorAtPercent: 0} : withTimeDecayFloor(profile);
@@ -97,8 +106,7 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
         <div className="event-bulk-bar__row">
             <strong className="event-bulk-bar__count">{tPlural("manage.exercises.bulk.selected", count)}</strong>
             <div className="event-bulk-bar__actions">
-                <EventButton className="ib-btn ib-btn--sm" type="button" disabled={!!busy} busy={busy?.kind === "show"} busyLabel={label("show")} onClick={() => visibility(true)}><Eye size={14} aria-hidden="true" />{t("manage.exercises.bulk.show")}</EventButton>
-                <EventButton className="ib-btn ib-btn--sm" type="button" disabled={!!busy} busy={busy?.kind === "hide"} busyLabel={label("hide")} onClick={() => visibility(false)}><EyeOff size={14} aria-hidden="true" />{t("manage.exercises.bulk.hide")}</EventButton>
+                <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("showing")}><Clock size={14} aria-hidden="true" />{t("manage.showing.label")}</button>
                 {!scoringForced && <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("scoring")}><SlidersHorizontal size={14} aria-hidden="true" />{t("manage.exercises.bulk.scoring")}</button>}
                 <button className="ib-btn ib-btn--sm" type="button" disabled={!!busy} onClick={() => setDialog("detach")}><Unlink size={14} aria-hidden="true" />{t("manage.exercises.bulk.detach")}</button>
                 <button className="ib-icon-btn ib-icon-btn--sm" type="button" disabled={!!busy} aria-label={t("manage.exercises.bulk.clear")} onClick={() => {setOutcome(null); onClear();}}><X size={16} aria-hidden="true" /></button>
@@ -108,6 +116,9 @@ export function BulkSelectionBar({eventID, sets, selected, scoringForced, lifecy
             <p>{t("manage.exercises.bulk.result", {changed: outcome.changed.length, skipped: outcome.skipped.length})}</p>
             {outcome.skipped.length > 0 && <ul>{outcome.skipped.map(skip => <li key={skip.id}>{t("manage.exercises.bulk.skippedItem", {name: names.get(skip.id) ?? t("manage.exercises.set"), reason: skip.reason})}</li>)}</ul>}
         </div>}
+        {dialog === "showing" && <ShowingDialog initial={{OpenMode: SHOWING.atStart, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null}}
+            subject={tPlural("manage.exercises.bulk.selected", count)} inPart={chosen.every(set => set.attachment.StageID !== null)} busy={savingShowing}
+            onCancel={() => setDialog(null)} onSave={saveShowing} />}
         <ConfirmDialog open={dialog === "detach"} onCancel={() => setDialog(null)} tone="danger" busy={busy?.kind === "detach"} busyLabel={label("detach")}
             title={tPlural("manage.exercises.bulk.detachTitle", count)} confirmLabel={t("manage.exercises.bulk.detachConfirm")} onConfirm={() => void detach()}
             description={t("manage.exercises.bulk.detachBody")}>
