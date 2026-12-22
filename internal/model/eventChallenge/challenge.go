@@ -254,6 +254,12 @@ func AnswerOfSnapshot(snapshot json.RawMessage) SnapshotAnswer {
 	return *value.Answer
 }
 
+// AnswerMaxBytes is the longest answer in bytes the question takes: a flag stays short, a text (checked by value or by
+// a person) may be longer. The board and the task show it, the submit holds it.
+func AnswerMaxBytes(snapshot json.RawMessage) int {
+	return challengeAttempt.AnswerLimit(AnswerOfSnapshot(snapshot).Type == exerciseModel.AnswerTypeText)
+}
+
 // Matches compares what a participant typed with the expected value pinned for their team. trimmed is the typed
 // value with its edge spaces dropped (the form every answer is stored in) and raw the value as typed; a text answer
 // that keeps its edge spaces is compared raw.

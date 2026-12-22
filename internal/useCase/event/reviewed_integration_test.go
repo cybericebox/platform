@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
@@ -263,6 +264,25 @@ func TestReviewed_OrdinaryQuestionsAreUnchanged(t *testing.T) {
 	}
 	if len(f.queue(t)) != 0 {
 		t.Fatal("flag answers are not reviewed")
+	}
+}
+
+// A text is read by a person and may be long; a flag stays short. The limit follows the kind of the question.
+func TestReviewed_AnswerLengthFollowsTheKindOfTheQuestion(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	long := strings.Repeat("a", challengeAttempt.MaxAnswerBytes+1)
+	if result, err := f.submit(long); err != nil || !result.Pending {
+		t.Fatalf("a text over the flag limit = %+v, %v; want it accepted", result, err)
+	}
+	if _, err := f.submit(strings.Repeat("a", challengeAttempt.MaxTextAnswerBytes+1)); !errors.Is(err, challengeAttempt.ErrAnswerTooLong.Err()) {
+		t.Fatalf("a text over the text limit: err = %v, want ErrAnswerTooLong", err)
+	}
+	_, err := f.uc.SubmitChallenge(context.Background(), f.eventID, f.captainID, f.staticChallenge, event.SubmitChallengeInput{Answer: long, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
+	if !errors.Is(err, challengeAttempt.ErrAnswerTooLong.Err()) {
+		t.Fatalf("a flag over the flag limit: err = %v, want ErrAnswerTooLong", err)
+	}
+	if got := f.boardView(t).Snapshot; eventChallengeModel.AnswerMaxBytes(got) != challengeAttempt.MaxTextAnswerBytes {
+		t.Fatal("the board question does not show the text limit")
 	}
 }
 

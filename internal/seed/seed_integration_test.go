@@ -76,7 +76,7 @@ func TestSeedIsIdempotentAndCleanupRemovesOnlyTheSeeded(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM event_exercises WHERE event_id = $1`, first.EventID); n != 10 {
 		t.Fatalf("attached exercises = %d", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 20 {
+	if n := count(t, db, `SELECT count(*) FROM event_challenges ec JOIN event_exercises ee ON ee.id = ec.event_exercise_id WHERE ee.event_id = $1 AND ec.published`, first.EventID); n != 22 {
 		t.Fatalf("published challenges = %d", n)
 	}
 	if n := count(t, db, `SELECT count(*) FROM event_challenge_prerequisites`); n != 4 {

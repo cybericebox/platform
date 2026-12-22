@@ -42,6 +42,7 @@ func applyTunables(t config.TunablesConfig) {
 
 	authUseCase.MaxAvatarBytes = t.AvatarMaxBytes
 	challengeAttempt.MaxAnswerBytes = t.FlagAnswerMaxBytes
+	challengeAttempt.MaxTextAnswerBytes = t.TextAnswerMaxBytes
 	mediaModel.MaxImagePixels = t.ImageMaxPixels
 	eventUseCase.ConfigureUploadLimits(eventUseCase.UploadLimits{
 		Logo: int64(t.EventLogoMaxBytes), PreviewPicture: int64(t.EventPreviewPictureMaxBytes),
