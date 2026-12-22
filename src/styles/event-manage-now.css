@@ -35,3 +35,5 @@
 @media (max-width:480px){.event-now__strip b{font-size:var(--ib-fs-24)}}
 
 .event-now__issue a{color:inherit;text-decoration:none}.event-now__issue a:hover b{text-decoration:underline}
+.event-now__rowaction{display:inline-flex;align-items:center;gap:var(--ib-2);flex:none}
+.event-now__more{margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}

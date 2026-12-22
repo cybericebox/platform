@@ -93,11 +93,21 @@ describe("RunningBlocks", () => {
 
 describe("the forms that wait for a check", () => {
     const waiting = (forms: Array<[number, string, number]>) => ({Count: forms.reduce((sum, form) => sum + form[2], 0), OldestSince: "2026-10-01T09:00:00Z", Forms: forms.map(([n, Title, Count]) => ({FormID: ID(n), Title, Count, Since: "2026-10-01T09:00:00Z"}))});
-    it("is one line with the number, leading to the form with the most waiting with the state chosen", async () => {
+    it("is one row per form with its number and a link to that very form, the state chosen", async () => {
         mount(pulse({WaitingChecks: waiting([[7, "Proof", 5], [8, "Waiver", 2]])}));
         expect(await screen.findByText("Форми на перевірці")).toBeTruthy();
+        expect(screen.getByText("Proof")).toBeTruthy();
+        expect(screen.getByText("Waiver")).toBeTruthy();
+        const links = screen.getAllByRole("link", {name: "Перевірити"});
+        expect(links.map(link => link.getAttribute("href"))).toEqual([`/manage/surveys?form=${ID(7)}&tab=answers&state=submitted`, `/manage/surveys?form=${ID(8)}&tab=answers&state=submitted`]);
         expect(screen.getByText("7")).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Перевірити"}).getAttribute("href")).toBe(`/manage/surveys?form=${ID(7)}&tab=answers&state=submitted`);
+    });
+    it("shows five forms and says how many more", async () => {
+        mount(pulse({WaitingChecks: waiting([[1, "F1", 9], [2, "F2", 8], [3, "F3", 7], [4, "F4", 6], [5, "F5", 5], [6, "F6", 4], [7, "F7", 3]])}));
+        expect(await screen.findByText("F5")).toBeTruthy();
+        expect(screen.queryByText("F6")).toBeNull();
+        expect(screen.getByText("ще 2")).toBeTruthy();
+        expect(screen.getAllByRole("link", {name: "Перевірити"})).toHaveLength(5);
     });
     it("is not drawn when nothing waits, not even as a zero", async () => {
         mount(pulse({WaitingChecks: waiting([])}));

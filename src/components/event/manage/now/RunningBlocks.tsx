@@ -50,7 +50,7 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
     const unopened = pulse?.Unopened ?? [];
     // Answers that wait for a decision: only when somebody waits (never a zero); the link goes to the form with the most waiting.
     const checks = pulse?.WaitingChecks && pulse.WaitingChecks.Count > 0 ? pulse.WaitingChecks : null;
-    const checkForm = checks?.Forms[0];
+    const checkForms = checks?.Forms ?? [];
 
     async function rebuild(teamID: string) {
         if (rebuilding) return;
@@ -79,7 +79,10 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
             {waiting.map(item => <Row key={item.ID} title={item.ExerciseName} action={<EventButton className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => {setPressError(""); setPressing(item);}}>{t("manage.now.button.open")}</EventButton>} />)}
         </Block>}
         <ConfirmDialog open={!!pressing} onCancel={() => setPressing(null)} title={t("manage.now.button.title", {name: pressing?.ExerciseName ?? ""})} description={t("manage.now.button.body")} confirmLabel={t("manage.now.button.open")} busyLabel={t("common.busy.opening")} busy={pressBusy} error={pressError || undefined} onConfirm={() => pressing && void press(pressing)} />
-        {checks && <Block title={t("manage.now.block.checks")} count={checks.Count} action={checkForm && <Link className="ib-btn ib-btn--sm" href={`/manage/surveys?form=${checkForm.FormID}&tab=answers&state=submitted`}>{t("manage.now.check")}</Link>} />}
+        {checks && <Block title={t("manage.now.block.checks")} count={checks.Count}>
+            {checkForms.slice(0, SHOWN).map(form => <Row key={form.FormID} title={form.Title} action={<span className="event-now__rowaction"><span className="ib-counter ib-counter--quiet">{form.Count}</span><Link className="ib-btn ib-btn--sm" href={`/manage/surveys?form=${form.FormID}&tab=answers&state=submitted`}>{t("manage.now.check")}</Link></span>} />)}
+            {checkForms.length > SHOWN && <p className="event-now__more">{t("manage.now.more", {count: checkForms.length - SHOWN})}</p>}
+        </Block>}
         {failed.length > 0 && <Block title={t("manage.now.block.stands")} count={failedCount}>
             {failed.slice(0, SHOWN).map(([teamID, stand]) => <Row key={teamID} title={stand.team} detail={[...stand.tasks, ...stand.reasons].join(" · ")} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === teamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(teamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
         </Block>}
