@@ -263,6 +263,9 @@ type scoreReader interface {
 type revisionScores struct {
 	u        *EventUseCase
 	revision int64
+	// parts is the set of parts that count in the overall rating at the moment of the read (see countingParts). A part
+	// begins by its schedule without any solve, so the revision does not move: the rating is cached under the set as well.
+	parts string
 }
 
 func (r revisionScores) key(kind string, eventID uuid.UUID, cut scoreboardRepo.Cut) string {
@@ -283,7 +286,7 @@ func (r revisionScores) List(ctx context.Context, eventID uuid.UUID, cut scorebo
 }
 
 func (r revisionScores) RatingCells(ctx context.Context, eventID uuid.UUID, cut scoreboardRepo.Cut) ([]scoreboardRepo.RatingCell, error) {
-	return cachedBoard(ctx, r.u.resultsCache, r.key("rating", eventID, cut), func(ctx context.Context) ([]scoreboardRepo.RatingCell, error) {
+	return cachedBoard(ctx, r.u.resultsCache, r.key("rating:"+r.parts, eventID, cut), func(ctx context.Context) ([]scoreboardRepo.RatingCell, error) {
 		return r.u.scoreboard.RatingCells(ctx, eventID, cut)
 	})
 }

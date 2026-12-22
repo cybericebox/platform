@@ -2,7 +2,8 @@ package event
 
 import (
 	"context"
-	"slices"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -105,20 +106,29 @@ func countsInRating(stage eventModel.Stage, at time.Time) bool {
 // readsRating: does this subscription's reader get the overall rating now. A screen reads it only when its table asks for it,
 // and nobody reads it while no part counts. One solve moves the best score of a part and so every rating, so a change that can
 // move a score is sent to such a reader as a reload, never as a delta.
-func (s *LiveResultsStream) readsRating(ctx context.Context, revision int64, at time.Time) (bool, error) {
+func (s *LiveResultsStream) readsRating(ctx context.Context, revision int64) (bool, string, error) {
 	if s.scope.cut && !s.needs.Rating {
-		return false, nil
+		return false, "", nil
 	}
 	stages, err := revisionScores{u: s.u, revision: revision}.stagesAt(ctx, s.eventID)
 	if err != nil {
-		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
+		return false, "", model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
+	parts := countingParts(stages, s.u.resultsCache.now())
+	return parts != "", parts, nil
+}
+
+// countingParts names the set of parts that count in the overall rating at the moment (id and weight, in time order); empty
+// when none does. It is part of the cache key of the rating and a change of it makes a stream reload its snapshot: a part that
+// begins by its schedule without a solve moves neither the revision nor any other thing the results are cached by.
+func countingParts(stages []eventModel.Stage, at time.Time) string {
+	var out strings.Builder
 	for _, stage := range stages {
 		if countsInRating(stage, at) {
-			return true, nil
+			fmt.Fprintf(&out, "%s=%d;", stage.ID, stage.RatingWeight)
 		}
 	}
-	return false, nil
+	return out.String()
 }
 
 // ratingStaleness: the changes that can move a score.
@@ -140,11 +150,12 @@ func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
 	// An event without a counting part never runs the rating read: its snapshot costs what it cost before.
-	at := time.Now()
+	at := scores.u.resultsCache.now()
 	if cutoff != nil {
 		at = *cutoff
 	}
-	if !slices.ContainsFunc(stages, func(stage eventModel.Stage) bool { return countsInRating(stage, at) }) {
+	scores.parts = countingParts(stages, at)
+	if scores.parts == "" {
 		return nil, nil
 	}
 	entries, err := u.overallRating(ctx, scores, eventID, cutoff)
