@@ -12,8 +12,8 @@ import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {t} from "@/i18n/t";
 
 // «Повідомити про підсумки»: after the finish the organizer tells the participants once. While it cannot be sent, the
-// reason stands in place of the button. `blocked` is what the page already knows: hidden or still frozen results.
-export function ResultsNotice({eventID, blocked}: {eventID: string; blocked: "hidden" | "frozen" | null}) {
+// reason stands in place of the button. `hidden`: the participants do not see the results.
+export function ResultsNotice({eventID, hidden}: {eventID: string; hidden: boolean}) {
     const queryClient = useQueryClient();
     const queryKey = ["event-management-results-notice", eventID];
     const settings = useQuery({queryKey, queryFn: () => getResultsSettings(eventID), retry: false, refetchOnWindowFocus: false}).data;
@@ -36,13 +36,12 @@ export function ResultsNotice({eventID, blocked}: {eventID: string; blocked: "hi
     }
 
     const reason = settings.NoticeSentAt ? t("manage.results.notice.sent", {date: journalTime.format(new Date(settings.NoticeSentAt))})
-        : blocked === "hidden" ? t("manage.results.notice.hidden")
-        : blocked === "frozen" ? t("manage.results.notice.frozen")
+        : hidden ? t("manage.results.notice.hidden")
         : settings.NoticeRecipients === 0 ? t("manage.results.notice.nobody") : null;
     return <div className="event-manage-notice event-results-freeze" role="status" aria-label={t("manage.results.notice.label")}>
         <Megaphone size={18} aria-hidden="true" />
         <span className="event-results-freeze__text">{reason ?? t("manage.results.notice.ready")}
-            {!settings.NoticeSentAt && blocked === "hidden" && <> <Link href="/manage/results-settings">{t("manage.results.notice.settings")}</Link></>}</span>
+            {!settings.NoticeSentAt && hidden && <> <Link href="/manage/results-settings">{t("manage.results.notice.settings")}</Link></>}</span>
         {reason === null && <button className="ib-btn ib-btn--sm ib-btn--primary" type="button" onClick={() => { setError(""); setState("asked"); }}>{t("manage.results.notice.send")}</button>}
         <ConfirmDialog open={state !== "closed"} onCancel={() => setState("closed")} title={t("manage.results.notice.confirmTitle")}
             description={t("manage.results.notice.confirmBody", {count: settings.NoticeRecipients ?? 0})} confirmLabel={t("manage.results.notice.confirm")}

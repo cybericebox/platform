@@ -100,14 +100,24 @@ it("announces the results once, after a confirmation with the number of recipien
     expect(screen.queryByRole("button", {name: "Повідомити про підсумки"})).toBeNull();
 });
 
-it.each([
-    ["hidden results", over({ParticipantsSee: false}), "Повідомити не можна: результати приховані від учасників."],
-    ["frozen results", results({Freeze: {...frozenNow, FreezeEndMode: undefined, FinishAt: new Date(Date.now() - hour).toISOString()} as ModeratorResults["Freeze"]}), "Щоб повідомити про підсумки, спершу відкрийте їх."],
-])("gives the reason instead of the button for %s", async (_, data, reason) => {
+it("gives the reason instead of the button for hidden results", async () => {
     api.settings = {NoticeSentAt: null, NoticeRecipients: 5};
-    renderPage(data);
-    expect(await screen.findByText(reason)).toBeTruthy();
+    renderPage(over({ParticipantsSee: false}));
+    expect(await screen.findByText("Повідомити не можна: результати приховані від учасників.")).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Повідомити про підсумки"})).toBeNull();
+});
+
+it("has only the freeze bar while the finished event is still frozen", async () => {
+    api.settings = {NoticeSentAt: null, NoticeRecipients: 5};
+    renderPage(results({Freeze: {...frozenNow, FinishAt: new Date(Date.now() - hour).toISOString()}}));
+    expect(await screen.findByRole("button", {name: "Відкрити підсумки"})).toBeTruthy();
+    expect(screen.queryByRole("status", {name: "Сповіщення про підсумки"})).toBeNull();
+});
+
+it("says nothing about a freeze the event does not have", async () => {
+    renderPage(over());
+    await screen.findByText("Альфа");
+    expect(screen.queryByRole("status", {name: "Заморожування рейтингу"})).toBeNull();
 });
 
 it("offers no notice before the finish", async () => {
