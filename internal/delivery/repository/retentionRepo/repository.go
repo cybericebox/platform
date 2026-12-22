@@ -80,6 +80,7 @@ type Queries interface {
 	DeleteOldFairPlayNotifications(context.Context, postgres.DeleteOldFairPlayNotificationsParams) (int64, error)
 	EraseFairPlaySignalMessages(context.Context, postgres.EraseFairPlaySignalMessagesParams) (int64, error)
 	EraseSolveReviewNotes(context.Context, postgres.EraseSolveReviewNotesParams) (int64, error)
+	EraseDismissalNotes(context.Context, postgres.EraseDismissalNotesParams) (int64, error)
 	PurgeFairplayScanState(context.Context, postgres.PurgeFairplayScanStateParams) (int64, error)
 	PurgeStaffLetterAttempts(context.Context, postgres.PurgeStaffLetterAttemptsParams) (int64, error)
 	PurgeStaffInvitations(context.Context, postgres.PurgeStaffInvitationsParams) (int64, error)
@@ -187,6 +188,13 @@ func (r *Repository) EraseFairPlaySignalMessages(ctx context.Context, cut retent
 // EraseSolveReviewNotes erases the due notes of reviewed solves.
 func (r *Repository) EraseSolveReviewNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
 	return r.q.EraseSolveReviewNotes(ctx, postgres.EraseSolveReviewNotesParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseDismissalNotes erases the due notes of integrity dismissals.
+func (r *Repository) EraseDismissalNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseDismissalNotes(ctx, postgres.EraseDismissalNotesParams{
 		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
 	})
 }

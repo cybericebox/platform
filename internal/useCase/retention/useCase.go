@@ -77,6 +77,7 @@ type (
 		DeleteOldFairPlayNotifications(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
 		EraseFairPlaySignalMessages(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
 		EraseSolveReviewNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseDismissalNotes(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
 		PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
@@ -193,6 +194,9 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	})
 	solveNotes := step(func(ctx context.Context) (int64, error) {
 		return u.store.EraseSolveReviewNotes(ctx, cut, batch)
+	})
+	dismissalNotes := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseDismissalNotes(ctx, cut, batch)
 	})
 	// The bookkeeping of the scan goes once nothing it read is left.
 	fairplayScans := step(func(ctx context.Context) (int64, error) {
@@ -311,6 +315,7 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("fair_play_notifications", fairPlayNotices).
 		Int64("fair_play_signal_messages", fairPlaySignals).
 		Int64("solve_review_notes", solveNotes).
+		Int64("integrity_dismissal_notes", dismissalNotes).
 		Int64("event_sign_in_codes", entryCodes).
 		Int64("event_sign_in_failures", entryFailures).
 		Int64("lab_observations", labObservations).

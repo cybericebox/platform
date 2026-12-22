@@ -170,3 +170,22 @@ WHERE team_challenge_id IN (SELECT v.team_challenge_id
                             ORDER BY v.team_challenge_id
                             LIMIT sqlc.arg(batch_size)
                             FOR UPDATE OF v SKIP LOCKED);
+
+-- name: EraseDismissalNotes :execrows
+-- The note of "do not flag such cases" is a text about fair play too: one of an event goes on the same terms as the
+-- others, one of a catalog exercise belongs to no event and goes as long after it was written. The dismissal stays.
+UPDATE integrity_dismissals
+SET note = ''
+WHERE id IN (SELECT d.id
+             FROM integrity_dismissals d
+                      LEFT JOIN events e ON e.id = d.event_id
+             WHERE d.note <> ''
+               AND ((d.scope = 'exercise' AND d.created_at < sqlc.arg(ended_before)::timestamptz)
+                 OR (e.lifecycle_configured
+                     AND ((e.finish_at IS NULL AND d.created_at < sqlc.arg(ended_before)::timestamptz)
+                         OR (LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
+                             AND (d.created_at < LEAST(e.manual_finished_at, e.finish_at) + sqlc.arg(after_end_seconds)::bigint * interval '1 second'
+                                 OR d.created_at < sqlc.arg(decided_before)::timestamptz)))))
+             ORDER BY d.id
+             LIMIT sqlc.arg(batch_size)
+             FOR UPDATE OF d SKIP LOCKED);

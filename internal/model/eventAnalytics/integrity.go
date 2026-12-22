@@ -1,6 +1,8 @@
 package eventAnalyticsModel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sort"
 	"strings"
 	"time"
@@ -284,8 +286,8 @@ type (
 	}
 
 	// SharedAnswer is a wrong value several teams submitted, with who sent it
-	// first, second, ... (Order). Value is trimmed and lower-cased: it is also
-	// the key a dismissal uses.
+	// first, second, ... (Order). Value is trimmed and lower-cased; a dismissal
+	// keeps its hash (DismissalKey).
 	SharedAnswer struct {
 		Value string
 		Order []IntegritySubmission
@@ -571,6 +573,13 @@ type moment struct {
 // NormalizeAnswer is the form in which wrong answers are compared and in which
 // a shared_wrong dismissal keeps its value.
 func NormalizeAnswer(answer string) string { return normalizeAnswer(answer) }
+
+// DismissalKey is what a shared_wrong dismissal stores instead of the wrong value: the hash of the value as it is compared.
+// The value a participant sent is not kept a second time.
+func DismissalKey(value string) string {
+	sum := sha256.Sum256([]byte(normalizeAnswer(value)))
+	return hex.EncodeToString(sum[:])
+}
 
 func normalizeAnswer(answer string) string { return strings.ToLower(strings.TrimSpace(answer)) }
 
@@ -874,7 +883,7 @@ func ApplyDismissals(flagged []FlaggedSolve, dismissals []Dismissal) []FlaggedSo
 			if sig.Kind == IntegritySharedWrong {
 				answers := make([]SharedAnswer, 0, len(sig.Answers))
 				for _, a := range sig.Answers {
-					if !set[key{f.ExerciseID, f.TaskID, sig.Kind, a.Value}] {
+					if !set[key{f.ExerciseID, f.TaskID, sig.Kind, DismissalKey(a.Value)}] {
 						answers = append(answers, a)
 					}
 				}
