@@ -1,5 +1,20 @@
 import * as React from "react"
-import { Activity, Boxes, Puzzle } from "lucide-react"
+import {
+  Activity,
+  Boxes,
+  KeyRound,
+  Laptop,
+  Link as LinkIcon,
+  Lock,
+  LogOut,
+  Mail,
+  MonitorSmartphone,
+  Puzzle,
+  ShieldCheck,
+  Unlink,
+  UserRound,
+  Users,
+} from "lucide-react"
 import { Logo } from "@/components/brand/Logo"
 import { ThemeSwitch } from "@/components/ThemeToggle"
 import { FeedbackLink } from "@/components/FeedbackLink"
@@ -26,19 +41,33 @@ const PARTNER_NURE_URL = "https://nure.ua"
 
 type Item = { icon: React.ComponentType<{ size?: number; className?: string }>; key: string }
 
-// Each auth page gets its own copy — platform-specific, not generic.
-// Titles are two lines: authPanel.<variant>.title1 / title2.
-// Only the sign-up page sells the platform; every other auth page has the heading alone.
+// Three lines of real benefits on every page, different on each. Titles are two lines: authPanel.<variant>.title1 / title2.
 const PANELS: Record<AuthVariant, Item[]> = {
-  signin: [],
-  signup: [
-    { icon: Boxes, key: "authPanel.item.teamLab" },
-    { icon: Activity, key: "authPanel.item.liveRating" },
+  signin: [
+    { icon: Laptop, key: "authPanel.item.labAccess" },
+    { icon: Activity, key: "authPanel.item.liveBoard" },
     { icon: Puzzle, key: "authPanel.item.theoryPractice" },
   ],
-  recover: [],
-  reset: [],
-  setup: [],
+  signup: [
+    { icon: Boxes, key: "authPanel.item.teamLab" },
+    { icon: Users, key: "authPanel.item.soloTeam" },
+    { icon: UserRound, key: "authPanel.item.oneAccount" },
+  ],
+  recover: [
+    { icon: Mail, key: "authPanel.item.mailedLink" },
+    { icon: LinkIcon, key: "authPanel.item.oneTimeLink" },
+    { icon: KeyRound, key: "authPanel.item.oldPasswordWorks" },
+  ],
+  reset: [
+    { icon: LogOut, key: "authPanel.item.sessionsEnd" },
+    { icon: Unlink, key: "authPanel.item.otherLinks" },
+    { icon: Lock, key: "authPanel.item.storedProtected" },
+  ],
+  setup: [
+    { icon: KeyRound, key: "authPanel.item.passkey" },
+    { icon: ShieldCheck, key: "authPanel.item.twoStep" },
+    { icon: MonitorSmartphone, key: "authPanel.item.devices" },
+  ],
 }
 
 // Static export: the year is fixed at build time.
@@ -94,16 +123,14 @@ export function AuthSidePanel({
             {t(`authPanel.${variant}.title1`)}{" "}
             {t(`authPanel.${variant}.title2`)}
           </h2>
-          {items.length > 0 && (
-            <ul className="flex flex-col gap-4">
-              {items.map(({ icon: Icon, key }) => (
-                <li key={key} className="flex items-start gap-3">
-                  <Icon size={20} className="mt-px shrink-0 text-on-brand-3" />
-                  <span className="text-sm font-medium leading-snug text-on-brand-2">{t(key)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ul className="flex flex-col gap-4">
+            {items.map(({ icon: Icon, key }) => (
+              <li key={key} className="flex items-start gap-3">
+                <Icon size={20} className="mt-px shrink-0 text-on-brand-3" />
+                <span className="text-sm font-medium leading-snug text-on-brand-2">{t(key)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <footer className="flex flex-col items-start gap-3 border-t border-brand-line pt-5 text-xs leading-relaxed text-on-brand-3">
