@@ -1197,73 +1197,75 @@ func (u *Staff) save(unit interface{ Save() error }, msg string) error {
 
 // ClaimInvitations turns the open invitations of the address of a confirmed account into grants: it runs when that person
 // signs in. An invitation of an approved participant is closed as refused (staff and participants exclude each other); one
-// that is past its 14 days is not claimed. A failure never fails the sign-in: the caller logs it, and the next sign-in tries
-// again.
+// that is past its 14 days is not claimed. Each invitation is claimed in a transaction of its own, under the lock of its own
+// event: a failure leaves that one open for the next sign-in and is logged, and the others go on. A failure never fails the
+// sign-in: the caller logs what is returned.
 func (u *Staff) ClaimInvitations(ctx context.Context, userID uuid.UUID) error {
 	// Almost every sign-in has nothing to claim: ask first, without a transaction.
-	if waiting, err := u.repo.ListClaimableStaffInvitations(ctx, userID); err != nil {
+	open, err := u.repo.ListClaimableStaffInvitations(ctx, userID)
+	if err != nil {
 		return platformErr(err, "Failed to list the invitations of the address")
-	} else if len(waiting) == 0 {
-		return nil
 	}
+	var failed []error
+	for _, inv := range open {
+		if err = u.claimOne(ctx, userID, inv); err != nil {
+			log.Warn().Err(err).Str("event_id", inv.EventID.String()).Msg("A staff invitation was not claimed, it stays open")
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// claimOne claims one invitation in a transaction of its own.
+func (u *Staff) claimOne(ctx context.Context, userID uuid.UUID, inv postgres.ListClaimableStaffInvitationsRow) error {
 	txCtx, repo, unit, err := u.uow.UnitOfWork(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unit.Restore() }()
-	open, err := repo.ListClaimableStaffInvitations(txCtx, userID)
-	if err != nil {
-		return platformErr(err, "Failed to list the invitations of the address")
+	if err = repo.LockEventStaff(txCtx, inv.EventID); err != nil {
+		return platformErr(err, "Failed to lock the staff of the event")
 	}
-	if len(open) == 0 {
+	if err = repo.LockEventUserAccess(txCtx, postgres.LockEventUserAccessParams{EventID: inv.EventID, UserID: userID}); err != nil {
+		return platformErr(err, "Failed to lock the person at the event")
+	}
+	// The row again, under the lock: a withdrawal, a claim or an expiry that came first is seen now.
+	current, err := repo.GetStaffInvitation(txCtx, postgres.GetStaffInvitationParams{ID: inv.ID, EventID: inv.EventID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return platformErr(err, "Failed to read the invitation")
+	}
+	if current.ClosedAt.Valid || !current.ValidUntil.After(u.now()) {
 		return nil
 	}
-	var afters []func(context.Context) error
-	for _, inv := range open {
-		role := authz.RoleName(inv.RoleKey)
-		if err = repo.LockEventStaff(txCtx, inv.EventID); err != nil {
-			return platformErr(err, "Failed to lock the staff of the event")
+	inv.ExpiresAt, inv.RoleKey, inv.InvitedBy = current.ExpiresAt, current.RoleKey, current.InvitedBy
+	role := authz.RoleName(inv.RoleKey)
+	e, err := repo.GetStaffEvent(txCtx, inv.EventID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
 		}
-		if err = repo.LockEventUserAccess(txCtx, postgres.LockEventUserAccessParams{EventID: inv.EventID, UserID: userID}); err != nil {
-			return platformErr(err, "Failed to lock the person at the event")
-		}
-		// The row again, under the lock: a withdrawal, a claim or an expiry that came first is seen now.
-		if current, err := repo.GetStaffInvitation(txCtx, postgres.GetStaffInvitationParams{ID: inv.ID, EventID: inv.EventID}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			return platformErr(err, "Failed to read the invitation")
-		} else if current.ClosedAt.Valid || !current.ValidUntil.After(u.now()) {
-			continue
-		} else {
-			inv.ExpiresAt, inv.RoleKey, inv.InvitedBy = current.ExpiresAt, current.RoleKey, current.InvitedBy
-			role = authz.RoleName(inv.RoleKey)
-		}
-		e, err := repo.GetStaffEvent(txCtx, inv.EventID)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			return platformErr(err, "Failed to get the event")
-		}
-		participant, err := repo.IsApprovedParticipant(txCtx, postgres.IsApprovedParticipantParams{EventID: inv.EventID, UserID: userID})
-		if err != nil {
-			return platformErr(err, "Failed to check the participants")
-		}
-		if participant {
-			if err = u.refuse(txCtx, repo, inv, "participant"); err != nil {
-				return err
-			}
-			continue
-		}
+		return platformErr(err, "Failed to get the event")
+	}
+	participant, err := repo.IsApprovedParticipant(txCtx, postgres.IsApprovedParticipantParams{EventID: inv.EventID, UserID: userID})
+	if err != nil {
+		return platformErr(err, "Failed to check the participants")
+	}
+	var after func(context.Context) error
+	switch {
+	case participant:
+		err = u.refuse(txCtx, repo, inv, "participant")
+	default:
 		// The invitation does not outlive the rights of its author: they must still be able to give the role.
-		if still, err := u.authorStillMayGive(txCtx, repo, inv, userID); err != nil {
-			return err
-		} else if !still {
-			if err = u.refuse(txCtx, repo, inv, "author"); err != nil {
-				return err
-			}
-			continue
+		still, stillErr := u.authorStillMayGive(txCtx, repo, inv, userID)
+		if stillErr != nil {
+			return stillErr
+		}
+		if !still {
+			err = u.refuse(txCtx, repo, inv, "author")
+			break
 		}
 		actor := inv.InvitedBy.UUID
 		if !inv.InvitedBy.Valid {
@@ -1271,26 +1273,19 @@ func (u *Staff) ClaimInvitations(ctx context.Context, userID uuid.UUID) error {
 		}
 		if observer, old := oldModel(role); old {
 			// The old model makes the role in this very transaction, as the person who invited, under the lock of the event staff.
-			after, _, err := u.claimOld(txCtx, repo, inv, userID, actor, observer)
-			if err != nil {
-				return err
-			}
-			if after != nil {
-				afters = append(afters, after)
-			}
-			continue
+			after, _, err = u.claimOld(txCtx, repo, inv, userID, actor, observer)
+		} else {
+			err = u.claim(txCtx, repo, e, inv, userID, actor)
 		}
-		if err = u.claim(txCtx, repo, e, inv, userID, actor); err != nil {
-			return err
-		}
+	}
+	if err != nil {
+		return err
 	}
 	if err = unit.Save(); err != nil {
-		return platformErr(err, "Failed to save the claimed invitations")
+		return platformErr(err, "Failed to save the claimed invitation")
 	}
-	for _, after := range afters {
-		if err = after(ctx); err != nil {
-			log.Warn().Err(err).Msg("The follow-up of a claimed staff invitation failed")
-		}
+	if err = runAfter(ctx, after); err != nil {
+		log.Warn().Err(err).Msg("The follow-up of a claimed staff invitation failed")
 	}
 	return nil
 }

@@ -133,8 +133,9 @@ func TestClaim_ARoleOfTheOldModelIsMadeInTheTransactionOfTheClaim(t *testing.T) 
 	other := f.user("other@x.test", "active", "user")
 	f.old.failAfter = errors.New("boom")
 	require.Error(t, f.uc.ClaimInvitations(context.Background(), other))
+	// The failing invitation stays open and left nothing; the other one of the address was claimed in a transaction of its own.
 	require.Zero(t, f.managerRows(other))
-	require.False(t, f.roles(other)["event_jury"], "the claim kept a part of itself")
+	require.True(t, f.roles(other)["event_jury"])
 	f.old.failAfter = nil
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), other))
 	require.Equal(t, 1, f.managerRows(other))
