@@ -54,6 +54,7 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 		return page, nil
 	}).AnyTimes()
 	q.EXPECT().DeleteLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().DeleteUserVPNConfig(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	// Nobody was told of a role a moment ago, unless a test says so.
 	q.EXPECT().HasRecentStaffNotice(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	// The board reads the clock of the database (the start by the button counts by it).

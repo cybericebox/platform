@@ -136,8 +136,8 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
 	q.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user"}, nil)
-	// Looked at before the transaction and again inside it, under the lock of the person.
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
+	// Looked at before the transaction, inside it under the lock of the person, and by the drop after it.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(3)
 	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)

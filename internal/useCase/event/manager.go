@@ -16,6 +16,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
+	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -225,6 +226,12 @@ func (u *EventUseCase) enqueueModeratorsChange(txCtx context.Context, eventID, u
 		if err := u.repo.InsertLabClientDrop(txCtx, postgres.InsertLabClientDropParams{EventID: eventID, UserID: userID}); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to record the lab client to drop").Err()
 		}
+		// The stored config goes in the same transaction: it needs no agent, and whoever joins a team later must not be handed the
+		// config of the moderators group.
+		if _, err := u.repo.DeleteUserVPNConfig(txCtx, postgres.DeleteUserVPNConfigParams{UserID: userID, Scope: string(vpnModel.ScopeEvent),
+			ScopeRef: uuid.NullUUID{UUID: eventID, Valid: true}}); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to delete the VPN config of a former moderator").Err()
+		}
 	}
 	return u.requestModeratorsLabAccess(txCtx, eventID)
 }
@@ -278,6 +285,13 @@ func (u *EventUseCase) dropLabClient(ctx context.Context, r postgres.EventLabCli
 	team, err := u.stands.GetModeratorsTeam(ctx, r.EventID)
 	if err != nil {
 		return nil
+	}
+	// A late drop of a person who is a participant by now: the stored config of this event is theirs, only the client in the
+	// moderators group goes.
+	if err = u.rejectApprovedParticipant(ctx, r.EventID, r.UserID); errors.Is(err, eventManagerModel.ErrEventManagerIsParticipant.Err()) {
+		return u.dropAgentLabClient(ctx, r.EventID, team.ID, r.UserID)
+	} else if err != nil {
+		return err
 	}
 	return u.tryDropMemberLabClient(ctx, r.EventID, team.ID, r.UserID)
 }

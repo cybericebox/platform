@@ -40,16 +40,21 @@ func (u *EventUseCase) tryDropMemberLabClient(ctx context.Context, eventID, team
 			failed = err
 		}
 	}
-	deleter, ok := u.infra.(labClientDeleter)
-	if !ok {
-		return failed
-	}
-	group, err := labBindingModel.GroupName(eventID, teamID)
-	if err != nil {
-		return failed
-	}
-	if err = deleter.DeleteLabClient(ctx, group, participantLabClientName(userID)); err != nil {
+	if err := u.dropAgentLabClient(ctx, eventID, teamID, userID); err != nil {
 		return errors.Join(failed, err)
 	}
 	return failed
+}
+
+// dropAgentLabClient removes only the client of the person in the lab group of the team; the stored config stays.
+func (u *EventUseCase) dropAgentLabClient(ctx context.Context, eventID, teamID, userID uuid.UUID) error {
+	deleter, ok := u.infra.(labClientDeleter)
+	if !ok {
+		return nil
+	}
+	group, err := labBindingModel.GroupName(eventID, teamID)
+	if err != nil {
+		return nil
+	}
+	return deleter.DeleteLabClient(ctx, group, participantLabClientName(userID))
 }
