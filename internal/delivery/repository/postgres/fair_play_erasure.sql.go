@@ -261,3 +261,42 @@ func (q *Queries) EraseFairPlaySignalMessages(ctx context.Context, arg EraseFair
 	}
 	return result.RowsAffected(), nil
 }
+
+const eraseSolveReviewNotes = `-- name: EraseSolveReviewNotes :execrows
+UPDATE solve_integrity_reviews
+SET note = ''
+WHERE team_challenge_id IN (SELECT v.team_challenge_id
+                            FROM solve_integrity_reviews v
+                                     JOIN events e ON e.id = v.event_id
+                            WHERE v.note <> ''
+                              AND e.lifecycle_configured
+                              AND ((e.finish_at IS NULL AND v.reviewed_at < $1::timestamptz)
+                                  OR (LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+                                      AND (v.reviewed_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
+                                          OR v.reviewed_at < $3::timestamptz)))
+                            ORDER BY v.team_challenge_id
+                            LIMIT $4
+                            FOR UPDATE OF v SKIP LOCKED)
+`
+
+type EraseSolveReviewNotesParams struct {
+	EndedBefore     time.Time `json:"ended_before"`
+	AfterEndSeconds int64     `json:"after_end_seconds"`
+	DecidedBefore   time.Time `json:"decided_before"`
+	BatchSize       int32     `json:"batch_size"`
+}
+
+// The note of a reviewed solve is the text of a fair play decision: it goes on the same terms. The review, who gave it
+// and when stay.
+func (q *Queries) EraseSolveReviewNotes(ctx context.Context, arg EraseSolveReviewNotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseSolveReviewNotes,
+		arg.EndedBefore,
+		arg.AfterEndSeconds,
+		arg.DecidedBefore,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}

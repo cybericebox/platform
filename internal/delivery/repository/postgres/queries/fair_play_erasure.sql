@@ -152,3 +152,21 @@ UPDATE signal_outbox
 SET payload    = jsonb_set(payload, '{message}', '""'::jsonb),
     last_error = ''
 WHERE id IN (SELECT id FROM batch);
+
+-- name: EraseSolveReviewNotes :execrows
+-- The note of a reviewed solve is the text of a fair play decision: it goes on the same terms. The review, who gave it
+-- and when stay.
+UPDATE solve_integrity_reviews
+SET note = ''
+WHERE team_challenge_id IN (SELECT v.team_challenge_id
+                            FROM solve_integrity_reviews v
+                                     JOIN events e ON e.id = v.event_id
+                            WHERE v.note <> ''
+                              AND e.lifecycle_configured
+                              AND ((e.finish_at IS NULL AND v.reviewed_at < sqlc.arg(ended_before)::timestamptz)
+                                  OR (LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(ended_before)::timestamptz
+                                      AND (v.reviewed_at < LEAST(e.manual_finished_at, e.finish_at) + sqlc.arg(after_end_seconds)::bigint * interval '1 second'
+                                          OR v.reviewed_at < sqlc.arg(decided_before)::timestamptz)))
+                            ORDER BY v.team_challenge_id
+                            LIMIT sqlc.arg(batch_size)
+                            FOR UPDATE OF v SKIP LOCKED);
