@@ -41,8 +41,6 @@ import {
   Settings2,
   SlidersHorizontal,
   Trophy,
-  UserRound,
-  Users,
   UsersRound,
   X,
   type LucideIcon,
@@ -63,7 +61,7 @@ import {readAdminReturn} from "@/utils/returnOrigin";
 import {adminOrigin} from "@/utils/origins";
 import {showIntegrity} from "@/utils/origins";
 
-type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; teamsOnly?: boolean; infrastructureOnly?: boolean; sensitiveOnly?: boolean};
+type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // Pause: return it to the navigation once an event pause mechanism exists.
@@ -78,8 +76,6 @@ const groups: Group[] = [
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
         {href: "/manage/registration", label: t("manage.nav.registration"), icon: FilePenLine},
         {href: "/manage/people", label: t("manage.nav.people"), icon: UsersRound},
-        {href: "/manage/participants", label: t("manage.nav.participants"), icon: UserRound},
-        {href: "/manage/teams", label: t("manage.nav.teams"), icon: Users, teamsOnly: true},
     ]},
     {id: "challenges", label: t("manage.nav.group.challenges"), icon: Target, items: [
         {href: "/manage/exercises", label: t("manage.nav.exercises"), icon: Puzzle},
@@ -157,8 +153,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
 }) {
     // The group holding the current page starts open; the reader can open others.
     const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
-    const teamMode = event.Participation === 1;
-    const showItem = (item: Item) => (!item.teamsOnly || teamMode) && (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive);
+    const showItem = (item: Item) => (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive);
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);

@@ -7,7 +7,7 @@ export type ManageCrumb = {label: string; href?: string};
 // Section of the sidebar group each page lives in; a top-level page has none.
 const sections: {group: () => string; pages: string[]}[] = [
     {group: () => t("manage.nav.group.event"), pages: ["/manage/settings", "/manage/appearance", "/manage/participation-settings", "/manage/schedule", "/manage/journal"]},
-    {group: () => t("manage.nav.group.participation"), pages: ["/manage/registration", "/manage/people", "/manage/participants", "/manage/teams"]},
+    {group: () => t("manage.nav.group.participation"), pages: ["/manage/registration", "/manage/people"]},
     {group: () => t("manage.nav.group.challenges"), pages: ["/manage/challenge-settings", "/manage/exercise-groups", "/manage/exercises", "/manage/private-registries", "/manage/labs", "/manage/resources", "/manage/answer-review", "/manage/submissions"]},
     {group: () => t("manage.nav.group.results"), pages: ["/manage/results", "/manage/live", "/manage/results-settings"]},
     {group: () => t("manage.nav.group.notifications"), pages: ["/manage/banners", "/manage/notifications", "/manage/email", "/manage/mail", "/manage/mail-journal"]},
@@ -32,8 +32,6 @@ const pageNames: Record<string, () => string> = {
     "/manage/results": () => t("manage.nav.results"),
     "/manage/live": () => t("manage.nav.live"),
     "/manage/people": () => t("manage.nav.people"),
-    "/manage/participants": () => t("manage.nav.participants"),
-    "/manage/teams": () => t("manage.nav.teams"),
     "/manage/notifications": () => t("manage.nav.notifications"),
     "/manage/email": () => t("manage.nav.email"),
     "/manage/banners": () => t("manage.nav.banners"),

@@ -21,14 +21,18 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Participation: 1}, canManage: true})}));
 vi.mock("@/components/event/EventBrandLogo", () => ({EventBrandLogo: () => null}));
 
-const api = vi.hoisted(() => ({decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn()}));
+const api = vi.hoisted(() => ({del: vi.fn(), hide: vi.fn(), profile: vi.fn(), decide: vi.fn(), form: vi.fn(), load: vi.fn(), resend: vi.fn(), move: vi.fn(), captain: vi.fn(), admit: vi.fn(), accept: vi.fn(), email: vi.fn(), replace: vi.fn(), formAll: vi.fn(), teamFields: vi.fn()}));
 vi.mock("@/api/managePeople", () => ({
     loadPeople: (...args: unknown[]) => api.load(...args), moveParticipantToTeam: (...args: unknown[]) => api.move(...args), acceptInvitationFor: (...args: unknown[]) => api.accept(...args),
     changeInvitationEmail: (...args: unknown[]) => api.email(...args), replaceTeamMember: (...args: unknown[]) => api.replace(...args),
 }));
 vi.mock("@/api/manageParticipants", async original => ({...(await original() as object), resendManageInvitation: (...args: unknown[]) => api.resend(...args), revokeManageInvitation: vi.fn(), decideManageParticipant: (...args: unknown[]) => api.decide(...args)}));
-vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn(), formManageTeam: (...args: unknown[]) => api.form(...args)}));
+vi.mock("@/api/manageTeams", async original => ({...(await original() as object), transferManageTeamCaptain: (...args: unknown[]) => api.captain(...args), setManageTeamAdmission: (...args: unknown[]) => api.admit(...args), changeManageTeamMember: vi.fn(), deleteManageTeam: (...args: unknown[]) => api.del(...args), setManageTeamHidden: (...args: unknown[]) => api.hide(...args), getManageTeamProfile: (...args: unknown[]) => api.profile(...args), updateManageTeam: vi.fn(), formManageTeam: (...args: unknown[]) => api.form(...args), formAllManageTeams: (...args: unknown[]) => api.formAll(...args)}));
 vi.mock("../InviteParticipantsDialog", () => ({InviteParticipantsDialog: () => null}));
+vi.mock("../CreateTeamDialog", () => ({CreateTeamDialog: () => <div role="dialog">create teams</div>}));
+vi.mock("@/api/manageTeamFields", () => ({getManageTeamFields: async () => api.teamFields() ?? null}));
+vi.mock("../StaffFieldsPanel", () => ({hasStaffFields: () => true, StaffFieldsPanel: ({scope, subjectID}: {scope: string; subjectID: string}) => <div>{`staff ${scope} ${subjectID}`}</div>}));
+vi.mock("@/api/manageParticipantForm", async original => ({...(await original() as object), getManageParticipantForm: async () => ({Version: 1, Enabled: true, Required: true, RequireExisting: false, Document: {blocks: [{id: "city", type: "field", key: "city", input: "text", label: "Місто"}]}})}));
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const T1 = uid(101), T2 = uid(102);
@@ -54,13 +58,14 @@ beforeEach(() => {
         ],
         teams: [team(T1, "Alpha"), team(T2, "Beta", {MemberCount: 1})],
     });
-    for (const mock of [api.decide, api.form, api.resend, api.move, api.captain, api.admit, api.accept, api.email, api.replace]) mock.mockResolvedValue({});
+    api.profile.mockResolvedValue({Team: {}, Results: {Rank: 3, TeamID: "t", Name: "Alpha", RealName: "Alpha", Pseudonym: null, Individual: false, Hidden: false, Moderators: false, Admitted: true, Points: 450, Solved: 5, LastSolveAt: null, Hints: 0, HintPoints: 0, Solves: []}});
+    for (const mock of [api.del, api.hide, api.decide, api.form, api.resend, api.move, api.captain, api.admit, api.accept, api.email, api.replace]) mock.mockResolvedValue({});
     nav.set("");
     window.history.replaceState(null, "", "/manage/people");
 });
 afterEach(cleanup);
 
-const allKeys = ["event.participants.update", "event.participants.delete", "event.teams.update", "event.teams.delete", "event.journal.read"];
+const allKeys = ["event.participants.update", "event.participants.delete", "event.teams.update", "event.teams.delete", "event.journal.read", "event.attempts.read"];
 
 function renderPage(keys: string[] | undefined = allKeys) {
     const event = {EventID: "e1", Participation: 1} as never;
@@ -171,5 +176,64 @@ describe("page of people", () => {
         fireEvent.click(await screen.findByRole("button", {name: "Сформувати команду"}));
         fireEvent.click(await screen.findByRole("button", {name: "Сформувати"}));
         await waitFor(() => expect(api.form).toHaveBeenCalledWith("e1", T1));
+    });
+
+    it("shows the result of a team in one line with the link, renames and hides in the panel, deletes after a confirmation, opens the creation of teams", async () => {
+        nav.set(`team=${T1}`);
+        renderPage();
+        await screen.findByText("Результат");
+        expect(await screen.findByText(/3 місце · 450 балів · розвʼязано 5/)).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Відкрити результати"}).getAttribute("href")).toBe("/manage/results");
+        expect(screen.getByLabelText("Назва команди")).toBeTruthy();
+        fireEvent.click(screen.getByRole("checkbox", {name: "Не показувати в рейтингу"}));
+        await waitFor(() => expect(api.hide).toHaveBeenCalledWith("e1", T1, true));
+        fireEvent.click(screen.getByRole("button", {name: "Видалити команду"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Видалити"}));
+        await waitFor(() => expect(api.del).toHaveBeenCalledWith("e1", T1));
+        fireEvent.click(screen.getByRole("button", {name: "Створити команди"}));
+        expect(await screen.findByText("create teams")).toBeTruthy();
+    });
+
+    it("forms all teams after one confirmation, and offers it only while a team is not formed", async () => {
+        api.formAll.mockResolvedValue(2);
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", {name: "Сформувати всі команди"}));
+        fireEvent.click(await screen.findByRole("button", {name: "Сформувати всі"}));
+        await waitFor(() => expect(api.formAll).toHaveBeenCalledWith("e1"));
+        cleanup();
+        api.load.mockResolvedValue({participants: [person(1, {TeamID: T1, TeamName: "Alpha"})], teams: [team(T1, "Alpha", {Formed: true})]});
+        renderPage();
+        await screen.findAllByText("Person 1");
+        expect(screen.queryByRole("button", {name: "Сформувати всі команди"})).toBeNull();
+    });
+
+    it("links a member to the attempts log filtered by the person, with the key of that log", async () => {
+        nav.set(`person=${uid(1)}`);
+        renderPage();
+        const link = await screen.findByRole("link", {name: "Спроби людини"});
+        expect(link.getAttribute("href")).toBe(`/manage/submissions?tab=attempts&participantId=${uid(1)}`);
+        cleanup();
+        renderPage(allKeys.filter(key => key !== "event.attempts.read"));
+        await screen.findAllByText("Person 1");
+        expect(screen.queryByRole("link", {name: "Спроби людини"})).toBeNull();
+    });
+
+    it("shows the staff-only fields in the panel of a person and of a team", async () => {
+        api.teamFields.mockReturnValue({Version: 1, Enabled: true, Required: false, RequireExisting: false, Document: {blocks: []}});
+        nav.set(`person=${uid(1)}`);
+        renderPage();
+        expect(await screen.findByText(`staff participant ${uid(1)}`)).toBeTruthy();
+        cleanup();
+        nav.set(`team=${T1}`);
+        renderPage();
+        expect(await screen.findByText(`staff team ${T1}`)).toBeTruthy();
+    });
+
+    it("shows the answers of the form of a person in the panel", async () => {
+        api.load.mockResolvedValue({participants: [person(1, {TeamID: T1, TeamName: "Alpha", Answers: {city: "Київ"}})], teams: [team(T1, "Alpha")]});
+        nav.set(`person=${uid(1)}`);
+        renderPage();
+        expect(await screen.findByText("Київ")).toBeTruthy();
+        expect(screen.getByText("Місто")).toBeTruthy();
     });
 });
