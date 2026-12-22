@@ -88,7 +88,7 @@ export function setup() {
         it("the form of the rule is delivered to each of them after approval", async () => {
             as("org");
             // The delivery follows the signal of the registration: the server makes it a moment later.
-            await until("the deliveries of the form", async () => (await requirements.getFormDeliveries(E, state.form!.ID)).length >= 3, 60_000);
+            await until("the deliveries of the form", async () => (await requirements.getFormDeliveriesPage(E, state.form!.ID)).rows.length >= 3, 60_000);
         });
 
         it("the organizer turns the form into a stop for answers", async () => {

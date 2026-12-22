@@ -47,7 +47,7 @@ export function participants() {
                 await forms.submitEventForm(E, state.form!.ID, (form as {VersionID?: string; FormVersionID?: string}).VersionID ?? (form as {FormVersionID?: string}).FormVersionID ?? item.FormVersionID, {} as never);
             }
             as("org");
-            const deliveries = await requirements.getFormDeliveries(E, state.form!.ID);
+            const deliveries = (await requirements.getFormDeliveriesPage(E, state.form!.ID)).rows;
             for (const delivery of deliveries.filter(item => item.State === "submitted")) await requirements.acceptDelivery(E, state.form!.ID, delivery.UserID);
             as("p1");
             expect(await forms.getPendingEventForms(E)).toHaveLength(0);
