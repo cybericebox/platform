@@ -96,11 +96,11 @@ describe("compact set card", () => {
             const title = head.querySelector(".event-exercise-set__title") as HTMLElement;
             const side = head.querySelector(".event-exercise-set__side") as HTMLElement;
             // The lab mark sits with the name and opens the resources; the right side no longer repeats them.
-            expect(within(title).getByRole("button", {name: "Завдання з лабораторією: ресурси"})).toBeTruthy();
+            expect(within(title).getByRole("button", {name: "Модуль з лабораторією: ресурси"})).toBeTruthy();
             expect(side.textContent).not.toContain("vCPU");
             expect(side.querySelector("[data-resources-short]")).toBeNull();
             expect(within(side).getByLabelText("Середня, 4,0")).toBeTruthy();
-            expect(within(side).getByRole("button", {name: "Підзавдання: 3. Показати назви"}).textContent).toBe("3 підзавдання");
+            expect(within(side).getByRole("button", {name: "Завдання: 3. Показати назви"}).textContent).toBe("3 завдання");
             expect(within(side).getByRole("button", {name: "Оцінювання: Як у заходу. Показати подробиці"})).toBeTruthy();
             // The long resource line and the meta line live in the open details, not in the header.
             expect(head.querySelector("[data-resources-total]")).toBeNull();
@@ -113,7 +113,7 @@ describe("compact set card", () => {
 });
 
 describe("flag repeat warning", () => {
-    const limitText = "Завдання «Web» має 15 різних прапорів, а в заході може бути до 40 команд: після 15-ї команди прапори почнуть повторюватися.";
+    const limitText = "Модуль «Web» має 15 різних прапорів, а в заході може бути до 40 команд: після 15-ї команди прапори почнуть повторюватися.";
     function withRepeat(repeat: unknown, run: () => Promise<void>) {
         Object.assign(attachment, {FlagsRepeat: repeat});
         return run().finally(() => Object.assign(attachment, {FlagsRepeat: null}));
@@ -140,12 +140,12 @@ describe("flag repeat warning", () => {
     it("names the teams that exist now when the event has no team limit, and a pool already used up", async () => {
         await withRepeat({Flags: 15, Teams: 16, Reason: "teams"}, async () => {
             setup();
-            expect(await screen.findByText("Завдання «Web» має 15 різних прапорів, а команд уже 16: прапори повторюватимуться.")).toBeTruthy();
+            expect(await screen.findByText("Модуль «Web» має 15 різних прапорів, а команд уже 16: прапори повторюватимуться.")).toBeTruthy();
         });
         cleanup();
         await withRepeat({Flags: 15, Teams: 3, Reason: "repeated"}, async () => {
             setup();
-            expect(await screen.findByText("Прапори завдання «Web» уже повторюються: усі 15 видано.")).toBeTruthy();
+            expect(await screen.findByText("Прапори модуля «Web» уже повторюються: усі 15 видано.")).toBeTruthy();
         });
     });
 
@@ -161,7 +161,7 @@ describe("the set's pinned stats", () => {
         setup();
         const set = (await screen.findByRole("heading", {name: "Web"})).closest("article")!;
         expect(within(set).getByLabelText("Складна, 4,5")).toBeTruthy();
-        const count = within(set).getByRole("button", {name: "Підзавдання: 2. Показати назви"});
+        const count = within(set).getByRole("button", {name: "Завдання: 2. Показати назви"});
         const panel = document.getElementById(count.getAttribute("popovertarget")!)!;
         expect([...panel.querySelectorAll("li")].map(item => item.textContent)).toEqual(["Pinned one", "Pinned two"]);
         const toggle = set.querySelector(".event-exercise-set__toggle")!;

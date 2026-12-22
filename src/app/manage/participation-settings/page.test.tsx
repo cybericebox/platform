@@ -27,7 +27,7 @@ describe("Participation settings, infrastructure block", () => {
 
     it("before publication without infrastructure asks the platform administrator", async () => {
         renderPage();
-        expect((await screen.findByTestId("infrastructure-note")).textContent).toBe("Потрібні завдання зі стендами? Попросіть адміністратора платформи увімкнути інфраструктуру — це можна зробити лише до публікації.");
+        expect((await screen.findByTestId("infrastructure-note")).textContent).toBe("Потрібні модулі зі стендами? Попросіть адміністратора платформи увімкнути інфраструктуру — це можна зробити лише до публікації.");
     });
 
     it("before publication with infrastructure shows a one-line status", async () => {

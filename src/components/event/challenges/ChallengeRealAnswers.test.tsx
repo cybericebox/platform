@@ -31,7 +31,7 @@ const modal = (challenge: typeof open) => <QueryClientProvider client={client}>
 describe("what the server says about an answer and a question", () => {
     it("says a withdrawn question takes no answers, and still shows its text", () => {
         render(modal({...open, Withdrawn: true}));
-        expect(screen.getByText(/Питання скасовано/)).toBeTruthy();
+        expect(screen.getByText(/Завдання скасовано/)).toBeTruthy();
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
     });

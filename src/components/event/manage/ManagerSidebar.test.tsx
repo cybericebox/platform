@@ -26,8 +26,8 @@ function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {rev
 describe("participation navigation", () => {
     it("places participation and challenges immediately after event settings", () => {
         renderSidebar(0);
-        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Завдання|Сторінки)$/});
-        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Завдання", "Сторінки"]);
+        const headings = screen.getAllByRole("button", {name: /^(Захід|Участь|Модулі|Сторінки)$/});
+        expect(headings.map(heading => heading.textContent?.trim())).toEqual(["Захід", "Участь", "Модулі", "Сторінки"]);
     });
 
     it("has one page of people for participants and teams, in an individual event too", () => {
@@ -44,21 +44,21 @@ describe("participation navigation", () => {
 
     it("shows stands only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.queryByRole("link", {name: "Стенди"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: "Стенди"})).toBeTruthy();
     });
 
     it("shows private registries in the tasks group only when infrastructure tasks are allowed", () => {
         renderSidebar(1);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.queryByRole("link", {name: "Приватні реєстри"})).toBeNull();
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         const link = screen.getByRole("link", {name: "Приватні реєстри"});
         expect(link.getAttribute("href")).toBe("/manage/private-registries");
         expect(document.getElementById("event-manage-group-challenges")!.contains(link)).toBe(true);
@@ -68,10 +68,10 @@ describe("participation navigation", () => {
 
     it("orders the challenges group: tasks, groups, settings, stands, resources, journal", () => {
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         const links = Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a"));
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
-            ["Перелік завдань", "/manage/exercises"],
+            ["Перелік модулів", "/manage/exercises"],
             ["Вигляд і порядок", "/manage/exercise-groups"],
             ["Оцінювання й підказки", "/manage/challenge-settings"],
             ["Приватні реєстри", "/manage/private-registries"],
@@ -83,11 +83,11 @@ describe("participation navigation", () => {
     });
     it("shows the number of answers waiting for a verdict beside its item, and nothing when none wait", () => {
         renderSidebar(1, true, {reviewCount: 7});
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: /На перевірці/}).textContent).toContain("7");
         cleanup();
         renderSidebar(1, true);
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: /На перевірці/}).textContent).not.toMatch(/\d/);
     });
 
@@ -126,7 +126,7 @@ describe("participation navigation", () => {
 
         it("keeps integrity beside fair play, for the sensitive level of an analytics viewer only", () => {
             const challenges = () => {
-                fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+                fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
                 return Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a")).map(link => link.getAttribute("href"));
             };
             renderAnalytics({Sections: true, Sensitive: true, People: true});
@@ -219,11 +219,11 @@ describe("participation navigation", () => {
 describe("reports without an answer", () => {
     it("counts them beside «Чесна гра», and shows no number when nobody waits", () => {
         renderSidebar(1, false, {reportCount: 3});
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: /^Чесна гра/}).textContent).toContain("3 без відповіді");
         cleanup();
         renderSidebar(1, false, {reportCount: 0});
-        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        fireEvent.click(screen.getByRole("button", {name: "Модулі"}));
         expect(screen.getByRole("link", {name: "Чесна гра"})).toBeTruthy();
     });
 });

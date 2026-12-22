@@ -643,7 +643,7 @@ describe("big task progress columns", () => {
         const row = container.querySelector("tr[data-row='" + teamID(1) + "']")!;
         expect([...row.querySelectorAll("td.live-table__progress b")].map(cell => cell.textContent)).toEqual(["2/2", "0/3"]);
         expect(row.querySelectorAll("svg[aria-label]")).toHaveLength(1);
-        expect(container.querySelectorAll("svg[aria-label='Перша завершила завдання']")).toHaveLength(1);
+        expect(container.querySelectorAll("svg[aria-label='Перша завершила модуль']")).toHaveLength(1);
     });
 
     it("shows no columns without the switch or without the data", async () => {

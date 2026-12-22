@@ -74,7 +74,7 @@ describe("QuestionCorrectionDialog", () => {
     it("withdraws with the chosen mode", async () => {
         api.preview.mockResolvedValue(preview({Teams: [], TeamsNewlySolved: 0, AttemptsJudged: 0, TeamsInformed: 0}));
         mount();
-        fireEvent.click(await screen.findByLabelText(/Зняти питання/));
+        fireEvent.click(await screen.findByLabelText(/Зняти завдання/));
         fireEvent.click(screen.getByLabelText(/Анулювати розвʼязання/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         expect(await screen.findByText("Нічого не зміниться")).toBeTruthy();

@@ -109,7 +109,7 @@ it("names the running labs at the test-lab cap and stops only the one chosen, th
     const running = [{ID: "lab-studio", Name: "SQL injection", ExpiresAt: "2099-01-01T00:00:00Z"}, {ID: "lab-preview", Name: "Port scan", EventID: "other-event", ExpiresAt: "2099-01-01T00:00:00Z"}];
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({Status: {Code: 70963, Message: "limit", Context: {running}}, Data: null}), {status: 409}));
     fireEvent.click(screen.getByRole("button", {name: "Запустити середовище"}));
-    expect(await screen.findByText("«SQL injection» — у студії завдань")).toBeTruthy();
+    expect(await screen.findByText("«SQL injection» — у студії модулів")).toBeTruthy();
     expect(screen.getByText("«Port scan» — у тестовому режимі заходу")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fetchMock.mockResolvedValueOnce(new Response(null, {status: 204}));

@@ -28,9 +28,9 @@ beforeEach(() => {
 it("inherits defaults without loading the editable catalog", async () => {
     view();
     expect(await screen.findByText("Файл")).toBeTruthy();
-    expect(screen.getByText("Завдання за замовчуванням")).toBeTruthy();
+    expect(screen.getByText("Модулі за замовчуванням")).toBeTruthy();
     expect(api.catalog).not.toHaveBeenCalled();
-    expect(screen.getByRole("combobox", {name: "Завдання з каталогу"})).toBeTruthy();
+    expect(screen.getByRole("combobox", {name: "Модулі з каталогу"})).toBeTruthy();
     expect(screen.queryByRole("button", {name: "Відновити налаштування за замовчуванням"})).toBeNull();
 });
 
@@ -191,7 +191,7 @@ it("shows the empty state inside the dropdown only when nothing matches", async 
     api.catalog.mockResolvedValue([]);
     view();
     await openList();
-    expect(await within(screen.getByRole("listbox")).findByText("Завдань не знайдено.")).toBeTruthy();
+    expect(await within(screen.getByRole("listbox")).findByText("Модулів не знайдено.")).toBeTruthy();
 });
 
 it("lists a dynamic task the event cannot run greyed, with the reason and nothing to click", async () => {

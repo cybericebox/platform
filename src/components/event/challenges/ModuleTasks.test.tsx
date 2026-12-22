@@ -82,7 +82,7 @@ describe("choice answers", () => {
         open(task({type: "one", options}));
         fireEvent.click(screen.getByRole("radio", {name: "Порт 80"}));
         await send();
-        expect(screen.getByText("Варіанти відповіді змінилися. Оберіть ще раз.")).toBeTruthy();
+        expect(screen.getByText("Відповіді для вибору змінилися. Оберіть ще раз.")).toBeTruthy();
         expect((screen.getByRole("radio", {name: "Порт 80"}) as HTMLInputElement).checked).toBe(false);
     });
 
@@ -125,6 +125,8 @@ describe("theory", () => {
 
     it("builds the frame address from a well-formed id only", () => {
         expect(embedSrc(embed)).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+        // Vimeo is asked not to track the viewer.
+        expect(embedSrc({...embed, provider: "vimeo", video_id: "1084537"})).toBe("https://player.vimeo.com/video/1084537?dnt=1");
         expect(embedSrc({...embed, video_id: "../x?y"})).toBeNull();
     });
 
