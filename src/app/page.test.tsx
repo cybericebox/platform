@@ -49,6 +49,9 @@ import { IMPORT_JOBS_KEY, resetImportJobsForTests } from '@/lib/importJobs'
 import Page from './page'
 import { LIST_EXTRAS, OWNERSHIP } from '@/test/exerciseFixtures'
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/lib/consent", async importOriginal => ({...await importOriginal<typeof import("@/lib/consent")>(), functionalAllowed: () => true}))
+
 const mockList = vi.mocked(listExercisesPage)
 const mockTags = vi.mocked(listExerciseTags)
 const mockAuthors = vi.mocked(listExerciseAuthors)

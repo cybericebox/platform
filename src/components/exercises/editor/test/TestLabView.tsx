@@ -45,6 +45,8 @@ import { ParticipantTask, taskKindKey } from "./ParticipantTask"
 import { SchemaFull } from "./SchemaView"
 import { TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
 import { CONSOLE_PORT, participantValues, PENDING_STATUS, STATIC_STATUS } from "./taskValues"
+import { functionalAllowed } from "@/lib/consent"
+import { STORAGE_LAB_DOCK_SHOWN } from "@/lib/storageKeys"
 
 /** What the page was opened with: a running deploy, or a variant to start one for (and for how long). */
 export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null }
@@ -59,7 +61,7 @@ class DeployGoneError extends Error {}
 const ENDING_SOON_MS = 5 * 60000
 /** The panel sits beside the task from this width up; below it, it slides over the page. */
 const WIDE_QUERY = "(min-width: 1100px)"
-const DOCK_SHOWN_KEY = "cib_lab_dock_shown"
+const DOCK_SHOWN_KEY = STORAGE_LAB_DOCK_SHOWN
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -72,7 +74,7 @@ function useMedia(query: string): boolean {
 /** A value kept in localStorage; storage may be unavailable, then it just lives for the visit. */
 function usePersistedFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
   const [value, setValue] = useState(() => { try { const raw = window.localStorage.getItem(key); return raw === null ? initial : raw === "true" } catch { return initial } })
-  return [value, (next) => { setValue(next); try { window.localStorage.setItem(key, String(next)) } catch { /* best effort */ } }]
+  return [value, (next) => { setValue(next); try { if (functionalAllowed()) window.localStorage.setItem(key, String(next)) } catch { /* best effort */ } }]
 }
 
 /** The images a test start could not pull, each with its reason. */

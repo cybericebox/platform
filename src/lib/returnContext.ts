@@ -1,5 +1,6 @@
 import { adminOrigin, eventDomain, exercisesOrigin, mainHost } from "@/lib/origins"
 import { STORAGE_EXERCISES_RETURN } from "@/lib/storageKeys"
+import { functionalAllowed } from "@/lib/consent"
 
 // Return context: an event page (or admin) opens the catalog with ?return_to=<absolute
 // https URL>[&event=<eventID>] (older links: ?return=). The URL is only accepted on
@@ -49,7 +50,7 @@ export function readStoredReturnContext(): ReturnContext {
 
 function store(context: ReturnContext): void {
   try {
-    window.sessionStorage.setItem(STORAGE_EXERCISES_RETURN, JSON.stringify(context))
+    if (functionalAllowed()) window.sessionStorage.setItem(STORAGE_EXERCISES_RETURN, JSON.stringify(context))
   } catch { /* Storage may be disabled; the bar then lives for this page only. */ }
 }
 

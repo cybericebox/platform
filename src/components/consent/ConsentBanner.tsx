@@ -24,38 +24,32 @@ function subscribe(onChange: () => void) {
 // A primitive snapshot: "none" = no choice yet; "ssr" = server render, cookie unknown (render nothing).
 const snapshot = () => {
   const prefs = readConsent()
-  return prefs ? (prefs.analytics ? "granted" : "denied") : "none"
+  return prefs ? `${prefs.analytics ? "a" : "-"}${prefs.functional ? "f" : "-"}` : "none"
 }
 const serverSnapshot = () => "ssr"
 
-// A message with a {link} placeholder, the link inserted in place (t() has no rich variant).
+// A message with a {link} placeholder: split around it so the link is an element.
 function withLink(key: string, link: ReactNode) {
   const [before, after = ""] = t(key).split("{link}")
-  return (
-    <>
-      {before}
-      {link}
-      {after}
-    </>
-  )
+  return <>{before}{link}{after}</>
 }
 
-const BOX =
-  "fixed inset-x-2 bottom-2 z-(--ib-z-consent) mx-auto rounded-md border border-border bg-card text-sm leading-relaxed text-muted-foreground focus-visible:outline-2 focus-visible:outline-[var(--ib-action)] sm:inset-x-4 sm:bottom-4"
+const SHELL =
+  "fixed inset-x-2 bottom-2 z-(--ib-z-consent) mx-auto rounded-md border border-border bg-card text-sm text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ib-action)] sm:inset-x-4 sm:bottom-4"
+const LINK = "text-foreground underline underline-offset-[3px]"
 
 // Cookie consent in two layers, fixed to the bottom, non-blocking.
 // 1. Banner: a general line with the policy link and "Customize" (opens the panel), then two equal buttons:
 //    "Necessary only" and "Accept all" (refusing takes one step, like accepting).
-// 2. Panel: categories ("Necessary" — always on; "Analytics" — off by default),
-//    “Save choice” and “Accept all”.
-// The Cookie Policy link is NEXT_PUBLIC_COOKIES_URL; with it empty the link and the “Learn more” line are hidden by src/styles/cfg.css.
-// Shown when GA is configured and no choice exists; “Cookie settings” opens the panel.
+// 2. Panel: categories (Necessary — always on; Analytics — off by default),
+//    "Save choice" and "Accept all".
+// Shown when GA is configured and no choice exists; "Cookie settings" opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({ gaId }: { gaId?: string }) {
   const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
-  // null = follow the stored choice; "panel" = preferences open.
   const [layer, setLayer] = useState<"banner" | "panel" | null>(null)
   const [analytics, setAnalytics] = useState(false)
+  const [functional, setFunctional] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const returnToRef = useRef<HTMLElement | null>(null)
 
@@ -63,6 +57,7 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
     const onOpen = () => {
       returnToRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setAnalytics(readConsent()?.analytics ?? false)
+    setFunctional(readConsent()?.functional ?? false)
       setLayer("panel")
     }
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen)
@@ -86,19 +81,13 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
   }
 
   if (stored === "ssr") return null
-  const asking = shouldShowBanner(gaId, stored === "none" ? null : { analytics: stored === "granted" })
+  const asking = shouldShowBanner(stored === "none" ? null : { analytics: stored[0] === "a", functional: stored[1] === "f" })
   const shown = layer ?? (asking ? "banner" : null)
   if (!shown) return null
 
+  // New tab; the click must not reach any outer handler, so the banner/panel and its toggles stay.
   const policyLink = (
-    // New tab; the click must not reach any outer handler, so the banner/panel and its toggles stay.
-    <a
-      href={process.env.NEXT_PUBLIC_COOKIES_URL}
-      {...POLICY_LINK_ATTRS}
-      aria-label={t("consent.policyLinkNewTab")}
-      onClick={(e) => e.stopPropagation()}
-      className="cfg-cookies text-foreground underline underline-offset-[3px]"
-    >
+    <a href={process.env.NEXT_PUBLIC_COOKIES_URL} className={`cfg-cookies ${LINK}`} {...POLICY_LINK_ATTRS} aria-label={t("consent.policyLinkNewTab")} onClick={(e) => e.stopPropagation()}>
       {t("consent.policyLink")}
     </a>
   )
@@ -134,10 +123,6 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
     if (asking) setLayer("banner")
     else close()
   }
-  const categories = [
-    { key: "necessary", checked: true, disabled: true, onChange: () => {} },
-    { key: "analytics", checked: analytics, disabled: false, onChange: setAnalytics },
-  ]
 
   return (
     <div
@@ -147,30 +132,38 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
       aria-labelledby="cb-consent-title"
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={`${BOX} max-h-[calc(100dvh-2rem)] max-w-[360px] overflow-y-auto p-5`}
+      className={`${SHELL} max-h-[calc(100dvh-2rem)] max-w-[360px] overflow-y-auto p-5`}
     >
-      <p id="cb-consent-title" className="text-base font-semibold text-foreground">
-        {t("consent.panelTitle")}
-      </p>
+      <p id="cb-consent-title" className="text-base font-semibold text-foreground">{t("consent.panelTitle")}</p>
       <ul className="mt-3">
-        {categories.map((c) => (
-          <li key={c.key} className="flex items-center justify-between gap-4 border-t border-border py-3">
+        <li className="flex items-center justify-between gap-4 border-t border-border py-3">
+          <span>
+            <span className="block font-medium text-foreground">{t("consent.necessary.title")}</span>
+            <span className="block text-xs">{t("consent.necessary.text")}</span>
+          </span>
+          <Switch checked disabled onCheckedChange={() => {}} aria-label={t("consent.necessary.switch")} />
+        </li>
+        <li className="flex items-center justify-between gap-4 border-t border-border py-3">
+          <span>
+            <span className="block font-medium text-foreground">{t("consent.functional.title")}</span>
+            <span className="block text-xs">{t("consent.functional.text")}</span>
+          </span>
+          <Switch checked={functional} onCheckedChange={setFunctional} aria-label={t("consent.functional.title")} />
+        </li>
+        {gaId && (
+          <li className="flex items-center justify-between gap-4 border-t border-border py-3">
             <span>
-              <span className="block font-medium text-foreground">{t(`consent.${c.key}.title`)}</span>
-              <span className="block text-xs">{t(`consent.${c.key}.text`)}</span>
+              <span className="block font-medium text-foreground">{t("consent.analytics.title")}</span>
+              <span className="block text-xs">{t("consent.analytics.text")}</span>
             </span>
-            <Switch checked={c.checked} disabled={c.disabled} onCheckedChange={c.onChange} aria-label={t(c.key === "necessary" ? "consent.necessary.switch" : `consent.${c.key}.title`)} />
+            <Switch checked={analytics} onCheckedChange={setAnalytics} aria-label={t("consent.analytics.title")} />
           </li>
-        ))}
+        )}
       </ul>
       <p className="cfg-cookies border-t border-border pt-3 text-xs">{withLink("consent.policy", policyLink)}</p>
       <div className="mt-4 flex items-center justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => choose({ analytics })}>
-          {t("consent.saveChoice")}
-        </Button>
-        <Button type="button" size="sm" className="flex-1 sm:flex-none" onClick={() => choose(ACCEPT_ALL)}>
-          {t("consent.acceptAll")}
-        </Button>
+        <Button size="sm" variant="outline" className="flex-1 sm:flex-none" onClick={() => choose({ analytics: Boolean(gaId) && analytics, functional })}>{t("consent.saveChoice")}</Button>
+        <Button size="sm" className="flex-1 sm:flex-none" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
       </div>
     </div>
   )
