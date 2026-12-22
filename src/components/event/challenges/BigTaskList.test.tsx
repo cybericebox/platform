@@ -94,3 +94,13 @@ describe("BigTaskList", () => {
         expect(screen.getAllByRole("progressbar")).toHaveLength(1);
     });
 });
+
+describe("a task whose time is over", () => {
+    it("says so instead of the closing time, and still opens to be read", () => {
+        const tasks = buildBigTasks([question(A)], [info({ID: A, Name: "Gone", State: "over", Reason: "time", ClosesAt: "2026-10-01T14:00:00Z", Total: 1})]);
+        render(<BigTaskList tasks={tasks} eventFinish={null} onOpen={() => undefined} />);
+        expect(screen.getByText("Завершено")).toBeTruthy();
+        expect(screen.queryByText(/^до /)).toBeNull();
+        expect(screen.getByRole("link")).toBeTruthy();
+    });
+});

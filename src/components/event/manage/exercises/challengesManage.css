@@ -91,7 +91,7 @@ button.event-sortable__main{cursor:pointer}
 @media(max-width:900px){.event-group-order{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
   .event-task .event-task__row{flex-wrap:wrap}
-  .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;gap:2px}
+  .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;align-items:stretch;gap:2px}
   .event-task__row>.event-task__badges{order:1;flex-basis:100%}
   .event-task__badges:empty{display:none}
   .event-task__text strong{max-width:100%}
