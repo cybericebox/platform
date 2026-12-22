@@ -11,6 +11,7 @@ import { getExerciseCapabilities, type LabCapabilities } from "@/api/exercises/c
 import { getExercise, type Exercise } from "@/api/exercises/catalog"
 import { unavailableImagesOf, type ImageAvailability } from "@/api/exercises/imageCheck"
 import { getVersion, type NormalizedVariant, type VersionResources } from "@/api/exercises/versions"
+import { withInheritedLists } from "@/lib/linkedVariants"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { DeviceFailure } from "@/components/exercises/DeviceLiveInfo"
 import { NoRoomPanel } from "@/components/exercises/NoRoomPanel"
@@ -151,7 +152,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         const index = version.Variants.findIndex((candidate) => candidate.ID === variantId)
         if (index < 0) throw new DeployGoneError()
         if (cancelled) return
-        const variant = version.Variants[index]
+        // A linked variant shows what the participant gets: the answer lists it takes from its base too.
+        const stored = version.Variants[index]
+        const variant = withInheritedLists(stored, stored.LinkedTo ? version.Variants.find((candidate) => candidate.ID === stored.LinkedTo) : undefined)
         setSelected(variant.Tasks[0]?.ID ?? null)
         setItem(running)
         setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources } })

@@ -166,13 +166,14 @@ export function buildLinked(variants: VariantFormValues[], baseIdx: number, own:
   return fills.map((fill, k) => {
     const created = newLinkedVariant(base, variants.length + k + 1, {
       Note: "",
-      // The server takes none of these from the base, so what is not the variant's own is copied here: listed answers,
-      // files, and templates (a fixed value may not repeat within a base and its linked variants).
+      // Listed answers stay empty: the variant takes the base's. The server takes neither files nor values from the
+      // base, so what is not the variant's own is copied here: files and templates (a fixed value may not repeat within a
+      // base and its linked variants).
       Tasks: base.Tasks.map((task, position) => {
-        const { Values, Accept, Pattern, Options, Pairs, Distractors } = task.Check.Answer
+        const { Values } = task.Check.Answer
         const templates = Values.every((value) => value.startsWith(TEMPLATE_PREFIX)) ? Values : []
         return {
-          Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : templates, Accept, Pattern, Options, Pairs, Distractors } },
+          Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : templates } },
           Attachments: own.files[position] ? (fill.files[position] ?? []) : task.Attachments,
         }
       }),

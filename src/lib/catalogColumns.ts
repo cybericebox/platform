@@ -22,7 +22,7 @@ export const NAME_COLUMN = "name"
  * takes the space the other columns leave; once the user sets it, it is exact too and an empty filler takes the rest.
  * The shown-by-default columns with the selection box add up to 986px, so they fit the table block of a 1280px screen.
  */
-export const COLUMN_WIDTH: Record<CatalogColumn, number> = { access: 124, status: 104, subtasks: 150, variants: 120, author: 120, updated: 124, difficulty: 150, tags: 180, owner: 160 }
+export const COLUMN_WIDTH: Record<CatalogColumn, number> = { access: 124, status: 136, subtasks: 150, variants: 120, author: 120, updated: 124, difficulty: 150, tags: 180, owner: 160 }
 export const NAME_WIDTH = 200
 export const NAME_MIN_WIDTH = 200
 export const NAME_MAX_WIDTH = 900

@@ -18,6 +18,36 @@ function clone<T>(value: T): T {
   return structuredClone(value)
 }
 
+type Listed = { Type?: string; Values?: string[]; Accept?: string[]; Pattern?: string; Options?: unknown[]; Pairs?: unknown[]; Distractors?: unknown[] }
+
+/**
+ * The lists a task of a linked variant takes from its base (mirrors the backend's takeKey): spellings and pattern,
+ * options, or the matching table, when the variant lists nothing of its own. Values are never inherited.
+ * null = the variant answers on its own.
+ */
+export function inheritedLists<A extends Listed>(own: A | null | undefined, base: A | null | undefined): Partial<Pick<A, "Accept" | "Pattern" | "Options" | "Pairs" | "Distractors">> | null {
+  if (!base) return null
+  if (base.Type === "text") {
+    const listed = (answer: A | null | undefined) => Boolean(answer?.Pattern || answer?.Accept?.some((value) => value.trim()))
+    return listed(base) && !listed(own) && !own?.Values?.length ? clone({ Accept: base.Accept, Pattern: base.Pattern }) : null
+  }
+  if (base.Type === "one" || base.Type === "many") return base.Options?.length && !own?.Options?.length ? clone({ Options: base.Options }) : null
+  if (base.Type === "match") return base.Pairs?.length && !own?.Pairs?.length && !own?.Distractors?.length ? clone({ Pairs: base.Pairs, Distractors: base.Distractors }) : null
+  return null
+}
+
+/** A linked variant as the participant gets it: the lists it inherits written into its tasks (by position). */
+export function withInheritedLists<V extends { Tasks: { Check: { Answer?: Listed | null } }[] }>(variant: V, base: V | null | undefined): V {
+  if (!base) return variant
+  return {
+    ...variant,
+    Tasks: variant.Tasks.map((task, position) => {
+      const lists = task.Check.Answer && inheritedLists(task.Check.Answer, base.Tasks[position]?.Check.Answer)
+      return lists ? { ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, ...lists } } } : task
+    }),
+  }
+}
+
 /** Backend matchLinkedTask: by task id when the base id is set, else by position. */
 function matchOwnTask(tasks: VariantFormValues["Tasks"], baseId: string, position: number) {
   if (baseId) {
