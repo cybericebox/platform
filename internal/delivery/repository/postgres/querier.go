@@ -1446,6 +1446,7 @@ type Querier interface {
 	ListEventSolutionAttempts(ctx context.Context, arg ListEventSolutionAttemptsParams) ([]ListEventSolutionAttemptsRow, error)
 	ListEventStageRuntimeMemberships(ctx context.Context, eventID uuid.UUID) ([]ListEventStageRuntimeMembershipsRow, error)
 	// The chosen teams of a part, with their names, the moderators' own team left out.
+	// The name is the public one: in an individual event the pseudonym or the name of the person, never the technical name of the solo team.
 	ListEventStageTeams(ctx context.Context, arg ListEventStageTeamsParams) ([]ListEventStageTeamsRow, error)
 	// Order is time: stages never overlap.
 	ListEventStages(ctx context.Context, eventID uuid.UUID) ([]EventStage, error)
