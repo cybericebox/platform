@@ -558,6 +558,23 @@ func (q *Queries) LockEventTeamForReport(ctx context.Context, arg LockEventTeamF
 	return id, err
 }
 
+const lockFairPlayReport = `-- name: LockFairPlayReport :one
+SELECT id FROM fair_play_reports WHERE id = $1 AND event_id = $2 FOR UPDATE
+`
+
+type LockFairPlayReportParams struct {
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// The report of an event, locked for the transaction: two people opening a case from it go one after the other.
+func (q *Queries) LockFairPlayReport(ctx context.Context, arg LockFairPlayReportParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockFairPlayReport, arg.ID, arg.EventID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const markFairPlayCaseNotified = `-- name: MarkFairPlayCaseNotified :execrows
 UPDATE fair_play_cases SET team_notified_at = $1
 WHERE id = $2 AND team_notified_at IS NULL AND team_message <> ''

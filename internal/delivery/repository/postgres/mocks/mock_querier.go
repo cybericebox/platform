@@ -15252,6 +15252,21 @@ func (mr *MockQuerierMockRecorder) LockExerciseTestDeploysOf(ctx, owner any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockExerciseTestDeploysOf", reflect.TypeOf((*MockQuerier)(nil).LockExerciseTestDeploysOf), ctx, owner)
 }
 
+// LockFairPlayReport mocks base method.
+func (m *MockQuerier) LockFairPlayReport(ctx context.Context, arg postgres.LockFairPlayReportParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockFairPlayReport", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// LockFairPlayReport indicates an expected call of LockFairPlayReport.
+func (mr *MockQuerierMockRecorder) LockFairPlayReport(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockFairPlayReport", reflect.TypeOf((*MockQuerier)(nil).LockFairPlayReport), ctx, arg)
+}
+
 // LockResourceCalendar mocks base method.
 func (m *MockQuerier) LockResourceCalendar(ctx context.Context) error {
 	m.ctrl.T.Helper()

@@ -83,6 +83,10 @@ FROM fair_play_reports r
          JOIN event_teams t ON t.id = r.team_id
 WHERE r.id = sqlc.arg(id) AND r.event_id = sqlc.arg(event_id);
 
+-- name: LockFairPlayReport :one
+-- The report of an event, locked for the transaction: two people opening a case from it go one after the other.
+SELECT id FROM fair_play_reports WHERE id = sqlc.arg(id) AND event_id = sqlc.arg(event_id) FOR UPDATE;
+
 -- name: AnswerFairPlayReport :one
 -- One answer; no row when it is answered already.
 UPDATE fair_play_reports

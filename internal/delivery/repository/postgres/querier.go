@@ -2232,6 +2232,8 @@ type Querier interface {
 	LockExerciseImportUpload(ctx context.Context, id uuid.UUID) (MediaUpload, error)
 	// Serializes the "one active test lab per user" check and insert of one owner until the transaction ends.
 	LockExerciseTestDeploysOf(ctx context.Context, owner string) error
+	// The report of an event, locked for the transaction: two people opening a case from it go one after the other.
+	LockFairPlayReport(ctx context.Context, arg LockFairPlayReportParams) (uuid.UUID, error)
 	// Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 	// transaction ends: no two admissions see the same free room.
 	LockResourceCalendar(ctx context.Context) error

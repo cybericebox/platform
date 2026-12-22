@@ -346,6 +346,13 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	// The report is locked first: a second call (another organiser, a double click) waits and then finds the case the first one made.
+	if _, err = txRepo.LockFairPlayReport(txCtx, postgres.LockFairPlayReportParams{ID: reportID, EventID: eventID}); err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayReportNotFound.Err()
+		}
+		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the report").Err()
+	}
 	r, err := u.getFairPlayReport(txCtx, txRepo, eventID, reportID)
 	if err != nil {
 		return FairPlayCaseDetailView{}, err

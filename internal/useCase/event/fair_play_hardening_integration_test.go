@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -68,4 +69,29 @@ func TestRequirementNobodyDecidesOnTheirOwn(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.uc.ReviewEventFormDelivery(ctx, f.eventID, formID, f.captainID, event.ReviewAccept, "", mate)
 	require.NoError(t, err, "somebody else decides")
+}
+
+// "Open a case" from one report pressed by several people at once: every call gets the one case.
+func TestFairPlayOpenCaseFromAReportTwiceAtOnce(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	report, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "x"})
+	require.NoError(t, err)
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	ids := make([]string, 8)
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			opened, openErr := f.uc.OpenFairPlayCaseFromReport(ctx, f.eventID, report.ID, f.ownerID)
+			errs[i], ids[i] = openErr, opened.ID.String()
+		}()
+	}
+	wg.Wait()
+	for i := range errs {
+		require.NoError(t, errs[i])
+		require.Equal(t, ids[0], ids[i], "one case for every call")
+	}
+	require.Len(t, f.cases(t, event.FairPlayCaseFilter{}), 1)
 }
