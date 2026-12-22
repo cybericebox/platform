@@ -6283,7 +6283,7 @@
   "manage.stages.rating.nobody": "Нікого.",
   "manage.stages.rating.list": "Команди за рейтингом",
   "manage.stages.rating.tied": "Однаковий рейтинг на межі:",
-  "manage.stages.rating.apply": "Обрати ({count})",
+  "manage.stages.rating.apply": "Взяти ({count})",
   "manage.stages.teams.sources": "Звідки взяти команди",
   "manage.stages.teams.search": "Пошук команди",
   "manage.stages.teams.noMatch": "Таких команд немає",

@@ -160,9 +160,9 @@ describe("teams of a stage", () => {
         await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", id(2), {from: "event", top: 2}));
         expect(await within(rating).findByText("Підсумки заморожено для учасників: список на зараз.")).toBeTruthy();
         expect(within(rating).getByRole("list", {name: "Команди за рейтингом"}).textContent).toContain("Альфа");
-        expect(within(rating).getByRole("button", {name: "Обрати (2)"})).toBeTruthy();
+        expect(within(rating).getByRole("button", {name: "Взяти (2)"})).toBeTruthy();
         fireEvent.click(within(rating).getByRole("checkbox", {name: /Гамма/}));
-        fireEvent.click(within(rating).getByRole("button", {name: "Обрати (3)"}));
+        fireEvent.click(within(rating).getByRole("button", {name: "Взяти (3)"}));
         await waitFor(() => expect(api.setTeams).toHaveBeenCalledWith("e1", id(2), {Mode: 1, TeamIDs: [id(101), id(102), id(103)], Confirm: false, ReasonCode: "top_of_rating"}));
     });
 
