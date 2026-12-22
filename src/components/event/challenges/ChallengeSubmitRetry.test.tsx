@@ -34,7 +34,7 @@ const modal = (challenge: typeof open) => <QueryClientProvider client={client}>
 function renderModal() {
     return render(modal(open));
 }
-const flag = () => screen.getByLabelText("Прапор") as HTMLInputElement;
+const flag = () => screen.getByLabelText("Відповідь") as HTMLInputElement;
 const keys = () => api.submit.mock.calls.map(call => call[3]);
 async function send(answer: string) {
     fireEvent.change(flag(), {target: {value: answer}});

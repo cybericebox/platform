@@ -40,7 +40,7 @@ describe("the page of a big task", () => {
         expect(screen.getByText("Which file is it?")).toBeTruthy();
         expect(document.querySelector(".ib-cmodal__meta")?.textContent).not.toContain("100");
         expect(document.querySelector(".ib-cmodal__close")).toBeNull();
-        expect(screen.getByRole("textbox", {name: "Прапор"})).toBeTruthy();
+        expect(screen.getByRole("textbox", {name: "Відповідь"})).toBeTruthy();
     });
     it("switches the question and keeps it in the address", () => {
         open([question(1), question(2)]);

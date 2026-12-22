@@ -52,7 +52,7 @@ it("renders static downloads, unlocks actual hints, submits and reads only own p
     fireEvent.click(screen.getByRole("button", {name: /^Відкрити підказку/}));
     expect(await screen.findByText("Server hint")).toBeTruthy();
     fetchMock.mockResolvedValueOnce(reply({Correct: true}));
-    fireEvent.change(screen.getByLabelText("Прапор"), {target: {value: "ICE{test}"}});
+    fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "ICE{test}"}});
     fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));
     await waitFor(() => expect(onAccepted).toHaveBeenCalled());
     fetchMock.mockResolvedValueOnce(reply({Items: [], Total: 0}));
