@@ -1,0 +1,66 @@
+{
+  "cookieName": "cib_consent",
+  "maxAge": 31536000,
+  "read": [
+    {
+      "cookie": "cib_consent=analytics:granted,functional:granted",
+      "prefs": {
+        "analytics": true,
+        "functional": true
+      }
+    },
+    {
+      "cookie": "cib_theme=dark; cib_consent=analytics:denied,functional:granted",
+      "prefs": {
+        "analytics": false,
+        "functional": true
+      }
+    },
+    {
+      "cookie": "cib_consent=analytics:granted,functional:denied",
+      "prefs": {
+        "analytics": true,
+        "functional": false
+      }
+    },
+    {
+      "cookie": "cib_consent=analytics:denied,functional:denied",
+      "prefs": {
+        "analytics": false,
+        "functional": false
+      }
+    },
+    {
+      "cookie": "cib_consent=analytics:granted",
+      "prefs": null
+    },
+    {
+      "cookie": "cib_consent=analytics:denied",
+      "prefs": null
+    },
+    {
+      "cookie": "xcib_consent=analytics:granted,functional:granted",
+      "prefs": null
+    },
+    {
+      "cookie": "",
+      "prefs": null
+    }
+  ],
+  "write": [
+    {
+      "prefs": {
+        "analytics": true,
+        "functional": true
+      },
+      "cookie": "cib_consent=analytics:granted,functional:granted; path=/; max-age=31536000; SameSite=Lax; domain=.example.test; Secure"
+    },
+    {
+      "prefs": {
+        "analytics": false,
+        "functional": false
+      },
+      "cookie": "cib_consent=analytics:denied,functional:denied; path=/; max-age=31536000; SameSite=Lax; domain=.example.test; Secure"
+    }
+  ]
+}

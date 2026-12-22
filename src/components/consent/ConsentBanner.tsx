@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { t } from "@/i18n/t"
 import {
   ACCEPT_ALL,
+  NECESSARY_ONLY,
   CONSENT_CHANGE_EVENT,
   CONSENT_OPEN_EVENT,
   POLICY_LINK_ATTRS,
@@ -14,6 +15,7 @@ import {
   shouldShowBanner,
   type ConsentPrefs,
 } from "@/lib/consent"
+import "@/styles/consent.css"
 
 function subscribe(onChange: () => void) {
   window.addEventListener(CONSENT_CHANGE_EVENT, onChange)
@@ -37,10 +39,11 @@ const SHELL =
 const LINK = "text-foreground underline underline-offset-[3px]"
 
 // Cookie consent in two layers, fixed to the bottom, non-blocking.
-// 1. Banner: a general line, "Customize" and "Accept all".
-// 2. Panel: categories (Necessary — always on; Analytics — off by default),
+// 1. Banner: a general line with the policy link and "Customize" (opens the panel), then two equal buttons:
+//    "Necessary only" and "Accept all" (refusing takes one step, like accepting).
+// 2. Panel: categories (Necessary — always on; Functional and Analytics — off by default; Analytics only when GA is configured),
 //    "Save choice" and "Accept all".
-// Shown when GA is configured and no choice exists; "Cookie settings" opens the panel.
+// Shown until a choice exists; "Cookie settings" opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({ gaId }: { gaId?: string }) {
   const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
@@ -54,7 +57,7 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
     const onOpen = () => {
       returnToRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setAnalytics(readConsent()?.analytics ?? false)
-    setFunctional(readConsent()?.functional ?? false)
+      setFunctional(readConsent()?.functional ?? false)
       setLayer("panel")
     }
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen)
@@ -63,7 +66,8 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
 
   // The panel was opened on request: move focus into it. Shown on load: leave focus where it is.
   useEffect(() => {
-    if (layer === "panel") rootRef.current?.focus()
+    // stepping from the panel back to the banner keeps focus inside the consent UI
+    if (layer === "panel" || layer === "banner") rootRef.current?.focus()
   }, [layer])
 
   const close = () => {
@@ -89,18 +93,26 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
   )
 
   if (shown === "banner") {
+    // phones: one short line; the policy link is its first words
+    const policyLinkShort = (
+      <a href={process.env.NEXT_PUBLIC_COOKIES_URL} className="cfg-cookies" {...POLICY_LINK_ATTRS} aria-label={t("consent.policyLinkShortNewTab")} onClick={(e) => e.stopPropagation()}>
+        {t("consent.policyLinkShort")}
+      </a>
+    )
+    const [shortBefore, shortAfter = ""] = t("consent.textShort").split("{link}")
     return (
-      <div
-        ref={rootRef}
-        role="region"
-        aria-label={t("consent.label")}
-        tabIndex={-1}
-        className={`${SHELL} flex max-w-[880px] flex-col items-stretch gap-3 px-5 py-4 sm:flex-row sm:items-center sm:gap-6`}
-      >
-        <p className="min-w-0 flex-1">{withLink("consent.text", policyLink)}</p>
-        <div className="flex flex-none gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
-          <Button size="sm" variant="outline" onClick={() => setLayer("panel")}>{t("consent.customize")}</Button>
-          <Button size="sm" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
+      <div ref={rootRef} className="cb-consent" role="dialog" aria-modal="false" aria-label={t("consent.label")} aria-live="polite" tabIndex={-1}>
+        <p className="cb-consent__text">
+          <span className="cb-consent__full">{withLink("consent.text", policyLink)}</span>
+          <span className="cb-consent__short">{shortBefore}{policyLinkShort}{shortAfter}</span>
+          <span className="cb-consent__sep" aria-hidden="true">·</span>
+          <button type="button" className="cb-consent__more" onClick={() => setLayer("panel")}>
+            {t("consent.customize")}
+          </button>
+        </p>
+        <div className="cb-consent__actions">
+          <Button type="button" onClick={() => choose(NECESSARY_ONLY)}>{t("consent.necessaryOnly")}</Button>
+          <Button type="button" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
         </div>
       </div>
     )
