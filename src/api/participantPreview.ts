@@ -2,7 +2,7 @@ import {z} from "zod";
 import {trackPreviewRunStart} from "./previewRunLifecycle";
 import {readApiError, readRetryAfter} from "@/api/apiErrors";
 import {LabRuntimeSchema} from "@/api/manageLabs";
-import {hintSchema, ownBoardSchema, ParticipantChallengeError, solvesPageSchema, submissionSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {hintSchema, ownBoardSchema, ParticipantChallengeError, solvesPageSchema, submissionSchema, type OwnChallenge, type AnswerInput} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
 
@@ -39,7 +39,7 @@ export async function getPreviewBoard(eventID: string) {
         return {...task, PreviewTaskID: task.EventChallengeID, ID: `${task.PreviewSelectionID}:${task.ID}`, EventChallengeID: `${task.PreviewSelectionID}:${task.EventChallengeID}`};
     })};
 }
-export const submitPreviewFlag = (eventID: string, task: PreviewTask, Flag: string) => request(eventID, `${taskPath(task)}/submit`, submissionSchema, "POST", {Flag});
+export const submitPreviewFlag = (eventID: string, task: PreviewTask, answer: AnswerInput) => request(eventID, `${taskPath(task)}/submit`, submissionSchema, "POST", typeof answer === "string" ? {Flag: answer} : answer);
 export const unlockPreviewHint = (eventID: string, task: PreviewTask, hintID: string) => request(eventID, `${taskPath(task)}/hints/${encodeURIComponent(hintID)}/unlock`, hintSchema, "POST");
 export async function getPreviewSolves(eventID: string, task: PreviewTask) {
     const page = await request(eventID, `${taskPath(task)}/solves`, solvesPageSchema);

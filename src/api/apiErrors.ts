@@ -81,6 +81,8 @@ export const ApiErrorCode = {
     AnswerTooLong: 1937,
     AttemptLimitInvalid: 1938,
     AttemptLimitReached: 1939,
+    // The chosen items are not those of the task any more (it was corrected meanwhile); no attempt is spent.
+    AnswerInvalid: 1942,
     ImageTooManyPixels: 1004,
     ImageUnreadable: 1005,
     PresetNested: 226,

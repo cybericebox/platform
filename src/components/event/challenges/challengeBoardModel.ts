@@ -57,9 +57,13 @@ export function buildGroups(challenges: OwnChallenge[]): BoardGroup[] {
         .map(group => ({...group, challenges: [...group.challenges].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"))}));
 }
 
+// A theory task is only read: it has no points and counts nowhere; a practice task is done when solved.
+export const isTheory = (challenge: Pick<OwnChallenge, "Snapshot">) => challenge.Snapshot.kind === "theory";
+export const isDone = (challenge: Pick<OwnChallenge, "Snapshot" | "Read" | "SolvedAt">) => isTheory(challenge) ? !!challenge.Read : !!challenge.SolvedAt;
+
 // What the team has done with a task, whatever its stage says: closed is a task of a closed stage that is not solved; the rest is open.
 export function boardStatus(challenge: OwnChallenge, stages: BoardStage[] = []): Exclude<BoardStatus, ""> {
-    if (challenge.SolvedAt) return "solved";
+    if (isDone(challenge)) return "solved";
     return challenge.Closed || stageOf(challenge, stages)?.State === "closed" ? "closed" : "open";
 }
 
@@ -68,7 +72,7 @@ const stageOf = (challenge: OwnChallenge, stages: BoardStage[]) => challenge.Sta
 // “Open” = can be solved now: not solved, not locked by an unmet prerequisite, and its stage (if any) is open. A stage the
 // board does not list yet has not opened.
 export function isSolvableNow(challenge: OwnChallenge, stages: BoardStage[]): boolean {
-    if (challenge.SolvedAt || challenge.Closed || challenge.Locked) return false;
+    if (isDone(challenge) || challenge.Closed || challenge.Locked) return false;
     return !challenge.StageID || stageOf(challenge, stages)?.State === "open";
 }
 
@@ -116,7 +120,8 @@ export function awardedPoints(challenge: Pick<OwnChallenge, "Points" | "AwardedP
 }
 
 export function solvedCount(challenges: OwnChallenge[]): string {
-    return `${challenges.filter(item => item.SolvedAt).length} / ${challenges.length}`;
+    const practice = challenges.filter(item => !isTheory(item));
+    return `${practice.filter(item => item.SolvedAt).length} / ${practice.length}`;
 }
 
 export function lockedLabel(challenge: OwnChallenge): string {

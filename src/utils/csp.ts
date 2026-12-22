@@ -73,7 +73,8 @@ export function buildCsp(nonce: string, env: CspEnv): string {
         "base-uri": ["'self'"],
         "form-action": ["'self'", ...labFormTargets(domain, env.NEXT_PUBLIC_LAB_DOMAINS)],
         "frame-ancestors": ["'none'"],
-        "frame-src": ["'none'"],
+        // The two video providers a theory task may embed, loaded only when the person asks for the video.
+        "frame-src": ["https://www.youtube-nocookie.com", "https://player.vimeo.com"],
         "worker-src": ["'self'", "blob:"],
         "manifest-src": ["'self'"],
     };
