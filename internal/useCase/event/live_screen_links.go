@@ -215,7 +215,20 @@ func (u *EventUseCase) GetLiveScreen(ctx context.Context, eventID uuid.UUID, tok
 	if err != nil {
 		return LiveScreenView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
-	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: toLiveScreenStages(stages)}, nil
+	return LiveScreenView{Event: info, ScreenID: display.ID, ScreenName: display.Name, Layout: display.Layout, Stages: toLiveScreenStages(publicStages(stages))}, nil
+}
+
+// publicStages are the parts a hall screen may name: all but a part that waits for its button (its plan is the organizer's).
+// A part for chosen teams stays: the screen of a final must show the final and its timer; only its tasks are not named.
+func publicStages(stages []eventModel.Stage) []eventModel.Stage {
+	out := make([]eventModel.Stage, 0, len(stages))
+	for _, stage := range stages {
+		if stage.StartMode == eventModel.StartByButton && stage.StartedAt == nil {
+			continue
+		}
+		out = append(out, stage)
+	}
+	return out
 }
 
 func toLiveScreenStages(stages []eventModel.Stage) []LiveScreenStageView {

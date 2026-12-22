@@ -1,6 +1,7 @@
 package eventChallengeModel
 
 import (
+	"net/http"
 	"strings"
 	"time"
 
@@ -84,6 +85,14 @@ var (
 	// ErrCorrectionChanged: the results moved since the organizer looked at the preview; he looks again.
 	ErrCorrectionChanged = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
 				WithMessage("The results changed since the preview, look at it again").WithDetailCode(64)
+	// ErrCorrectionPreviewBusy: another preview of this event is running; one at a time (HTTP 429, Retry-After).
+	ErrCorrectionPreviewBusy = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
+					WithMessage("Another preview of corrections of this event is running, try again in a moment").WithDetailCode(70).
+					WithHTTPCode(http.StatusTooManyRequests)
+	// ErrCorrectionPreviewTooSlow: the preview did not finish in its time (HTTP 429, Retry-After); the database was not held.
+	ErrCorrectionPreviewTooSlow = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
+					WithMessage("The preview takes too long, try again later").WithDetailCode(71).
+					WithHTTPCode(http.StatusTooManyRequests)
 	// ErrCorrectionNotFound: no such correction in the event.
 	ErrCorrectionNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).
 				WithMessage("Correction not found").WithDetailCode(65)

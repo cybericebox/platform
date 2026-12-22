@@ -11811,6 +11811,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/forms/{formID}/deliveries": {
             "get": {
+                "description": "A page, oldest first: 500 rows unless limit says otherwise (1..1000). The answer is the same list as before; when more follow, the header X-Next-Cursor carries the cursor to pass as cursor for the next page.",
                 "produces": [
                     "application/json"
                 ],
@@ -11832,6 +11833,18 @@ const docTemplate = `{
                         "name": "formID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "rows of the page, 1..1000 (default 500)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the X-Next-Cursor of the page before",
+                        "name": "cursor",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -11839,6 +11852,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        },
+                        "headers": {
+                            "X-Next-Cursor": {
+                                "type": "string",
+                                "description": "present when another page follows"
+                            }
                         }
                     }
                 }
@@ -16871,7 +16890,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/question-corrections/preview": {
             "post": {
-                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.",
+                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams. One preview of an event runs at a time and each has a short limit of time (8 s): a second one while another runs, or one that is too slow, answers 429 with Retry-After (71970, 71971).",
                 "consumes": [
                     "application/json"
                 ],
@@ -16917,6 +16936,12 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }

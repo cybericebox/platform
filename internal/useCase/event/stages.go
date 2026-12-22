@@ -474,6 +474,15 @@ func (u *EventUseCase) SetEventExerciseStage(ctx context.Context, eventID, event
 	if err = eventModel.CheckSetMove(from, to, now); err != nil {
 		return EventExerciseView{}, err
 	}
+	// The big tasks it waits for and the ones that wait for it must stay reachable for every team after the move.
+	world, err := u.loadAfterWorld(txCtx, txRepo, eventID)
+	if err != nil {
+		return EventExerciseView{}, err
+	}
+	world.stageOf[eventExerciseID] = stageID
+	if err = world.check(func(task, after uuid.UUID) bool { return task == eventExerciseID || after == eventExerciseID }); err != nil {
+		return EventExerciseView{}, err
+	}
 	if u.lifecycleControls {
 		all, err := eventLabAllocationRepo.New(txRepo).Labs(txCtx, eventID)
 		if err != nil {
