@@ -5,6 +5,7 @@ import {texts} from "./scenarios/texts";
 import {resultsPage} from "./scenarios/resultsPage";
 import {reminders} from "./scenarios/reminders";
 import {rights} from "./scenarios/rights";
+import {modules} from "./scenarios/modules";
 import {sweep} from "./scenarios/sweep";
 import {entrycode} from "./scenarios/entrycode";
 
@@ -18,4 +19,5 @@ resultsPage();
 reminders();
 rights();
 entrycode();
+modules();
 sweep();
