@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -183,6 +184,23 @@ func DefaultLiveLayout() LiveLayout {
 			partners("partners"),
 			{ID: "timer", Type: "timer", X: 10, Y: 1, W: 3, H: 1, Props: props()},
 		},
+	}
+}
+
+// BuiltinResultsLayout is the screen of the built-in results page: the table and, when the results settings show it, the
+// chart of the first places. It follows the settings; nothing of it is stored.
+func BuiltinResultsLayout(chart bool, chartTeams int) LiveLayout {
+	widgets := []LiveWidget{{ID: "table", Type: "table", X: 1, Y: 1, W: 12, H: 8, Props: map[string]json.RawMessage{}}}
+	if chart {
+		widgets = []LiveWidget{
+			{ID: "chart", Type: "chart", X: 1, Y: 1, W: 12, H: 5, Props: map[string]json.RawMessage{"lines": json.RawMessage(strconv.Itoa(clampInt(chartTeams, 1, liveChartLinesMax)))}},
+			{ID: "table", Type: "table", X: 1, Y: 6, W: 12, H: 7, Props: map[string]json.RawMessage{}},
+		}
+	}
+	return LiveLayout{
+		Version: 1, Theme: "light", Aspect: "4:3", RefreshSeconds: LiveRefreshDefault,
+		Screen: LiveScreen{Width: 1440, Height: 1080, Anchor: "full", TextScale: 1},
+		Grid:   LiveGrid{Cols: 12, Rows: 12}, Widgets: widgets,
 	}
 }
 

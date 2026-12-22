@@ -99,3 +99,30 @@ func (h *Handler) resultsBlock(ctx *gin.Context) {
 	ctx.Header("Cache-Control", "private, no-store")
 	response.AbortWithData(ctx, out)
 }
+
+// resultsScreen godoc
+// @Summary The built-in results page of the event
+// @Description The event identity and the layout the built-in page draws (table and, per settings, chart); the numbers come from GET /events/{id}/results without a block. 404 while the event has its own published page with a results block; the results settings decide who reads it.
+// @Tags events-self
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=liveScreenResponse}
+// @Router /events/{id}/results/screen [get]
+func (h *Handler) resultsScreen(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	view, err := h.useCase.ResultsPageScreen(ctx, eventID, resultsAccess(ctx, eventID))
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out, err := toLiveScreenResponse(view)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, out)
+}

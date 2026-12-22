@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -105,7 +106,7 @@ func (u *EventUseCase) publishResultsNotice(ctx context.Context, e eventModel.Ev
 	if publisher == nil {
 		return model.ErrPlatform.WithMessage("Event signals are not configured").Err()
 	}
-	payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.eventURL(e.Tag)}
+	payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.resultsURL(e.Tag)}
 	if err = publisher.Publish(txCtx, signalModel.TypeParticipantEventResultsPublished, &payload); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to publish the results notice").Err()
 	}
@@ -117,4 +118,13 @@ func (u *EventUseCase) publishResultsNotice(ctx context.Context, e eventModel.Ev
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to send the results notice").Err()
 	}
 	return nil
+}
+
+// resultsURL is the address of the results on the event site; it sends on to the organizers' own page when there is one.
+func (u *EventUseCase) resultsURL(tag string) string {
+	site := u.eventURL(tag)
+	if site == "" {
+		return ""
+	}
+	return strings.TrimSuffix(site, "/") + "/scoreboard"
 }

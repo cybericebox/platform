@@ -14,8 +14,9 @@ import (
 )
 
 // ResultsBlockRef names a results block of a published page. A reader who is
-// not staff reads results only through such a block: the page decides who
-// sees it, and the block's screen decides what is read.
+// not staff reads results through such a block (the page decides who sees it,
+// and the block's screen decides what is read), or, while no page of the event
+// has one, through the built-in results page (results_page.go).
 type ResultsBlockRef struct {
 	Slug    string
 	BlockID string
@@ -94,10 +95,15 @@ func (u *EventUseCase) resultsScope(ctx context.Context, eventID uuid.UUID, acce
 		return resultsScope{layout: display.Layout, cut: true}, err
 	case policy.manager:
 		return resultsScope{}, nil
-	case access.Block == nil:
-		return resultsScope{cut: true}, eventContentModel.ErrPageNotFound.Err()
 	}
-	display, err := u.blockDisplay(ctx, eventID, *access.Block, policy)
+	// A reader without a block is on the built-in results page.
+	var display eventContentModel.LiveDisplay
+	var err error
+	if access.Block == nil {
+		display, err = u.builtinDisplay(ctx, eventID, policy)
+	} else {
+		display, err = u.blockDisplay(ctx, eventID, *access.Block, policy)
+	}
 	if err != nil {
 		return resultsScope{cut: true}, err
 	}
@@ -144,6 +150,10 @@ func (u *EventUseCase) ResultsBlockScreen(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return LiveScreenView{}, err
 	}
+	return u.screenView(ctx, eventID, display)
+}
+
+func (u *EventUseCase) screenView(ctx context.Context, eventID uuid.UUID, display eventContentModel.LiveDisplay) (LiveScreenView, error) {
 	info, err := u.GetEventInfo(ctx, eventID)
 	if err != nil {
 		return LiveScreenView{}, err

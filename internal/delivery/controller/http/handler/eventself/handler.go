@@ -105,6 +105,7 @@ type (
 		ResolveLiveScreenToken(ctx context.Context, eventID uuid.UUID, token string) error
 		IsActiveLiveScreenToken(ctx context.Context, token string, now time.Time) bool
 		GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) (eventUseCase.ResultsSnapshotView, error)
+		ResultsPageScreen(ctx context.Context, eventID uuid.UUID, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 		ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 		OpenLiveResults(eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) eventUseCase.LiveResultsSubscription
 		GetOwnTeamResults(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.OwnTeamResultsView, error)
@@ -208,6 +209,7 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	))
 	{
 		results.GET("", h.resultsSnapshot)
+		results.GET("screen", h.resultsScreen)
 		results.GET("live", h.liveResults)
 		results.GET("changes", h.resultsChanges)
 	}

@@ -190,6 +190,7 @@ type ParticipantEventInfoView struct {
 	UseVPN              bool
 	CanViewResults      bool
 	ResultsAvailability ResultsAvailability
+	ResultsPage         ResultsPageChoice
 	CanViewParticipants bool
 	// Identity: RealName is the caller's profile name, DisplayName what other
 	// participants see (pseudonym when allowed and set).
@@ -389,7 +390,9 @@ type EventInfoView struct {
 	ScoreboardVisibility eventConfigModel.Visibility
 	// ResultsAvailability is the guest view (no manager or participant
 	// rights); approved participants read theirs from ParticipantEventInfoView.
-	ResultsAvailability    ResultsAvailability
+	ResultsAvailability ResultsAvailability
+	// ResultsPage says which results page the menu shows to a guest.
+	ResultsPage            ResultsPageChoice
 	ParticipantsVisibility eventConfigModel.Visibility
 	PreviewDescription     string
 	PreviewPicture         string

@@ -112,6 +112,7 @@ func TestGetApprovedParticipantInfoMatchesResultsAccess(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := newFormGateMock(ctrl)
+			q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			now := time.Now().UTC()

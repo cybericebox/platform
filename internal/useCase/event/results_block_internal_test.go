@@ -38,6 +38,7 @@ func resultsBlockFixture(t *testing.T, visibility eventContentModel.PageVisibili
 	q.EXPECT().GetEventLiveScreen(gomock.Any(), postgres.GetEventLiveScreenParams{ID: screenID, EventID: eventID}).
 		Return(postgres.EventLiveScreen{ID: screenID, EventID: eventID, Name: "main", Layout: layout}, nil).AnyTimes()
 	q.EXPECT().GetEventLiveScreen(gomock.Any(), gomock.Any()).Return(postgres.EventLiveScreen{}, pgx.ErrNoRows).AnyTimes()
+	q.EXPECT().ListEventPages(gomock.Any(), eventID).Return([]postgres.EventPage{row}, nil).AnyTimes()
 	return NewEventUseCase(Dependencies{Repo: q}), eventID, screenID
 }
 

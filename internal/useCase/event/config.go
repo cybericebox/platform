@@ -96,6 +96,9 @@ func (u *EventUseCase) GetApprovedParticipantInfo(ctx context.Context, eventID, 
 		HintChargeMode:      config.HintChargeMode,
 		BoardView:           config.BoardView,
 	}
+	if view.ResultsPage, err = u.resultsPageChoice(ctx, eventID, true); err != nil {
+		return ParticipantEventInfoView{}, err
+	}
 	if view.HasInfrastructureChallenges, err = u.hasInfrastructureChallenges(ctx, e); err != nil {
 		return ParticipantEventInfoView{}, err
 	}
@@ -341,6 +344,9 @@ func (u *EventUseCase) GetEventInfo(ctx context.Context, eventID uuid.UUID) (Eve
 		return EventInfoView{}, err
 	}
 	view := toEventInfoView(e, now, c, plan)
+	if view.ResultsPage, err = u.resultsPageChoice(ctx, eventID, false); err != nil {
+		return EventInfoView{}, err
+	}
 	view.LogoURL, err = u.EventLogoURL(ctx, eventID)
 	if err != nil {
 		return EventInfoView{}, err

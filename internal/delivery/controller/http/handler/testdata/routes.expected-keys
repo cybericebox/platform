@@ -474,6 +474,7 @@ GET    /api/events/:id/results | keys: - @ public(scoreboard,results) | data: ev
 GET    /api/events/:id/results/changes | keys: - @ public(scoreboard,results) | data: event.scoreboard.read | A.3 #111
 GET    /api/events/:id/results/live | keys: - @ public(scoreboard,results) | data: event.scoreboard.read | A.3 #112
 GET    /api/events/:id/results/participation | keys: anyOf(event.labs.moderator-team.use,(participant)) @ event(:id) | data: - | A.3 #398
+GET    /api/events/:id/results/screen | keys: - @ public(scoreboard,results) | data: event.scoreboard.read | A.3 #110
 GET    /api/events/:id/results/team | keys: (participant) @ event(:id) | data: - | A.3 #399
 GET    /api/events/:id/run/live | keys: (participant) @ event(:id) | data: - | A.3 #N53
 GET    /api/events/:id/solution-attempts | keys: event.attempts.read @ platform | data: event.attempts.answers.read | A.3 #113; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage

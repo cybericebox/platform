@@ -139,6 +139,7 @@ func TestParticipantEventInfoRequiresApprovalAndExposesVPNIntent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := newFormGateMock(ctrl)
+			q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := newUC(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
@@ -462,6 +463,7 @@ func TestGetEventConfig_ConcurrentCreateRace_ReturnsWinnerRow(t *testing.T) {
 func TestGetEventInfo_ComposesEventAndConfig(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)
+	q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())
 	t0 := time.Date(2026, 7, 12, 10, 0, 0, 0, time.UTC)
@@ -599,6 +601,7 @@ func TestParticipantEventInfoExposesBoardPresentationAndInfrastructure(t *testin
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := newFormGateMock(ctrl)
+			q.EXPECT().ListEventPages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, Media: newTemplateMediaFake(), Topologies: dynamicTopologyResolver{}})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).
