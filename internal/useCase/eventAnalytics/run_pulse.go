@@ -10,6 +10,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventAnalyticsRepo"
 	"github.com/cybericebox/backend/internal/model"
+	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 )
 
 // The run pulse is what the organisers' "Now" page reads while an event runs: one read instead of five. It is computed
@@ -145,9 +146,14 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 		if team.LastActivityAt != nil && asOf.Sub(*team.LastActivityAt) < quiet {
 			view.Teams.Active++
 		}
-		base := team.LastSolveAt
-		if base == nil {
-			base = team.EventStartAt
+		// A team with nothing left to solve, a team outside every running part and the break between parts are never
+		// stuck. The count starts at the later of the last solve and the opening of the part that runs for the team.
+		if !team.HasUnsolved {
+			continue
+		}
+		base := team.CountingSince
+		if team.LastSolveAt != nil && (base == nil || team.LastSolveAt.After(*base)) {
+			base = team.LastSolveAt
 		}
 		if base == nil || asOf.Before(*base) {
 			continue
@@ -199,15 +205,15 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 // stand engine writes) and the device it names, if any.
 func pulseReason(reason string) (code, device string) {
 	switch {
-	case strings.HasPrefix(reason, "ImageUnavailable"):
-		return PulseReasonImageUnavailable, strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(reason, "ImageUnavailable"), ":"))
-	case strings.HasPrefix(reason, "Laboratory status unavailable"):
+	case strings.HasPrefix(reason, eventStandModel.ReasonImageUnavailable):
+		return PulseReasonImageUnavailable, strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(reason, eventStandModel.ReasonImageUnavailable), ":"))
+	case strings.HasPrefix(reason, eventStandModel.ReasonStatusUnavailable):
 		return PulseReasonStatusUnavailable, ""
-	case strings.HasPrefix(reason, "Topology unavailable"):
+	case strings.HasPrefix(reason, eventStandModel.ReasonTopologyUnavailable):
 		return PulseReasonTopologyUnavailable, ""
-	case strings.HasPrefix(reason, "Bootstrap resolution failed"):
+	case strings.HasPrefix(reason, eventStandModel.ReasonBootstrapFailed):
 		return PulseReasonBootstrapFailed, ""
-	case strings.HasPrefix(reason, "Deploy failed"):
+	case strings.HasPrefix(reason, eventStandModel.ReasonDeployFailed):
 		return PulseReasonDeployFailed, ""
 	default:
 		return PulseReasonLabFailed, ""

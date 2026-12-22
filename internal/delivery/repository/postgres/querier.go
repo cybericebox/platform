@@ -1926,12 +1926,14 @@ type Querier interface {
 	ListRunPulseSameWrongAnswers(ctx context.Context, arg ListRunPulseSameWrongAnswersParams) ([]ListRunPulseSameWrongAnswersRow, error)
 	// Run pulse (organisers' "Now" page): the figures of a running event, read together and shared by every organiser.
 	// Only the competing teams count (event_team_visible, the same rule as the analytics; see event_analytics.sql).
-	// One row per counted team: the last sign of life, the last solve and the wrong attempts since that solve (or since
-	// the start of the event when the team has not solved anything yet).
+	// One row per counted team: the last sign of life, the last solve, the moment its counting starts (the latest opening of
+	// a part that runs for it; the start of the event for a task without a part) and the wrong attempts since the later of
+	// that moment and the last solve. has_unsolved: the team has an open task it has not solved; a team without one, a
+	// team outside every running part and the break between parts have nothing to be stuck on.
 	ListRunPulseTeams(ctx context.Context, arg ListRunPulseTeamsParams) ([]ListRunPulseTeamsRow, error)
-	// Published tasks that have been open for the teams for at least min_minutes and that no counted team has opened or
-	// tried. The moment a task opens is the latest of its part's start (the event's own start without a part) and its own
-	// time or button; a task behind another one ("after") is left out, nobody can reach it by itself.
+	// Published tasks that have been open for the teams of a running part for at least min_minutes and that no counted
+	// team has opened or tried. A task of a closed part, or of the break between parts, is not listed; a task behind
+	// another one ("after") is left out, nobody can reach it by itself.
 	ListRunPulseUnopened(ctx context.Context, arg ListRunPulseUnopenedParams) ([]ListRunPulseUnopenedRow, error)
 	// The labs of an event that still run in the given team groups (their cluster reservation is ending).
 	ListRunningEventTeamLabsInGroups(ctx context.Context, arg ListRunningEventTeamLabsInGroupsParams) ([]uuid.UUID, error)

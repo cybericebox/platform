@@ -27,7 +27,10 @@ type (
 		LastActivityAt *time.Time
 		// WrongAttempts are the wrong answers since the last solve (since the start without a solve).
 		WrongAttempts int64
-		EventStartAt  *time.Time
+		// CountingSince is the latest opening of a part that runs for the team (the start of the event for a task
+		// without a part); nil when nothing is open for it. HasUnsolved: an open task the team has not solved.
+		CountingSince *time.Time
+		HasUnsolved   bool
 	}
 
 	PulseSolves struct {
@@ -76,7 +79,7 @@ func (r *Repository) PulseTeams(ctx context.Context, eventID uuid.UUID, asOf tim
 	for _, row := range rows {
 		out = append(out, PulseTeam{
 			TeamID: row.TeamID, TeamName: row.TeamName, LastSolveAt: epochToNil(row.LastSolveAt),
-			LastActivityAt: epochToNil(row.LastActivityAt), WrongAttempts: row.WrongAttempts, EventStartAt: epochToNil(row.EventStartAt),
+			LastActivityAt: epochToNil(row.LastActivityAt), WrongAttempts: row.WrongAttempts, CountingSince: epochToNil(row.CountingSince), HasUnsolved: row.HasUnsolved,
 		})
 	}
 	return out, nil

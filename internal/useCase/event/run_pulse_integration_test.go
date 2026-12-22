@@ -166,6 +166,85 @@ func TestRunPulse_Rules(t *testing.T) {
 	}
 }
 
+// stage puts the exercise of a task into a part that opens and closes around the fake clock.
+func (p *pulseFixture) stage(t *testing.T, name string, opens, closes time.Time, challenges ...uuid.UUID) uuid.UUID {
+	t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	p.exec(t, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`, id, p.eventID, name, opens, closes, p.start)
+	for _, challenge := range challenges {
+		p.exec(t, `UPDATE event_exercises SET stage_id = $1 WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $2)`, id, challenge)
+	}
+	return id
+}
+
+// The count starts at the opening of the part that runs for the team, a team with nothing left to solve is never stuck,
+// a team outside the part does not count, and the break between parts has no stuck teams and no unopened tasks.
+func TestRunPulse_PartsAndNothingLeftToSolve(t *testing.T) {
+	p := newPulseFixture(t)
+	ctx := context.Background()
+	green, greenUser := p.team(t, "Green")
+	var blueUser, redUser uuid.UUID
+	for team, dst := range map[uuid.UUID]*uuid.UUID{p.blueID: &blueUser, p.redID: &redUser} {
+		if err := p.db.Pool.QueryRow(ctx, `SELECT captain_id FROM event_teams WHERE id = $1`, team).Scan(dst); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Day 1 opened an hour ago and closes in an hour, with both tasks; the event itself started two hours ago.
+	day1 := p.stage(t, "Day 1", p.clock.Add(-time.Hour), p.clock.Add(time.Hour), p.staticChallenge, p.infraOne)
+	blueTC := p.teamChallenge(t, p.blueID, p.staticChallenge)
+	redTC := p.teamChallenge(t, p.redID, p.staticChallenge)
+	greenTC := p.teamChallenge(t, green, p.staticChallenge)
+	blueInfra := p.teamChallenge(t, p.blueID, p.infraOne)
+	// Wrong answers before the part opened do not count; Red keeps failing inside it.
+	p.attempt(t, green, greenUser, greenTC, "ICE{early}", false, p.start.Add(5*time.Minute))
+	for i := 0; i < 11; i++ {
+		p.attempt(t, p.redID, redUser, redTC, "ICE{r"+string(rune('a'+i))+"}", false, p.clock.Add(-time.Duration(30-i)*time.Minute))
+	}
+	// Blue solves everything that is open for it long ago and then does nothing: nothing left to solve.
+	p.attempt(t, p.blueID, blueUser, blueTC, "ICE{x}", true, p.clock.Add(-50*time.Minute))
+	p.attempt(t, p.blueID, blueUser, blueInfra, "ICE{x}", true, p.clock.Add(-45*time.Minute))
+	p.exec(t, `UPDATE event_exercises SET stage_id = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, p.infraOne)
+	p.exec(t, `UPDATE event_challenges SET published = false WHERE id = $1`, p.infraOne) // only the static task is open
+
+	v, err := p.uc.GetRunPulse(ctx, p.eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Teams.Total != 3 {
+		t.Fatalf("teams = %+v", v.Teams)
+	}
+	if v.StuckTotal != 2 || v.Stuck[0].Name != "Red" || v.Stuck[1].Name != "Green" {
+		t.Fatalf("stuck = %+v (Blue has nothing left to solve)", v.Stuck)
+	}
+	if v.Stuck[0].MinutesWithoutSolve != 60 || v.Stuck[0].WrongAttempts != 11 || v.Stuck[1].WrongAttempts != 0 {
+		t.Fatalf("the count starts at the opening of the part: %+v", v.Stuck)
+	}
+
+	// A part for one team only: the others have no task open and do not count.
+	p.exec(t, `UPDATE event_stages SET participants_mode = 1 WHERE id = $1`, day1)
+	p.exec(t, `INSERT INTO event_stage_teams (stage_id, event_id, team_id, added_at) VALUES ($1, $2, $3, $4)`, day1, p.eventID, p.redID, p.start)
+	p.clock = p.clock.Add(11 * time.Second)
+	if v, err = p.uc.GetRunPulse(ctx, p.eventID); err != nil || v.StuckTotal != 1 || v.Stuck[0].Name != "Red" {
+		t.Fatalf("a team outside the part: %+v %v", v.Stuck, err)
+	}
+
+	// The break: the part is over and the next one has not opened. Nobody is stuck, nothing is unopened.
+	untouched := p.attach(t, false)
+	p.exec(t, `UPDATE event_exercises SET stage_id = $1 WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $2)`, day1, untouched)
+	p.clock = p.clock.Add(11 * time.Second)
+	if v, err = p.uc.GetRunPulse(ctx, p.eventID); err != nil || len(v.Unopened) != 1 || v.Unopened[0].ChallengeID != untouched || v.Unopened[0].OpenedForMinutes != 60 {
+		t.Fatalf("an untouched task of the running part is unopened: %+v %v", v.Unopened, err)
+	}
+	p.exec(t, `UPDATE event_stages SET opens_at = $2, closes_at = $3 WHERE id = $1`, day1, p.clock.Add(-2*time.Hour+time.Minute), p.clock.Add(-time.Minute))
+	p.clock = p.clock.Add(11 * time.Second)
+	if v, err = p.uc.GetRunPulse(ctx, p.eventID); err != nil {
+		t.Fatal(err)
+	}
+	if v.StuckTotal != 0 || len(v.Stuck) != 0 || len(v.Unopened) != 0 || v.Teams.Total != 3 {
+		t.Fatalf("break: stuck %+v unopened %+v teams %+v", v.Stuck, v.Unopened, v.Teams)
+	}
+}
+
 // 200 teams and 20 000 answers: the pulse is read in one go, shared for ten seconds.
 func TestRunPulse_ScaleAndCache(t *testing.T) {
 	p := newPulseFixture(t)
