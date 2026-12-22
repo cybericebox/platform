@@ -25,6 +25,34 @@ var videoIDRe = map[EmbedProvider]*regexp.Regexp{
 	EmbedVimeo:   regexp.MustCompile(`^[0-9]{6,12}$`),
 }
 
+// Limits of the media a theory task shows inside the page; a longer film is an embed.
+const (
+	MaxTheoryImageBytes = 5 << 20
+	MaxTheoryVideoBytes = 50 << 20
+)
+
+// ValidateContentSizes refuses a picture or a film of a theory task over its limit; size gives the bytes of a file.
+func (v Variant) ValidateContentSizes(size func(uuid.UUID) (int64, error)) error {
+	limits := map[ContentType]int64{ContentImage: MaxTheoryImageBytes, ContentVideo: MaxTheoryVideoBytes}
+	for _, task := range v.Tasks {
+		for i, block := range task.Content {
+			limit, limited := limits[block.Type]
+			if !limited {
+				continue
+			}
+			n, err := size(block.FileID)
+			if err != nil {
+				return err
+			}
+			if n > limit {
+				return forTask(ErrTheoryMediaTooLarge, task).WithPublicContext("field", fmt.Sprintf("content[%d].file", i+1)).
+					WithPublicContext("limit", limit).Err()
+			}
+		}
+	}
+	return nil
+}
+
 // HasFile reports whether the block shows a stored file.
 func (b ContentBlock) HasFile() bool {
 	return b.Type == ContentImage || b.Type == ContentVideo || b.Type == ContentFile

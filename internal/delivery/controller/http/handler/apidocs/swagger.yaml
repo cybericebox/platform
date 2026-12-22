@@ -9484,6 +9484,26 @@ definitions:
       IsAdmin:
         type: boolean
     type: object
+  exercise.answerCheckRequest:
+    properties:
+      Accept:
+        items:
+          type: string
+        type: array
+      IgnoreCase:
+        type: boolean
+      Pattern:
+        type: string
+      Trim:
+        type: boolean
+      Value:
+        type: string
+    type: object
+  exercise.answerCheckResponse:
+    properties:
+      Match:
+        type: boolean
+    type: object
   exercise.answerDTO:
     properties:
       Accept:
@@ -33129,6 +33149,38 @@ paths:
                   $ref: '#/definitions/exercise.accessSummaryResponse'
               type: object
       summary: What the caller may do in the exercises app
+      tags:
+      - exercises
+  /exercises/answer-check:
+    post:
+      consumes:
+      - application/json
+      description: Checks one typed answer against spellings and a pattern that are
+        not saved yet, the same way an answer is judged. Saves nothing.
+      parameters:
+      - description: spellings, pattern and the typed answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/exercise.answerCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.answerCheckResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Try an answer against accepted spellings and a pattern
       tags:
       - exercises
   /exercises/authors:

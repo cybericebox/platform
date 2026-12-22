@@ -245,6 +245,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// the editor settings: for who may author tasks somewhere (RequireAuthor), as the example archive
 		ex.GET("capabilities", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.capabilities)
 		ex.GET("flag-policy", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.flagPolicy)
+		// the editor's tester of a short text answer: pure, saves nothing
+		ex.POST("answer-check", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), self), h.requireAuthor, h.answerCheck)
 
 		// catalog proposals (admin review)
 		ex.GET("proposals", h.prot.Route(authz.AnyOf(authz.SourcePlatform, authz.ExercisesPublish), h.prot.RequirePermission(rbac.PermExercisesRead)), h.listProposals)

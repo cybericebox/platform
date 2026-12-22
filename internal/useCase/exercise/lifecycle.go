@@ -81,6 +81,9 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
+	if err = u.requireContentSizes(ctx, version.Variants); err != nil {
+		return VersionView{}, err
+	}
 	// Snapshot which secret fields the caller actually submitted BEFORE the
 	// merge fills blanks from the stored draft — merged values are ciphertext
 	// and must never be re-encrypted.
@@ -599,7 +602,8 @@ func inheritTaskKeys(tasks, first []exerciseModel.Task) {
 // the order the author listed them in.
 func assignItemIDs(answer *exerciseModel.AnswerCheck) {
 	give := func(id *uuid.UUID) {
-		if *id == uuid.Nil {
+		// A client's own id of another version (a time-ordered one above all) is replaced too.
+		if *id == uuid.Nil || id.Version() != uuid.V4 {
 			*id = uuid.Must(uuid.NewV4())
 		}
 	}

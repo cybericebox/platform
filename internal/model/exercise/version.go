@@ -572,8 +572,8 @@ func CollectFileIDs(variants []Variant) []uuid.UUID {
 	return ids
 }
 
-// EachFileRef calls fn for every stored file the variant names: the attachments of its tasks and the source files
-// of its devices' bootstrap. fn may change the reference in place.
+// EachFileRef calls fn for every stored file the variant names: the attachments of its tasks, the files of its theory
+// blocks and the source files of its devices' bootstrap. fn may change the reference in place.
 func (v *Variant) EachFileRef(fn func(*AttachmentRef)) {
 	for ti := range v.Tasks {
 		for ai := range v.Tasks[ti].Attachments {

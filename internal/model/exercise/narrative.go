@@ -80,7 +80,6 @@ func UnmarshalNarrative(raw []byte) (Narrative, error) {
 // FileIDs are the version's stored files: the ones its tasks attach and the cover.
 func (v ExerciseVersion) FileIDs() []uuid.UUID {
 	ids := CollectFileIDs(v.Variants)
-	ids = append(ids, contentFileIDs(v.Variants)...)
 	if v.Narrative.CoverFileID != nil {
 		ids = append(ids, *v.Narrative.CoverFileID)
 	}

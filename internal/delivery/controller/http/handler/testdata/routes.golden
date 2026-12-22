@@ -569,6 +569,7 @@ GET    /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:ind
 POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 POST   /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/try | gate: self | layers: - | keys: allOf(cyberbrain.runs.start) + anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)
 GET    /api/exercises/access | gate: self | layers: - | keys: (owner) @ object(rights)
+POST   /api/exercises/answer-check | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 GET    /api/exercises/authors | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
 PUT    /api/exercises/bulk/access | gate: exercises.write | layers: - | keys: exercises.audiences.update @ object(exercise)
 POST   /api/exercises/bulk/archive | gate: self | layers: - | keys: anyOf(exercises.update,event.exercises.update,(author)) @ object(exercise)

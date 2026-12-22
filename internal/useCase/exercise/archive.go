@@ -140,7 +140,19 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
-	return doc.toParsedWithImages(files, images)
+	parsed, err := doc.toParsedWithImages(files, images)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	for _, version := range parsed.Versions {
+		if err = contentSizes(version.Variants, func(id uuid.UUID) (int64, error) {
+			body, _ := lookupAttachment(&parsed, id)
+			return int64(len(body)), nil
+		}); err != nil {
+			return ParsedExerciseArchive{}, err
+		}
+	}
+	return parsed, nil
 }
 
 // decodeDocument reads exercise.yaml or exercise.json (by base name) into the document.

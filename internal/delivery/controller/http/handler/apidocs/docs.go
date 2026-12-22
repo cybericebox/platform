@@ -22781,6 +22781,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/answer-check": {
+            "post": {
+                "description": "Checks one typed answer against spellings and a pattern that are not saved yet, the same way an answer is judged. Saves nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Try an answer against accepted spellings and a pattern",
+                "parameters": [
+                    {
+                        "description": "spellings, pattern and the typed answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/exercise.answerCheckRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.answerCheckResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/authors": {
             "get": {
                 "produces": [
@@ -47924,6 +47976,37 @@ const docTemplate = `{
                     }
                 },
                 "IsAdmin": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "exercise.answerCheckRequest": {
+            "type": "object",
+            "properties": {
+                "Accept": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "IgnoreCase": {
+                    "type": "boolean"
+                },
+                "Pattern": {
+                    "type": "string"
+                },
+                "Trim": {
+                    "type": "boolean"
+                },
+                "Value": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerCheckResponse": {
+            "type": "object",
+            "properties": {
+                "Match": {
                     "type": "boolean"
                 }
             }

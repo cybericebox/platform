@@ -570,6 +570,7 @@ GET /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | refused
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/try | refused
 GET /api/exercises/access | refused
+POST /api/exercises/answer-check | refused
 GET /api/exercises/authors | refused
 PUT /api/exercises/bulk/access | refused
 POST /api/exercises/bulk/archive | refused
