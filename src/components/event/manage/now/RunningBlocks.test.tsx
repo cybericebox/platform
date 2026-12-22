@@ -90,3 +90,24 @@ describe("RunningBlocks", () => {
         expect(screen.queryByText("Нічна зміна")).toBeNull();
     });
 });
+
+describe("the forms that wait for a check", () => {
+    const waiting = (forms: Array<[number, string, number]>) => ({Count: forms.reduce((sum, form) => sum + form[2], 0), OldestSince: "2026-10-01T09:00:00Z", Forms: forms.map(([n, Title, Count]) => ({FormID: ID(n), Title, Count, Since: "2026-10-01T09:00:00Z"}))});
+    it("is one line with the number, leading to the form with the most waiting with the state chosen", async () => {
+        mount(pulse({WaitingChecks: waiting([[7, "Proof", 5], [8, "Waiver", 2]])}));
+        expect(await screen.findByText("Форми на перевірці")).toBeTruthy();
+        expect(screen.getByText("7")).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Перевірити"}).getAttribute("href")).toBe(`/manage/surveys?form=${ID(7)}&tab=answers&state=submitted`);
+    });
+    it("is not drawn when nothing waits, not even as a zero", async () => {
+        mount(pulse({WaitingChecks: waiting([])}));
+        await waitFor(() => expect(api.pulse).toHaveBeenCalled());
+        expect(screen.queryByText("Форми на перевірці")).toBeNull();
+        expect(document.querySelector(".event-now__blocks")).toBeNull();
+    });
+    it("is not drawn for who may not decide (the pulse has no such field)", async () => {
+        mount(pulse());
+        await waitFor(() => expect(api.pulse).toHaveBeenCalled());
+        expect(screen.queryByText("Форми на перевірці")).toBeNull();
+    });
+});
