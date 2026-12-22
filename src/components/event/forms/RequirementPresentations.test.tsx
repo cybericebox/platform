@@ -59,6 +59,13 @@ describe("RequirementPresentations", () => {
         // closed once: the same visit does not open it again, the banner names it instead
         expect(await screen.findByText("Заповніть форму «Анкета»")).toBeTruthy();
     });
+    it("the window opens with the focus on its first field", async () => {
+        state.pending.mockResolvedValue([pending(1, "Анкета", {Presentation: "modal"})]);
+        state.own.mockResolvedValue(form(1, "Анкета"));
+        mount();
+        const field = await screen.findByLabelText("Питання 1");
+        await waitFor(() => expect(document.activeElement).toBe(field));
+    });
     it("a window that blocks and cannot be dismissed has no close button; one at a time, the banner counts the rest", async () => {
         state.pending.mockResolvedValue([pending(1, "Перша", {Presentation: "modal", BlocksNow: true}), pending(2, "Друга", {Presentation: "modal"})]);
         state.own.mockResolvedValue(form(1, "Перша"));

@@ -6408,5 +6408,7 @@
   "requirements.banner.many.one": "Forms to fill in: {count}",
   "requirements.banner.many.few": "Forms to fill in: {count}",
   "requirements.banner.many.many": "Forms to fill in: {count}",
-  "requirements.banner.open": "Fill in"
+  "requirements.banner.open": "Fill in",
+  "challenges.blockedForm": "First fill in: {name}",
+  "challenges.blockedChecking": "The answer is being checked: {name}"
 }

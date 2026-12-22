@@ -46,7 +46,7 @@ export function RequirementPresentations({event}: {event: PublicEventInfo}) {
             }} onDismiss={() => setHidden(true)} />
         </div>}
         {windowItem && <DialogModal open closable={closable} onClose={() => close(windowItem)} size="md" title={windowItem.Form.Title}>
-            <RequirementForm key={windowItem.Form.ID} eventID={eventID} event={event} item={windowItem} hideTitle onSent={() => close(windowItem)} />
+            <RequirementForm key={windowItem.Form.ID} eventID={eventID} event={event} item={windowItem} hideTitle focusFirst onSent={() => close(windowItem)} />
         </DialogModal>}
     </>;
 }

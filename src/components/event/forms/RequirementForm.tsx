@@ -1,6 +1,6 @@
 "use client";
 
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {FORM_STATE_CONFLICT, getOwnEventForm, submitEventForm, type EventFormAnswers, type PendingEventForm} from "@/api/participantEventForms";
@@ -33,7 +33,7 @@ function present(value: EventFormAnswers[string] | undefined): boolean {
 
 // One delivered form: its questions (or the line that it waits for the organiser), the organiser's words when it came back,
 // the send. Used by the forms page and by the window of a requirement; `onSent` runs after a send that went through.
-export function RequirementForm({eventID, event, item, onSent, hideTitle = false}: {eventID: string; event: PublicEventInfo; item: PendingEventForm; onSent?: () => void; hideTitle?: boolean}) {
+export function RequirementForm({eventID, event, item, onSent, hideTitle = false, focusFirst = false}: {eventID: string; event: PublicEventInfo; item: PendingEventForm; onSent?: () => void; hideTitle?: boolean; focusFirst?: boolean}) {
     const queryClient = useQueryClient();
     const selected = item;
     const activeID = item.Form.ID;
@@ -43,6 +43,13 @@ export function RequirementForm({eventID, event, item, onSent, hideTitle = false
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const formRef = useRef<HTMLFormElement>(null);
     const form = useQuery({queryKey: ["event-own-form", eventID, activeID], queryFn: () => getOwnEventForm(eventID, activeID), retry: false});
+    // A window opens with the focus on its first field, not on the close button.
+    const ready = !!form.data && selected.State !== "submitted";
+    useEffect(() => {
+        if (!focusFirst || !ready) return;
+        const id = requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), textarea, select, [role=combobox]")?.focus());
+        return () => cancelAnimationFrame(id);
+    }, [focusFirst, ready]);
     const answers = drafts[activeID] ?? {};
     function update(key: string, value: EventFormAnswers[string]) {setDrafts(current => ({...current, [activeID]: {...current[activeID], [key]: value}}));}
 
