@@ -52,7 +52,8 @@ func (h *Handler) Init(r *gin.RouterGroup) {
 	stepUp := h.prot.RequireStepUp(secondFactorModel.StepUpWindow, false)
 
 	transfer := h.prot.Route(authz.AnyOf(scope, authz.EventOwnerTransfer, authz.EventsOwnerTransfer), nil)
-	r.Group("events/:id/manage/head", h.prot.RequirePermission(rbac.PermSelf)).PUT("", transfer, h.requireHeadTransfer, h.writable, stepUp, h.setHead)
+	head := r.Group("events/:id/manage/head", h.prot.RequirePermission(rbac.PermSelf))
+	head.PUT("", transfer, h.requireHeadTransfer, h.writable, stepUp, h.setHead)
 
 	staff := r.Group("events/:id/manage/staff", h.prot.RequirePermission(rbac.PermSelf))
 	staff.GET("", read, h.requireStaffRead, h.list)
