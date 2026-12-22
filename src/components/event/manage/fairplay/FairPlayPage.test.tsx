@@ -2,6 +2,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {ManageApiError} from "@/api/manage";
+import {fairplayError} from "@/api/manageFairplay";
 import {caseDetailSchema, caseItemSchema, reportSchema} from "@/api/manageFairplay";
 
 const manager = vi.hoisted(() => ({keys: undefined as string[] | undefined}));
@@ -77,6 +79,17 @@ describe("FairPlayPage", () => {
         fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Прапор іншої команди"}});
         fireEvent.click(screen.getByRole("button", {name: "Зберегти рішення"}));
         await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(10), {Outcome: 1, Reason: "Прапор іншої команди"}));
+    });
+    it("puts the server's error about the reason beside the reason", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]);
+        api.decide.mockRejectedValue(new ManageApiError(400, fairplayError.reason));
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        fireEvent.click(await screen.findByLabelText("Попередити"));
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Текст"}});
+        fireEvent.click(screen.getByRole("button", {name: "Зберегти рішення"}));
+        expect(await screen.findByText("Причина має бути від 1 до 1000 символів")).toBeTruthy();
+        expect(screen.getByLabelText("Причина").getAttribute("aria-invalid")).toBe("true");
     });
     it("asks once more before suspending a team", async () => {
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
