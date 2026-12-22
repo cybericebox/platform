@@ -2188,6 +2188,10 @@ definitions:
         type: boolean
       LabPolicy:
         $ref: '#/definitions/event.labPolicyResponse'
+      MaxChoiceAttempts:
+        description: 'MaxChoiceAttempts: the same limit for choice and matching tasks;
+          null = unlimited.'
+        type: integer
       MaxFlagAttempts:
         description: 'MaxFlagAttempts: wrong flag submissions allowed per team and
           task; null = unlimited. A task may override it.'
@@ -3685,6 +3689,13 @@ definitions:
       TeamID:
         type: string
     type: object
+  event.matchRequest:
+    properties:
+      Left:
+        type: string
+      Right:
+        type: string
+    type: object
   event.moderatorsBoardItemResponse:
     properties:
       AnswerMaxBytes:
@@ -3830,6 +3841,16 @@ definitions:
     properties:
       Answer:
         type: string
+      Matches:
+        items:
+          $ref: '#/definitions/event.matchRequest'
+        type: array
+      Options:
+        description: Options and Matches answer a choice or a matching task, as on
+          the participant board.
+        items:
+          type: string
+        type: array
     type: object
   event.moderatorsSubmitResponse:
     properties:
@@ -4221,6 +4242,14 @@ definitions:
     properties:
       Flag:
         type: string
+      Matches:
+        items:
+          $ref: '#/definitions/event.matchRequest'
+        type: array
+      Options:
+        items:
+          type: string
+        type: array
     type: object
   event.previewProxyRequest:
     properties:
@@ -5695,6 +5724,10 @@ definitions:
         type: boolean
       LabPolicy:
         $ref: '#/definitions/event.labPolicyRequest'
+      MaxChoiceAttempts:
+        description: MaxChoiceAttempts omitted keeps the current value; null clears
+          it (unlimited); otherwise 1..1000.
+        type: integer
       MaxFlagAttempts:
         description: MaxFlagAttempts omitted keeps the current value; null clears
           it (unlimited); otherwise 1..1000.
@@ -8359,6 +8392,13 @@ definitions:
       Revision:
         type: string
     type: object
+  eventself.matchRequest:
+    properties:
+      Left:
+        type: string
+      Right:
+        type: string
+    type: object
   eventself.ownBoardResponse:
     properties:
       BigTasks:
@@ -9156,6 +9196,17 @@ definitions:
     properties:
       Answer:
         type: string
+      Matches:
+        items:
+          $ref: '#/definitions/eventself.matchRequest'
+        type: array
+      Options:
+        description: |-
+          Options answers a one- or several-option task, Matches a matching table (every left item with one right item);
+          either stands instead of Answer. The ids are those of the task's snapshot.
+        items:
+          type: string
+        type: array
     type: object
   eventself.submitChallengeResponse:
     properties:

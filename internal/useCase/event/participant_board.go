@@ -688,6 +688,7 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 				}
 			}
 			view.Media, _ = teamChallengeModel.SnapshotMedia(challenge.Snapshot)
+			view.Snapshot = eventChallengeModel.OrderedFor(challenge.Snapshot, challenge.ID)
 		}
 		out = append(out, view)
 	}

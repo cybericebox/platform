@@ -503,6 +503,8 @@ type configResponse struct {
 	HintChargeMode string `json:"HintChargeMode"`
 	// MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.
 	MaxFlagAttempts *int32 `json:"MaxFlagAttempts"`
+	// MaxChoiceAttempts: the same limit for choice and matching tasks; null = unlimited.
+	MaxChoiceAttempts *int32 `json:"MaxChoiceAttempts"`
 	// Participant countdown on the challenges and results pages.
 	ShowStartCountdown     bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    bool  `json:"ShowFinishCountdown"`
@@ -546,6 +548,8 @@ type updateConfigRequest struct {
 	HintChargeMode *string `json:"HintChargeMode"`
 	// MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.
 	MaxFlagAttempts eventUseCase.OptionalLimit `json:"MaxFlagAttempts" swaggertype:"integer"`
+	// MaxChoiceAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.
+	MaxChoiceAttempts eventUseCase.OptionalLimit `json:"MaxChoiceAttempts" swaggertype:"integer"`
 	// Countdown fields omitted keep the current value.
 	ShowStartCountdown     *bool  `json:"ShowStartCountdown"`
 	ShowFinishCountdown    *bool  `json:"ShowFinishCountdown"`
@@ -1013,6 +1017,7 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		HintsDisabled:          v.HintsDisabled,
 		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
 		MaxFlagAttempts:        v.MaxFlagAttempts,
+		MaxChoiceAttempts:      v.MaxChoiceAttempts,
 		ShowStartCountdown:     v.Countdown.ShowStart,
 		ShowFinishCountdown:    v.Countdown.ShowFinish,
 		FinishCountdownMinutes: v.Countdown.FinishMinutes,
@@ -1046,6 +1051,7 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		BoardView:              parseBoardView(r.BoardView),
 		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
 		MaxFlagAttempts:        r.MaxFlagAttempts,
+		MaxChoiceAttempts:      r.MaxChoiceAttempts,
 		ShowStartCountdown:     r.ShowStartCountdown,
 		ShowFinishCountdown:    r.ShowFinishCountdown,
 		FinishCountdownMinutes: r.FinishCountdownMinutes,

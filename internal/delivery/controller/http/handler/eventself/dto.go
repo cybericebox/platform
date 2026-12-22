@@ -903,7 +903,25 @@ type transferCaptainRequest struct {
 
 type submitChallengeRequest struct {
 	Answer string `json:"Answer"`
+	// Options answers a one- or several-option task, Matches a matching table (every left item with one right item);
+	// either stands instead of Answer. The ids are those of the task's snapshot.
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
 }
+
+type matchRequest struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+func toChoice(options []uuid.UUID, matches []matchRequest) eventChallengeModel.Choice {
+	choice := eventChallengeModel.Choice{Options: options}
+	for _, match := range matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: match.Left, Right: match.Right})
+	}
+	return choice
+}
+
 type submitChallengeResponse struct {
 	Lab     *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
 	Correct bool                            `json:"Correct"`

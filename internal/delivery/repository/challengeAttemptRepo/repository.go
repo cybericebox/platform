@@ -2,6 +2,7 @@ package challengeAttemptRepo
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -291,6 +292,8 @@ type SolutionAttempt struct {
 	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document, empty for other
 	// answers) and BigTaskName the name of its big task.
 	QuestionText, BigTaskName string
+	// Snapshot and AnswerKey of the team's copy: they put an answer and what is right into words for the organizers.
+	Snapshot, AnswerKey json.RawMessage
 }
 
 func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt, error) {
@@ -304,7 +307,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	}
 	out := make([]SolutionAttempt, 0, len(rows))
 	for _, row := range rows {
-		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
+		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName, Snapshot: row.TeamSnapshot, AnswerKey: row.AnswerKey}
 		item.AttemptsAllowed, item.AttemptsUsed = limitState(row.AttemptsAllowed, row.AttemptsUsed, false).Max, row.AttemptsUsed
 		if row.Scored {
 			points := row.Points

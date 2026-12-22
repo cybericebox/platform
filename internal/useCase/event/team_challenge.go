@@ -89,7 +89,10 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err := challengeAttempt.CheckAnswerLength(canonicalAnswer, true); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer))
+	if in.Choice.TooLong() {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer + in.Choice.Identity()))
 	now := time.Now()
 	// A finish by hand that is being made is waited for, and this answer is judged against it.
 	txCtx, txRepo, unit, err := u.answerUnit(ctx, eventID)
@@ -186,8 +189,26 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		}
 	}
 	answerKind := eventChallengeModel.AnswerOfSnapshot(tc.Snapshot)
-	if err = challengeAttempt.CheckAnswerLength(canonicalAnswer, answerKind.Type == exerciseModel.AnswerTypeText); err != nil {
-		return SubmitChallengeResult{}, err
+	// A theory task is only read.
+	if eventChallengeModel.IsTheorySnapshot(tc.Snapshot) {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
+	choosing := eventChallengeModel.IsChoice(answerKind.Type)
+	switch {
+	case choosing:
+		if canonicalAnswer != "" {
+			return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		if canonicalAnswer, err = answerKind.CanonicalChoice(in.Choice); err != nil {
+			return SubmitChallengeResult{}, err
+		}
+		in.Answer = canonicalAnswer
+	case !in.Choice.Empty():
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	default:
+		if err = challengeAttempt.CheckAnswerLength(canonicalAnswer, answerKind.Type == exerciseModel.AnswerTypeText); err != nil {
+			return SubmitChallengeResult{}, err
+		}
 	}
 	// A reviewed question has no wrong answers to count: a person decides, so the attempt limit does not apply.
 	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators && !answerKind.Reviewed); err != nil {
@@ -195,11 +216,14 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	}
 	// A new answer to a reviewed question replaces the one still waiting for a person (a wrong upload is mended by
 	// sending the right one): both stay in the history, only the newest waits for a verdict.
-	correct := answerKind.Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	correct, credit, err := answerKind.Judge(tc.AnswerKey, tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	if err != nil {
+		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
+	}
 	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
 	// points at the correction accepts it, so undoing the correction takes it back.
 	var acceptedBy *eventCorrectionRepo.StandingAnswer
-	if !correct && !answerKind.Reviewed {
+	if !correct && !answerKind.Reviewed && !choosing {
 		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
 		if acceptedErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()
@@ -230,6 +254,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, err
 	}
 	a.Reviewed = answerKind.Reviewed
+	if acceptedBy == nil {
+		a.Credit = credit
+	}
 	a.IP = clientip.Public(in.ClientIP)
 	if _, err = challengeAttemptRepo.New(txRepo).Create(txCtx, a); err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()

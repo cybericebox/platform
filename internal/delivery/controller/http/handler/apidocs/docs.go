@@ -37543,6 +37543,10 @@ const docTemplate = `{
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyResponse"
                 },
+                "MaxChoiceAttempts": {
+                    "description": "MaxChoiceAttempts: the same limit for choice and matching tasks; null = unlimited.",
+                    "type": "integer"
+                },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.",
                     "type": "integer"
@@ -39677,6 +39681,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.matchRequest": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "event.moderatorsBoardItemResponse": {
             "type": "object",
             "properties": {
@@ -39888,6 +39903,19 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.matchRequest"
+                    }
+                },
+                "Options": {
+                    "description": "Options and Matches answer a choice or a matching task, as on the participant board.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -40443,6 +40471,18 @@ const docTemplate = `{
             "properties": {
                 "Flag": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.matchRequest"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -42488,6 +42528,10 @@ const docTemplate = `{
                 },
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyRequest"
+                },
+                "MaxChoiceAttempts": {
+                    "description": "MaxChoiceAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
+                    "type": "integer"
                 },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
@@ -46411,6 +46455,17 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.matchRequest": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "eventself.ownBoardResponse": {
             "type": "object",
             "properties": {
@@ -47505,6 +47560,19 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.matchRequest"
+                    }
+                },
+                "Options": {
+                    "description": "Options answers a one- or several-option task, Matches a matching table (every left item with one right item);\neither stands instead of Answer. The ids are those of the task's snapshot.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

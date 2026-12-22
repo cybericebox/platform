@@ -694,7 +694,7 @@ func (h *Handler) submitChallenge(ctx *gin.Context) {
 		response.AbortWithError(ctx, challengeAttemptModel.ErrIdempotencyKeyRequired.Err())
 		return
 	}
-	v, err := h.useCase.SubmitChallenge(ctx, eventID, claims.UserID, challengeID, eventUseCase.SubmitChallengeInput{Answer: req.Answer, IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context()), ClientIP: clientip.Public(clientaddr.FromRequest(ctx.Request))})
+	v, err := h.useCase.SubmitChallenge(ctx, eventID, claims.UserID, challengeID, eventUseCase.SubmitChallengeInput{Answer: req.Answer, Choice: toChoice(req.Options, req.Matches), IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context()), ClientIP: clientip.Public(clientaddr.FromRequest(ctx.Request))})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

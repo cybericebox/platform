@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	preview "github.com/cybericebox/backend/internal/model/participantPreview"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -140,15 +141,15 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 func TestPreviewStaticNeverDeploysAndOwnProgress(t *testing.T) {
 	f := newPreviewFixture(t, false)
 	ctx := context.Background()
-	result, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "wrong")
+	result, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "wrong", eventChallengeModel.Choice{})
 	if err != nil || result.Correct {
 		t.Fatalf("wrong: %+v %v", result, err)
 	}
-	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || !result.Correct || !result.FirstSolve {
 		t.Fatalf("correct: %+v %v", result, err)
 	}
-	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err = f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || result.FirstSolve {
 		t.Fatal("duplicate solve")
 	}
@@ -201,7 +202,7 @@ func TestPreviewDynamicStartIsIdempotentAndQuotaErrorsPropagate(t *testing.T) {
 }
 func TestPreviewDynamicSubmitRequiresExplicitStart(t *testing.T) {
 	f := newPreviewFixture(t, true)
-	_, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}")
+	_, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err == nil || f.labs.starts != 0 {
 		t.Fatal("implicit dynamic deployment")
 	}
@@ -213,7 +214,7 @@ func TestPreviewRejectsUnselectedTaskHintAndFile(t *testing.T) {
 	if _, err := f.uc.StartPreviewRun(ctx, f.event, f.user, other, 0); err == nil {
 		t.Fatal("unknown selection accepted")
 	}
-	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, other, "ICE{secret}"); err == nil {
+	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, other, "ICE{secret}", eventChallengeModel.Choice{}); err == nil {
 		t.Fatal("foreign task accepted")
 	}
 	if _, err := f.uc.UnlockPreviewHint(ctx, f.event, f.user, f.selection, f.task, other); err == nil {
@@ -336,7 +337,7 @@ func TestPreviewStaticVariantSurvivesDynamicSiblingAndDisabledEventInfrastructur
 	variants = append([]exerciseModel.Variant{{ID: uuid.Must(uuid.NewV7()), Topology: exerciseModel.Topology{Devices: []exerciseModel.Device{{Name: "dynamic"}}}}}, variants...)
 	f.variants, _ = json.Marshal(variants)
 	f.infrastructureAllowed = false
-	result, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}")
+	result, err := f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{})
 	if err != nil || !result.Correct || f.labs.starts != 0 {
 		t.Fatalf("static blocked %+v %v", result, err)
 	}
@@ -395,7 +396,7 @@ func TestPreviewRemovingSelectionBlocksOperationsButAllowsCleanup(t *testing.T) 
 	if _, err := f.uc.PreviewLabStatus(ctx, f.event, f.user, f.selection); err == nil {
 		t.Fatal("removed lab accessible")
 	}
-	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}"); err == nil {
+	if _, err := f.uc.SubmitPreviewFlag(ctx, f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{}); err == nil {
 		t.Fatal("removed flag accepted")
 	}
 	if _, err := f.uc.UnlockPreviewHint(ctx, f.event, f.user, f.selection, f.task, f.hint); err == nil {
@@ -732,7 +733,7 @@ func TestPreviewRunFollowsTheTestLeaseMovedLater(t *testing.T) {
 	if err != nil || len(board.Challenges) != 1 || board.Challenges[0].PreviewExpiresAt == nil || !board.Challenges[0].PreviewExpiresAt.Equal(f.labs.expiry) {
 		t.Fatalf("board %+v %v", board, err)
 	}
-	if _, err = f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}"); err != nil || f.labs.ends != 0 {
+	if _, err = f.uc.SubmitPreviewFlag(context.Background(), f.event, f.user, f.selection, f.task, "ICE{secret}", eventChallengeModel.Choice{}); err != nil || f.labs.ends != 0 {
 		t.Fatalf("a running lab must not end at the row's earlier end: %v, ends %d", err, f.labs.ends)
 	}
 }
@@ -761,7 +762,7 @@ func TestPreviewReviewedQuestionWaitsForAPersonOrIsAcceptedAtOnce(t *testing.T) 
 				t.Fatal(err)
 			}
 		}
-		result, err := waiting.uc.SubmitPreviewFlag(ctx, waiting.event, waiting.user, waiting.selection, waiting.task, "anything")
+		result, err := waiting.uc.SubmitPreviewFlag(ctx, waiting.event, waiting.user, waiting.selection, waiting.task, "anything", eventChallengeModel.Choice{})
 		if err != nil || result.Correct || result.FirstSolve || !result.Pending {
 			t.Fatalf("dynamic=%v: reviewed answer = %+v, %v; want pending, neither wrong nor accepted", dynamic, result, err)
 		}
@@ -776,7 +777,7 @@ func TestPreviewReviewedQuestionWaitsForAPersonOrIsAcceptedAtOnce(t *testing.T) 
 				t.Fatal(err)
 			}
 		}
-		result, err = auto.uc.SubmitPreviewFlag(ctx, auto.event, auto.user, auto.selection, auto.task, "anything")
+		result, err = auto.uc.SubmitPreviewFlag(ctx, auto.event, auto.user, auto.selection, auto.task, "anything", eventChallengeModel.Choice{})
 		if err != nil || !result.Correct || !result.FirstSolve || result.Pending {
 			t.Fatalf("dynamic=%v: accepted at once = %+v, %v", dynamic, result, err)
 		}

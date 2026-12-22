@@ -175,12 +175,14 @@ type EventConfigView struct {
 	HintsDisabled   bool
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
-	Countdown       eventConfigModel.CountdownSettings
-	TaskRevealMode  eventConfigModel.TaskRevealMode
-	LabPolicy       eventLabModel.Policy
-	Theme           eventConfigModel.Theme
-	StandTiming     eventStandModel.Timing
-	UpdatedAt       time.Time
+	// MaxChoiceAttempts limits the wrong answers to a choice or a matching task.
+	MaxChoiceAttempts *int32
+	Countdown         eventConfigModel.CountdownSettings
+	TaskRevealMode    eventConfigModel.TaskRevealMode
+	LabPolicy         eventLabModel.Policy
+	Theme             eventConfigModel.Theme
+	StandTiming       eventStandModel.Timing
+	UpdatedAt         time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -365,6 +367,7 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
+		MaxChoiceAttempts:      c.MaxChoiceAttempts,
 		Countdown:              c.Countdown,
 		TaskRevealMode:         c.TaskRevealMode,
 		LabPolicy:              c.EffectiveLabPolicy(),

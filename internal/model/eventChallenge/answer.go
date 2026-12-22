@@ -2,9 +2,11 @@ package eventChallengeModel
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"github.com/gofrs/uuid"
 
@@ -155,6 +157,115 @@ func (a SnapshotAnswer) CanonicalChoice(choice Choice) (string, error) {
 	}
 	raw, err := json.Marshal(out)
 	return string(raw), err
+}
+
+// MaxChoiceItems bounds what a choice may list before it is looked at; no question offers more.
+const MaxChoiceItems = exerciseModel.MaxMatchRightItems
+
+func (c Choice) Empty() bool { return len(c.Options) == 0 && len(c.Matches) == 0 }
+
+// TooLong reports a choice that lists more than any question offers.
+func (c Choice) TooLong() bool {
+	return len(c.Options) > MaxChoiceItems || len(c.Matches) > MaxChoiceItems
+}
+
+// Identity is the same text for the same choice whatever order it was sent in, "" for no choice. It identifies a
+// request and is not checked against a question.
+func (c Choice) Identity() string {
+	if c.Empty() {
+		return ""
+	}
+	sorted := Choice{Options: slices.SortedFunc(slices.Values(c.Options), compareIDs), Matches: slices.Clone(c.Matches)}
+	slices.SortFunc(sorted.Matches, func(x, y Match) int {
+		return cmp.Or(compareIDs(x.Left, y.Left), compareIDs(x.Right, y.Right))
+	})
+	raw, err := json.Marshal(sorted)
+	if err != nil {
+		return ""
+	}
+	return "\x00" + string(raw)
+}
+
+// Judge tells whether an answer is right and what share of the task's value it earns. keyRaw is the team's key when
+// the task has one, else expected is the value pinned for the team; trimmed is the typed value (or the stored form of
+// a choice) without edge spaces, raw as sent.
+func (a SnapshotAnswer) Judge(keyRaw json.RawMessage, expected, trimmed, raw string) (bool, int16, error) {
+	if len(keyRaw) == 0 || a.Reviewed {
+		if a.Matches(expected, trimmed, raw) {
+			return true, FullCredit, nil
+		}
+		return false, 0, nil
+	}
+	var key AnswerKey
+	if err := json.Unmarshal(keyRaw, &key); err != nil {
+		return false, 0, err
+	}
+	typed := trimmed
+	if key.NoTrim {
+		typed = raw
+	}
+	credit := key.Credit(typed)
+	return credit == FullCredit, credit, nil
+}
+
+// IsTheorySnapshot reports whether the task of a pinned snapshot is only read.
+func IsTheorySnapshot(snapshot json.RawMessage) bool {
+	var value struct {
+		Kind exerciseModel.TaskKind `json:"kind"`
+	}
+	return json.Unmarshal(snapshot, &value) == nil && value.Kind == exerciseModel.TaskKindTheory
+}
+
+// Describe writes a stored choice in the words of the question, for the people who run the event. An answer that is
+// not a choice of this question is returned as it is.
+func (a SnapshotAnswer) Describe(stored string) string {
+	var choice Choice
+	if !IsChoice(a.Type) || json.Unmarshal([]byte(stored), &choice) != nil || choice.Empty() {
+		return stored
+	}
+	text := func(items []exerciseModel.AnswerItem, id uuid.UUID) string {
+		for _, item := range items {
+			if item.ID == id {
+				return item.Text
+			}
+		}
+		return "?"
+	}
+	var parts []string
+	for _, id := range choice.Options {
+		parts = append(parts, text(a.Options, id))
+	}
+	for _, match := range choice.Matches {
+		parts = append(parts, text(a.Left, match.Left)+" → "+text(a.Right, match.Right))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// DescribeKey writes what is right in the words of the question, for the people who run the event; "" without a key.
+func (a SnapshotAnswer) DescribeKey(keyRaw json.RawMessage) string {
+	var key AnswerKey
+	if len(keyRaw) == 0 || json.Unmarshal(keyRaw, &key) != nil {
+		return ""
+	}
+	if key.Type == exerciseModel.AnswerTypeText {
+		parts := slices.Clone(key.Accept)
+		if key.Pattern != "" {
+			parts = append(parts, "/"+key.Pattern+"/")
+		}
+		return strings.Join(parts, "; ")
+	}
+	choice := Choice{Options: key.Correct}
+	// The pairs are listed in the order of the left column.
+	for _, item := range a.Left {
+		if right, ok := key.Pairs[item.ID]; ok {
+			choice.Matches = append(choice.Matches, Match{Left: item.ID, Right: right})
+		}
+	}
+	raw, err := json.Marshal(choice)
+	if err != nil {
+		return ""
+	}
+	return a.Describe(string(raw))
 }
 
 func compareIDs(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) }

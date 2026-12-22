@@ -33,6 +33,9 @@ func SetDefaultMaxTeamSize(n int32) { defaultMaxTeamSize = n }
 // DefaultMaxTeamSize is the team size limit of a new event, and what a legacy row without one gets.
 func DefaultMaxTeamSize() int32 { return defaultMaxTeamSize }
 
+// DefaultChoiceAttempts is how many wrong answers a new event takes to a choice or a matching task.
+const DefaultChoiceAttempts int32 = 1
+
 type Participation int32
 
 const (
@@ -92,7 +95,10 @@ type EventConfig struct {
 	// MaxFlagAttempts is the wrong flag submissions a team may make per task; nil is unlimited. A task can
 	// override it.
 	MaxFlagAttempts *int32
-	Theme           Theme
+	// MaxChoiceAttempts is the same limit for choice and matching tasks, where guessing is cheap: one unless the event
+	// says otherwise; nil is unlimited.
+	MaxChoiceAttempts *int32
+	Theme             Theme
 	// FooterSignature is the website signature; nil uses the platform credit.
 	FooterSignature json.RawMessage
 	// StandTiming schedules team stands; it only matters when the admin
@@ -142,6 +148,7 @@ type ConfigInput struct {
 	HintsDisabled          bool
 	HintChargeMode         HintChargeMode
 	MaxFlagAttempts        *int32
+	MaxChoiceAttempts      *int32
 	Countdown              CountdownSettings
 }
 
@@ -193,7 +200,9 @@ func ParseBoardView(name string) (BoardView, bool) {
 func NewEventConfig(eventID uuid.UUID, now time.Time) EventConfig {
 	timing := eventStandModel.DefaultTiming()
 	timing.TeardownDelayMinutes = eventLabModel.DefaultPolicy().RetentionMinutes
+	choiceAttempts := DefaultChoiceAttempts
 	return EventConfig{
+		MaxChoiceAttempts:      &choiceAttempts,
 		EventID:                eventID,
 		Participation:          nil,
 		Registration:           RegistrationClose,
@@ -283,8 +292,12 @@ func (c *EventConfig) Update(in ConfigInput, now time.Time, by uuid.UUID) error 
 	if err := challengeAttempt.CheckAttemptLimit(in.MaxFlagAttempts); err != nil {
 		return err
 	}
+	if err := challengeAttempt.CheckAttemptLimit(in.MaxChoiceAttempts); err != nil {
+		return err
+	}
 	c.HintChargeMode = in.HintChargeMode
 	c.MaxFlagAttempts = cloneLimit(in.MaxFlagAttempts)
+	c.MaxChoiceAttempts = cloneLimit(in.MaxChoiceAttempts)
 	c.Countdown = in.Countdown
 	c.touch(now, by)
 	return nil

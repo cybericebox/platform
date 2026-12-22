@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
 	"strings"
 	"time"
@@ -723,14 +724,25 @@ func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selectio
 func (u *EventUseCase) StartPreviewRun(ctx context.Context, event, user, selection uuid.UUID, length time.Duration) (PreviewRunView, error) {
 	return u.withPreviewRun(ctx, event, user, selection, true, length, nil)
 }
-func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string) (SubmitChallengeResult, error) {
+func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (SubmitChallengeResult, error) {
+	if choice.TooLong() {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
 	var result SubmitChallengeResult
 	_, err := u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
 		task, e := previewTask(variant, taskID)
 		if e != nil {
 			return e
 		}
-		if answer := eventChallengeModel.SnapshotAnswerFor(task); answer.Reviewed {
+		answer := eventChallengeModel.SnapshotAnswerFor(task)
+		if task.IsTheory() || !choice.Empty() && !eventChallengeModel.IsChoice(answer.Type) {
+			return challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		key, e := eventChallengeModel.AnswerKeyFor(task)
+		if e != nil {
+			return previewFailure(e)
+		}
+		if answer.Reviewed {
 			// A reviewed question has no expected value, so neither the run nor the test lab knows one: the answer is
 			// accepted at once or it waits for a person (nobody decides in a preview, so it stays waiting).
 			now := time.Now()
@@ -738,6 +750,22 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				result.Correct, result.FirstSolve = true, run.MarkSolved(taskID, now)
 			}
 			result.Pending = !answer.AcceptAutomatically
+		} else if key != nil {
+			// Judged by what the task lists, with or without a test lab: the lab knows only pinned values.
+			typed, raw := strings.TrimSpace(flag), flag
+			if eventChallengeModel.IsChoice(answer.Type) {
+				if typed, e = answer.CanonicalChoice(choice); e != nil {
+					return e
+				}
+				raw = typed
+			}
+			correct, _, judgeErr := answer.Judge(key, "", typed, raw)
+			if judgeErr != nil {
+				return previewFailure(judgeErr)
+			}
+			if result.Correct = correct && run.ExpiresAt.After(time.Now()); result.Correct {
+				result.FirstSolve = run.MarkSolved(taskID, time.Now())
+			}
 		} else if run.DeployID.Valid {
 			result.Correct, e = u.previewLabs.CheckTestFlag(ctx, user, run.DeployID.UUID, taskID, flag)
 			if e != nil {
@@ -747,7 +775,6 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				result.FirstSolve = run.MarkSolved(taskID, time.Now())
 			}
 		} else {
-			answer := eventChallengeModel.SnapshotAnswerFor(task)
 			result.Correct, result.FirstSolve = run.CheckWith(taskID, time.Now(), func(expected string) bool {
 				return answer.Matches(expected, strings.TrimSpace(flag), flag)
 			})

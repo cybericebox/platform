@@ -148,6 +148,7 @@ func (r *Repository) Create(ctx context.Context, c eventConfigModel.EventConfig)
 		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
 		TaskRevealMode:            string(revealModeOrDefault(c.TaskRevealMode)),
 		MaxFlagAttempts:           nullableInt32(c.MaxFlagAttempts),
+		MaxChoiceAttempts:         nullableInt32(c.MaxChoiceAttempts),
 		FinishCountdownMode:       finishModeToDB(c.Countdown.Mode()),
 	})
 	if err != nil {
@@ -214,6 +215,7 @@ func (r *Repository) Update(ctx context.Context, c eventConfigModel.EventConfig,
 		FinishCountdownMinutes:    c.Countdown.FinishMinutes,
 		TaskRevealMode:            string(revealModeOrDefault(c.TaskRevealMode)),
 		MaxFlagAttempts:           nullableInt32(c.MaxFlagAttempts),
+		MaxChoiceAttempts:         nullableInt32(c.MaxChoiceAttempts),
 		FinishCountdownMode:       finishModeToDB(c.Countdown.Mode()),
 	})
 }
@@ -259,6 +261,7 @@ func ToDomain(row postgres.EventConfig) eventConfigModel.EventConfig {
 		HintsDisabled:          row.HintsDisabled,
 		HintChargeMode:         eventConfigModel.HintChargeMode(row.HintChargeMode),
 		MaxFlagAttempts:        int32FromDB(row.MaxFlagAttempts),
+		MaxChoiceAttempts:      int32FromDB(row.MaxChoiceAttempts),
 		StandTiming:            standTimingFromDB(row.StandTeardownDelayMinutes),
 		Results:                resultsFromDB(row),
 		Countdown:              countdownFromDB(row),
