@@ -7,6 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
 // Static tasks of a team that forms by itself at the start are prepared before it and open at the start moment:
@@ -120,4 +122,30 @@ func TestStaticTasksOfAPartAreReadyBeforeItIsStarted(t *testing.T) {
 		shown = shown || challenge.EventChallengeID == f.staticChallenge
 	}
 	require.True(t, shown, "the part's task is there at its start: %+v", board.Challenges)
+}
+
+// Static tasks have their own lead of an hour, whatever the lead of the Labs: a team that joins a minute before the
+// start still has its tasks by the start.
+func TestStaticTasksArePreparedAnHourBeforeTheStart(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := context.Background()
+	_, err := f.db.Pool.Exec(ctx, `UPDATE events SET join_policy = 0 WHERE id = $1`, f.eventID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_teams SET formed_at = NULL, admitted_manually = (id = $2) WHERE event_id = $1`, f.eventID, f.blueID)
+	require.NoError(t, err)
+
+	f.shiftLifecycle(t, event.StaticPrepareLead+time.Minute, 3*time.Hour)
+	f.pass(t)
+	require.Zero(t, f.count(t, `SELECT count(*) FROM team_challenges WHERE event_id = $1`, f.eventID), "too early")
+
+	f.shiftLifecycle(t, event.StaticPrepareLead-time.Minute, 3*time.Hour)
+	f.pass(t)
+	require.EqualValues(t, 1, f.readiness(t, f.blueID, f.staticChallenge))
+	require.Zero(t, f.count(t, `SELECT count(*) FROM lab_bindings WHERE event_id = $1`, f.eventID), "Labs keep their own lead")
+
+	f.shiftLifecycle(t, time.Minute, 3*time.Hour)
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_teams SET admitted_manually = true WHERE id = $1`, f.smallID)
+	require.NoError(t, err)
+	f.pass(t)
+	require.EqualValues(t, 1, f.readiness(t, f.smallID, f.staticChallenge), "joined a minute before the start")
 }
