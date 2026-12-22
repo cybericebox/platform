@@ -483,3 +483,63 @@ describe("chart time labels", () => {
         expect(labels((await mount(widget, true)).container)).toBe(1);
     });
 });
+
+describe("a table on a page (the reader finds their team)", () => {
+    const tableLayout = (props: Record<string, unknown> = {}) => only({type: "table", w: 12, h: 8, props: {rowsPerPage: 10, ...props}});
+    const rowIDs = (container: HTMLElement) => [...container.querySelectorAll("tbody tr")].map(row => row.getAttribute("data-row"));
+
+    async function mountReader(layout: LiveLayout, results: ManageResultsSnapshot, ownTeamID: string | null, stack = false) {
+        stubBoxes(1600, 700);
+        vi.useFakeTimers({now});
+        const view = render(<LiveCanvas layout={layout} event={event} results={results} stack={stack} reader={{ownTeamID}} />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        return view;
+    }
+
+    it("turns pages by hand, never by itself, and keeps the own team below a page it is not on", async () => {
+        const {container} = await mountReader(tableLayout(), board(32), teamID(25));
+        const first = rowIDs(container);
+        expect(first.slice(0, 10)).toEqual(Array.from({length: 10}, (_, index) => teamID(index + 1)));
+        expect(first.at(-1)).toBe(teamID(25));
+        expect(container.querySelector("tr.is-own-below")).not.toBeNull();
+        await act(async () => {vi.advanceTimersByTime(60_000);});
+        expect(rowIDs(container).slice(0, 10)).toEqual(first.slice(0, 10));
+        expect(container.querySelector(".live-list__range")?.textContent).toBe("1–10 з 32");
+        expect((container.querySelector("button[aria-label='Попередні місця']") as HTMLButtonElement).disabled).toBe(true);
+        await act(async () => {fireEvent.click(container.querySelector("button[aria-label='Наступні місця']")!);});
+        // The top places stay pinned over the page (the table's own setting): places 11–17 follow them.
+        expect(container.querySelector(".live-list__range")?.textContent).toBe("11–17 з 32");
+        expect(rowIDs(container).slice(3, 10)).toEqual(Array.from({length: 7}, (_, index) => teamID(index + 11)));
+    });
+
+    it("marks the own team on its page and adds no second row", async () => {
+        const {container} = await mountReader(tableLayout(), board(32), teamID(3));
+        expect(rowIDs(container)).toHaveLength(10);
+        expect(container.querySelectorAll("tr.is-own")).toHaveLength(1);
+        expect(container.querySelector("tr.is-own-below")).toBeNull();
+    });
+
+    it("gives a phone the whole list within the limit, with no pager", async () => {
+        const {container} = await mountReader(tableLayout({limit: 20}), board(32), teamID(25), true);
+        expect(rowIDs(container).slice(0, 20)).toEqual(Array.from({length: 20}, (_, index) => teamID(index + 1)));
+        expect(rowIDs(container).at(-1)).toBe(teamID(25));
+        expect(container.querySelector(".live-list__pager")).toBeNull();
+    });
+
+    it("withholds the own points: no row below, a dash in the row", async () => {
+        const results = {...board(32), Display: {ChartEnabled: true, ChartTeams: 10, RowsLimit: null, OwnPointsHidden: true}};
+        results.Scoreboard = results.Scoreboard.map(team => team.TeamID === teamID(25) ? {...team, Rank: 0, Points: 0} : team);
+        const {container} = await mountReader(tableLayout({rowsPerPage: 30}), results, teamID(25));
+        expect(container.querySelector("tr.is-own-below")).toBeNull();
+        const own = container.querySelector("tr.is-own")!;
+        expect([...own.querySelectorAll("td")].filter(cell => cell.textContent === "–")).toHaveLength(2);
+    });
+
+    it("a hall screen still turns the pages by itself", async () => {
+        const {container} = await mount(tableLayout(), false, {results: board(32)});
+        const first = rowIDs(container);
+        await act(async () => {vi.advanceTimersByTime(10_000);});
+        expect(rowIDs(container)).not.toEqual(first);
+        expect(container.querySelector(".live-list__pager")).toBeNull();
+    });
+});

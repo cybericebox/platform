@@ -534,6 +534,8 @@
   "live.table.flags": "Прапори",
   "live.table.pointsOf": "{points}/{max}",
   "live.table.flagsOf": "{solved}/{tasks}",
+  "live.table.prev": "Попередні місця",
+  "live.table.next": "Наступні місця",
   "live.table.rank": "№",
   "live.table.team": "Команда",
   "live.table.title": "Таблиця результатів{suffix}",

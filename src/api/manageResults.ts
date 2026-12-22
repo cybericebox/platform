@@ -17,7 +17,7 @@ export const freezeSchema = z.object({
     Active: z.boolean(), Applied: z.boolean().default(false),
     BannerText: z.string().default(""), BannerLevel: z.enum(bannerLevels).default("warning"),
 });
-const displaySchema = z.object({ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable()});
+const displaySchema = z.object({ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(), OwnPointsHidden: z.boolean().optional()});
 const noFreeze = {Enabled: false, FrozenAt: null, FinishAt: null, OpenedAt: null, Active: false, Applied: false, BannerText: "", BannerLevel: "warning" as const};
 export const resultsSnapshotSchema = z.object({
     Revision: z.number().int(), Scoreboard: z.array(scoreboardEntrySchema), Timeline: z.array(timelineEntrySchema),

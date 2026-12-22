@@ -534,6 +534,8 @@
   "live.table.flags": "Flags",
   "live.table.pointsOf": "{points}/{max}",
   "live.table.flagsOf": "{solved}/{tasks}",
+  "live.table.prev": "Previous places",
+  "live.table.next": "Next places",
   "live.table.rank": "#",
   "live.table.team": "Team",
   "live.table.title": "Results table{suffix}",

@@ -58,6 +58,16 @@
 /* Places 1–3 carry the accent on their rank. */
 .live-table tr.is-top td:first-child{color:var(--live-accent);font-weight:600}
 /* The last pinned row: a stronger rule above the scrolling rows. */
+/* The reader's own team: the accent tint and name; below the page it stands apart under a stronger rule. */
+.live-table tr.is-own{background:color-mix(in srgb,var(--live-accent) 18%,transparent)}
+.live-table tr.is-own td:nth-child(2){color:var(--live-accent)}
+.live-table tr.is-own-below td{border-top:2px solid var(--live-faint)}
+.live-list__pager{display:inline-flex;flex:none;align-items:center;gap:.4em}
+.live-list__pager button{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;padding:0;border:0;border-radius:.35em;background:transparent;color:var(--live-ink);cursor:pointer}
+.live-list__pager button:hover:not(:disabled){background:var(--live-tile)}
+.live-list__pager button:focus-visible{outline:2px solid var(--live-accent);outline-offset:1px}
+.live-list__pager button:disabled{opacity:.35;cursor:default}
+.live-list__pager svg{width:1.2em;height:1.2em}
 .live-table tr.is-pinned-last td{border-bottom:2px solid var(--live-faint)}
 .live-solves{margin:0;padding:0;list-style:none}
 .live-solves li{display:flex;gap:.6em;align-items:center;border-bottom:1px solid var(--live-line);line-height:1.2}

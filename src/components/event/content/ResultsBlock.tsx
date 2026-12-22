@@ -1,6 +1,6 @@
 "use client";
 
-import type {ReactNode} from "react";
+import {useMemo, type ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -8,6 +8,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {getResultsBlockScreen} from "@/api/manageLive";
 import {ManageApiError} from "@/api/manage";
 import {LiveCanvas} from "@/components/event/live/LiveCanvas";
+import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {useLiveResults} from "@/components/event/live/useLiveResults";
 import {liveResultsForScene, useLiveSceneState} from "@/components/event/live/LiveScreen";
 import {liveSceneLayout} from "@/components/event/live/liveScenes";
@@ -29,6 +30,9 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
     const refreshSeconds = screen.data?.Layout.refreshSeconds ?? 10;
     const {results} = useLiveResults(eventID, !!screen.data, {block: ref, refreshSeconds});
     const [boxRef, box] = useElementSize<HTMLDivElement>();
+    // A participant finds their own team in the table.
+    const ownTeamID = useParticipantContext()?.ownTeam?.ID ?? null;
+    const reader = useMemo(() => ({ownTeamID}), [ownTeamID]);
     const event = screen.data?.Event;
     const state = useLiveSceneState(event ?? placeholderEvent, results.data?.Freeze);
     // The outer box is always there, so its width is measured from the first render: a narrow page (a phone) stacks the
@@ -48,7 +52,7 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
         if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
         const layout = liveSceneLayout(screen.data.Layout, state);
         return <div className={`ib-block-results__screen${stack ? " is-stacked" : ""}`} data-theme-screen={layout.theme} style={stack ? undefined : {aspectRatio: `${layout.screen.width} / ${layout.screen.height}`}}>
-            <LiveCanvas layout={layout} event={event} stack={stack} stages={screen.data.Stages} results={liveResultsForScene(results.data, state)} />
+            <LiveCanvas layout={layout} event={event} stack={stack} reader={reader} stages={screen.data.Stages} results={liveResultsForScene(results.data, state)} />
         </div>;
     }
 }
