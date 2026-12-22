@@ -15,10 +15,9 @@ const labSchema = z.object({
     ChallengeID: z.string(),
     Task: z.string().nullish().transform(value => value ?? ""),
     Surface: z.enum(["vpn", "proxy"]).catch("vpn"),
-    Attempts: count,
+    // Absent on a proxy row for the event's own staff: there it counts requests, a figure of the platform.
+    Attempts: count.nullish().transform(value => value ?? null),
     LabInitiatedAttempts: count.default(0),
-    BytesIn: count,
-    BytesOut: count,
     FirstAt: optionalTime,
     LastAt: optionalTime,
 });

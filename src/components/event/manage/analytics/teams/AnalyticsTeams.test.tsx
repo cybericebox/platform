@@ -10,6 +10,7 @@ vi.mock("echarts-for-react", () => ({default: () => <div data-testid="chart" />}
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
 import {AnalyticsTeams} from "./AnalyticsTeams";
+import {AnalyticsUsageSchema} from "@/api/manageAnalyticsUsage";
 
 afterEach(() => { cleanup(); event.Participation = 1; window.history.replaceState(null, "", "/"); });
 
@@ -56,6 +57,16 @@ function mockApi(data: {stands?: unknown; usage?: unknown} = {}) {
 }
 const renderTeams = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AnalyticsTeams /></QueryClientProvider>);
 const rowOf = (name: string) => screen.getByText(name, {selector: "strong"}).closest("tr")!;
+
+describe("usage answer", () => {
+    it("is read without the figures the event's staff do not get", () => {
+        const user = {UserID: "u1", TeamID: "t1", LastSeenAt: null, LastLabAt: null, VPN: {Online: false, LastHandshakeAt: null, FirstAt: null, Sessions: 0, Seconds: 0, Recent: []},
+            Proxy: {FirstAt: null, LastAt: null}, Labs: [{ChallengeID: "c1", Surface: "proxy", FirstAt: null, LastAt: null}]};
+        const parsed = AnalyticsUsageSchema.parse({Available: true, At: "2026-09-29T10:00:00Z", Summary: {Users: 1, OnlineNow: 0, VPNUsers: 0, ProxyUsers: 1, Sessions: 0, OnlineSeconds: 0},
+            Users: [user], Period: {From: "", To: ""}});
+        expect(parsed.Users[0].Labs[0].Attempts).toBeNull();
+    });
+});
 
 describe("Teams", () => {
     it("has one row per team with points, activity, stand and failures", async () => {
