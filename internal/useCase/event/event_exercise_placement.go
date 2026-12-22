@@ -78,6 +78,14 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 		if eventExerciseModel.AfterCycle(edges, eventExerciseID, placement.After) {
 			return EventExerciseView{}, eventExerciseModel.ErrEventExerciseAfterCycle.Err()
 		}
+		world, worldErr := u.loadAfterWorld(txCtx, txRepo, eventID)
+		if worldErr != nil {
+			return EventExerciseView{}, worldErr
+		}
+		world.edges = map[uuid.UUID][]uuid.UUID{eventExerciseID: placement.After}
+		if err = world.check(nil); err != nil {
+			return EventExerciseView{}, err
+		}
 	}
 	updated, err := sets.SetPlacement(txCtx, eventID, eventExerciseID, placement)
 	if err != nil {

@@ -608,6 +608,7 @@
   "71817": "The big tasks would wait for each other",
   "71818": "This big task does not open by the button",
   "71819": "The event or the part of this big task is not running",
+  "71820": "A big task can wait only for a big task of its own part or of a part for everybody that does not begin later",
   "71910": "Team challenge readiness transition is invalid",
   "71912": "Challenge prerequisites are not solved",
   "71925": "Idempotency key was already used for a different request",

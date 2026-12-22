@@ -210,6 +210,20 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 			return StageTeamsView{}, eventModel.ErrEventStageTeamsConfirm.WithPublicContext("teams", count).WithPublicContext("names", losing).Err()
 		}
 	}
+	// A part that stops being for everybody can no longer be waited for by a big task of another part: some of its teams could
+	// never finish it. A part that already had chosen teams keeps its list editable (its old links are not the reason to refuse).
+	if choice.mode == eventModel.ParticipantsChosen && stage.ParticipantsMode != eventModel.ParticipantsChosen {
+		world, worldErr := u.loadAfterWorld(txCtx, txRepo, eventID)
+		if worldErr != nil {
+			return StageTeamsView{}, worldErr
+		}
+		stage.ParticipantsMode = choice.mode
+		world.stages[stageID] = stage
+		if err = world.check(func(_, after uuid.UUID) bool { id := world.stageOf[after]; return id != nil && *id == stageID }); err != nil {
+			return StageTeamsView{}, err
+		}
+		stage.ParticipantsMode = eventModel.ParticipantsEverybody
+	}
 	was, err := repo.Teams(txCtx, eventID, stageID)
 	if err != nil {
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the part").Err()
