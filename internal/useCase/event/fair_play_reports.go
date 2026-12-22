@@ -291,7 +291,7 @@ func (u *EventUseCase) AnswerFairPlayReport(ctx context.Context, eventID, report
 		return FairPlayReportView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to keep the answer").Err()
 	}
 	if err = tx.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionReportAnswered,
-		ObjectType: eventJournalModel.ObjectReport, ObjectID: reportID, Reason: answer,
+		ObjectType: eventJournalModel.ObjectReport, ObjectID: reportID,
 		Before: eventJournalModel.Facts{"status": "open"}, After: eventJournalModel.Facts{"status": "answered", "kind": r.Kind, "team_id": r.TeamID.String()}}); err != nil {
 		return FairPlayReportView{}, err
 	}

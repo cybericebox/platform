@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -503,7 +504,9 @@ func TestFairPlayReportsProblemAndAnswer(t *testing.T) {
 	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, sent.ID, "once more", f.ownerID, true, true)
 	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReportAnswered.Err(), "one answer, no conversation")
 	require.Equal(t, 1, f.count(t, "SELECT count(*) FROM signal_outbox WHERE signal_type = 'participant.fair_play.answer'"))
-	require.Len(t, f.journal(t, event.JournalFilter{Action: "reports.answered"}), 1)
+	entries := f.journal(t, event.JournalFilter{Action: "reports.answered"})
+	require.Len(t, entries, 1)
+	require.Empty(t, entries[0].Reason, "the journal says the report was answered; the text lives in the report only")
 	own, err := f.uc.ListOwnFairPlayReports(ctx, f.eventID, f.redCaptain)
 	require.NoError(t, err)
 	require.Len(t, own, 5)
@@ -714,4 +717,19 @@ func TestFairPlayCanAppealAgreesWithSendingAnAppeal(t *testing.T) {
 	blue, err := f.uc.GetOwnTeam(ctx, f.eventID, f.captainID)
 	require.NoError(t, err)
 	require.False(t, blue.CanAppeal, "another team has nothing to appeal")
+}
+
+// The answer has the limit of the report itself, longer than a reason of the journal: it must still be saved.
+func TestFairPlayReportTakesAnAnswerOfTheFullLength(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	sent, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "problem", Body: "the page does not open"})
+	require.NoError(t, err)
+	answer := strings.Repeat("я", fairPlayCaseModel.MaxReportLength)
+
+	answered, err := f.uc.AnswerFairPlayReport(ctx, f.eventID, sent.ID, answer, f.ownerID, true, false)
+
+	require.NoError(t, err)
+	require.Equal(t, answer, answered.Answer)
+	require.Len(t, f.journal(t, event.JournalFilter{Action: "reports.answered"}), 1)
 }
