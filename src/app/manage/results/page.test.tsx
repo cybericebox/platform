@@ -7,12 +7,14 @@ import ManageResultsPage from "./page";
 
 const now = new Date().toISOString();
 const hour = 3_600_000;
-const api = vi.hoisted(() => ({results: null as unknown, setOpened: vi.fn()}));
+const api = vi.hoisted(() => ({results: null as unknown, setOpened: vi.fn(), settings: null as unknown, notice: vi.fn()}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "event-1", Participation: 1, Name: "Захід"}, canManage: true})}));
 vi.mock("@/utils/eventStream", () => ({useEventStream: () => "live"}));
 vi.mock("@/api/manageResults", async importOriginal => ({...await importOriginal<object>(),
     getModeratorResults: async () => api.results,
     setResultsOpened: (...args: unknown[]) => api.setOpened(...args),
+    getResultsSettings: async () => api.settings,
+    sendResultsNotice: (...args: unknown[]) => api.notice(...args),
 }));
 
 const frozenNow: ModeratorResults["Freeze"] = {BannerText: "", BannerLevel: "warning", Enabled: true, FrozenAt: now, FinishAt: new Date(Date.now() + hour).toISOString(), OpenedAt: null, Active: true, Applied: false};
@@ -31,7 +33,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
 });
-afterEach(() => {cleanup(); api.setOpened.mockReset();});
+afterEach(() => {cleanup(); api.setOpened.mockReset(); api.notice.mockReset(); api.settings = null;});
 
 function renderPage(data: ModeratorResults) {
     api.results = data;
@@ -81,4 +83,36 @@ it("names the freeze date when it is not today", async () => {
     renderPage(results({Freeze: {...frozenNow, FrozenAt: tomorrow.toISOString(), FinishAt: new Date(tomorrow.getTime() + hour).toISOString(), Active: false}}));
     const date = new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "long"}).format(tomorrow);
     expect(await screen.findByText(new RegExp(`Заморожування почнеться ${date} о`))).toBeTruthy();
+});
+
+const over = (extra: Partial<ModeratorResults> = {}) => results({Freeze: {...frozenNow, Enabled: false, Active: false, FrozenAt: null, FinishAt: new Date(Date.now() - hour).toISOString()}, ...extra});
+
+it("announces the results once, after a confirmation with the number of recipients", async () => {
+    api.settings = {NoticeSentAt: null, NoticeRecipients: 42};
+    api.notice.mockResolvedValue({NoticeSentAt: now, NoticeRecipients: 42});
+    renderPage(over());
+    fireEvent.click(await screen.findByRole("button", {name: "Повідомити про підсумки"}));
+    expect(screen.getByText("Отримувачів: 42. Надіслати можна лише один раз.")).toBeTruthy();
+    expect(api.notice).not.toHaveBeenCalled();
+    await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
+    expect(api.notice).toHaveBeenCalledWith("event-1");
+    expect(await screen.findByText(/^Про підсумки повідомлено /)).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Повідомити про підсумки"})).toBeNull();
+});
+
+it.each([
+    ["hidden results", over({ParticipantsSee: false}), "Повідомити не можна: результати приховані від учасників."],
+    ["frozen results", results({Freeze: {...frozenNow, FreezeEndMode: undefined, FinishAt: new Date(Date.now() - hour).toISOString()} as ModeratorResults["Freeze"]}), "Щоб повідомити про підсумки, спершу відкрийте їх."],
+])("gives the reason instead of the button for %s", async (_, data, reason) => {
+    api.settings = {NoticeSentAt: null, NoticeRecipients: 5};
+    renderPage(data);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.queryByRole("button", {name: "Повідомити про підсумки"})).toBeNull();
+});
+
+it("offers no notice before the finish", async () => {
+    api.settings = {NoticeSentAt: null, NoticeRecipients: 5};
+    renderPage(results());
+    await screen.findByText("Альфа");
+    expect(screen.queryByRole("status", {name: "Сповіщення про підсумки"})).toBeNull();
 });

@@ -106,5 +106,7 @@ export const getRunState = (eventID: string) => request(eventID, "run");
 export const pressRun = (eventID: string, input: {PartID?: string | null; KeepEnd?: boolean; StartAnyway?: boolean}) => request(eventID, "run/start", "POST", input);
 // Only while more than a second is left before T0.
 export const cancelRun = (eventID: string, input: {PartID?: string | null} = {}) => request(eventID, "run/start/cancel", "POST", input);
+// The running event is over at once; nothing brings it back.
+export const finishRun = (eventID: string) => request(eventID, "run/finish", "POST");
 // The end moves later by Minutes (1..720).
 export const extendRun = (eventID: string, input: {PartID?: string | null; Minutes: number}) => request(eventID, "run/extend", "POST", input);

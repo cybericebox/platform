@@ -12,6 +12,7 @@ import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {ManageTable, ManageTablePagination} from "@/components/event/manage/ManageTable";
 import {HiddenMark} from "@/components/event/manage/HiddenMark";
+import {ResultsNotice} from "@/components/event/manage/ResultsNotice";
 import {LiveStatus} from "@/components/event/manage/LiveStatus";
 import {SortHeader, TableToolbar} from "@/components/event/manage/TableFilters";
 import type {FilterSpec} from "@/components/event/manage/tableFilterModel";
@@ -170,6 +171,7 @@ export default function ManageResultsPage() {
             {canManage && frozenForParticipants
                 && <button className="ib-btn ib-btn--sm ib-btn--primary" type="button" onClick={() => {setConfirmError(""); setConfirmOpen(true);}}>{t("manage.results.freeze.open")}</button>}
         </div>}
+        {finished && canManage && <ResultsNotice eventID={eventID} blocked={!participantsSee ? "hidden" : frozenForParticipants ? "frozen" : null} />}
         <ConfirmDialog open={confirmOpen} onCancel={() => setConfirmOpen(false)} busy={busy === "open"} busyLabel={t("common.busy.opening")} error={confirmError}
             title={t("manage.results.freeze.confirmTitle")} description={t("manage.results.freeze.confirmBody")}
             confirmLabel={t("manage.results.freeze.confirm")} onConfirm={() => void toggleOpened(true)} />
