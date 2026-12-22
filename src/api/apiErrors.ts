@@ -90,6 +90,9 @@ export const ApiErrorCode = {
     StageTeamsConfirm: 1193,
     // The weight of a part that has begun changes the places: say so, and ask again with the confirmation.
     RatingChangesPlaces: 1195,
+    // Who goes on from the rating: a reason the organizer may not give, and a rule that names neither or both of the places and the rating.
+    RatingReasonForbidden: 1196,
+    RatingPreviewInvalid: 1197,
     // The same idempotency key is still being processed (an answer, a Lab command): ask again shortly.
     AnswerInProgress: 1926,
     LabCommandInProgress: 2620,
