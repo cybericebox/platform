@@ -41,9 +41,9 @@ const LINK = "text-foreground underline underline-offset-[3px]"
 // Cookie consent in two layers, fixed to the bottom, non-blocking.
 // 1. Banner: a general line with the policy link and "Customize" (opens the panel), then two equal buttons:
 //    "Necessary only" and "Accept all" (refusing takes one step, like accepting).
-// 2. Panel: categories (Necessary — always on; Analytics — off by default),
+// 2. Panel: categories (Necessary — always on; Functional and Analytics — off by default; Analytics only when GA is configured),
 //    "Save choice" and "Accept all".
-// Shown when GA is configured and no choice exists; "Cookie settings" opens the panel.
+// Shown until a choice exists; "Cookie settings" opens the panel.
 // Esc never counts as consent: it steps back from the panel, or closes a panel opened from settings.
 export function ConsentBanner({ gaId }: { gaId?: string }) {
   const stored = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
@@ -57,7 +57,7 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
     const onOpen = () => {
       returnToRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setAnalytics(readConsent()?.analytics ?? false)
-    setFunctional(readConsent()?.functional ?? false)
+      setFunctional(readConsent()?.functional ?? false)
       setLayer("panel")
     }
     window.addEventListener(CONSENT_OPEN_EVENT, onOpen)
