@@ -15,7 +15,7 @@ import type {ParticipantForm} from "@/api/manageParticipantForm";
 import {answerFileSchema, type AnswerFile} from "@/api/answerFiles";
 import {z} from "zod";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {Check, Eye, LogOut, MoreHorizontal, RotateCcw} from "lucide-react";
+import {Eye, LogOut, MoreHorizontal, RotateCcw} from "lucide-react";
 import {t} from "@/i18n/t";
 import type {JoinOutcome} from "./join/joinPreviewModel";
 import {readPreviewCookie, setPreviewCookie} from "@/utils/previewCookie";
@@ -306,15 +306,14 @@ export function ParticipantPreviewMenu() {
                             preview.update({outcome, status: state.status === 0 ? 0 : outcome === "approved" ? 2 : outcome === "pending" ? 1 : 3});
                         }}>
                             {(["approved", "pending", "rejected"] as const).map(outcome => <DropdownMenu.RadioItem className="ib-listbox__opt event-participant-preview__option" key={outcome} value={outcome}>
-                                <span className="event-participant-preview__indicator"><DropdownMenu.ItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenu.ItemIndicator></span>{t(`joinPreview.outcome.${outcome}`)}
+                                {t(`joinPreview.outcome.${outcome}`)}
                             </DropdownMenu.RadioItem>)}
                         </DropdownMenu.RadioGroup>
                         <DropdownMenu.Separator className="event-participant-preview__separator" />
                     </>}
                     <DropdownMenu.CheckboxItem className="ib-listbox__opt event-participant-preview__option" checked={state.tasks} disabled={!!preview.infraBusy || preview.resetting || preview.exiting} aria-busy={!!preview.infraBusy || undefined}
                         onSelect={event => event.preventDefault()} onCheckedChange={on => void preview.setTasks(on)}>
-                        <span className="event-participant-preview__indicator">{preview.infraBusy ? <BusyMark /> : <DropdownMenu.ItemIndicator><Check size={16} aria-hidden="true" /></DropdownMenu.ItemIndicator>}</span>
-                        {t(preview.infraBusy === "starting" ? "participantPreview.infra.starting" : preview.infraBusy === "stopping" ? "participantPreview.infra.stopping" : "participantPreview.tasks")}
+                        {t(preview.infraBusy === "starting" ? "participantPreview.infra.starting" : preview.infraBusy === "stopping" ? "participantPreview.infra.stopping" : "participantPreview.tasks")}{preview.infraBusy && <BusyMark />}
                     </DropdownMenu.CheckboxItem>
                     <DropdownMenu.Item className="ib-listbox__opt event-participant-preview__option" disabled={preview.resetting || preview.exiting || preview.infraBusy === "stopping"} aria-busy={preview.resetting || undefined} onSelect={event => {event.preventDefault(); void Promise.resolve(preview.reset()).then(success => {if (success) setMenuOpen(false);});}}>{preview.resetting ? <BusyMark /> : <RotateCcw size={16} aria-hidden="true" />}{t(preview.resetting ? "participantPreview.resetting" : "participantPreview.reset")}</DropdownMenu.Item>
                     <DropdownMenu.Item className="ib-listbox__opt event-participant-preview__option" disabled={preview.resetting || preview.exiting || preview.infraBusy === "stopping"} aria-busy={preview.exiting || undefined} onSelect={event => {event.preventDefault(); void Promise.resolve(preview.exit()).then(success => {if (success) setMenuOpen(false);});}}>{preview.exiting ? <BusyMark /> : <LogOut size={16} aria-hidden="true" />}{t(preview.exiting ? "participantPreview.exiting" : "participantPreview.exit")}</DropdownMenu.Item>
