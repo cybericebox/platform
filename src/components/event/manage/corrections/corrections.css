@@ -9,3 +9,4 @@
 .event-correction__table td:first-child,.event-correction__table th:first-child{white-space:normal;overflow-wrap:anywhere;min-width:140px}
 .event-correction__table tr:last-child td{border-bottom:0}
 .event-correction textarea,.event-correction input.ib-input{width:100%}
+.event-correction textarea{padding:var(--ib-3);line-height:1.4}

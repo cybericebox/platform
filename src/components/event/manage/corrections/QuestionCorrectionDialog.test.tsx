@@ -34,7 +34,10 @@ describe("QuestionCorrectionDialog", () => {
         expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Answer: "ICE{ok}"});
         expect(screen.getByText("5 → 3")).toBeTruthy();
         expect(screen.getByText("100 → 250")).toBeTruthy();
-        expect(screen.getByText("2 команди зарахують питання")).toBeTruthy();
+        // Only what the table does not show: answers judged again, teams told.
+        expect(screen.getByText("Перевірено 3 відповіді")).toBeTruthy();
+        expect(screen.getByText("Про це дізнаються 2 команди")).toBeTruthy();
+        expect(screen.queryByText(/зарахують питання/)).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
         expect(await screen.findByText("Напишіть причину")).toBeTruthy();
         expect(api.apply).not.toHaveBeenCalled();
@@ -72,12 +75,13 @@ describe("QuestionCorrectionDialog", () => {
         await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2));
     });
     it("offers to undo only when there is an earlier correction", async () => {
-        api.list.mockResolvedValue([{ID: ID(5), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{late}", Mode: null, UndoesID: null, Reason: "Пізня відповідь", CreatedBy: ID(1), CreatedAt: "2026-10-01T10:00:00Z", Standing: "active"}]);
+        api.list.mockResolvedValue([{ID: ID(5), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{late}", Mode: null, UndoesID: null, Reason: "Пізня відповідь", CreatedBy: ID(1), CreatedAt: "2026-10-01T10:00:00Z", Standing: true}, {ID: ID(6), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{undone}", Mode: null, UndoesID: null, Reason: "Скасована", CreatedBy: ID(1), CreatedAt: "2026-10-01T09:00:00Z", Standing: false}]);
         api.preview.mockResolvedValue(preview());
         render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={vi.fn()} /></QueryClientProvider>);
         fireEvent.click(await screen.findByLabelText(/Скасувати попередню правку/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         expect(await screen.findByText("Оберіть правку")).toBeTruthy();
+        expect(screen.queryByLabelText(/ICE\{undone\}/)).toBeNull();
         fireEvent.click(screen.getByLabelText(/Відповідь «ICE\{late\}»/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "undo", CorrectionID: ID(5)}));

@@ -1,12 +1,9 @@
 import type {CorrectionPreview, CorrectionTeam} from "@/api/manageCorrections";
 import {t, tPlural} from "@/i18n/t";
 
-// The figures of the preview that are not zero, one short line each.
+// What the table does not show: how many answers are judged again and how many teams are told. Zero says nothing.
 export function previewFacts(preview: CorrectionPreview): string[] {
-    const lines: Array<[number, string]> = [
-        [preview.AttemptsJudged, "manage.corrections.fact.judged"], [preview.TeamsNewlySolved, "manage.corrections.fact.newlySolved"], [preview.TeamsSolvedEarlier, "manage.corrections.fact.solvedEarlier"],
-        [preview.TeamsUnsolved, "manage.corrections.fact.unsolved"], [preview.HintsRefunded, "manage.corrections.fact.hints"], [preview.TeamsInformed, "manage.corrections.fact.informed"],
-    ];
+    const lines: Array<[number, string]> = [[preview.AttemptsJudged, "manage.corrections.fact.judged"], [preview.TeamsInformed, "manage.corrections.fact.informed"]];
     return lines.filter(([count]) => count > 0).map(([count, key]) => tPlural(key, count));
 }
 

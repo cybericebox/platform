@@ -28,7 +28,8 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const [errors, setErrors] = useState<Fields>({});
     const [notice, setNotice] = useState("");
     const history = useQuery({queryKey: ["event-question-corrections", eventID, challengeID], queryFn: () => listCorrections(eventID, challengeID), enabled: open, retry: false, refetchOnWindowFocus: false});
-    const earlier = (history.data ?? []).filter(item => item.Kind !== "undo");
+    // Only a correction that still stands can be undone.
+    const earlier = (history.data ?? []).filter(item => item.Kind !== "undo" && item.Standing);
 
     const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind === "answer" ? {Answer: answer.trim()} : {}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undoID} : {})});
 

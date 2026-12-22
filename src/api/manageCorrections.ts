@@ -38,7 +38,8 @@ export const correctionSchema = z.object({
     ID: id, ChallengeID: id, Kind: z.enum(CORRECTION_KINDS).catch("answer"),
     Answer: optionalText, Mode: optionalText, UndoesID: id.nullish().transform(value => value ?? null),
     Reason: z.string().default(""), CreatedBy: id.nullish().transform(value => value ?? null), CreatedAt: z.string(),
-    Standing: z.string().default(""),
+    // true while the correction stands (not undone): only such a correction can be undone.
+    Standing: z.union([z.boolean(), z.string()]).default(false).transform(value => value === true || value === "true"),
 });
 export type Correction = z.infer<typeof correctionSchema>;
 
