@@ -17,7 +17,7 @@ const createCorrectionFrozenPoints = `-- name: CreateCorrectionFrozenPoints :exe
 INSERT INTO event_correction_frozen_points (correction_id, team_challenge_id, points)
 SELECT $1::uuid, score.team_challenge_id::uuid, score.points::integer
 FROM event_solved_scores_at($2::uuid, NULL::timestamptz, NULL::uuid) score
-WHERE score.event_challenge_id::uuid = $3::uuid AND score.solve
+WHERE score.event_challenge_id::uuid = $3::uuid AND (score.solve OR score.points > 0)
 `
 
 type CreateCorrectionFrozenPointsParams struct {

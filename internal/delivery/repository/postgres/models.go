@@ -372,6 +372,7 @@ type EventConfig struct {
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
 	MaxChoiceAttempts            pgtype.Int4        `json:"max_choice_attempts"`
+	PartialPoints                bool               `json:"partial_points"`
 }
 
 type EventExercise struct {

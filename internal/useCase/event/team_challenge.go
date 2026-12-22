@@ -270,6 +270,22 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record challenge attempt decision").Err()
 		}
 	}
+	// A partly right choice or matching may improve what the team holds; whether it counts is the event's setting, read
+	// by the scoring. Live results load again, as other teams' rows stay.
+	if !correct && credit > 0 {
+		if _, err = challengeAttemptRepo.New(txRepo).RefreshPartials(txCtx, tc.ID); err != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record the partial credit").Err()
+		}
+		visible, visibleErr := eventTeamRepo.New(txRepo).Visible(txCtx, eventID, teamID)
+		if visibleErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(visibleErr).WithMessage("Failed to read team visibility").Err()
+		}
+		if visible {
+			if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
+				return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
+			}
+		}
+	}
 	first := false
 	if correct {
 		attempts := challengeAttemptRepo.New(txRepo)

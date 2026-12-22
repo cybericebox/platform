@@ -42,9 +42,12 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 			}
 		}
 	}
-	order := make([]int, len(timeline))
-	for index := range order {
-		order[index] = index
+	// The solve lists and facts count solves only; a partly credited answer (Partial) is points, not a solve.
+	order := make([]int, 0, len(timeline))
+	for index, item := range timeline {
+		if !item.Partial {
+			order = append(order, index)
+		}
 	}
 	sort.SliceStable(order, func(a, b int) bool { return timeline[order[a]].SolvedAt.After(timeline[order[b]].SolvedAt) })
 	if needs.SolvesLast > 0 {
@@ -55,6 +58,9 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	if needs.SolvesFirst > 0 {
 		firsts := map[uuid.UUID]int{}
 		for index, item := range timeline {
+			if item.Partial {
+				continue
+			}
 			if at, ok := firsts[item.EventChallengeID]; !ok || item.SolvedAt.Before(timeline[at].SolvedAt) {
 				firsts[item.EventChallengeID] = index
 			}
@@ -82,22 +88,18 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	if needs.FactSolves || needs.FactSolvedTasks || needs.FactFirstSolve {
 		facts := &ResultsFactsView{}
 		if needs.FactSolves {
-			facts.Solves = len(timeline)
+			facts.Solves = len(order)
 		}
 		if needs.FactSolvedTasks {
 			solved := map[uuid.UUID]bool{}
-			for _, item := range timeline {
-				solved[item.EventChallengeID] = true
+			for _, index := range order {
+				solved[timeline[index].EventChallengeID] = true
 			}
 			facts.SolvedTasks = len(solved)
 		}
-		if needs.FactFirstSolve && len(timeline) > 0 {
-			first := timeline[0]
-			for _, item := range timeline[1:] {
-				if item.SolvedAt.Before(first.SolvedAt) {
-					first = item
-				}
-			}
+		if needs.FactFirstSolve && len(order) > 0 {
+			// order is latest first, so the first solve is its last element.
+			first := timeline[order[len(order)-1]]
 			facts.FirstSolve = &first
 		}
 		view.Facts = facts

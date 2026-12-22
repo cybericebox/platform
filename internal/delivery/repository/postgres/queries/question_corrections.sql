@@ -114,7 +114,7 @@ WHERE team_challenge_id = sqlc.arg(team_challenge_id)
 INSERT INTO event_correction_frozen_points (correction_id, team_challenge_id, points)
 SELECT sqlc.arg(correction_id)::uuid, score.team_challenge_id::uuid, score.points::integer
 FROM event_solved_scores_at(sqlc.arg(event_id)::uuid, NULL::timestamptz, NULL::uuid) score
-WHERE score.event_challenge_id::uuid = sqlc.arg(event_challenge_id)::uuid AND score.solve;
+WHERE score.event_challenge_id::uuid = sqlc.arg(event_challenge_id)::uuid AND (score.solve OR score.points > 0);
 
 -- name: UpdateTeamChallengeSolveAward :exec
 -- A solve that moved to the moment its answer was sent gets the fixed award of that moment.

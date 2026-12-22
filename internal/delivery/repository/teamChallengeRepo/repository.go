@@ -28,6 +28,7 @@ type Queries interface {
 	ListTeamChallengePrerequisites(context.Context, uuid.UUID) ([]postgres.ListTeamChallengePrerequisitesRow, error)
 	CountEventChallengeSolves(context.Context, postgres.CountEventChallengeSolvesParams) ([]postgres.CountEventChallengeSolvesRow, error)
 	ListTeamSolveAwards(context.Context, uuid.UUID) ([]postgres.ListTeamSolveAwardsRow, error)
+	ListTeamPartialPoints(context.Context, uuid.UUID) ([]postgres.ListTeamPartialPointsRow, error)
 	ListEventChallengeSolves(context.Context, postgres.ListEventChallengeSolvesParams) ([]postgres.ListEventChallengeSolvesRow, error)
 	ListFileSizes(context.Context, []uuid.UUID) ([]postgres.ListFileSizesRow, error)
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
@@ -645,3 +646,16 @@ func (r *Repository) EventUnlocks(ctx context.Context, eventID uuid.UUID) ([]Hin
 }
 
 func NewWithRevealBarriers(q Queries) *Repository { return &Repository{q: q, revealBarriers: true} }
+
+// PartialPoints is what a team holds for questions it has not solved, by event challenge.
+func (r *Repository) PartialPoints(ctx context.Context, teamID uuid.UUID) (map[uuid.UUID]int32, error) {
+	rows, err := r.q.ListTeamPartialPoints(ctx, teamID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]int32, len(rows))
+	for _, row := range rows {
+		out[row.EventChallengeID] = row.Points
+	}
+	return out, nil
+}

@@ -204,7 +204,7 @@ func (a SnapshotAnswer) Judge(keyRaw json.RawMessage, expected, trimmed, raw str
 	if key.NoTrim {
 		typed = raw
 	}
-	credit := key.Credit(typed)
+	credit := key.Credit(typed, len(a.Options))
 	return credit == FullCredit, credit, nil
 }
 
@@ -271,9 +271,10 @@ func (a SnapshotAnswer) DescribeKey(keyRaw json.RawMessage) string {
 func compareIDs(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) }
 
 // Credit judges an answer against a team's key, in thousandths. typed is the answer as typed (a text) or the stored form
-// of a choice. Several options earn the share of right ones less the wrong ones, a matching table the share of right
-// pairs.
-func (k AnswerKey) Credit(typed string) int16 {
+// of a choice; offered is how many options the question has. Several options earn the share of the right ones chosen
+// less the share of the wrong ones chosen (so wrong marks take points away and marking everything gives nothing), a
+// matching table the share of right pairs.
+func (k AnswerKey) Credit(typed string, offered int) int16 {
 	if k.Type == exerciseModel.AnswerTypeText {
 		trim := !k.NoTrim
 		if (exerciseModel.AnswerCheck{Accept: k.Accept, Pattern: k.Pattern, IgnoreCase: k.IgnoreCase, Trim: &trim}).MatchesListed(typed) {
@@ -299,7 +300,10 @@ func (k AnswerKey) Credit(typed string) int16 {
 		if k.Type == exerciseModel.AnswerTypeOne && (right != 1 || wrong > 0) {
 			return 0
 		}
-		right = max(0, right-wrong)
+		// right/total - wrong/others, over one denominator; a question with no wrong option has nothing to take away.
+		if others := offered - total; others > 0 && total > 0 {
+			return int16(max(0, right*others-wrong*total) * int(FullCredit) / (total * others))
+		}
 	case exerciseModel.AnswerTypeMatch:
 		total = len(k.Pairs)
 		for _, match := range choice.Matches {

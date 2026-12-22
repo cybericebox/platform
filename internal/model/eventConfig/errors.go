@@ -79,4 +79,7 @@ var (
 	// ErrTaskRevealModeLocked: the mode is chosen before the event starts; revealed tasks are never hidden.
 	ErrTaskRevealModeLocked = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 				WithMessage("The task reveal mode cannot be changed after the event starts").WithDetailCode(22)
+	// ErrPartialPointsLocked: partial credit is chosen before the event starts, like the points table.
+	ErrPartialPointsLocked = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("Partial points cannot be turned on or off after the event starts").WithDetailCode(28)
 )
