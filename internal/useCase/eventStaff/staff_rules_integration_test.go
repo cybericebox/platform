@@ -76,7 +76,7 @@ func TestGrant_OwnRoles(t *testing.T) {
 
 	requireErr(t, f.give(managerCtx, "manager@x.test", authz.EventJury, nil), eventStaffModel.ErrOwnAccess)
 	requireErr(t, f.give(managerCtx, "manager@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnAccess)
-	requireErr(t, f.give(ownerCtx, "owner@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnAccess)
+	requireErr(t, f.give(ownerCtx, "owner@x.test", authz.EventManager, nil), eventStaffModel.ErrOwnerProtected)
 
 	require.NoError(t, f.give(ownerCtx, "owner@x.test", authz.EventJury, nil))
 	require.True(t, f.holds(f.owner, authz.EventVerdictsDecide))
@@ -425,4 +425,42 @@ func TestVerdictHolder(t *testing.T) {
 	jury, _, err = f.uc.VerdictHolder(f.as(f.owner), f.event.ID)
 	require.NoError(t, err)
 	require.False(t, jury)
+}
+
+// The owner is never demoted: whatever the role and whoever asks, the address of the owner is refused, and the old model
+// (which this fake writes without any protection of its own) is never asked. Only the owner gives the jury role to themself.
+func TestGrant_TheOwnerIsNeverDemoted(t *testing.T) {
+	f := newFixture(t)
+	f.old.unprotected = true
+	manager := f.user("manager@x.test", "active", "user")
+	f.grantRow(f.event.ID, manager, "event_manager", nil)
+	for _, caller := range []uuid.UUID{manager, f.owner} {
+		for _, role := range []authz.RoleName{authz.EventModerator, authz.EventObserver, authz.EventManager, authz.EventTaskAuthor} {
+			requireErr(t, f.give(f.as(caller), "owner@x.test", role, nil), eventStaffModel.ErrOwnerProtected)
+		}
+	}
+	// A manager gives nothing to the owner, not even the jury role.
+	requireErr(t, f.give(f.as(manager), "owner@x.test", authz.EventJury, nil), eventStaffModel.ErrOwnerProtected)
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 0`, f.event.ID, f.owner))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_access_grants WHERE event_id = $1 AND subject_id = $2 AND role_key = 'event_owner'`, f.event.ID, f.owner))
+	require.Equal(t, 0, f.old.calls)
+	// The owner may give themself the jury role.
+	require.NoError(t, f.give(f.as(f.owner), "owner@x.test", authz.EventJury, nil))
+}
+
+// A moderator made an observer loses rights: it is a removal in part and needs the delete key, like a shorter end.
+func TestGrant_ModeratorToObserverNeedsTheDeleteKey(t *testing.T) {
+	f := newFixture(t)
+	mod := f.user("mod@x.test", "active", "user")
+	require.NoError(t, f.give(f.as(f.owner), "mod@x.test", authz.EventModerator, nil))
+	f.uc = f.withoutDeleteKey()
+	requireErr(t, f.give(f.as(f.owner), "mod@x.test", authz.EventObserver, nil), accessGroupModel.ErrNotHeld)
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
+	// Without a moderator role to lose, an observer is given with the update key alone.
+	f.user("obs@x.test", "active", "user")
+	require.NoError(t, f.give(f.as(f.owner), "obs@x.test", authz.EventObserver, nil))
+	// With the delete key it goes through.
+	f.uc = f.fullUC()
+	require.NoError(t, f.give(f.as(f.owner), "mod@x.test", authz.EventObserver, nil))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 2`, f.event.ID, mod))
 }

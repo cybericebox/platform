@@ -567,6 +567,13 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 	if !found {
 		return result, u.invite(txCtx, ctx, repo, unit, e, s.UserID, addr, in, role)
 	}
+	// The owner is never given another role here, whoever asks and whatever the role: they move only by the transfer. The one
+	// thing allowed is the owner giving themself the jury role (checkSelf below).
+	if isOwner, ownerErr := repo.HasLiveUserEventRole(txCtx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventOwner)}); ownerErr != nil {
+		return result, platformErr(ownerErr, "Failed to read the owner")
+	} else if isOwner && !(target == s.UserID && in.Role == authz.EventJury) {
+		return result, eventStaffModel.ErrOwnerProtected.Err()
+	}
 	self, err := u.checkSelf(txCtx, repo, eventID, s.UserID, target, in.Role)
 	if err != nil {
 		return result, err
@@ -580,6 +587,22 @@ func (u *Staff) GrantStaff(ctx context.Context, eventID uuid.UUID, in GrantInput
 		return result, accessGroupModel.ErrParticipantConflict.Err()
 	}
 	if observer, old := oldModel(in.Role); old {
+		// A moderator made an observer loses rights: a removal in part, which needs the delete key like a shorter end.
+		if observer {
+			wasModerator, modErr := repo.HasLiveUserEventRole(txCtx, postgres.HasLiveUserEventRoleParams{EventID: eventID, UserID: target, RoleKey: string(authz.EventModerator)})
+			if modErr != nil {
+				return result, platformErr(modErr, "Failed to read the moderator")
+			}
+			if wasModerator {
+				ok, delErr := u.holdsAny(txCtx, fresh, eventID, authz.EventStaffDelete, authz.EventsStaffDelete)
+				if delErr != nil {
+					return result, delErr
+				}
+				if !ok {
+					return result, accessGroupModel.ErrNotHeld.Err()
+				}
+			}
+		}
 		// The old model: event_managers decides and writes its own journal entry, signal and lab access. The checks
 		// above ran under the lock of the event staff; the call below opens its own transaction.
 		if err = unit.Restore(); err != nil {

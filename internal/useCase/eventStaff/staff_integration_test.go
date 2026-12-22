@@ -53,21 +53,55 @@ func (m *fakeMail) Deliver(_ context.Context, _ *uuid.UUID, msg email.Message) e
 }
 
 // fakeOld writes event_managers as the old model does; the mirror trigger of the database makes the grant.
-type fakeOld struct{ db *testhelpers.TestDB }
+type fakeOld struct {
+	db *testhelpers.TestDB
+	// unprotected: the fake overwrites any role, the owner's too, so a test proves that the use case never asks.
+	unprotected bool
+	calls       int
+}
 
 func (o *fakeOld) SetModerator(ctx context.Context, eventID, userID uuid.UUID, observer bool) error {
+	o.calls++
 	role := 1
 	if observer {
 		role = 2
 	}
 	_, err := o.db.Pool.Exec(ctx, `INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, $3, now())
-ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE event_managers.role <> 0`, eventID, userID, role)
+ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role WHERE $4 OR event_managers.role <> 0`, eventID, userID, role, o.unprotected)
 	return err
 }
 
 func (o *fakeOld) RemoveManager(ctx context.Context, eventID, userID uuid.UUID) error {
 	_, err := o.db.Pool.Exec(ctx, `DELETE FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role <> 0`, eventID, userID)
 	return err
+}
+
+// denyKeys is an evaluator that refuses some keys, for a caller who lacks a key the built-in roles always come with.
+type denyKeys struct {
+	authz.Authorizer
+	deny []authz.Key
+}
+
+func (d denyKeys) Check(ctx context.Context, s authz.Subject, k authz.Key, sc authz.Scope) (bool, error) {
+	for _, x := range d.deny {
+		if x == k {
+			return false, nil
+		}
+	}
+	return d.Authorizer.Check(ctx, s, k, sc)
+}
+
+func (f *fixture) build(a authz.Authorizer) *eventStaff.Staff {
+	return eventStaff.New(eventStaff.Dependencies{
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)),
+		Authz: a, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test",
+	})
+}
+
+func (f *fixture) fullUC() *eventStaff.Staff { return f.build(f.ev) }
+
+func (f *fixture) withoutDeleteKey() *eventStaff.Staff {
+	return f.build(denyKeys{Authorizer: f.ev, deny: []authz.Key{authz.EventStaffDelete, authz.EventsStaffDelete}})
 }
 
 func newFixture(t *testing.T) *fixture {
