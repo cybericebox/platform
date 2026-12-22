@@ -2374,6 +2374,7 @@
   "manage.now.teamsCount.many": "{count} teams",
   "manage.now.loadFailed": "The state of the event could not be loaded",
   "manage.now.notReady": "What is not ready yet",
+  "manage.now.issue.room": "The laboratory has no room for the time of the event",
   "manage.now.issue.stands": "Stands not ready: {count}",
   "manage.now.issue.notRegistered": "Invited, no account yet: {count}",
   "manage.now.issue.mailFailed": "The letter could not be sent: {count}",

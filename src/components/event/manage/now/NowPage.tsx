@@ -25,12 +25,17 @@ export const runKey = (eventID: string) => ["event-management-run", eventID];
 
 type PeopleIssues = {notRegistered: number; mailFailed: number};
 
-function Problems({readiness, people}: {readiness: RunReadiness; people?: PeopleIssues}) {
+function RoomConflict() {
+    return <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/schedule"><b>{t("manage.now.issue.room")}</b></Link></div></div>;
+}
+
+function Problems({readiness, people, room = false}: {readiness: RunReadiness; people?: PeopleIssues; room?: boolean}) {
     return <>
+        {room && <RoomConflict />}
         {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
         {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/labs"><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b></Link>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
-        {!!people?.notRegistered && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/participants"><b>{t("manage.now.issue.notRegistered", {count: people.notRegistered})}</b></Link></div></div>}
-        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/participants"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
+        {!!people?.notRegistered && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.notRegistered", {count: people.notRegistered})}</b></Link></div></div>}
+        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
     </>;
 }
 
@@ -74,7 +79,7 @@ export function NowPage() {
     const serverNow = now + offset;
     const partID = part.PartID;
     const ready = run.Readiness.Ready;
-    const issues = !ready || people.notRegistered > 0 || people.mailFailed > 0;
+    const issues = !ready || run.ReservationConflict || people.notRegistered > 0 || people.mailFailed > 0;
     const setState = (value: RunState) => queryClient.setQueryData(runKey(eventID), value);
 
     async function press(anyway: boolean) {
@@ -102,7 +107,7 @@ export function NowPage() {
     return <div className="event-manage-settings event-now">
         <header className="event-manage-heading"><div><h1>{run.Parts.length > 1 ? part.Name : t("manage.now.title")}</h1></div></header>
         {before && <div className={`event-now__grid${issues ? "" : " is-single"}`}>
-            {issues && <section className="event-manage-section event-now__problems"><div className="event-manage-section__head"><h2>{t("manage.now.notReady")}</h2></div><Problems readiness={run.Readiness} people={people} /></section>}
+            {issues && <section className="event-manage-section event-now__problems"><div className="event-manage-section__head"><h2>{t("manage.now.notReady")}</h2></div><Problems readiness={run.Readiness} people={people} room={run.ReservationConflict} /></section>}
             <aside className="event-manage-section event-now__side" aria-label={t("manage.now.start")}>
                 <h2>{t("manage.now.start")}</h2>
                 <dl>
@@ -135,6 +140,7 @@ export function NowPage() {
                 <EventButton className="ib-btn" disabled={!canManage || !part.EndAt} onClick={() => setExtending(true)}><Clock aria-hidden="true" />{t("manage.now.extend")}</EventButton>
                 <EventButton className="ib-btn" disabled={!canManage} onClick={() => setAnnouncing("")}><Megaphone aria-hidden="true" />{t("manage.now.announce")}</EventButton>
             </div>
+            {run.ReservationConflict && <RoomConflict />}
             <RunningBlocks eventID={eventID} onAnnounce={text => setAnnouncing(text)} runs={stageID => { const target = stageID ? run.Parts.find(item => item.PartID === stageID) : run.Event; return !!target && effectivePhase(target, serverNow) === "open"; }} />
         </>}
         {phase === "closed" && <EmptyState message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} />}

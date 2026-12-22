@@ -49,6 +49,10 @@ describe("before the start", () => {
         await waitFor(() => expect(api.press).toHaveBeenCalledWith("e1", {PartID: null, KeepEnd: true, StartAnyway: false}));
         expect((await screen.findByRole("timer")).textContent).toBe("10");
     });
+    it("names the laboratory without room for the schedule", async () => {
+        mount(state({}, {ReservationConflict: true}));
+        expect((await screen.findByText("Лабораторії не вистачає місця на час заходу")).closest("a")?.getAttribute("href")).toBe("/manage/schedule");
+    });
     it("lists what is not ready and asks once more before starting anyway", async () => {
         mount(state({}, {Readiness: {Ready: false, UnpublishedTasks: 2, UnpublishedTaskNames: ["Deep", "Dump"], StandsNotReady: 1, Teams: ["Root Cause"]}}));
         expect((await screen.findByText("Не опубліковано завдань: 2")).closest("a")?.getAttribute("href")).toBe("/manage/exercises");
@@ -66,8 +70,8 @@ describe("before the start", () => {
         api.people.mockResolvedValue({Items: [], Total: 0, Counts: {Participants: 3, Applications: 0, Invitations: 5, NotRegistered: 4, MailFailed: 2}});
         mount(state());
         const first = await screen.findByText("Запрошені, але без акаунта: 4");
-        expect(first.closest("a")?.getAttribute("href")).toBe("/manage/participants");
-        expect(screen.getByText("Лист не вдалося надіслати: 2").closest("a")?.getAttribute("href")).toBe("/manage/participants");
+        expect(first.closest("a")?.getAttribute("href")).toBe("/manage/people");
+        expect(screen.getByText("Лист не вдалося надіслати: 2").closest("a")?.getAttribute("href")).toBe("/manage/people");
         expect(document.querySelector(".event-now__grid")?.classList.contains("is-single")).toBe(false);
     });
     it("shows no people lines when the counters are zero", async () => {

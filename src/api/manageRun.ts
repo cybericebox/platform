@@ -47,6 +47,8 @@ export const RunStateSchema = z.object({
     Event: RunPartSchema,
     Parts: z.array(RunPartSchema).nullish().transform(value => value ?? []),
     Readiness: RunReadinessSchema,
+    // The laboratory has no room for the schedule of the event.
+    ReservationConflict: z.boolean().default(false),
 });
 export type RunState = z.infer<typeof RunStateSchema>;
 

@@ -2374,6 +2374,7 @@
   "manage.now.teamsCount.many": "{count} команд",
   "manage.now.loadFailed": "Не вдалося завантажити стан заходу",
   "manage.now.notReady": "Що ще не готове",
+  "manage.now.issue.room": "Лабораторії не вистачає місця на час заходу",
   "manage.now.issue.stands": "Стенди не готові: {count}",
   "manage.now.issue.notRegistered": "Запрошені, але без акаунта: {count}",
   "manage.now.issue.mailFailed": "Лист не вдалося надіслати: {count}",

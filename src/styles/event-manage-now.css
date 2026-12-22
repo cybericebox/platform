@@ -5,6 +5,7 @@
 .event-now__keep button{width:100%;white-space:normal;text-align:left}
 .event-now__next{margin:var(--ib-4) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
 .event-now__blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-5);margin-top:var(--ib-5)}
+.event-now__block{align-content:start}
 .event-now__blockhead{display:flex;align-items:center;gap:var(--ib-3)}
 .event-now__blockaction{margin-left:auto}
 .event-now__row{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-4);padding:var(--ib-3) 0;border-top:1px solid var(--ib-line)}
