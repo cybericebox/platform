@@ -1,5 +1,6 @@
 "use client";
 
+import type {ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -30,24 +31,26 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
     const [boxRef, box] = useElementSize<HTMLDivElement>();
     const event = screen.data?.Event;
     const state = useLiveSceneState(event ?? placeholderEvent, results.data?.Freeze);
-    if (preview || !ref) return <div className="ib-block-results"><EmptyState compact message={t("content.results.preview")} /></div>;
-    if (screen.isError) {
-        const closed = screen.error instanceof ManageApiError && [403, 404].includes(screen.error.status);
-        return <div className="ib-block-results">{closed
-            ? <EmptyState compact message={t("content.results.closed")} />
-            : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />}</div>;
-    }
-    if (!screen.data || !event || !state) return <div className="ib-block-results ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
-    if (results.isError && !results.data) return <div className="ib-block-results"><EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} /></div>;
-    const layout = liveSceneLayout(screen.data.Layout, state);
-    // A narrow page (a phone) stacks the blocks; a wide one keeps the screen's own shape.
+    // The outer box is always there, so its width is measured from the first render: a narrow page (a phone) stacks the
+    // blocks, a wide one keeps the screen's own shape.
     const stack = box.width > 0 && box.width <= livePhoneWidth;
-    const ratio = `${layout.screen.width} / ${layout.screen.height}`;
-    return <div className="ib-block-results" data-theme-screen={layout.theme}>
-        <div ref={boxRef} className={`ib-block-results__screen${stack ? " is-stacked" : ""}`} style={stack ? undefined : {aspectRatio: ratio}}>
+    return <div className="ib-block-results" ref={boxRef}>{body()}</div>;
+
+    function body(): ReactNode {
+        if (preview || !ref) return <EmptyState compact message={t("content.results.preview")} />;
+        if (screen.isError) {
+            const closed = screen.error instanceof ManageApiError && [403, 404].includes(screen.error.status);
+            return closed
+                ? <EmptyState compact message={t("content.results.closed")} />
+                : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />;
+        }
+        if (!screen.data || !event || !state) return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+        if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
+        const layout = liveSceneLayout(screen.data.Layout, state);
+        return <div className={`ib-block-results__screen${stack ? " is-stacked" : ""}`} data-theme-screen={layout.theme} style={stack ? undefined : {aspectRatio: `${layout.screen.width} / ${layout.screen.height}`}}>
             <LiveCanvas layout={layout} event={event} stack={stack} stages={screen.data.Stages} results={liveResultsForScene(results.data, state)} />
-        </div>
-    </div>;
+        </div>;
+    }
 }
 
 // Until the screen answers there is no event to read the scene from.

@@ -285,6 +285,8 @@
 
 .live-canvas--edit{gap:calc(4px / var(--live-preview-scale,1));padding:calc(4px / var(--live-preview-scale,1))}
 .live-canvas--edit .live-widget{border-radius:calc(4px / var(--live-preview-scale,1));background:color-mix(in srgb,var(--live-bg) 90%,#fff);cursor:grab}
+/* A branded screen with a picture: the editor's block tiles let it show through. */
+.live-canvas--edit.live-canvas--branded .live-widget{background:color-mix(in srgb,var(--live-bg) 45%,transparent)}
 .live-canvas--light.live-canvas--edit .live-widget{background:#fff}
 .live-canvas--light.live-canvas--edit .live-widget--band{background:color-mix(in srgb,var(--ev-brand,#211a52) 88%,#fff)}
 .live-canvas--edit .live-widget.is-selected{z-index:1;outline:calc(2px / var(--live-preview-scale,1)) solid #7e85ff;outline-offset:calc(-2px / var(--live-preview-scale,1))}

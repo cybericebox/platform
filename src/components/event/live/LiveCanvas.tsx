@@ -98,6 +98,9 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     const named = widget.props.labels !== "none";
     const axis = line * 2.6, labels = named ? Math.min(size.width * 0.32, nameLine * 8) : line * 0.4;
     const box = {left: axis, top: line * 0.6, width: Math.max(10, size.width - axis - labels - line * 0.6), height: Math.max(10, size.height - line * 2.2)};
+    // A narrow plot (a phone) keeps three time labels: five would run into each other.
+    const labelsFit = Math.floor(box.width / (measureName("00:00", metrics.caption) * 1.5));
+    const timeSteps = labelsFit >= 5 ? [0, 0.25, 0.5, 0.75, 1] : labelsFit >= 3 ? [0, 0.5, 1] : [0, 1];
     const stop = chartStop(start, end, frozen ? Date.parse(frozen) : null);
     const background = liveChartBackground(widget, event, theme);
     const palette = useMemo(() => teamColors(results, background), [results, background]);
@@ -125,7 +128,7 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
                 </svg>
                 {cutX !== null && <span className="live-chart__freeze-label" style={{left: cutX, top: box.top}}><Snowflake aria-hidden="true" />{t("live.chart.frozen")}</span>}
                 {[0, 0.5, 1].map(step => <span key={step} className="live-chart__axis" style={{top: box.top + box.height * (1 - step) - line / 2, width: axis - line * 0.5}}>{livePoints(shown.max * step)}</span>)}
-                {[0, 0.25, 0.5, 0.75, 1].map(step => <span key={step} className="live-chart__time" style={{left: box.left + box.width * step, top: box.top + box.height + line * 0.3, transform: `translateX(-${step * 100}%)`}}>{clockLabel(start + (end - start) * step)}</span>)}
+                {timeSteps.map(step => <span key={step} className="live-chart__time" style={{left: box.left + box.width * step, top: box.top + box.height + line * 0.3, transform: `translateX(-${step * 100}%)`}}>{clockLabel(start + (end - start) * step)}</span>)}
                 {named && series.map((item, index) => <span key={item.teamID} className="live-chart__label" style={{top: labelYs[index] - nameLine / 2, left: box.left + box.width + line * 0.5, maxWidth: labels - line * 0.5, opacity: item.opacity < 1 ? item.opacity : undefined}}><i style={{background: item.color}} aria-hidden="true" /><span>{item.name}</span></span>)}
             </>}
         </div>
