@@ -166,6 +166,7 @@ SELECT EXISTS(SELECT 1 FROM event_lab_objectives o
  AND EXISTS(SELECT 1 FROM lab_bindings b WHERE b.lab_id=l.id AND b.event_team_id=l.event_team_id AND b.event_challenge_id=o.event_challenge_id AND b.generation=l.generation AND b.lab_group_name=l.lab_group_name AND b.lab_name=l.lab_name)
  AND event_team_part_phase(stage.id, l.event_team_id, stage.opens_at,stage.closes_at,stage.start_mode, stage.started_at, $2::timestamptz) IN (1,2)
  AND NOT EXISTS(SELECT 1 FROM event_challenge_prerequisites prerequisite WHERE prerequisite.challenge_id=tc.event_challenge_id
+  AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)
   AND NOT EXISTS(SELECT 1 FROM team_challenges own JOIN team_challenge_solves solved ON solved.team_challenge_id=own.id
    WHERE own.event_team_id=l.event_team_id AND own.event_challenge_id=prerequisite.prerequisite_challenge_id))) AS reachable
 `

@@ -194,7 +194,6 @@ func TestWithdrawnQuestionChangesOnlyWhatWouldBeWorkingOrOver(t *testing.T) {
 		{"not published", func(f *Facts) { f.Published = false }, true},
 		{"locked by a question before it", func(f *Facts) { f.PrerequisitesSolved = false }, true},
 		{"open", func(*Facts) {}, false},
-		{"practice", func(f *Facts) { f.Stage = eventModel.StagePhaseEndedReturnable }, false},
 		{"part closed", func(f *Facts) { f.Stage = eventModel.StagePhaseClosed }, false},
 		{"big task closed on its time", func(f *Facts) { f.Placement = Placement{Closed: true} }, false},
 		{"event finished", func(f *Facts) { f.Event = eventModel.LifecycleFinished }, false},

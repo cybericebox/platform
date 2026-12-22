@@ -2223,6 +2223,57 @@ definitions:
           part; otherwise every team it includes.'
         type: boolean
     type: object
+  event.correctionEntryResponse:
+    properties:
+      Answer:
+        description: Answer is null for a reader without the right to read answers.
+        type: string
+      ChallengeID:
+        type: string
+      CreatedAt:
+        type: string
+      CreatedBy:
+        type: string
+      ID:
+        type: string
+      Kind:
+        enum:
+        - answer
+        - withdraw
+        - undo
+        type: string
+      Mode:
+        enum:
+        - keep
+        - void
+        type: string
+      Reason:
+        type: string
+      Standing:
+        description: 'Standing: the correction has not been undone.'
+        type: boolean
+      UndoesID:
+        type: string
+    type: object
+  event.correctionTeamChangeResponse:
+    properties:
+      PlaceAfter:
+        type: integer
+      PlaceBefore:
+        type: integer
+      PointsAfter:
+        type: integer
+      PointsBefore:
+        type: integer
+      SolvedAfter:
+        type: integer
+      SolvedBefore:
+        type: integer
+      TeamID:
+        type: string
+      TeamName:
+        type: string
+    type: object
   event.createChallengeGroupRequest:
     properties:
       Name:
@@ -3985,6 +4036,61 @@ definitions:
         description: 'UsesConsole: some device of the published version has a console
           (terminal access). Not meant for events.'
         type: boolean
+    type: object
+  event.questionCorrectionPreviewResponse:
+    properties:
+      AttemptsJudged:
+        type: integer
+      Fingerprint:
+        description: |-
+          Fingerprint is the state the preview saw: send it back to confirm. When the results moved meanwhile the
+          confirmation fails with 409 and the organizer looks again.
+        type: string
+      HintsRefunded:
+        type: integer
+      Teams:
+        items:
+          $ref: '#/definitions/event.correctionTeamChangeResponse'
+        type: array
+      TeamsInformed:
+        type: integer
+      TeamsNewlySolved:
+        type: integer
+      TeamsSolvedEarlier:
+        type: integer
+      TeamsUnsolved:
+        type: integer
+    type: object
+  event.questionCorrectionRequest:
+    properties:
+      Answer:
+        type: string
+      ChallengeID:
+        type: string
+      CorrectionID:
+        type: string
+      Fingerprint:
+        type: string
+      Kind:
+        enum:
+        - answer
+        - withdraw
+        - undo
+        type: string
+      Mode:
+        enum:
+        - keep
+        - void
+        type: string
+      Reason:
+        type: string
+    type: object
+  event.questionCorrectionResponse:
+    properties:
+      ID:
+        type: string
+      Preview:
+        $ref: '#/definitions/event.questionCorrectionPreviewResponse'
     type: object
   event.readinessResponse:
     properties:
@@ -7732,6 +7838,10 @@ definitions:
           StageID is the stage of the task's set (null: the whole event). Closed: the part closed
           (visible, no submissions or hints).
         type: string
+      Withdrawn:
+        description: 'Withdrawn: the organizers withdrew the question; its text stays
+          readable and it takes no answers or hints.'
+        type: boolean
     type: object
   eventself.ownHintResponse:
     properties:
@@ -25891,6 +26001,103 @@ paths:
                   type: array
               type: object
       summary: Invite event participants by email
+      tags:
+      - events
+  /events/{id}/manage/question-corrections:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: only this question
+        in: query
+        name: challengeID
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.correctionEntryResponse'
+                  type: array
+              type: object
+      summary: The log of corrections of broken questions, newest first
+      tags:
+      - events
+    post:
+      consumes:
+      - application/json
+      description: Needs the Reason and the Fingerprint of the preview; when the results
+        moved since the preview the answer is 409.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the correction
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.questionCorrectionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.questionCorrectionResponse'
+              type: object
+      summary: 'Correct a broken question: accept one more answer, withdraw it, or
+        undo a correction'
+      tags:
+      - events
+  /events/{id}/manage/question-corrections/preview:
+    post:
+      consumes:
+      - application/json
+      description: Accept one more answer (Kind answer), withdraw the question (Kind
+        withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one
+        consistent reading of the results and holds no lock on the teams.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the correction
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.questionCorrectionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.questionCorrectionPreviewResponse'
+              type: object
+      summary: How the places change when a broken question is corrected; nothing
+        is changed
       tags:
       - events
   /events/{id}/manage/readiness:

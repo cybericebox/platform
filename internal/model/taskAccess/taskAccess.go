@@ -146,10 +146,10 @@ func Decide(f Facts) Decision {
 	d := decide(f)
 	if f.Withdrawn {
 		// A withdrawn question takes no answers and no hints, and its text is read only when it would be read anyway: the
-		// ordinary decision comes first, and the withdrawal turns a working or an over task into one that is over for it. What
+		// ordinary decision comes first, and the withdrawal turns an open or an over task into one that is over for it. What
 		// is hidden or closed stays so (a text is never shown before its time), and Locked and the gates stay as they were.
 		switch d.State {
-		case StateOpen, StatePractice, StateOver:
+		case StateOpen, StateOver:
 			return d.with(StateOver, ReasonWithdrawn, CauseQuestionWithdrawn)
 		}
 	}

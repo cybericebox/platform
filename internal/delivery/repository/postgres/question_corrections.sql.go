@@ -204,7 +204,7 @@ const listCorrectionStandingDecisions = `-- name: ListCorrectionStandingDecision
 SELECT d.challenge_attempt_id, a.team_challenge_id, a.event_team_id
 FROM challenge_attempt_decisions d
 JOIN challenge_attempts a ON a.id = d.challenge_attempt_id
-JOIN effective_challenge_attempts_all e ON e.id = d.challenge_attempt_id AND e.decision_id = d.id
+JOIN effective_challenge_attempts e ON e.id = d.challenge_attempt_id AND e.decision_id = d.id
 WHERE d.correction_id = $1
 `
 

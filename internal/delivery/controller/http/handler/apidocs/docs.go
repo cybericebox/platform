@@ -15695,6 +15695,159 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/question-corrections": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The log of corrections of broken questions, newest first",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only this question",
+                        "name": "challengeID",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.correctionEntryResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Needs the Reason and the Fingerprint of the preview; when the results moved since the preview the answer is 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Correct a broken question: accept one more answer, withdraw it, or undo a correction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the correction",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.questionCorrectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionCorrectionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/question-corrections/preview": {
+            "post": {
+                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "How the places change when a broken question is corrected; nothing is changed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the correction",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.questionCorrectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionCorrectionPreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/readiness": {
             "get": {
                 "description": "One look before the start: the tasks participants still do not see and the stands that are not ready, with what each lab waits for.",
@@ -35268,6 +35421,81 @@ const docTemplate = `{
                 }
             }
         },
+        "event.correctionEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "description": "Answer is null for a reader without the right to read answers.",
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "CreatedBy": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "answer",
+                        "withdraw",
+                        "undo"
+                    ]
+                },
+                "Mode": {
+                    "type": "string",
+                    "enum": [
+                        "keep",
+                        "void"
+                    ]
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Standing": {
+                    "description": "Standing: the correction has not been undone.",
+                    "type": "boolean"
+                },
+                "UndoesID": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.correctionTeamChangeResponse": {
+            "type": "object",
+            "properties": {
+                "PlaceAfter": {
+                    "type": "integer"
+                },
+                "PlaceBefore": {
+                    "type": "integer"
+                },
+                "PointsAfter": {
+                    "type": "integer"
+                },
+                "PointsBefore": {
+                    "type": "integer"
+                },
+                "SolvedAfter": {
+                    "type": "integer"
+                },
+                "SolvedBefore": {
+                    "type": "integer"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
         "event.createChallengeGroupRequest": {
             "type": "object",
             "properties": {
@@ -37788,6 +38016,85 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a console (terminal access). Not meant for events.",
                     "type": "boolean"
+                }
+            }
+        },
+        "event.questionCorrectionPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "AttemptsJudged": {
+                    "type": "integer"
+                },
+                "Fingerprint": {
+                    "description": "Fingerprint is the state the preview saw: send it back to confirm. When the results moved meanwhile the\nconfirmation fails with 409 and the organizer looks again.",
+                    "type": "string"
+                },
+                "HintsRefunded": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.correctionTeamChangeResponse"
+                    }
+                },
+                "TeamsInformed": {
+                    "type": "integer"
+                },
+                "TeamsNewlySolved": {
+                    "type": "integer"
+                },
+                "TeamsSolvedEarlier": {
+                    "type": "integer"
+                },
+                "TeamsUnsolved": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.questionCorrectionRequest": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "CorrectionID": {
+                    "type": "string"
+                },
+                "Fingerprint": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "answer",
+                        "withdraw",
+                        "undo"
+                    ]
+                },
+                "Mode": {
+                    "type": "string",
+                    "enum": [
+                        "keep",
+                        "void"
+                    ]
+                },
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.questionCorrectionResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Preview": {
+                    "$ref": "#/definitions/event.questionCorrectionPreviewResponse"
                 }
             }
         },
@@ -43202,6 +43509,10 @@ const docTemplate = `{
                 "StageID": {
                     "description": "StageID is the stage of the task's set (null: the whole event). Closed: the part closed\n(visible, no submissions or hints).",
                     "type": "string"
+                },
+                "Withdrawn": {
+                    "description": "Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.",
+                    "type": "boolean"
                 }
             }
         },

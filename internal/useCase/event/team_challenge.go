@@ -176,7 +176,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
 	// points at the correction accepts it, so undoing the correction takes it back.
 	var acceptedBy *eventCorrectionRepo.StandingAnswer
-	if !correct && !answerKind.Reviewed && !practice {
+	if !correct && !answerKind.Reviewed {
 		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
 		if acceptedErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()

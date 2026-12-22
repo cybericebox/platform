@@ -239,6 +239,9 @@ type Querier interface {
 	CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error)
 	CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error)
 	CreateCopiedEventChallengeGroup(ctx context.Context, arg CreateCopiedEventChallengeGroupParams) error
+	// The points every solver of a question holds now (what the scoring reads), kept for the question being withdrawn.
+	CreateCorrectionFrozenPoints(ctx context.Context, arg CreateCorrectionFrozenPointsParams) error
+	CreateCorrectionHintRefund(ctx context.Context, arg CreateCorrectionHintRefundParams) error
 	CreateDispatch(ctx context.Context, arg CreateDispatchParams) (NotificationDispatch, error)
 	CreateDispatchIfAbsent(ctx context.Context, arg CreateDispatchIfAbsentParams) (int64, error)
 	// Rollback: a new draft cloned from a historical version's content. Fails
@@ -335,6 +338,7 @@ type Querier interface {
 	CreateNotificationBroadcast(ctx context.Context, arg CreateNotificationBroadcastParams) (NotificationBroadcast, error)
 	CreateNotificationBroadcastTemplate(ctx context.Context, arg CreateNotificationBroadcastTemplateParams) (uuid.UUID, error)
 	CreatePlatformLabCapacityObservation(ctx context.Context, arg CreatePlatformLabCapacityObservationParams) (PlatformLabCapacityObservation, error)
+	CreateQuestionCorrection(ctx context.Context, arg CreateQuestionCorrectionParams) error
 	CreateResourceAlarm(ctx context.Context, arg CreateResourceAlarmParams) error
 	CreateResourceChangeRequest(ctx context.Context, arg CreateResourceChangeRequestParams) error
 	CreateResourceReservation(ctx context.Context, arg CreateResourceReservationParams) error
@@ -645,6 +649,8 @@ type Querier interface {
 	GetEventChallengeAccess(ctx context.Context, arg GetEventChallengeAccessParams) (GetEventChallengeAccessRow, error)
 	GetEventChallengeByID(ctx context.Context, arg GetEventChallengeByIDParams) (EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg GetEventChallengeForEventParams) (EventChallenge, error)
+	// The question a preview reads: no lock, a preview never holds up an answer.
+	GetEventChallengeForPreview(ctx context.Context, arg GetEventChallengeForPreviewParams) (GetEventChallengeForPreviewRow, error)
 	// The clock of the database: the start by the button counts by it, never by the clock of a process.
 	GetEventClock(ctx context.Context) (time.Time, error)
 	GetEventConfig(ctx context.Context, eventID uuid.UUID) (EventConfig, error)
@@ -894,6 +900,9 @@ type Querier interface {
 	GetPlatformUsersRetention(ctx context.Context, toAt time.Time) (GetPlatformUsersRetentionRow, error)
 	GetPublishedEmailTemplate(ctx context.Context, arg GetPublishedEmailTemplateParams) (NotificationEmailTemplate, error)
 	GetPublishedInAppTemplate(ctx context.Context, arg GetPublishedInAppTemplateParams) (NotificationInAppTemplate, error)
+	GetQuestionCorrection(ctx context.Context, arg GetQuestionCorrectionParams) (GetQuestionCorrectionRow, error)
+	// How many different expected values the teams hold for one question (more than one: the answer is the team's own) and one of them.
+	GetQuestionExpectedValues(ctx context.Context, eventChallengeID uuid.UUID) (GetQuestionExpectedValuesRow, error)
 	GetRequestIdempotency(ctx context.Context, arg GetRequestIdempotencyParams) (RequestIdempotency, error)
 	GetResourceAlarm(ctx context.Context, id uuid.UUID) (ResourceAlarm, error)
 	GetResourceCalendarSettings(ctx context.Context) (ResourceCalendarSetting, error)
@@ -907,6 +916,7 @@ type Querier interface {
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
+	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
 	// Rate limit: the same window over every challenge of one team.
 	GetTeamAttemptWindow(ctx context.Context, arg GetTeamAttemptWindowParams) (GetTeamAttemptWindowRow, error)
 	GetTeamChallenge(ctx context.Context, arg GetTeamChallengeParams) (GetTeamChallengeRow, error)
@@ -1073,6 +1083,8 @@ type Querier interface {
 	ListClusterReservationsOfCalendars(ctx context.Context, ids []uuid.UUID) ([]ClusterReservation, error)
 	// The live test-run parts of an author's runs on one agent (the group part covers them).
 	ListClusterReservationsOfTestRuns(ctx context.Context, arg ListClusterReservationsOfTestRunsParams) ([]ClusterReservation, error)
+	// The attempts whose latest verdict is one a correction gave: undoing the correction takes these back.
+	ListCorrectionStandingDecisions(ctx context.Context, correctionID uuid.NullUUID) ([]ListCorrectionStandingDecisionsRow, error)
 	ListDirtyEventLabAccessSyncs(ctx context.Context, limitVal int32) ([]ListDirtyEventLabAccessSyncsRow, error)
 	// A lab the cluster deleted with its reservation (Deleted, retirement Deleted, no retirement target) is settled.
 	ListDirtyEventTeamLabs(ctx context.Context, arg ListDirtyEventTeamLabsParams) ([]EventTeamLab, error)
@@ -1563,6 +1575,7 @@ type Querier interface {
 	// Members of a group who are approved participants of an event: staff cannot compete (spec §5.1).
 	ListGroupMemberParticipants(ctx context.Context, arg ListGroupMemberParticipantsParams) ([]uuid.UUID, error)
 	ListGroupsOfUser(ctx context.Context, userID uuid.UUID) ([]ListGroupsOfUserRow, error)
+	ListHintUnlocksAfter(ctx context.Context, arg ListHintUnlocksAfterParams) ([]ListHintUnlocksAfterRow, error)
 	// The live test labs of opponent runs in which no run is active any more: a teardown that was cut short (the destroy after the
 	// last run failed, or the leader stopped between finishing the run and destroying its lab). A lab handed to removal (its lease
 	// ended, which DestroyDeployTest does at once) is the expiry's and removal check's, never listed again. Read from the test deploys
@@ -1877,6 +1890,13 @@ type Querier interface {
 	// What the resource totals of a page of exercises need from their published versions: per variant its id and
 	// the container-device fields that decide a device's size (never the image, env vars or secrets).
 	ListPublishedVariantDevices(ctx context.Context, ids []uuid.UUID) ([]ListPublishedVariantDevicesRow, error)
+	// The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
+	// accepted too. A reviewed question is not judged by value, and an answer after a verdict stays as the person decided.
+	ListQuestionAttemptsToRejudge(ctx context.Context, arg ListQuestionAttemptsToRejudgeParams) ([]ListQuestionAttemptsToRejudgeRow, error)
+	// The log of corrections of an event (newest first), with whether each stands. A question narrows it.
+	ListQuestionCorrections(ctx context.Context, arg ListQuestionCorrectionsParams) ([]ListQuestionCorrectionsRow, error)
+	// The teams that opened a question (a lab, a hint, an answer): who is told when it is withdrawn.
+	ListQuestionOpeners(ctx context.Context, eventChallengeID uuid.UUID) ([]uuid.UUID, error)
 	// The judged answers of the run since a moment, oldest first (the answer rate limit).
 	ListRecentAssistantRunAnswers(ctx context.Context, arg ListRecentAssistantRunAnswersParams) ([]ListRecentAssistantRunAnswersRow, error)
 	// Open alarms first, then the resolved ones, newest first; only_open leaves the resolved out.
@@ -1919,6 +1939,8 @@ type Querier interface {
 	// skip the sets whose labs are not due yet (a later stage), so the event-start
 	// barrier never waits for them.
 	ListStandTeams(ctx context.Context, arg ListStandTeamsParams) ([]ListStandTeamsRow, error)
+	// The answers accepted too for one question (the corrections that stand).
+	ListStandingAnswerCorrections(ctx context.Context, eventChallengeID uuid.UUID) ([]ListStandingAnswerCorrectionsRow, error)
 	ListSuperAdminEmails(ctx context.Context) ([]string, error)
 	// Active super admins: the only role that sees and decides infrastructure (resource requests and alarms,
 	// elevations).
@@ -2031,6 +2053,8 @@ type Querier interface {
 	// only once the event is withdrawn. A destroyed binding never re-enters this
 	// queue; a failed agent call leaves it eligible for River's next retry.
 	ListWithdrawnLabBindings(ctx context.Context, now pgtype.Timestamptz) ([]LabBinding, error)
+	// The questions of an event that stand withdrawn: the board says so with one word.
+	ListWithdrawnQuestions(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// Serialises the changes of one group (its members, its grants, its archiving).
 	LockAccessGroup(ctx context.Context, id uuid.UUID) (LockAccessGroupRow, error)
 	// Serializes the creation of the runs of one user until the end of the transaction, so the cap of active runs is checked and
@@ -2041,6 +2065,12 @@ type Querier interface {
 	// the rest of the transaction, so the caps are checked against every earlier
 	// upload (CreateWithinCaps).
 	LockEventAnswerFileUploads(ctx context.Context, uploadedBy uuid.UUID) error
+	// Corrections of one question go one at a time; the answer options are read under the same lock.
+	LockEventChallengeForCorrection(ctx context.Context, arg LockEventChallengeForCorrectionParams) (LockEventChallengeForCorrectionRow, error)
+	// An answer or a hint takes this before it reads whether the question is withdrawn or which answers are accepted too, and
+	// before any lab or team row: a correction (which holds the same row for an update) then waits for the ones in flight and
+	// those after it see what it did. Answers do not wait for one another.
+	LockEventChallengeShared(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Configured maxima cannot change while an admission validates immutable group sizes.
 	LockEventConfigForLabSizing(ctx context.Context, eventID uuid.UUID) (uuid.UUID, error)
 	// Serializes the variant pick of one event exercise: concurrent preparations
@@ -2504,6 +2534,9 @@ type Querier interface {
 	SetBrainConnectionCertificate(ctx context.Context, arg SetBrainConnectionCertificateParams) (int64, error)
 	// The gRPC endpoint of the control plane changed in the configuration (BRAIN_GRPC_ENDPOINT); the replicas rebuild their client.
 	SetBrainConnectionGRPCEndpoint(ctx context.Context, arg SetBrainConnectionGRPCEndpointParams) (int64, error)
+	// The first statement of a preview: it reads one consistent state of the results and holds no lock on the teams.
+	SetCorrectionPreviewSnapshot(ctx context.Context) error
+	SetCorrectionPreviewTimeout(ctx context.Context, milliseconds string) error
 	SetDispatchStatus(ctx context.Context, arg SetDispatchStatusParams) error
 	SetErrorGroupStatus(ctx context.Context, arg SetErrorGroupStatusParams) (ErrorGroup, error)
 	SetErrorTelegramChatFailing(ctx context.Context, arg SetErrorTelegramChatFailingParams) error
@@ -2700,6 +2733,8 @@ type Querier interface {
 	// content_changed marks a participant-visible change ("Updated").
 	UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeamChallengeContentParams) (int64, error)
 	UpdateTeamChallengeReadiness(ctx context.Context, arg UpdateTeamChallengeReadinessParams) (int64, error)
+	// A solve that moved to the moment its answer was sent gets the fixed award of that moment.
+	UpdateTeamChallengeSolveAward(ctx context.Context, arg UpdateTeamChallengeSolveAwardParams) error
 	// Whole-aggregate write for the User entity: the repository maps the full
 	// domain model here. Deliberately excludes last_seen (owned by the async
 	// touch hot path — including it would race and lose updates) and created_at
