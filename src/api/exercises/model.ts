@@ -105,7 +105,8 @@ export type CustomObservationDTO = { Run: string; Interpreter?: string; User?: s
 
 /** One condition: a node device of the variant and exactly one observation. */
 export type ConditionDTO = {
-  DeviceID: string
+  /** Absent in a save while no device is chosen. */
+  DeviceID?: string
   /** Go duration, 1s to 1m. */
   Timeout?: string
   File?: FileObservationDTO

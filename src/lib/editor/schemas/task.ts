@@ -480,11 +480,13 @@ export function emptyPlaceholder(): PlaceholderFormValues {
 // ── Wire -> form ──────────────────────────────────────────────────────────────
 
 const s = (value: string | undefined) => value ?? ""
+/** What the server answers for a condition saved without a device. */
+const NIL_UUID = "00000000-0000-0000-0000-000000000000"
 const n = (value: number | undefined) => (value ? String(value) : "")
 const b = (value: boolean | null | undefined): Tri => (value === undefined ? null : value)
 
 export function conditionToForm(dto: ConditionDTO): ConditionFormValues {
-  const out = emptyCondition("file", dto.DeviceID)
+  const out = emptyCondition("file", dto.DeviceID === NIL_UUID ? "" : dto.DeviceID ?? "")
   out.Timeout = s(dto.Timeout)
   if (dto.File) { out.Kind = "file"; out.File = { Path: s(dto.File.Path), Exists: b(dto.File.Exists), Type: dto.File.Type ?? "", Contains: s(dto.File.Contains), Matches: s(dto.File.Matches), Checksum: s(dto.File.Checksum), Mode: s(dto.File.Mode), Owner: s(dto.File.Owner), Group: s(dto.File.Group) } }
   else if (dto.Directory) { out.Kind = "directory"; out.Directory = { Path: s(dto.Directory.Path), Exists: b(dto.Directory.Exists), Mode: s(dto.Directory.Mode), Owner: s(dto.Directory.Owner), Group: s(dto.Directory.Group), HasEntries: dto.Directory.HasEntries ?? [], LacksEntries: dto.Directory.LacksEntries ?? [] } }
@@ -580,7 +582,8 @@ const flag = <K extends string>(key: K, value: Tri): { [P in K]?: boolean } => (
 const num = <K extends string>(key: K, value: string): { [P in K]?: number } => (value.trim() === "" ? {} : ({ [key]: Number(value) } as { [P in K]?: number }))
 
 export function conditionToDTO(c: ConditionFormValues): ConditionDTO {
-  const base: ConditionDTO = { DeviceID: c.DeviceID, ...str("Timeout", c.Timeout.trim()) }
+  // No device yet: the id is left out ("" is not a UUID and the server would refuse the whole working copy).
+  const base: ConditionDTO = { ...str("DeviceID", c.DeviceID), ...str("Timeout", c.Timeout.trim()) }
   switch (c.Kind) {
     case "file": { const o = c.File; return { ...base, File: { Path: o.Path, ...flag("Exists", o.Exists), ...str("Type", o.Type), ...str("Contains", o.Contains), ...str("Matches", o.Matches), ...str("Checksum", o.Checksum), ...str("Mode", o.Mode), ...str("Owner", o.Owner), ...str("Group", o.Group) } } }
     case "directory": { const o = c.Directory; return { ...base, Directory: { Path: o.Path, ...flag("Exists", o.Exists), ...str("Mode", o.Mode), ...str("Owner", o.Owner), ...str("Group", o.Group), ...(o.HasEntries.length ? { HasEntries: o.HasEntries } : {}), ...(o.LacksEntries.length ? { LacksEntries: o.LacksEntries } : {}) } } }

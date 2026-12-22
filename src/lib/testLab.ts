@@ -166,7 +166,7 @@ export type StateTaskView = {
 export function stateTaskView(task: NormalizedTask, state: DeployStateTask | undefined, devices: readonly NormalizedDevice[], status: DeployStatus | null | undefined): StateTaskView {
   const conditions = task.Check.State?.Conditions ?? []
   const order: string[] = []
-  for (const condition of conditions) if (!order.includes(condition.DeviceID)) order.push(condition.DeviceID)
+  for (const { DeviceID = "" } of conditions) if (!order.includes(DeviceID)) order.push(DeviceID)
   const nameOf = (id: string) => devices.find((device) => device.ID === id)?.Name ?? ""
   const checks: StateCheckView[] = order.map((deviceId, index) => {
     const id = `${task.Key}:${index + 1}`

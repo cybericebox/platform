@@ -965,7 +965,7 @@
   "exercises.suitability.competition": "For competitions",
   "exercises.suitability.not_for_events": "Not for events",
   "exercises.filter.suitability.label": "Suitability",
-  "exercises.filter.suitability.all": "Any",
+  "exercises.filter.suitability.all": "Any suitability",
   "exercises.filter.suitability.mixed": "Mixed",
   "exercises.help.suitability.basis": "By the published version.",
   "exercises.help.suitability.competition": "For competitions: every subtask is answered by a flag.",

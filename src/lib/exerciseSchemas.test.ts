@@ -28,6 +28,7 @@ import {
   toSaveDraftInput,
   type DraftFormValues,
 } from './exerciseSchemas'
+import { conditionToDTO, conditionToForm, emptyCondition } from '@/lib/editor/schemas/task'
 import { normalizeVariant, type Version } from '@/api/exercises/versions'
 import { normalizedDevice } from '@/test/editorFixtures'
 
@@ -277,6 +278,17 @@ describe('topology operator parity', () => {
   })
 
 
+})
+
+describe('a state condition whose device is not chosen yet', () => {
+  it('leaves the device out of the save and reads the empty id back as not chosen', () => {
+    const condition = { ...emptyCondition('file'), Timeout: '5s' }
+    const dto = conditionToDTO(condition)
+    // "" is not a UUID: the server would refuse the whole working copy.
+    expect(dto).not.toHaveProperty('DeviceID')
+    expect(conditionToForm({ ...dto, DeviceID: '00000000-0000-0000-0000-000000000000' }).DeviceID).toBe('')
+    expect(conditionToDTO({ ...condition, DeviceID: 'd1' }).DeviceID).toBe('d1')
+  })
 })
 
 describe('isValidIPv4', () => {

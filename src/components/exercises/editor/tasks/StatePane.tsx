@@ -155,7 +155,7 @@ function ConditionRow({ variantIndex, taskIndex, index, count, condition, open, 
         : <span className="flex min-w-0 items-start gap-2 text-sm"><span className="subtasks-num shrink-0" aria-hidden="true">{n}</span>
           <span className="min-w-0 break-words [overflow-wrap:anywhere]"><b className="font-medium">{deviceName || t("ed.b.cond.noDevice")}</b> · {conditionSummary(condition)}</span></span>}>
       <div className="space-y-3 pt-1">
-        <FieldError path={`${base}.DeviceID`} />
+        <FieldError path={`${base}.DeviceID`} message={!disabled && !condition.DeviceID ? t("ed.b.val.deviceRequired") : undefined} />
         <FieldError path={`${base}.Kind`} />
         <ConditionFields base={base} variantIndex={variantIndex} condition={condition} disabled={disabled} />
         <div className="cond-grid">
