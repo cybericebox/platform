@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="The contract tests: the real src/api schemas against a real backend (docker postgres + ../backend, secrets generated for the run); removes everything it starts"
+set -euo pipefail
+cd "${MISE_PROJECT_ROOT:?run through mise}"
+state="$(mktemp -d "${TMPDIR:-/tmp}/cib-contract.XXXXXX")"
+export CONTRACT_STATE="$state"
+trap 'scripts/contract-stack.sh down || true' EXIT
+env_file="$(scripts/contract-stack.sh up)"
+set -a; . "$env_file"; set +a
+npx vitest run --config vitest.contract.config.mts "$@"
