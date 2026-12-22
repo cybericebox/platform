@@ -195,12 +195,12 @@ export function ChallengeSettings() {
                 <EventSwitch className="event-manage-form__switch" checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />
                 <p>{t("manage.challenges.scoring.forceNote")}</p>
             </div>
-            <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !valid || !!problem} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
-            {/* Saved at once, apart from the form above. */}
+            {/* Saved at once, apart from the form: the Save button does not wait for it. */}
             <div className="event-challenge-settings__switch">
                 <EventSwitch className="event-manage-form__switch" checked={config.data.PartialPoints ?? false} disabled={disabled} onCheckedChange={changePartialPoints} label={t("manage.challenges.scoring.partial")} />
                 <p>{t("manage.challenges.scoring.partialNote")}</p>
             </div>
+            <div className="event-manage-savebar"><EventButton saveDirty={dirty} className="ib-btn ib-btn--primary" type="submit" disabled={disabled || saving || !valid || !!problem} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton></div>
         </form>
         <ScoringChangeConfirm open={confirming !== null} onCancel={() => setConfirming(null)} onConfirm={confirmChange} />
         {config.data.LabPolicy && <section className="event-manage-section" aria-labelledby="lab-policy-title">
