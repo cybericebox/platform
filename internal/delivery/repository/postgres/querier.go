@@ -141,6 +141,8 @@ type Querier interface {
 	CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error)
 	CountEventLiveScreens(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// Tab counters: applications count only undecided requests.
+	// not_registered: pending invitations whose account was never set up; mail_failed: pending invitations whose mail failed
+	// (the same state the list shows as InvitationMail).
 	CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (CountEventParticipantKindsRow, error)
 	// Every event row of the user (any status): an unclaimed account left without any is an orphan.
 	CountEventParticipantRowsOfUser(ctx context.Context, userID uuid.UUID) (int64, error)
