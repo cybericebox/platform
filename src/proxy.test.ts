@@ -21,6 +21,14 @@ describe("event site status", () => {
         read.mockResolvedValue({status: 404, body: null});
         for (const path of ["/", "/faq", "/p/rules", "/scoreboard"]) expect((await proxy(request(h, path))).status).toBe(404);
     });
+    it("never answers 404 on the management pages or to a signed-in browser: the staff grant comes only after the first load", async () => {
+        read.mockResolvedValue({status: 404, body: null});
+        const h = host();
+        for (const path of ["/manage", "/manage/exercises"]) expect((await proxy(request(h, path))).status).toBe(200);
+        const signedIn = new NextRequest(`https://${h}/`, {headers: {host: h, cookie: "cib_signed_in=1"}});
+        expect((await proxy(signedIn)).status).toBe(200);
+        expect((await proxy(request(h, "/managers"))).status).toBe(404);
+    });
     it("answers 404 for a hidden event read anonymously (the API gives the same 404)", async () => {
         read.mockResolvedValue({status: 404, body: null});
         expect((await proxy(request(host()))).status).toBe(404);
@@ -90,10 +98,10 @@ describe("staff preview grant on a hidden event", () => {
         const h = host();
         read.mockResolvedValue({status: 404, body: null});
         grants.has.mockImplementation(async (hostName: string | null, token?: string) => token === tokenFor(`https://${hostName}`));
-        const withGrant = new NextRequest(`https://${h}/manage`, {headers: {host: h, cookie: `__Host-cib-event-read=${tokenFor(`https://${h}`)}`}});
+        const withGrant = new NextRequest(`https://${h}/team`, {headers: {host: h, cookie: `__Host-cib-event-read=${tokenFor(`https://${h}`)}`}});
         expect((await proxy(withGrant)).status).toBe(200);
-        expect((await proxy(request(h, "/manage"))).status).toBe(404);
-        const foreign = new NextRequest(`https://${h}/manage`, {headers: {host: h, cookie: `__Host-cib-event-read=${tokenFor("https://other.example.test")}`}});
+        expect((await proxy(request(h, "/team"))).status).toBe(404);
+        const foreign = new NextRequest(`https://${h}/team`, {headers: {host: h, cookie: `__Host-cib-event-read=${tokenFor("https://other.example.test")}`}});
         expect((await proxy(foreign)).status).toBe(404);
     });
 });
