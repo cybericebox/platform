@@ -118,6 +118,10 @@ describe("wizardModel", () => {
     expect(created.Tasks[0].Check.Answer.Values).toEqual(["template:ICE{[a-f0-9]{8}}"])
     expect(created.Tasks[1].Check.Answer.Options).toEqual(a.Tasks[1].Check.Answer.Options)
     expect(created.Tasks[1].Attachments).toEqual([{ FileID: "f", Name: "x" }])
+    // Copies, not the base's own objects: editing the new variant never changes the base.
+    created.Tasks[1].Check.Answer.Options[0].Text = "changed"
+    created.Tasks[1].Attachments[0].Name = "changed"
+    expect([a.Tasks[1].Check.Answer.Options[0].Text, a.Tasks[1].Attachments[0].Name]).toEqual(["ARP", "x"])
     // A fixed value may not repeat across a base and its linked variants: it stays empty.
     a.Tasks[0].Check.Answer.Values = ["ICE{fixed}"]
     expect(buildLinked([a], 0, { ans: {}, files: {}, img: { d1: true } }, [{ ans: {}, files: {}, img: { d1: "img:2" } }], 1)[0].Tasks[0].Check.Answer.Values).toEqual([])
