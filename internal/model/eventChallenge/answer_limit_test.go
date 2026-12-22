@@ -22,13 +22,4 @@ func TestAnswerMaxBytesByQuestion(t *testing.T) {
 			t.Fatalf("%s: AnswerMaxBytes = %d, want %d", tc.name, got, tc.want)
 		}
 	}
-	for _, accept := range []bool{false, true} {
-		snapshot, err := SnapshotForTask(reviewedTask(accept))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := AnswerMaxBytes(snapshot); got != challengeAttempt.MaxTextAnswerBytes {
-			t.Fatalf("reviewed (auto=%v): AnswerMaxBytes = %d", accept, got)
-		}
-	}
 }

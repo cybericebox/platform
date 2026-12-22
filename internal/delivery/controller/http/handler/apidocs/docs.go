@@ -37470,10 +37470,6 @@ const docTemplate = `{
                 },
                 "lab": {
                     "$ref": "#/definitions/event.ParticipantLabView"
-                },
-                "pending": {
-                    "description": "Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.",
-                    "type": "boolean"
                 }
             }
         },
@@ -38310,12 +38306,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Reason": {
-                    "description": "Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it\non its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it\nstays internal.",
+                    "description": "Reason is required, at most 1000 characters. It is the organizers' own note: the team never reads it.",
                     "type": "string",
                     "maxLength": 1000
                 },
                 "SeenDecisionID": {
-                    "description": "SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict\nnow makes the request fail with 409 (\"already decided\"; the error says by whom and when). Left out, a reviewed\nanswer must still have no verdict and any other answer is not checked.",
+                    "description": "SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict\nnow makes the request fail with 409 (\"already decided\"; the error says by whom and when). Left out, nothing is\nchecked.",
                     "type": "string"
                 }
             }
@@ -42433,9 +42429,6 @@ const docTemplate = `{
                 "AutomaticCorrect": {
                     "type": "boolean"
                 },
-                "BigTaskName": {
-                    "type": "string"
-                },
                 "ChallengeName": {
                     "type": "string"
                 },
@@ -42480,19 +42473,8 @@ const docTemplate = `{
                     "description": "Points the attempt brought: set only on the attempt that solved the task.",
                     "type": "integer"
                 },
-                "QuestionText": {
-                    "description": "QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no\nanswers) and BigTaskName the name of its big task; both are null for other answers.",
-                    "type": "object"
-                },
                 "ReceivedAt": {
                     "type": "string"
-                },
-                "ReviewPending": {
-                    "type": "boolean"
-                },
-                "Reviewed": {
-                    "description": "Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the\nreviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.",
-                    "type": "boolean"
                 },
                 "TeamChallengeID": {
                     "type": "string"
@@ -47334,14 +47316,6 @@ const docTemplate = `{
                 "Readiness": {
                     "type": "integer"
                 },
-                "ReviewPending": {
-                    "description": "ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).",
-                    "type": "boolean"
-                },
-                "ReviewReturnReason": {
-                    "description": "ReviewReturnReason: the newest answer was returned by the reviewer, with these words; null otherwise. A new\nanswer can be sent at once and clears it.",
-                    "type": "string"
-                },
                 "Snapshot": {
                     "type": "object"
                 },
@@ -48314,10 +48288,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventself.lastAnswerResponse"
                         }
                     ]
-                },
-                "Pending": {
-                    "description": "Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).",
-                    "type": "boolean"
                 }
             }
         },
@@ -49135,14 +49105,6 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "$ref": "#/definitions/exercise.answerDTO"
-                },
-                "Reviewed": {
-                    "description": "Reviewed: the answer is a free text that a person accepts or rejects (AcceptAutomatically credits it at once).",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/exercise.reviewedDTO"
-                        }
-                    ]
                 },
                 "State": {
                     "$ref": "#/definitions/exercise.stateDTO"
@@ -51837,17 +51799,6 @@ const docTemplate = `{
                 }
             }
         },
-        "exercise.reviewedDTO": {
-            "type": "object",
-            "properties": {
-                "AcceptAutomatically": {
-                    "type": "boolean"
-                },
-                "InputHint": {
-                    "type": "string"
-                }
-            }
-        },
         "exercise.routeDTO": {
             "type": "object",
             "properties": {
@@ -52028,7 +51979,7 @@ const docTemplate = `{
                     }
                 },
                 "Check": {
-                    "description": "Check is what makes a practice task done: exactly one of Answer, State and Reviewed.",
+                    "description": "Check is what makes a practice task done: exactly one of Answer and State.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.checkDTO"

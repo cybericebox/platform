@@ -621,9 +621,6 @@
         "answer": {
           "$ref": "#/$defs/archiveAnswerV2"
         },
-        "reviewed": {
-          "$ref": "#/$defs/archiveReviewedV2"
-        },
         "state": {
           "$ref": "#/$defs/archiveStateV2"
         }
@@ -1116,18 +1113,6 @@
           "type": "string"
         },
         "right_id": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "archiveReviewedV2": {
-      "additionalProperties": false,
-      "properties": {
-        "accept_automatically": {
-          "type": "boolean"
-        },
-        "input_hint": {
           "type": "string"
         }
       },

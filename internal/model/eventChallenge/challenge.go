@@ -216,10 +216,6 @@ type SnapshotAnswer struct {
 	InputHint  string                   `json:"input_hint,omitempty"`
 	IgnoreCase bool                     `json:"ignore_case,omitempty"`
 	NoTrim     bool                     `json:"no_trim,omitempty"`
-	// Reviewed: the answer is a text a person reviews, there is no expected value; AcceptAutomatically credits it at
-	// once (the type is text).
-	Reviewed            bool `json:"reviewed,omitempty"`
-	AcceptAutomatically bool `json:"accept_automatically,omitempty"`
 	// Options of a choice; Left and Right of a matching table. Texts and ids only: nothing says what is right.
 	Options []exerciseModel.AnswerItem `json:"options,omitempty"`
 	Left    []exerciseModel.AnswerItem `json:"left,omitempty"`
@@ -235,14 +231,6 @@ func SnapshotAnswerFor(task exerciseModel.Task) SnapshotAnswer {
 }
 
 func snapshotAnswerOf(task exerciseModel.Task) *SnapshotAnswer {
-	if reviewed := task.Check.Reviewed; reviewed != nil {
-		return &SnapshotAnswer{
-			Type:                exerciseModel.AnswerTypeText,
-			InputHint:           reviewed.InputHint,
-			Reviewed:            true,
-			AcceptAutomatically: reviewed.AcceptAutomatically,
-		}
-	}
 	answer := task.Check.Answer
 	if answer == nil {
 		return nil
@@ -270,8 +258,8 @@ func AnswerOfSnapshot(snapshot json.RawMessage) SnapshotAnswer {
 	return *value.Answer
 }
 
-// AnswerMaxBytes is the longest answer in bytes the question takes: a flag stays short, a text (checked by value or by
-// a person) may be longer. The board and the task show it, the submit holds it.
+// AnswerMaxBytes is the longest answer in bytes the question takes: a flag stays short, a text may be
+// longer. The board and the task show it, the submit holds it.
 func AnswerMaxBytes(snapshot json.RawMessage) int {
 	return challengeAttempt.AnswerLimit(AnswerOfSnapshot(snapshot).Type == exerciseModel.AnswerTypeText)
 }
@@ -280,9 +268,6 @@ func AnswerMaxBytes(snapshot json.RawMessage) int {
 // value with its edge spaces dropped (the form every answer is stored in) and raw the value as typed; a text answer
 // that keeps its edge spaces is compared raw.
 func (a SnapshotAnswer) Matches(expected, trimmed, raw string) bool {
-	if a.Reviewed {
-		return a.AcceptAutomatically
-	}
 	if a.Type != exerciseModel.AnswerTypeText {
 		return challengeAttempt.FlagMatches(expected, trimmed)
 	}

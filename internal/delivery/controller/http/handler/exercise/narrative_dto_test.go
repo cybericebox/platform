@@ -5,29 +5,7 @@ import (
 	"testing"
 
 	"github.com/gofrs/uuid"
-
-	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 )
-
-func TestCheckDTOCarriesAReviewedCheckBothWays(t *testing.T) {
-	check := exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{AcceptAutomatically: true, InputHint: "the hash"}}
-	dto := checkToDTO(check)
-	if dto.Reviewed == nil || dto.Answer != nil || dto.State != nil {
-		t.Fatalf("checkToDTO = %+v, want only the reviewed part", dto)
-	}
-	raw, err := json.Marshal(dto)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var back checkDTO
-	if err = json.Unmarshal(raw, &back); err != nil {
-		t.Fatal(err)
-	}
-	got := back.toDomain()
-	if got.Reviewed == nil || *got.Reviewed != *check.Reviewed || got.Kind() != "reviewed" {
-		t.Fatalf("round trip = %+v, want %+v", got, check)
-	}
-}
 
 func TestSaveDraftRequestKeepsTheNarrativeAbsentWhenNotSent(t *testing.T) {
 	var old saveDraftRequest

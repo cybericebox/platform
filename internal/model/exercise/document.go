@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/gofrs/uuid"
 )
@@ -211,7 +208,7 @@ func requiresCycle(tasks []Task, keys map[string]int) error {
 	return nil
 }
 
-// RequireChecks is the publish rule: every practice task has exactly one of answer, state and reviewed. A draft may leave a task
+// RequireChecks is the publish rule: every practice task has exactly one of answer and state. A draft may leave a task
 // without one.
 func (v Variant) RequireChecks() error {
 	for _, task := range v.Tasks {
@@ -229,13 +226,6 @@ func (v Variant) validateTaskCheck(task Task, required bool) error {
 		return forTask(ErrTaskCheckInvalid, task).Err()
 	}
 	switch task.Check.Kind() {
-	case "reviewed":
-		if utf8.RuneCountInString(task.Check.Reviewed.InputHint) > MaxInputHintRunes ||
-			strings.ContainsFunc(task.Check.Reviewed.InputHint, unicode.IsControl) {
-			return forTask(ErrAnswerInvalid, task).
-				WithPublicContext("field", "check.reviewed.input_hint").
-				Err()
-		}
 	case "answer":
 		if field := validAnswerShape(*task.Check.Answer); field != "" {
 			if field == "values" && task.Check.Answer.Type == AnswerTypeFlag {

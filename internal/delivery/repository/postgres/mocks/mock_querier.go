@@ -15164,21 +15164,6 @@ func (mr *MockQuerierMockRecorder) ListTeamResultAttempts(ctx, arg any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamResultAttempts", reflect.TypeOf((*MockQuerier)(nil).ListTeamResultAttempts), ctx, arg)
 }
 
-// ListTeamReviewState mocks base method.
-func (m *MockQuerier) ListTeamReviewState(ctx context.Context, arg postgres.ListTeamReviewStateParams) ([]postgres.ListTeamReviewStateRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTeamReviewState", ctx, arg)
-	ret0, _ := ret[0].([]postgres.ListTeamReviewStateRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListTeamReviewState indicates an expected call of ListTeamReviewState.
-func (mr *MockQuerierMockRecorder) ListTeamReviewState(ctx, arg any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamReviewState", reflect.TypeOf((*MockQuerier)(nil).ListTeamReviewState), ctx, arg)
-}
-
 // ListTeamScoreTimeline mocks base method.
 func (m *MockQuerier) ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]postgres.ListTeamScoreTimelineRow, error) {
 	m.ctrl.T.Helper()

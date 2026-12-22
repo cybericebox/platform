@@ -505,7 +505,7 @@ func (u *EventUseCase) planAcceptAnswer(ctx context.Context, corrections *eventC
 	var holder struct {
 		Answer *eventChallengeModel.SnapshotAnswer `json:"answer"`
 	}
-	if json.Unmarshal(plan.challenge.Snapshot, &holder) != nil || holder.Answer == nil || holder.Answer.Reviewed || withdrawn {
+	if json.Unmarshal(plan.challenge.Snapshot, &holder) != nil || holder.Answer == nil || withdrawn {
 		return plan, eventChallengeModel.ErrCorrectionNotApplicable.Err()
 	}
 	if eventChallengeModel.IsChoice(holder.Answer.Type) {

@@ -13,9 +13,6 @@ type Attempt struct {
 	Answer                                            string
 	Correct                                           bool
 	ReceivedAt, CreatedAt                             time.Time
-	// Reviewed marks an answer to a question a person reviews (the verdict is a manual decision, or the answer was accepted
-	// at once); the queue of the reviewer lists these.
-	Reviewed bool
 	// Credit is the share of the task's value the answer earned when it was judged, in thousandths.
 	Credit int16
 	// IP is the client's public address (clientip.Public), or "". Never shown to event staff.

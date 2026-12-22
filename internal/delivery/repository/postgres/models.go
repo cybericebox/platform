@@ -86,7 +86,6 @@ type ChallengeAttempt struct {
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
-	Reviewed        bool        `json:"reviewed"`
 	Credit          int16       `json:"credit"`
 }
 

@@ -24,10 +24,8 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
-       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
-  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
-  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
+  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
 `
 
 type CountEventSolutionAttemptsParams struct {
@@ -36,7 +34,6 @@ type CountEventSolutionAttemptsParams struct {
 	ParticipantID uuid.NullUUID      `json:"participant_id"`
 	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
 	Correct       pgtype.Bool        `json:"correct"`
-	ReviewPending pgtype.Bool        `json:"review_pending"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
 }
@@ -48,7 +45,6 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
-		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 	)
@@ -59,11 +55,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, reviewed, credit)
+                                ip, credit)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
-        $11::boolean, $12)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed, credit
+        $11)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, credit
 `
 
 type CreateChallengeAttemptParams struct {
@@ -77,7 +73,6 @@ type CreateChallengeAttemptParams struct {
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
-	Reviewed        bool        `json:"reviewed"`
 	Credit          int16       `json:"credit"`
 }
 
@@ -93,7 +88,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.ReceivedAt,
 		arg.CreatedAt,
 		arg.Ip,
-		arg.Reviewed,
 		arg.Credit,
 	)
 	var i ChallengeAttempt
@@ -108,7 +102,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.ReceivedAt,
 		&i.CreatedAt,
 		&i.Ip,
-		&i.Reviewed,
 		&i.Credit,
 	)
 	return i, err
@@ -164,30 +157,22 @@ func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID 
 }
 
 const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
-SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
-FROM effective_challenge_attempts e
-JOIN challenge_attempts a ON a.id = e.id
-WHERE e.id = $1
+SELECT decision_id, decided_by, decided_at
+FROM effective_challenge_attempts
+WHERE id = $1
 `
 
 type GetAttemptCurrentDecisionRow struct {
 	DecisionID uuid.UUID `json:"decision_id"`
 	DecidedBy  uuid.UUID `json:"decided_by"`
 	DecidedAt  time.Time `json:"decided_at"`
-	Reviewed   bool      `json:"reviewed"`
 }
 
-// The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
-// reviewed question.
+// The latest verdict on one attempt (the nil id and the epoch while it has none).
 func (q *Queries) GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error) {
 	row := q.db.QueryRow(ctx, getAttemptCurrentDecision, id)
 	var i GetAttemptCurrentDecisionRow
-	err := row.Scan(
-		&i.DecisionID,
-		&i.DecidedBy,
-		&i.DecidedAt,
-		&i.Reviewed,
-	)
+	err := row.Scan(&i.DecisionID, &i.DecidedBy, &i.DecidedAt)
 	return i, err
 }
 
@@ -383,12 +368,11 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
+    FROM (SELECT a.effective_correct, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
-          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.id = $1
@@ -565,19 +549,17 @@ FROM (
       AND ($4::uuid IS NULL OR ca.user_id = $4::uuid)
       AND ($5::uuid IS NULL OR ec.id = $5::uuid)
       AND ($6::bool IS NULL OR ca.effective_correct = $6::bool)
-      AND ($7::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
-           AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $7::bool)
-      AND ($8::timestamptz IS NULL OR ca.received_at >= $8::timestamptz)
-      AND ($9::timestamptz IS NULL OR ca.received_at < $9::timestamptz)
+          AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+      AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
 ) page
-WHERE $10::bool
-   OR ($11::bool AND (page.sort_key, page.id) < ($12::text, $13::uuid))
-   OR (NOT $11::bool AND (page.sort_key, page.id) > ($12::text, $13::uuid))
-ORDER BY CASE WHEN $11::bool THEN page.sort_key END DESC,
-         CASE WHEN NOT $11::bool THEN page.sort_key END ASC,
-         CASE WHEN $11::bool THEN page.id END DESC,
-         CASE WHEN NOT $11::bool THEN page.id END ASC
-LIMIT $14
+WHERE $9::bool
+   OR ($10::bool AND (page.sort_key, page.id) < ($11::text, $12::uuid))
+   OR (NOT $10::bool AND (page.sort_key, page.id) > ($11::text, $12::uuid))
+ORDER BY CASE WHEN $10::bool THEN page.sort_key END DESC,
+         CASE WHEN NOT $10::bool THEN page.sort_key END ASC,
+         CASE WHEN $10::bool THEN page.id END DESC,
+         CASE WHEN NOT $10::bool THEN page.id END ASC
+LIMIT $13
 `
 
 type ListEventSolutionAttemptSortKeysParams struct {
@@ -587,7 +569,6 @@ type ListEventSolutionAttemptSortKeysParams struct {
 	ParticipantID uuid.NullUUID      `json:"participant_id"`
 	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
 	Correct       pgtype.Bool        `json:"correct"`
-	ReviewPending pgtype.Bool        `json:"review_pending"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
 	FirstPage     bool               `json:"first_page"`
@@ -614,7 +595,6 @@ func (q *Queries) ListEventSolutionAttemptSortKeys(ctx context.Context, arg List
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
-		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 		arg.FirstPage,
@@ -664,13 +644,6 @@ SELECT ca.id,
        ca.decided_by,
        ca.decided_at,
        ca.received_at,
-       raw.reviewed AS reviewed,
-       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
-       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
-       -- What the reviewer needs beside a reviewed answer: the text of the question as the participant reads it (the pinned
-       -- description, no answers) and the name of the big task.
-       COALESCE(CASE WHEN raw.reviewed THEN ec.snapshot->>'description' END, '')::text AS question_text,
-       COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS attempts_allowed,
@@ -698,15 +671,13 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
-       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
-  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
-  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
-  AND (ca.received_at, ca.id) < ($9::timestamptz, $10::uuid)
+  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
+  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
+  AND (ca.received_at, ca.id) < ($8::timestamptz, $9::uuid)
   -- the rows of one sorted page (ListEventSolutionAttemptSortKeys chose them)
-  AND ($11::uuid[] IS NULL OR ca.id = ANY($11::uuid[]))
+  AND ($10::uuid[] IS NULL OR ca.id = ANY($10::uuid[]))
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $12
+LIMIT $11
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -715,7 +686,6 @@ type ListEventSolutionAttemptsParams struct {
 	ParticipantID    uuid.NullUUID      `json:"participant_id"`
 	ChallengeID      uuid.NullUUID      `json:"challenge_id"`
 	Correct          pgtype.Bool        `json:"correct"`
-	ReviewPending    pgtype.Bool        `json:"review_pending"`
 	FromAt           pgtype.Timestamptz `json:"from_at"`
 	ToAt             pgtype.Timestamptz `json:"to_at"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
@@ -747,10 +717,6 @@ type ListEventSolutionAttemptsRow struct {
 	DecidedBy        uuid.UUID   `json:"decided_by"`
 	DecidedAt        time.Time   `json:"decided_at"`
 	ReceivedAt       time.Time   `json:"received_at"`
-	Reviewed         bool        `json:"reviewed"`
-	ReviewPending    bool        `json:"review_pending"`
-	QuestionText     string      `json:"question_text"`
-	BigTaskName      string      `json:"big_task_name"`
 	Scored           bool        `json:"scored"`
 	Points           int32       `json:"points"`
 	AttemptsAllowed  pgtype.Int4 `json:"attempts_allowed"`
@@ -764,7 +730,6 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
-		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 		arg.CursorReceivedAt,
@@ -802,10 +767,6 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
-			&i.Reviewed,
-			&i.ReviewPending,
-			&i.QuestionText,
-			&i.BigTaskName,
 			&i.Scored,
 			&i.Points,
 			&i.AttemptsAllowed,
@@ -830,12 +791,11 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
+    FROM (SELECT a.effective_correct, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
-          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
@@ -1059,57 +1019,6 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			&i.DecidedAt,
 			&i.ReceivedAt,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listTeamReviewState = `-- name: ListTeamReviewState :many
-SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason
-FROM (SELECT DISTINCT ON (tc.event_challenge_id)
-             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, a.correct AS automatic_correct,
-             EXISTS (SELECT 1 FROM challenge_attempt_decisions earlier WHERE earlier.challenge_attempt_id = a.id AND earlier.decision = 1) AS was_accepted
-      FROM challenge_attempts a
-      JOIN effective_challenge_attempts e ON e.id = a.id
-      JOIN team_challenges tc ON tc.id = a.team_challenge_id
-      WHERE a.event_id = $1
-        AND a.event_team_id = $2
-        AND a.reviewed
-      ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
-WHERE NOT s.effective_correct
-  AND (s.decision = 0 OR (s.decision = 2 AND NOT s.automatic_correct AND NOT s.was_accepted))
-`
-
-type ListTeamReviewStateParams struct {
-	EventID     uuid.UUID `json:"event_id"`
-	EventTeamID uuid.UUID `json:"event_team_id"`
-}
-
-type ListTeamReviewStateRow struct {
-	EventChallengeID uuid.UUID `json:"event_challenge_id"`
-	Pending          bool      `json:"pending"`
-	Reason           string    `json:"reason"`
-}
-
-// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
-// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
-// for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
-// (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
-func (q *Queries) ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error) {
-	rows, err := q.db.Query(ctx, listTeamReviewState, arg.EventID, arg.EventTeamID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListTeamReviewStateRow{}
-	for rows.Next() {
-		var i ListTeamReviewStateRow
-		if err := rows.Scan(&i.EventChallengeID, &i.Pending, &i.Reason); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

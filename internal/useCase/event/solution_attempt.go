@@ -39,7 +39,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 		}
 		cursorAt, cursorID = at, id
 	}
-	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, ReviewPending: f.ReviewPending, FromAt: f.FromAt, ToAt: f.ToAt, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt, CursorReceivedAt: cursorAt, CursorID: cursorID, Limit: int32(limit + 1)}
 	rows, err := u.attempts.List(ctx, filter)
 	if err != nil {
 		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list solution attempts").Err()
@@ -71,7 +71,7 @@ func (u *EventUseCase) listSortedSolutionAttempts(ctx context.Context, f ListSol
 	if err != nil {
 		return SolutionAttemptsListResult{}, challengeAttemptModel.ErrAttemptCursorInvalid.Err()
 	}
-	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, ReviewPending: f.ReviewPending, FromAt: f.FromAt, ToAt: f.ToAt}
+	filter := challengeAttemptRepo.ListFilter{EventID: f.EventID, TeamID: f.TeamID, ParticipantID: f.ParticipantID, ChallengeID: f.ChallengeID, Correct: f.Correct, FromAt: f.FromAt, ToAt: f.ToAt}
 	keys, err := u.attempts.SortKeys(ctx, filter, f.SortBy, f.SortDesc, after, int32(limit+1)) //nolint:gosec // bounded page size
 	if err != nil {
 		return SolutionAttemptsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to sort solution attempts").Err()
@@ -116,7 +116,7 @@ func solutionAttemptView(row challengeAttemptRepo.SolutionAttempt) SolutionAttem
 	if key := answer.DescribeKey(row.AnswerKey); key != "" {
 		row.ExpectedFlag = key
 	}
-	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
+	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed}
 }
 
 // DecideSolutionAttempt appends an auditable moderator verdict without
@@ -160,11 +160,7 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 	if err != nil {
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the current verdict").Err()
 	}
-	seen, checked := uuid.Nil, current.Reviewed
-	if in.SeenDecisionID != nil {
-		seen, checked = *in.SeenDecisionID, true
-	}
-	if checked && current.ID != seen {
+	if in.SeenDecisionID != nil && current.ID != *in.SeenDecisionID {
 		refused := challengeAttemptModel.ErrAttemptAlreadyDecided
 		if current.ID != uuid.Nil {
 			named := refused.WithPublicContext("decided_by", current.DecidedBy).WithPublicContext("decided_at", current.DecidedAt)

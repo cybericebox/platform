@@ -10,16 +10,14 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 )
 
-// A reviewed answer is a text a person reads: while it waits, after it is credited and after it is returned it is never a
-// wrong answer, so it never makes a suspicion (shared wrong values, pairs of teams), a figure of wrong answers or a "same
-// wrong answer" of the pulse. The right value whose solve a person annulled is the same: it is no wrong value to compare (the
-// counters of attempts still count it). The same wrong answers sent to a question checked by value do count: the control.
-func TestWrongAnswers_AReviewedAnswerIsNeverWrong(t *testing.T) {
+// The right value whose solve a person annulled is never a wrong answer: it makes no suspicion (shared wrong values, pairs
+// of teams), no figure of wrong answers and no "same wrong answer" of the pulse (the counters of attempts still count it).
+// Wrong answers to a question checked by value do count: the control.
+func TestWrongAnswers_AnAnnulledRightValueIsNeverWrong(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
-		reviewed bool
 		annulled bool
-	}{{"reviewed answers", true, false}, {"answers checked by value", false, false}, {"the right value, annulled by a person", false, true}} {
+	}{{"answers checked by value", false}, {"the right value, annulled by a person", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newPulseFixture(t)
 			ctx := context.Background()
@@ -36,32 +34,25 @@ func TestWrongAnswers_AReviewedAnswerIsNeverWrong(t *testing.T) {
 				text = "ICE{x}"
 			}
 			at := p.start.Add(10 * time.Minute)
-			// One answer of each team; for reviewed ones: waiting, credited and returned by a person (decision 1 and 2).
+			// One answer of each team; the annulled ones are rejected by a person (decision 2).
 			var attempts []uuid.UUID
 			for _, one := range []struct {
 				team, user uuid.UUID
-				decision   int
-			}{{blue, blueUser, 0}, {red, redUser, 1}, {green, greenUser, 2}} {
+			}{{blue, blueUser}, {red, redUser}, {green, greenUser}} {
 				tcID := p.teamChallenge(t, one.team, p.staticChallenge)
 				id := uuid.Must(uuid.NewV7())
-				p.exec(t, `INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, reviewed, received_at, created_at)
-					VALUES ($1, $2, $3, $4, $5, $6, $9, $7, $8, $8)`, id, p.eventID, one.team, tcID, one.user, text, tc.reviewed, at, tc.annulled)
+				p.exec(t, `INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at)
+					VALUES ($1, $2, $3, $4, $5, $6, $8, $7, $7)`, id, p.eventID, one.team, tcID, one.user, text, at, tc.annulled)
 				if tc.annulled {
-					one.decision = 2
-				}
-				if (tc.reviewed || tc.annulled) && one.decision != 0 {
 					p.exec(t, `INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-						VALUES ($1, $2, $3, 'read', $4, $5)`, uuid.Must(uuid.NewV7()), id, one.decision, blueUser, at.Add(time.Minute))
+						VALUES ($1, $2, 2, 'read', $3, $4)`, uuid.Must(uuid.NewV7()), id, blueUser, at.Add(time.Minute))
 				}
 				attempts = append(attempts, id)
 			}
 			// The four readers of a suspicion or a common wrong value; the counters of attempts (judged wrong) stay as they are.
-			want, counted := 0, 0
-			if !tc.reviewed && !tc.annulled {
+			want, counted := 0, 3
+			if !tc.annulled {
 				want = 1
-			}
-			if !tc.reviewed {
-				counted = 3
 			}
 
 			shared, err := p.db.Queries.ListFairPlaySharedWrongAnswers(ctx, p.eventID)
