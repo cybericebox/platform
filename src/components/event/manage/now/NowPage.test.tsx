@@ -30,6 +30,17 @@ const mount = (value: RunState) => {
     return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><NowPage /></QueryClientProvider>);
 };
 
+describe("a part that waits for its button while the event runs", () => {
+    it("keeps the running view and names the part on its start card", async () => {
+        api.pulse.mockResolvedValue(null);
+        mount(state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", Press: null}, {Parts: [part({PartID: "01900000-0000-7000-8000-000000000009", Name: "Фінал"})]}));
+        expect(await screen.findByRole("button", {name: "Почати"})).toBeTruthy();
+        expect(screen.getByRole("heading", {level: 1}).textContent).toBe("Зараз");
+        expect(screen.getByRole("heading", {level: 2, name: "Фінал"})).toBeTruthy();
+        expect(screen.getByRole("button", {name: /Оголосити/})).toBeTruthy();
+    });
+});
+
 describe("before the start", () => {
     it("is only the start panel when everything is ready, with no problems block and no chips", async () => {
         mount(state());

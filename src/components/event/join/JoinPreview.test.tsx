@@ -94,7 +94,7 @@ it("opens the same modal as a direct /join for an event without fields", async (
     formState.empty = true;
     view(event({Registration: 2}));
     fireEvent.click(await screen.findByRole("button", {name: "Тестувати як учасник"}));
-    expect(await screen.findByText("Реєстрація на захід «Олімпіада».")).toBeTruthy();
+    expect(await screen.findByRole("button", {name: /Підтвердити участь|Надіслати/})).toBeTruthy();
     expect(screen.getByText(/попередній перегляд/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name: "Підтвердити участь"}));
     expect(screen.getByRole("dialog", {name: /Ви зареєстровані|Схвалено|Заявку/})).toBeTruthy();

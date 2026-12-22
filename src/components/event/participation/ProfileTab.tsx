@@ -116,7 +116,7 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
         }
     };
     const tiles = statTiles({
-        solves: data ? (teamMode ? data.Me.Solves : data.Solved) : 0, points, firstBloods: me?.FirstBloods ?? 0, hints: me?.Hints ?? 0,
+        solves: data ? (teamMode ? data.Me.Solves : data.Solved) : 0, firstBloods: me?.FirstBloods ?? 0, hints: me?.Hints ?? 0,
         hintsEnabled: (simulation.active ? simulation.config?.HintsDisabled : info?.HintsDisabled) === false,
         attempts: me?.Attempts ?? 0, correct: me?.CorrectAttempts ?? 0, scope: "me",
     });

@@ -166,7 +166,7 @@ it("tells a member how to ask the captain and offers only leaving", async () => 
     state.participant = {event, participantInfo: info, ownTeam: team(TeamRole.Member)};
     state.members = [member(ME, "Олена", TeamRole.Captain, false), member(MATE, "Іван", TeamRole.Member, true)];
     view();
-    expect(await screen.findByText(/Запросити людей у команду може капітан \(Олена\)/)).toBeTruthy();
+    expect(await screen.findByText(/Посилання-запрошення дає капітан \(Олена\)/)).toBeTruthy();
     expect(screen.queryByLabelText("Посилання для запрошення")).toBeNull();
     expect(screen.queryByRole("button", {name: /^Виключити /})).toBeNull();
     expect(screen.getByRole("button", {name: "Вийти з команди"})).toBeTruthy();
