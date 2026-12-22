@@ -96,7 +96,7 @@ func TestPublishMetadataNameCollisionStaysWithTheNameField(t *testing.T) {
 			Name:       "Valid static task",
 			Difficulty: exerciseModel.DifficultyEasy,
 			Description: json.RawMessage(
-				`{"root":{"type":"text","text":"Solve this task"}}`,
+				`{"root":{"type":"root","children":[{"type":"paragraph","children":[{"type":"text","text":"Solve this task"}]}]}}`,
 			),
 			Check: exerciseModel.FlagCheck("ICE{x}"),
 		},

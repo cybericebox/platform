@@ -36,7 +36,7 @@ limits, linked files) are not in the schema; the prose below lists them.
 document   {schema, exercise{id?,name,description?,tags?}, versions[]}
 version    {id? (ignored), status? (draft|published|checkpoint), exercise? , admin_note?, label?, variants[]}
 variant    {id?, index?, note?, linked_to?, weight?, device_images?, tasks[], topology, opponents?}
-task       {id?, key?, name, description (rich text JSON or text), difficulty, requires[]?, check, attachments[]?, placeholders[]?, hints[]?}
+task       {id?, key?, name, description (rich text), difficulty, requires[]?, check, attachments[]?, placeholders[]?, hints[]?}
 check      exactly one of  answer {type: flag|text, values[], input_hint?, ignore_case?, trim?}
                           state  {mode: once|continuous, interval?, manual?, conditions[]}
 hint       {id?, text, level: nudge|direction|steps|near_solution}
@@ -69,6 +69,19 @@ attachment {file (path in the task folder), name?}
   back from an edit is refused (the save fails). The platform lists the secrets
   without a value as the version's *missing secret values*; the author enters them in the editor and the version cannot be published
   before. Ordinary variables carry their values.
+
+## Rich text
+
+`description`, `narrative.story` and the `doc` of a text block are either **a plain string** (the import makes the document: a
+blank line starts a paragraph, `{{key}}` in a description is a placeholder) or **an editor document**:
+
+```json
+{"root": {"type": "root", "children": [{"type": "paragraph", "children": [{"type": "text", "text": "Hello"}]}]}}
+```
+
+Any other object is refused on import and on save, with the path of the field: a page shows nothing for it. When in doubt,
+write a plain string. `hints[].text` is a string: plain text, or an editor document written as JSON; an object with a `root`
+key must have the shape above.
 
 ## Where files go (`files/`)
 

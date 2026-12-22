@@ -45,6 +45,9 @@ func (n *archiveNarrativeV2) toDomain(where string, links *archiveLinks) (exerci
 	if err := narrative.Validate(); err != nil {
 		return exerciseModel.Narrative{}, err
 	}
+	if err := narrative.ValidateRichText(); err != nil {
+		return exerciseModel.Narrative{}, withArchivePath(err, where)
+	}
 	return narrative, nil
 }
 

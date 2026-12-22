@@ -153,6 +153,11 @@ var (
 	ErrNarrativeInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("The story or the cover of the module is invalid").
 				WithDetailCode(40)
+	// ErrRichTextInvalid: a description, a hint, a text block of the theory or a story is not a document of the editor
+	// ({"root":{"type":"root","children":[...]}}); field names it.
+	ErrRichTextInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
+				WithMessage("The text is not a document of the editor").
+				WithDetailCode(46)
 	ErrBootstrapTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A bootstrap file is over 256 KiB, or the script and files of a device are over 512 KiB").
 				WithDetailCode(17)

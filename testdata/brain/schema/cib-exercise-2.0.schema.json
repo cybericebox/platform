@@ -1517,9 +1517,36 @@
           "type": "string"
         },
         "doc": {
-          "type": [
-            "string",
-            "object"
+          "oneOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "properties": {
+                "root": {
+                  "properties": {
+                    "children": {
+                      "type": "array"
+                    },
+                    "type": {
+                      "const": "root"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "children"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "root"
+              ],
+              "type": "object"
+            }
           ]
         },
         "file": {
@@ -1935,7 +1962,39 @@
         "cover": {
           "type": "string"
         },
-        "story": {}
+        "story": {
+          "oneOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "properties": {
+                "root": {
+                  "properties": {
+                    "children": {
+                      "type": "array"
+                    },
+                    "type": {
+                      "const": "root"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "children"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "root"
+              ],
+              "type": "object"
+            }
+          ]
+        }
       },
       "type": "object"
     },
@@ -2081,10 +2140,36 @@
           "type": "array"
         },
         "description": {
-          "type": [
-            "string",
-            "object",
-            "null"
+          "oneOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "properties": {
+                "root": {
+                  "properties": {
+                    "children": {
+                      "type": "array"
+                    },
+                    "type": {
+                      "const": "root"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "children"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "root"
+              ],
+              "type": "object"
+            }
           ]
         },
         "difficulty": {

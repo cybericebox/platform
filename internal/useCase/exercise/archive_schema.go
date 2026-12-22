@@ -146,6 +146,10 @@ func (g *schemaGenerator) object(t reflect.Type, name string) map[string]any {
 			continue
 		}
 		property := g.of(field.Type)
+		// The rich texts have a shape of their own; any other raw value of the document is free.
+		if field.Type == reflect.TypeFor[json.RawMessage]() && (key == "description" || key == "story" || key == "doc") {
+			property = schemaRichText
+		}
 		if name == "archiveDocV2" && key == "schema" {
 			property = map[string]any{"enum": []any{archiveSchema, archiveSchemaTheory}}
 		}

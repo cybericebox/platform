@@ -132,16 +132,16 @@ func secretOf(
 
 func TestSaveDraft_RewritesLinkedVariantFromBase(t *testing.T) {
 	s := newLinkedSave(t, nil)
-	base := saveVariant(saveBaseID, "New", `{"d":"D"}`, "ICE{a}", "")
+	base := saveVariant(saveBaseID, "New", `{"root":{"type":"root","children":[],"d":"D"}}`, "ICE{a}", "")
 	base.Tasks[0].Hints = []exerciseModel.Hint{{Text: "h", Level: exerciseModel.HintLevelNudge}}
-	linked := linkTo(saveVariant(saveLinkedID, "Old", `{"d":"other"}`, "ICE{b}", ""), saveBaseID)
+	linked := linkTo(saveVariant(saveLinkedID, "Old", `{"root":{"type":"root","children":[],"d":"other"}}`, "ICE{b}", ""), saveBaseID)
 
 	written := s.save(t, exercise.SaveDraftInput{Variants: []exerciseModel.Variant{base, linked}})
 
 	require.Len(t, written, 2)
 	got := written[1]
 	require.Equal(t, "New", got.Tasks[0].Name)
-	require.JSONEq(t, `{"d":"D"}`, string(got.Tasks[0].Description))
+	require.JSONEq(t, `{"root":{"type":"root","children":[],"d":"D"}}`, string(got.Tasks[0].Description))
 	require.Len(t, got.Tasks[0].Hints, 1)
 	require.Equal(t, "h", got.Tasks[0].Hints[0].Text)
 	require.Equal(t, []string{"ICE{b}"}, got.Tasks[0].Check.AnswerValues())
@@ -185,14 +185,14 @@ func TestSaveDraft_UnlinksDeletedBase(t *testing.T) {
 		linkTo(saveVariant(saveLinkedID, "New", "", "ICE{b}", ""), saveBaseID),
 	}
 	s := newLinkedSave(t, stored)
-	sent := linkTo(saveVariant(saveLinkedID, "Own", `{"d":"own"}`, "ICE{b}", ""), saveBaseID)
+	sent := linkTo(saveVariant(saveLinkedID, "Own", `{"root":{"type":"root","children":[],"d":"own"}}`, "ICE{b}", ""), saveBaseID)
 
 	written := s.save(t, exercise.SaveDraftInput{Variants: []exerciseModel.Variant{sent}})
 
 	require.Len(t, written, 1)
 	require.False(t, written[0].IsLinked())
 	require.Equal(t, "Own", written[0].Tasks[0].Name)
-	require.JSONEq(t, `{"d":"own"}`, string(written[0].Tasks[0].Description))
+	require.JSONEq(t, `{"root":{"type":"root","children":[],"d":"own"}}`, string(written[0].Tasks[0].Description))
 	require.Equal(t, []string{"ICE{b}"}, written[0].Tasks[0].Check.AnswerValues())
 }
 
