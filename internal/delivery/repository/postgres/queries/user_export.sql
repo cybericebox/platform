@@ -99,7 +99,8 @@ FROM event_participants p
          JOIN fair_play_case_decisions d ON d.case_id = c.id
          JOIN events e ON e.id = p.event_id
 WHERE p.user_id = $1
-  AND d.team_message <> ''
+  -- Told of: it had a message, or had one before it was erased (every outcome but "nothing", and every revision).
+  AND (d.team_message <> '' OR (c.texts_erased_at IS NOT NULL AND (d.outcome <> 0 OR d.kind = 'revision')))
   AND (d.target_user_id = p.user_id
     OR (d.target_user_id IS NULL AND p.team_id = ANY (d.notify_team_ids) AND p.created_at <= d.decided_at))
 ORDER BY d.decided_at, d.id

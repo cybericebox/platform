@@ -499,6 +499,8 @@ type Querier interface {
 	DeleteNotificationBroadcastTemplate(ctx context.Context, arg DeleteNotificationBroadcastTemplateParams) (int64, error)
 	DeleteObjectRemoval(ctx context.Context, objectKey string) error
 	DeleteOldEventSignInFailures(ctx context.Context, before time.Time) error
+	// The inbox copies of the decisions and answers. A team that still waits for an answer keeps them.
+	DeleteOldFairPlayNotifications(ctx context.Context, arg DeleteOldFairPlayNotificationsParams) (int64, error)
 	DeleteOwnedExerciseTestDeploy(ctx context.Context, arg DeleteOwnedExerciseTestDeployParams) (int64, error)
 	// Withdraws a pending request that has nothing left to ask (the working copy is inside the frame or covered by
 	// approvals); a decided request is history and stays. 0 rows: it was decided or removed meanwhile.
@@ -565,6 +567,16 @@ type Querier interface {
 	EraseAdminAuditAddresses(ctx context.Context, arg EraseAdminAuditAddressesParams) (int64, error)
 	// The attempt stays (it is scoring evidence); only the address goes once it is older than the period.
 	EraseChallengeAttemptAddresses(ctx context.Context, arg EraseChallengeAttemptAddressesParams) (int64, error)
+	// What a person with a deleted account wrote goes at once when the report is closed, without waiting for the period.
+	EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error)
+	// Fair play: the daily job erases texts and facts once their period is over (migration 0296). Who, what kind, the outcome,
+	// the dates and the links stay. Nothing of an open case, of a case with a report still to answer, or of an open report goes.
+	// One statement: every copy is read from the rows as they were, so the reasons can be matched before they are erased.
+	EraseFairPlayCaseTexts(ctx context.Context, arg EraseFairPlayCaseTextsParams) (int64, error)
+	// A report is closed when it is answered and no case tied to it is open.
+	EraseFairPlayReportTexts(ctx context.Context, arg EraseFairPlayReportTextsParams) (int64, error)
+	// The queued copies of the same messages, and the errors of their delivery, which may quote them.
+	EraseFairPlaySignalMessages(ctx context.Context, arg EraseFairPlaySignalMessagesParams) (int64, error)
 	EventChallengeInEvent(ctx context.Context, arg EventChallengeInEventParams) (bool, error)
 	EventExerciseHasAttempts(ctx context.Context, eventExerciseID uuid.UUID) (bool, error)
 	// Whether an active attachment of the event already uses the exercise, a fork

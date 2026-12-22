@@ -4251,6 +4251,21 @@ func (mr *MockQuerierMockRecorder) DeleteOldEventSignInFailures(ctx, before any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteOldEventSignInFailures", reflect.TypeOf((*MockQuerier)(nil).DeleteOldEventSignInFailures), ctx, before)
 }
 
+// DeleteOldFairPlayNotifications mocks base method.
+func (m *MockQuerier) DeleteOldFairPlayNotifications(ctx context.Context, arg postgres.DeleteOldFairPlayNotificationsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteOldFairPlayNotifications", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteOldFairPlayNotifications indicates an expected call of DeleteOldFairPlayNotifications.
+func (mr *MockQuerierMockRecorder) DeleteOldFairPlayNotifications(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteOldFairPlayNotifications", reflect.TypeOf((*MockQuerier)(nil).DeleteOldFairPlayNotifications), ctx, arg)
+}
+
 // DeleteOwnedExerciseTestDeploy mocks base method.
 func (m *MockQuerier) DeleteOwnedExerciseTestDeploy(ctx context.Context, arg postgres.DeleteOwnedExerciseTestDeployParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4887,6 +4902,66 @@ func (m *MockQuerier) EraseChallengeAttemptAddresses(ctx context.Context, arg po
 func (mr *MockQuerierMockRecorder) EraseChallengeAttemptAddresses(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseChallengeAttemptAddresses", reflect.TypeOf((*MockQuerier)(nil).EraseChallengeAttemptAddresses), ctx, arg)
+}
+
+// EraseDeletedAuthorsReportBodies mocks base method.
+func (m *MockQuerier) EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseDeletedAuthorsReportBodies", ctx, batchSize)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseDeletedAuthorsReportBodies indicates an expected call of EraseDeletedAuthorsReportBodies.
+func (mr *MockQuerierMockRecorder) EraseDeletedAuthorsReportBodies(ctx, batchSize any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseDeletedAuthorsReportBodies", reflect.TypeOf((*MockQuerier)(nil).EraseDeletedAuthorsReportBodies), ctx, batchSize)
+}
+
+// EraseFairPlayCaseTexts mocks base method.
+func (m *MockQuerier) EraseFairPlayCaseTexts(ctx context.Context, arg postgres.EraseFairPlayCaseTextsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseFairPlayCaseTexts", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseFairPlayCaseTexts indicates an expected call of EraseFairPlayCaseTexts.
+func (mr *MockQuerierMockRecorder) EraseFairPlayCaseTexts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseFairPlayCaseTexts", reflect.TypeOf((*MockQuerier)(nil).EraseFairPlayCaseTexts), ctx, arg)
+}
+
+// EraseFairPlayReportTexts mocks base method.
+func (m *MockQuerier) EraseFairPlayReportTexts(ctx context.Context, arg postgres.EraseFairPlayReportTextsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseFairPlayReportTexts", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseFairPlayReportTexts indicates an expected call of EraseFairPlayReportTexts.
+func (mr *MockQuerierMockRecorder) EraseFairPlayReportTexts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseFairPlayReportTexts", reflect.TypeOf((*MockQuerier)(nil).EraseFairPlayReportTexts), ctx, arg)
+}
+
+// EraseFairPlaySignalMessages mocks base method.
+func (m *MockQuerier) EraseFairPlaySignalMessages(ctx context.Context, arg postgres.EraseFairPlaySignalMessagesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseFairPlaySignalMessages", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseFairPlaySignalMessages indicates an expected call of EraseFairPlaySignalMessages.
+func (mr *MockQuerierMockRecorder) EraseFairPlaySignalMessages(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseFairPlaySignalMessages", reflect.TypeOf((*MockQuerier)(nil).EraseFairPlaySignalMessages), ctx, arg)
 }
 
 // EventChallengeInEvent mocks base method.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
@@ -73,6 +74,11 @@ type Queries interface {
 	PurgeExpiredEventInvitations(context.Context, postgres.PurgeExpiredEventInvitationsParams) (int64, error)
 	PurgeExpiredEventSignInCodes(context.Context, postgres.PurgeExpiredEventSignInCodesParams) (int64, error)
 	PurgeEventSignInFailures(context.Context, postgres.PurgeEventSignInFailuresParams) (int64, error)
+	EraseFairPlayCaseTexts(context.Context, postgres.EraseFairPlayCaseTextsParams) (int64, error)
+	EraseFairPlayReportTexts(context.Context, postgres.EraseFairPlayReportTextsParams) (int64, error)
+	EraseDeletedAuthorsReportBodies(context.Context, int32) (int64, error)
+	DeleteOldFairPlayNotifications(context.Context, postgres.DeleteOldFairPlayNotificationsParams) (int64, error)
+	EraseFairPlaySignalMessages(context.Context, postgres.EraseFairPlaySignalMessagesParams) (int64, error)
 	PurgeFairplayScanState(context.Context, postgres.PurgeFairplayScanStateParams) (int64, error)
 	PurgeStaffLetterAttempts(context.Context, postgres.PurgeStaffLetterAttemptsParams) (int64, error)
 	PurgeStaffInvitations(context.Context, postgres.PurgeStaffInvitationsParams) (int64, error)
@@ -138,6 +144,43 @@ func (r *Repository) PurgeExpiredEventSignInCodes(ctx context.Context, expiredBe
 // PurgeEventSignInFailures deletes the wrong entry code tries made before createdBefore.
 func (r *Repository) PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error) {
 	return r.q.PurgeEventSignInFailures(ctx, postgres.PurgeEventSignInFailuresParams{CreatedBefore: createdBefore, BatchSize: batchSize})
+}
+
+// afterEnd is how long after the end of an event the texts of fair play are due.
+var afterEnd = int64(retentionModel.SensitiveAfterEventEnd / time.Second)
+
+// EraseFairPlayCaseTexts erases the texts and facts of due cases, and their copies in the journal and the attempt decisions.
+func (r *Repository) EraseFairPlayCaseTexts(ctx context.Context, cut retentionModel.Cutoffs, now time.Time, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlayCaseTexts(ctx, postgres.EraseFairPlayCaseTextsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+		Now: pgtype.Timestamptz{Time: now, Valid: true},
+	})
+}
+
+// EraseFairPlayReportTexts erases the texts of due reports, and their copies in the journal.
+func (r *Repository) EraseFairPlayReportTexts(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlayReportTexts(ctx, postgres.EraseFairPlayReportTextsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseDeletedAuthorsReportBodies erases what people with deleted accounts wrote in closed reports.
+func (r *Repository) EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error) {
+	return r.q.EraseDeletedAuthorsReportBodies(ctx, batchSize)
+}
+
+// DeleteOldFairPlayNotifications deletes the due inbox copies of fair play messages.
+func (r *Repository) DeleteOldFairPlayNotifications(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.DeleteOldFairPlayNotifications(ctx, postgres.DeleteOldFairPlayNotificationsParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
+}
+
+// EraseFairPlaySignalMessages erases the message from the due queued copies.
+func (r *Repository) EraseFairPlaySignalMessages(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error) {
+	return r.q.EraseFairPlaySignalMessages(ctx, postgres.EraseFairPlaySignalMessagesParams{
+		EndedBefore: cut.SensitiveBefore, AfterEndSeconds: afterEnd, DecidedBefore: cut.FairPlayDecidedBefore, BatchSize: batchSize,
+	})
 }
 
 // PurgeFairplayScanState deletes the scan state of events that finished before finishedBefore.

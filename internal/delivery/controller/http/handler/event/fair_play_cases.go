@@ -61,11 +61,14 @@ type (
 
 	fairPlayCaseDetailResponse struct {
 		fairPlayCaseResponse
-		Reason         string                 `json:"Reason"`
-		DecidedBy      *uuid.UUID             `json:"DecidedBy"`
-		TeamMessage    string                 `json:"TeamMessage"`
-		TeamNotifiedAt *time.Time             `json:"TeamNotifiedAt"`
-		Facts          []fairPlayFactResponse `json:"Facts"`
+		Reason         string     `json:"Reason"`
+		DecidedBy      *uuid.UUID `json:"DecidedBy"`
+		TeamMessage    string     `json:"TeamMessage"`
+		TeamNotifiedAt *time.Time `json:"TeamNotifiedAt"`
+		// TextsErased: the retention period is over; Reason, TeamMessage, the Reason of every decision and the Payload of
+		// every fact are empty.
+		TextsErased bool                   `json:"TextsErased"`
+		Facts       []fairPlayFactResponse `json:"Facts"`
 		// Decisions is the history: the first decision and every revision, oldest first.
 		Decisions []fairPlayDecisionResponse `json:"Decisions"`
 	}
@@ -108,7 +111,7 @@ func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseRespons
 // answers (answers false: the key is the data key of the route, as for the pulse).
 func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers bool) (fairPlayCaseDetailResponse, error) {
 	out := fairPlayCaseDetailResponse{fairPlayCaseResponse: toFairPlayCaseResponse(v.FairPlayCaseView), Reason: v.Reason, DecidedBy: v.DecidedBy,
-		TeamMessage: v.TeamMessage, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts)),
+		TeamMessage: v.TeamMessage, TextsErased: v.TextsErased, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts)),
 		Decisions: make([]fairPlayDecisionResponse, 0, len(v.Decisions))}
 	for _, d := range v.Decisions {
 		out.Decisions = append(out.Decisions, fairPlayDecisionResponse{Kind: d.Kind, Outcome: d.Outcome, Reason: d.Reason, DecidedBy: d.DecidedBy, DecidedAt: d.DecidedAt})

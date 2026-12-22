@@ -41,6 +41,9 @@ const (
 	// SensitiveAfterEventEnd is how long after the end of the event (or after the rejection of an application) the answers
 	// to sensitive questions and the files uploaded to them are kept. Fixed, not policy: the form promises this number.
 	SensitiveAfterEventEnd = 30 * day
+	// FairPlayReadAfterDecision: the texts of fair play go after SensitiveAfterEventEnd too; a decision or an answer given
+	// later than that stays this long, so the team can read it. Fixed, not policy.
+	FairPlayReadAfterDecision = 7 * day
 )
 
 type (
@@ -118,6 +121,8 @@ type (
 		ClientAddressesBefore time.Time
 		// SensitiveBefore: answers to sensitive questions of events that ended, and of applications rejected, before it go.
 		SensitiveBefore time.Time
+		// FairPlayDecidedBefore: a fair play decision or answer given after its texts were due keeps them until it is older.
+		FairPlayDecidedBefore time.Time
 		// StaffLetterAttemptsBefore: the attempts to write to an address before it go.
 		StaffLetterAttemptsBefore time.Time
 		// StaffInvitationsEndedBefore: the staff invitations closed, or run out unclaimed, before it go.
@@ -183,6 +188,7 @@ func (p Policy) Cutoffs(now time.Time) Cutoffs {
 		AnalyticsEventsEndedBefore:     now.Add(-p.EventAnalyticsAfterEnd),
 		ClientAddressesBefore:          now.Add(-ClientAddresses),
 		SensitiveBefore:                now.Add(-SensitiveAfterEventEnd),
+		FairPlayDecidedBefore:          now.Add(-FairPlayReadAfterDecision),
 		StaffLetterAttemptsBefore:      now.Add(-StaffLetterAttempts),
 		StaffInvitationsEndedBefore:    now.Add(-StaffInvitationAfterEnd),
 	}

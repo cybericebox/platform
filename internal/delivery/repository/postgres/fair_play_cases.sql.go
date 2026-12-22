@@ -186,7 +186,7 @@ func (q *Queries) DeleteFairPlayCaseFacts(ctx context.Context, caseID uuid.UUID)
 
 const getFairPlayCase = `-- name: GetFairPlayCase :one
 SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
-       c.decided_by, c.decided_at, c.team_message, c.team_notified_at,
+       c.decided_by, c.decided_at, c.team_message, c.team_notified_at, c.texts_erased_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
                                  ORDER BY ct.role DESC, ct.team_id)
@@ -228,6 +228,7 @@ type GetFairPlayCaseRow struct {
 	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
 	TeamMessage    string             `json:"team_message"`
 	TeamNotifiedAt pgtype.Timestamptz `json:"team_notified_at"`
+	TextsErasedAt  pgtype.Timestamptz `json:"texts_erased_at"`
 	Teams          []byte             `json:"teams"`
 	Facts          []byte             `json:"facts"`
 	Decisions      []byte             `json:"decisions"`
@@ -253,6 +254,7 @@ func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams
 		&i.DecidedAt,
 		&i.TeamMessage,
 		&i.TeamNotifiedAt,
+		&i.TextsErasedAt,
 		&i.Teams,
 		&i.Facts,
 		&i.Decisions,
@@ -678,7 +680,7 @@ func (q *Queries) MarkFairPlayCaseScanned(ctx context.Context, arg MarkFairPlayC
 
 const refreshFairPlayCase = `-- name: RefreshFairPlayCase :exec
 UPDATE fair_play_cases
-SET level = $1, updated_at = $2, status = 'open'
+SET level = $1, updated_at = $2, status = 'open', texts_erased_at = NULL
 WHERE id = $3 AND status IN ('open', 'withdrawn')
 `
 
@@ -702,7 +704,8 @@ SET outcome        = $1,
     decided_at     = $4,
     updated_at     = $4,
     team_message   = $5,
-    team_notified_at = NULL
+    team_notified_at = NULL,
+    texts_erased_at = NULL
 WHERE id = $6 AND event_id = $7 AND status = 'decided'
 RETURNING id
 `
