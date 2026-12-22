@@ -2,6 +2,8 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
 import {journalEntrySchema, journalQueryParams, emptyJournalFilters} from "@/api/manageJournal";
 
 const api = vi.hoisted(() => ({journal: vi.fn()}));
@@ -69,6 +71,14 @@ describe("EventJournal", () => {
         api.journal.mockResolvedValue({Items: [], NextCursor: null});
         mount();
         expect(await screen.findByText("Записів ще немає")).toBeTruthy();
+    });
+});
+
+describe("the filters on a phone", () => {
+    it("wrap instead of scrolling past the edge of the card", () => {
+        const css = readFileSync(resolve(process.cwd(), "src/components/event/manage/journal.css"), "utf8");
+        expect(css).not.toMatch(/event-journal__filters[^}]*\{[^}]*(nowrap|overflow-x)/);
+        expect(css).toMatch(/\.event-journal__filters\{flex-basis:100%\}/);
     });
 });
 

@@ -6,6 +6,7 @@
 .event-fairplay__facts time,.event-fairplay__decisions time{color:var(--ib-dim);margin-right:var(--ib-2)}
 .event-fairplay__decisions p{margin:var(--ib-1) 0 0;color:var(--ib-dim);overflow-wrap:anywhere}
 .event-fairplay__message{margin:var(--ib-2) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-14)}
+.event-fairplay__empty{display:flex;flex-direction:column;border:1px solid var(--ib-line);border-radius:var(--ib-r-md)}
 .event-fairplay__table{overflow:auto;max-height:min(40vh,360px);border:1px solid var(--ib-line);border-radius:var(--ib-r-md)}
 .event-fairplay__table table{width:100%;min-width:520px;border-collapse:collapse;font-size:var(--ib-fs-14)}
 .event-fairplay__table th{position:sticky;top:0;background:var(--ib-surface);text-align:left;font-weight:var(--ib-w-semibold);color:var(--ib-dim);font-size:var(--ib-fs-13)}

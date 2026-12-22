@@ -36,6 +36,14 @@ describe("FairPlayPage", () => {
         expect(screen.getByText("Сильна ознака")).toBeTruthy();
         expect(document.body.textContent).not.toMatch(/винн/i);
     });
+    it("shows the shared empty state for a time line without rows", async () => {
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]);
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        const empty = await screen.findByText("Розвʼязань і хибних відповідей немає");
+        expect(empty.closest("[data-empty-state]")).toBeTruthy();
+        expect(screen.queryByRole("region", {name: "Розвʼязання й хибні відповіді двох команд"})).toBeNull();
+    });
     it("asks for a reason beside its field, and does not send without it", async () => {
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
         mount();

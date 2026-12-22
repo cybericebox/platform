@@ -6374,6 +6374,7 @@
   "manage.fairplay.timeline": "Лінія часу: {a} і {b}",
   "manage.fairplay.timelineLabel": "Розвʼязання й хибні відповіді двох команд",
   "manage.fairplay.timelineFailed": "Не вдалося завантажити лінію часу",
+  "manage.fairplay.timelineEmpty": "Розвʼязань і хибних відповідей немає",
   "manage.fairplay.caseFailed": "Не вдалося завантажити випадок",
   "manage.fairplay.decisions": "Рішення",
   "manage.fairplay.revision": "Перегляд",
