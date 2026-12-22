@@ -12,21 +12,12 @@ describe("scoring validation", () => {
     });
 
     it("reports each dynamic field on its own", () => {
-        expect(dynamicErrors({Mode: 1, MaxPoints: 500, MinPoints: 100, FloorAtPercent: 50})).toEqual({max: "", min: "", floor: ""});
-        expect(dynamicErrors({Mode: 1, MaxPoints: 100, MinPoints: 100, FloorAtPercent: 50}).max).toBe("Має бути більше за нижню межу.");
-        expect(dynamicErrors({Mode: 2, MaxPoints: 500, MinPoints: -1, FloorAtPercent: 101})).toMatchObject({min: "Ціле число від 0 до 999.", floor: "Ціле число від 1 до 100."});
+        expect(dynamicErrors({Mode: 1, MinPercent: 20, FloorAtPercent: 50})).toEqual({min: "", floor: ""});
+        expect(dynamicErrors({Mode: 2, MinPercent: 101, FloorAtPercent: 101})).toEqual({min: "Ціле число від 0 до 100.", floor: "Ціле число від 1 до 100."});
         // Points may decay to 0.
-        expect(dynamicErrors({Mode: 1, MaxPoints: 1, MinPoints: 0, FloorAtPercent: 50})).toEqual({max: "", min: "", floor: ""});
+        expect(dynamicValid({Mode: 1, MinPercent: 0, FloorAtPercent: 50})).toBe(true);
         // Time decay has no threshold.
-        expect(dynamicValid({Mode: 3, MaxPoints: 500, MinPoints: 100, FloorAtPercent: 0})).toBe(true);
-        expect(dynamicValid({Mode: 1, MaxPoints: Number.NaN, MinPoints: 100, FloorAtPercent: 50})).toBe(false);
+        expect(dynamicValid({Mode: 3, MinPercent: 20, FloorAtPercent: 0})).toBe(true);
+        expect(dynamicValid({Mode: 1, MinPercent: Number.NaN, FloorAtPercent: 50})).toBe(false);
     });
-});
-
-it("caps each dynamic task bound at 999 without altering the profile", () => {
-    const profile = {Mode: 1 as const, MaxPoints: 1001, MinPoints: 1000, FloorAtPercent: 50};
-    expect(dynamicErrors(profile)).toMatchObject({max: "Ціле число від 1 до 999.", min: "Ціле число від 0 до 999."});
-    expect(dynamicValid(profile)).toBe(false);
-    expect(profile.MaxPoints).toBe(1001);
-    expect(dynamicValid({...profile, MaxPoints: 999, MinPoints: 998})).toBe(true);
 });

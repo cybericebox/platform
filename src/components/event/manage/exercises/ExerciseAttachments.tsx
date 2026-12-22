@@ -147,7 +147,7 @@ export function ExerciseAttachments() {
     // Infrastructure can be enabled only before publication.
     const published = lifecycleQuery.data.Status !== "not_published";
     return <>
-        <TaskStatsSummary sets={sets} scoring={scoringQuery.data} stages={stages} groups={board.groups.data ?? []} categories={configQuery.data.BoardView === "tiles"} />
+        <TaskStatsSummary sets={sets} stages={stages} groups={board.groups.data ?? []} categories={configQuery.data.BoardView === "tiles"} />
         {scoringQuery.data.ForceEventScoring && <p className="event-manage-notice">{t("manage.challenges.task.scoringForcedNotice")}</p>}
         <ResourcePlanSummary eventID={eventID} attachments={sets.map(set => set.attachment)} />
         <section className="event-manage-section event-sets" aria-label={t("manage.exercises.sets")}>

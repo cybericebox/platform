@@ -17,12 +17,12 @@ function server() {
             if (match && match !== `"${version}"`) return new Response(JSON.stringify({Status: {Code: 41103}}), {status: 409});
             version++;
         }
-        return new Response(JSON.stringify({Data: {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0, ForceEventScoring: false, StaticPoints: null, UpdatedAt: ""}}), {headers: {ETag: `"${version}"`}});
+        return new Response(JSON.stringify({Data: {Mode: 0, MinPercent: 20, FloorAtPercent: 0, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}, UpdatedAt: ""}}), {headers: {ETag: `"${version}"`}});
     });
     vi.stubGlobal("fetch", fetchMock);
     return {sent, foreign: () => { version++; }};
 }
-const input = {Mode: 0 as const, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0, ForceEventScoring: false, StaticPoints: null};
+const input = {Mode: 0 as const, MinPercent: 20, FloorAtPercent: 0, ForceEventScoring: false, PointsByDifficulty: {elementary: 50, trivial: 75, easy: 100, medium: 200, hard: 300, insane: 500}};
 
 beforeEach(() => resetVersions());
 afterEach(() => vi.unstubAllGlobals());

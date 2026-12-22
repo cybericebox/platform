@@ -5,7 +5,9 @@ import {t} from "@/i18n/t";
 export const MAX_TASK_POINTS = 999;
 
 export type ScoringMode = 0 | 1 | 2 | 3;
-export type DynamicProfile = {Mode: ScoringMode; MinPoints: number; MaxPoints: number; FloorAtPercent: number};
+export type DynamicProfile = {Mode: ScoringMode; MinPercent: number; FloorAtPercent: number};
+// A new dynamic scoring of a task.
+export const DEFAULT_PROFILE: DynamicProfile = {Mode: 1, MinPercent: 20, FloorAtPercent: 50};
 
 export const decayOptions = () => ([1, 2, 3] as const).map(mode => ({value: String(mode), label: t(`manage.challenges.scoring.decay.${mode}`)}));
 
@@ -19,25 +21,23 @@ export function decayProblem(mode: number, lifecycle: Pick<ManageLifecycle, "Joi
 // An empty or partial number reads as NaN, which the validation reports.
 export const numberOf = (value: string) => value.trim() === "" ? Number.NaN : Number(value);
 
-export type DynamicErrors = {max: string; min: string; floor: string};
+export type DynamicErrors = {min: string; floor: string};
 
-// Per-field errors of a dynamic profile ("" = fine): “From” (max) above “To”
-// (min), “To” a whole number from 0, “Threshold, %” 1–100 (time decay has no
-// threshold).
+const whole = (value: number, from: number, to: number) => Number.isInteger(value) && value >= from && value <= to;
+
+// Per-field errors of a dynamic profile ("" = fine): the minimum is 0–100 percent of the task's points, the threshold
+// 1–100 (time decay has no threshold).
 export function dynamicErrors(profile: DynamicProfile): DynamicErrors {
-    const {Mode, MinPoints, MaxPoints, FloorAtPercent} = profile;
-    const whole = (value: number) => Number.isInteger(value);
-    const min = !whole(MinPoints) || MinPoints < 0 || MinPoints > MAX_TASK_POINTS ? t("manage.challenges.scoring.minInvalid", {max: MAX_TASK_POINTS}) : "";
-    const max = !whole(MaxPoints) || MaxPoints < 1 || MaxPoints > MAX_TASK_POINTS ? t("manage.challenges.scoring.maxInvalid", {max: MAX_TASK_POINTS})
-        : !min && MaxPoints <= MinPoints ? t("manage.challenges.scoring.maxAboveMin") : "";
-    const floor = Mode === 3 || (whole(FloorAtPercent) && FloorAtPercent >= 1 && FloorAtPercent <= 100) ? "" : t("manage.challenges.scoring.floorInvalid");
-    return {max, min, floor};
+    const {Mode, MinPercent, FloorAtPercent} = profile;
+    const min = whole(MinPercent, 0, 100) ? "" : t("manage.challenges.scoring.minPercentInvalid");
+    const floor = Mode === 3 || whole(FloorAtPercent, 1, 100) ? "" : t("manage.challenges.scoring.floorInvalid");
+    return {min, floor};
 }
 
 export function dynamicValid(profile: DynamicProfile): boolean {
     if (profile.Mode === 0) return true;
     const errors = dynamicErrors(profile);
-    return !errors.max && !errors.min && !errors.floor;
+    return !errors.min && !errors.floor;
 }
 
 export function staticPointsValid(value: string, required: boolean): boolean {
@@ -47,8 +47,8 @@ export function staticPointsValid(value: string, required: boolean): boolean {
     return Number.isInteger(points) && points > 0 && points <= MAX_TASK_POINTS;
 }
 
-// “Static · 100 points” / “Dynamic · 500 → 100”.
-export function scoringSummary(profile: DynamicProfile, staticPoints: number): string {
-    if (profile.Mode !== 0) return t("manage.challenges.scoring.summaryDynamic", {max: profile.MaxPoints, min: profile.MinPoints});
-    return t("manage.challenges.scoring.summaryStatic", {points: staticPoints});
+// “Static · 100 points” / “Dynamic · 500 points, minimum 20%”.
+export function scoringSummary(profile: DynamicProfile, points: number): string {
+    if (profile.Mode !== 0) return t("manage.challenges.scoring.summaryDynamic", {max: points, min: profile.MinPercent});
+    return t("manage.challenges.scoring.summaryStatic", {points});
 }

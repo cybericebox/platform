@@ -17,20 +17,20 @@ describe("task row", () => {
     });
 
     it("lists status badges (visibility is per set)", () => {
-        expect(taskBadges({ScoringOverride: null, Points: 100, EffectivePoints: 100, Snapshot}, null)).toEqual([]);
-        const badges = taskBadges({ScoringOverride: {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0}, Points: 100, EffectivePoints: 100, Snapshot}, "notReady");
-        expect(badges.map(badge => [badge.label, badge.tone])).toEqual([["Власне оцінювання", undefined], ["Стенд не готовий", "warn"]]);
+        expect(taskBadges({ScoringOverride: null, Points: 100, PointsManual: false, Snapshot}, null).map(badge => badge.label)).toEqual(["100 балів"]);
+        const badges = taskBadges({ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}, Points: 100, PointsManual: false, Snapshot}, "notReady");
+        expect(badges.map(badge => [badge.label, badge.tone])).toEqual([["100 балів", undefined], ["Власне оцінювання", undefined], ["Стенд не готовий", "warn"]]);
     });
 
-    it("shows the value teams get when the event sets it", () => {
-        expect(taskBadges({ScoringOverride: null, Points: 250, EffectivePoints: 100, Snapshot}, null).map(badge => badge.label)).toEqual(["100 балів"]);
+    it("shows the points and marks the ones set by hand", () => {
+        expect(taskBadges({ScoringOverride: null, Points: 250, PointsManual: true, Snapshot}, null).map(badge => badge.label)).toEqual(["250 балів", "Бали вручну"]);
     });
 
     it("names the kind of a task that is not a flag, and gives theory no points", () => {
-        const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, EffectivePoints: 100, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
-        expect(badges({answer: {type: "flag"}})).toEqual(["100 балів"]);
-        expect(badges({answer: {type: "match"}})).toEqual(["Відповідності", "100 балів"]);
-        expect(badges({answer: {type: "text", reviewed: true}})).toEqual(["Перевірка вручну", "100 балів"]);
+        const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, PointsManual: false, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
+        expect(badges({answer: {type: "flag"}})).toEqual(["250 балів"]);
+        expect(badges({answer: {type: "match"}})).toEqual(["Відповідності", "250 балів"]);
+        expect(badges({answer: {type: "text", reviewed: true}})).toEqual(["Перевірка вручну", "250 балів"]);
         expect(badges({kind: "theory"})).toEqual(["Теорія"]);
     });
 
@@ -50,7 +50,7 @@ describe("task row", () => {
     });
 
     it("summarizes a set for its collapsed header", () => {
-        const own = {Mode: 0 as const, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0};
+        const own = {Mode: 0 as const, MinPercent: 20, FloorAtPercent: 0};
         const tasks = [
             {HintsEnabled: true, Hints: [hint], ScoringOverride: null},
             {HintsEnabled: false, Hints: [hint, hint], ScoringOverride: own},

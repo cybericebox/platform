@@ -23,7 +23,7 @@ import {EventTooltip} from "@/components/ui/EventTooltip";
 import {t} from "@/i18n/t";
 import {attachmentActionError, hintCostChanges, hintCostDraftValid} from "./attachmentModel";
 import {descriptionFirstLine} from "./challengeOrder";
-import {MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
+import {DEFAULT_PROFILE, MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
 import {hintIndicator, isChoiceKind, taskBadges, taskKind, type HintIndicator, type StandReadiness} from "./taskRowModel";
 
 type ScoringKind = "event" | "static" | "dynamic";
@@ -32,7 +32,7 @@ type ScoringDraft = {kind: ScoringKind; points: string; profile: DynamicProfile}
 function scoringDraftOf(challenge: EventBoardChallenge): ScoringDraft {
     const override = challenge.ScoringOverride;
     const kind: ScoringKind = !override ? "event" : override.Mode === 0 ? "static" : "dynamic";
-    const profile: DynamicProfile = override && override.Mode !== 0 ? override : {Mode: 1, MinPoints: 100, MaxPoints: 500, FloorAtPercent: 50};
+    const profile: DynamicProfile = override && override.Mode !== 0 ? override : DEFAULT_PROFILE;
     return {kind, points: String(challenge.Points), profile};
 }
 
@@ -52,44 +52,58 @@ export function RequiredNumber({id, title, help, value, min, max, error, disable
     </div>;
 }
 
-// “Scoring” of one task: as the event, or its own static / dynamic value.
+// “Scoring” of one task: its points (from the table or set by hand) and, for a flag task, how they are scored.
 function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disabled, onSaved}: {
     eventID: string; attachmentID: string; challenge: EventBoardChallenge; scoring: ManageScoring; lifecycle: ManageLifecycle;
     disabled: boolean; onSaved: () => Promise<unknown>;
 }) {
-    const [edit, setDraft] = useSessionDraftState<ScoringDraft | null>(`task-scoring-${attachmentID}-${challenge.ID}`, null);
+    const [edit, setDraft] = useSessionDraftState<ScoringDraft | null>(`task-score-${attachmentID}-${challenge.ID}`, null);
     const draft = edit ?? scoringDraftOf(challenge);
     const [saving, setSaving] = useState(false);
-    const forced = scoring.ForceEventScoring;
+    const [resetting, setResetting] = useState(false);
     const original = scoringDraftOf(challenge);
-    const changed = draft.kind !== original.kind
-        || (draft.kind === "static" && Number(draft.points) !== Number(original.points))
-        || (draft.kind === "dynamic" && JSON.stringify(withTimeDecayFloor(draft.profile)) !== JSON.stringify(withTimeDecayFloor(original.profile)));
-    useDraftDirty(`task-scoring-${attachmentID}-${challenge.ID}`, changed);
-    const problem = draft.kind === "dynamic" ? decayProblem(draft.profile.Mode, lifecycle) : "";
-    const valid = draft.kind === "static" ? staticPointsValid(draft.points, true) : draft.kind === "dynamic" ? dynamicValid(draft.profile) : true;
-    const locked = disabled || forced;
-    const eventPoints = challenge.EffectivePoints;
+    // Only a flag task can score dynamically; every other one has its own points.
+    const flag = taskKind(challenge) === "flag";
+    const pointsChanged = Number(draft.points) !== Number(original.points);
+    const scoringChanged = flag && (draft.kind !== original.kind
+        || (draft.kind === "dynamic" && JSON.stringify(withTimeDecayFloor(draft.profile)) !== JSON.stringify(withTimeDecayFloor(original.profile))));
+    const changed = pointsChanged || scoringChanged;
+    useDraftDirty(`task-score-${attachmentID}-${challenge.ID}`, changed);
+    const own = flag && draft.kind === "dynamic";
+    const problem = own ? decayProblem(draft.profile.Mode, lifecycle) : "";
+    const pointsValid = staticPointsValid(draft.points, true);
+    const valid = pointsValid && (!own || dynamicValid(draft.profile));
+    // The event's own scoring applies to every task; the points stay the task's.
+    const locked = disabled || scoring.ForceEventScoring;
     const updateProfile = (patch: Partial<DynamicProfile>) => setDraft({...draft, profile: {...draft.profile, ...patch}});
-    const errors = draft.kind === "dynamic" ? dynamicErrors(draft.profile) : {max: "", min: "", floor: ""};
+    const errors = own ? dynamicErrors(draft.profile) : {min: "", floor: ""};
     const fieldID = `task-${challenge.ID}`;
 
     async function save() {
-        if (locked || saving || !changed || !valid || problem) return;
+        if (disabled || saving || !changed || !valid || problem) return;
         setSaving(true);
         try {
-            if (draft.kind === "event") await updateEventChallengeScoring(eventID, attachmentID, challenge.ID, null);
-            if (draft.kind === "static") {
-                const points = Number(draft.points);
-                if (points !== challenge.Points) await updateEventBoardChallenge(eventID, attachmentID, challenge.ID, {...boardFields(challenge), Points: points});
-                await updateEventChallengeScoring(eventID, attachmentID, challenge.ID, {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0});
+            if (pointsChanged) await updateEventBoardChallenge(eventID, attachmentID, challenge.ID, {...boardFields(challenge), Points: Number(draft.points)});
+            if (scoringChanged && !locked) {
+                const override = draft.kind === "event" ? null : draft.kind === "static" ? {Mode: 0 as const, MinPercent: 0, FloorAtPercent: 0} : withTimeDecayFloor(draft.profile);
+                await updateEventChallengeScoring(eventID, attachmentID, challenge.ID, override);
             }
-            if (draft.kind === "dynamic") await updateEventChallengeScoring(eventID, attachmentID, challenge.ID, withTimeDecayFloor(draft.profile));
             await onSaved();
             setDraft(current => current === draft ? null : current);
             toast.success(t("manage.challenges.scoring.saved"));
         } catch (failure) {toastFailure(failure, t("manage.challenges.scoring.saveFailed"));}
         finally {setSaving(false);}
+    }
+
+    async function takeFromTable() {
+        if (disabled || resetting) return;
+        setResetting(true);
+        try {
+            await updateEventBoardChallenge(eventID, attachmentID, challenge.ID, {...boardFields(challenge), PointsFromTable: true});
+            await onSaved();
+            setDraft(null);
+        } catch (failure) {toastFailure(failure, t("manage.challenges.scoring.saveFailed"));}
+        finally {setResetting(false);}
     }
 
     const kinds = [
@@ -99,27 +113,25 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
     ];
     return <section className="event-task__section" aria-labelledby={`task-scoring-${challenge.ID}`}>
         <h4 id={`task-scoring-${challenge.ID}`}>{t("manage.challenges.scoring.title")}</h4>
-        {forced && <p className="event-task__note">{t("manage.challenges.task.scoringForced")}</p>}
-        {challenge.EffectivePoints !== challenge.Points && <p className="event-task__note">{t("manage.challenges.task.pointsSetByEvent", {points: challenge.EffectivePoints})}</p>}
+        {flag && scoring.ForceEventScoring && <p className="event-task__note">{t("manage.challenges.task.scoringForced")}</p>}
         <div className="event-task__fields">
-            <div className="event-manage-field event-task__kind">{t("manage.challenges.task.scoringKind")}
-                <EventSelect ariaLabel={t("manage.challenges.task.scoringKindFor", {name: challenge.Snapshot.name})} value={draft.kind} options={kinds} onValueChange={kind => setDraft({...draft, kind: kind as ScoringKind})} disabled={locked} /></div>
-            {draft.kind === "event" && <p className="event-task__summary">{scoringSummary(scoring, eventPoints)}</p>}
-            {draft.kind === "static" && <RequiredNumber id={`${fieldID}-points`} title={t("manage.challenges.scoring.staticPoints")} help={t("manage.challenges.task.staticPointsHelp")}
-                value={draft.points} min={1} max={MAX_TASK_POINTS} error={valid ? "" : t("manage.challenges.scoring.staticInvalid", {max: MAX_TASK_POINTS})} disabled={locked} onChange={points => setDraft({...draft, points})} />}
-            {draft.kind === "dynamic" && <>
+            <RequiredNumber id={`${fieldID}-points`} title={t("manage.challenges.scoring.staticPoints")} help={t("manage.challenges.task.staticPointsHelp")}
+                value={draft.points} min={1} max={MAX_TASK_POINTS} error={pointsValid ? "" : t("manage.challenges.scoring.staticInvalid", {max: MAX_TASK_POINTS})} disabled={disabled} onChange={points => setDraft({...draft, points})} />
+            {flag && <div className="event-manage-field event-task__kind">{t("manage.challenges.task.scoringKind")}
+                <EventSelect ariaLabel={t("manage.challenges.task.scoringKindFor", {name: challenge.Snapshot.name})} value={draft.kind} options={kinds} onValueChange={kind => setDraft({...draft, kind: kind as ScoringKind})} disabled={locked} /></div>}
+            {flag && draft.kind === "event" && <p className="event-task__summary">{scoringSummary(scoring, challenge.Points)}</p>}
+            {own && <>
                 <div className="event-manage-field event-task__kind">{t("manage.challenges.scoring.decay")}
                     <EventSelect ariaLabel={t("manage.challenges.scoring.decay")} value={String(draft.profile.Mode)} options={decayOptions()} onValueChange={mode => updateProfile({Mode: Number(mode) as ScoringMode})} disabled={locked} /></div>
-                <RequiredNumber id={`${fieldID}-max`} title={t("manage.challenges.task.from")} help={t("manage.scoring.maxHelp")} value={String(draft.profile.MaxPoints)} min={1} max={MAX_TASK_POINTS}
-                    error={errors.max} disabled={locked} onChange={value => updateProfile({MaxPoints: numberOf(value)})} />
-                <RequiredNumber id={`${fieldID}-min`} title={t("manage.challenges.task.to")} help={t("manage.scoring.minHelp")} value={String(draft.profile.MinPoints)} min={0} max={MAX_TASK_POINTS}
-                    error={errors.min} disabled={locked} onChange={value => updateProfile({MinPoints: numberOf(value)})} />
+                <RequiredNumber id={`${fieldID}-min`} title={t("manage.scoring.minPercent")} help={t("manage.scoring.minPercentHelp")} value={String(draft.profile.MinPercent)} min={0} max={100}
+                    error={errors.min} disabled={locked} onChange={value => updateProfile({MinPercent: numberOf(value)})} />
                 {draft.profile.Mode !== 3 && <RequiredNumber id={`${fieldID}-floor`} title={t("manage.scoring.floor")} help={t("manage.scoring.floorHelp")} value={String(draft.profile.FloorAtPercent)} min={1} max={100}
                     error={errors.floor} disabled={locked} onChange={value => updateProfile({FloorAtPercent: numberOf(value)})} />}
             </>}
         </div>
         {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
-        {!forced && <EventButton saveDirty={changed} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={locked || !valid || !!problem} onClick={() => void save()}>{t("common.save")}</EventButton>}
+        {challenge.PointsManual && <EventButton busy={resetting} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--ghost" type="button" disabled={disabled} onClick={() => void takeFromTable()}>{t("manage.challenges.task.pointsFromTable")}</EventButton>}
+        <EventButton saveDirty={changed} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={disabled || !valid || !!problem} onClick={() => void save()}>{t("common.save")}</EventButton>
     </section>;
 }
 
