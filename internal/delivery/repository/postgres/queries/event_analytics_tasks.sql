@@ -169,6 +169,7 @@ SELECT left(a.answer, 200)::text                AS answer,
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
+JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.task_type NOT IN (3, 4, 5)
 WHERE a.event_id = sqlc.arg(event_id)
   AND tc.event_challenge_id = sqlc.arg(challenge_id)
   AND a.judged_wrong

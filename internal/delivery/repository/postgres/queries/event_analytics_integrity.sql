@@ -16,7 +16,8 @@ SELECT a.id,
        a.effective_correct                                                          AS correct,
        a.reviewed                                                                   AS reviewed,
        a.automatic_correct                                                          AS automatic_correct,
-       a.received_at
+       a.received_at,
+       COALESCE(c.task_type IN (3, 4, 5), false)::boolean                           AS choice
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id
     AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
@@ -52,7 +53,8 @@ ORDER BY o.at, o.id;
 WITH flags AS (
     SELECT f.id,
            count(*) OVER (PARTITION BY f.event_challenge_id, f.expected_flag) AS same_flag,
-           count(*) OVER (PARTITION BY f.event_challenge_id)                  AS materialized
+           count(*) OVER (PARTITION BY f.event_challenge_id)                  AS materialized,
+           f.expected_flag = ''                                               AS unpinned
     FROM team_challenges f
     WHERE f.event_id = sqlc.arg(event_id)
 )
@@ -74,7 +76,7 @@ SELECT tc.id                                                                    
        -- the access paths the task text offers: VPN addresses, a proxy link
        task_offers_vpn_access(c.snapshot, ev.variants, c.task_id)::boolean                                                                AS vpn_access,
        jsonb_path_exists(c.snapshot, '$.placeholders[*] ? (@.kind == "external.link")')::boolean                                         AS proxy_access,
-       (CASE WHEN fl.materialized < 2 THEN -1 WHEN fl.same_flag > 1 THEN 1 ELSE 0 END)::int AS static_flag,
+       (CASE WHEN fl.materialized < 2 OR fl.unpinned THEN -1 WHEN fl.same_flag > 1 THEN 1 ELSE 0 END)::int AS static_flag,
        COALESCE((SELECT min(o.at)
                  FROM event_activity o
                  WHERE o.event_id = tc.event_id AND o.kind = 'task_opened'

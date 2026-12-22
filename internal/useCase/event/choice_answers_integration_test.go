@@ -85,6 +85,9 @@ func TestChoiceAnswersAreJudgedByTheTeamsKey(t *testing.T) {
 	require.Equal(t, "ARP", listed.Items[0].Answer)
 	require.Equal(t, "ARP; DNS", listed.Items[0].ExpectedFlag)
 
+	_, err = uc.PreviewAcceptAnswer(ctx, event.QuestionCorrectionInput{EventID: f.eventID, EventChallengeID: f.staticChallenge, Answer: "FTP", Reason: "typo", By: captain})
+	require.ErrorIs(t, err, eventChallengeModel.ErrCorrectionNotApplicable.Err(), "no other spelling for a choice")
+
 	exec(`UPDATE event_configs SET max_choice_attempts = NULL WHERE event_id = $1`, f.eventID)
 	result, err = submit("", also, right)
 	require.NoError(t, err)
