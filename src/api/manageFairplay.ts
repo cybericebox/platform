@@ -51,8 +51,8 @@ export const reportSchema = z.object({
 });
 export type Report = z.infer<typeof reportSchema>;
 
-// The full codes of the server (inform code * 10000 + object code * 100 + detail): handler/model fairPlayCase/errors.go.
-export const fairplayError = {caseNotFound: 31210, alreadyDecided: 71211, outcomeUnavailable: 21212, reason: 21213, invalidTarget: 21214, reportNotFound: 31215, reportLimit: 71216, reportInvalid: 21217, answeredAlready: 71218, noDecision: 71219, sameDecider: 71220} as const;
+// The full codes of the server (inform code * 10000 + the fair play object code 40 * 100 + detail 01..11): model/fairPlayCase/errors.go.
+export const fairplayError = {caseNotFound: 34001, alreadyDecided: 74002, outcomeUnavailable: 24003, reason: 24004, invalidTarget: 24005, reportNotFound: 34006, reportLimit: 74007, reportInvalid: 24008, answeredAlready: 74009, noDecision: 74010, sameDecider: 74011} as const;
 export const MAX_FAIRPLAY_REASON = 1000;
 export const MAX_FAIRPLAY_ANSWER = 2000;
 
