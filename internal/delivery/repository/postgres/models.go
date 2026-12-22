@@ -261,6 +261,7 @@ type EventAnswerFile struct {
 	OwnerID     uuid.NullUUID      `json:"owner_id"`
 	AttachedAt  pgtype.Timestamptz `json:"attached_at"`
 	CreatedAt   time.Time          `json:"created_at"`
+	FormID      uuid.NullUUID      `json:"form_id"`
 }
 
 type EventArchiveSnapshot struct {

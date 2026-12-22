@@ -4590,10 +4590,16 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "participant or team",
+                        "description": "participant, team or form",
                         "name": "scope",
                         "in": "formData",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID, for the scope form",
+                        "name": "form",
+                        "in": "formData"
                     },
                     {
                         "type": "string",

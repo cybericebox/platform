@@ -6,6 +6,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/model"
+	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
@@ -34,4 +35,29 @@ func (u *EventUseCase) SensitiveTeamKeys(ctx context.Context, eventID uuid.UUID)
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the team fields").Err()
 	}
 	return keys, nil
+}
+
+// answerFileIsSensitive says the file was uploaded to a sensitive question of its form.
+func (u *EventUseCase) answerFileIsSensitive(ctx context.Context, file eventFormModel.AnswerFile) (bool, error) {
+	var (
+		keys map[string]bool
+		err  error
+	)
+	switch file.Scope {
+	case eventFormModel.AnswerScopeParticipant:
+		keys, err = u.forms.RegistrationSensitiveKeys(ctx, file.EventID)
+	case eventFormModel.AnswerScopeTeam:
+		keys, err = u.forms.TeamSensitiveKeys(ctx, file.EventID)
+	case eventFormModel.AnswerScopeForm:
+		if !file.FormID.Valid {
+			return true, nil
+		}
+		keys, err = u.forms.FormSensitiveKeys(ctx, file.FormID.UUID)
+	default:
+		return true, nil
+	}
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions").Err()
+	}
+	return keys[file.FieldKey], nil
 }

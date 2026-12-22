@@ -135,7 +135,8 @@ var intendedEventChanges = map[RoleName]map[Key]string{
 		EventExercisesRequest: "gained: access requests (Q18)",
 	},
 	EventModerator: {
-		EventStaffRead: "gained: the staff list (Q4)",
+		EventStaffRead:          "gained: the staff list (Q4)",
+		EventRequirementsReview: "lost: checking answers of the requirements is for the owner, the manager and the people role (decision 2026-12-22)",
 	},
 	EventObserver: {
 		EventStaffRead:     "gained: the staff list (Q4)",

@@ -230,7 +230,11 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get delivered event form version").Err()
 	}
-	if err = version.Form.ValidateAnswers(in.Answers); err != nil {
+	bound, err := bindFormAnswerFiles(ctx, u.answerFiles, eventID, formID, userID, version.Form, in.Answers)
+	if err != nil {
+		return err
+	}
+	if err = version.Form.ValidateAnswers(bound.values); err != nil {
 		return participantAnswersError(err)
 	}
 	review, err := u.forms.ReviewOf(ctx, delivery.AssignmentID)
@@ -242,8 +246,11 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 		return participantModel.ErrEventFormAnswerLocked.Err()
 	}
 	now := time.Now().UTC()
-	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: in.Answers, SubmittedAt: now}); err != nil {
+	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: bound.values, SubmittedAt: now}); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save event form response").Err()
+	}
+	if err = bound.attach(ctx, u.answerFiles, eventID, eventFormModel.AnswerScopeForm, eventFormModel.FormAnswerOwner(formID, userID)); err != nil {
+		return err
 	}
 	if next == eventFormModel.StateSubmitted {
 		if _, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
@@ -348,11 +355,13 @@ func toEventFormView(value eventFormRepo.Form) EventFormView {
 		SensitiveRetentionDays: sensitiveDays(value.Current.Form.Document)}
 }
 
-// validateSurveyForm checks a survey: file questions exist only in the
-// participant form and team fields, where uploads are bound to their answers.
+// validateSurveyForm checks a form that is delivered: its file questions are all sensitive (deleted 30 days after the event).
 func validateSurveyForm(form eventFormModel.Form) error {
-	if len(form.FileFields()) > 0 {
-		return participantModel.ErrParticipantFormInvalid.WithMessage("survey forms cannot have file questions").Err()
+	// A file is asked only as a sensitive question: a document with no deletion date is never collected.
+	for key, field := range form.FileFields() {
+		if !field.Sensitive {
+			return participantModel.ErrParticipantFormInvalid.WithMessage("a file question of a form must be sensitive: " + key).Err()
+		}
 	}
 	if err := form.Validate(); err != nil {
 		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()

@@ -91,7 +91,11 @@ func (h *Handler) downloadManagedAnswerFile(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	reader, file, err := h.useCase.StreamManagedAnswerFile(ctx.Request.Context(), eventID, fileID)
+	private, ok := h.seesPersonalData(ctx, eventID)
+	if !ok {
+		return
+	}
+	reader, file, err := h.useCase.StreamManagedAnswerFile(ctx.Request.Context(), eventID, fileID, private)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

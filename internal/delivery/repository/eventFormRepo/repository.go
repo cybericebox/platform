@@ -43,6 +43,7 @@ type Queries interface {
 	GetEventFormAssignmentReview(context.Context, uuid.UUID) (string, error)
 	ListEventRegistrationSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
 	ListEventTeamSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
+	ListEventFormSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
 	ListEventFormAssignmentsOfForm(context.Context, postgres.ListEventFormAssignmentsOfFormParams) ([]postgres.EventFormAssignment, error)
 	GetEventFormAssignmentOfForm(context.Context, postgres.GetEventFormAssignmentOfFormParams) (postgres.EventFormAssignment, error)
 	CountEventFormAssignmentImpact(context.Context, uuid.UUID) (postgres.CountEventFormAssignmentImpactRow, error)
@@ -692,5 +693,11 @@ func (r *Repository) RegistrationSensitiveKeys(ctx context.Context, eventID uuid
 // TeamSensitiveKeys is the keys of the sensitive questions of the team fields.
 func (r *Repository) TeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error) {
 	keys, err := r.q.ListEventTeamSensitiveKeys(ctx, eventID)
+	return keySet(keys), err
+}
+
+// FormSensitiveKeys is the keys of the sensitive questions of a form (every version).
+func (r *Repository) FormSensitiveKeys(ctx context.Context, formID uuid.UUID) (map[string]bool, error) {
+	keys, err := r.q.ListEventFormSensitiveKeys(ctx, formID)
 	return keySet(keys), err
 }

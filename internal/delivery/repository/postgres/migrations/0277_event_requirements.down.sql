@@ -1,3 +1,14 @@
+-- Files of delivered forms have no place before this migration: they go (their references too; media GC reclaims the blobs).
+DELETE FROM file_references r
+WHERE r.ref_type = 'event_answer_file'
+  AND r.ref_id IN (SELECT file_id FROM event_answer_files WHERE scope = 'form');
+DELETE FROM event_answer_files WHERE scope = 'form';
+ALTER TABLE event_answer_files
+    DROP CONSTRAINT IF EXISTS event_answer_files_form_check,
+    DROP CONSTRAINT IF EXISTS event_answer_files_scope_check,
+    DROP COLUMN IF EXISTS form_id,
+    ADD CONSTRAINT event_answer_files_scope_check CHECK (scope IN ('participant', 'team'));
+
 DROP FUNCTION IF EXISTS event_sensitive_keys(jsonb);
 
 DROP INDEX IF EXISTS event_form_deliveries_review_idx;

@@ -2,9 +2,9 @@
 -- One statement for the row and the reference that keeps the blob alive, so
 -- retention never sees one without the other.
 WITH answer_file AS (
-    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at)
+    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at, form_id)
     VALUES (sqlc.arg(file_id), sqlc.arg(event_id), sqlc.arg(scope), sqlc.arg(field_key), sqlc.arg(name),
-            sqlc.arg(size_bytes), sqlc.arg(content_type), sqlc.arg(uploaded_by), sqlc.arg(created_at))
+            sqlc.arg(size_bytes), sqlc.arg(content_type), sqlc.arg(uploaded_by), sqlc.arg(created_at), sqlc.narg(form_id))
     RETURNING file_id)
 INSERT INTO file_references (ref_type, ref_id, file_id)
 SELECT 'event_answer_file', file_id, file_id FROM answer_file;

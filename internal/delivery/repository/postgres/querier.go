@@ -1249,6 +1249,8 @@ type Querier interface {
 	ListEventFormCompletion(ctx context.Context, arg ListEventFormCompletionParams) ([]ListEventFormCompletionRow, error)
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
+	// The keys of the sensitive questions of every version of one form.
+	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).

@@ -386,3 +386,9 @@ WHERE version.event_id = sqlc.arg(event_id)
 SELECT unnest(event_sensitive_keys(document))::text AS key
 FROM event_team_field_configs
 WHERE event_id = sqlc.arg(event_id);
+
+-- name: ListEventFormSensitiveKeys :many
+-- The keys of the sensitive questions of every version of one form.
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+WHERE version.form_id = sqlc.arg(form_id);

@@ -309,7 +309,6 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.teams.delete",
 		"event.forms.read",
 		"event.forms.update",
-		"event.requirements.review",
 		"event.tasks.list",
 		"event.tasks.read",
 		"event.tasks.update",

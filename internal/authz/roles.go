@@ -220,7 +220,7 @@ var builtinRoleDefs = []roleDef{
 		eventKeysExcept(EventOwnerTransfer, EventArchive), []Key{ExercisesTestlabStart},
 	)},
 	{EventModerator, "Today's moderator: works in every section, does not manage staff", ScopeEvent, concat(
-		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventArchive),
+		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventRequirementsReview, EventArchive),
 		[]Key{ExercisesTestlabStart},
 	)},
 	{EventObserver, "Today's observer: reads the event without flags, answers, personal data, secret names, sensitive or per-person analytics and the task library", ScopeEvent, observerKeys(

@@ -404,7 +404,6 @@ event_moderator (event) | event.teams.update | event | -
 event_moderator (event) | event.teams.delete | event | -
 event_moderator (event) | event.forms.read | event | P
 event_moderator (event) | event.forms.update | event | -
-event_moderator (event) | event.requirements.review | event | -
 event_moderator (event) | event.tasks.list | event | P
 event_moderator (event) | event.tasks.read | event | P
 event_moderator (event) | event.tasks.update | event | -

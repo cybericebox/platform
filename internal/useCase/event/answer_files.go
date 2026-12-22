@@ -115,6 +115,12 @@ func (u *EventUseCase) uploadAnswerFile(ctx context.Context, eventID, actorID uu
 	if err != nil {
 		return AnswerFileView{}, err
 	}
+	return u.storeAnswerFile(ctx, eventID, actorID, scope, uuid.Nil, form, found, fieldKey, name, r, capped)
+}
+
+// storeAnswerFile stores the upload to a file question of form (found: the event has it). formID is set for a form that is
+// delivered to the person (scope form).
+func (u *EventUseCase) storeAnswerFile(ctx context.Context, eventID, actorID uuid.UUID, scope eventFormModel.AnswerScope, formID uuid.UUID, form eventFormModel.Form, found bool, fieldKey, name string, r io.Reader, capped bool) (AnswerFileView, error) {
 	field, ok := form.FileFields()[fieldKey]
 	if !found || !ok || !form.Enabled {
 		return AnswerFileView{}, eventModel.ErrAnswerFileFieldInvalid.Err()
@@ -157,6 +163,9 @@ func (u *EventUseCase) uploadAnswerFile(ctx context.Context, eventID, actorID uu
 		return AnswerFileView{}, err
 	}
 	answerFile := eventFormModel.NewAnswerFile(file.ID, eventID, scope, fieldKey, name, file.SizeBytes, contentType, actorID, time.Now().UTC())
+	if formID != uuid.Nil {
+		answerFile = answerFile.ForForm(formID)
+	}
 	if capped {
 		return u.createCappedAnswerFile(ctx, answerFile)
 	}
@@ -238,6 +247,47 @@ func (u *EventUseCase) UploadOwnAnswerFile(ctx context.Context, eventID, userID 
 		return AnswerFileView{}, participantModel.ErrRegistrationNotOpen.Err()
 	}
 	return u.uploadAnswerFile(ctx, eventID, userID, scope, fieldKey, name, r, true)
+}
+
+// UploadOwnFormAnswerFile stores a file for a File question of a form that is delivered to the person. The delivery must
+// still be open (pending, or returned for another answer); only the person uploads it, no staff in their name. A form
+// asks a file only as a sensitive question, so the file is deleted with the other sensitive answers.
+func (u *EventUseCase) UploadOwnFormAnswerFile(ctx context.Context, eventID, formID, userID uuid.UUID, fieldKey, name string, r io.Reader) (AnswerFileView, error) {
+	delivery, err := u.forms.GetDelivery(ctx, eventID, formID, userID)
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) {
+			return AnswerFileView{}, participantModel.ErrEventFormNotFoundForAnswer.Err()
+		}
+		return AnswerFileView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event form delivery").Err()
+	}
+	if delivery.State != eventFormModel.StatePending && delivery.State != eventFormModel.StateReturned {
+		return AnswerFileView{}, participantModel.ErrEventFormAnswerLocked.Err()
+	}
+	version, err := u.forms.GetVersion(ctx, eventID, delivery.FormVersionID)
+	if err != nil {
+		return AnswerFileView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get delivered event form version").Err()
+	}
+	return u.storeAnswerFile(ctx, eventID, userID, eventFormModel.AnswerScopeForm, formID, version.Form, true, fieldKey, name, r, true)
+}
+
+// bindFormAnswerFiles is bindAnswerFiles for the answer of one person to one delivered form: the files must have been
+// uploaded to this form, and they are owned by FormAnswerOwner.
+func bindFormAnswerFiles(ctx context.Context, repo *eventAnswerFileRepo.Repository, eventID, formID, userID uuid.UUID, form eventFormModel.Form, answers map[string]any) (boundAnswers, error) {
+	owner := eventFormModel.FormAnswerOwner(formID, userID)
+	bound, err := bindAnswerFiles(ctx, repo, eventID, eventFormModel.AnswerScopeForm, userID, owner, form, answers)
+	if err != nil || len(bound.files) == 0 {
+		return bound, err
+	}
+	rows, err := repo.List(ctx, bound.files)
+	if err != nil {
+		return boundAnswers{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get answer files").Err()
+	}
+	for _, id := range bound.files {
+		if row := rows[id]; !row.FormID.Valid || row.FormID.UUID != formID {
+			return boundAnswers{}, eventModel.ErrAnswerFileUnavailable.Err()
+		}
+	}
+	return bound, nil
 }
 
 // boundAnswers are answers whose file references were checked and replaced
@@ -336,12 +386,22 @@ func (u *EventUseCase) eventAnswerFile(ctx context.Context, eventID, fileID uuid
 	return file, nil
 }
 
-// StreamManagedAnswerFile serves any answer file of the event to its staff
-// (the route checks read access to the event).
-func (u *EventUseCase) StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID) (io.ReadCloser, AnswerFileView, error) {
+// StreamManagedAnswerFile serves any answer file of the event to its staff (the route checks read access to the event).
+// A file uploaded to a sensitive question is served only to staff who hold the personal-data key (private); for the others
+// it is not found.
+func (u *EventUseCase) StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID, private bool) (io.ReadCloser, AnswerFileView, error) {
 	file, err := u.eventAnswerFile(ctx, eventID, fileID)
 	if err != nil {
 		return nil, AnswerFileView{}, err
+	}
+	if !private {
+		sensitive, sensitiveErr := u.answerFileIsSensitive(ctx, file)
+		if sensitiveErr != nil {
+			return nil, AnswerFileView{}, sensitiveErr
+		}
+		if sensitive {
+			return nil, AnswerFileView{}, eventModel.ErrAnswerFileNotFound.Err()
+		}
 	}
 	return u.streamAnswerFile(ctx, file)
 }

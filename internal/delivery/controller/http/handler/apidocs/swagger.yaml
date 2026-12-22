@@ -29426,10 +29426,14 @@ paths:
         name: file
         required: true
         type: file
-      - description: participant or team
+      - description: participant, team or form
         in: formData
         name: scope
         required: true
+        type: string
+      - description: form ID, for the scope form
+        in: formData
+        name: form
         type: string
       - description: question key
         in: formData

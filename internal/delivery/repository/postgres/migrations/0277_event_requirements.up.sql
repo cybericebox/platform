@@ -57,3 +57,11 @@ WHERE block ->> 'type' = 'field'
   AND COALESCE((block ->> 'sensitive')::boolean, false)
   AND block ->> 'key' IS NOT NULL
 $$;
+
+-- A file question of a form that is delivered to the person (scope "form") belongs to that form: the retention job knows which
+-- sensitive keys to look for, and a person's files of another form are not released with it.
+ALTER TABLE event_answer_files
+    DROP CONSTRAINT IF EXISTS event_answer_files_scope_check,
+    ADD COLUMN form_id uuid REFERENCES event_forms (id) ON DELETE CASCADE,
+    ADD CONSTRAINT event_answer_files_scope_check CHECK (scope IN ('participant', 'team', 'form')),
+    ADD CONSTRAINT event_answer_files_form_check CHECK ((scope = 'form') = (form_id IS NOT NULL));

@@ -1174,12 +1174,15 @@ WITH doomed AS (
                                                                 WHERE v.event_id = af.event_id AND form.purpose = 'registration'))
             OR (af.scope = 'team' AND af.field_key IN (SELECT unnest(event_sensitive_keys(c.document))
                                                          FROM event_team_field_configs c
-                                                         WHERE c.event_id = af.event_id)))
+                                                         WHERE c.event_id = af.event_id))
+            OR (af.scope = 'form' AND af.field_key IN (SELECT unnest(event_sensitive_keys(v.document))
+                                                         FROM event_form_versions v
+                                                         WHERE v.form_id = af.form_id)))
           AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz)
-            OR (af.scope = 'participant' AND EXISTS (SELECT 1
+            OR (af.scope IN ('participant', 'form') AND EXISTS (SELECT 1
                                                       FROM event_participants p
                                                       WHERE p.event_id = af.event_id
-                                                        AND p.user_id = af.owner_id
+                                                        AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
                                                         AND p.status = 3
                                                         AND p.decided_at < $1::timestamptz)))
         LIMIT $2

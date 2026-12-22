@@ -987,6 +987,33 @@ func (q *Queries) ListEventFormRecipientCandidates(ctx context.Context, eventID 
 	return items, nil
 }
 
+const listEventFormSensitiveKeys = `-- name: ListEventFormSensitiveKeys :many
+SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
+FROM event_form_versions version
+WHERE version.form_id = $1
+`
+
+// The keys of the sensitive questions of every version of one form.
+func (q *Queries) ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEventFormSensitiveKeys, formID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventForms = `-- name: ListEventForms :many
 SELECT form.id, form.event_id, form.title, form.enabled, form.required, form.created_at, form.updated_at, form.purpose, version.id AS current_version_id, version.version AS current_version,
        version.document AS current_document, version.created_at AS version_created_at
