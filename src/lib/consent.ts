@@ -32,6 +32,7 @@ export const CONSENT_OPEN_EVENT = "cib:consent-open"
 export const CONSENT_CHANGE_EVENT = "cib:consent-change"
 
 export const ACCEPT_ALL: ConsentPrefs = { analytics: true, functional: true }
+export const NECESSARY_ONLY: ConsentPrefs = { analytics: false, functional: false }
 
 export const CONSENT_DEFAULTS: ConsentState = {
   analytics_storage: "denied",

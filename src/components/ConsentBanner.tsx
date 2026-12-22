@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { t } from "@/i18n/t"
 import {
   ACCEPT_ALL,
+  NECESSARY_ONLY,
   CONSENT_CHANGE_EVENT,
   CONSENT_OPEN_EVENT,
   POLICY_LINK_ATTRS,
@@ -42,7 +43,8 @@ function WithPolicyLink({ k }: { k: string }) {
 }
 
 // Cookie consent in two layers, fixed to the bottom, non-blocking.
-// 1. Banner: a general line, "Customize" and "Accept all".
+// 1. Banner: a general line with the policy link and "Customize" (opens the panel), then two equal buttons:
+//    "Necessary only" and "Accept all" (refusing takes one step, like accepting).
 // 2. Panel: categories (Necessary — always on; Analytics — off by default),
 //    "Save choice" and "Accept all".
 // Shown when GA is configured and no choice exists; "Cookie settings" opens the panel.
@@ -69,7 +71,8 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
 
   // The panel was opened on request: move focus into it. Shown on load: leave focus where it is.
   useEffect(() => {
-    if (layer === "panel") rootRef.current?.focus()
+    // stepping from the panel back to the banner keeps focus inside the consent UI
+    if (layer === "panel" || layer === "banner") rootRef.current?.focus()
   }, [layer])
 
   const close = () => {
@@ -94,14 +97,26 @@ export function ConsentBanner({ gaId }: { gaId?: string }) {
   }
 
   if (shown === "banner") {
+    // phones: one short line; the policy link is its first words
+    const policyLinkShort = (
+      <a href={process.env.NEXT_PUBLIC_COOKIES_URL} className="cfg-cookies" {...POLICY_LINK_ATTRS} aria-label={t("consent.policyLinkShortNewTab")} onClick={(e) => e.stopPropagation()}>
+        {t("consent.policyLinkShort")}
+      </a>
+    )
+    const [shortBefore, shortAfter = ""] = t("consent.textShort").split("{link}")
     return (
-      <div ref={rootRef} className="cb-consent" role="region" aria-label={t("consent.label")} tabIndex={-1}>
+      <div ref={rootRef} className="cb-consent" role="dialog" aria-modal="false" aria-label={t("consent.label")} aria-live="polite" tabIndex={-1}>
         <p className="cb-consent__text">
-          <WithPolicyLink k="consent.text" />
+          <span className="cb-consent__full"><WithPolicyLink k="consent.text" /></span>
+          <span className="cb-consent__short">{shortBefore}{policyLinkShort}{shortAfter}</span>
+          <span className="cb-consent__sep" aria-hidden="true">·</span>
+          <button type="button" className="cb-consent__more" onClick={() => setLayer("panel")}>
+            {t("consent.customize")}
+          </button>
         </p>
         <div className="cb-consent__actions">
-          <Button variant="secondary" size="sm" onClick={() => setLayer("panel")}>{t("consent.customize")}</Button>
-          <Button size="sm" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
+          <Button type="button" onClick={() => choose(NECESSARY_ONLY)}>{t("consent.necessaryOnly")}</Button>
+          <Button type="button" onClick={() => choose(ACCEPT_ALL)}>{t("consent.acceptAll")}</Button>
         </div>
       </div>
     )
