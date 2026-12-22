@@ -307,6 +307,5 @@
   "ed.d.dossier.topologyOperates": "Лише пристрої, якими керує оборонець, і їхні звʼязки.",
   "ed.d.kind.theory": "Теорія",
   "ed.d.theory.video": "Відео",
-  "ed.d.theory.show": "Показати відео {provider}",
-  "ed.d.theory.consent": "Відео завантажиться з {provider}, і той бачитиме ваш перегляд."
+  "ed.d.theory.open": "Відкрити на {provider}"
 }

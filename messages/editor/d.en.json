@@ -307,6 +307,5 @@
   "ed.d.dossier.topologyOperates": "Only the devices the defender operates and their links.",
   "ed.d.kind.theory": "Theory",
   "ed.d.theory.video": "Video",
-  "ed.d.theory.show": "Show the {provider} video",
-  "ed.d.theory.consent": "The video loads from {provider}, which then sees your visit."
+  "ed.d.theory.open": "Open on {provider}"
 }

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 
 import type { ContentDTO } from "@/api/exercises/model"
 import { t } from "@/i18n/t"
@@ -19,21 +18,26 @@ const blocks: ContentDTO[] = [
 ]
 
 describe("theory in the trial run", () => {
-  it("shows every block; a provider's video loads only when asked for", () => {
+  it("shows every block; a provider's video is a link to it, never a frame", () => {
     const view = render(<TheoryBlocks blocks={blocks} renderText={(doc) => <p>{(doc as { said: string }).said}</p>} />)
     expect(screen.getByText("ARP")).toBeTruthy()
     expect(screen.getByRole("img", { name: "Two hosts" }).getAttribute("src")).toContain("/i1/inline")
     expect(view.container.querySelector("video")?.getAttribute("src")).toContain("/v1/inline")
     expect(screen.getByText("capture.pcap")).toBeTruthy()
+    expect(screen.getByText("An overview")).toBeTruthy()
+    const link = screen.getByRole("link", { name: t("ed.d.theory.open", { provider: "YouTube" }) })
+    expect(link.getAttribute("href")).toBe("https://www.youtube.com/watch?v=aaaaaaaaaaa")
+    expect(link.getAttribute("target")).toBe("_blank")
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer")
     expect(view.container.querySelector("iframe")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: t("ed.d.theory.show", { provider: "YouTube" }) }))
-    expect(view.container.querySelector("iframe")?.getAttribute("src")).toBe("https://www.youtube-nocookie.com/embed/aaaaaaaaaaa")
   })
 
-  it("is allowed to frame exactly the two providers", () => {
-    for (const file of ["deploy/csp.sh", "next.config.ts"]) {
-      const text = readFileSync(file, "utf8")
-      expect(text).toContain("https://www.youtube-nocookie.com https://player.vimeo.com")
-    }
+  it("links a Vimeo video, and nothing for an id that is not the provider's", () => {
+    render(<TheoryBlocks renderText={() => null} blocks={[
+      { Type: "embed", Provider: "vimeo", VideoID: "123456789" },
+      { Type: "embed", Provider: "youtube", VideoID: "x/../y" },
+    ]} />)
+    expect(screen.getAllByRole("link")).toHaveLength(1)
+    expect(screen.getByRole("link").getAttribute("href")).toBe("https://vimeo.com/123456789")
   })
 })
