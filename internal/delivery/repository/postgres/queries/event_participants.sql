@@ -92,13 +92,36 @@ SELECT participant.*,
        COALESCE(event_team_public_name(team.individual, team.event_id, team.captain_id, team.name), '')::text AS team_name,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
-       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
+       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
          LEFT JOIN event_teams invited_team ON invited_team.id = participant.invited_team_id
          LEFT JOIN event_participant_presence presence ON presence.event_id = participant.event_id AND presence.user_id = participant.user_id
          CROSS JOIN LATERAL (SELECT event_user_last_lab_at(participant.event_id, participant.user_id) AS at) lab
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
 WHERE participant.event_id = sqlc.arg(event_id)::uuid
   AND (sqlc.arg(status_filter)::int < 0 OR participant.status = sqlc.arg(status_filter)::int)
   AND (sqlc.arg(kind)::text = ''
@@ -140,11 +163,38 @@ WHERE participant.event_id = sqlc.arg(event_id)::uuid
 
 -- name: CountEventParticipantKinds :one
 -- Tab counters: applications count only undecided requests.
-SELECT count(*) FILTER (WHERE status = 2)                  AS participants,
-       count(*) FILTER (WHERE NOT invited AND status = 1) AS applications,
-       count(*) FILTER (WHERE invited AND status = 1)     AS invitations
-FROM event_participants
-WHERE event_id = sqlc.arg(event_id)::uuid;
+-- not_registered: pending invitations whose account was never set up; mail_failed: pending invitations whose mail failed
+-- (the same state the list shows as InvitationMail).
+SELECT count(*) FILTER (WHERE participant.status = 2)                                              AS participants,
+       count(*) FILTER (WHERE NOT participant.invited AND participant.status = 1)                  AS applications,
+       count(*) FILTER (WHERE participant.invited AND participant.status = 1)                      AS invitations,
+       count(*) FILTER (WHERE participant.invited AND participant.status = 1 AND person.status = 'incomplete') AS not_registered,
+       count(*) FILTER (WHERE mail.state = 'failed')                                               AS mail_failed
+FROM event_participants participant
+         JOIN users person ON person.id = participant.user_id
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
+WHERE participant.event_id = sqlc.arg(event_id)::uuid;
 
 -- name: SetEventParticipantPseudonym :execrows
 -- A pseudonym that spells another participant's real name (case and spacing
@@ -280,13 +330,36 @@ SELECT participant.*,
        COALESCE(event_team_public_name(team.individual, team.event_id, team.captain_id, team.name), '')::text AS team_name,
        COALESCE(invited_team.name, '')::text                                            AS invited_team_name,
        presence.last_seen_at                                                            AS last_seen_at,
-       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at
+       COALESCE(lab.at, 'epoch'::timestamptz)::timestamptz AS last_lab_at,
+       COALESCE(mail.state, '')::text                                                   AS invitation_mail
 FROM event_participants participant
          JOIN users person ON person.id = participant.user_id
          LEFT JOIN event_teams team ON team.id = participant.team_id
          LEFT JOIN event_teams invited_team ON invited_team.id = participant.invited_team_id
          LEFT JOIN event_participant_presence presence ON presence.event_id = participant.event_id AND presence.user_id = participant.user_id
          CROSS JOIN LATERAL (SELECT event_user_last_lab_at(participant.event_id, participant.user_id) AS at) lab
+         -- What became of the invitation mail of a pending invitation: the newest dispatch of an invitation to
+         -- this person in this event and the state of its email target. accepted = our mail server took it
+         -- (nothing says it reached the mailbox: no delivery or bounce notice is read); failed = it was refused or
+         -- gave up; deferred = held back (limits); waiting = still queued or being sent; none = no mail was queued, or the
+         -- sending ended without an email target (the channel is off); unknown = the participant row says a mail was queued
+         -- but its dispatch is gone (the retention period of dispatches is shorter than an invitation lives).
+         LEFT JOIN LATERAL (SELECT CASE WHEN d.id IS NULL THEN CASE WHEN participant.invitation_sent_at IS NULL THEN 'none' ELSE 'unknown' END
+                                        WHEN t.status = 'done' THEN 'accepted'
+                                        WHEN t.status = 'error' THEN 'failed'
+                                        WHEN t.status = 'deferred' THEN 'deferred'
+                                        WHEN d.status = 'done' THEN 'none'
+                                        ELSE 'waiting' END AS state
+                            FROM (SELECT 1) one
+                                     LEFT JOIN LATERAL (SELECT nd.id, nd.status
+                                                        FROM notification_dispatches nd
+                                                        WHERE nd.scope_event_id = participant.event_id
+                                                          AND nd.recipient_user_id = participant.user_id
+                                                          AND nd.notification_type IN ('participant.invitation.sent', 'participant.team_invitation.sent')
+                                                        ORDER BY nd.created_at DESC
+                                                        LIMIT 1) d ON true
+                                     LEFT JOIN notification_dispatch_targets t ON t.dispatch_id = d.id AND t.channel = 'email') mail
+                   ON participant.invited AND participant.status = 1
          -- The address as the caller sees it: masked like dispatch.MaskEmail for an observer (hide_emails), so the
          -- columns that hold it filter and sort by what the screen shows.
          CROSS JOIN LATERAL (SELECT CASE

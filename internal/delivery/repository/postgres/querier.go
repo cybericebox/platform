@@ -152,6 +152,8 @@ type Querier interface {
 	// How many people confirmed or were waived at the current version of the page (for the organiser's list).
 	CountEventPageConfirmations(ctx context.Context, arg CountEventPageConfirmationsParams) (CountEventPageConfirmationsRow, error)
 	// Tab counters: applications count only undecided requests.
+	// not_registered: pending invitations whose account was never set up; mail_failed: pending invitations whose mail failed
+	// (the same state the list shows as InvitationMail).
 	CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (CountEventParticipantKindsRow, error)
 	// Every event row of the user (any status): an unclaimed account left without any is an orphan.
 	CountEventParticipantRowsOfUser(ctx context.Context, userID uuid.UUID) (int64, error)

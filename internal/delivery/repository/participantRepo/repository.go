@@ -79,6 +79,9 @@ type Listed struct {
 	InvitedTeamName string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
+	// ("" for a row that is not a pending invitation).
+	InvitationMail string
 	// LastSeenAt is the last request on the event (nil: never online);
 	// LastLabAt the last laboratory access over the VPN or the proxy (nil: never).
 	LastSeenAt *time.Time
@@ -87,6 +90,8 @@ type Listed struct {
 
 type KindCounts struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: pending invitations whose account was never set up; MailFailed: pending invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type TeamMember struct {
@@ -282,8 +287,8 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 		}),
 		FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, DisplayName: row.DisplayName,
 		TeamName: row.TeamName, TeamHidden: row.TeamHidden, InvitedTeamName: row.InvitedTeamName,
-		FieldsMissing: row.FieldsMissing,
-		LastSeenAt:    timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
+		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail,
+		LastSeenAt: timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
 	}
 }
 
@@ -317,7 +322,7 @@ func (r *Repository) CountKinds(ctx context.Context, eventID uuid.UUID) (KindCou
 	if err != nil {
 		return KindCounts{}, err
 	}
-	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations}, nil
+	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations, NotRegistered: row.NotRegistered, MailFailed: row.MailFailed}, nil
 }
 
 // SetPseudonym is a narrow column write: the pseudonym is independent of the

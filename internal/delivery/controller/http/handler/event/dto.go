@@ -521,12 +521,17 @@ type participantResponse struct {
 	DecidedAt                     *time.Time     `json:"DecidedAt"`
 	Answers                       map[string]any `json:"Answers"`
 	FieldsMissing                 int32          `json:"FieldsMissing"`
+	// InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); "" when the row is not a pending invitation.
+	InvitationMail string `json:"InvitationMail"`
 }
 
 type participantCountsResponse struct {
 	Participants int64 `json:"Participants"`
 	Applications int64 `json:"Applications"`
 	Invitations  int64 `json:"Invitations"`
+	// NotRegistered: invited people whose account was never set up; MailFailed: invitations whose mail failed.
+	NotRegistered int64 `json:"NotRegistered"`
+	MailFailed    int64 `json:"MailFailed"`
 }
 
 // participantsPageResponse is the cursor page plus the moderation tab counters.
@@ -1053,6 +1058,7 @@ func toParticipantResponse(v eventUseCase.ParticipantView) participantResponse {
 		DecidedAt:                     v.DecidedAt,
 		Answers:                       v.Answers,
 		FieldsMissing:                 v.FieldsMissing,
+		InvitationMail:                v.InvitationMail,
 	}
 }
 

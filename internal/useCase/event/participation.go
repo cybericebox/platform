@@ -385,7 +385,7 @@ func (u *EventUseCase) ListParticipants(ctx context.Context, f ListParticipantsF
 	}
 	return ParticipantsListResult{
 		Participants: items, NextCursor: next, HasMore: hasMore, Total: total,
-		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations},
+		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations, NotRegistered: counts.NotRegistered, MailFailed: counts.MailFailed},
 	}, nil
 }
 
@@ -628,6 +628,7 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 		participant.InvitedTeamName = r.InvitedTeamName
 		participant.Answers = answers[r.Participant.UserID]
 		participant.FieldsMissing = r.FieldsMissing
+		participant.InvitationMail = r.InvitationMail
 		participant.LastSeenAt, participant.LastLabAt = r.LastSeenAt, r.LastLabAt
 		if r.Participant.Invited && r.Participant.Status == participantModel.StatusPending {
 			// Same rule as invitationExpired: before publication an invitation awaits it.
