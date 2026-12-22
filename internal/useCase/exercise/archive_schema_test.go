@@ -102,7 +102,7 @@ func TestArchiveSchemaRefusesWhatTheDecoderRefuses(t *testing.T) {
 	for name, document := range map[string]string{
 		"unknown key":      `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[]}],"extra":1}`,
 		"wrong case":       `{"schema":"cib-exercise/1.0","Exercise":{"name":"x"},"versions":[{"variants":[]}]}`,
-		"wrong schema":     `{"schema":"cib-exercise/2.0","exercise":{"name":"x"},"versions":[{"variants":[]}]}`,
+		"wrong schema":     `{"schema":"cib-exercise/2.1","exercise":{"name":"x"},"versions":[{"variants":[]}]}`,
 		"no name":          `{"schema":"cib-exercise/1.0","exercise":{},"versions":[{"variants":[]}]}`,
 		"bad difficulty":   `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","difficulty":"brutal"}]}]}]}`,
 		"device no type":   `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"topology":{"devices":[{"name":"d"}]}}]}]}`,

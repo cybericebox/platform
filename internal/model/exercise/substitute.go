@@ -215,7 +215,7 @@ func (v Variant) substitutionFields() []refField {
 func (v Variant) ValidateSubstitutions() error {
 	answers := make(map[string]struct{}, len(v.Tasks))
 	for _, task := range v.Tasks {
-		if task.Check.Answer != nil && task.Key != "" {
+		if task.Check.Answer != nil && task.Check.Answer.Pinned() && task.Key != "" {
 			answers[task.Key] = struct{}{}
 		}
 	}

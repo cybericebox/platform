@@ -21,6 +21,24 @@
 # Підстановки в документі, увесь перелік: {{task.<key>}} — закріплена відповідь підзавдання, {{var.<name>}} — змінна інфраструктури. Вони працюють у bootstrap.env[].value, bootstrap.files[].content, bootstrap.script і в очікуваннях умов стану (contains, matches, output_contains, output_matches); \{{ дає буквальні {{.
 # {{key}} в описі підзавдання — інший механізм (заповнювачі підзавдання); підстановки інфраструктури в описі не діють.
 schema: cib-exercise/1.0  # обовʼязкове. пишеться першим; лише cib-exercise/1.0 (версія 1 змінюється на місці до першого випуску, тож консольні ключі — console_ports, serial_ports, kind зʼєднання, seat суперника, блок defender варіанта — теж частина 1.0)
+# cib-exercise/2.0 — те саме, що 1.0, плюс теорія та нові види відповіді; документ, що вживає щось із цього, пишеться з schema: cib-exercise/2.0. Платформа сама пише 2.0 лише для такого завдання. Ключі:
+#   у підзавданні
+#     kind: theory  — можна пропустити (типово practice). теорія лише читається: у неї є content і немає difficulty, check, description, hints і placeholders; інші підзавдання не можуть на неї чекати
+#     content:  — лише для теорії, блоки по порядку, до 30; при публікації щонайменше один
+#       - {type: text, doc: …}  — документ редактора, як опис підзавдання
+#       - {type: image, file: files/arp.png, name: arp.png, alt: Схема запиту}
+#       - {type: video, file: files/demo.mp4, title: Демонстрація}
+#       - {type: file, file: files/dump.pcap, name: dump.pcap}
+#       - {type: embed, provider: youtube, video_id: dQw4w9WgXcQ, title: Лекція}  — provider: youtube або vimeo; адреса й HTML не приймаються
+#   у check.answer
+#     type: text з accept: [ARP, Address Resolution Protocol]  — усі правильні написання, до 20; та/або
+#     pattern: '(tcp )?порт ?443'  — регулярний вираз (RE2), якому має відповідати вся відповідь, до 256 символів. accept і pattern стоять замість values (кілька values, як і в 1.0, означають «одне значення на команду»)
+#     type: one або many з options:  — 2–10 варіантів; one: рівно один correct, many: хоч один, але не всі
+#       - {id: …, text: ARP spoofing, correct: true}  — id можна пропустити
+#     type: match з pairs:  — 2–10 пар
+#       - {left_id: …, left: "22", right_id: …, right: SSH}  — left_id і right_id можна пропустити; жодні два id відповіді не збігаються
+#     distractors:  — зайві пункти правого стовпця, разом із парами до 12
+#       - {id: …, text: FTP}
 exercise:  # обовʼязкове. картка завдання в каталозі
   name: Приклад завдання  # обовʼязкове. назва завдання, 3–50 символів без пробілів на краях; якщо назва зайнята, додається « (імпорт N)», а назва скорочується, щоб разом уміститися в 50 символів
   description: Тестове завдання, створене з прикладу формату імпорту.  # можна пропустити. опис для каталогу, звичайний текст до 2000 символів

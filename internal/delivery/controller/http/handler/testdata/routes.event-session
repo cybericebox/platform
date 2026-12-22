@@ -477,6 +477,7 @@ GET /api/events/:id/teams/challenges/:challengeID/files/:fileID | event
 POST /api/events/:id/teams/challenges/:challengeID/hints/:hintID/unlock | event
 GET /api/events/:id/teams/challenges/:challengeID/lab | event
 POST /api/events/:id/teams/challenges/:challengeID/lab/link | event
+GET /api/events/:id/teams/challenges/:challengeID/media/:fileID | event
 POST /api/events/:id/teams/challenges/:challengeID/open | event
 POST /api/events/:id/teams/challenges/:challengeID/run-checks | event
 GET /api/events/:id/teams/challenges/:challengeID/solves | event
@@ -569,6 +570,7 @@ GET /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/:index/try/:runID/stop | refused
 POST /api/exercises/:id/versions/:versionID/variants/:variantID/opponents/try | refused
 GET /api/exercises/access | refused
+POST /api/exercises/answer-check | refused
 GET /api/exercises/authors | refused
 PUT /api/exercises/bulk/access | refused
 POST /api/exercises/bulk/archive | refused
@@ -594,6 +596,7 @@ GET /api/exercises/export/jobs/:jobID | refused
 POST /api/exercises/files | refused
 GET /api/exercises/files/:fileID | refused
 GET /api/exercises/files/:fileID/chunks/:index | refused
+GET /api/exercises/files/:fileID/inline | refused
 GET /api/exercises/files/:fileID/meta | refused
 GET /api/exercises/flag-policy | refused
 POST /api/exercises/import | refused

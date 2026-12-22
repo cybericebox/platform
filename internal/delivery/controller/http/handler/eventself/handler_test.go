@@ -136,6 +136,10 @@ func (f fakeUseCase) UpdateOwnParticipantAnswers(ctx context.Context, eventID, u
 	return eventUseCase.OwnParticipantAnswersView{}, nil
 }
 
+func (f fakeUseCase) StreamOwnChallengeMedia(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
+}
+
 func (f fakeUseCase) StreamOwnChallengeAttachment(ctx context.Context, eventID, userID, challengeID, fileID uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
 	if f.attachment != nil {
 		return f.attachment(ctx, eventID, userID, challengeID, fileID)
