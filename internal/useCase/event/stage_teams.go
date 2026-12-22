@@ -12,6 +12,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // Who takes part in a part: everybody, or the teams the organizer chose. The choice is manual; "everybody who took part" in
@@ -198,6 +199,11 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 			return StageTeamsView{}, eventModel.ErrEventStageTeamsConfirm.WithPublicContext("teams", count).WithPublicContext("names", losing).Err()
 		}
 	}
+	was, err := repo.Teams(txCtx, eventID, stageID)
+	if err != nil {
+		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the part").Err()
+	}
+	wasMode := stage.ParticipantsMode
 	added, err := repo.ReplaceTeams(txCtx, eventID, stageID, choice.mode, teams, by, choice.reasonCode, choice.note, now)
 	if err != nil {
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to write the teams of a part").Err()
@@ -210,6 +216,9 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 	if err != nil {
 		return StageTeamsView{}, err
 	}
+	if err = u.journalEntry(txCtx, stageTeamsEntry(eventID, stage, wasMode, was, choice, teams, by)); err != nil {
+		return StageTeamsView{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save the teams of a part").Err()
 	}
@@ -219,4 +228,31 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 		log.Error().Err(syncErr).Str("event_id", eventID.String()).Msg("Teams of a part changed, the lab access sync is not requested yet: the sync repeats it")
 	}
 	return view, nil
+}
+
+// stageTeamsEntry is the entry of the log of a change of who takes part in a part: how many before and after, which teams were
+// added and which taken out (by id; at most 50 of each), why (the code; the organizer's own words are the reason).
+func stageTeamsEntry(eventID uuid.UUID, stage eventModel.Stage, wasMode eventModel.ParticipantsMode, was []eventStageRepo.ChosenTeam, choice stageTeamsChoice, now []uuid.UUID, by uuid.UUID) eventJournalModel.Entry {
+	before := make([]uuid.UUID, 0, len(was))
+	for _, t := range was {
+		before = append(before, t.ID)
+	}
+	ids := func(from, without []uuid.UUID) []string {
+		out := []string{}
+		for _, id := range from {
+			if !slices.Contains(without, id) && len(out) < 50 {
+				out = append(out, id.String())
+			}
+		}
+		return out
+	}
+	reason := choice.note
+	if r := []rune(reason); len(r) > eventJournalModel.MaxReasonLength {
+		reason = string(r[:eventJournalModel.MaxReasonLength])
+	}
+	return eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionStageTeamsChanged,
+		ObjectType: eventJournalModel.ObjectStage, ObjectID: stage.ID, ObjectLabel: stage.Name, Reason: reason,
+		Before: eventJournalModel.Facts{"mode": int(wasMode), "teams": len(before)},
+		After: eventJournalModel.Facts{"mode": int(choice.mode), "teams": len(now), "added": ids(now, before), "removed": ids(before, now),
+			"reason_code": choice.reasonCode}}
 }

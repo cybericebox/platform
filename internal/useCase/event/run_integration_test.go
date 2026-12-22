@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -90,6 +91,14 @@ func TestRun_PressCancelKeepsThePlan(t *testing.T) {
 	keep, err := f.uc.PressRun(ctx, f.eventID, event.RunPressInput{KeepEnd: true, StartAnyway: true}, f.ownerID)
 	if err != nil || !keep.Event.EndAt.Equal(*state.Event.EndAt) {
 		t.Fatalf("keeping the end time: %+v err=%v", keep.Event, err)
+	}
+	// the log has the start (with the reason it was allowed), the cancel and the second start, newest first
+	items := f.journal(t, event.JournalFilter{Action: "run"})
+	if len(items) != 3 || items[0].Action != "run.started" || items[1].Action != "run.cancelled" || items[2].Action != "run.started" || items[0].ActorID != f.ownerID {
+		t.Fatalf("journal of the run: %+v", items)
+	}
+	if after := strings.ReplaceAll(string(items[2].After), " ", ""); !strings.Contains(after, `"start_anyway":true`) || !strings.Contains(after, `"stands_not_ready"`) {
+		t.Fatalf("a start although not ready says so: %s", items[2].After)
 	}
 }
 
@@ -191,6 +200,9 @@ func TestRun_ExtendMovesTheEndOnly(t *testing.T) {
 	after, err := f.uc.ExtendRun(ctx, f.eventID, event.RunExtendInput{Minutes: 30}, f.ownerID)
 	if err != nil || after.Event.EndAt.Sub(*before.Event.EndAt) != 30*time.Minute || !after.Event.StartAt.Equal(before.Event.StartAt) {
 		t.Fatalf("extended: %+v err=%v", after.Event, err)
+	}
+	if items := f.journal(t, event.JournalFilter{Action: "run.extended"}); len(items) != 1 || !strings.Contains(strings.ReplaceAll(string(items[0].After), " ", ""), `"minutes":30`) {
+		t.Fatalf("journal of the extension: %+v", items)
 	}
 	f.shiftLifecycle(t, -2*time.Hour, -time.Hour)
 	if _, err = f.uc.ExtendRun(ctx, f.eventID, event.RunExtendInput{Minutes: 30}, f.ownerID); !f.is(err, eventModel.ErrEventRunEnded.Err()) {
@@ -529,6 +541,9 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 	}
 	if _, err = f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: next.ID}, f.ownerID); !f.is(err, eventModel.ErrEventStageInvalid.Err()) {
 		t.Fatalf("a part cannot be copied from itself: %v", err)
+	}
+	if items := f.journal(t, event.JournalFilter{Action: "stage.teams_changed"}); len(items) != 2 || items[0].ObjectID != next.ID && items[1].ObjectID != next.ID {
+		t.Fatalf("journal of the teams: %+v", items)
 	}
 	all, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsEverybody}, f.ownerID)
 	if err != nil || len(all.Teams) != 0 || f.boardRows(t, f.blueID) != 1 {
