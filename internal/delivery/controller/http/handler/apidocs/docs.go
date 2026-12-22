@@ -9704,6 +9704,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/exercises": {
             "get": {
+                "description": "ETag is the version of the order of the big tasks, for If-Match of the order write.",
                 "produces": [
                     "application/json"
                 ],
@@ -9946,6 +9947,53 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/exercises/order": {
+            "put": {
+                "description": "The ids must be exactly the active attachments of the event. A set that differs (a task was added or removed meanwhile) answers 409 (the event was modified), as does another version in If-Match; nothing is written then. The answer carries the new version in ETag.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Set the order of the big tasks of an event in one change",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the list of exercises. Another version answers 409 (the event was modified); without it only the set of ids is checked.",
+                        "name": "If-Match",
+                        "in": "header"
+                    },
+                    {
+                        "description": "order",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setEventExerciseOrderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -41321,6 +41369,22 @@ const docTemplate = `{
                 },
                 "UpdatedAt": {
                     "type": "string"
+                }
+            }
+        },
+        "event.setEventExerciseOrderRequest": {
+            "type": "object",
+            "required": [
+                "IDs"
+            ],
+            "properties": {
+                "IDs": {
+                    "description": "IDs are the active attachment ids of the event in their new order.",
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
