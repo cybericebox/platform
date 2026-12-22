@@ -20,6 +20,11 @@ import (
 // resultsViaBlock makes access read results the way a page reader does: through
 // a results block of a published public page whose screen is the default one.
 func resultsViaBlock(q *postgresMocks.MockQuerier, eventID uuid.UUID, access event.ResultsAccess) event.ResultsAccess {
+	return resultsViaBlockOf(q, eventID, access, defaultScreenLayout())
+}
+
+// resultsViaBlockOf is resultsViaBlock for a screen with the given layout.
+func resultsViaBlockOf(q *postgresMocks.MockQuerier, eventID uuid.UUID, access event.ResultsAccess, screenLayout eventContentModel.LiveLayout) event.ResultsAccess {
 	screenID := uuid.Must(uuid.NewV7())
 	document, err := json.Marshal(eventContentModel.Document{Blocks: []eventContentModel.Block{{ID: "res", Type: eventContentModel.BlockResults, ScreenID: screenID.String()}}})
 	if err != nil {
@@ -29,7 +34,7 @@ func resultsViaBlock(q *postgresMocks.MockQuerier, eventID uuid.UUID, access eve
 		ID: uuid.Must(uuid.NewV7()), EventID: eventID, Slug: "results", Document: document, Visibility: int16(eventContentModel.PageVisibilityPublic),
 		PublishedAt: pgtype.Timestamptz{Time: time.Now().Add(-time.Hour), Valid: true},
 	}, nil).AnyTimes()
-	expectDefaultScreen(q, eventID, screenID)
+	expectScreen(q, eventID, screenID, screenLayout)
 	access.Block = &event.ResultsBlockRef{Slug: "results", BlockID: "res"}
 	return access
 }
@@ -49,10 +54,18 @@ func resultsViaScreenLink(q *postgresMocks.MockQuerier, eventID uuid.UUID) event
 }
 
 func expectDefaultScreen(q *postgresMocks.MockQuerier, eventID, screenID uuid.UUID) {
-	// A chart of twenty lines and the team count: places and solves, no task counts.
+	expectScreen(q, eventID, screenID, defaultScreenLayout())
+}
+
+// A chart of twenty lines and the team count: places and solves, no task counts.
+func defaultScreenLayout() eventContentModel.LiveLayout {
 	screenLayout := eventContentModel.DefaultLiveLayout()
 	screenLayout.Widgets = []eventContentModel.LiveWidget{{ID: "chart", Type: "chart", X: 1, Y: 1, W: 8, H: 6, Props: map[string]json.RawMessage{"lines": json.RawMessage("20")}},
 		{ID: "facts", Type: "facts", X: 9, Y: 1, W: 4, H: 2, Props: map[string]json.RawMessage{"items": json.RawMessage(`["teams"]`)}}}
+	return screenLayout
+}
+
+func expectScreen(q *postgresMocks.MockQuerier, eventID, screenID uuid.UUID, screenLayout eventContentModel.LiveLayout) {
 	layout, err := json.Marshal(screenLayout)
 	if err != nil {
 		panic(err)

@@ -57,7 +57,12 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 		return view, err
 	}
 	needs, scene := scope.needsAt(policy, now, liveScreen)
+	full := view.Scoreboard
 	view = cutResultsForScreen(view, needs)
+	// A participant reading a page's table sees their own team even below the table's last place; a screen link has no viewer.
+	if own := policy.ownTeam(); own != nil && !access.Screen && needs.Scoreboard {
+		view.Scoreboard = withOwnRow(view.Scoreboard, full, *own, needs.ScoreboardRows)
+	}
 	view.Scene = scene
 	if needs.Tasks && view.Tasks == nil {
 		u.attachTaskFacts(ctx, eventID, &view)
