@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Clock, Lock } from "lucide-react"
 
+import type { DeployAnswer } from "@/api/exercises/deploy"
 import type { NormalizedTask } from "@/api/exercises/versions"
 import { AttachmentDownload } from "@/components/exercises/AttachmentDownload"
 import { TaskRichTextView, richTextHasBlocks } from "@/components/exercises/TaskRichTextView"
@@ -30,7 +31,7 @@ const HEADING = "text-xs font-medium uppercase tracking-wider text-muted-foregro
  * lab's values, files, the check, hints and the steps around it. Nothing the participant must not see is here: the author's
  * data (what is observed, raw output, where an answer is placed) lives in the lab panel.
  */
-export function ParticipantTask({ task, number, locked, values, labReady, waitingForLab, deployId, randomFlag, solvedAt, stateView, openingKey, onOpenExternal, onSolved, revealed, onReveal, onGoTo, prev, next }: {
+export function ParticipantTask({ task, number, locked, values, labReady, waitingForLab, deployId, runAnswer, randomFlag, solvedAt, stateView, openingKey, onOpenExternal, onSolved, revealed, onReveal, onGoTo, prev, next }: {
   task: NormalizedTask
   number: number
   /** The tasks this one waits for (unsolved prerequisites); empty when it is open. */
@@ -41,6 +42,8 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   /** The lab is on its way: the check stands by. */
   waitingForLab: boolean
   deployId: string | null
+  /** What the run lists for a task that is not a typed value. */
+  runAnswer?: DeployAnswer | null
   randomFlag: boolean
   /** null: open; true: solved, moment unknown. */
   solvedAt: number | null | true
@@ -101,7 +104,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
       </section>
       : kind === "state" && stateView
         ? <StateCheck deployId={deployId} task={task} view={stateView} />
-        : task.Check.Answer && <AnswerCheck key={task.ID} deployId={deployId} taskId={task.ID} taskName={task.Name} answer={task.Check.Answer}
+        : task.Check.Answer && <AnswerCheck key={task.ID} deployId={deployId} taskId={task.ID} taskName={task.Name} answer={task.Check.Answer} runAnswer={runAnswer}
           solvedAt={solvedAt} randomFlag={randomFlag} onResult={(correct) => { if (correct) onSolved(task.ID) }} />)}
 
     {hints.length > 0 && <HintList hints={hints} revealed={scoped} onReveal={(id) => onReveal(`${task.ID}:${id}`)} render={(text) => view(hintTextToState(text))} />}
