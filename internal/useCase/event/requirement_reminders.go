@@ -154,7 +154,7 @@ func (u *EventUseCase) SetEventFormAssignmentRemind(ctx context.Context, eventID
 		if !changed {
 			return participantModel.ErrEventFormNotFoundForAnswer.Err()
 		}
-		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionRequirementBlocks,
+		return tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionRequirementRemindSwitched,
 			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: form.Title,
 			Before: eventJournalModel.Facts{"remind": assignment.Rule.Remind}, After: eventJournalModel.Facts{"remind": enabled}})
 	})

@@ -560,7 +560,7 @@ WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id
                AND assignment.deadline_at <= sqlc.arg(now_at)::timestamptz + make_interval(secs => sqlc.arg(window_seconds)::int)
                AND delivery.state IN ('pending', 'returned')
                AND delivery.near_reminded_at IS NULL
-               AND COALESCE(event.manual_finished_at, event.finish_at) > sqlc.arg(now_at)
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > sqlc.arg(now_at)
              ORDER BY delivery.form_version_id, delivery.user_id
              LIMIT sqlc.arg(limit_val)
                  FOR UPDATE OF delivery SKIP LOCKED)
@@ -586,7 +586,7 @@ WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id
                AND assignment.deadline_at <= sqlc.arg(now_at)
                AND delivery.state IN ('pending', 'returned')
                AND delivery.overdue_reminded_at IS NULL
-               AND COALESCE(event.manual_finished_at, event.finish_at) > sqlc.arg(now_at)
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > sqlc.arg(now_at)
              ORDER BY delivery.form_version_id, delivery.user_id
              LIMIT sqlc.arg(limit_val)
                  FOR UPDATE OF delivery SKIP LOCKED)

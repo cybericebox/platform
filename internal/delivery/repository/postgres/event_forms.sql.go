@@ -120,7 +120,7 @@ WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id
                AND assignment.deadline_at <= $1::timestamptz + make_interval(secs => $2::int)
                AND delivery.state IN ('pending', 'returned')
                AND delivery.near_reminded_at IS NULL
-               AND COALESCE(event.manual_finished_at, event.finish_at) > $1
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > $1
              ORDER BY delivery.form_version_id, delivery.user_id
              LIMIT $3
                  FOR UPDATE OF delivery SKIP LOCKED)
@@ -186,7 +186,7 @@ WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id
                AND assignment.deadline_at <= $1
                AND delivery.state IN ('pending', 'returned')
                AND delivery.overdue_reminded_at IS NULL
-               AND COALESCE(event.manual_finished_at, event.finish_at) > $1
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > $1
              ORDER BY delivery.form_version_id, delivery.user_id
              LIMIT $2
                  FOR UPDATE OF delivery SKIP LOCKED)

@@ -113,3 +113,21 @@ func TestRequirementReminders_NotAfterTheRuleIsDeleted(t *testing.T) {
 	f.pass(t)
 	require.Zero(t, f.notices(t, "participant.requirement.deadline_near"))
 }
+
+// An event without an end counts as running: its people are reminded.
+func TestRequirementReminders_EventWithoutAnEnd(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	f.remindingForm(t, true, "", time.Now().Add(12*time.Hour).UTC())
+	_, err := f.db.Pool.Exec(context.Background(), `UPDATE events SET finish_at = NULL, manual_finished_at = NULL, withdraw_at = NULL WHERE id = $1`, f.eventID)
+	require.NoError(t, err)
+	f.pass(t)
+	require.Equal(t, 1, f.notices(t, "participant.requirement.deadline_near"))
+}
+
+// Switching the reminders has its own action in the journal.
+func TestRequirementReminders_SwitchIsJournalledByItsOwnAction(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	formID, _, assignment := f.remindingForm(t, false, "", time.Now().Add(72*time.Hour).UTC())
+	require.NoError(t, f.uc.SetEventFormAssignmentRemind(context.Background(), f.eventID, formID, assignment, true, f.ownerID))
+	require.Equal(t, []string{"requirements.remind_switched"}, f.journalOf(t, "requirements."))
+}
