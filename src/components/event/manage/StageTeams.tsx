@@ -1,0 +1,138 @@
+"use client";
+
+import {useState, type FormEvent} from "react";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import {toast} from "react-hot-toast";
+import {ApiErrorCode, apiErrorText} from "@/api/apiErrors";
+import {ManageApiError} from "@/api/manage";
+import {copyStageTeams, getStageTeams, setStageTeams, type ManageStage, type StageTeams} from "@/api/manageStages";
+import {getManageTeams} from "@/api/manageTeams";
+import {EventLoadError} from "@/components/event/EventLoadError";
+import {EventLoading} from "@/components/event/EventLoading";
+import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
+import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
+import {EmptyState} from "@/components/ui/EmptyState";
+import {EventButton} from "@/components/ui/EventButton";
+import {EventCheckbox} from "@/components/ui/EventCheckbox";
+import {EventSelect} from "@/components/ui/EventSelect";
+import {t} from "@/i18n/t";
+
+const EVERYBODY = 0;
+const CHOSEN = 1;
+
+export const stageTeamsKey = (eventID: string, stageID: string) => ["event-management-stage-teams", eventID, stageID];
+const teamListKey = (eventID: string) => ["event-management-stage-team-list", eventID];
+
+// Every team of the event, page after page (the picker needs the whole list).
+async function loadTeamNames(eventID: string): Promise<{ID: string; Name: string}[]> {
+    const out: {ID: string; Name: string}[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 100; page++) {
+        const result = await getManageTeams(eventID, cursor, {}, 100);
+        out.push(...result.Items.map(team => ({ID: team.ID, Name: team.Name})));
+        if (!result.NextCursor) break;
+        cursor = result.NextCursor;
+    }
+    return out;
+}
+
+// Who takes part in a stage: “everybody” or the chosen teams (the others never see it open).
+export function StageTeamsLine({eventID, stage, others, canRead, canEdit}: {eventID: string; stage: ManageStage; others: ManageStage[]; canRead: boolean; canEdit: boolean}) {
+    const [open, setOpen] = useState(false);
+    const teams = useQuery({queryKey: stageTeamsKey(eventID, stage.ID), queryFn: () => getStageTeams(eventID, stage.ID), enabled: canRead, refetchOnWindowFocus: false, placeholderData: keepPreviousData});
+    if (!canRead) return null;
+    if (teams.isError && !teams.data) return <EventLoadError compact message={t("manage.stages.teams.loadFailed")} error={teams.error} onRetry={() => void teams.refetch()} />;
+    if (!teams.data) return <EventLoading compact />;
+    return <div className="event-stage__teams">
+        <span className="event-stage__teams-line">{teams.data.Mode === CHOSEN ? t("manage.stages.teams.chosenLine", {count: teams.data.Count}) : t("manage.stages.teams.everybodyLine")}</span>
+        {canEdit && stage.State !== "closed" && <button type="button" className="ib-btn ib-btn--sm" onClick={() => setOpen(true)}>{t("manage.stages.teams.edit")}</button>}
+        {open && <StageTeamsDialog eventID={eventID} stage={stage} others={others} current={teams.data} onClose={() => setOpen(false)} />}
+    </div>;
+}
+
+function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: string; stage: ManageStage; others: ManageStage[]; current: StageTeams; onClose: () => void}) {
+    const queryClient = useQueryClient();
+    const [mode, setMode] = useState(current.Mode === CHOSEN ? CHOSEN : EVERYBODY);
+    const [chosen, setChosen] = useState<string[]>(() => current.Teams.map(team => team.TeamID));
+    const [source, setSource] = useState("");
+    const [tookPartOnly, setTookPartOnly] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [copying, setCopying] = useState(false);
+    const [error, setError] = useState("");
+    const [confirm, setConfirm] = useState<{names: string[]; count: number; action: "save" | "copy"} | null>(null);
+    const list = useQuery({queryKey: teamListKey(eventID), queryFn: () => loadTeamNames(eventID), enabled: mode === CHOSEN, refetchOnWindowFocus: false});
+    const sources = others.filter(item => item.ID !== stage.ID).map(item => ({value: item.ID, label: item.Name}));
+
+    const publish = (saved: StageTeams) => queryClient.setQueryData(stageTeamsKey(eventID, stage.ID), saved);
+    // The server asks for a confirmation when teams would lose a stage that is open now.
+    function confirmation(failure: unknown, action: "save" | "copy"): boolean {
+        if (!(failure instanceof ManageApiError) || failure.code !== ApiErrorCode.StageTeamsConfirm) return false;
+        const names = Array.isArray(failure.context?.names) ? failure.context.names.filter((name): name is string => typeof name === "string") : [];
+        const count = typeof failure.context?.teams === "number" ? failure.context.teams : names.length;
+        setConfirm({names, count, action});
+        return true;
+    }
+
+    async function save(confirmed = false) {
+        if (saving) return;
+        setSaving(true);
+        setError("");
+        try {
+            const saved = await setStageTeams(eventID, stage.ID, {Mode: mode, TeamIDs: mode === CHOSEN ? chosen : [], Confirm: confirmed});
+            publish(saved);
+            setConfirm(null);
+            toast.success(t("manage.stages.teams.saved"));
+            onClose();
+        } catch (failure) {
+            if (!confirmation(failure, "save")) {setConfirm(null); setError(apiErrorText(failure, t("manage.stages.teams.saveFailed")));}
+        } finally {setSaving(false);}
+    }
+
+    async function copy(confirmed = false) {
+        if (copying || !source) return;
+        setCopying(true);
+        setError("");
+        try {
+            const saved = await copyStageTeams(eventID, stage.ID, {FromPartID: source, TookPartOnly: tookPartOnly, Confirm: confirmed});
+            publish(saved);
+            setConfirm(null);
+            toast.success(t("manage.stages.teams.saved"));
+            onClose();
+        } catch (failure) {
+            if (!confirmation(failure, "copy")) {setConfirm(null); setError(apiErrorText(failure, t("manage.stages.teams.saveFailed")));}
+        } finally {setCopying(false);}
+    }
+
+    const toggle = (id: string, on: boolean) => setChosen(items => on ? [...items, id] : items.filter(item => item !== id));
+    const noneChosen = mode === CHOSEN && chosen.length === 0;
+    return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.stages.teams.title", {name: stage.Name})} description={t("manage.stages.teams.description")} size="md"
+            onSubmit={(event: FormEvent) => {event.preventDefault(); if (!noneChosen) void save();}}
+            footer={<>
+                <button type="button" className="ib-btn" onClick={onClose}>{t("common.cancel")}</button>
+                <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={noneChosen || copying} busy={saving} busyLabel={t("common.busy.saving")}>{t("common.save")}</EventButton>
+            </>}>
+            <div className="event-stage__date-source" role="radiogroup" aria-label={t("manage.stages.teams.title", {name: stage.Name})}>
+                <label><input type="radio" name="stage-teams-mode" checked={mode === EVERYBODY} onChange={() => setMode(EVERYBODY)} /><span>{t("manage.stages.teams.everybody")}</span></label>
+                <label><input type="radio" name="stage-teams-mode" checked={mode === CHOSEN} onChange={() => setMode(CHOSEN)} /><span>{t("manage.stages.teams.chosen")}</span></label>
+            </div>
+            {mode === CHOSEN && <div className="event-stage__team-pick">
+                {list.isPending ? <EventLoading compact />
+                    : list.isError ? <EventLoadError compact message={t("manage.stages.teams.listFailed")} error={list.error} onRetry={() => void list.refetch()} />
+                    : list.data.length === 0 ? <EmptyState compact message={t("manage.stages.teams.none")} />
+                    : <ul className="event-stage__team-list" aria-label={t("manage.stages.teams.chosen")}>
+                        {list.data.map(team => <li key={team.ID}><EventCheckbox checked={chosen.includes(team.ID)} onCheckedChange={on => toggle(team.ID, on)} label={team.Name} /></li>)}
+                    </ul>}
+                {noneChosen && <p className="event-manage-validation" role="alert">{t("manage.stages.teams.noneChosen")}</p>}
+                {sources.length > 0 && <div className="event-stage__copy">
+                    <EventSelect value={source} options={sources} onValueChange={setSource} ariaLabel={t("manage.stages.teams.copyFrom")} placeholder={t("manage.stages.teams.copyFrom")} />
+                    <EventCheckbox checked={tookPartOnly} onCheckedChange={setTookPartOnly} label={t("manage.stages.teams.tookPartOnly")} />
+                    <EventButton className="ib-btn" disabled={!source || saving} busy={copying} busyLabel={t("common.busy.saving")} onClick={() => void copy()}>{t("manage.stages.teams.copy")}</EventButton>
+                </div>}
+            </div>}
+            {error && <p className="event-manage-validation" role="alert">{error}</p>}
+            <ConfirmDialog open={confirm !== null} tone="danger" busy={saving || copying} busyLabel={t("common.busy.saving")} onCancel={() => setConfirm(null)}
+                title={t("manage.stages.teams.confirmTitle", {name: stage.Name})}
+                description={confirm ? t("manage.stages.teams.confirmBody", {count: confirm.count, names: confirm.names.join(", ")}) : ""}
+                confirmLabel={t("manage.stages.teams.confirmAction")} onConfirm={() => void (confirm?.action === "copy" ? copy(true) : save(true))} />
+        </ManageDialog>;
+}

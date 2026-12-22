@@ -3,7 +3,7 @@ import type {ManageStage} from "@/api/manageStages";
 import {draftOfStage, isoOf, localDateTime, shortBreaks, stageDirty, stageLocks} from "./stagesModel";
 
 const stage = (extra: Partial<ManageStage> = {}): ManageStage => ({
-    ID: "11111111-1111-4111-8111-111111111111", Name: "Етап", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z",
+    ID: "11111111-1111-4111-8111-111111111111", Name: "Етап", StartMode: 0, StartedAt: null, CountdownSeconds: 10, OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z",
     LabRetentionMinutes: null, OpensWithEvent: false, ClosesWithEvent: false, State: "upcoming", First: false, Last: false, DeployLeadMinutes: 0, ...extra,
 });
 

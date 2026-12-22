@@ -10,6 +10,9 @@ export const StageSchema = z.object({
     ID: id, Name: z.string(),
     // A part started by its button has no time until it is planned or started (empty).
     OpensAt: z.string().nullish().transform(value => value ?? ""), ClosesAt: z.string().nullish().transform(value => value ?? ""),
+    // Start: 0 by the schedule, 1 by the button (the dates are then the plan, kept after the press).
+    StartMode: z.number().int().default(0), StartedAt: z.string().nullish().transform(value => value ?? null),
+    CountdownSeconds: z.number().int().default(0),
     OpensWithEvent: z.boolean().default(false), ClosesWithEvent: z.boolean().default(false),
     LabRetentionMinutes: z.number().int().min(0).max(10080).nullish().transform(value => value ?? null),
     State: z.enum(["upcoming", "open", "closed"]),
@@ -19,8 +22,8 @@ export const StageSchema = z.object({
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
-export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
-export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean}>;
+export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
+export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean}>;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
@@ -38,3 +41,18 @@ export const updateManageStage = (eventID: string, stageID: string, input: Stage
 export const deleteManageStage = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}`, z.unknown(), "DELETE").then(() => undefined);
 // The stage of an exercise set; null puts it back on the whole event. The answer is the set as the server now has it.
 export const setExerciseStage = (eventID: string, attachmentID: string, stageID: string | null) => request(eventID, `exercises/${encodeURIComponent(attachmentID)}/stage`, EventExerciseAttachmentSchema, "PUT", {StageID: stageID});
+
+// Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part.
+export const StageTeamsSchema = z.object({
+    Mode: z.number().int(), Count: z.number().int().default(0),
+    Teams: z.array(z.object({TeamID: id, Name: z.string(), ReasonCode: z.string().default("manual")})).nullish().transform(value => value ?? []),
+});
+export type StageTeams = z.infer<typeof StageTeamsSchema>;
+export const getStageTeams = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema);
+// Without Confirm the server refuses (409, ApiErrorCode.StageTeamsConfirm, context {teams, names}) a change that takes teams out of an open part.
+export const setStageTeams = (eventID: string, stageID: string, input: {Mode: number; TeamIDs: string[]; Confirm?: boolean}) =>
+    request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema, "PUT", {Note: "", Confirm: false, ...input});
+export const copyStageTeams = (eventID: string, stageID: string, input: {FromPartID: string; TookPartOnly: boolean; Confirm?: boolean}) =>
+    request(eventID, `stages/${encodeURIComponent(stageID)}/teams/copy`, StageTeamsSchema, "POST", {Note: "", Confirm: false, ...input});
+// Moves the end of the open part later for everybody (1..720 minutes); the answer is the run state, which the screen does not need.
+export const extendStage = (eventID: string, stageID: string, minutes: number) => request(eventID, "run/extend", z.unknown(), "POST", {PartID: stageID, Minutes: minutes}).then(() => undefined);
