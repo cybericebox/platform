@@ -16,6 +16,8 @@ import type { TestVariantOption } from "../../ExerciseHeader"
 export type TestStartDialogProps = {
   /** The variants with the reason when one cannot be started. */
   variants: TestVariantOption[]
+  /** The variant open in the editor: offered first. */
+  current?: number
   busy: boolean
   /** Starts the test of a variant for a length in minutes; the page checks the draft first. */
   onStart: (variantIndex: number, leaseMinutes?: number) => void
@@ -36,9 +38,9 @@ type Lengths = { state: "loading" } | { state: "error"; cause: unknown } | { sta
  * The start of a test lab: the variant (one of many: the dot mark) and how long the lab lives. “Test” opens this only
  * when no lab of the exercise is running; a running one opens its test view directly.
  */
-export function TestStartDialog({ variants, busy, onStart, onClose }: TestStartDialogProps) {
-  const firstFree = variants.find((variant) => !variant.disabled)?.index ?? variants[0]?.index ?? 0
-  const [variant, setVariant] = useState(firstFree)
+export function TestStartDialog({ variants, current, busy, onStart, onClose }: TestStartDialogProps) {
+  const offered = variants.find((variant) => variant.index === current && !variant.disabled) ?? variants.find((variant) => !variant.disabled) ?? variants[0]
+  const [variant, setVariant] = useState(offered?.index ?? 0)
   const [minutes, setMinutes] = useState(0)
   const [attempt, setAttempt] = useState(0)
   // The answer belongs to the attempt that asked: a new attempt reads as loading until its own answer arrives.

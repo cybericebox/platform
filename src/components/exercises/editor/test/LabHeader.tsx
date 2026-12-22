@@ -90,11 +90,11 @@ export function LabHeader(props: LabHeaderProps) {
         <h1 className="truncate text-base font-semibold leading-5 text-foreground">{title}</h1>
         <p className="truncate text-xs leading-4 text-muted-foreground">{subtitle}</p>
       </div>
-      <div role="progressbar" aria-label={t("ed.d.header.progress", { done: progress.done, total: progress.total })} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}
+      {progress.total > 0 && <div role="progressbar" aria-label={t("ed.d.header.progress", { done: progress.done, total: progress.total })} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}
         className="ml-3 hidden shrink-0 items-center gap-2 text-sm text-muted-foreground xl:flex">
         <span aria-hidden="true" className="h-1.5 w-24 overflow-hidden rounded-full bg-border"><span className="block h-full rounded-full bg-primary" style={{ width: `${percent}%` }} /></span>
         <span aria-hidden="true">{t("ed.d.header.progress", { done: progress.done, total: progress.total })}</span>
-      </div>
+      </div>}
     </div>
     <div className="flex shrink-0 items-center gap-2">
       {chip && !isStatic && <LabStatusChip chip={chip} left={left} />}

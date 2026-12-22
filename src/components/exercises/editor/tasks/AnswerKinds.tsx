@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { checkAnswer } from "@/api/exercises/answerCheck"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { FieldLabel } from "@/components/ui/field-label"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { RemoveAction } from "@/components/exercises/RemoveAction"
 import { SectionAddButton } from "@/components/exercises/SectionAddButton"
 import { MAX_ACCEPT, MAX_ITEM_TEXT, MAX_OPTIONS, MAX_OPTION_TEXT, MAX_PATTERN, MAX_RIGHT_ITEMS, MIN_OPTIONS, MAX_ANSWER_VALUE_LEN } from "@/api/exercises/model"
@@ -37,7 +38,20 @@ function useAnswer({ variantIndex, taskIndex }: Props) {
   // A spelling row being typed (even an empty one) is already the variant's own.
   const inherited = baseIndex >= 0 && !ownAnswer.Accept.length && inheritedLists(ownAnswer, baseAnswer) !== null
   const set = <K extends keyof AnswerFormValues>(key: K, value: AnswerFormValues[K]) => form.setValue(`${own}.${key}` as never, value as never, { shouldDirty: true })
-  return { path: inherited ? fromBase : own, answer: inherited ? baseAnswer : ownAnswer, disabled: disabled || inherited, inherited, baseNumber: baseIndex + 1, readOnly: disabled, set }
+  // The variant has lists of its own and the base has lists to go back to.
+  const canReturn = baseIndex >= 0 && !inherited && !disabled && inheritedLists<AnswerFormValues>({ Type: ownAnswer.Type, Values: ownAnswer.Values } as AnswerFormValues, baseAnswer) !== null
+  const takeBase = () => { set("Options", []); set("Pairs", []); set("Distractors", []); set("Accept", []); set("Pattern", "") }
+  return { path: inherited ? fromBase : own, answer: inherited ? baseAnswer : ownAnswer, disabled: disabled || inherited, inherited, canReturn, takeBase, baseNumber: baseIndex + 1, readOnly: disabled, set }
+}
+
+/** Drops the variant's own lists, so it takes the base's again; asks first when something is written in them. */
+function BackToBase({ base, filled, onReturn }: { base: number; filled: boolean; onReturn: () => void }) {
+  const [ask, setAsk] = useState(false)
+  return <>
+    <Button type="button" size="sm" variant="outline" onClick={() => (filled ? setAsk(true) : onReturn())}>{t("ed.b.answer.inherited", { n: base })}</Button>
+    <ConfirmDialog open={ask} tone="danger" title={t("ed.b.answer.back.title", { n: base })} description={t("ed.b.answer.back.description", { n: base })}
+      cancelLabel={t("confirm.cancel")} confirmLabel={t("ed.b.answer.back.confirm")} onCancel={() => setAsk(false)} onConfirm={() => { setAsk(false); onReturn() }} />
+  </>
 }
 
 /** Says whose lists these are, with the way to give the variant its own (a copy of the base's to start from). */
@@ -50,7 +64,7 @@ function Inherited({ base, readOnly, onSetOwn }: { base: number; readOnly: boole
 
 /** “One” and “several”: a row per option, the right ones marked in the left column (a dot for one, a box for several). */
 export function ChoiceOptions(props: Props) {
-  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Options`)
   const options = answer.Options
   const one = answer.Type === "one"
@@ -73,13 +87,14 @@ export function ChoiceOptions(props: Props) {
     {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
       <SectionAddButton label={t("ed.b.options.add")} onClick={() => set("Options", [...options, { ID: itemId(), Text: "", Correct: false }])} blockedReason={options.length >= MAX_OPTIONS ? t("ed.b.val.optionsMax", { max: MAX_OPTIONS }) : null} />
     </div>}
+    {canReturn && <BackToBase base={baseNumber} filled={options.some((option) => option.Text.trim())} onReturn={takeBase} />}
     {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => set("Options", options.map((option) => ({ ...option, ID: itemId() })))} />}
   </div>
 }
 
 /** “Matching”: pairs side by side (one under the other on a phone) and extra items of the right column. */
 export function MatchPairs(props: Props) {
-  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Pairs`)
   const { Pairs: pairs, Distractors: extra } = answer
   const right = pairs.length + extra.length
@@ -106,6 +121,7 @@ export function MatchPairs(props: Props) {
       <SectionAddButton label={t("ed.b.pairs.add")} onClick={() => set("Pairs", [...pairs, { LeftID: itemId(), Left: "", RightID: itemId(), Right: "" }])} blockedReason={pairs.length >= MAX_OPTIONS ? t("ed.b.val.pairsMax", { max: MAX_OPTIONS }) : right >= MAX_RIGHT_ITEMS ? t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) : null} />
       <SectionAddButton label={t("ed.b.pairs.addExtra")} onClick={() => set("Distractors", [...extra, { ID: itemId(), Text: "" }])} blockedReason={right >= MAX_RIGHT_ITEMS ? t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) : null} />
     </div>}
+    {canReturn && <BackToBase base={baseNumber} filled={pairs.some((pair) => pair.Left.trim() || pair.Right.trim()) || extra.some((item) => item.Text.trim())} onReturn={takeBase} />}
     {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => {
       set("Pairs", pairs.map((pair) => ({ ...pair, LeftID: itemId(), RightID: itemId() })))
       set("Distractors", extra.map((item) => ({ ...item, ID: itemId() })))
@@ -115,7 +131,7 @@ export function MatchPairs(props: Props) {
 
 /** A short text checked by its right spellings and/or a regular expression the whole answer must match. */
 export function AcceptedSpellings(props: Props) {
-  const { path, answer, disabled, inherited, baseNumber, readOnly, set } = useAnswer(props)
+  const { path, answer, disabled, inherited, canReturn, takeBase, baseNumber, readOnly, set } = useAnswer(props)
   const listError = useFieldError(`${path}.Accept`)
   const accept = answer.Accept
   const shown = disabled || accept.length ? accept : [""]
@@ -138,6 +154,7 @@ export function AcceptedSpellings(props: Props) {
       <TextControl path={`${path}.Pattern`} disabled={disabled} mono maxLength={MAX_PATTERN} />
       <FieldError path={`${path}.Pattern`} />
     </div>
+    {canReturn && <BackToBase base={baseNumber} filled={accept.some((value) => value?.trim()) || Boolean(answer.Pattern)} onReturn={takeBase} />}
     {inherited && <Inherited base={baseNumber} readOnly={readOnly} onSetOwn={() => { set("Accept", accept.length ? [...accept] : [""]); set("Pattern", answer.Pattern) }} />}
     {!disabled && <SpellingTester answer={answer} />}
   </div>

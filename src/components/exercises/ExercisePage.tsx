@@ -409,7 +409,7 @@ function ExerciseScreen({ exerciseId, versionId, eventId = null }: Props) {
       </Form>
     </div>
 
-    {dialog === "test" && <TestStartDialog variants={getTestVariants()} busy={actions.busy} onStart={startTest} onClose={() => setDialog(null)} />}
+    {dialog === "test" && <TestStartDialog variants={getTestVariants()} current={position.variant} busy={actions.busy} onStart={startTest} onClose={() => setDialog(null)} />}
     {dialog === "history" && exercise && <HistoryDialog exerciseId={exercise.ID} viewingVersionId={versionId}
       onClose={() => setDialog(null)}
       onView={(target) => { setDialog(null); void actions.openVersion(target) }} />}

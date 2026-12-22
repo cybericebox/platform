@@ -541,5 +541,8 @@
   "ed.b.block.alt": "Picture description",
   "ed.b.block.imageType": "Choose a PNG, JPEG or WebP picture",
   "ed.b.block.videoType": "Choose an MP4 or WebM video",
-  "ed.b.block.tooBig": "The file is over {max} MB"
+  "ed.b.block.tooBig": "The file is over {max} MB",
+  "ed.b.answer.back.title": "Go back to the answer of variant {n}?",
+  "ed.b.answer.back.description": "This variant's own lists are removed and the answer is taken from variant {n}.",
+  "ed.b.answer.back.confirm": "Remove own"
 }

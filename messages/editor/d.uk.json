@@ -304,5 +304,8 @@
   "ed.d.dossier.copyValue": "Копіювати пароль до {device}",
   "ed.d.dossier.topology": "Топологія",
   "ed.d.dossier.topologyNone": "Топологію в досьє не показано: оборонець знає лише консольну мапу.",
-  "ed.d.dossier.topologyOperates": "Лише пристрої, якими керує оборонець, і їхні звʼязки."
+  "ed.d.dossier.topologyOperates": "Лише пристрої, якими керує оборонець, і їхні звʼязки.",
+  "ed.d.kind.theory": "Теорія",
+  "ed.d.theory.video": "Відео",
+  "ed.d.theory.open": "Відкрити на {provider}"
 }

@@ -140,6 +140,11 @@ describe("CheckSection: answer values", () => {
     expect(own.map((option) => option.ID)).not.toContain("o1")
     expect(fields().some((field) => field.hasAttribute("disabled"))).toBe(false)
     expect(screen.queryByRole("button", { name: "ed.b.answer.setOwn" })).toBeNull()
+    // Back to the base's: written lists are asked about first.
+    fireEvent.click(screen.getByRole("button", { name: /^ed\.b\.answer\.inherited/ }))
+    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.back.confirm" }))
+    expect(values().Variants[1].Tasks[0].Check.Answer.Options).toEqual([])
+    expect(screen.getByRole("button", { name: "ed.b.answer.setOwn" })).toBeInTheDocument()
   })
 })
 

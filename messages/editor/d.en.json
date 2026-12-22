@@ -304,5 +304,8 @@
   "ed.d.dossier.copyValue": "Copy the password for {device}",
   "ed.d.dossier.topology": "Topology",
   "ed.d.dossier.topologyNone": "The dossier shows no topology: the defender knows only the console map.",
-  "ed.d.dossier.topologyOperates": "Only the devices the defender operates and their links."
+  "ed.d.dossier.topologyOperates": "Only the devices the defender operates and their links.",
+  "ed.d.kind.theory": "Theory",
+  "ed.d.theory.video": "Video",
+  "ed.d.theory.open": "Open on {provider}"
 }

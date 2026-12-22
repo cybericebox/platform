@@ -16,9 +16,11 @@ import type { StateTaskView } from "@/lib/testLab"
 import { AnswerCheck } from "./AnswerCheck"
 import { HintList } from "./Hints"
 import { StateCheck } from "./StateCheck"
+import { TheoryBlocks } from "./TheoryBlocks"
 
 /** Which way the task is checked, as the participant words it. */
-export function taskKindKey(task: NormalizedTask): "flag" | "text" | "state" | "none" {
+export function taskKindKey(task: NormalizedTask): "flag" | "text" | "state" | "theory" | "none" {
+  if (task.Kind === "theory") return "theory"
   if (task.Check.State) return "state"
   if (task.Check.Answer) return task.Check.Answer.Type === "flag" ? "flag" : "text"
   return "none"
@@ -66,7 +68,7 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
   const head = <header className="flex flex-wrap items-center gap-2.5">
     <span aria-hidden="true" className="flex h-8 min-w-8 items-center justify-center rounded-md bg-secondary/60 px-1 text-sm font-semibold text-foreground">{number}</span>
     <h2 className="text-2xl font-semibold leading-8 text-foreground">{task.Name}</h2>
-    <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>
+    {kind !== "theory" && <Badge tone="muted">{t(`admin.ex.difficulty.${task.Difficulty}`)}</Badge>}
     {kind !== "none" && <Badge tone="muted">{t(`ed.d.kind.${kind}`)}</Badge>}
   </header>
   const steps = (prev || next) && <nav aria-label={t("ed.d.task.steps")} className="flex items-center justify-between gap-3 border-t border-border pt-4">
@@ -90,14 +92,16 @@ export function ParticipantTask({ task, number, locked, values, labReady, waitin
 
   return <article className="min-w-0 max-w-[820px] space-y-6">
     {head}
-    <div className="[overflow-wrap:anywhere]">{richTextHasBlocks(task.Description) ? view(task.Description) : <p className="text-sm text-muted-foreground">{t("ed.d.task.noDescription")}</p>}</div>
+    {kind === "theory"
+      ? <TheoryBlocks blocks={task.Content ?? []} renderText={view} />
+      : <div className="[overflow-wrap:anywhere]">{richTextHasBlocks(task.Description) ? view(task.Description) : <p className="text-sm text-muted-foreground">{t("ed.d.task.noDescription")}</p>}</div>}
 
     {task.Attachments.length > 0 && <section>
       <h3 className={HEADING}>{t("ed.d.task.files")}</h3>
       <ul className="mt-2 space-y-1.5">{task.Attachments.map((file) => <li key={file.FileID}><AttachmentDownload file={file} /></li>)}</ul>
     </section>}
 
-    {kind !== "none" && (waitingForLab || !labReady || !deployId
+    {kind !== "none" && kind !== "theory" && (waitingForLab || !labReady || !deployId
       ? <section className="rounded-lg border border-dashed border-border p-4" aria-label={t(kind === "state" ? "ed.d.state.title" : "ed.d.answer.title")}>
         <h3 className={HEADING}>{t(kind === "state" ? "ed.d.state.title" : "ed.d.answer.title")}</h3>
         <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Clock aria-hidden="true" size={16} className="shrink-0" />{t("ed.d.check.wait")}</p>

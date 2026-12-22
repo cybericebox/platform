@@ -27,6 +27,16 @@ describe("TestStartDialog", () => {
     expect(onStart).toHaveBeenCalledWith(0, 60)
   })
 
+  it("offers the variant open in the editor, unless it cannot start", async () => {
+    vi.mocked(getTestRunLengths).mockResolvedValue({ AllowedMinutes: [60], DefaultMinutes: 60 })
+    const two = [variants[0], { index: 1, label: "Варіант 2", disabled: false }]
+    const view = render(<TestStartDialog variants={two} current={1} busy={false} onStart={vi.fn()} onClose={vi.fn()} />)
+    expect(await screen.findByText("Варіант 2")).toBeTruthy()
+    view.unmount()
+    render(<TestStartDialog variants={variants} current={1} busy={false} onStart={vi.fn()} onClose={vi.fn()} />)
+    expect(await screen.findByText("Варіант 1")).toBeTruthy()
+  })
+
   it("the variant that cannot start shows its reason and blocks the start", async () => {
     vi.mocked(getTestRunLengths).mockResolvedValue({ AllowedMinutes: [60], DefaultMinutes: 60 })
     render(<TestStartDialog variants={[variants[1]]} busy={false} onStart={vi.fn()} onClose={vi.fn()} />)
