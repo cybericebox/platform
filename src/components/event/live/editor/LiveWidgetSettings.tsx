@@ -29,6 +29,7 @@ import {liveAlign, type LiveAlign} from "../LiveBlocks";
 import {getManageStages} from "@/api/manageStages";
 import {LiveColorField, LiveField, LiveNumberInput, LiveSegmented, LiveSwitch} from "./LiveFields";
 import {liveAccentContrastMin, liveBlockColors, liveFillColor, liveFillOf, liveFills, liveHex, liveHighlightOf, liveHighlights, liveMarkerOf, liveMarkers, livePlaceColors, livePlaceImages, liveTextContrastMin} from "../liveColors";
+import {LiveRatingWeights} from "./LiveRatingWeights";
 import {LiveLogosEditor} from "./LiveLogosEditor";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 
@@ -408,10 +409,13 @@ export function LiveWidgetSettings({event, layout, widget, disabled, placeDisabl
             </LiveField>}
             {(widget.type === "table" || widget.type === "solves") && <RowsFields layout={layout} widget={widget} disabled={disabled} onProp={onProp} />}
             {widget.type === "table" && <>
-                <LiveSwitch label={t("manage.live.prop.showBars")} help={t("manage.live.prop.showBarsHelp")} checked={widget.props.showBars === true} disabled={disabled} onChange={value => onProp("showBars", value ? true : null)} />
+                <LiveSwitch label={t("manage.live.prop.rating")} help={t("manage.live.prop.ratingHelp")} checked={widget.props.rating === true} disabled={disabled} onChange={value => onProp("rating", value ? true : null)} />
+                {widget.props.rating === true && <LiveRatingWeights eventID={eventID} disabled={disabled} />}
+                {widget.props.rating !== true && <><LiveSwitch label={t("manage.live.prop.showBars")} help={t("manage.live.prop.showBarsHelp")} checked={widget.props.showBars === true} disabled={disabled} onChange={value => onProp("showBars", value ? true : null)} />
                 {widget.props.showBars === true && <LiveSegmented label={t("manage.live.prop.barsAt")} help={t("manage.live.prop.barsAtHelp")} value={widget.props.barsAt === "points" ? "points" : "name"} disabled={disabled}
                     options={[{value: "name", label: t("manage.live.prop.barsAt.name")}, {value: "points", label: t("manage.live.prop.barsAt.points")}]}
                     onChange={value => onProp("barsAt", value === "points" ? value : null)} />}
+                <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} /></>}
                 <LiveSwitch label={t("manage.live.prop.showFlags")} help={t("manage.live.prop.showFlagsHelp")} checked={widget.props.showFlags === true} disabled={disabled} onChange={value => onProp("showFlags", value ? true : null)} />
                 <LiveSwitch label={t("manage.live.prop.showTasks")} help={t("manage.live.prop.showTasksHelp")} checked={widget.props.showTasks === true} disabled={disabled} onChange={value => onProp("showTasks", value ? true : null)} />
                 <LiveSwitch label={t("manage.live.prop.showInitials")} help={t("manage.live.prop.showInitialsHelp")} checked={widget.props.showInitials === true} disabled={disabled} onChange={value => onProp("showInitials", value ? true : null)} />

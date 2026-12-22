@@ -544,6 +544,90 @@ describe("a table on a page (the reader finds their team)", () => {
     });
 });
 
+describe("the overall rating in a table", () => {
+    const partA = "00000000-0000-4000-8000-000000000901", partB = "00000000-0000-4000-8000-000000000902";
+    const withRating = (): ManageResultsSnapshot => ({
+        ...board(3),
+        Rating: {
+            Scopes: [{PartID: partA, Name: "Перша частина", Weight: 1}, {PartID: partB, Name: "Друга частина", Weight: 1}],
+            Entries: [3, 1, 2].map((n, index) => ({Place: index + 1, TeamID: teamID(n), TeamName: `Команда ${n}`, NameHidden: false, Rating: 90 - index * 20, Points: 500 - index * 100,
+                Parts: [{PartID: partA, Points: 100 * (3 - index), Rating: 100 - index * 10, Place: index + 1}, {PartID: partB, Points: 50 * (index + 1), Rating: 40 + index * 30, Place: 3 - index}]})),
+        },
+    });
+    const layout = () => only({type: "table", w: 12, h: 4, props: {rating: true}});
+    const names = (container: HTMLElement) => [...container.querySelectorAll("td.live-table__name")].map(cell => cell.textContent);
+
+    it("shows the rating with one decimal and the points beside it, in the order of the rating", async () => {
+        stubBoxes(1600, 500);
+        const {container} = await mount(layout(), false, {results: withRating()});
+        expect(names(container)).toEqual(["Команда 3", "Команда 1", "Команда 2"]);
+        const cell = container.querySelector("tbody tr td.live-table__points")!;
+        expect(cell.querySelector("b")?.textContent).toBe("90,0");
+        expect(cell.querySelector("small")?.textContent).toBe("500");
+        expect(container.querySelector("th.live-table__points")?.textContent).toBe("Рейтинг");
+    });
+
+    it("is the table of points without the switch, and says so when no part counts yet", async () => {
+        stubBoxes(1600, 500);
+        expect(names((await mount(only({type: "table", w: 12, h: 4}), false, {results: withRating()})).container)).toEqual(["Команда 1", "Команда 2", "Команда 3"]);
+        cleanup();
+        const none = {...withRating(), Rating: undefined};
+        const {container} = await mount(layout(), false, {results: none});
+        expect(container.querySelector("tbody tr")).toBeNull();
+        expect(container.textContent).toContain("Рейтинг зʼявиться");
+    });
+
+    it("lets a page reader pick the part, and opens the parts of a team", async () => {
+        stubBoxes(1600, 700);
+        vi.useFakeTimers({now});
+        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} reader={{ownTeamID: null}} />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        const select = view.container.querySelector("select.live-list__scope") as HTMLSelectElement;
+        expect([...select.options].map(option => option.textContent)).toEqual(["Увесь захід", "Перша частина", "Друга частина"]);
+        await act(async () => {fireEvent.change(select, {target: {value: partB}});});
+        // In the second part the places run 1.. by the place in it.
+        expect(names(view.container)).toEqual(["Команда 2", "Команда 1", "Команда 3"]);
+        await act(async () => {fireEvent.change(select, {target: {value: "event"}});});
+        await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
+        const parts = view.container.querySelector(".live-rating-parts")!;
+        expect(parts.textContent).toContain("Команда 3");
+        expect(parts.textContent).toContain("Перша частина");
+        expect(parts.textContent).toContain("Друга частина");
+        // A second press closes it.
+        await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
+        expect(view.container.querySelector(".live-rating-parts")).toBeNull();
+        await act(async () => {fireEvent.click(view.container.querySelector("button.live-table__pick")!);});
+        await act(async () => {fireEvent.keyDown(document, {key: "Escape"});});
+        expect(view.container.querySelector(".live-rating-parts")).toBeNull();
+    });
+
+    it("on a phone opens the standing of a team right under its row and pushes the rows below down", async () => {
+        stubBoxes(360, 900);
+        vi.useFakeTimers({now});
+        const view = render(<LiveCanvas layout={layout()} event={event} results={withRating()} stack reader={{ownTeamID: null}} />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        const buttons = [...view.container.querySelectorAll("button.live-table__pick")];
+        await act(async () => {fireEvent.click(buttons[1]);});
+        const rows = [...view.container.querySelectorAll("tbody tr")];
+        const at = rows.findIndex(row => row.classList.contains("live-rating-parts-row"));
+        expect(rows[at - 1].getAttribute("data-row")).toBe(teamID(1));
+        expect(rows[at].textContent).toContain("Команда 1");
+        expect(rows[at + 1].getAttribute("data-row")).toBe(teamID(2));
+        await act(async () => {fireEvent.keyDown(document, {key: "Escape"});});
+        expect(view.container.querySelector(".live-rating-parts-row")).toBeNull();
+    });
+
+    it("gives a hall screen no picker, and the editor a sample", async () => {
+        stubBoxes(1600, 500);
+        expect((await mount(layout(), false, {results: withRating()})).container.querySelector("select.live-list__scope")).toBeNull();
+        cleanup();
+        vi.useFakeTimers({now});
+        const editor = render(<LiveCanvas layout={layout()} event={event} results={board(3)} edit />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        expect(editor.container.querySelector("tbody tr td.live-table__points b")?.textContent).toMatch(/^\d+,\d$/);
+    });
+});
+
 describe("big task progress columns", () => {
     const withTasks = (): ManageResultsSnapshot => {
         const results = board(3);
@@ -579,6 +663,21 @@ describe("big task progress columns", () => {
         expect(editor.container.querySelectorAll("th.live-table__task")).toHaveLength(3);
         cleanup();
         expect((await mount(layout, false, {results: board(3)})).container.querySelector("th.live-table__task")).toBeNull();
+    });
+
+    it("with the rating on, the task columns stay only while they fit beside it", async () => {
+        const results = {...withTasks(), Rating: {Scopes: [{PartID: teamID(95), Name: "Частина", Weight: 1}], Entries: [1, 2, 3].map(n => ({Place: n, TeamID: teamID(n), TeamName: `Команда ${n}`, NameHidden: false, Rating: 100 - n, Points: 100, Parts: []}))}};
+        const layout = only({type: "table", w: 12, h: 4, props: {showTasks: true, rating: true}});
+        stubBoxes(1800, 500);
+        expect((await mount(layout, false, {results})).container.querySelector("th.live-table__points")?.textContent).toBe("Рейтинг");
+        cleanup();
+        stubBoxes(1800, 500);
+        const wide = (await mount(layout, false, {results})).container.querySelectorAll("th.live-table__task").length;
+        cleanup();
+        stubBoxes(360, 500);
+        const narrow = (await mount(layout, false, {results})).container.querySelectorAll("th.live-table__task").length;
+        expect(wide).toBe(2);
+        expect(narrow).toBeLessThan(wide);
     });
 
     it("keeps only the columns that fit the width", () => {
