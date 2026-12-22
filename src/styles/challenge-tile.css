@@ -9,6 +9,7 @@
 .ib-tile__difficulty{position:absolute;left:0;bottom:0;max-width:100%;height:13px;font-size:10px;line-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib-tile__score{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;padding-left:3px;border-left:1px solid var(--ib-brand-line)}
 .ib-tile__pts{font:var(--ib-w-medium) calc(26px * var(--ib-tile-score-scale,1))/1 var(--ib-mono);font-variant-numeric:tabular-nums;letter-spacing:-.5px;color:var(--ib-brand-points);white-space:nowrap}
+.ib-tile__pts.ib-tile__pts--none{font-family:inherit;font-size:var(--ib-fs-13);letter-spacing:0;color:var(--ib-dim)}
 .ib-tile__lab-tip{position:absolute;top:0;right:0;display:flex}
 .ib-tile__lab{display:flex;align-items:center;justify-content:center;width:15px;height:15px;color:inherit}
 .ib-tile__lab svg{width:14px;height:14px}

@@ -100,8 +100,6 @@ export const challengeSchema = z.object({
     // Null while unsolved. AwardedPoints is what the solve earned after the hint penalty (0 for practice), SolvedBy who sent the answer.
     AwardedPoints: z.number().nullish().transform(value => value ?? null),
     HintPenalty: z.number().nullish().transform(value => value ?? null),
-    // What the counted partial answer of a not solved choice or matching task gives.
-    PartialPoints: z.number().int().nullish(),
     // The part of AwardedPoints for being among the first three solves.
     FirstSolveBonus: z.number().int().optional(),
     SolvedBy: z.object({UserID: z.string(), Name: z.string()}).nullish().transform(value => value ?? null),
