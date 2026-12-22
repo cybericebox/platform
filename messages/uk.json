@@ -1471,6 +1471,7 @@
   "admin.notif.broadcast.col.message": "Повідомлення",
   "admin.notif.broadcast.col.recipients": "Отримувачі",
   "admin.notif.broadcast.col.delivery": "Надіслано / помилок",
+  "admin.notif.broadcast.skipped": "Пропущено: {count}",
   "admin.notif.broadcast.col.author": "Автор",
   "admin.notif.broadcast.finished": "Завершено",
   "admin.notif.broadcast.deliveries": "Доставка отримувачам",

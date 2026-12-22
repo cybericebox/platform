@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/notifications/StatusPill"
 import { formatListDateTime } from "@/lib/locale"
 import { useRole } from "@/lib/useRole"
 import { audienceLabel } from "./AudiencePicker"
+import { BroadcastDelivery } from "./BroadcastDelivery"
 import { broadcastChannelLabel, broadcastHeading, broadcastPillStatus, broadcastStatusLabel } from "./broadcastLabels"
 
 const STATUSES: BroadcastStatus[] = ["sending", "done", "failed", "canceled"]
@@ -46,7 +47,7 @@ export function BroadcastsList() {
     { key: "channels", label: t("admin.notif.broadcast.channels"), sort: "channels", width: 160, cell: (row) => row.Channels.map(broadcastChannelLabel).join(", ") },
     { key: "audience", label: t("admin.notif.broadcast.audience.title"), sort: "audience", width: 200, cell: (row) => audienceLabel(row.Audience) },
     { key: "recipients", label: t("admin.notif.broadcast.col.recipients"), sort: "recipients", width: 130, cell: (row) => row.RecipientCount },
-    { key: "delivery", label: t("admin.notif.broadcast.col.delivery"), sort: "delivered", width: 140, cell: (row) => <span>{row.SentCount} / <span className={row.FailedCount > 0 ? "text-destructive" : undefined}>{row.FailedCount}</span></span> },
+    { key: "delivery", label: t("admin.notif.broadcast.col.delivery"), sort: "delivered", width: 140, cell: (row) => <BroadcastDelivery broadcast={row} /> },
     { key: "status", label: t("admin.notif.logs.status"), sort: "status", width: 140, cell: (row) => <StatusPill status={broadcastPillStatus(row.Status)} label={broadcastStatusLabel(row.Status)} /> },
     { key: "author", label: t("admin.notif.broadcast.col.author"), sort: "author", width: 180, cell: (row) => row.CreatedByName || "—" },
     { key: "created", label: t("admin.notif.logs.created"), sort: "created", firstDesc: true, dim: true, width: 180, cell: (row) => formatListDateTime(row.CreatedAt) },

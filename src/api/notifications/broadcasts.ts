@@ -41,6 +41,8 @@ export type Broadcast = {
   RecipientCount: number
   SentCount: number
   FailedCount: number
+  /** Recipients whose letter was deliberately not sent (a reserved domain); not part of SentCount. Older backends send none. */
+  SkippedCount?: number
   Status: BroadcastStatus
   CreatedAt: string
   FinishedAt: string | null
