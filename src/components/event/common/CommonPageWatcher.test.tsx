@@ -49,21 +49,24 @@ it("continues watching after readable, denied, and readable server verdicts in o
 });
 
 describe("poll interval",()=>{
-    it("never polls a visitor with a visible tab",async()=>{
+    it("asks seldom for a visitor, so a moved start or finish reaches an open page",async()=>{
         vi.useFakeTimers();
-        const fetcher=vi.fn().mockResolvedValue(Response.json({Revision:"r1"}));
+        const fetcher=vi.fn().mockImplementationOnce(async()=>Response.json({Revision:"r1"})).mockImplementation(async()=>Response.json({Revision:"r2"}));
         vi.stubGlobal("fetch",fetcher);
         render(<CommonPageWatcher revision="r1" />);
-        await act(async()=>{await vi.advanceTimersByTimeAsync(600_000);});expect(fetcher).not.toHaveBeenCalled();
+        await act(async()=>{await vi.advanceTimersByTimeAsync(23_900);});expect(fetcher).not.toHaveBeenCalled();
+        await act(async()=>{await vi.advanceTimersByTimeAsync(12_200);});expect(fetcher).toHaveBeenCalledTimes(1);expect(refresh).not.toHaveBeenCalled();
+        await act(async()=>{await vi.advanceTimersByTimeAsync(36_100);});expect(refresh).toHaveBeenCalled();
     });
     it("checks once when the tab becomes visible and not again within 60 s",async()=>{
-        vi.useFakeTimers();
+        // Only the timers of the 60 s gap: the visitor's own poll is left out.
+        vi.useFakeTimers({toFake:["Date"]});
         const fetcher=vi.fn().mockResolvedValue(Response.json({Revision:"r1"}));
         vi.stubGlobal("fetch",fetcher);
         render(<CommonPageWatcher revision="r1" />);
         await act(async()=>{document.dispatchEvent(new Event("visibilitychange"));});expect(fetcher).toHaveBeenCalledTimes(1);
-        await act(async()=>{await vi.advanceTimersByTimeAsync(59_000);document.dispatchEvent(new Event("visibilitychange"));});expect(fetcher).toHaveBeenCalledTimes(1);
-        await act(async()=>{await vi.advanceTimersByTimeAsync(1_000);document.dispatchEvent(new Event("visibilitychange"));});expect(fetcher).toHaveBeenCalledTimes(2);
+        await act(async()=>{vi.setSystemTime(Date.now()+59_000);document.dispatchEvent(new Event("visibilitychange"));});expect(fetcher).toHaveBeenCalledTimes(1);
+        await act(async()=>{vi.setSystemTime(Date.now()+1_000);document.dispatchEvent(new Event("visibilitychange"));});expect(fetcher).toHaveBeenCalledTimes(2);
     });
     it("polls every 3 s while a staff preview grant is active",async()=>{
         vi.useFakeTimers();
@@ -74,12 +77,12 @@ describe("poll interval",()=>{
         await act(async()=>{await vi.advanceTimersByTimeAsync(100);});expect(fetcher).toHaveBeenCalledTimes(1);
         await act(async()=>{await vi.advanceTimersByTimeAsync(3_000);});expect(fetcher).toHaveBeenCalledTimes(2);
     });
-    it("stops polling when the grant goes away",async()=>{
+    it("goes back to the visitor's pace when the grant goes away",async()=>{
         vi.useFakeTimers();
         const fetcher=vi.fn().mockResolvedValue(Response.json({Revision:"r1"}));
         vi.stubGlobal("fetch",fetcher);
         const view=render(<CommonPageWatcher revision="r1" staffPreview />);
         view.rerender(<CommonPageWatcher revision="r1" />);
-        await act(async()=>{await vi.advanceTimersByTimeAsync(60_000);});expect(fetcher).not.toHaveBeenCalled();
+        await act(async()=>{await vi.advanceTimersByTimeAsync(20_000);});expect(fetcher).not.toHaveBeenCalled();
     });
 });
