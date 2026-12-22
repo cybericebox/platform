@@ -99,8 +99,11 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     const axis = line * 2.6, labels = named ? Math.min(size.width * 0.32, nameLine * 8) : line * 0.4;
     const box = {left: axis, top: line * 0.6, width: Math.max(10, size.width - axis - labels - line * 0.6), height: Math.max(10, size.height - line * 2.2)};
     // A narrow plot (a phone) keeps three time labels: five would run into each other.
-    const labelsFit = Math.floor(box.width / (measureName("00:00", metrics.caption) * 1.5));
-    const timeSteps = labelsFit >= 5 ? [0, 0.25, 0.5, 0.75, 1] : labelsFit >= 3 ? [0, 0.5, 1] : [0, 1];
+    // The width of a label is measured from a hidden one of the same font (the real glyphs, not an estimate); each needs
+    // about one more label of air beside it. A plot narrower than two labels shows only the last one.
+    const labelWidth = labelSize.width || measureName("00:00", metrics.caption);
+    const labelsFit = Math.floor(box.width / (labelWidth * 1.9));
+    const timeSteps = labelsFit >= 5 ? [0, 0.25, 0.5, 0.75, 1] : labelsFit >= 3 ? [0, 0.5, 1] : box.width >= labelWidth * 2.4 ? [0, 1] : [1];
     const stop = chartStop(start, end, frozen ? Date.parse(frozen) : null);
     const background = liveChartBackground(widget, event, theme);
     const palette = useMemo(() => teamColors(results, background), [results, background]);
@@ -116,7 +119,7 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     return <div className="live-chart" data-live={theme}>
         {caption !== null && <h2>{caption}</h2>}
         <div className="live-chart__plot" ref={ref}>
-            <span className="live-chart__probe" ref={labelRef} aria-hidden="true">0</span>
+            <span className="live-chart__probe live-chart__time" ref={labelRef} aria-hidden="true">00:00</span>
             {!hasData ? <EmptyState compact message={t(event.Participation === 1 ? "live.chart.empty" : "live.chart.emptyParticipants")} /> : size.width > 0 && <>
                 <svg width={size.width} height={size.height} role="img" aria-label={event.Participation === 1 ? t("live.chart.teamsAria") : t("live.chart.participantsAria")}>
                     {[0, 0.25, 0.5, 0.75, 1].map(step => <line key={step} className="live-chart__grid" x1={box.left} x2={box.left + box.width} y1={box.top + box.height * (1 - step)} y2={box.top + box.height * (1 - step)} />)}

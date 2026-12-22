@@ -452,3 +452,34 @@ describe("a phone", () => {
         expect(blocks.map(block => block.className.match(/live-widget--(title|chart|table)/)?.[1])).toEqual(["title", "chart", "table"]);
     });
 });
+
+describe("chart time labels", () => {
+    // The hidden label (the width probe) is 60 px wide; the plot is as wide as the test says.
+    function stubPlot(width: number) {
+        vi.stubGlobal("ResizeObserver", class {
+            constructor(private readonly callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                const probe = target.classList.contains("live-chart__probe");
+                this.callback([{target, contentRect: {width: probe ? 60 : width, height: probe ? 18 : 300}} as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+            }
+            unobserve() {}
+            disconnect() {}
+        });
+    }
+    const labels = (container: HTMLElement) => container.querySelectorAll(".live-chart__time:not(.live-chart__probe)").length;
+
+    it("keeps only the labels that do not touch each other", async () => {
+        const widget = only({type: "chart", w: 8, h: 4});
+        stubPlot(1400);
+        expect(labels((await mount(widget, true)).container)).toBe(5);
+        cleanup();
+        stubPlot(700);
+        expect(labels((await mount(widget, true)).container)).toBe(3);
+        cleanup();
+        stubPlot(300);
+        expect(labels((await mount(widget, true)).container)).toBeLessThanOrEqual(2);
+        cleanup();
+        stubPlot(110);
+        expect(labels((await mount(widget, true)).container)).toBe(1);
+    });
+});
