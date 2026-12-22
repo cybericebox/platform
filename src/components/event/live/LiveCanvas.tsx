@@ -17,6 +17,7 @@ import {useChartMotion, useCountTo, useRowMotion} from "./useLiveMotion";
 import type {ChartTarget} from "./liveMotion";
 import {teamChartSlots, teamColors} from "@/components/event/charts/teamColors";
 import {liveSampleSpan} from "./liveSample";
+import {liveRatingEvent, liveRatingRows, liveRatingText, liveSampleRating, type LiveRating} from "./liveRating";
 import {LiveQR} from "./LiveQR";
 import {LiveList, measureName, useElementSize, type LiveMetrics} from "./LiveParts";
 import {liveAlign, LiveClock, LiveFactsBlock, LivePodium, LiveStagesBlock} from "./LiveBlocks";
@@ -248,10 +249,12 @@ function progressShare(cells: number): number {
     return cells === 2 ? 0.27 : cells === 1 ? 0.32 : 0;
 }
 
-function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, pointsChars, event, highlight, marker, images, legend, paint, barMax, progress}: {
+function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rankChars, pointsChars, event, highlight, marker, images, legend, paint, barMax, progress}: {
     rows: LiveTeamRow[]; pinned: number;
     // The reader's own team: marked in the rows, and `below` standing after them when it is not on this page; `masked`: its points are withheld from it.
-    own: {id: string | null; below: LiveTeamRow | null; masked: boolean}; width: number; rowHeight: number; metrics: LiveMetrics; rankChars: number; pointsChars: number; event: PublicEventInfo;
+    own: {id: string | null; below: LiveTeamRow | null; masked: boolean};
+    // The overall rating: the points column is the rating with the points beside it; `pick` opens the parts of a team (a page).
+    rating: {pick: ((id: string) => void) | null; picked: string | null} | null; width: number; rowHeight: number; metrics: LiveMetrics; rankChars: number; pointsChars: number; event: PublicEventInfo;
     highlight: LiveHighlight; marker: LiveMarker; images: string[] | null;
     // “Chart legend”: the line colour of each team the chart draws.
     legend: Map<string, string> | null;
@@ -284,7 +287,7 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
     useRowMotion(body, `${rowHeight}:${width}`);
     return <table className={`live-table${medals ? " live-table--medals" : highlight === "none" ? " live-table--plain" : ""}`} style={{"--live-row-font": `${fit.font}px`} as CSSProperties}>
         <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: fit.pointsWidth}} />}{flags && <col style={{width: cellWidth}} />}</colgroup>
-        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{t("live.table.points")}</th>{flags && <th>{t("live.table.flags")}</th>}</tr></thead>
+        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{t(rating ? "live.table.rating" : "live.table.points")}</th>{flags && <th>{t("live.table.flags")}</th>}</tr></thead>
         <tbody ref={body} style={{fontSize: fit.font}}>{(own.below ? [...rows, own.below] : rows).map((team, index) => {
             const mine = own.id !== null && team.TeamID === own.id;
             const hiddenPoints = mine && own.masked;
@@ -294,7 +297,7 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
             <td className={fit.names[index].lines === 2 ? "live-table__name is-wrap" : "live-table__name"} style={{fontSize: fit.names[index].font}} title={team.TeamName}>
                 {legend?.has(team.TeamID) && <i className="live-table__legend" style={{background: legend.get(team.TeamID)}} aria-hidden="true" />}
                 {progress.initials && <i className="live-table__avatar" style={{"--live-avatar": paint.get(team.TeamID) ?? "var(--ib-live-other)"} as CSSProperties} aria-hidden="true">{liveInitials(team.TeamName)}</i>}
-                {team.TeamName}
+                {rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}
                 {barMax !== null && !pointsCell && <span className="live-table__bar" aria-hidden="true"><i style={{"--live-bar": Math.max(0, Math.min(1, team.Points / barMax))} as CSSProperties} /></span>}
             </td>
             {pointsCell ? <td className="live-table__progress" style={{paddingInline: pad}}>
@@ -303,7 +306,8 @@ function TableColumn({rows, pinned, own, width, rowHeight, metrics, rankChars, p
                     <b style={{fontSize: pointsFont}}><CountedPoints points={team.Points} max={barMax} /></b>
                 </span>
                 <span className="live-table__track"><i style={{"--live-bar": Math.max(0, Math.min(1, team.Points / barMax))} as CSSProperties} /></span>
-            </td> : <td className="live-table__points">{hiddenPoints ? "–" : <CountedPoints points={team.Points} />}</td>}
+            </td> : rating ? <td className="live-table__points">{hiddenPoints ? "–" : <><b>{liveRatingText(team.Points)}</b>{"Beside" in team && <small>{livePoints(Number(team.Beside))}</small>}</>}</td>
+                : <td className="live-table__points">{hiddenPoints ? "–" : <CountedPoints points={team.Points} />}</td>}
             {flags && <LiveFlagsCell solved={team.Solved} tasks={progress.flagsTasks} mode={flagsMode} square={square} font={cellFont} pad={pad} />}
         </tr>;})}</tbody>
     </table>;
@@ -333,6 +337,23 @@ function LiveFlagsCell({solved, tasks, mode, square, font, pad}: {solved: number
     </td>;
 }
 
+// The standing of one team in every part that counts: the rating and the place in it. A page shows it over the table.
+function RatingParts({rating, teamID, onClose}: {rating: LiveRating; teamID: string; onClose: () => void}) {
+    const entry = rating.Entries.find(item => item.TeamID === teamID);
+    useEffect(() => {
+        const close = (event: KeyboardEvent) => {if (event.key === "Escape") onClose();};
+        document.addEventListener("keydown", close);
+        return () => document.removeEventListener("keydown", close);
+    }, [onClose]);
+    if (!entry) return null;
+    return <div className="live-rating-parts" role="group" aria-label={entry.NameHidden ? t("scoreboard.nameHidden") : entry.TeamName}>
+        {rating.Scopes.map(scope => {
+            const part = entry.Parts.find(item => item.PartID === scope.PartID);
+            return <p key={scope.PartID}><span>{scope.Name}</span>{part ? <><b>{liveRatingText(part.Rating)}</b><small>{t("live.table.partPlace", {place: part.Place})}</small></> : <small>{t("live.table.noPart")}</small>}</p>;
+        })}
+    </div>;
+}
+
 // The places a table shows: “Start from place 4” skips the podium, “Top
 // N only” stops after N places (no paging past them).
 export function liveTableSource<T>(teams: T[], props: LiveWidget["props"]): {rows: T[]; offset: number} {
@@ -348,10 +369,16 @@ function liveTableEmptyKey(teamEvent: boolean, onPodium: boolean): string {
 }
 
 function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, paint}: {widget: LiveWidget; event: PublicEventInfo; results?: ManageResultsSnapshot; now: number; metrics: LiveMetrics; edit: boolean; suffix: string; legend: Map<string, string> | null; paint: Map<string, string>}) {
-    const teams = results?.Scoreboard ?? [];
-    const {rows: source, offset} = liveTableSource(teams, widget.props);
     // A reader of a page turns the pages by hand and finds the own team; a phone shows the whole list.
     const reader = useContext(LiveReaderContext);
+    // The overall rating instead of the points (a table with the switch): for the whole event, or for one part the reader picks.
+    const ratingOn = widget.props.rating === true;
+    const [scope, setScope] = useState(liveRatingEvent);
+    const [picked, setPicked] = useState<string | null>(null);
+    const rating = ratingOn ? results?.Rating ?? (edit ? liveSampleRating(results?.Scoreboard ?? []) : undefined) : undefined;
+    const ratingRows = useMemo(() => rating ? liveRatingRows(rating, scope) : [], [rating, scope]);
+    const teams: LiveTeamRow[] = ratingOn ? ratingRows : results?.Scoreboard ?? [];
+    const {rows: source, offset} = liveTableSource(teams, widget.props);
     const manual = reader !== null && !edit;
     const [turned, setTurned] = useState(0);
     const wholeList = manual && reader.stack;
@@ -373,10 +400,14 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
     const ownBelow = ownRow && !ownMasked && !view.rows.some(team => team.TeamID === ownRow.TeamID) ? ownRow : null;
     // The room of that row is kept while the table has pages or the own team is outside it, so the rows do not change size when a page turns.
     const ownRoom = !!ownRow && !ownMasked && (paged || !source.some(team => team.TeamID === ownRow.TeamID));
-    const title = captionOf(widget, t("live.table.title", {suffix}));
+    const title = captionOf(widget, ratingOn ? t("live.table.ratingTitle") : t("live.table.title", {suffix}));
     const range = t("live.table.range", {from: view.from + offset, to: view.to + offset, total: offset + source.length});
     const caption = title === null ? null : <>
         <span>{title}</span>
+        {ratingOn && manual && rating && rating.Scopes.length > 1 && <select className="live-list__scope" aria-label={t("live.table.ratingFor")} value={scope} onChange={event => {setScope(event.target.value); setPicked(null); setTurned(0);}}>
+            <option value={liveRatingEvent}>{t("live.table.ratingEvent")}</option>
+            {rating.Scopes.map(item => <option key={item.PartID} value={item.PartID}>{item.Name}</option>)}
+        </select>}
         {paged && (manual && !wholeList
             ? <span className="live-list__pager">
                 <button type="button" aria-label={t("live.table.prev")} disabled={page <= 0} onClick={() => setTurned(page - 1)}><ChevronLeft aria-hidden="true" /></button>
@@ -386,25 +417,26 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
             : <span className="live-list__range">{range}</span>)}
     </>;
     const rankChars = String(teams.at(-1)?.Rank ?? 1).length;
-    const pointsChars = Math.max(...teams.map(team => livePoints(team.Points).length), 1);
+    const pointsChars = ratingOn ? Math.max(...ratingRows.map(team => liveRatingText(team.Points).length + livePoints(team.Beside).length * 0.7 + 1), 5) : Math.max(...teams.map(team => livePoints(team.Points).length), 1);
     const split = Array.from({length: columns}, (_, index) => view.rows.slice(index * pageSize, (index + 1) * pageSize));
     const highlight = liveHighlightOf(widget);
     const marker = liveMarkerOf(widget);
     const images = livePlaceImages(widget);
     const shownLegend = widget.props.showLegend === true ? legend : null;
-    const barMax = widget.props.showBars === true ? liveMaxPoints(results) : null;
+    const barMax = widget.props.showBars === true && !ratingOn ? liveMaxPoints(results) : null;
     const progress: LiveTableProgress = {
         bars: barMax === null ? null : widget.props.barsAt === "points" ? "points" : "name",
-        flagsTasks: widget.props.showFlags === true ? Math.max(0, results?.Tasks ?? 0) : 0,
+        flagsTasks: widget.props.showFlags === true && !ratingOn ? Math.max(0, results?.Tasks ?? 0) : 0,
         initials: widget.props.showInitials === true,
     };
-    return <LiveList caption={caption} rows={pageSize + (ownRoom ? 1 : 0)} header metrics={metrics} empty={source.length ? null : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
+    return <LiveList caption={caption} rows={pageSize + (ownRoom ? 1 : 0)} header metrics={metrics} empty={source.length ? null : ratingOn ? t("live.table.ratingEmpty") : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
         {(geometry, width) => {
             const gap = columns > 1 ? metrics.body * 1.2 : 0;
             const columnWidth = (width - gap * (columns - 1)) / columns;
             return <div className="live-table-columns" style={{gap}}>
-                {split.map((rows, index) => <TableColumn key={index} rows={rows} pinned={index === 0 ? view.pinned : 0} own={{id: ownID, below: index === 0 ? ownBelow : null, masked: ownMasked}} width={columnWidth} rowHeight={geometry.rowHeight}
+                {split.map((rows, index) => <TableColumn key={index} rows={rows} pinned={index === 0 ? view.pinned : 0} own={{id: ownID, below: index === 0 ? ownBelow : null, masked: ownMasked}} rating={ratingOn ? {pick: manual && rating && rating.Scopes.length > 1 ? (id => setPicked(current => current === id ? null : id)) : null, picked} : null} width={columnWidth} rowHeight={geometry.rowHeight}
                     metrics={metrics} rankChars={rankChars} pointsChars={pointsChars} event={event} highlight={highlight} marker={marker} images={images} legend={shownLegend} paint={paint} barMax={barMax} progress={progress} />)}
+                {picked && rating && <RatingParts rating={rating} teamID={picked} onClose={() => setPicked(null)} />}
             </div>;
         }}
     </LiveList>;

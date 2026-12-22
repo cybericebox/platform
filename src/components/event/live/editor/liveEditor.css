@@ -153,6 +153,9 @@
 .event-live-settings__section+.event-live-settings__section{padding-top:var(--ib-3);border-top:1px solid var(--ib-line)}
 .event-live-switch{display:flex;align-items:flex-start;gap:6px}
 .event-live-switch .ib-switch{flex:1;min-width:0}
+.event-live-weights{display:grid;gap:.5rem;margin:0;padding:0;list-style:none}
+.event-live-weights li{display:grid;grid-template-columns:minmax(0,1fr) 5rem;gap:.25rem .75rem;align-items:center}
+.event-live-weights li>small{grid-column:1 / -1}
 .event-live-field__warning{color:var(--ib-warn)}
 .event-live-logos-editor .event-block-state{--event-block-state-h:96px}
 .event-live-logo-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}

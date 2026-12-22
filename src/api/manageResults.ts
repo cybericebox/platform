@@ -12,6 +12,15 @@ const scoreboardEntrySchema = z.object({
     Rank: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().optional(), Points: z.number().int(), Solved: z.number().int().default(0),
 }).transform(entry => entry.NameHidden ? {...entry, TeamName: t("scoreboard.nameHidden")} : entry);
 const timelineEntrySchema = z.object({EventTeamID: id, EventChallengeID: id, ChallengeName: z.string(), Points: z.number().int(), SolvedAt: z.string()});
+// The overall rating of the event: the parts that count (only those that have begun and have a weight) and the teams
+// ranked by it, each with its standing in every part it takes part in.
+const ratingSchema = z.object({
+    Scopes: z.array(z.object({PartID: id, Name: z.string(), Weight: z.number().int()})),
+    Entries: z.array(z.object({
+        Place: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().default(false), Rating: z.number(), Points: z.number().int(),
+        Parts: z.array(z.object({PartID: id, Points: z.number().int(), Rating: z.number(), Place: z.number().int()})).nullish().transform(value => value ?? []),
+    })),
+});
 export const freezeSchema = z.object({
     Enabled: z.boolean(), FrozenAt: z.string().nullable(), FinishAt: z.string().nullable(), OpenedAt: z.string().nullable(),
     Active: z.boolean(), Applied: z.boolean().default(false),
@@ -28,6 +37,8 @@ export const resultsSnapshotSchema = z.object({
     MaxPoints: z.number().int().optional(),
     // Ready numbers about the solves for a reader who gets no solve list (a screen or a results block).
     Facts: z.object({Solves: z.number().int(), SolvedTasks: z.number().int(), FirstSolve: timelineEntrySchema.nullish()}).nullish(),
+    // The overall rating; absent while no part counts in it, and for a screen whose table does not ask for it.
+    Rating: ratingSchema.nullish(),
     // The event state the cut was made for (a screen shows its own screen per state); absent for staff.
     Scene: z.enum(["before", "running", "frozen", "finished"]).optional(),
     Freeze: freezeSchema.default(noFreeze),

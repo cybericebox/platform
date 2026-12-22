@@ -22,11 +22,13 @@ export const StageSchema = z.object({
     First: z.boolean().default(false), Last: z.boolean().default(false),
     // The lead the platform computes for the labs that open with this stage (0 when unknown): their deploy starts that long before OpensAt.
     DeployLeadMinutes: z.number().int().default(0),
+    // The weight of the part in the overall rating of the event: 0 keeps it out.
+    RatingWeight: z.number().int().min(0).max(100).default(1),
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
 export type StageCreateInput = {Name: string; OpensAt: string; ClosesAt: string; StartMode?: number; CountdownSeconds?: number; OpensWithEvent?: boolean; ClosesWithEvent?: boolean};
-export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean}>;
+export type StageUpdateInput = Partial<{Name: string; OpensAt: string; ClosesAt: string; StartMode: number; CountdownSeconds: number; OpensWithEvent: boolean; ClosesWithEvent: boolean; LabRetentionMinutes: number | null; CloseNow: boolean; RatingWeight: number; ConfirmRating: boolean}>;
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
