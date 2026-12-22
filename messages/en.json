@@ -6207,5 +6207,6 @@
   "content.results.preview": "The results screen will be here.",
   "manage.live.brand.imageHint": "PNG, JPEG, WebP or GIF · up to 5 MB",
   "content.results.closed": "The results are not available",
-  "content.results.loadFailed": "The results could not be loaded."
+  "content.results.loadFailed": "The results could not be loaded.",
+  "manage.live.screens.inUse": "The screen is on the page «{page}»."
 }

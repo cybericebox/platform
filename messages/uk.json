@@ -6207,5 +6207,6 @@
   "content.results.preview": "Тут буде екран результатів.",
   "manage.live.brand.imageHint": "PNG, JPEG, WebP або GIF · до 5 МБ",
   "content.results.closed": "Результати недоступні",
-  "content.results.loadFailed": "Не вдалося завантажити результати."
+  "content.results.loadFailed": "Не вдалося завантажити результати.",
+  "manage.live.screens.inUse": "Екран стоїть на сторінці «{page}»."
 }
