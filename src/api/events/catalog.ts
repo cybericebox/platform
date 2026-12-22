@@ -38,11 +38,11 @@ export type Event = {
   InfrastructureAllowed?: boolean
   CreatedAt: string
   UpdatedAt: string
-  /** Who heads the event (the admin list and card). */
+  /** Who owns the event (the admin list and card). */
   Head?: EventHead
 }
 
-/** The one head of an event. Assigned is false while there is none; InvitedEmail names an invitation that waits. */
+/** The one owner of an event. Assigned is false while there is none; InvitedEmail names an invitation that waits. */
 export type EventHead = { Email: string; FirstName: string; LastName: string; Assigned: boolean; Inactive: boolean; InvitedEmail: string }
 
 /** A row of the admin list: the event with its counts (null/absent while the backend does not send them). */
@@ -57,7 +57,7 @@ export type EventInput = {
 
 /** Creation-only fields: the infrastructure flag cannot change after creation. */
 export type EventCreateInput = EventInput & {
-  /** The one head of the event: an account, or an invitation when there is none yet. */
+  /** The one owner of the event, never changed later: an account, or an invitation when there is none yet. */
   HeadEmail: string
   /** Copy the schedule, settings, moderators and observers of this event (name, tag and start come from the body). */
   CopyFromEventID?: string
@@ -126,9 +126,9 @@ export async function getInfrastructureAvailable(): Promise<boolean> {
   return status.Available && status.Healthy !== false
 }
 
-/** PUT /api/events/:id/manage/head: pass the role of the head on; Pending means an invitation waits. */
-export async function setEventHead(id: string, input: { Email: string; KeepPrevious: boolean; Reason: string }): Promise<{ Email: string; Pending: boolean }> {
-  return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, input)
+/** PUT /api/events/:id/manage/head: name the owner of an event that has none (a mistyped invitation); Pending means an invitation waits. */
+export async function setEventHead(id: string, email: string): Promise<{ Email: string; Pending: boolean }> {
+  return apiPut<{ Email: string; Pending: boolean }>(`${BASE}/${id}/manage/head`, { Email: email })
 }
 
 /** PUT /api/events/:id */
