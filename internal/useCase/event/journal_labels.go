@@ -51,7 +51,7 @@ var objectKinds = map[string]string{
 // factKind says what an id in a fact by its name names; "" for an id the log does not name (an event, a file, a lab).
 func factKind(key string) string {
 	switch {
-	case strings.HasSuffix(key, "team_id"):
+	case strings.HasSuffix(key, "team_id") || strings.HasSuffix(key, "team_ids"):
 		return "team"
 	case strings.HasSuffix(key, "challenge_id"):
 		return "challenge"
@@ -63,7 +63,7 @@ func factKind(key string) string {
 		return "stage"
 	case key == "form_id":
 		return "form"
-	case strings.HasSuffix(key, "user_id") || key == "captain_id":
+	case strings.HasSuffix(key, "user_id") || key == "captain_id" || key == "person":
 		return "person"
 	}
 	return ""
@@ -78,13 +78,20 @@ func (c *labelCollector) facts(raw []byte) {
 		return
 	}
 	for key, value := range facts {
-		s, ok := value.(string)
-		if !ok {
+		kind := factKind(key)
+		if kind == "" {
 			continue
 		}
-		if kind := factKind(key); kind != "" {
-			if id, err := uuid.FromString(s); err == nil {
-				c.add(kind, id)
+		// A fact is one id or a list of ids (the teams added to a part).
+		values, isList := value.([]any)
+		if !isList {
+			values = []any{value}
+		}
+		for _, one := range values {
+			if s, ok := one.(string); ok {
+				if id, err := uuid.FromString(s); err == nil {
+					c.add(kind, id)
+				}
 			}
 		}
 	}
