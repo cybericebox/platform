@@ -80,8 +80,8 @@ JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = ca.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
-    FROM (SELECT a.effective_correct, a.received_at,
+    SELECT count(*) FILTER (WHERE x.judged_wrong AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
+    FROM (SELECT a.effective_correct, a.judged_wrong, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
           WHERE a.team_challenge_id = ca.team_challenge_id) x

@@ -157,20 +157,21 @@ WHERE LEAST(x.last_seen_at, y.last_seen_at) - GREATEST(x.first_seen_at, y.first_
 GROUP BY x.user_id, x.team_id, x.surface, x.network, y.network;
 
 -- name: ListFairplayBehaviourPairs :many
--- Pairs of teams of the event whose play also matches: the same wrong answer (normalized, at least 6 characters) to the
+-- Pairs of teams of the event whose play also matches: the same wrong answer (judged wrong: an answer that waits for a person,
+-- is credited or is returned is none; normalized, at least 6 characters) to the
 -- same task, or solves of the same task within 60 seconds (the signals of anti-cheat.md). team_a < team_b. Bounded: only
 -- what happened after since, and at most 1000 pairs of each kind.
 (SELECT LEAST(a.event_team_id, b.event_team_id)::uuid AS team_a,
         GREATEST(a.event_team_id, b.event_team_id)::uuid AS team_b,
         'shared_wrong'::text AS reason
- FROM challenge_attempts a
+ FROM effective_challenge_attempts a
           JOIN team_challenges ta ON ta.id = a.team_challenge_id
-          JOIN challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND NOT b.correct
+          JOIN effective_challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND b.judged_wrong AND NOT b.automatic_correct
           JOIN team_challenges tb ON tb.id = b.team_challenge_id AND tb.event_challenge_id = ta.event_challenge_id
  WHERE a.event_id = sqlc.arg(event_id)
    AND a.created_at >= sqlc.arg(since)::timestamptz
    AND b.created_at >= sqlc.arg(since)::timestamptz
-   AND NOT a.correct
+   AND a.judged_wrong AND NOT a.automatic_correct
    AND length(btrim(a.answer)) >= 6
    AND lower(btrim(a.answer)) = lower(btrim(b.answer))
  GROUP BY 1, 2
