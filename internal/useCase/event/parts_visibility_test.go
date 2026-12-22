@@ -1,6 +1,7 @@
 package event
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 )
 
 // A big task of a part for chosen teams is not named on a public screen while the part is not over; after it, the ordinary rule.
@@ -34,30 +36,19 @@ func TestBigTaskOfAChosenPartIsNamedOnlyWhenThePartIsOver(t *testing.T) {
 	}
 }
 
-func TestSecretPartsAreChosenPartsThatAreNotOver(t *testing.T) {
+// A part for chosen teams is in the public rating as any other: the finalists and the hall read the standings of the final.
+func TestRatingKeepsAChosenPart(t *testing.T) {
 	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
-	stage := func(mode eventModel.ParticipantsMode, opens, closes time.Duration) eventModel.Stage {
-		return eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: "P", OpensAt: at.Add(opens), ClosesAt: at.Add(closes), ParticipantsMode: mode}
-	}
-	everybody := stage(eventModel.ParticipantsEverybody, -time.Hour, time.Hour)
-	runningChosen := stage(eventModel.ParticipantsChosen, -time.Hour, time.Hour)
-	laterChosen := stage(eventModel.ParticipantsChosen, time.Hour, 2*time.Hour)
-	overChosen := stage(eventModel.ParticipantsChosen, -3*time.Hour, -time.Hour)
-	secret := secretParts([]eventModel.Stage{everybody, runningChosen, laterChosen, overChosen}, at)
-	if secret[everybody.ID] || !secret[runningChosen.ID] || !secret[laterChosen.ID] || secret[overChosen.ID] {
-		t.Fatalf("secret = %v", secret)
-	}
-	entries := []RatingEntryView{{TeamID: uuid.Must(uuid.NewV7()), Parts: []RatingPartView{{PartID: everybody.ID}, {PartID: runningChosen.ID}, {PartID: overChosen.ID}}}}
-	got := withoutSecretParts(entries, secret)
-	if len(got[0].Parts) != 2 || got[0].Parts[0].PartID != everybody.ID || got[0].Parts[1].PartID != overChosen.ID {
-		t.Fatalf("parts of a public row = %+v", got[0].Parts)
-	}
-	if len(entries[0].Parts) != 3 {
-		t.Fatal("the shared read must not be cut in place")
+	final := eventModel.Stage{ID: uuid.Must(uuid.NewV7()), Name: "Final", OpensAt: at.Add(-time.Hour), ClosesAt: at.Add(time.Hour),
+		ParticipantsMode: eventModel.ParticipantsChosen, RatingWeight: 1}
+	entries := []RatingEntryView{{TeamID: uuid.Must(uuid.NewV7()), Parts: []RatingPartView{{PartID: final.ID}}}}
+	got := buildRating(entries, []eventModel.Stage{final}, nil, eventConfigModel.ResultsSettings{}, participantVisibility{ownPoints: true}, nil, true)
+	if got == nil || len(got.Scopes) != 1 || got.Scopes[0].Name != "Final" || len(got.Entries[0].Parts) != 1 {
+		t.Fatalf("rating = %+v", got)
 	}
 }
 
-func TestLiveScreenNamesNoSecretPart(t *testing.T) {
+func TestLiveScreenDoesNotNameAPartThatWaitsForItsButton(t *testing.T) {
 	at := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	pressed := at.Add(-time.Minute)
 	stages := []eventModel.Stage{
@@ -68,10 +59,10 @@ func TestLiveScreenNamesNoSecretPart(t *testing.T) {
 		{Name: "Pressed", OpensAt: at.Add(time.Hour), ClosesAt: at.Add(3 * time.Hour), StartMode: eventModel.StartByButton, StartedAt: &pressed},
 	}
 	var names []string
-	for _, stage := range toLiveScreenStages(publicStages(stages, at)) {
+	for _, stage := range toLiveScreenStages(publicStages(stages)) {
 		names = append(names, stage.Name)
 	}
-	if len(names) != 3 || names[0] != "Old final" || names[1] != "Qualifying" || names[2] != "Pressed" {
+	if slices.Sort(names); !slices.Equal(names, []string{"Final", "Old final", "Pressed", "Qualifying"}) {
 		t.Fatalf("the screen names %v", names)
 	}
 }
