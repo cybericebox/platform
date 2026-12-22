@@ -1,7 +1,7 @@
 "use client";
 
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
-import {useEffect, useId, useRef, type ReactNode} from "react";
+import {useId, useRef, type ReactNode, useLayoutEffect} from "react";
 import {X} from "lucide-react";
 import {t} from "@/i18n/t";
 
@@ -23,7 +23,8 @@ export function DialogModal({open, onClose, title, description, size = "sm", foo
     const ref = useRef<HTMLDialogElement>(null);
     const titleID = useId();
     const opener = useRef<Element | null>(null);
-    useEffect(() => {
+    // A layout effect: the content is in the DOM only in an open dialog, never a moment before it.
+    useLayoutEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
         if (open && !dialog.open) {
