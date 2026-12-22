@@ -230,6 +230,7 @@ func standingOf(team eventTeamModel.EventTeam) taskAccessModel.Standing {
 func taskPlacement(place teamChallengeRepo.Place, now time.Time) taskAccessModel.Placement {
 	opened := eventExerciseModel.EventExercise{OpenMode: place.OpenMode, OpenAt: place.OpenAt, OpenedAt: place.OpenedAt}.IsOpen(now)
 	return taskAccessModel.Placement{
+		Unscheduled:   place.OpenMode == eventExerciseModel.OpenNotChosen,
 		NotOpen:       !opened,
 		ByButton:      place.OpenMode == eventExerciseModel.OpenByButton,
 		WaitsForAfter: !place.AfterDone,

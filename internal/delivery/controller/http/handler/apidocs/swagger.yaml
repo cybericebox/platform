@@ -2090,14 +2090,35 @@ definitions:
       Override:
         $ref: '#/definitions/event.updateScoringProfileRequest'
     type: object
-  event.bulkExerciseVisibilityRequest:
+  event.bulkExerciseShowingRequest:
     properties:
+      CloseAfterSeconds:
+        type: integer
+      CloseAt:
+        description: 'CloseAt or CloseAfterSeconds (after the module showed) or neither:
+          to the end of the event.'
+        type: string
       ExerciseIDs:
         items:
           type: string
         type: array
-      Published:
-        type: boolean
+      OpenAfterSeconds:
+        description: OpenAfterSeconds is required for OpenMode 3 and refused otherwise.
+        type: integer
+      OpenAt:
+        description: OpenAt is required for OpenMode 1 and refused otherwise.
+        type: string
+      OpenMode:
+        description: |-
+          OpenMode: 0 at the start (of the part or the event), 1 at OpenAt, 2 by the button, 3 OpenAfterSeconds after the
+          start, 4 not chosen (the module never shows).
+        enum:
+        - 0
+        - 1
+        - 2
+        - 3
+        - 4
+        type: integer
     type: object
   event.bulkUpdateChallengeScoringRequest:
     properties:
@@ -2680,6 +2701,9 @@ definitions:
         type: number
       ChallengeCount:
         type: integer
+      CloseAfterSeconds:
+        type: integer
+        x-nullable: true
       CloseAt:
         type: string
       CreatedAt:
@@ -2717,6 +2741,12 @@ definitions:
         description: Narrative is the cover and the story of the pinned version.
       NoAgentFits:
         type: boolean
+      OpenAfterSeconds:
+        description: |-
+          OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting; ShownAt is when the module shows
+          as it counts now (null: not known).
+        type: integer
+        x-nullable: true
       OpenAt:
         type: string
       OpenMode:
@@ -2745,10 +2775,13 @@ definitions:
         description: 'W4: version N is the catalog version ordinal, not the event
           revision.'
         type: string
+      ShownAt:
+        type: string
+        x-nullable: true
       SortOrder:
         description: |-
-          SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
-          comes after) are the place of the big task in the event.
+          SortOrder, OpenMode (0 at the start, 1 at OpenAt, 2 by the button, 3 after the start, 4 not chosen), OpenAt,
+          CloseAt and After (the big tasks it comes after) are the place of the big task in the event.
         type: integer
       StageID:
         description: StageID is the stage the set belongs to; null lives for the whole
@@ -3349,20 +3382,6 @@ definitions:
           are not counted).
         type: integer
     type: object
-  event.hiddenTasksResponse:
-    properties:
-      Finished:
-        type: boolean
-      Hidden:
-        type: integer
-      Intended:
-        description: 'Intended: the organisers declared exactly this hidden set intended.'
-        type: boolean
-      Total:
-        description: Total is every task of the event; Hidden the ones participants
-          will not see that no schedule explains.
-        type: integer
-    type: object
   event.hintCostRequest:
     properties:
       Cost:
@@ -3935,6 +3954,30 @@ definitions:
         type: array
       TeamID:
         type: string
+    type: object
+  event.moduleShowingResponse:
+    properties:
+      AwaitingButton:
+        type: boolean
+      Finished:
+        type: boolean
+      Modules:
+        description: Modules is every active module of the event; Unscheduled the
+          ones nobody chose a time for.
+        type: integer
+      NextShowAt:
+        type: string
+        x-nullable: true
+      Started:
+        type: boolean
+      Unscheduled:
+        items:
+          type: string
+        type: array
+      Visible:
+        description: 'Visible modules now; NextShowAt the first planned one; AwaitingButton:
+          one waits for a button.'
+        type: integer
     type: object
   event.notificationSubscriptionResponse:
     properties:
@@ -5250,19 +5293,28 @@ definitions:
         items:
           type: string
         type: array
+      CloseAfterSeconds:
+        type: integer
       CloseAt:
-        description: CloseAt is optional and follows OpenAt when both are set.
+        description: 'CloseAt or CloseAfterSeconds (after the module showed) or neither:
+          to the end of the event.'
         type: string
+      OpenAfterSeconds:
+        description: OpenAfterSeconds is required for OpenMode 3 and refused otherwise.
+        type: integer
       OpenAt:
         description: OpenAt is required for OpenMode 1 and refused otherwise.
         type: string
       OpenMode:
-        description: 'OpenMode: 0 opens with its part (or the event), 1 at OpenAt,
-          2 by the button.'
+        description: |-
+          OpenMode: 0 at the start (of the part or the event), 1 at OpenAt, 2 by the button, 3 OpenAfterSeconds after the
+          start, 4 not chosen (the module never shows).
         enum:
         - 0
         - 1
         - 2
+        - 3
+        - 4
         type: integer
       SortOrder:
         description: SortOrder is the order among the big tasks (0..10000, lower first).
@@ -5273,11 +5325,6 @@ definitions:
       StageID:
         description: StageID null puts the set back on the whole event.
         type: string
-    type: object
-  event.setEventExerciseVisibilityRequest:
-    properties:
-      Published:
-        type: boolean
     type: object
   event.setEventManagerRequest:
     properties:
@@ -23878,9 +23925,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'The data of the place only: nothing opens or closes by it yet.
-        The tasks it comes after must be active attachments of this event and must
-        not come after it, directly or through others (409).'
+      description: The tasks it comes after must be active attachments of this event
+        and must not come after it, directly or through others (409).
       parameters:
       - description: event ID
         in: path
@@ -24173,38 +24219,6 @@ paths:
         is changed'
       tags:
       - events
-  /events/{id}/manage/exercises/{exerciseID}/visibility:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: event exercise attachment ID
-        in: path
-        name: exerciseID
-        required: true
-        type: string
-      - description: visibility
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.setEventExerciseVisibilityRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Show or hide every task of one set on the participant board (a set
-        is all-or-nothing)
-      tags:
-      - events
   /events/{id}/manage/exercises/bulk/detach:
     post:
       consumes:
@@ -24269,7 +24283,7 @@ paths:
         each set as the single action would'
       tags:
       - events
-  /events/{id}/manage/exercises/bulk/visibility:
+  /events/{id}/manage/exercises/bulk/showing:
     put:
       consumes:
       - application/json
@@ -24279,26 +24293,20 @@ paths:
         name: id
         required: true
         type: string
-      - description: sets and visibility
+      - description: modules and setting
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/event.bulkExerciseVisibilityRequest'
+          $ref: '#/definitions/event.bulkExerciseShowingRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.bulkExerciseResponse'
-              type: object
-      summary: Show or hide 1..200 sets on the participant board; each set as the
-        single action would
+            $ref: '#/definitions/response.Response'
+      summary: Set when 1..200 modules show and until when, in one operation
       tags:
       - events
   /events/{id}/manage/exercises/order:
@@ -25216,76 +25224,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Waive a form for a person, with a reason
-      tags:
-      - events
-  /events/{id}/manage/hidden-tasks:
-    get:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.hiddenTasksResponse'
-              type: object
-      summary: Count the tasks participants will not see
-      tags:
-      - events
-  /events/{id}/manage/hidden-tasks/intended:
-    put:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.hiddenTasksResponse'
-              type: object
-      summary: 'Declare the hidden tasks intended: no strip and no notices until the
-        hidden set changes'
-      tags:
-      - events
-  /events/{id}/manage/hidden-tasks/show:
-    put:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.hiddenTasksResponse'
-              type: object
-      summary: Show every hidden task the strip counts, in one operation
       tags:
       - events
   /events/{id}/manage/hint-unlocks:
@@ -29207,6 +29145,29 @@ paths:
                   $ref: '#/definitions/event.scoringProfileResponse'
               type: object
       summary: Update the event default scoring profile
+      tags:
+      - events
+  /events/{id}/manage/showing:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.moduleShowingResponse'
+              type: object
+      summary: Which modules never show and whether participants see any
       tags:
       - events
   /events/{id}/manage/sign-in-code:

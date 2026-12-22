@@ -13,78 +13,63 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const getEventHiddenTaskState = `-- name: GetEventHiddenTaskState :one
-SELECT event_id, day_sent_for, hour_sent_for, start_sent_for, intended_ids
-FROM event_hidden_task_states
-WHERE event_id = $1
+const countEventTaskHints = `-- name: CountEventTaskHints :one
+SELECT count(*)::integer AS with_hints,
+       count(*) FILTER (WHERE ec.hints_enabled)::integer AS enabled
+FROM event_challenges ec
+JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+WHERE ee.event_id = $1
+  AND ee.status = 0
+  AND COALESCE(jsonb_array_length(ec.hints), 0) > 0
 `
 
-func (q *Queries) GetEventHiddenTaskState(ctx context.Context, eventID uuid.UUID) (EventHiddenTaskState, error) {
-	row := q.db.QueryRow(ctx, getEventHiddenTaskState, eventID)
-	var i EventHiddenTaskState
-	err := row.Scan(
-		&i.EventID,
-		&i.DaySentFor,
-		&i.HourSentFor,
-		&i.StartSentFor,
-		&i.IntendedIds,
-	)
+type CountEventTaskHintsRow struct {
+	WithHints int32 `json:"with_hints"`
+	Enabled   int32 `json:"enabled"`
+}
+
+// The state of the one switch of hints: tasks of the active sets that have hints, and how many of them show them.
+func (q *Queries) CountEventTaskHints(ctx context.Context, eventID uuid.UUID) (CountEventTaskHintsRow, error) {
+	row := q.db.QueryRow(ctx, countEventTaskHints, eventID)
+	var i CountEventTaskHintsRow
+	err := row.Scan(&i.WithHints, &i.Enabled)
 	return i, err
 }
 
-const listEventTaskFlags = `-- name: ListEventTaskFlags :many
-SELECT ec.id,
-       ec.event_exercise_id,
-       ec.published,
-       ec.hints_enabled,
-       (COALESCE(jsonb_array_length(ec.hints), 0) > 0)::bool AS has_hints,
-       ee.open_at,
-       s.opens_at         AS part_opens_at,
-       COALESCE(s.opens_with_event, false)::bool AS part_opens_with_event,
-       COALESCE(s.start_mode, 0)::smallint       AS part_start_mode,
-       s.started_at       AS part_started_at
-FROM event_challenges ec
-JOIN event_exercises ee ON ee.id = ec.event_exercise_id
-LEFT JOIN event_stages s ON s.id = ee.stage_id
+const listEventModuleShowing = `-- name: ListEventModuleShowing :many
+SELECT ee.id,
+       ee.open_mode,
+       COALESCE(event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at), 'epoch')::timestamptz AS shown_at,
+       (SELECT count(*) FROM event_challenges ec WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS tasks
+FROM event_exercises ee
 WHERE ee.event_id = $1
   AND ee.status = 0
-ORDER BY ee.created_at, ec.order_index, ec.id
+ORDER BY ee.sort_order, ee.created_at, ee.id
 `
 
-type ListEventTaskFlagsRow struct {
-	ID                 uuid.UUID          `json:"id"`
-	EventExerciseID    uuid.UUID          `json:"event_exercise_id"`
-	Published          bool               `json:"published"`
-	HintsEnabled       bool               `json:"hints_enabled"`
-	HasHints           bool               `json:"has_hints"`
-	OpenAt             pgtype.Timestamptz `json:"open_at"`
-	PartOpensAt        pgtype.Timestamptz `json:"part_opens_at"`
-	PartOpensWithEvent bool               `json:"part_opens_with_event"`
-	PartStartMode      int16              `json:"part_start_mode"`
-	PartStartedAt      pgtype.Timestamptz `json:"part_started_at"`
+type ListEventModuleShowingRow struct {
+	ID       uuid.UUID `json:"id"`
+	OpenMode int16     `json:"open_mode"`
+	ShownAt  time.Time `json:"shown_at"`
+	Tasks    int32     `json:"tasks"`
 }
 
-// Every task of the event's active sets with what decides whether it counts as hidden and whether it has hints.
-func (q *Queries) ListEventTaskFlags(ctx context.Context, eventID uuid.UUID) ([]ListEventTaskFlagsRow, error) {
-	rows, err := q.db.Query(ctx, listEventTaskFlags, eventID)
+// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
+// not known yet) and how many of its tasks are not hidden one by one.
+func (q *Queries) ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]ListEventModuleShowingRow, error) {
+	rows, err := q.db.Query(ctx, listEventModuleShowing, eventID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListEventTaskFlagsRow{}
+	items := []ListEventModuleShowingRow{}
 	for rows.Next() {
-		var i ListEventTaskFlagsRow
+		var i ListEventModuleShowingRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.EventExerciseID,
-			&i.Published,
-			&i.HintsEnabled,
-			&i.HasHints,
-			&i.OpenAt,
-			&i.PartOpensAt,
-			&i.PartOpensWithEvent,
-			&i.PartStartMode,
-			&i.PartStartedAt,
+			&i.OpenMode,
+			&i.ShownAt,
+			&i.Tasks,
 		); err != nil {
 			return nil, err
 		}
@@ -127,8 +112,8 @@ func (q *Queries) ListEventsNearStart(ctx context.Context, now time.Time) ([]uui
 	return items, nil
 }
 
-const markEventHiddenTasksNotice = `-- name: MarkEventHiddenTasksNotice :execrows
-INSERT INTO event_hidden_task_states AS st (event_id, day_sent_for, hour_sent_for, start_sent_for)
+const markEventModuleNotice = `-- name: MarkEventModuleNotice :execrows
+INSERT INTO event_module_notice_states AS st (event_id, day_sent_for, hour_sent_for, start_sent_for)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (event_id) DO UPDATE
     SET day_sent_for   = COALESCE(excluded.day_sent_for, st.day_sent_for),
@@ -139,7 +124,7 @@ WHERE (excluded.day_sent_for IS NOT NULL AND st.day_sent_for IS DISTINCT FROM ex
    OR (excluded.start_sent_for IS NOT NULL AND st.start_sent_for IS DISTINCT FROM excluded.start_sent_for)
 `
 
-type MarkEventHiddenTasksNoticeParams struct {
+type MarkEventModuleNoticeParams struct {
 	EventID  uuid.UUID          `json:"event_id"`
 	DayFor   pgtype.Timestamptz `json:"day_for"`
 	HourFor  pgtype.Timestamptz `json:"hour_for"`
@@ -147,8 +132,8 @@ type MarkEventHiddenTasksNoticeParams struct {
 }
 
 // Claims one of the three notices for this start; 0 rows: another pass already told it.
-func (q *Queries) MarkEventHiddenTasksNotice(ctx context.Context, arg MarkEventHiddenTasksNoticeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markEventHiddenTasksNotice,
+func (q *Queries) MarkEventModuleNotice(ctx context.Context, arg MarkEventModuleNoticeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markEventModuleNotice,
 		arg.EventID,
 		arg.DayFor,
 		arg.HourFor,
@@ -160,20 +145,45 @@ func (q *Queries) MarkEventHiddenTasksNotice(ctx context.Context, arg MarkEventH
 	return result.RowsAffected(), nil
 }
 
-const setEventHiddenTasksIntended = `-- name: SetEventHiddenTasksIntended :exec
-INSERT INTO event_hidden_task_states (event_id, intended_ids)
-VALUES ($1, $2::uuid[])
-ON CONFLICT (event_id) DO UPDATE SET intended_ids = excluded.intended_ids
+const setEventExerciseShowing = `-- name: SetEventExerciseShowing :execrows
+UPDATE event_exercises
+SET open_mode           = $1,
+    open_at             = $2,
+    open_after_seconds  = $3,
+    close_at            = $4,
+    close_after_seconds = $5,
+    opened_at           = CASE WHEN $1::smallint = 2 THEN opened_at END
+WHERE event_id = $6
+  AND status = 0
+  AND id = ANY ($7::uuid[])
 `
 
-type SetEventHiddenTasksIntendedParams struct {
-	EventID     uuid.UUID   `json:"event_id"`
-	IntendedIds []uuid.UUID `json:"intended_ids"`
+type SetEventExerciseShowingParams struct {
+	OpenMode          int16              `json:"open_mode"`
+	OpenAt            pgtype.Timestamptz `json:"open_at"`
+	OpenAfterSeconds  pgtype.Int4        `json:"open_after_seconds"`
+	CloseAt           pgtype.Timestamptz `json:"close_at"`
+	CloseAfterSeconds pgtype.Int4        `json:"close_after_seconds"`
+	EventID           uuid.UUID          `json:"event_id"`
+	Ids               []uuid.UUID        `json:"ids"`
 }
 
-func (q *Queries) SetEventHiddenTasksIntended(ctx context.Context, arg SetEventHiddenTasksIntendedParams) error {
-	_, err := q.db.Exec(ctx, setEventHiddenTasksIntended, arg.EventID, arg.IntendedIds)
-	return err
+// The "show" setting of active modules, one or many at once. A press of the button stays while the mode stays
+// "by the button"; any other mode has none.
+func (q *Queries) SetEventExerciseShowing(ctx context.Context, arg SetEventExerciseShowingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEventExerciseShowing,
+		arg.OpenMode,
+		arg.OpenAt,
+		arg.OpenAfterSeconds,
+		arg.CloseAt,
+		arg.CloseAfterSeconds,
+		arg.EventID,
+		arg.Ids,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setEventHintsEnabled = `-- name: SetEventHintsEnabled :execrows

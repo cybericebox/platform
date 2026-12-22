@@ -209,12 +209,18 @@ func (s *Seeder) buildBoard(ctx context.Context, eventID, by uuid.UUID, exercise
 		if err = s.configureChallenges(ctx, eventID, link.ID, item, groupIDs[item.Spec.Group]); err != nil {
 			return err
 		}
-		if err = s.eventUC.SetEventExerciseVisibility(ctx, eventID, link.ID, true); err != nil {
+		if err = s.showAtStart(ctx, eventID, link.ID); err != nil {
 			return fmt.Errorf("publish %q on the board: %w", item.Spec.Name, err)
 		}
 	}
 	s.logf("board: %d exercises attached", len(exercises))
 	return nil
+}
+
+// showAtStart shows the module to the teams when the event starts.
+func (s *Seeder) showAtStart(ctx context.Context, eventID, linkID uuid.UUID) error {
+	_, err := s.eventUC.SetModulesShowing(ctx, eventID, []uuid.UUID{linkID}, eventExerciseModel.Showing{OpenMode: eventExerciseModel.OpenWithPart})
+	return err
 }
 
 func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.UUID, item publishedExercise, groupID uuid.UUID) error {

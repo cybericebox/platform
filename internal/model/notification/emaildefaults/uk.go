@@ -147,10 +147,16 @@ func ukTemplates() []Template {
 				rich(para("Перевірте лабораторію команди на сторінці «Лабораторії» панелі заходу."))),
 		},
 		{
-			Type: "event.tasks.hidden", Subject: "Приховано завдань: {{.count}}. Захід «{{.event_name}}»", Preheader: "Учасники не бачать прихованих завдань",
+			Type: "event.modules.unscheduled", Subject: "Модулів без показу: {{.count}}. Захід «{{.event_name}}»", Preheader: "Вони не покажуться учасникам",
 			Body: blocks(logo(),
-				rich(heading("Є приховані завдання"), para("У заході «", variable("event_name"), "» (старт ", variable("start_at"), ") приховано завдань: ", variable("count"), ". Учасники їх не бачать.")),
-				button("Переглянути завдання", "{{manage_url}}")),
+				rich(heading("Модулі без часу показу"), para("У заході «", variable("event_name"), "» (старт ", variable("start_at"), ") модулів без вибраного показу: ", variable("count"), ". Учасники їх не побачать.")),
+				button("Переглянути модулі", "{{manage_url}}")),
+		},
+		{
+			Type: "event.modules.none_visible", Subject: "Учасники не бачать жодного модуля. Захід «{{.event_name}}»", Preheader: "Захід почався без модулів",
+			Body: blocks(logo(),
+				rich(heading("Учасники не бачать жодного модуля"), para("Захід «", variable("event_name"), "» почався (", variable("start_at"), "), а жоден модуль не показано і показ жодного не запланований.")),
+				button("Переглянути модулі", "{{manage_url}}")),
 		},
 		{
 			Type: "participant.approval_registration.submitted", Participant: true,

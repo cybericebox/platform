@@ -194,6 +194,8 @@ type Querier interface {
 	CountEventSolutionAttempts(ctx context.Context, arg CountEventSolutionAttemptsParams) (int64, error)
 	// Every set that still points at the stage (detached ones too: the foreign key would refuse the delete).
 	CountEventStageSets(ctx context.Context, stageID uuid.NullUUID) (int32, error)
+	// The state of the one switch of hints: tasks of the active sets that have hints, and how many of them show them.
+	CountEventTaskHints(ctx context.Context, eventID uuid.UUID) (CountEventTaskHintsRow, error)
 	CountEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// How many teams answered one of the questions.
 	CountEventTeamsAnsweredAny(ctx context.Context, arg CountEventTeamsAnsweredAnyParams) (int64, error)
@@ -756,7 +758,6 @@ type Querier interface {
 	// The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
 	GetEventFormUserTeam(ctx context.Context, arg GetEventFormUserTeamParams) (uuid.NullUUID, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
-	GetEventHiddenTaskState(ctx context.Context, eventID uuid.UUID) (EventHiddenTaskState, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	// The first task open the event recorded: solves before it cannot be judged
 	// by access (the collector did not exist yet). 'epoch' = none recorded.
@@ -1480,6 +1481,9 @@ type Querier interface {
 	// Every management membership of the Event (owner, moderator, viewer).
 	ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error)
+	// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
+	// not known yet) and how many of its tasks are not hidden one by one.
+	ListEventModuleShowing(ctx context.Context, eventID uuid.UUID) ([]ListEventModuleShowingRow, error)
 	// Dispatch targets of the event's notifications per type, channel and
 	// status (done: handed to the transport, error: failed) in the window.
 	ListEventNotificationDispatchStats(ctx context.Context, arg ListEventNotificationDispatchStatsParams) ([]ListEventNotificationDispatchStatsRow, error)
@@ -1578,8 +1582,6 @@ type Querier interface {
 	// The status log of stands and task labs, oldest first. A lab row carries the
 	// task it belongs to.
 	ListEventStandTransitions(ctx context.Context, eventID uuid.UUID) ([]ListEventStandTransitionsRow, error)
-	// Every task of the event's active sets with what decides whether it counts as hidden and whether it has hints.
-	ListEventTaskFlags(ctx context.Context, eventID uuid.UUID) ([]ListEventTaskFlagsRow, error)
 	ListEventTeamExtraFields(ctx context.Context, eventID uuid.UUID) ([]ListEventTeamExtraFieldsRow, error)
 	// Every team with its member count, the admission verdict and the invitees
 	// who were invited into it and have not joined yet.
@@ -2378,11 +2380,11 @@ type Querier interface {
 	MarkEventActivityBucketsRefreshed(ctx context.Context, arg MarkEventActivityBucketsRefreshedParams) error
 	MarkEventFinishedNotified(ctx context.Context, arg MarkEventFinishedNotifiedParams) error
 	MarkEventFormAssignmentMaterialized(ctx context.Context, arg MarkEventFormAssignmentMaterializedParams) (int64, error)
-	// Claims one of the three notices for this start; 0 rows: another pass already told it.
-	MarkEventHiddenTasksNotice(ctx context.Context, arg MarkEventHiddenTasksNoticeParams) (int64, error)
 	MarkEventLabAccessSyncApplied(ctx context.Context, arg MarkEventLabAccessSyncAppliedParams) (int64, error)
 	MarkEventLabBindingsDestroyed(ctx context.Context, eventID uuid.UUID) error
 	MarkEventLabRevealTimeoutAlarmSent(ctx context.Context, arg MarkEventLabRevealTimeoutAlarmSentParams) error
+	// Claims one of the three notices for this start; 0 rows: another pass already told it.
+	MarkEventModuleNotice(ctx context.Context, arg MarkEventModuleNoticeParams) (int64, error)
 	MarkEventParticipantInvitationSent(ctx context.Context, arg MarkEventParticipantInvitationSentParams) (int64, error)
 	MarkEventStartReminderSent(ctx context.Context, arg MarkEventStartReminderSentParams) error
 	// Adds a task the author checked correctly; idempotent (no duplicates).
@@ -2859,11 +2861,13 @@ type Querier interface {
 	SetEventChallengeOrder(ctx context.Context, arg SetEventChallengeOrderParams) (int64, error)
 	// A set is shown or hidden as a whole: its tasks share one infrastructure.
 	SetEventExerciseChallengesPublished(ctx context.Context, arg SetEventExerciseChallengesPublishedParams) error
+	// The "show" setting of active modules, one or many at once. A press of the button stays while the mode stays
+	// "by the button"; any other mode has none.
+	SetEventExerciseShowing(ctx context.Context, arg SetEventExerciseShowingParams) (int64, error)
 	SetEventExerciseSortOrder(ctx context.Context, arg SetEventExerciseSortOrderParams) (int64, error)
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
-	SetEventHiddenTasksIntended(ctx context.Context, arg SetEventHiddenTasksIntendedParams) error
 	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
 	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
 	// Recompute of an event's lab telemetry rollups from the archive

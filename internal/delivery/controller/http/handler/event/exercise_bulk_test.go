@@ -25,6 +25,7 @@ type bulkUC struct {
 	calls              []string
 	override           *eventModel.ScoringProfile
 	confirmed          bool
+	showing            eventExerciseModel.Showing
 }
 
 func (u *bulkUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return u.readErr }
@@ -42,9 +43,10 @@ func (u *bulkUC) results(ids []uuid.UUID) []eventUseCase.BulkExerciseResult {
 	return out
 }
 
-func (u *bulkUC) BulkSetEventExerciseVisibility(_ context.Context, _ uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error) {
-	u.calls = append(u.calls, "visibility")
-	return u.results(ids), nil
+func (u *bulkUC) SetModulesShowing(_ context.Context, _ uuid.UUID, ids []uuid.UUID, showing eventExerciseModel.Showing) (int, error) {
+	u.calls = append(u.calls, "showing")
+	u.showing = showing
+	return len(ids), nil
 }
 
 func (u *bulkUC) BulkSetEventExerciseScoring(_ context.Context, _ uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error) {
@@ -66,7 +68,6 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 	ids := `"ExerciseIDs":["` + a.String() + `","` + b.String() + `"]`
 	base := "/api/events/" + eventID.String() + "/manage/exercises/bulk/"
 	routes := []struct{ method, path, body, call string }{
-		{http.MethodPut, "visibility", `{` + ids + `,"Published":true}`, "visibility"},
 		{http.MethodPut, "scoring", `{` + ids + `,"Override":{"Mode":0,"MinPercent":0,"FloorAtPercent":0}}`, "scoring"},
 		{http.MethodPost, "detach", `{` + ids + `,"Confirm":true}`, "detach"},
 	}
@@ -123,6 +124,23 @@ func TestBulkExerciseActionsReportEachItemAndRespectRoles(t *testing.T) {
 					t.Fatal("Confirm was not passed")
 				}
 			})
+		}
+	}
+}
+
+func TestBulkShowingSetsEveryModuleAtOnceAndNeedsTheRight(t *testing.T) {
+	actor, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	path := "/api/events/" + eventID.String() + "/manage/exercises/bulk/showing"
+	body := `{"ExerciseIDs":["` + uuid.Must(uuid.NewV7()).String() + `"],"OpenMode":3,"OpenAfterSeconds":600}`
+	for status, manageErr := range map[int]error{http.StatusOK: nil, http.StatusForbidden: eventManagerModel.ErrEventManagementForbidden.Err()} {
+		u := &bulkUC{manageErr: manageErr}
+		w := httptest.NewRecorder()
+		testEventCRUDRouter(&eventCRUDContractUC{IUseCase: u}, actor).ServeHTTP(w, httptest.NewRequest(http.MethodPut, path, strings.NewReader(body)))
+		if w.Code != status {
+			t.Fatalf("status = %d, want %d: %s", w.Code, status, w.Body.String())
+		}
+		if status == http.StatusOK && (u.showing.OpenMode != eventExerciseModel.OpenAfterStart || u.showing.OpenAfterSeconds == nil || *u.showing.OpenAfterSeconds != 600) {
+			t.Fatalf("showing = %+v", u.showing)
 		}
 	}
 }

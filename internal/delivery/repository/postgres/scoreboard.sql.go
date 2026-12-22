@@ -19,8 +19,9 @@ SELECT ee.id AS event_exercise_id,
        ee.sort_order,
        ec.id AS event_challenge_id,
        ee.open_mode,
-       ee.open_at,
-       ee.close_at,
+       COALESCE(event_exercise_opens_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds), 'epoch')::timestamptz AS open_at,
+       COALESCE(event_exercise_closes_at(ee.close_at, ee.close_after_seconds,
+           event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at)), 'epoch')::timestamptz AS close_at,
        ee.opened_at,
        event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
        -- a part for chosen teams only: its tasks are not told to everybody while it runs
@@ -41,8 +42,8 @@ type ListEventBigTaskQuestionsRow struct {
 	SortOrder        int32              `json:"sort_order"`
 	EventChallengeID uuid.UUID          `json:"event_challenge_id"`
 	OpenMode         int16              `json:"open_mode"`
-	OpenAt           pgtype.Timestamptz `json:"open_at"`
-	CloseAt          pgtype.Timestamptz `json:"close_at"`
+	OpenAt           time.Time          `json:"open_at"`
+	CloseAt          time.Time          `json:"close_at"`
 	OpenedAt         pgtype.Timestamptz `json:"opened_at"`
 	StagePhase       int16              `json:"stage_phase"`
 	StageChosen      bool               `json:"stage_chosen"`

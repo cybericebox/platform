@@ -394,6 +394,8 @@ type EventExercise struct {
 	OpenAt                  pgtype.Timestamptz `json:"open_at"`
 	CloseAt                 pgtype.Timestamptz `json:"close_at"`
 	OpenedAt                pgtype.Timestamptz `json:"opened_at"`
+	OpenAfterSeconds        pgtype.Int4        `json:"open_after_seconds"`
+	CloseAfterSeconds       pgtype.Int4        `json:"close_after_seconds"`
 }
 
 type EventFlagFilter struct {
@@ -479,14 +481,6 @@ type EventFormVersion struct {
 	FormID           uuid.UUID `json:"form_id"`
 	RequireExisting  bool      `json:"require_existing"`
 	BlockSubmissions bool      `json:"block_submissions"`
-}
-
-type EventHiddenTaskState struct {
-	EventID      uuid.UUID          `json:"event_id"`
-	DaySentFor   pgtype.Timestamptz `json:"day_sent_for"`
-	HourSentFor  pgtype.Timestamptz `json:"hour_sent_for"`
-	StartSentFor pgtype.Timestamptz `json:"start_sent_for"`
-	IntendedIds  []uuid.UUID        `json:"intended_ids"`
 }
 
 type EventLabAccessSync struct {

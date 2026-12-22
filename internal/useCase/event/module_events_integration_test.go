@@ -59,7 +59,7 @@ func TestAModuleWithTheoryAndChoicesIsAttachedAndPlayed(t *testing.T) {
 	exec(`INSERT INTO event_participants (event_id, user_id, status, team_id, created_at) VALUES ($1, $2, 2, $3, now())`, f.eventID, captain, f.blueID)
 	attached, err := uc.AttachExercise(ctx, f.eventID, event.AttachExerciseInput{ExerciseVersionID: draft.ID, VariantMode: eventExerciseModel.VariantModePerTeam}, f.ownerID)
 	require.NoError(t, err)
-	exec(`UPDATE event_challenges SET published = true WHERE event_exercise_id = $1`, attached.ID)
+	require.NoError(t, showModule(ctx, uc, f.eventID, attached.ID, eventExerciseModel.OpenWithPart))
 	challenge := func(name string) (challengeID uuid.UUID, taskType eventChallengeModel.TaskType, points int32) {
 		t.Helper()
 		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT id, task_type, points FROM event_challenges WHERE event_exercise_id = $1 AND snapshot->>'name' = $2`,

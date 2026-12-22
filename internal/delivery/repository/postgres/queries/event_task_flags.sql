@@ -1,21 +1,12 @@
--- name: ListEventTaskFlags :many
--- Every task of the event's active sets with what decides whether it counts as hidden and whether it has hints.
-SELECT ec.id,
-       ec.event_exercise_id,
-       ec.published,
-       ec.hints_enabled,
-       (COALESCE(jsonb_array_length(ec.hints), 0) > 0)::bool AS has_hints,
-       ee.open_at,
-       s.opens_at         AS part_opens_at,
-       COALESCE(s.opens_with_event, false)::bool AS part_opens_with_event,
-       COALESCE(s.start_mode, 0)::smallint       AS part_start_mode,
-       s.started_at       AS part_started_at
+-- name: CountEventTaskHints :one
+-- The state of the one switch of hints: tasks of the active sets that have hints, and how many of them show them.
+SELECT count(*)::integer AS with_hints,
+       count(*) FILTER (WHERE ec.hints_enabled)::integer AS enabled
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id
-LEFT JOIN event_stages s ON s.id = ee.stage_id
 WHERE ee.event_id = sqlc.arg(event_id)
   AND ee.status = 0
-ORDER BY ee.created_at, ec.order_index, ec.id;
+  AND COALESCE(jsonb_array_length(ec.hints), 0) > 0;
 
 -- name: SetEventHintsEnabled :execrows
 -- The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
@@ -28,19 +19,35 @@ WHERE ee.id = ec.event_exercise_id
   AND COALESCE(jsonb_array_length(ec.hints), 0) > 0
   AND ec.hints_enabled IS DISTINCT FROM sqlc.arg(enabled);
 
--- name: GetEventHiddenTaskState :one
-SELECT *
-FROM event_hidden_task_states
-WHERE event_id = sqlc.arg(event_id);
+-- name: ListEventModuleShowing :many
+-- Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
+-- not known yet) and how many of its tasks are not hidden one by one.
+SELECT ee.id,
+       ee.open_mode,
+       COALESCE(event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at), 'epoch')::timestamptz AS shown_at,
+       (SELECT count(*) FROM event_challenges ec WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS tasks
+FROM event_exercises ee
+WHERE ee.event_id = sqlc.arg(event_id)
+  AND ee.status = 0
+ORDER BY ee.sort_order, ee.created_at, ee.id;
 
--- name: SetEventHiddenTasksIntended :exec
-INSERT INTO event_hidden_task_states (event_id, intended_ids)
-VALUES (sqlc.arg(event_id), sqlc.arg(intended_ids)::uuid[])
-ON CONFLICT (event_id) DO UPDATE SET intended_ids = excluded.intended_ids;
+-- name: SetEventExerciseShowing :execrows
+-- The "show" setting of active modules, one or many at once. A press of the button stays while the mode stays
+-- "by the button"; any other mode has none.
+UPDATE event_exercises
+SET open_mode           = sqlc.arg(open_mode),
+    open_at             = sqlc.narg(open_at),
+    open_after_seconds  = sqlc.narg(open_after_seconds),
+    close_at            = sqlc.narg(close_at),
+    close_after_seconds = sqlc.narg(close_after_seconds),
+    opened_at           = CASE WHEN sqlc.arg(open_mode)::smallint = 2 THEN opened_at END
+WHERE event_id = sqlc.arg(event_id)
+  AND status = 0
+  AND id = ANY (sqlc.arg(ids)::uuid[]);
 
--- name: MarkEventHiddenTasksNotice :execrows
+-- name: MarkEventModuleNotice :execrows
 -- Claims one of the three notices for this start; 0 rows: another pass already told it.
-INSERT INTO event_hidden_task_states AS st (event_id, day_sent_for, hour_sent_for, start_sent_for)
+INSERT INTO event_module_notice_states AS st (event_id, day_sent_for, hour_sent_for, start_sent_for)
 VALUES (sqlc.arg(event_id), sqlc.narg(day_for), sqlc.narg(hour_for), sqlc.narg(start_for))
 ON CONFLICT (event_id) DO UPDATE
     SET day_sent_for   = COALESCE(excluded.day_sent_for, st.day_sent_for),

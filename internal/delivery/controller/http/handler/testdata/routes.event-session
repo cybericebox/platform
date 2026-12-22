@@ -239,10 +239,9 @@ GET /api/events/:id/manage/exercises/:exerciseID/team-copies | refused
 POST /api/events/:id/manage/exercises/:exerciseID/team-copies/sync | refused
 POST /api/events/:id/manage/exercises/:exerciseID/update | refused
 POST /api/events/:id/manage/exercises/:exerciseID/update/preview | refused
-PUT /api/events/:id/manage/exercises/:exerciseID/visibility | refused
 POST /api/events/:id/manage/exercises/bulk/detach | refused
 PUT /api/events/:id/manage/exercises/bulk/scoring | refused
-PUT /api/events/:id/manage/exercises/bulk/visibility | refused
+PUT /api/events/:id/manage/exercises/bulk/showing | refused
 PUT /api/events/:id/manage/exercises/order | refused
 GET /api/events/:id/manage/fairplay/cases | refused
 GET /api/events/:id/manage/fairplay/cases/:caseId | refused
@@ -271,9 +270,6 @@ POST /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/return | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | refused
 PUT /api/events/:id/manage/general | refused
-GET /api/events/:id/manage/hidden-tasks | refused
-PUT /api/events/:id/manage/hidden-tasks/intended | refused
-PUT /api/events/:id/manage/hidden-tasks/show | refused
 GET /api/events/:id/manage/hint-unlocks | refused
 GET /api/events/:id/manage/hints | refused
 PUT /api/events/:id/manage/hints | refused
@@ -416,6 +412,7 @@ POST /api/events/:id/manage/run/start | refused
 POST /api/events/:id/manage/run/start/cancel | refused
 GET /api/events/:id/manage/scoring | refused
 PUT /api/events/:id/manage/scoring | refused
+GET /api/events/:id/manage/showing | refused
 GET /api/events/:id/manage/sign-in-code | refused
 PUT /api/events/:id/manage/sign-in-code | refused
 GET /api/events/:id/manage/solution-attempts | refused

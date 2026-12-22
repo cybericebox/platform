@@ -14,9 +14,10 @@ type bulkExercisesRequest struct {
 	ExerciseIDs []uuid.UUID `json:"ExerciseIDs"`
 }
 
-type bulkExerciseVisibilityRequest struct {
+// bulkExerciseShowingRequest is the one "show" setting of the selected modules.
+type bulkExerciseShowingRequest struct {
 	bulkExercisesRequest
-	Published bool `json:"Published"`
+	showingRequest
 }
 
 // bulkExerciseScoringRequest: Override null gives every task the event's scoring.
@@ -63,29 +64,6 @@ func writeBulkExerciseResults(ctx *gin.Context, results []eventUseCase.BulkExerc
 		out.Results = append(out.Results, item)
 	}
 	response.AbortWithData(ctx, out)
-}
-
-// bulkSetEventExerciseVisibility godoc
-// @Summary Show or hide 1..200 sets on the participant board; each set as the single action would
-// @Tags events
-// @Accept json
-// @Produce json
-// @Param id path string true "event ID"
-// @Param body body bulkExerciseVisibilityRequest true "sets and visibility"
-// @Success 200 {object} response.Response{data=bulkExerciseResponse}
-// @Router /events/{id}/manage/exercises/bulk/visibility [put]
-func (h *Handler) bulkSetEventExerciseVisibility(ctx *gin.Context) {
-	eventID, ok := parseEventID(ctx)
-	if !ok {
-		return
-	}
-	var req bulkExerciseVisibilityRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		response.AbortWithBadRequest(ctx, err)
-		return
-	}
-	results, err := h.useCase.BulkSetEventExerciseVisibility(ctx, eventID, req.ExerciseIDs, req.Published)
-	writeBulkExerciseResults(ctx, results, err)
 }
 
 // bulkSetEventExerciseScoring godoc

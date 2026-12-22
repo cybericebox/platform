@@ -27,18 +27,23 @@ func TestPlacementValidate(t *testing.T) {
 		want error
 	}{
 		{"defaults", Placement{}, nil},
-		{"button", Placement{OpenMode: OpenByButton, SortOrder: 3}, nil},
-		{"at a time", Placement{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &after}, nil},
-		{"closes without an opening time", Placement{CloseAt: &after}, nil},
+		{"button", Placement{Showing: Showing{OpenMode: OpenByButton}, SortOrder: 3}, nil},
+		{"at a time", Placement{Showing: Showing{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &after}}, nil},
+		{"closes without an opening time", Placement{Showing: Showing{CloseAt: &after}}, nil},
 		{"after one", Placement{After: []uuid.UUID{other}}, nil},
-		{"unknown mode", Placement{OpenMode: 7}, ErrEventExercisePlacementInvalid.Err()},
+		{"unknown mode", Placement{Showing: Showing{OpenMode: 7}}, ErrEventExercisePlacementInvalid.Err()},
+		{"not chosen", Placement{Showing: Showing{OpenMode: OpenNotChosen}}, nil},
+		{"after the start", Placement{Showing: Showing{OpenMode: OpenAfterStart, OpenAfterSeconds: new(int32(600)), CloseAfterSeconds: new(int32(60))}}, nil},
+		{"after the start without the time", Placement{Showing: Showing{OpenMode: OpenAfterStart}}, ErrEventExercisePlacementInvalid.Err()},
+		{"two ends", Placement{Showing: Showing{CloseAt: &after, CloseAfterSeconds: new(int32(60))}}, ErrEventExercisePlacementInvalid.Err()},
+		{"a zero end", Placement{Showing: Showing{CloseAfterSeconds: new(int32(0))}}, ErrEventExercisePlacementInvalid.Err()},
 		{"negative order", Placement{SortOrder: -1}, ErrEventExercisePlacementInvalid.Err()},
 		{"order too big", Placement{SortOrder: MaxSortOrder + 1}, ErrEventExercisePlacementInvalid.Err()},
-		{"at a time without the time", Placement{OpenMode: OpenAtTime}, ErrEventExercisePlacementInvalid.Err()},
-		{"a time without the mode", Placement{OpenAt: &at}, ErrEventExercisePlacementInvalid.Err()},
-		{"button with a time", Placement{OpenMode: OpenByButton, OpenAt: &at}, ErrEventExercisePlacementInvalid.Err()},
-		{"closes before it opens", Placement{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &before}, ErrEventExercisePlacementInvalid.Err()},
-		{"closes when it opens", Placement{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &at}, ErrEventExercisePlacementInvalid.Err()},
+		{"at a time without the time", Placement{Showing: Showing{OpenMode: OpenAtTime}}, ErrEventExercisePlacementInvalid.Err()},
+		{"a time without the mode", Placement{Showing: Showing{OpenAt: &at}}, ErrEventExercisePlacementInvalid.Err()},
+		{"button with a time", Placement{Showing: Showing{OpenMode: OpenByButton, OpenAt: &at}}, ErrEventExercisePlacementInvalid.Err()},
+		{"closes before it opens", Placement{Showing: Showing{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &before}}, ErrEventExercisePlacementInvalid.Err()},
+		{"closes when it opens", Placement{Showing: Showing{OpenMode: OpenAtTime, OpenAt: &at, CloseAt: &at}}, ErrEventExercisePlacementInvalid.Err()},
 		{"after itself", Placement{After: []uuid.UUID{id}}, ErrEventExerciseAfterInvalid.Err()},
 		{"after nothing", Placement{After: []uuid.UUID{uuid.Nil}}, ErrEventExerciseAfterInvalid.Err()},
 		{"after a repeat", Placement{After: []uuid.UUID{other, other}}, ErrEventExerciseAfterInvalid.Err()},
@@ -85,12 +90,12 @@ func TestAfterCycle(t *testing.T) {
 }
 
 func TestOpenModeValid(t *testing.T) {
-	for _, m := range []OpenMode{OpenWithPart, OpenAtTime, OpenByButton} {
+	for _, m := range []OpenMode{OpenWithPart, OpenAtTime, OpenByButton, OpenAfterStart, OpenNotChosen} {
 		if !m.Valid() {
 			t.Errorf("%d must be valid", m)
 		}
 	}
-	if OpenMode(3).Valid() || OpenMode(-1).Valid() {
+	if OpenMode(5).Valid() || OpenMode(-1).Valid() {
 		t.Error("an unknown mode must not be valid")
 	}
 }

@@ -575,6 +575,11 @@ type EventExerciseView struct {
 	OpenMode  eventExerciseModel.OpenMode
 	OpenAt    *time.Time
 	CloseAt   *time.Time
+	// OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting; ShownAt is when the module shows
+	// as it counts now (nil: not known).
+	OpenAfterSeconds  *int32
+	CloseAfterSeconds *int32
+	ShownAt           *time.Time
 	// OpenedAt is when the button was pressed (a big task that opens by the button); nil until then.
 	OpenedAt *time.Time
 	After    []uuid.UUID

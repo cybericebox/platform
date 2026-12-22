@@ -1,9 +1,9 @@
 -- name: CreateEventExercise :one
 INSERT INTO event_exercises (id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, revision, status,
-                            replaces_event_exercise_id, created_at, created_by)
+                            replaces_event_exercise_id, created_at, created_by, open_mode)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(exercise_id), sqlc.arg(exercise_version_id), sqlc.arg(variant_mode),
         sqlc.arg(fixed_variant_index), sqlc.arg(revision), sqlc.arg(status), sqlc.arg(replaces_event_exercise_id),
-        sqlc.arg(created_at), sqlc.arg(created_by))
+        sqlc.arg(created_at), sqlc.arg(created_by), sqlc.arg(open_mode))
 RETURNING *;
 
 -- name: GetEventExerciseByID :one
@@ -91,7 +91,8 @@ LIMIT 1;
 -- versions), newer versions, fork source, infrastructure, counts.
 SELECT ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id, ee.variant_mode, ee.fixed_variant_index,
        ee.revision, ee.status, ee.replaces_event_exercise_id, ee.superseded_at, ee.detached_at, ee.created_at, ee.stage_id,
-       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at,
+       ee.sort_order, ee.open_mode, ee.open_at, ee.close_at, ee.opened_at, ee.open_after_seconds, ee.close_after_seconds,
+       COALESCE(event_exercise_shown_at(ee.event_id, ee.stage_id, ee.open_mode, ee.open_at, ee.open_after_seconds, ee.opened_at), 'epoch')::timestamptz AS shown_at,
        -- A link to a big task that left the event is dead: it is not read (and blocks nothing).
        COALESCE(ARRAY(SELECT a.after_id FROM event_exercise_after a
                                                  JOIN event_exercises earlier ON earlier.id = a.after_id AND earlier.status <> 2
@@ -239,6 +240,8 @@ SET sort_order = sqlc.arg(sort_order),
     open_mode  = sqlc.arg(open_mode),
     open_at    = sqlc.narg(open_at),
     close_at   = sqlc.narg(close_at),
+    open_after_seconds  = sqlc.narg(open_after_seconds),
+    close_after_seconds = sqlc.narg(close_after_seconds),
     -- A press of the button stays while the mode stays "by the button"; any other mode has none.
     opened_at  = CASE WHEN sqlc.arg(open_mode)::smallint = 2 THEN opened_at END
 WHERE id = sqlc.arg(id)

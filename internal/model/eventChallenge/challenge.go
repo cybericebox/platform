@@ -144,7 +144,9 @@ func New(eventExerciseID uuid.UUID, task exerciseModel.Task, order int32, now ti
 		return EventChallenge{}, err
 	}
 	return EventChallenge{ID: uuid.Must(uuid.NewV7()), EventExerciseID: eventExerciseID, TaskID: task.ID, Order: order, Points: defaultPoints, Snapshot: snapshot, TaskType: TaskTypeOf(task),
-		Hints: HintsForTask(task), HintCosts: map[uuid.UUID]int32{}, CreatedAt: now}, nil
+		Hints: HintsForTask(task), HintCosts: map[uuid.UUID]int32{}, CreatedAt: now,
+		// A task is seen together with its module; hiding one on its own is the organiser's choice.
+		Published: true}, nil
 }
 
 // SnapshotForTask copies only participant-visible task data. It is shared by

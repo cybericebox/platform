@@ -9966,7 +9966,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/events/{id}/manage/exercises/bulk/visibility": {
+        "/events/{id}/manage/exercises/bulk/showing": {
             "put": {
                 "consumes": [
                     "application/json"
@@ -9977,7 +9977,7 @@ const docTemplate = `{
                 "tags": [
                     "events"
                 ],
-                "summary": "Show or hide 1..200 sets on the participant board; each set as the single action would",
+                "summary": "Set when 1..200 modules show and until when, in one operation",
                 "parameters": [
                     {
                         "type": "string",
@@ -9987,12 +9987,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "sets and visibility",
+                        "description": "modules and setting",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/event.bulkExerciseVisibilityRequest"
+                            "$ref": "#/definitions/event.bulkExerciseShowingRequest"
                         }
                     }
                 ],
@@ -10000,19 +10000,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.bulkExerciseResponse"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10545,7 +10533,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/exercises/{exerciseID}/placement": {
             "put": {
-                "description": "The data of the place only: nothing opens or closes by it yet. The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
+                "description": "The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
                 "consumes": [
                     "application/json"
                 ],
@@ -10990,53 +10978,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/exercises/{exerciseID}/visibility": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Show or hide every task of one set on the participant board (a set is all-or-nothing)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "event exercise attachment ID",
-                        "name": "exerciseID",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "visibility",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.setEventExerciseVisibilityRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -12362,126 +12303,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/hidden-tasks": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Count the tasks participants will not see",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.hiddenTasksResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/hidden-tasks/intended": {
-            "put": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Declare the hidden tasks intended: no strip and no notices until the hidden set changes",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.hiddenTasksResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/hidden-tasks/show": {
-            "put": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Show every hidden task the strip counts, in one operation",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.hiddenTasksResponse"
-                                        }
-                                    }
-                                }
-                            ]
                         }
                     }
                 }
@@ -18702,6 +18523,46 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/event.scoringProfileResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/showing": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Which modules never show and whether participants see any",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.moduleShowingResponse"
                                         }
                                     }
                                 }
@@ -37785,17 +37646,40 @@ const docTemplate = `{
                 }
             }
         },
-        "event.bulkExerciseVisibilityRequest": {
+        "event.bulkExerciseShowingRequest": {
             "type": "object",
             "properties": {
+                "CloseAfterSeconds": {
+                    "type": "integer"
+                },
+                "CloseAt": {
+                    "description": "CloseAt or CloseAfterSeconds (after the module showed) or neither: to the end of the event.",
+                    "type": "string"
+                },
                 "ExerciseIDs": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
-                "Published": {
-                    "type": "boolean"
+                "OpenAfterSeconds": {
+                    "description": "OpenAfterSeconds is required for OpenMode 3 and refused otherwise.",
+                    "type": "integer"
+                },
+                "OpenAt": {
+                    "description": "OpenAt is required for OpenMode 1 and refused otherwise.",
+                    "type": "string"
+                },
+                "OpenMode": {
+                    "description": "OpenMode: 0 at the start (of the part or the event), 1 at OpenAt, 2 by the button, 3 OpenAfterSeconds after the\nstart, 4 not chosen (the module never shows).",
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4
+                    ]
                 }
             }
         },
@@ -38613,6 +38497,10 @@ const docTemplate = `{
                 "ChallengeCount": {
                     "type": "integer"
                 },
+                "CloseAfterSeconds": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
                 "CloseAt": {
                     "type": "string"
                 },
@@ -38671,6 +38559,11 @@ const docTemplate = `{
                 "NoAgentFits": {
                     "type": "boolean"
                 },
+                "OpenAfterSeconds": {
+                    "description": "OpenAfterSeconds and CloseAfterSeconds are the relative times of the setting; ShownAt is when the module shows\nas it counts now (null: not known).",
+                    "type": "integer",
+                    "x-nullable": true
+                },
                 "OpenAt": {
                     "type": "string"
                 },
@@ -38706,8 +38599,12 @@ const docTemplate = `{
                     "description": "W4: version N is the catalog version ordinal, not the event revision.",
                     "type": "string"
                 },
+                "ShownAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
                 "SortOrder": {
-                    "description": "SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it\ncomes after) are the place of the big task in the event.",
+                    "description": "SortOrder, OpenMode (0 at the start, 1 at OpenAt, 2 by the button, 3 after the start, 4 not chosen), OpenAt,\nCloseAt and After (the big tasks it comes after) are the place of the big task in the event.",
                     "type": "integer"
                 },
                 "StageID": {
@@ -39566,25 +39463,6 @@ const docTemplate = `{
                 }
             }
         },
-        "event.hiddenTasksResponse": {
-            "type": "object",
-            "properties": {
-                "Finished": {
-                    "type": "boolean"
-                },
-                "Hidden": {
-                    "type": "integer"
-                },
-                "Intended": {
-                    "description": "Intended: the organisers declared exactly this hidden set intended.",
-                    "type": "boolean"
-                },
-                "Total": {
-                    "description": "Total is every task of the event; Hidden the ones participants will not see that no schedule explains.",
-                    "type": "integer"
-                }
-            }
-        },
         "event.hintCostRequest": {
             "type": "object",
             "properties": {
@@ -40419,6 +40297,38 @@ const docTemplate = `{
                 },
                 "TeamID": {
                     "type": "string"
+                }
+            }
+        },
+        "event.moduleShowingResponse": {
+            "type": "object",
+            "properties": {
+                "AwaitingButton": {
+                    "type": "boolean"
+                },
+                "Finished": {
+                    "type": "boolean"
+                },
+                "Modules": {
+                    "description": "Modules is every active module of the event; Unscheduled the ones nobody chose a time for.",
+                    "type": "integer"
+                },
+                "NextShowAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Started": {
+                    "type": "boolean"
+                },
+                "Unscheduled": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Visible": {
+                    "description": "Visible modules now; NextShowAt the first planned one; AwaitingButton: one waits for a button.",
+                    "type": "integer"
                 }
             }
         },
@@ -42227,21 +42137,30 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "CloseAfterSeconds": {
+                    "type": "integer"
+                },
                 "CloseAt": {
-                    "description": "CloseAt is optional and follows OpenAt when both are set.",
+                    "description": "CloseAt or CloseAfterSeconds (after the module showed) or neither: to the end of the event.",
                     "type": "string"
+                },
+                "OpenAfterSeconds": {
+                    "description": "OpenAfterSeconds is required for OpenMode 3 and refused otherwise.",
+                    "type": "integer"
                 },
                 "OpenAt": {
                     "description": "OpenAt is required for OpenMode 1 and refused otherwise.",
                     "type": "string"
                 },
                 "OpenMode": {
-                    "description": "OpenMode: 0 opens with its part (or the event), 1 at OpenAt, 2 by the button.",
+                    "description": "OpenMode: 0 at the start (of the part or the event), 1 at OpenAt, 2 by the button, 3 OpenAfterSeconds after the\nstart, 4 not chosen (the module never shows).",
                     "type": "integer",
                     "enum": [
                         0,
                         1,
-                        2
+                        2,
+                        3,
+                        4
                     ]
                 },
                 "SortOrder": {
@@ -42256,14 +42175,6 @@ const docTemplate = `{
                 "StageID": {
                     "description": "StageID null puts the set back on the whole event.",
                     "type": "string"
-                }
-            }
-        },
-        "event.setEventExerciseVisibilityRequest": {
-            "type": "object",
-            "properties": {
-                "Published": {
-                    "type": "boolean"
                 }
             }
         },
