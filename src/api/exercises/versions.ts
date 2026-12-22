@@ -26,7 +26,7 @@ import type { ResourceAmount } from "./capabilities"
 import { HINT_LEVELS, type HintLevel } from "@/lib/hintLevels"
 import { normalizeWeight } from "@/lib/variantWeights"
 import type {
-  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO,
+  AccessDTO, BootstrapDTO, BootstrapFileDTO, CheckDTO, ConditionDTO, DeviceHardware, DeviceProfile, DeviceSystem, EnvVarDTO, StateCheckDTO, VariableDTO, ContentDTO, TaskKind,
 } from "./model"
 
 const BASE = "/api/exercises"
@@ -179,7 +179,11 @@ export type TaskDTO = {
   ID?: string
   Name: string
   Description?: LexicalDoc | null
-  Difficulty: Difficulty
+  /** Absent on a theory task. */
+  Difficulty?: Difficulty
+  /** Empty = practice. A theory task has Content and no Difficulty, Check, Description, Placeholders or Hints. */
+  Kind?: TaskKind
+  Content?: ContentDTO[]
   /** Name of the task in its variant (^[a-z][a-z0-9_]{0,31}$). Empty on save: the backend sets task_<position>. Send it back unchanged. */
   Key?: string
   /** Keys of the tasks of the same variant that must be done first. */
@@ -276,6 +280,9 @@ export type NormalizedTask = {
   Name: string
   Description: LexicalDoc | null
   Difficulty: Difficulty
+  /** Present on a theory task only. */
+  Kind?: TaskKind
+  Content?: ContentDTO[]
   Requires: string[]
   Check: CheckDTO
   Attachments: AttachmentDTO[]
@@ -410,9 +417,11 @@ export type Version = {
 
 export function normalizeCheck(raw: CheckDTO | null | undefined): CheckDTO {
   if (raw?.Answer) {
-    const { Type, Values, InputHint, IgnoreCase, Trim } = raw.Answer
-    return { Answer: { Type, Values: Values ?? [], InputHint: InputHint ?? "", IgnoreCase: IgnoreCase ?? false, Trim: Trim ?? null } }
+    const { Type, Values, InputHint, IgnoreCase, Trim, Accept, Pattern, Options, Pairs, Distractors } = raw.Answer
+    return { Answer: { Type, Values: Values ?? [], InputHint: InputHint ?? "", IgnoreCase: IgnoreCase ?? false, Trim: Trim ?? null,
+      ...(Accept?.length ? { Accept } : {}), ...(Pattern ? { Pattern } : {}), ...(Options?.length ? { Options } : {}), ...(Pairs?.length ? { Pairs } : {}), ...(Distractors?.length ? { Distractors } : {}) } }
   }
+  if (raw?.Reviewed) return { Reviewed: { AcceptAutomatically: raw.Reviewed.AcceptAutomatically ?? false, InputHint: raw.Reviewed.InputHint ?? "" } }
   if (raw?.State) {
     const state: StateCheckDTO = { Mode: raw.State.Mode ?? "once", Interval: raw.State.Interval ?? "", Manual: raw.State.Manual ?? false, Conditions: (raw.State.Conditions ?? []) as ConditionDTO[] }
     return { State: state }
@@ -426,7 +435,9 @@ function normalizeTask(raw: TaskDTO): NormalizedTask {
     Key: raw.Key ?? "",
     Name: raw.Name,
     Description: raw.Description ?? null,
-    Difficulty: raw.Difficulty,
+    // A theory task has none; the form keeps one so that nothing else has to care.
+    Difficulty: raw.Difficulty || "easy",
+    ...(raw.Kind === "theory" ? { Kind: "theory" as const, Content: raw.Content ?? [] } : {}),
     Requires: raw.Requires ?? [],
     Check: normalizeCheck(raw.Check),
     Attachments: raw.Attachments ?? [],

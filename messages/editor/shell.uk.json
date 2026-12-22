@@ -39,5 +39,7 @@
   "ed.shell.variant.trigger": "Варіант {n}, {kind}. Змінити варіант",
   "ed.shell.variant.weight": "вага {n}",
   "ed.shell.issue.opponents": "суперники",
-  "ed.shell.issue.defender": "досьє оборонця"
+  "ed.shell.issue.defender": "досьє оборонця",
+  "ed.shell.val.taskKindMismatch": "Вид (теорія чи практика) однаковий у всіх варіантах",
+  "ed.shell.issue.block": "блок {n}"
 }

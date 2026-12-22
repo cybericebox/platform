@@ -9,7 +9,12 @@
 
 // ── Task check ────────────────────────────────────────────────────────────────
 
-export type AnswerType = "flag" | "text"
+export type AnswerType = "flag" | "text" | "one" | "many" | "match"
+
+/** An item of a choice or of a matching table; without an ID the server makes one, a sent one is kept. */
+export type AnswerOptionDTO = { ID?: string; Text: string; Correct?: boolean }
+export type AnswerPairDTO = { LeftID?: string; Left: string; RightID?: string; Right: string }
+export type AnswerItemDTO = { ID?: string; Text: string }
 
 /** The participant types a value. flag: ICE{…} or template:ICE{…}; none = a random flag per instance. */
 export type AnswerCheckDTO = {
@@ -21,6 +26,32 @@ export type AnswerCheckDTO = {
   IgnoreCase?: boolean
   /** text only; absent = on. */
   Trim?: boolean | null
+  /** text only, instead of Values: every right spelling, and/or a regular expression the whole answer matches. */
+  Accept?: string[]
+  Pattern?: string
+  /** one, many. */
+  Options?: AnswerOptionDTO[]
+  /** match; Distractors are extra items of the right column. */
+  Pairs?: AnswerPairDTO[]
+  Distractors?: AnswerItemDTO[]
+}
+
+/** The answer is a free text that a person accepts or rejects. */
+export type ReviewedCheckDTO = { AcceptAutomatically?: boolean; InputHint?: string }
+
+export type TaskKind = "practice" | "theory"
+export type ContentType = "text" | "image" | "video" | "embed" | "file"
+export type EmbedProvider = "youtube" | "vimeo"
+/** One block of a theory task. */
+export type ContentDTO = {
+  Type: ContentType
+  Doc?: Record<string, unknown>
+  FileID?: string
+  Name?: string
+  Alt?: string
+  Title?: string
+  Provider?: EmbedProvider
+  VideoID?: string
 }
 
 export type StateMode = "once" | "continuous"
@@ -96,8 +127,17 @@ export type StateCheckDTO = {
   Conditions: ConditionDTO[]
 }
 
-/** Exactly one of Answer and State (a draft may have neither). */
-export type CheckDTO = { Answer?: AnswerCheckDTO; State?: StateCheckDTO }
+/** Exactly one of Answer, State and Reviewed (a draft may have none). */
+export type CheckDTO = { Answer?: AnswerCheckDTO; State?: StateCheckDTO; Reviewed?: ReviewedCheckDTO }
+
+export const MIN_OPTIONS = 2
+export const MAX_OPTIONS = 10
+export const MAX_RIGHT_ITEMS = 12
+export const MAX_ITEM_TEXT = 200
+export const MAX_OPTION_TEXT = 500
+export const MAX_ACCEPT = 20
+export const MAX_PATTERN = 256
+export const MAX_CONTENT_BLOCKS = 30
 
 export const TASK_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/
 export const MAX_REQUIRES = 32

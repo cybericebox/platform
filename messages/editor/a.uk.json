@@ -271,5 +271,6 @@
   "ed.a.wizard.val.weight": "Ціле число від 1 до 100",
   "ed.a.wizard.variantN": "Варіант {n}",
   "ed.a.wizard.weight": "Вага",
-  "ed.a.wizard.which": "Який варіант"
+  "ed.a.wizard.which": "Який варіант",
+  "ed.a.variants.ownInTask": "Відповідь задається у варіанті"
 }

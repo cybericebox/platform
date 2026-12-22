@@ -1,5 +1,6 @@
 "use client"
 
+import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, ListPlus, RefreshCw, X } from "lucide-react"
 import { useWatch } from "react-hook-form"
@@ -103,7 +104,7 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
       const task = baseVariant.Tasks[position]
       if (preset === "files") {
         next.files[position] = on && task.Attachments.length > 0
-        next.ans[position] = on && task.Check.Kind === "answer" && !info.delivered.includes(position)
+        next.ans[position] = on && hasPinnedValues(task.Check) && !info.delivered.includes(position)
       } else next.ans[position] = on
     }
     setOwn(next)
@@ -283,10 +284,10 @@ export function AddVariantWizard({ onClose }: { onClose: () => void }) {
     : code === "taken" ? t("ed.a.wizard.val.taken") : code === "twice" ? t("ed.a.wizard.val.twice") : code
 
   const step2Tasks = () => {
-    const rows = baseVariant.Tasks.map((task, position) => ({ task, position })).filter(({ task }) => preset === "files" ? task.Check.Kind === "answer" || task.Attachments.length > 0 : task.Check.Kind === "answer")
+    const rows = baseVariant.Tasks.map((task, position) => ({ task, position })).filter(({ task }) => preset === "files" ? hasPinnedValues(task.Check) || task.Attachments.length > 0 : hasPinnedValues(task.Check))
     if (rows.length === 0) return <li className="p-3 text-sm text-muted-foreground">{t("ed.a.wizard.noRows")}</li>
     return rows.map(({ task, position }) => {
-      const answer = task.Check.Kind === "answer" ? task.Check.Answer : null
+      const answer = hasPinnedValues(task.Check) ? task.Check.Answer : null
       const delivered = info.delivered.includes(position)
       const on = preset === "files" ? Boolean(own.files[position] || own.ans[position]) : Boolean(own.ans[position])
       const disabled = preset === "answers" && delivered

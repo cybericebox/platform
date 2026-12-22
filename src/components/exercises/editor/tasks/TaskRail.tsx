@@ -1,22 +1,37 @@
 "use client"
 
-import { Activity, ArrowDown, ArrowUp, ChevronDown, Ellipsis, FileText, Flag, Plus, Trash2 } from "lucide-react"
+import { Activity, ArrowDown, ArrowUp, BookOpen, ChevronDown, CircleDot, Ellipsis, FileText, Flag, Link2, ListChecks, Plus, Trash2 } from "lucide-react"
+import type { ReactNode } from "react"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { pluralKey } from "@/lib/presetLabels"
 import type { TaskFormValues } from "@/lib/editor/schemas/task"
-import { checkChoiceOf, type CheckChoice } from "./taskShared"
+import type { TaskKind } from "@/api/exercises/model"
+import { railChoiceOf, type CheckChoice } from "./taskShared"
 
-const KIND_ICON = { flag: Flag, text: FileText, state: Activity } as const
+const KIND_ICON = { flag: Flag, text: FileText, one: CircleDot, many: ListChecks, match: Link2, state: Activity, theory: BookOpen } as const
 
-export const kindLabel = (choice: CheckChoice) => t(`ed.b.kind.${choice}`)
+export const kindLabel = (choice: CheckChoice | "theory") => t(`ed.b.kind.${choice}`)
+
+/** What can be added: something to do, or something to read. */
+const ADD_KINDS: TaskKind[] = ["practice", "theory"]
+
+/** The two kinds behind one «add» control. */
+export function AddMenu({ children, onAdd }: { children: ReactNode; onAdd: (kind: TaskKind) => void }) {
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+    <DropdownMenuContent align="start">
+      {ADD_KINDS.map((kind) => <DropdownMenuItem key={kind} onSelect={() => onAdd(kind)}>{t(`ed.b.kind.${kind}`)}</DropdownMenuItem>)}
+    </DropdownMenuContent>
+  </DropdownMenu>
+}
 
 /** "Flag · after 1, 2" — the second line of a rail item. */
 export function railMeta(task: TaskFormValues, tasks: TaskFormValues[]): string {
   const after = task.Requires.map((key) => tasks.findIndex((candidate) => candidate.Key === key) + 1).filter((n) => n > 0)
-  const kind = kindLabel(checkChoiceOf(task))
+  const kind = kindLabel(railChoiceOf(task))
   return after.length ? `${kind} · ${t("ed.b.rail.after", { list: after.join(", ") })}` : kind
 }
 
@@ -32,7 +47,7 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
   onSelect: (index: number) => void
   editable: boolean
   phone: boolean
-  onAdd: () => void
+  onAdd: (kind: TaskKind) => void
   onMove: (from: number, to: number) => void
   onRemove: (index: number) => void
 }) {
@@ -52,7 +67,7 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
         </DropdownMenuRadioGroup>
         {editable && <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2" onSelect={onAdd}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</DropdownMenuItem>
+          {ADD_KINDS.map((kind) => <DropdownMenuItem key={kind} className="gap-2" onSelect={() => onAdd(kind)}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.addKind", { kind: t(`ed.b.kind.${kind}`) })}</DropdownMenuItem>)}
         </>}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -61,7 +76,7 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
     <div className="subtasks-rail-head"><h3>{t("ed.b.rail.title", { count: rows.length })}</h3></div>
     <ul>
       {rows.map((task, index) => {
-        const Icon = KIND_ICON[checkChoiceOf(task)]
+        const Icon = KIND_ICON[railChoiceOf(task)]
         const meta = railMeta(task, rows)
         return <li key={task.Key || index} className="subtasks-item">
           <HoverTooltip text={taskName(task, index)} truncated className="subtasks-tip">
@@ -91,6 +106,6 @@ export function TaskRail({ rows, selected, onSelect, editable, phone, onAdd, onM
         </li>
       })}
     </ul>
-    {editable && <button type="button" className="rail-add" onClick={onAdd}><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</button>}
+    {editable && <AddMenu onAdd={onAdd}><button type="button" className="rail-add"><Plus aria-hidden="true" className="h-4 w-4" />{t("ed.b.rail.add")}</button></AddMenu>}
   </nav>
 }

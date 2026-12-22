@@ -42,11 +42,21 @@ export function taskFieldPath(field: string): Segment[] | null {
   if (!parts) return null
   const [head, ...rest] = parts
   if (head === "requires") return typeof rest[0] === "number" ? ["Requires", rest[0]] : ["Requires"]
-  if (head === "key" || head === "name" || head === "difficulty" || head === "description") return [pascal(head)]
+  if (head === "key" || head === "name" || head === "difficulty" || head === "description" || head === "kind") return [pascal(head)]
+  // `content[N].x`, N from 1; an embed names its video on the wire and a link in the form.
+  if (head === "content") {
+    if (typeof rest[0] !== "number") return ["Content"]
+    const key = rest[1] === undefined ? undefined : String(rest[1])
+    if (key === undefined) return ["Content", rest[0]]
+    if (key === "file_id") return ["Content", rest[0], "FileID"]
+    return ["Content", rest[0], key === "video_id" || key === "provider" || key === "id" ? "Url" : pascal(key)]
+  }
   // `hints[N].text`, N from 1 on the wire
   if (head === "hints") return typeof rest[0] === "number" ? (rest[1] === "text" ? ["Hints", rest[0], "Text"] : ["Hints", rest[0]]) : ["Hints"]
   if (head !== "check") return null
-  if (rest[0] === "answer") return rest.length === 1 ? ["Check", "Answer"] : ["Check", "Answer", pascal(String(rest[1]))]
+  if (rest[0] === "reviewed") return ["Check", "Answer"]
+  if (rest[0] === "answer") return rest.length === 1 ? ["Check", "Answer"]
+    : ["Check", "Answer", pascal(String(rest[1])), ...(typeof rest[2] === "number" ? [rest[2], ...(typeof rest[3] === "string" ? [pascal(rest[3])] : [])] : [])]
   if (rest[0] !== "state") return null
   if (rest[1] === "conditions") {
     const index = rest[2]

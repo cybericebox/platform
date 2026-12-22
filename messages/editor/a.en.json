@@ -271,5 +271,6 @@
   "ed.a.wizard.val.weight": "A whole number from 1 to 100",
   "ed.a.wizard.variantN": "Variant {n}",
   "ed.a.wizard.weight": "Weight",
-  "ed.a.wizard.which": "Which variant"
+  "ed.a.wizard.which": "Which variant",
+  "ed.a.variants.ownInTask": "The answer is set in the variant"
 }

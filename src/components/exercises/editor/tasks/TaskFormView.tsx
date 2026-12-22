@@ -17,6 +17,7 @@ import { CheckSection } from "./CheckSection"
 import { RequiresSection } from "./RequiresSection"
 import { ChoiceControl, Field, TextControl } from "./fields"
 import { setSharedTaskValue } from "./taskShared"
+import { TheoryForm } from "./TheoryForm"
 import { useTextEditor } from "./useTextEditor"
 
 /** The distinct messages of the errors below a path (an array of objects of fields), in order. */
@@ -40,6 +41,12 @@ const DIFFICULTIES =["elementary", "trivial", "easy", "medium", "hard", "insane"
  * to the task. A linked variant changes the answer values and the files only; the rest comes from its base.
  */
 export function TaskFormView({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
+  const { control } = useFormContext<DraftFormValues>()
+  const kind = useWatch({ control, name: `Variants.${variantIndex}.Tasks.${taskIndex}.Kind` })
+  return kind === "theory" ? <TheoryForm variantIndex={variantIndex} taskIndex={taskIndex} /> : <PracticeForm variantIndex={variantIndex} taskIndex={taskIndex} />
+}
+
+function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
   const form = useFormContext<DraftFormValues>()
   const { control, clearErrors } = form
   const { disabled, baseIndex } = useEditor()

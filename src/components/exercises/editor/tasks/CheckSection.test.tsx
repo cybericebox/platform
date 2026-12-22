@@ -12,7 +12,11 @@ import { CheckSection } from "./CheckSection"
 import { getDraftKey, resetDraftKeyForTests } from "@/lib/draftKey"
 import { flagTask, node, renderInEditor, task } from "./harness"
 
-const kind = (name: string) => screen.getByRole("radio", { name })
+const picker = () => screen.getByRole("button", { name: "ed.b.check.kindAria" })
+const choose = (name: string) => {
+  fireEvent.pointerDown(picker(), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole("menuitemradio", { name: new RegExp(name.replace(/\./g, "\\.")) }))
+}
 const valueInputs = () => screen.getAllByTestId("answer-value-row").map((row) => within(row).getByRole("textbox") as HTMLInputElement)
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -22,13 +26,13 @@ describe("CheckSection: kind of check", () => {
     const { values } = renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, {
       variants: [{ tasks: [flagTask("task_1", "First", ["ICE{one}"])], devices: [node("d1", "web")] }, { tasks: [flagTask("task_1", "First", ["ICE{two}"])], devices: [node("d2", "db")] }],
     })
-    fireEvent.click(kind("ed.b.kind.text"))
+    choose("ed.b.kind.text")
     expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.Answer.Type])).toEqual([["answer", "text"], ["answer", "text"]])
-    fireEvent.click(kind("ed.b.kind.state"))
+    choose("ed.b.kind.state")
     // A state task starts with one condition on the first node device of each variant.
     expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.State.Conditions.map((c) => c.DeviceID)])).toEqual([["state", ["d1"]], ["state", ["d2"]]])
     expect(screen.getByTestId("state-pane")).toBeInTheDocument()
-    fireEvent.click(kind("ed.b.kind.flag"))
+    choose("ed.b.kind.flag")
     expect(values().Variants[0].Tasks[0].Check.Answer.Values).toEqual(["ICE{one}"])
     expect(values().Variants[1].Tasks[0].Check.Answer.Values).toEqual(["ICE{two}"])
   })
@@ -41,8 +45,7 @@ describe("CheckSection: kind of check", () => {
 
   it("is locked in read-only mode", () => {
     renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, { disabled: true })
-    expect(kind("ed.b.kind.state").closest("[aria-disabled=true]")).not.toBeNull()
-    fireEvent.click(kind("ed.b.kind.state"))
+    expect(picker()).toBeDisabled()
     expect(screen.queryByTestId("state-pane")).toBeNull()
   })
 })

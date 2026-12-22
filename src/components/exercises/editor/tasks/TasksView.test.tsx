@@ -45,7 +45,8 @@ describe("TasksView: the rail", () => {
 
   it("adds a task to every variant with the same generated key and opens it", () => {
     const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }, { tasks: [flagTask("task_1", "First")] }] })
-    fireEvent.click(screen.getByRole("button", { name: "ed.b.rail.add" }))
+    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.rail.add" }), { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.kind.practice" }))
     expect(values().Variants.map((variant) => variant.Tasks.map((item) => item.Key))).toEqual([["task_1", "task_2"], ["task_1", "task_2"]])
     expect(within(rail()).getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getByLabelText("admin.exTask.name")).toHaveValue("")
@@ -126,7 +127,7 @@ describe("TasksView: read-only and linked variants", () => {
     expect(screen.getByTestId("attachments-drop-zone")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "admin.exFiles.upload" })).toBeEnabled()
     // The structure of the check is the base's.
-    for (const radio of screen.getAllByRole("radio")) expect(radio.closest("[aria-disabled=true]")).not.toBeNull()
+    expect(screen.getByRole("button", { name: "ed.b.check.kindAria" })).toBeDisabled()
   })
 })
 

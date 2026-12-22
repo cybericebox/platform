@@ -22,7 +22,7 @@ import { danglingOpponentRefs } from "@/lib/editor/opponentRefs"
 import { defenderToDTO, defenderToForm, refineDefender, type DefenderForm } from "@/lib/editor/defender"
 import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 import {
-  emptyTask, refineVariantTasks, taskSchema, taskToDTO, taskToForm, type TaskFormValues,
+  emptyTask, hasPinnedValues, refineVariantTasks, taskSchema, taskToDTO, taskToForm, type TaskFormValues,
 } from "@/lib/editor/schemas/task"
 import {
   emptyTopology, topologySchema, topologyToDTO, topologyToForm, type TopologyFormValues,
@@ -97,7 +97,7 @@ export const draftSchema = z
       refineVariantTasks(i, variant.Tasks, nodes, ctx)
       variant.Tasks.forEach((task, taskIndex) => {
         // An answer the participant cannot be told inside the lab must be one fixed value (publish rule).
-        if (task.Check.Kind === "answer" && (variant.LinkedTo === "" || task.Check.Answer.Values.length > 0)) {
+        if (task.Kind !== "theory" && hasPinnedValues(task.Check) && (variant.LinkedTo === "" || task.Check.Answer.Values.length > 0)) {
           const values = task.Check.Answer.Values
           const many = values.length > 1 || values.some((value) => value.startsWith(TEMPLATE_PREFIX))
           if (many && deliveriesOfTask(variant.Topology, task.Key).length === 0) {
@@ -126,6 +126,12 @@ export const draftSchema = z
             message: t("exercises.hints.val.mismatch"),
           })
         }
+        if (canonical && task.Kind !== canonical.Kind) {
+          ctx.addIssue({ code: "custom", path: ["Variants", i, "Tasks", taskIndex, "Name"], message: t("ed.shell.val.taskKindMismatch") })
+          return
+        }
+        // Theory has no difficulty and no check.
+        if (canonical?.Kind === "theory") return
         if (canonical && task.Difficulty !== canonical.Difficulty) {
           ctx.addIssue({
             code: "custom",
@@ -134,7 +140,7 @@ export const draftSchema = z
           })
         }
         // The kind of check and the answer type are the same in every variant.
-        if (canonical && (task.Check.Kind !== canonical.Check.Kind || (task.Check.Kind === "answer" && task.Check.Answer.Type !== canonical.Check.Answer.Type))) {
+        if (canonical && (task.Check.Kind !== canonical.Check.Kind || (task.Check.Kind === "answer" && (task.Check.Answer.Type !== canonical.Check.Answer.Type || task.Check.Answer.Reviewed !== canonical.Check.Answer.Reviewed)))) {
           ctx.addIssue({ code: "custom", path: ["Variants", i, "Tasks", taskIndex, "Check", "Kind"], message: t("ed.shell.val.checkKindMismatch") })
         }
       })
