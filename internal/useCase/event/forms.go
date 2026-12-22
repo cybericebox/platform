@@ -302,6 +302,10 @@ func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid
 }
 
 func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
+	// A refused rule is the client's mistake (a 4xx that names the field and the reason), never a failure of the platform.
+	if err := in.Rule.Validate(); err != nil {
+		return ruleRefused(err)
+	}
 	if err := u.forms.LockForm(ctx, eventID, formID); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
 	}
@@ -336,9 +340,17 @@ func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to record event form delivery snapshot").Err()
 		}
 	}
+	delivered := 0
+	if in.Enabled && (in.ForExisting == nil || *in.ForExisting) {
+		count, deliverErr := u.deliverToThoseWhoPassed(ctx, eventID, assignment)
+		if deliverErr != nil {
+			return deliverErr
+		}
+		delivered = count
+	}
 	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormAssigned,
 		ObjectType: eventJournalModel.ObjectForm, ObjectID: formID,
-		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture, "blocks": blocks}})
+		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture, "blocks": blocks, "for_existing": delivered}})
 }
 
 func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userID uuid.UUID) ([]PendingEventFormView, error) {
@@ -595,4 +607,43 @@ func validateSurveyForm(form eventFormModel.Form) error {
 		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
 	}
 	return nil
+}
+
+// deliverToThoseWhoPassed gives a rule of a signal trigger (after the registration, the application, the approval) to the people
+// who have passed that moment already: the signal fired for them before the rule existed and will not fire again. It answers how
+// many people the rule was handed to (the audience can leave some out).
+func (u *EventUseCase) deliverToThoseWhoPassed(ctx context.Context, eventID uuid.UUID, assignment eventFormRepo.Assignment) (int, error) {
+	passed, err := u.forms.PassedSubjects(ctx, eventID, assignment.Rule.Trigger)
+	if err != nil {
+		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list the people who have passed the moment of the rule").Err()
+	}
+	if len(passed) == 0 {
+		return 0, nil
+	}
+	version, err := u.forms.LatestByFormID(ctx, assignment.FormID)
+	if err != nil {
+		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to resolve event form version for the people who passed").Err()
+	}
+	store := NewFormDeliveryRepositoryStore(u.forms, time.Now)
+	delivery := FormDeliveryAssignment{ID: assignment.ID, FormVersionID: version.ID, Assignment: assignment.Rule}
+	if assignment.Rule.Audience.Kind != eventFormModel.AudienceSignalSubject {
+		// This audience does not depend on who passed: once is enough.
+		if err = MaterializeFormDeliveries(ctx, store, eventID, delivery, nil); err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to deliver event form to the people who passed").Err()
+		}
+		return len(passed), nil
+	}
+	// The person of the signal is each of them; the teams are read once for all, not once for each person.
+	recipients := passed
+	if assignment.Rule.Subject.ForTeam() {
+		if recipients, err = store.ExpandFormDeliveryToTeams(ctx, eventID, passed); err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the people who passed").Err()
+		}
+	}
+	for _, person := range recipients {
+		if err = store.CreateFormDelivery(ctx, delivery, person); err != nil {
+			return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to deliver event form to the people who passed").Err()
+		}
+	}
+	return len(passed), nil
 }

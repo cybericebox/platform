@@ -153,12 +153,13 @@ func TestRequirement_AudienceByAnAnswerAndTheTriggerAfterApproval(t *testing.T) 
 // The trigger after approval: the signal of an approved registration delivers the form to that person only.
 func TestRequirementAfterApproval_TheSignalDeliversToTheApprovedPerson(t *testing.T) {
 	f := newFlagAttemptFixture(t)
+	no := false // the captain is approved already: this test is about the signal, not about those who passed before
 	ctx := context.Background()
 	form, err := f.uc.CreateEventForm(ctx, f.eventID, proofForm())
 	require.NoError(t, err)
 	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: eventFormModel.Assignment{
 		Trigger: eventFormModel.TriggerAfterApproval, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSignalSubject},
-		Presentation: eventFormModel.PresentationTask, Review: eventFormModel.ReviewOrganiser}}))
+		Presentation: eventFormModel.PresentationTask, Review: eventFormModel.ReviewOrganiser}, ForExisting: &no}))
 	_, has := f.deliveryFor(t, form.ID, f.ownerID)
 	require.False(t, has, "nothing is delivered before the approval")
 

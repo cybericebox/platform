@@ -51,6 +51,7 @@ type Queries interface {
 	SetEventFormAssignmentRemind(context.Context, postgres.SetEventFormAssignmentRemindParams) (int64, error)
 	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
 	GetEventFormUserTeam(context.Context, postgres.GetEventFormUserTeamParams) (uuid.NullUUID, error)
+	ListEventFormPassedSubjects(context.Context, postgres.ListEventFormPassedSubjectsParams) ([]uuid.UUID, error)
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -624,6 +625,21 @@ func (r *Repository) WaitingChecks(ctx context.Context, eventID uuid.UUID) (map[
 		out[row.FormID] = WaitingChecks{Count: int(row.Waiting), Since: row.OldestSince}
 	}
 	return out, nil
+}
+
+// PassedSubjects lists the people who have passed the moment of a signal trigger: registered (approved), applied (waiting or
+// approved) or approved. Nil for a trigger that is not a signal.
+func (r *Repository) PassedSubjects(ctx context.Context, eventID uuid.UUID, trigger eventFormModel.Trigger) ([]uuid.UUID, error) {
+	var statuses []int32
+	switch trigger {
+	case eventFormModel.TriggerRegistrationOpenCompleted, eventFormModel.TriggerAfterApproval:
+		statuses = []int32{2}
+	case eventFormModel.TriggerRegistrationApprovalSubmitted:
+		statuses = []int32{1, 2}
+	default:
+		return nil, nil
+	}
+	return r.q.ListEventFormPassedSubjects(ctx, postgres.ListEventFormPassedSubjectsParams{EventID: eventID, Statuses: statuses})
 }
 
 // UserTeam is the team a person is in now (nil: none): the team an answer to a requirement of a team is written for.

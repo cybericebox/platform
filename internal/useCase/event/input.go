@@ -80,9 +80,14 @@ type CreateEventFormInput struct {
 }
 
 type CreateEventFormAssignmentInput struct {
-	Rule          eventFormModel.Assignment
+	Rule eventFormModel.Assignment
+	// IncludeFuture: a manual or timed rule also reaches the people who come in after it was made (a rule of a signal trigger
+	// always does: it fires for each person who passes its moment).
 	IncludeFuture bool
 	Enabled       bool
+	// ForExisting: the people who have already passed the moment of a rule of a signal trigger (registered, applied, approved)
+	// get it when it is made. Nil means yes; false is the wish to reach only those who come later.
+	ForExisting *bool
 	// BlocksEnabled: nil means by the state of the event: a requirement made while the event runs does not block until the
 	// organizer switches it on (see SetEventFormAssignmentBlocks); before that it blocks from the start.
 	BlocksEnabled *bool

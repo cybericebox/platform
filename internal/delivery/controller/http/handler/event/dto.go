@@ -291,6 +291,9 @@ type assignEventFormRequest struct {
 	Enabled       bool                      `json:"Enabled"`
 	// BlocksEnabled: omitted means by the state of the event (not while it runs).
 	BlocksEnabled *bool `json:"BlocksEnabled"`
+	// ForExisting: the people who have already passed the moment of a rule of a signal trigger get it now; omitted means yes,
+	// false reaches only those who come later.
+	ForExisting *bool `json:"ForExisting"`
 }
 
 // eventFormAssignmentSwaggerRequest keeps selector/gate polymorphism opaque
@@ -431,7 +434,7 @@ func (r createEventFormRequest) toInput() eventUseCase.CreateEventFormInput {
 	return eventUseCase.CreateEventFormInput{Title: r.Title, Enabled: r.Enabled, Required: r.Required, Document: r.Document}
 }
 func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignmentInput {
-	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled, BlocksEnabled: r.BlocksEnabled}
+	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled, BlocksEnabled: r.BlocksEnabled, ForExisting: r.ForExisting}
 }
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {

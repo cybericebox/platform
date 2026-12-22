@@ -704,3 +704,11 @@ SELECT team_id
 FROM event_participants
 WHERE event_id = sqlc.arg(event_id)
   AND user_id = sqlc.arg(user_id);
+
+-- name: ListEventFormPassedSubjects :many
+-- The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+SELECT user_id
+FROM event_participants
+WHERE event_id = sqlc.arg(event_id)
+  AND status = ANY (sqlc.arg(statuses)::int[])
+ORDER BY user_id;

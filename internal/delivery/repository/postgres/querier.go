@@ -1307,6 +1307,8 @@ type Querier interface {
 	// A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
 	// at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
+	// The people who are at a given stage of the registration of the event: the ones a rule made now reaches at once.
+	ListEventFormPassedSubjects(ctx context.Context, arg ListEventFormPassedSubjectsParams) ([]uuid.UUID, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
 	// The keys of the sensitive questions of every version of one form.
 	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)
