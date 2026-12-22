@@ -190,6 +190,9 @@ func (u *EventUseCase) ListTeamsTable(ctx context.Context, q TeamsTableQuery) (T
 	if err != nil {
 		return TeamsTableResult{}, err
 	}
+	if err = fillErasedFields(ctx, u.teams, q.EventID, items); err != nil {
+		return TeamsTableResult{}, err
+	}
 	total, err := u.teams.CountTable(ctx, query)
 	if err != nil {
 		return TeamsTableResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count event teams").Err()

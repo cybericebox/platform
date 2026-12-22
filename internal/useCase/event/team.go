@@ -843,10 +843,15 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 	// Participants see no staff-only fields; the required ones they still
 	// owe are listed when the organizer asked every team for them.
 	missing := []string{}
+	erasedByTeam, err := u.teams.ErasedFields(ctx, eventID)
+	if err != nil {
+		return OwnTeamView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get own team fields").Err()
+	}
+	erasedFields := erasedByTeam[team.ID]
 	teamForm, formErr := u.teams.GetFieldConfig(ctx, eventID)
 	if formErr == nil {
 		fields = teamForm.AnswersForParticipant(fields)
-		missing = missingRequired(teamForm, fields)
+		missing = withoutErased(missingRequired(teamForm, fields), erasedFields)
 		// The answers to a sensitive question of the team belong to the captain who gave them: members do not read them.
 		if !team.IsCaptain(userID) {
 			fields = eventContentModel.WithoutSensitiveAnswers(fields, teamForm.Document.SensitiveKeys())
@@ -887,7 +892,7 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 	if err != nil {
 		return OwnTeamView{}, err
 	}
-	return OwnTeamView{CanAppeal: canAppeal, Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, Role: *participant.TeamRole,
+	return OwnTeamView{CanAppeal: canAppeal, Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, ErasedFields: erasedFields, Role: *participant.TeamRole,
 		Admitted: admitted, MinTeamSize: minTeamSize, MaxTeamSize: config.MaxTeamSize,
 		MissingFields: missing, BlockingFields: blocksSubmissions(teamForm, missing), Notice: standingNotice(standingOf(team))}, nil
 }
@@ -944,6 +949,9 @@ func (u *EventUseCase) ListTeams(ctx context.Context, filter ListTeamsFilter) (T
 	if err != nil {
 		return TeamsListResult{}, err
 	}
+	if err = fillErasedFields(ctx, u.teams, filter.EventID, items); err != nil {
+		return TeamsListResult{}, err
+	}
 	var next uuid.UUID
 	if hasMore && len(items) > 0 {
 		next = items[len(items)-1].ID
@@ -953,6 +961,20 @@ func (u *EventUseCase) ListTeams(ctx context.Context, filter ListTeamsFilter) (T
 		return TeamsListResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count event teams").Err()
 	}
 	return TeamsListResult{Teams: items, NextCursor: next, HasMore: hasMore, Total: total}, nil
+}
+
+// fillErasedFields puts on the views the team questions whose answers were removed after their retention period.
+func fillErasedFields(ctx context.Context, teams interface {
+	ErasedFields(context.Context, uuid.UUID) (map[uuid.UUID][]string, error)
+}, eventID uuid.UUID, views []TeamView) error {
+	erased, err := teams.ErasedFields(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
+	}
+	for i := range views {
+		views[i].ErasedFields = erased[views[i].ID]
+	}
+	return nil
 }
 
 // buildTeamViews composes the moderator team views: aggregate, answers,
@@ -1059,6 +1081,9 @@ func managedTeamView(ctx context.Context, repo IRepository, eventID uuid.UUID, t
 	if err != nil {
 		return TeamView{}, err
 	}
+	if err = fillErasedFields(ctx, eventTeamRepo.New(repo), eventID, views); err != nil {
+		return TeamView{}, err
+	}
 	return views[0], nil
 }
 
@@ -1094,6 +1119,9 @@ func (u *EventUseCase) GetTeamProfile(ctx context.Context, eventID, teamID uuid.
 	}
 	views, err := buildTeamViews(ctx, u.participants, eventID, []eventTeamRepo.ListedTeam{{Team: team, ExtraFields: fields, Admitted: admitted}}, minTeamSize, autoFormed)
 	if err != nil {
+		return TeamProfileView{}, err
+	}
+	if err = fillErasedFields(ctx, u.teams, eventID, views); err != nil {
 		return TeamProfileView{}, err
 	}
 	results, err := u.GetManageResults(ctx, eventID)

@@ -79,6 +79,15 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		// Captains and members never write staff-only fields.
 		answers = form.WithoutStaffAnswers(answers)
 	}
+	// Answers erased after their retention period count as given: the team is not asked for them again.
+	var erased []string
+	if owner != uuid.Nil {
+		byTeam, erasedErr := eventTeamRepo.New(repo).ErasedFields(ctx, eventID)
+		if erasedErr != nil {
+			return boundAnswers{}, model.ErrPlatform.WithError(erasedErr).WithMessage("Failed to get team fields").Err()
+		}
+		erased = byTeam[owner]
+	}
 	allowed := make(map[string]struct{})
 	for _, block := range form.Document.Blocks {
 		if block.Type == "field" {
@@ -94,21 +103,21 @@ func validateTeamFieldAnswersKeeping(ctx context.Context, repo IRepository, even
 		if err := form.ValidatePartialAnswers(answers); err != nil {
 			return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
 		}
-		unchanged.missing = int32(len(missingRequired(form, answers)))
+		unchanged.missing = int32(len(withoutErased(missingRequired(form, answers), erased)))
 		return unchanged, nil
 	}
 	bound, err := bindAnswerFiles(ctx, eventAnswerFileRepo.New(repo), eventID, eventFormModel.AnswerScopeTeam, actor, owner, form, answers)
 	if err != nil {
 		return boundAnswers{}, err
 	}
-	validate := form.ValidateAnswers
+	validate := func(values map[string]any) error { return form.ValidateAnswersAllowingGaps(values, erased) }
 	if stored != nil && !form.RequireExisting {
 		validate = func(values map[string]any) error { return form.ValidateAnswersKeepingGaps(values, stored) }
 	}
 	if err := validate(bound.values); err != nil {
 		return boundAnswers{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage(err.Error()).Err()
 	}
-	bound.missing = int32(len(missingRequired(form, bound.values)))
+	bound.missing = int32(len(withoutErased(missingRequired(form, bound.values), erased)))
 	return bound, nil
 }
 

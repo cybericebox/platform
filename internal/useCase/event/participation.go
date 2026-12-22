@@ -609,6 +609,10 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list participant answers").Err()
 	}
+	erased, err := u.forms.ErasedRegistrationKeys(ctx, eventID, userIDs)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list participant answers").Err()
+	}
 	registrationOpen, rosterOpen, awaitingPublication := true, true, false
 	if e, eventErr := u.events.GetByID(ctx, eventID); eventErr == nil {
 		now := time.Now()
@@ -627,6 +631,7 @@ func (u *EventUseCase) participantViews(ctx context.Context, eventID uuid.UUID, 
 		participant.Hidden = r.TeamHidden
 		participant.InvitedTeamName = r.InvitedTeamName
 		participant.Answers = answers[r.Participant.UserID]
+		participant.ErasedAnswers = erased[r.Participant.UserID]
 		participant.FieldsMissing = r.FieldsMissing
 		participant.InvitationMail = r.InvitationMail
 		participant.LastSeenAt, participant.LastLabAt = r.LastSeenAt, r.LastLabAt

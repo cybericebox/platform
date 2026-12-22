@@ -43,6 +43,7 @@ var answerReaders = map[string]string{
 	"ListEventParticipantsDetailed":           "staff participant lists (handler redactSensitive; filters refused on sensitive keys)",
 	"UpdateEventFormAnswerValues":             "write of staff-only values",
 	"ListEventFormCompletion":                 "counts only",
+	"ListEventRegistrationErasedKeys":         "only the keys of erased answers, never a value",
 }
 
 var queryName = regexp.MustCompile(`(?m)^-- name: (\w+)`)

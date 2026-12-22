@@ -38,7 +38,7 @@ type policyFixture struct {
 
 func newPolicyFixture(t *testing.T, previous postgres.EventFormVersion) policyFixture {
 	t.Helper()
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	f := policyFixture{q: q, uc: newUC(q), eventID: uuid.Must(uuid.NewV7()), formID: uuid.Must(uuid.NewV7()), versionID: uuid.Must(uuid.NewV7())}
 	previous.ID, previous.FormID, previous.EventID = f.versionID, f.formID, f.eventID
@@ -146,7 +146,7 @@ func TestConfigureParticipantFormKeepsThePreviousPolicyUnlessChosen(t *testing.T
 }
 
 func TestGetOwnParticipantAnswersListsWhatIsStillMissing(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -171,7 +171,7 @@ func TestOwnParticipantAnswersNeverCarryStaffOnlyFields(t *testing.T) {
 		{ID: "city", Type: eventContentModel.BlockField, Key: "city", Input: "text", Label: "City", Editable: true},
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Internal note", StaffOnly: true},
 	}}
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -231,7 +231,7 @@ func TestSubmitParticipantFormKeepsStaffNotesAndIgnoresForgedOnes(t *testing.T) 
 		{ID: "city", Type: eventContentModel.BlockField, Key: "city", Input: "text", Label: "City", Required: true},
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true, Required: true},
 	}}
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -264,7 +264,7 @@ func TestUpdateParticipantStaffFieldsAuditsAndKeepsOtherAnswers(t *testing.T) {
 		{ID: "came", Type: eventContentModel.BlockField, Key: "came", Input: "checkbox", Label: "Came", StaffOnly: true},
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true},
 	}}
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, actorID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -305,7 +305,7 @@ func TestUpdateParticipantStaffFieldsRefusesParticipantQuestions(t *testing.T) {
 		{ID: "city", Type: eventContentModel.BlockField, Key: "city", Input: "text", Label: "City"},
 		{ID: "note", Type: eventContentModel.BlockField, Key: "note", Input: "long_text", Label: "Note", StaffOnly: true},
 	}}
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
@@ -406,7 +406,7 @@ func TestUpdateOwnTeamFieldsFillsNewRequiredFieldOnceAndKeepsStaffNotes(t *testi
 }
 
 func TestConfigureTeamFieldsRecountsEveryTeam(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	uc := newUC(q)
 	eventID := uuid.Must(uuid.NewV7())

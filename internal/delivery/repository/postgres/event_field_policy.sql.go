@@ -190,6 +190,78 @@ func (q *Queries) ListEventParticipantRegistrationAnswers(ctx context.Context, e
 	return items, nil
 }
 
+const listEventRegistrationErasedKeys = `-- name: ListEventRegistrationErasedKeys :many
+SELECT participant.user_id, event_registration_erased_keys(participant.event_id, participant.user_id)::text[] AS erased_keys
+FROM event_participants participant
+WHERE participant.event_id = $1
+  AND participant.user_id = ANY ($2::uuid[])
+  AND EXISTS (SELECT 1
+              FROM event_form_answers a
+              WHERE a.event_id = participant.event_id AND a.user_id = participant.user_id AND a.erased_keys <> '{}')
+`
+
+type ListEventRegistrationErasedKeysParams struct {
+	EventID uuid.UUID   `json:"event_id"`
+	UserIds []uuid.UUID `json:"user_ids"`
+}
+
+type ListEventRegistrationErasedKeysRow struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ErasedKeys []string  `json:"erased_keys"`
+}
+
+// The people of the event with registration answers the retention job erased.
+func (q *Queries) ListEventRegistrationErasedKeys(ctx context.Context, arg ListEventRegistrationErasedKeysParams) ([]ListEventRegistrationErasedKeysRow, error) {
+	rows, err := q.db.Query(ctx, listEventRegistrationErasedKeys, arg.EventID, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventRegistrationErasedKeysRow{}
+	for rows.Next() {
+		var i ListEventRegistrationErasedKeysRow
+		if err := rows.Scan(&i.UserID, &i.ErasedKeys); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventTeamErasedKeys = `-- name: ListEventTeamErasedKeys :many
+SELECT id, erased_keys
+FROM event_teams
+WHERE event_id = $1 AND erased_keys <> '{}'
+`
+
+type ListEventTeamErasedKeysRow struct {
+	ID         uuid.UUID `json:"id"`
+	ErasedKeys []string  `json:"erased_keys"`
+}
+
+func (q *Queries) ListEventTeamErasedKeys(ctx context.Context, eventID uuid.UUID) ([]ListEventTeamErasedKeysRow, error) {
+	rows, err := q.db.Query(ctx, listEventTeamErasedKeys, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventTeamErasedKeysRow{}
+	for rows.Next() {
+		var i ListEventTeamErasedKeysRow
+		if err := rows.Scan(&i.ID, &i.ErasedKeys); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventTeamExtraFields = `-- name: ListEventTeamExtraFields :many
 SELECT id, extra_fields FROM event_teams WHERE event_id = $1
 `

@@ -40,6 +40,10 @@ func (q *fakeQueries) ReleaseEventTeamAnswerFiles(context.Context, postgres.Rele
 	return 0, nil
 }
 
+func (q *fakeQueries) ListEventTeamErasedKeys(context.Context, uuid.UUID) ([]postgres.ListEventTeamErasedKeysRow, error) {
+	return nil, nil
+}
+
 func (q *fakeQueries) CreateEventTeam(_ context.Context, arg postgres.CreateEventTeamParams) (postgres.EventTeam, error) {
 	q.created = arg
 	return postgres.EventTeam{ID: arg.ID, EventID: arg.EventID, Name: arg.Name, JoinCode: arg.JoinCode,

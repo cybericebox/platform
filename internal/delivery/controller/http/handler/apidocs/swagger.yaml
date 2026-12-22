@@ -4025,6 +4025,10 @@ definitions:
         type: string
       Email:
         type: string
+      ErasedAnswers:
+        items:
+          type: string
+        type: array
       FieldsMissing:
         type: integer
       Hidden:
@@ -4109,6 +4113,10 @@ definitions:
         type: string
       Email:
         type: string
+      ErasedAnswers:
+        items:
+          type: string
+        type: array
       FieldsMissing:
         type: integer
       Hidden:
@@ -5748,6 +5756,10 @@ definitions:
         type: boolean
       CreatedAt:
         type: string
+      ErasedFields:
+        items:
+          type: string
+        type: array
       ExtraFields:
         additionalProperties: {}
         type: object
@@ -8807,6 +8819,10 @@ definitions:
         description: 'CanAppeal: the latest decision about the team can be appealed
           now; the page shows the appeal button only then.'
         type: boolean
+      ErasedFields:
+        items:
+          type: string
+        type: array
       ExtraFields:
         additionalProperties: {}
         type: object
@@ -8853,6 +8869,12 @@ definitions:
         type: boolean
       Editable:
         type: boolean
+      ErasedAnswers:
+        description: 'ErasedAnswers: questions whose answers were removed after their
+          retention period; they are not asked again.'
+        items:
+          type: string
+        type: array
       Form:
         $ref: '#/definitions/eventself.participantFormResponse'
       Missing:
