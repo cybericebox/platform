@@ -22,6 +22,7 @@ import (
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // Corrections of a broken question (owner, 2026-12-22). The truth stays what it was: the answers that were sent, the
@@ -228,11 +229,46 @@ func (u *EventUseCase) runCorrection(ctx context.Context, spec correctionSpec, c
 	if !commit {
 		return preview, uuid.Nil, nil
 	}
+	if err = u.journalCorrection(txCtx, spec, plan, id, preview); err != nil {
+		return CorrectionPreview{}, uuid.Nil, err
+	}
 	if err = unit.Save(); err != nil {
 		return CorrectionPreview{}, uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to save the correction").Err()
 	}
 	u.wakeLabLifecycle(ctx)
 	return preview, id, nil
+}
+
+// journalCorrection logs the correction in the transaction that makes it: who, when, which question, what it did, and the
+// reason (which is required). The accepted value itself is not a fact of the log.
+func (u *EventUseCase) journalCorrection(ctx context.Context, spec correctionSpec, plan correctionPlan, id uuid.UUID, preview CorrectionPreview) error {
+	action := eventJournalModel.ActionQuestionAnswerAdded
+	facts := eventJournalModel.Facts{"correction_id": id, "answers_judged": preview.AttemptsJudged, "teams_newly_solved": preview.TeamsNewlySolved, "hints_refunded": preview.HintsRefunded}
+	switch spec.kind {
+	case eventChallengeModel.CorrectionWithdrawn:
+		action = eventJournalModel.ActionQuestionWithdrawn
+		mode := "keep"
+		if spec.in.Mode == eventChallengeModel.WithdrawVoid {
+			mode = "void"
+		}
+		facts = eventJournalModel.Facts{"correction_id": id, "points": mode, "teams_informed": preview.TeamsInformed}
+	case eventChallengeModel.CorrectionUndone:
+		action = eventJournalModel.ActionQuestionCorrectionUndone
+		facts = eventJournalModel.Facts{"correction_id": id, "undoes_id": spec.undoes, "answers_judged": preview.AttemptsJudged, "teams_unsolved": preview.TeamsUnsolved}
+	}
+	var named struct {
+		Name string `json:"name"`
+	}
+	_ = json.Unmarshal(plan.challenge.Snapshot, &named)
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: spec.in.EventID, ActorID: spec.in.By, Action: action, ObjectType: eventJournalModel.ObjectChallenge,
+		ObjectID: plan.challenge.ID, ObjectLabel: truncateRunes(named.Name, 200), After: facts, Reason: strings.TrimSpace(spec.in.Reason)})
+}
+
+func truncateRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }
 
 // planCorrection reads what the correction is about and refuses what it cannot be applied to.

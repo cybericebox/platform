@@ -182,6 +182,9 @@ func TestCorrection_AcceptingAnotherAnswerJudgesEarlierAnswersAgain(t *testing.T
 	if f.count(t, `SELECT count(*) FROM challenge_attempt_decisions WHERE correction_id = $1`, done.ID) != 1 {
 		t.Fatal("the verdict must point at the correction")
 	}
+	if f.count(t, `SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'question.answer_added' AND object_id = $2 AND reason <> ''`, f.eventID, f.question) != 1 {
+		t.Fatal("the correction must be in the log of actions, with its reason")
+	}
 
 	// The same answer sent afterwards is accepted too, and the verdict points at the correction as well.
 	if r, submitErr := f.submit(t, f.red, "ICE{two}"); submitErr != nil || !r.Correct {
@@ -211,6 +214,9 @@ func TestCorrection_AcceptingAnotherAnswerJudgesEarlierAnswersAgain(t *testing.T
 	}
 	if f.count(t, `SELECT count(*) FROM event_question_corrections`) != 2 || f.count(t, `SELECT count(*) FROM challenge_attempt_decisions`) != 4 {
 		t.Fatal("an undo appends: nothing is deleted")
+	}
+	if f.count(t, `SELECT count(*) FROM event_journal WHERE action = 'question.correction_undone'`) != 1 {
+		t.Fatal("the undo must be in the log of actions")
 	}
 	list, err := f.uc.ListQuestionCorrections(ctx, f.eventID, &f.question)
 	if err != nil || len(list) != 2 || list[0].Standing || list[1].Standing {

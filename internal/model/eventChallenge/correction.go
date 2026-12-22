@@ -59,7 +59,7 @@ type Correction struct {
 const MaxCorrectionAnswerBytes = 4096
 
 // MaxCorrectionReasonRunes bounds the reason that is logged.
-const MaxCorrectionReasonRunes = 2000
+const MaxCorrectionReasonRunes = 1000
 
 // ValidateReason checks the reason an organizer must give: not empty, not too long.
 func ValidateReason(reason string) error {
