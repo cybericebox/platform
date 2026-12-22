@@ -129,7 +129,7 @@ func enTemplates() []Template {
 			Type: "flag_accepted", Subject: "Flag accepted: «{{.Challenge}}»", Preheader: "You earned {{.Points}} points",
 			Body: blocks(logo(),
 				rich(heading("Flag accepted")),
-				facts(fact{"Challenge", "{{Challenge}}"}, fact{"Points", "{{Points}}"})),
+				facts(fact{"Task", "{{Challenge}}"}, fact{"Points", "{{Points}}"})),
 		},
 		{
 			Type: "event.manager.assigned", Subject: "Access to the event «{{.event_name}}»", Preheader: "You have been given a role in the event",

@@ -13,7 +13,7 @@ var (
 	// ErrAssistantUnavailable: the assistant is off (no BRAIN_ENDPOINT), not enrolled yet, or the platform secrets
 	// key that seals its private key is not configured.
 	ErrAssistantUnavailable = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-				WithMessage("The authoring assistant is not available").
+				WithMessage("The module authoring assistant is not available").
 				WithDetailCode(1).
 				WithHTTPCode(http.StatusServiceUnavailable)
 
@@ -59,13 +59,13 @@ var (
 
 	// ErrAssistantImportFailed: the background import of the finished task failed.
 	ErrAssistantImportFailed = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The finished task could not be imported").
+					WithMessage("The finished module could not be imported").
 					WithDetailCode(9)
 
 	// ErrAssistantImportPending: the background import of the finished task is still running; it keeps running,
 	// and saving can be asked for again.
 	ErrAssistantImportPending = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The finished task is still being imported").
+					WithMessage("The finished module is still being imported").
 					WithDetailCode(10)
 
 	// ErrAssistantStatsInvalid: an unknown statistics source or mode.
@@ -108,24 +108,24 @@ var (
 	// ErrAssistantSecretValue: the finished task carries the value of a secret variable. The brain never sets secret values (they are
 	// entered in the catalog), so such an archive is refused, for a new task and for an edited one alike.
 	ErrAssistantSecretValue = err.ErrInvalidData.WithObjectCode(model.AssistantObjectCode).
-				WithMessage("The finished task carries a secret value, which the assistant never sets").
+				WithMessage("The finished module carries a secret value, which the assistant never sets").
 				WithDetailCode(18)
 
 	// ErrAssistantEditForbidden: the finished task is the edit of a task the user may no longer edit (or whose flags they may not
 	// see). It is refused, never saved as a new task.
 	ErrAssistantEditForbidden = err.ErrForbidden.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The task this edit belongs to can no longer be edited by you").
+					WithMessage("The module this edit belongs to can no longer be edited by you").
 					WithDetailCode(19)
 
 	// ErrAssistantEditGone: the finished task is the edit of a task that no longer exists. It is refused, never saved as a new task.
 	ErrAssistantEditGone = err.ErrObjectNotFound.WithObjectCode(model.AssistantObjectCode).
-				WithMessage("The task this edit belongs to no longer exists").
+				WithMessage("The module this edit belongs to no longer exists").
 				WithDetailCode(20)
 
 	// ErrAssistantEditArchived: the finished task is the edit of a task that was archived since. It is refused, never saved as a
 	// new task.
 	ErrAssistantEditArchived = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The task this edit belongs to is archived").
+					WithMessage("The module this edit belongs to is archived").
 					WithDetailCode(21)
 
 	// ErrAssistantOpponentTooLarge: the tools device the brain sized for the opponent does not fit the lab's device limits at a
@@ -145,7 +145,7 @@ var (
 	// opponents' tools devices ("ctl", "ctl-2" ... "ctl-8"), so the opponents cannot be given their control. Renaming the
 	// device fixes it (newer versions refuse such a name when they are saved).
 	ErrAssistantOpponentControlName = err.ErrConflict.WithObjectCode(model.AssistantObjectCode).
-					WithMessage("The task has a device named like a control gateway the platform adds for opponents").
+					WithMessage("The module has a device named like a control gateway the platform adds for opponents").
 					WithDetailCode(24)
 
 	// ErrAssistantOpponentGatewayLimit: every opponent's tools device gets a control gateway of its own, and with the task's own

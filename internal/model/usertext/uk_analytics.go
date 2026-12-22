@@ -193,7 +193,7 @@ const (
 	MetricStandsFailedNow          = "Стендів з помилкою зараз"
 	MetricStandFailures            = "Збоїв стендів"
 	ColDate                        = "Дата"
-	ColSubtask                     = "Підзавдання"
+	ColModule                      = "Модуль"
 	ColCategories                  = "Категорії"
 	ColTeamsOpenedOrTried          = "Команд відкривало або пробувало"
 	ColMedianSolveSeconds          = "Медіана розвʼязання (с)"
