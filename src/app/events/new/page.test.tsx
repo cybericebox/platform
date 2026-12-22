@@ -4,7 +4,8 @@ import { ApiError } from "@/api/client"
 import NewEventPage from "./page"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
-vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: () => true }) }))
+const role = vi.hoisted(() => ({ readsInfrastructure: true }))
+vi.mock("@/lib/useRole", () => ({ useRole: () => ({ can: (permission: string) => permission !== "infrastructure.read" || role.readsInfrastructure }) }))
 vi.mock("@/lib/origins", () => ({ eventDomain: "cybericebox-dev.pp.ua", apiOrigin: "" }))
 vi.mock("@/api/events/catalog", () => ({ createEvent: vi.fn(), listEventManagers: vi.fn(), getInfrastructureAvailable: vi.fn(), listEventsIndex: vi.fn() }))
 vi.mock("@/components/events/EventManagersCard", () => ({ EventManagersCard: ({ eventID }: { eventID: string }) => <div>Managers for {eventID}</div> }))
@@ -17,6 +18,7 @@ describe("new event page", () => {
     vi.clearAllMocks()
     vi.mocked(listEventsIndex).mockResolvedValue({ Items: [], Total: 0, Page: 1, PageSize: 100 })
     vi.mocked(getInfrastructureAvailable).mockResolvedValue(true)
+    role.readsInfrastructure = true
   })
 
   it("shows every schema error beside its own field before making a request", async () => {
@@ -64,6 +66,7 @@ describe("new event page", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Internal" } })
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
     fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2026-10-01T09:00" } })
+    await waitFor(() => expect(screen.getByRole("switch", { name: "admin.events.field.infrastructure" })).toBeChecked())
     fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
 
     await waitFor(() => expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ Name: "Internal", Tag: "winter", ArchiveAt: null, InfrastructureAllowed: true })))
@@ -95,16 +98,34 @@ describe("new event page", () => {
     render(<NewEventPage />)
 
     const toggle = screen.getByRole("switch", { name: "admin.events.field.infrastructure" })
-    expect(toggle).toBeChecked()
-    await waitFor(() => expect(toggle).toBeDisabled())
     expect(toggle).not.toBeChecked()
-    expect(screen.getByText("admin.events.field.infrastructureUnavailable")).toBeInTheDocument()
+    expect(toggle).toBeDisabled()
+    expect(await screen.findByText("admin.events.field.infrastructureUnavailable")).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
 
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Internal" } })
     fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
     fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2026-10-01T09:00" } })
     fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
     await waitFor(() => expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ InfrastructureAllowed: false })))
+  })
+
+  // An administrator without infrastructure.read cannot know whether a cluster is connected: nothing is sent and the
+  // backend decides, so a platform without a cluster does not refuse the save.
+  it("leaves infrastructure to the backend when its state cannot be read", async () => {
+    role.readsInfrastructure = false
+    vi.mocked(createEvent).mockResolvedValue({ ID: "event-1", Name: "Internal", Tag: "winter", ArchiveAt: null, AvailableFrom: "2026-10-01T09:00:00Z", Status: "pending", CreatedAt: "", UpdatedAt: "" })
+    vi.mocked(listEventManagers).mockResolvedValue([])
+    render(<NewEventPage />)
+
+    expect(screen.queryByRole("switch", { name: "admin.events.field.infrastructure" })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.name/ }), { target: { value: "Internal" } })
+    fireEvent.change(screen.getByRole("textbox", { name: /admin.events.field.tag/ }), { target: { value: "winter" } })
+    fireEvent.change(screen.getByLabelText("admin.events.field.availableFrom"), { target: { value: "2026-10-01T09:00" } })
+    fireEvent.click(screen.getByRole("button", { name: "admin.events.dialog.submit" }))
+    await waitFor(() => expect(createEvent).toHaveBeenCalled())
+    expect(vi.mocked(createEvent).mock.calls[0][0]).not.toHaveProperty("InfrastructureAllowed")
+    expect(getInfrastructureAvailable).not.toHaveBeenCalled()
   })
 
   it("copies the schedule and the infrastructure choice of a chosen event and sends its id", async () => {
