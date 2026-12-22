@@ -16,6 +16,8 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/scoreboardRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -59,9 +61,22 @@ type CorrectionPreview struct {
 	TeamsNewlySolved, TeamsSolvedEarlier, TeamsUnsolved int
 	// HintsRefunded are the hints bought after the moment a team now counts as having solved the question.
 	HintsRefunded int
-	// TeamsInformed opened the question: they are told about a withdrawal.
+	// TeamsInformed are the teams the message goes to: those the correction touches directly (opened a withdrawn question,
+	// or got a result or hint points changed) and that see the task now. A team whose place only moved is not one of them.
 	TeamsInformed int
 	Teams         []CorrectionTeamChange
+
+	// affected are the teams whose own result the correction changed (their solve, or points of a hint given back), or that
+	// opened a withdrawn question; recipients are those of them the message goes to.
+	affected   map[uuid.UUID]struct{}
+	recipients []uuid.UUID
+}
+
+func (p *CorrectionPreview) touch(teamID uuid.UUID) {
+	if p.affected == nil {
+		p.affected = map[uuid.UUID]struct{}{}
+	}
+	p.affected[teamID] = struct{}{}
 }
 
 // QuestionCorrectionInput is a correction asked for.
@@ -236,6 +251,10 @@ func (u *EventUseCase) runCorrection(ctx context.Context, spec correctionSpec, c
 		return CorrectionPreview{}, uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event scoreboard").Err()
 	}
 	preview.Teams = correctionChanges(before, after)
+	if preview.recipients, err = u.correctionRecipients(txCtx, txRepo, spec.in.EventID, plan.challenge.ID, preview.affected, now); err != nil {
+		return CorrectionPreview{}, uuid.Nil, err
+	}
+	preview.TeamsInformed = len(preview.recipients)
 	if !commit {
 		return preview, uuid.Nil, nil
 	}
@@ -280,24 +299,13 @@ func (u *EventUseCase) journalCorrection(ctx context.Context, spec correctionSpe
 // tellTeamsOfCorrection sends the message about a correction, once, to the people of the teams it touches. It is best-effort:
 // the correction is made, so a failure to tell is logged, not returned.
 func (u *EventUseCase) tellTeamsOfCorrection(ctx context.Context, spec correctionSpec, plan correctionPlan, id uuid.UUID, preview CorrectionPreview, now time.Time) {
-	if u.correctionInbox == nil {
+	if u.correctionInbox == nil || len(preview.recipients) == 0 {
 		return
 	}
 	fail := func(err error) {
 		log.Error().Err(err).Str("event_id", spec.in.EventID.String()).Str("correction_id", id.String()).Msg("Failed to tell the teams about a correction")
 	}
-	teams := map[uuid.UUID]struct{}{}
-	for _, teamID := range plan.openers {
-		teams[teamID] = struct{}{}
-	}
-	for _, change := range preview.Teams {
-		teams[change.TeamID] = struct{}{}
-	}
-	ids := make([]uuid.UUID, 0, len(teams))
-	for teamID := range teams {
-		ids = append(ids, teamID)
-	}
-	members, err := eventCorrectionRepo.New(u.repo).Members(ctx, spec.in.EventID, ids)
+	members, err := eventCorrectionRepo.New(u.repo).Members(ctx, spec.in.EventID, preview.recipients)
 	if err != nil {
 		fail(err)
 		return
@@ -315,6 +323,49 @@ func (u *EventUseCase) tellTeamsOfCorrection(ctx context.Context, spec correctio
 		TaskName: named.Name, CorrectionID: id, UserIDs: members, At: now}); err != nil {
 		fail(err)
 	}
+}
+
+// correctionRecipients keeps of the affected teams those the message may go to: a team that is shown in the results (not
+// hidden, not the moderators) and for which the task is on the board with its questions listed. A team that cannot see the
+// task must not learn its name, and a team that only changed places is not told at all.
+func (u *EventUseCase) correctionRecipients(ctx context.Context, repo IRepository, eventID, challengeID uuid.UUID, affected map[uuid.UUID]struct{}, at time.Time) ([]uuid.UUID, error) {
+	if len(affected) == 0 {
+		return nil, nil
+	}
+	event, err := eventRepo.New(repo).GetByID(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
+	}
+	teams, challenges, access := eventTeamRepo.New(repo), teamChallengeRepo.New(repo), teamAccess{EventID: eventID, Event: event, Status: event.Lifecycle.Status(at), at: at}
+	ids := make([]uuid.UUID, 0, len(affected))
+	for teamID := range affected {
+		ids = append(ids, teamID)
+	}
+	sort.Slice(ids, func(a, b int) bool { return ids[a].String() < ids[b].String() })
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, teamID := range ids {
+		visible, visErr := teams.Visible(ctx, eventID, teamID)
+		if visErr != nil {
+			if repositoryTools.IsObjectNotFoundError(visErr) {
+				continue
+			}
+			return nil, model.ErrPlatform.WithError(visErr).WithMessage("Failed to check the team is shown").Err()
+		}
+		if !visible {
+			continue
+		}
+		facts, factsErr := challenges.AccessFacts(ctx, teamID, challengeID, at)
+		if factsErr != nil {
+			if repositoryTools.IsObjectNotFoundError(factsErr) {
+				continue
+			}
+			return nil, model.ErrPlatform.WithError(factsErr).WithMessage("Failed to get the task of the team").Err()
+		}
+		if decision := access.decide(facts); decision.Listed() && decision.QuestionsListed() {
+			out = append(out, teamID)
+		}
+	}
+	return out, nil
 }
 
 func truncateRunes(s string, n int) string {
@@ -538,7 +589,9 @@ func (u *EventUseCase) applyCorrection(ctx context.Context, repo IRepository, co
 				return model.ErrPlatform.WithError(err).WithMessage("Failed to keep the points of the solvers").Err()
 			}
 		}
-		preview.TeamsInformed = len(plan.openers)
+		for _, teamID := range plan.openers {
+			preview.touch(teamID)
+		}
 		return recordScoreboardRecalculation(ctx, repo, spec.in.EventID)
 	case eventChallengeModel.CorrectionUndone:
 		if plan.target.Kind != eventChallengeModel.CorrectionAnswerAdded {
@@ -589,6 +642,9 @@ func (u *EventUseCase) applyCorrection(ctx context.Context, repo IRepository, co
 				return model.ErrPlatform.WithError(err).WithMessage("Failed to set the award of the solve").Err()
 			}
 		}
+		if effective.Solved != (before.SolvedAt != nil) || movedEarlier || movedLater {
+			preview.touch(target.teamID)
+		}
 		switch {
 		case effective.Solved && before.SolvedAt == nil:
 			preview.TeamsNewlySolved++
@@ -607,6 +663,7 @@ func (u *EventUseCase) applyCorrection(ctx context.Context, repo IRepository, co
 					return model.ErrPlatform.WithError(err).WithMessage("Failed to refund a hint").Err()
 				}
 				preview.HintsRefunded++
+				preview.touch(target.teamID)
 			}
 		}
 		if effective.Solved != (before.SolvedAt != nil) {

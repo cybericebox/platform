@@ -666,3 +666,93 @@ func TestCorrection_TheTeamsAreToldOnceAndOnlyWhenTheOrganizerAsks(t *testing.T)
 		t.Fatalf("a withdrawal tells the teams that opened the question: %+v", inbox.sent)
 	}
 }
+
+func told(sent []inboxUseCase.QuestionCorrection, user uuid.UUID) bool {
+	for _, message := range sent {
+		for _, id := range message.UserIDs {
+			if id == user {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A team that only changed places (its own result is the same) is not told, and a second confirmation sends nothing again.
+func TestCorrection_OnlyTheTeamsTheCorrectionTouchesAreToldAndOnlyOnce(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	inbox := &correctionInboxFake{}
+	f.uc.SetCorrectionInbox(inbox)
+	// Blue sent the other spelling first, Red the right one after it: accepting it puts Blue's solve before Red's.
+	if _, err := f.submit(t, f.blue, "ICE{two}"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	if _, err := f.submit(t, f.red, "ICE{one}"); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := f.uc.PreviewAcceptAnswer(ctx, f.input("ICE{two}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.TeamsInformed != 1 {
+		t.Fatalf("teams informed = %d, want 1 (Blue, whose own result changes)", preview.TeamsInformed)
+	}
+	in := f.input("ICE{two}")
+	in.Fingerprint, in.Notify = preview.Fingerprint, true
+	if _, err = f.uc.AcceptAnswer(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if !told(inbox.sent, f.blue) || told(inbox.sent, f.red) || len(inbox.sent) != 1 {
+		t.Fatalf("Blue is told, Red (only its place may move) is not: %+v", inbox.sent)
+	}
+	if _, err = f.uc.AcceptAnswer(ctx, in); err == nil || len(inbox.sent) != 1 {
+		t.Fatalf("a second confirmation: %v, messages %d", err, len(inbox.sent))
+	}
+}
+
+// A hidden team is not told, and when the big task is closed for the teams nobody is told what it is called.
+func TestCorrection_ATeamThatIsHiddenOrCannotSeeTheTaskIsNotTold(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	inbox := &correctionInboxFake{}
+	f.uc.SetCorrectionInbox(inbox)
+	for _, user := range []uuid.UUID{f.red, f.blue} {
+		if _, err := f.submit(t, user, "ICE{one}"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_teams SET hidden = true WHERE id = $1`, f.redID); err != nil {
+		t.Fatal(err)
+	}
+	in := f.input("")
+	in.Mode, in.Notify = eventChallengeModel.WithdrawKeep, true
+	preview, err := f.uc.PreviewWithdrawQuestion(ctx, in)
+	if err != nil || preview.TeamsInformed != 1 {
+		t.Fatalf("preview = %+v, %v; want 1 (the hidden team is not counted)", preview, err)
+	}
+	in.Fingerprint = preview.Fingerprint
+	done, err := f.uc.WithdrawQuestion(ctx, in)
+	if err != nil || !told(inbox.sent, f.blue) || told(inbox.sent, f.red) {
+		t.Fatalf("hidden Red is not told, Blue is: %v, %+v", err, inbox.sent)
+	}
+
+	// The big task is closed for the teams (waits for the organizer's button): the undo tells nobody.
+	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET open_mode = 2, opened_at = NULL WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1)`, f.question); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_teams SET hidden = false WHERE id = $1`, f.redID); err != nil {
+		t.Fatal(err)
+	}
+	sent := len(inbox.sent)
+	undo := f.input("")
+	undoPreview, err := f.uc.PreviewUndoCorrection(ctx, undo, done.ID)
+	if err != nil || undoPreview.TeamsInformed != 0 {
+		t.Fatalf("undo preview = %+v, %v", undoPreview, err)
+	}
+	undo.Fingerprint, undo.Notify = undoPreview.Fingerprint, true
+	if _, err = f.uc.UndoCorrection(ctx, undo, done.ID); err != nil || len(inbox.sent) != sent {
+		t.Fatalf("a team that cannot see the task is not told: %v, %+v", err, inbox.sent[sent:])
+	}
+}
