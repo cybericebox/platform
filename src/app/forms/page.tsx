@@ -64,7 +64,8 @@ function FormsPage() {
         setWorking(true); setError(""); setFieldErrors({});
         try {
             await submitEventForm(eventID, selected.Form.ID, selected.FormVersionID, values);
-            await queryClient.invalidateQueries({queryKey: ["event-pending-forms", eventID]});
+            // The last blocking form may have opened the board: refetch it too.
+            await Promise.all([queryClient.invalidateQueries({queryKey: ["event-pending-forms", eventID]}), queryClient.invalidateQueries({queryKey: ["event-own-challenges", eventID]})]);
             setDrafts(current => {if (current[selected.Form.ID] !== answers) return current; const next = {...current}; delete next[selected.Form.ID]; return next;});
             setSelectedID(null);
             toast.success(t("forms.submitted"));
