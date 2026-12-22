@@ -9567,6 +9567,21 @@ func (mr *MockQuerierMockRecorder) ListEventBroadcastAudience(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventBroadcastAudience", reflect.TypeOf((*MockQuerier)(nil).ListEventBroadcastAudience), ctx, arg)
 }
 
+// ListEventByAnswerAudiences mocks base method.
+func (m *MockQuerier) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventByAnswerAudiencesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventByAnswerAudiences", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListEventByAnswerAudiencesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventByAnswerAudiences indicates an expected call of ListEventByAnswerAudiences.
+func (mr *MockQuerierMockRecorder) ListEventByAnswerAudiences(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventByAnswerAudiences", reflect.TypeOf((*MockQuerier)(nil).ListEventByAnswerAudiences), ctx, eventID)
+}
+
 // ListEventCatalog mocks base method.
 func (m *MockQuerier) ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error) {
 	m.ctrl.T.Helper()
@@ -14407,6 +14422,20 @@ func (m *MockQuerier) LockEventForTeamChange(ctx context.Context, id uuid.UUID) 
 func (mr *MockQuerierMockRecorder) LockEventForTeamChange(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventForTeamChange", reflect.TypeOf((*MockQuerier)(nil).LockEventForTeamChange), ctx, id)
+}
+
+// LockEventForm mocks base method.
+func (m *MockQuerier) LockEventForm(ctx context.Context, arg postgres.LockEventFormParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventForm", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventForm indicates an expected call of LockEventForm.
+func (mr *MockQuerierMockRecorder) LockEventForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventForm", reflect.TypeOf((*MockQuerier)(nil).LockEventForm), ctx, arg)
 }
 
 // LockEventFormDeliveryGroup mocks base method.

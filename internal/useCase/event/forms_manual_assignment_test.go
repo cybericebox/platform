@@ -29,6 +29,7 @@ func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T
 		t.Fatalf("marshal audience: %v", err)
 	}
 
+	q.EXPECT().LockEventForm(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventForm(gomock.Any(), postgres.GetEventFormParams{EventID: eventID, FormID: formID}).Return(postgres.GetEventFormRow{
 		ID: formID, EventID: eventID, Title: "Feedback", Enabled: true, CurrentVersionID: versionID,
 		CurrentVersion: 1, CurrentDocument: []byte(`{"blocks":[]}`), CreatedAt: now, UpdatedAt: now, VersionCreatedAt: now,

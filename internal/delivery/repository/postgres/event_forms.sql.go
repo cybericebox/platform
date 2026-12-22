@@ -748,6 +748,41 @@ func (q *Queries) ListDueTimedEventFormAssignmentsForUpdate(ctx context.Context,
 	return items, nil
 }
 
+const listEventByAnswerAudiences = `-- name: ListEventByAnswerAudiences :many
+SELECT form.title AS form_title, (assignment.audience -> 'answer' ->> 'key')::text AS answer_key
+FROM event_form_assignments assignment
+         JOIN event_forms form ON form.id = assignment.form_id
+WHERE assignment.event_id = $1
+  AND assignment.audience ->> 'kind' = 'by_answer'
+ORDER BY form.title, assignment.created_at
+`
+
+type ListEventByAnswerAudiencesRow struct {
+	FormTitle string `json:"form_title"`
+	AnswerKey string `json:"answer_key"`
+}
+
+// The rules that pick people by an answer: which form, which question.
+func (q *Queries) ListEventByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]ListEventByAnswerAudiencesRow, error) {
+	rows, err := q.db.Query(ctx, listEventByAnswerAudiences, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventByAnswerAudiencesRow{}
+	for rows.Next() {
+		var i ListEventByAnswerAudiencesRow
+		if err := rows.Scan(&i.FormTitle, &i.AnswerKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventFormAnswers = `-- name: ListEventFormAnswers :many
 SELECT answer.event_id, answer.user_id, answer.form_version_id, answer.answers, answer.submitted_at, version.version, version.form_id, version.document,
        TRIM(CONCAT_WS(' ', person.first_name, person.last_name)) AS name,
@@ -1343,6 +1378,25 @@ func (q *Queries) ListPendingEventFormDeliveries(ctx context.Context, arg ListPe
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockEventForm = `-- name: LockEventForm :exec
+SELECT id
+FROM event_forms
+WHERE id = $1
+  AND event_id = $2
+FOR UPDATE
+`
+
+type LockEventFormParams struct {
+	FormID  uuid.UUID `json:"form_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// Publishing a version and giving a rule are decided on the same form: they take turns.
+func (q *Queries) LockEventForm(ctx context.Context, arg LockEventFormParams) error {
+	_, err := q.db.Exec(ctx, lockEventForm, arg.FormID, arg.EventID)
+	return err
 }
 
 const lockEventFormDeliveryGroup = `-- name: LockEventFormDeliveryGroup :exec

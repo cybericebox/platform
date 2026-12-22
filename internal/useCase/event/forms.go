@@ -92,6 +92,20 @@ func (u *EventUseCase) GetOwnEventForm(ctx context.Context, eventID, formID, use
 // UpdateEventForm publishes a new immutable document version. Existing
 // deliveries retain their prior version and answers remain interpretable.
 func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormInput) (EventFormView, error) {
+	var view EventFormView
+	err := u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		view, updateErr = tx.updateEventForm(ctx, eventID, formID, in)
+		return updateErr
+	})
+	return view, err
+}
+
+func (u *EventUseCase) updateEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormInput) (EventFormView, error) {
+	// The form is locked first: a version published now and a rule given now are checked against each other.
+	if err := u.forms.LockForm(ctx, eventID, formID); err != nil {
+		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+	}
 	current, err := u.forms.GetForm(ctx, eventID, formID)
 	if err != nil {
 		return EventFormView{}, err
@@ -235,8 +249,14 @@ func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid
 }
 
 func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
+	if err := u.forms.LockForm(ctx, eventID, formID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to lock the event form").Err()
+	}
 	form, err := u.forms.GetForm(ctx, eventID, formID)
 	if err != nil {
+		return err
+	}
+	if err = u.checkAudienceNotSensitive(ctx, eventID, in.Rule.Audience); err != nil {
 		return err
 	}
 	if err = eventFormModel.FileNeedsReview(form.Current.Form, in.Rule.Review); err != nil {

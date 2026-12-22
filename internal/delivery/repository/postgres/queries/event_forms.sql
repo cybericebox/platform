@@ -183,6 +183,23 @@ WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
   AND completed_at IS NULL;
 
+-- name: LockEventForm :exec
+-- Publishing a version and giving a rule are decided on the same form: they take turns.
+SELECT id
+FROM event_forms
+WHERE id = sqlc.arg(form_id)
+  AND event_id = sqlc.arg(event_id)
+FOR UPDATE;
+
+-- name: ListEventByAnswerAudiences :many
+-- The rules that pick people by an answer: which form, which question.
+SELECT form.title AS form_title, COALESCE(assignment.audience -> 'answer' ->> 'key', '')::text AS answer_key
+FROM event_form_assignments assignment
+         JOIN event_forms form ON form.id = assignment.form_id
+WHERE assignment.event_id = sqlc.arg(event_id)
+  AND assignment.audience ->> 'kind' = 'by_answer'
+ORDER BY form.title, assignment.created_at;
+
 -- name: LockEventFormDeliveryGroup :exec
 -- Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
 -- deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.

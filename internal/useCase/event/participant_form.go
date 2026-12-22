@@ -45,6 +45,9 @@ func (u *EventUseCase) ConfigureParticipantForm(ctx context.Context, eventID uui
 	if err = eventFormModel.KeepSensitive(earlier, form.Document); err != nil {
 		return ParticipantFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
 	}
+	if err = u.checkSensitiveNotPicked(ctx, eventID, form.Document.SensitiveKeys()); err != nil {
+		return ParticipantFormView{}, err
+	}
 	var created eventFormRepo.Version
 	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var createErr error

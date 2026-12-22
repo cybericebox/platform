@@ -1199,6 +1199,8 @@ type Querier interface {
 	// kind: all_participants (approved and pending) | approved | pending |
 	// captains | teams | participants | staff.
 	ListEventBroadcastAudience(ctx context.Context, arg ListEventBroadcastAudienceParams) ([]ListEventBroadcastAudienceRow, error)
+	// The rules that pick people by an answer: which form, which question.
+	ListEventByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]ListEventByAnswerAudiencesRow, error)
 	// Published exercises an event may attach: its own and the catalog entries
 	// available to it. attached: the event already uses it or its fork family.
 	ListEventCatalog(ctx context.Context, arg ListEventCatalogParams) ([]ListEventCatalogRow, error)
@@ -2120,6 +2122,8 @@ type Querier interface {
 	LockEventForLiveScreenChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Serializes team creation inside one event while the surrounding UoW is open.
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Publishing a version and giving a rule are decided on the same form: they take turns.
+	LockEventForm(ctx context.Context, arg LockEventFormParams) error
 	// Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
 	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
 	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error

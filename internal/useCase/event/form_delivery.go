@@ -114,9 +114,13 @@ func (s *formDeliveryRepositoryStore) ExpandFormDeliveryToTeams(ctx context.Cont
 
 // expandToTeams lists every member of the teams of users, once, in the order of the candidates.
 func expandToTeams(candidates []eventFormRepo.RecipientCandidate, users []uuid.UUID) []uuid.UUID {
+	chosen := make(map[uuid.UUID]struct{}, len(users))
+	for _, user := range users {
+		chosen[user] = struct{}{}
+	}
 	teams := map[uuid.UUID]bool{}
 	for _, candidate := range candidates {
-		if candidate.TeamID != nil && containsUUID(users, candidate.UserID) {
+		if _, ok := chosen[candidate.UserID]; ok && candidate.TeamID != nil {
 			teams[*candidate.TeamID] = true
 		}
 	}

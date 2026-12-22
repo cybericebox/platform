@@ -37,6 +37,8 @@ type Queries interface {
 	ListPendingEventFormDeliveries(context.Context, postgres.ListPendingEventFormDeliveriesParams) ([]postgres.ListPendingEventFormDeliveriesRow, error)
 	CompleteEventFormDelivery(context.Context, postgres.CompleteEventFormDeliveryParams) (int64, error)
 	SubmitEventFormDelivery(context.Context, postgres.SubmitEventFormDeliveryParams) (int64, error)
+	LockEventForm(context.Context, postgres.LockEventFormParams) error
+	ListEventByAnswerAudiences(context.Context, uuid.UUID) ([]postgres.ListEventByAnswerAudiencesRow, error)
 	LockEventFormDeliveryGroup(context.Context, postgres.LockEventFormDeliveryGroupParams) error
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
@@ -493,6 +495,26 @@ func (r *Repository) ListPendingDeliveries(ctx context.Context, eventID, userID 
 		}
 		out = append(out, PendingDelivery{Form: form, FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String,
 			Deadline: timestamptzPtr(row.DeadlineAt), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), BlocksEnabled: row.BlocksEnabled})
+	}
+	return out, nil
+}
+
+// LockForm locks the row of the form until the end of the transaction.
+func (r *Repository) LockForm(ctx context.Context, eventID, formID uuid.UUID) error {
+	return r.q.LockEventForm(ctx, postgres.LockEventFormParams{FormID: formID, EventID: eventID})
+}
+
+// ByAnswerAudience is a rule that picks people by an answer to a question of the registration form.
+type ByAnswerAudience struct{ FormTitle, Key string }
+
+func (r *Repository) ByAnswerAudiences(ctx context.Context, eventID uuid.UUID) ([]ByAnswerAudience, error) {
+	rows, err := r.q.ListEventByAnswerAudiences(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ByAnswerAudience, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ByAnswerAudience{FormTitle: row.FormTitle, Key: row.AnswerKey})
 	}
 	return out, nil
 }
