@@ -466,6 +466,11 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 		return List{}, err
 	}
 	now := u.now()
+	// Addresses are for those who may change the staff: the others read names and roles, and the invitations, which have no
+	// name yet, are not listed to them (they are not staff yet).
+	if !canChange {
+		invitations = nil
+	}
 	out := List{Mode: string(u.mode), JuryDecides: jury, CanChange: canChange, Items: make([]Item, 0, len(grants)+len(invitations))}
 	for _, g := range grants {
 		role := authz.RoleName(g.RoleKey)
@@ -478,7 +483,10 @@ func (u *Staff) ListStaff(ctx context.Context, eventID uuid.UUID) (List, error) 
 			gid := g.SubjectID
 			it.GroupID = &gid
 		} else {
-			it.Kind, it.Email, it.FirstName, it.LastName = KindPerson, g.Email, g.FirstName, g.LastName
+			it.Kind, it.FirstName, it.LastName = KindPerson, g.FirstName, g.LastName
+			if canChange {
+				it.Email = g.Email
+			}
 			uid := g.SubjectID
 			it.UserID = &uid
 			_, old := oldModel(role)
