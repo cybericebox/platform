@@ -27,6 +27,11 @@ type Queries interface {
 	ListEventExerciseDetails(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseDetailsRow, error)
 	ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error)
 	ListEventCatalogTags(ctx context.Context, arg postgres.ListEventCatalogTagsParams) ([]postgres.ListEventCatalogTagsRow, error)
+	UpdateEventExercisePlacement(ctx context.Context, arg postgres.UpdateEventExercisePlacementParams) (postgres.EventExercise, error)
+	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseAfterRow, error)
+	DeleteEventExerciseAfter(ctx context.Context, arg postgres.DeleteEventExerciseAfterParams) error
+	CreateEventExerciseAfter(ctx context.Context, arg postgres.CreateEventExerciseAfterParams) error
 }
 
 type Repository struct{ q Queries }
@@ -110,7 +115,8 @@ func ToDomain(row postgres.EventExercise) eventExerciseModel.EventExercise {
 		value := row.DetachedAt.Time
 		detachedAt = &value
 	}
-	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID)}
+	return eventExerciseModel.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: eventExerciseModel.VariantMode(row.VariantMode), FixedVariantIndex: fixed, Revision: row.Revision, Status: eventExerciseModel.Status(row.Status), ReplacesID: replaces, SupersededAt: supersededAt, DetachedAt: detachedAt, CreatedAt: row.CreatedAt, CreatedBy: row.CreatedBy, StageID: stageIDFromDB(row.StageID),
+		SortOrder: row.SortOrder, OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timeFromDB(row.OpenAt), CloseAt: timeFromDB(row.CloseAt), OpenedAt: timeFromDB(row.OpenedAt)}
 }
 
 func stageIDFromDB(value uuid.NullUUID) *uuid.UUID {
@@ -184,6 +190,9 @@ type Detail struct {
 	AvgDifficulty *float64
 	TaskCount     *int
 	TaskNames     []string
+	// AfterIDs are the big tasks this one comes after; NarrativeJSON is the stored narrative of the pinned version.
+	AfterIDs      []uuid.UUID
+	NarrativeJSON []byte
 }
 
 func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, error) {
@@ -195,8 +204,9 @@ func (r *Repository) Details(ctx context.Context, eventID uuid.UUID) ([]Detail, 
 	for _, row := range rows {
 		link := ToDomain(postgres.EventExercise{ID: row.ID, EventID: row.EventID, ExerciseID: row.ExerciseID, ExerciseVersionID: row.ExerciseVersionID, VariantMode: row.VariantMode,
 			FixedVariantIndex: row.FixedVariantIndex, Revision: row.Revision, Status: row.Status, ReplacesEventExerciseID: row.ReplacesEventExerciseID,
-			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID})
-		out = append(out, Detail{EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
+			SupersededAt: row.SupersededAt, DetachedAt: row.DetachedAt, CreatedAt: row.CreatedAt, StageID: row.StageID,
+			SortOrder: row.SortOrder, OpenMode: row.OpenMode, OpenAt: row.OpenAt, CloseAt: row.CloseAt, OpenedAt: row.OpenedAt})
+		out = append(out, Detail{AfterIDs: row.AfterIds, NarrativeJSON: row.Narrative, EventExercise: link, ExerciseName: row.ExerciseName, Scope: row.Scope, LatestVersionID: row.LatestVersionID,
 			VersionNumber: row.VersionNumber, LatestVersionNumber: row.LatestVersionNumber, ForkedFromExerciseID: row.ForkedFromExerciseID,
 			ForkedFromVersionID: row.ForkedFromVersionID, SourceName: row.SourceName, SourceLatestVersionID: row.SourceLatestVersionID,
 			SourceVersionNumber: row.SourceVersionNumber, SourceLatestVersionNumber: row.SourceLatestVersionNumber, Infrastructure: row.Infrastructure,
@@ -305,4 +315,60 @@ func (r *Repository) CatalogTags(ctx context.Context, eventID uuid.UUID, prefix 
 		out = append(out, TagCount{Tag: row.Tag, Count: row.ExerciseCount})
 	}
 	return out, nil
+}
+
+func timeFromDB(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	at := value.Time
+	return &at
+}
+
+func timestamptz(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+// SetPlacement stores the order, the way of opening and the times of an active attachment; ErrNoRows when it is not active.
+func (r *Repository) SetPlacement(ctx context.Context, eventID, id uuid.UUID, p eventExerciseModel.Placement) (eventExerciseModel.EventExercise, error) {
+	row, err := r.q.UpdateEventExercisePlacement(ctx, postgres.UpdateEventExercisePlacementParams{ID: id, EventID: eventID, SortOrder: p.SortOrder, OpenMode: int16(p.OpenMode), OpenAt: timestamptz(p.OpenAt), CloseAt: timestamptz(p.CloseAt)})
+	if err != nil {
+		return eventExerciseModel.EventExercise{}, err
+	}
+	return ToDomain(row), nil
+}
+
+// LockEvent locks the attachments of the event: the writers of the "after" links take turns.
+func (r *Repository) LockEvent(ctx context.Context, eventID uuid.UUID) error {
+	_, err := r.q.LockEventExercisesOfEvent(ctx, eventID)
+	return err
+}
+
+// After lists, for every attachment of the event that has any, the attachments it comes after.
+func (r *Repository) After(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	rows, err := r.q.ListEventExerciseAfter(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID][]uuid.UUID{}
+	for _, row := range rows {
+		out[row.EventExerciseID] = append(out[row.EventExerciseID], row.AfterID)
+	}
+	return out, nil
+}
+
+// ReplaceAfter makes after the whole list of attachments the attachment comes after.
+func (r *Repository) ReplaceAfter(ctx context.Context, eventID, id uuid.UUID, after []uuid.UUID) error {
+	if err := r.q.DeleteEventExerciseAfter(ctx, postgres.DeleteEventExerciseAfterParams{EventID: eventID, EventExerciseID: id}); err != nil {
+		return err
+	}
+	for _, other := range after {
+		if err := r.q.CreateEventExerciseAfter(ctx, postgres.CreateEventExerciseAfterParams{EventID: eventID, EventExerciseID: id, AfterID: other}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

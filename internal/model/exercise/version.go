@@ -235,6 +235,8 @@ type ExerciseVersion struct {
 	// version. Not content: excluded from HasChanges, never restored into the
 	// working copy. Part of the portable archive format.
 	Label string
+	// Narrative is the cover, the story and the solution text of the version (see Narrative).
+	Narrative Narrative
 
 	Variants []Variant
 
@@ -297,6 +299,9 @@ func validFlag(flag []string) bool {
 func (v *ExerciseVersion) ValidateStructure() error {
 	if len(v.Variants) == 0 {
 		return ErrVersionNoVariants.Err()
+	}
+	if err := v.Narrative.Validate(); err != nil {
+		return err
 	}
 	if err := ValidateDeviceNames(v.Variants); err != nil {
 		return err

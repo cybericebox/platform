@@ -75,8 +75,8 @@ func TestGetEventAnalyticsOverview_Snapshots(t *testing.T) {
 		t.Fatalf("most/least: %+v %+v", v.Tasks.MostSolved, v.Tasks.LeastSolved)
 	}
 
-	// Four admitted teams (the hidden one counts, the draft one does not): 3+9+2+0 solves, 3 of them solving.
-	if v.Engagement.Teams != 4 || v.Engagement.TeamsSolving != 3 || v.Engagement.AvgSolves != 3.5 {
+	// Three competing teams (neither the hidden one nor the draft one counts): 3+2+0 solves, 2 of them solving.
+	if v.Engagement.Teams != 3 || v.Engagement.TeamsSolving != 2 || v.Engagement.AvgSolves != float64(5)/3 {
 		t.Fatalf("engagement: %+v", v.Engagement)
 	}
 

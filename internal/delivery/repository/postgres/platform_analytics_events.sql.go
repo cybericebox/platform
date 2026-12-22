@@ -38,6 +38,7 @@ WITH days AS (
     WHERE p.created_at >= $1::timestamptz AND p.created_at < $2::timestamptz
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY 1
 )
 SELECT days.day::date                        AS day,
@@ -64,7 +65,8 @@ type ListPlatformAnalyticsEventSeriesRow struct {
 }
 
 // Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
-// across events; the moderators team is never counted. Period bounds are
+// across events; the moderators team and hidden teams are never counted, and the competing
+// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
 // [from_at, to_at), aligned to UTC days. Lifecycle status codes match
 // eventModel.LifecycleStatus: 0 not published, 1 published, 2 started,
 // 3 finished, 4 withdrawn.
@@ -175,17 +177,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -240,8 +243,8 @@ type ListPlatformAnalyticsEventsRow struct {
 
 // The events of the period (same scope as the status counts), newest start
 // first, at most row_limit. total is the size of the whole scope. The figures
-// are aggregates per event: registered participants, teams (the moderators
-// team excluded), solves and the teams with at least one solve. The
+// are aggregates per event: registered participants, competing teams (not hidden,
+// not the moderators team, admitted), solves and the teams with at least one solve. The
 // effective finish is the earlier of the scheduled and the manual finish
 // (the epoch when there is none).
 func (q *Queries) ListPlatformAnalyticsEvents(ctx context.Context, arg ListPlatformAnalyticsEventsParams) ([]ListPlatformAnalyticsEventsRow, error) {
@@ -300,17 +303,18 @@ WITH scoped AS (
     WHERE p.event_id IN (SELECT id FROM scoped)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 ), teams AS (
     SELECT t.event_id, count(*) AS n
     FROM event_teams t
-    WHERE t.event_id IN (SELECT id FROM scoped) AND NOT t.moderators
+    WHERE t.event_id IN (SELECT id FROM scoped) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     GROUP BY t.event_id
 ), solves AS (
     SELECT tc.event_id, count(*) AS n, count(DISTINCT tc.event_team_id) AS teams
     FROM team_challenge_solves s
     JOIN team_challenges tc ON tc.id = s.team_challenge_id
-    JOIN event_teams t ON t.id = tc.event_team_id AND NOT t.moderators
+    JOIN event_teams t ON t.id = tc.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
     WHERE tc.event_id IN (SELECT id FROM scoped)
     GROUP BY tc.event_id
 )
@@ -403,8 +407,8 @@ type ListPlatformAnalyticsEventsPageRow struct {
 
 // The events of the period (same scope as the status counts), filtered by a search over the tag and the name,
 // sorted by a column of the table and cut to one page. total is the size of the filtered scope. The figures
-// are aggregates per event: registered participants, teams (the moderators
-// team excluded), solves and the teams with at least one solve. The
+// are aggregates per event: registered participants, competing teams (not hidden,
+// not the moderators team, admitted), solves and the teams with at least one solve. The
 // effective finish is the earlier of the scheduled and the manual finish
 // (the epoch when there is none).
 func (q *Queries) ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error) {
@@ -465,6 +469,7 @@ WITH next AS (
     WHERE p.event_id IN (SELECT id FROM next)
       AND NOT (p.invited AND p.status = 1)
       AND NOT COALESCE(t.moderators, false)
+      AND NOT COALESCE(t.hidden, false)
     GROUP BY p.event_id
 )
 SELECT n.id                                  AS event_id,

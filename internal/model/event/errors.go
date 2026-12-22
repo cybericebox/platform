@@ -137,6 +137,9 @@ var (
 	// ErrEventNotArchived: only an archived event is restored.
 	ErrEventNotArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Only an archived event can be restored").WithDetailCode(64)
+	// ErrEventJournalReasonTooLong: the reason a person gave for an action is longer than the event journal keeps.
+	ErrEventJournalReasonTooLong = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The reason is too long").WithDetailCode(70)
 	// ErrEventArchived: an archived event is read-only for every manage write.
 	ErrEventArchived = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("Event is archived and read-only").WithDetailCode(53)

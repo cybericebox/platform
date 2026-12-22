@@ -25,6 +25,7 @@ type Queries interface {
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
+	ListTeamReviewPending(context.Context, postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error)
 	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
@@ -209,6 +210,19 @@ func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, tea
 	return out, nil
 }
 
+// ListTeamReviewPending returns the tasks (event challenges) on which the team has an answer waiting for a person.
+func (r *Repository) ListTeamReviewPending(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]bool, error) {
+	ids, err := r.q.ListTeamReviewPending(ctx, postgres.ListTeamReviewPendingParams{EventID: eventID, EventTeamID: teamID})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
 // ListTeamLastAnswers returns the newest answer of the team to each task it answered, keyed by event challenge.
 func (r *Repository) ListTeamLastAnswers(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]LastAnswer, error) {
 	rows, err := r.q.ListTeamLastAnswers(ctx, postgres.ListTeamLastAnswersParams{EventID: eventID, EventTeamID: teamID})
@@ -233,7 +247,7 @@ func (r *Repository) RecordPracticeSolve(ctx context.Context, teamChallengeID uu
 }
 
 func (r *Repository) Create(ctx context.Context, value challengeAttempt.Attempt) (challengeAttempt.Attempt, error) {
-	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Practice: value.Practice, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}})
+	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Practice: value.Practice, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}, Reviewed: value.Reviewed})
 	if err != nil {
 		return challengeAttempt.Attempt{}, err
 	}
@@ -241,11 +255,13 @@ func (r *Repository) Create(ctx context.Context, value challengeAttempt.Attempt)
 }
 
 type ListFilter struct {
-	EventID          uuid.UUID
-	TeamID           *uuid.UUID
-	ParticipantID    *uuid.UUID
-	ChallengeID      *uuid.UUID
-	Correct          *bool
+	EventID       uuid.UUID
+	TeamID        *uuid.UUID
+	ParticipantID *uuid.UUID
+	ChallengeID   *uuid.UUID
+	Correct       *bool
+	// ReviewPending: true lists the answers to reviewed questions that wait for a person, false the others, nil all.
+	ReviewPending    *bool
 	FromAt, ToAt     *time.Time
 	CursorReceivedAt time.Time
 	CursorID         uuid.UUID
@@ -268,12 +284,14 @@ type SolutionAttempt struct {
 	// team's counted wrong submissions on it.
 	AttemptsAllowed *int32
 	AttemptsUsed    int64
+	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
+	Reviewed, ReviewPending bool
 }
 
 func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt, error) {
 	rows, err := r.q.ListEventSolutionAttempts(ctx, postgres.ListEventSolutionAttemptsParams{
 		EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID),
-		Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
+		Correct: optionalBool(f.Correct), ReviewPending: optionalBool(f.ReviewPending), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt),
 		CursorReceivedAt: f.CursorReceivedAt, CursorID: f.CursorID, LimitVal: f.Limit,
 	})
 	if err != nil {
@@ -281,7 +299,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	}
 	out := make([]SolutionAttempt, 0, len(rows))
 	for _, row := range rows {
-		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt}
+		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending}
 		item.AttemptsAllowed, item.AttemptsUsed = limitState(row.AttemptsAllowed, row.AttemptsUsed, false).Max, row.AttemptsUsed
 		if row.Scored {
 			points := row.Points
@@ -297,7 +315,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 }
 
 func (r *Repository) Count(ctx context.Context, f ListFilter) (int64, error) {
-	return r.q.CountEventSolutionAttempts(ctx, postgres.CountEventSolutionAttemptsParams{EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID), Correct: optionalBool(f.Correct), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt)})
+	return r.q.CountEventSolutionAttempts(ctx, postgres.CountEventSolutionAttemptsParams{EventID: f.EventID, TeamID: optionalUUID(f.TeamID), ParticipantID: optionalUUID(f.ParticipantID), ChallengeID: optionalUUID(f.ChallengeID), Correct: optionalBool(f.Correct), ReviewPending: optionalBool(f.ReviewPending), FromAt: optionalTime(f.FromAt), ToAt: optionalTime(f.ToAt)})
 }
 
 func (r *Repository) Cursor(ctx context.Context, eventID, id uuid.UUID) (time.Time, uuid.UUID, error) {

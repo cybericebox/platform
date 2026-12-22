@@ -56,13 +56,15 @@ func TestOwnChallengeAttachmentRequiresPublishedSnapshotReference(t *testing.T) 
 				q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil)
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{{
 					ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID,
-					Readiness: int16(tc.readiness), Snapshot: []byte(`{"attachments":[{"file_id":"` + fileID.String() + `","name":"brief.pdf"}]}`),
+					Readiness: int16(tc.readiness), Published: true, StagePhase: 1, Snapshot: []byte(`{"attachments":[{"file_id":"` + fileID.String() + `","name":"brief.pdf"}]}`),
 				}}, nil)
 				var prerequisites []postgres.ListTeamChallengePrerequisitesRow
 				if tc.locked {
 					prerequisites = []postgres.ListTeamChallengePrerequisitesRow{{ChallengeID: challengeID, PrerequisiteChallengeID: uuid.Must(uuid.NewV7()), Name: "Intro"}}
 				}
 				q.EXPECT().ListTeamChallengePrerequisites(gomock.Any(), teamID).Return(prerequisites, nil)
+				// A file that is no attachment is looked up as the cover of the big task: this task has none.
+				q.EXPECT().ListEventExerciseCovers(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 			}
 			if tc.wantAccess {
 				q.EXPECT().CreateEventActivity(gomock.Any(), activityRow(func(p postgres.CreateEventActivityParams) bool {

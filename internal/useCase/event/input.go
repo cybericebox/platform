@@ -129,6 +129,8 @@ type UpdateConfigInput struct {
 	MaxTeams               *int32
 	// AllowPseudonyms nil keeps the current value (older clients omit it).
 	AllowPseudonyms *bool
+	// BoardView nil keeps the current value: how the participant board is drawn (list or tiles).
+	BoardView *eventConfigModel.BoardView
 	// ShowDifficulty / HintsDisabled nil keep the current value.
 	ShowDifficulty *bool
 	HintsDisabled  *bool
@@ -243,6 +245,8 @@ type ListSolutionAttemptsFilter struct {
 	ParticipantID *uuid.UUID
 	ChallengeID   *uuid.UUID
 	Correct       *bool
+	// ReviewPending true: only the answers to reviewed questions that wait for a person (the queue of the reviewer).
+	ReviewPending *bool
 	FromAt, ToAt  *time.Time
 	Cursor        uuid.UUID
 	PageSize      int

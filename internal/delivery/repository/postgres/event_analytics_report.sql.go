@@ -13,7 +13,7 @@ import (
 
 const getEventReportFunnel = `-- name: GetEventReportFunnel :one
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 )
 SELECT (SELECT count(DISTINCT o.user_id) FROM event_activity o JOIN teams ON teams.id = o.team_id
         WHERE o.event_id = $1 AND o.kind = 'task_opened' AND o.user_id IS NOT NULL)::bigint AS participants_opened,
@@ -115,7 +115,7 @@ const listEventReportTasks = `-- name: ListEventReportTasks :many
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = $1 AND NOT t.moderators
+    WHERE t.event_id = $1 AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), att AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, count(*) FILTER (WHERE a.effective_correct) AS correct
@@ -176,7 +176,7 @@ type ListEventReportTasksRow struct {
 	FirstSolveTeam  string    `json:"first_solve_team"`
 }
 
-// Per-task statistics over all teams but the moderators team, in board order.
+// Per-task statistics over the competing teams, in board order.
 func (q *Queries) ListEventReportTasks(ctx context.Context, eventID uuid.UUID) ([]ListEventReportTasksRow, error) {
 	rows, err := q.db.Query(ctx, listEventReportTasks, eventID)
 	if err != nil {

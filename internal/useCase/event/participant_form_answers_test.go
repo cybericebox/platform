@@ -14,6 +14,7 @@ import (
 
 func TestListParticipantFormAnswersExcludesOtherFormsAndKeepsQuestionVersion(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, registrationID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	registrationVersionID := uuid.Must(uuid.NewV7())

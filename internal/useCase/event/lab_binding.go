@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	infraModel "github.com/cybericebox/backend/internal/model/infrastructure"
 	"sync"
@@ -10,18 +11,14 @@ import (
 	"github.com/cybericebox/laboratory/pkg/vpnprobe"
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventActivityModel "github.com/cybericebox/backend/internal/model/eventActivity"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	labBindingModel "github.com/cybericebox/backend/internal/model/labBinding"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
+	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	vpnModel "github.com/cybericebox/backend/internal/model/vpn"
 )
 
@@ -33,81 +30,28 @@ func (u *EventUseCase) GetOwnChallengeLabStatus(ctx context.Context, eventID, us
 	return out.Status, err
 }
 
-// requireRuntimeOpenAt makes request-time boundary checks explicit for
-// operations that carry a transport-captured arrival instant. It must never
-// substitute a later database-processing time for that instant.
-func requireRuntimeOpenAt(ctx context.Context, repo *eventRepo.Repository, eventID uuid.UUID, at time.Time) error {
-	event, err := repo.GetByID(ctx, eventID)
+// ownTask loads the person's team access and decides one of its tasks now: the one rule every path asks.
+func (u *EventUseCase) ownTask(ctx context.Context, eventID, userID, challengeID uuid.UUID) (teamAccess, taskAccessModel.Decision, error) {
+	access, err := u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, time.Now(), participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventModel.ErrEventNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
+		return teamAccess{}, taskAccessModel.Decision{}, err
 	}
-	if !event.Lifecycle.RuntimeOpen(at) {
-		return eventModel.ErrEventRuntimeNotOpen.Err()
-	}
-	return nil
+	decision, _, err := access.task(ctx, challengeID)
+	return access, decision, err
 }
 
+// requireOwnAvailableChallenge lets the machines of a task of the person's team be reached: the status, the link and the
+// checks of its lab. A task the organizers unpublished, whose set was removed, whose part is not open or already closed,
+// that waits for others, or whose page or form the person has not confirmed has no lab surface either.
 func (u *EventUseCase) requireOwnAvailableChallenge(ctx context.Context, eventID, userID, challengeID uuid.UUID) (participantModel.Participant, error) {
-	p, err := u.participants.Get(ctx, eventID, userID)
+	access, decision, err := u.ownTask(ctx, eventID, userID, challengeID)
 	if err != nil {
-		return participantModel.Participant{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
-	}
-	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
-		return participantModel.Participant{}, participantModel.ErrParticipantNotApproved.Err()
-	}
-	if err = requireTeamAdmitted(ctx, u.teams, eventID, *p.TeamID); err != nil {
 		return participantModel.Participant{}, err
 	}
-	if err = requireTeamFormed(ctx, u.teams, eventID, *p.TeamID); err != nil {
+	if err = refusal(decision, actionMachine); err != nil {
 		return participantModel.Participant{}, err
 	}
-	tc, err := u.teamChallenges.Get(ctx, *p.TeamID, challengeID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return participantModel.Participant{}, eventChallengeModel.ErrEventChallengeNotFound.Err()
-		}
-		return participantModel.Participant{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team challenge").Err()
-	}
-	if tc.EventID != eventID || tc.Readiness != teamChallengeModel.ReadinessPublished {
-		return participantModel.Participant{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-	}
-	// The same locks as the board, submit and files: a task the organizers
-	// unpublished, whose set was removed from the event, or whose prerequisites
-	// the team has not solved has no lab surface either.
-	challenge, err := u.eventChallenges.GetForEvent(ctx, eventID, tc.EventChallengeID)
-	if err != nil {
-		return participantModel.Participant{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event challenge").Err()
-	}
-	if !challenge.Published {
-		return participantModel.Participant{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-	}
-	set, err := u.eventExercises.GetByID(ctx, eventID, challenge.EventExerciseID)
-	if err != nil {
-		return participantModel.Participant{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
-	}
-	if set.Status == eventExerciseModel.StatusDetached {
-		return participantModel.Participant{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-	}
-	// The stage gate of the lab link and status: an upcoming stage hides the task, a closed one has no lab access.
-	if set.StageID != nil {
-		stage, stageErr := u.stages.Get(ctx, eventID, *set.StageID)
-		if stageErr != nil {
-			return participantModel.Participant{}, model.ErrPlatform.WithError(stageErr).WithMessage("Failed to get event stage").Err()
-		}
-		switch eventModel.StagePhaseAt(&stage, time.Now()) {
-		case eventModel.StagePhaseUpcoming:
-			return participantModel.Participant{}, teamChallengeModel.ErrTeamChallengeTransition.Err()
-		case eventModel.StagePhaseClosed:
-			return participantModel.Participant{}, eventChallengeModel.ErrEventChallengeStageClosed.Err()
-		}
-	}
-	if err = requirePrerequisitesSolved(ctx, u.eventChallenges, u.teamChallenges, *p.TeamID, tc.EventChallengeID); err != nil {
-		return participantModel.Participant{}, err
-	}
-	return p, nil
+	return access.Participant, nil
 }
 
 // ensureParticipantVPNConfig uses the group scheduled when the team was
@@ -212,33 +156,28 @@ func (u *EventUseCase) vpnProbeStatus(ctx context.Context, group string) (VPNPro
 }
 
 func (u *EventUseCase) requireOwnVPNGroup(ctx context.Context, eventID, userID uuid.UUID) (string, error) {
-	p, err := u.participants.Get(ctx, eventID, userID)
+	access, err := u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, time.Now(), participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
+		if errors.Is(err, participantModel.ErrParticipantNotApproved.Err()) {
 			return "", participantModel.ErrParticipantAccessForbidden.Err()
 		}
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
+		return "", err
 	}
-	if p.Status != participantModel.StatusApproved || p.TeamID == nil {
+	// The profile follows the window of the event: it may be tried from the publication (the trial before the day) and
+	// stops with the finish; and it follows what the person still has to confirm before machines or tasks open.
+	if !taskAccessModel.VPNWindow(access.Status) {
+		return "", eventModel.ErrEventRuntimeNotOpen.Err()
+	}
+	if access.Gates.Lab || access.Gates.View {
+		return "", participantModel.ErrEventFormRequired.Err()
+	}
+	if !access.Event.InfrastructureAllowed {
 		return "", participantModel.ErrParticipantAccessForbidden.Err()
 	}
-	if err = requireTeamAdmitted(ctx, u.teams, eventID, *p.TeamID); err != nil {
+	if err = u.requireReadyVPNGroup(ctx, eventID, access.TeamID); err != nil {
 		return "", err
 	}
-	if err = requireTeamFormed(ctx, u.teams, eventID, *p.TeamID); err != nil {
-		return "", err
-	}
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		return "", model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
-	if !e.InfrastructureAllowed {
-		return "", participantModel.ErrParticipantAccessForbidden.Err()
-	}
-	if err := u.requireReadyVPNGroup(ctx, eventID, *p.TeamID); err != nil {
-		return "", err
-	}
-	group, err := labBindingModel.GroupName(eventID, *p.TeamID)
+	group, err := labBindingModel.GroupName(eventID, access.TeamID)
 	if err != nil {
 		return "", err
 	}

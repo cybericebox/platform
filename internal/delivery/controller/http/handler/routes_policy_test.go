@@ -312,6 +312,7 @@ var selfWithoutLayerPrefixes = map[string]string{
 	"/api/exercises":                        "per-exercise policy in the exercise use case",
 	"/api/events/:id/teams":                 "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/forms":                 "participant routes: every query is keyed (event, caller) in the event use case",
+	"/api/events/:id/pages":                 "participant routes: a confirmation is always the caller's own, keyed (event, caller) in the event use case",
 	"/api/events/:id/results/team":          "participant routes: every query is keyed (event, caller) in the event use case",
 	"/api/events/:id/results/participation": "participant routes: every query is keyed (event, caller) in the event use case",
 }
@@ -399,7 +400,7 @@ func TestRouteInvariants(t *testing.T) {
 		}
 
 		// 3. The event manage area is only for the event's managers.
-		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requirePreviewCleanup") {
+		if strings.Contains(s.path, "/manage/") && !hasLayer(s, "requireManage", "requireRead", "requireSections", "requireSensitive", "requireExport", "requireJournalRead", "requirePreviewCleanup") {
 			t.Errorf("%s: a /manage/ route without a manager-membership layer (requireManage/requireRead/requireSections)", id)
 		}
 	}

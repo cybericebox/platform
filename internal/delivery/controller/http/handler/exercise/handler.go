@@ -911,7 +911,13 @@ func (h *Handler) saveDraft(ctx *gin.Context) {
 		variants = append(variants, v.toDomain())
 		copyOf = append(copyOf, v.copyOf())
 	}
+	var narrative *exerciseModel.Narrative
+	if req.Narrative != nil {
+		value := req.Narrative.toDomain()
+		narrative = &value
+	}
 	view, err := h.useCase.SaveDraft(ctx, id, exerciseUseCase.SaveDraftInput{
+		Narrative: narrative,
 		AdminNote: req.AdminNote,
 		Variants:  variants,
 		CopyOf:    copyOf,

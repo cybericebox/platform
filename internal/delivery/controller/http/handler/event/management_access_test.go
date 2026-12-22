@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,6 +27,11 @@ type accessContractUC struct {
 	eventHandler.IUseCase
 	readErr   error
 	manageErr error
+	keys      []authz.Key
+}
+
+func (u *accessContractUC) EventKeys(context.Context, uuid.UUID, rbac.Claims) ([]authz.Key, error) {
+	return u.keys, nil
 }
 
 func (u *accessContractUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error {
@@ -61,9 +67,18 @@ func TestManagementAccessReportsViewerAndManagerWithoutOpeningOtherEvents(t *tes
 			if tc.status != http.StatusOK {
 				return
 			}
-			var body struct{ Data struct{ CanManage bool } }
+			var body struct {
+				Data struct {
+					CanManage bool
+					Keys      []authz.Key
+				}
+			}
 			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.Data.CanManage != tc.canManage {
 				t.Fatalf("access response=%s error=%v", w.Body.String(), err)
+			}
+			// Keys is always a list, empty when the use case lists none, so the frontend never meets null.
+			if body.Data.Keys == nil || len(body.Data.Keys) != len(u.keys) {
+				t.Fatalf("keys=%v want %v: %s", body.Data.Keys, u.keys, w.Body.String())
 			}
 		})
 	}
@@ -296,6 +311,10 @@ func (u keysAccessUC) RequireManageEvent(ctx context.Context, e, user uuid.UUID)
 	return u.access.RequireManage(ctx, e, user)
 }
 
+func (u keysAccessUC) EventKeys(ctx context.Context, e uuid.UUID, claims rbac.Claims) ([]authz.Key, error) {
+	return u.access.EventKeys(ctx, e, claims)
+}
+
 func (u keysAccessUC) RequireManageEventFor(ctx context.Context, e, user uuid.UUID, key authz.Key) error {
 	return u.access.RequireManageFor(ctx, e, user, key, false)
 }
@@ -339,10 +358,76 @@ func TestManagementAccessCanManageIsAskedByKeyInKeysMode(t *testing.T) {
 			if w.Code != http.StatusOK {
 				t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 			}
-			var body struct{ Data struct{ CanManage bool } }
+			var body struct {
+				Data struct {
+					CanManage bool
+					Keys      []authz.Key
+				}
+			}
 			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.Data.CanManage != tc.manage {
 				t.Fatalf("CanManage=%v want %v: %s %v", body.Data.CanManage, tc.manage, w.Body.String(), err)
 			}
+			// The list says the same as CanManage, key by key.
+			if slices.Contains(body.Data.Keys, authz.EventSettingsUpdate) != tc.manage || !slices.Contains(body.Data.Keys, authz.EventRead) {
+				t.Fatalf("keys %v do not match CanManage=%v", body.Data.Keys, tc.manage)
+			}
 		})
+	}
+}
+
+type fixedMembership struct{ role eventManagerModel.Role }
+
+func (m fixedMembership) Get(_ context.Context, e, u uuid.UUID) (eventManagerModel.EventManager, error) {
+	return eventManagerModel.EventManager{EventID: e, UserID: u, Role: m.role}, nil
+}
+
+// In the gate mode (and with no key check at all) the list comes from today's roles through the Legacy map: the owner
+// and the manager hold the settings key, the viewer reads only, and the platform role of an admin viewer reads without
+// any membership.
+func TestManagementAccessKeysInGateMode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	eventID := uuid.Must(uuid.NewV7())
+	for _, tc := range []struct {
+		name       string
+		legacy     rbac.Role
+		access     *eventManagerUseCase.AccessUseCase
+		reads, mgr bool
+	}{
+		{"owner", rbac.RoleUser, eventManagerUseCase.NewAccessUseCase(fixedMembership{eventManagerModel.RoleOwner}), true, true},
+		{"manager", rbac.RoleUser, eventManagerUseCase.NewAccessUseCase(fixedMembership{eventManagerModel.RoleManager}), true, true},
+		{"viewer", rbac.RoleUser, eventManagerUseCase.NewAccessUseCase(fixedMembership{eventManagerModel.RoleViewer}), true, false},
+		{"admin viewer", rbac.RoleAdminViewer, eventManagerUseCase.NewAccessUseCase(noMemberships{}), true, false},
+	} {
+		for _, mode := range []authz.Mode{authz.ModeGate, authz.ModeCompare} {
+			t.Run(tc.name+"/"+string(mode), func(t *testing.T) {
+				actor := uuid.Must(uuid.NewV7())
+				inner := testEventCRUDRouterFor(keysAccessUC{access: tc.access}, actor)
+				inner.ContextWithFallback = true
+				outer := gin.New()
+				outer.Any("/*path", func(c *gin.Context) {
+					claims := rbac.Claims{UserID: actor, Role: tc.legacy}
+					ctx := rbac.ContextWithCurrentUserSession(c.Request.Context(), claims)
+					c.Request = c.Request.WithContext(authztest.Context(ctx, mode, authztest.Store{}, actor, tc.legacy))
+					inner.ServeHTTP(c.Writer, c.Request)
+				})
+				w := httptest.NewRecorder()
+				outer.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/events/"+eventID.String()+"/manage/access", nil))
+				if w.Code != http.StatusOK {
+					t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+				}
+				var body struct {
+					Data struct{ Keys []authz.Key }
+				}
+				if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Contains(body.Data.Keys, authz.EventRead); got != tc.reads {
+					t.Fatalf("event.read held=%v, want %v: %v", got, tc.reads, body.Data.Keys)
+				}
+				if got := slices.Contains(body.Data.Keys, authz.EventSettingsUpdate); got != tc.mgr {
+					t.Fatalf("event.settings.update held=%v, want %v: %v", got, tc.mgr, body.Data.Keys)
+				}
+			})
+		}
 	}
 }

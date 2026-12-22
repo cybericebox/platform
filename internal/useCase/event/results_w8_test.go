@@ -289,6 +289,7 @@ func TestAnnulSolveWithoutAcceptedAttemptIsAConflict(t *testing.T) {
 func TestAnnulSolveChecksTheTeamBelongsToTheEventBeforeLocking(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	eventID, foreignTeam, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())

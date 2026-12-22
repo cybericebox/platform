@@ -14,6 +14,7 @@ import (
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
 	eventStandModel "github.com/cybericebox/backend/internal/model/eventStand"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	resourcesModel "github.com/cybericebox/backend/internal/model/resources"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
@@ -160,15 +161,17 @@ type EventConfigView struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
-	HintsDisabled          bool
-	HintChargeMode         eventConfigModel.HintChargeMode
-	MaxFlagAttempts        *int32
-	Countdown              eventConfigModel.CountdownSettings
-	TaskRevealMode         eventConfigModel.TaskRevealMode
-	LabPolicy              eventLabModel.Policy
-	Theme                  eventConfigModel.Theme
-	StandTiming            eventStandModel.Timing
-	UpdatedAt              time.Time
+	// BoardView is how the participant board is drawn: list or tiles.
+	BoardView       eventConfigModel.BoardView
+	HintsDisabled   bool
+	HintChargeMode  eventConfigModel.HintChargeMode
+	MaxFlagAttempts *int32
+	Countdown       eventConfigModel.CountdownSettings
+	TaskRevealMode  eventConfigModel.TaskRevealMode
+	LabPolicy       eventLabModel.Policy
+	Theme           eventConfigModel.Theme
+	StandTiming     eventStandModel.Timing
+	UpdatedAt       time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -197,9 +200,12 @@ type ParticipantEventInfoView struct {
 	HintsDisabled               bool
 	HasInfrastructureChallenges bool
 	HintChargeMode              eventConfigModel.HintChargeMode
+	BoardView                   eventConfigModel.BoardView
 }
 
 type ParticipantFormView struct {
+	// UpdatedAt is the moment this version was published: the version a client sends back in If-Match.
+	UpdatedAt         time.Time
 	Version           int32
 	Enabled, Required bool
 	Document          eventContentModel.Document
@@ -294,6 +300,8 @@ type EventPageView struct {
 	PublishedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Gate is what the page blocks until it is confirmed; nil when it blocks nothing. Set only on the organizer's reads.
+	Gate *PageGateView
 }
 
 func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
@@ -311,6 +319,7 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		MaxTeams:               c.MaxTeams,
 		AllowPseudonyms:        c.AllowPseudonyms,
 		ShowDifficulty:         c.ShowDifficulty,
+		BoardView:              c.BoardView,
 		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
@@ -505,6 +514,15 @@ type EventExerciseView struct {
 	CreatedAt         time.Time
 	// StageID is the stage the set belongs to; nil lives for the whole event.
 	StageID *uuid.UUID
+	// SortOrder, OpenMode, OpenAt, CloseAt and After are the place of the big task in the event (see
+	// eventExerciseModel.Placement); After lists the big tasks it comes after.
+	SortOrder int32
+	OpenMode  eventExerciseModel.OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
+	After     []uuid.UUID
+	// Narrative is the cover and the story of the pinned version (never its solution text); empty outside the manage list.
+	Narrative exerciseModel.Narrative
 
 	// W4: catalog versions and ownership (manage list).
 	Scope string // catalog | event
@@ -687,6 +705,8 @@ type SubmitChallengeResult struct {
 	FirstSolve bool
 	// Practice: the answer came after a returnable stage closed; it was verified but is not rated.
 	Practice bool
+	// Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.
+	Pending bool
 }
 
 type OwnChallengeView struct {
@@ -716,6 +736,11 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
+	// CoverFileID is the cover of the big task the task belongs to (served through the file route of the board); nil
+	// when it has none. A task whose name is shown shows its cover.
+	CoverFileID *uuid.UUID
+	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
+	ReviewPending bool
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.
@@ -780,6 +805,12 @@ type OwnBoardView struct {
 	NextOpensAt *time.Time
 	// NextChangeAt is the nearest stage boundary after ServerNow.
 	NextChangeAt *time.Time
+	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks, answers or
+	// machines); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
+	Blocking []BlockingItem
+	// BigTasks are the big tasks in the order of the screen, each with the state and the reason the one rule of task
+	// access gives it; a closed one lists no question and gives nothing of its text away.
+	BigTasks []BigTaskView
 }
 
 type ChallengePrerequisiteView struct {
@@ -922,6 +953,8 @@ type ResultsDisplayView struct {
 
 // ResultsSettingsView is the moderator "results settings" read model.
 type ResultsSettingsView struct {
+	// UpdatedAt is the version of the event settings these belong to (the ETag of the response).
+	UpdatedAt            time.Time
 	ScoreboardVisibility eventConfigModel.Visibility
 	FreezeEnabled        bool
 	FreezeMinutes        int32
@@ -1086,6 +1119,8 @@ type SolutionAttemptView struct {
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
 	AttemptsUsed    int64
+	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
+	Reviewed, ReviewPending bool
 }
 
 type SolutionAttemptsListResult struct {

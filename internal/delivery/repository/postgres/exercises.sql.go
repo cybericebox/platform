@@ -342,7 +342,7 @@ func (q *Queries) DeleteExerciseEventAccess(ctx context.Context, exerciseID uuid
 
 const exerciseDraftDiffersFromPublished = `-- name: ExerciseDraftDiffersFromPublished :one
 SELECT (d.variants <> p.variants OR d.admin_note <> p.admin_note
-    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags)::boolean AS differs
+    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative)::boolean AS differs
 FROM exercises e
 JOIN exercise_versions d ON d.id = e.draft_version_id
 JOIN exercise_versions p ON p.id = e.published_version_id
@@ -1096,6 +1096,38 @@ func (q *Queries) ListExercisesPage(ctx context.Context, arg ListExercisesPagePa
 			&i.HasVariantCount,
 			&i.VariantCount,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFileContentTypes = `-- name: ListFileContentTypes :many
+SELECT id, content_type
+FROM files
+WHERE id = ANY ($1::uuid[])
+`
+
+type ListFileContentTypesRow struct {
+	ID          uuid.UUID `json:"id"`
+	ContentType string    `json:"content_type"`
+}
+
+// The stored type of each of the files: the cover of a version must be a raster picture.
+func (q *Queries) ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]ListFileContentTypesRow, error) {
+	rows, err := q.db.Query(ctx, listFileContentTypes, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFileContentTypesRow{}
+	for rows.Next() {
+		var i ListFileContentTypesRow
+		if err := rows.Scan(&i.ID, &i.ContentType); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

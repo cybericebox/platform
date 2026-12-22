@@ -31,7 +31,7 @@ func TestParticipantVPNDownloadIsLogged(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "cfg"}, Infra: &earlyVPNInfra{}})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
@@ -45,7 +45,7 @@ func TestModeratorVPNDownloadIsLogged(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "cfg"}, Infra: &earlyVPNInfra{}})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
 	expectVPNDownloadLogged(q, eventID, userID, "moderator")

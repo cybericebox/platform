@@ -4,9 +4,12 @@
 # spec: f9690b57175cccafc612b57e33cccb290c06d5ba
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
++PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 +POST /api/auth/second-factor/confirm | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/auth/second-factor/resend | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
++PUT /api/events/:id/manage/teams/:teamID/members/:userID/replace | keys: event.participants.update @ event(:id) | replace a person in a team in one step (people on the event day, backend); the legacy gate is event.requireManage
 +POST /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write
++GET /api/events/:id/manage/journal | keys: event.journal.read @ event(:id) | the log of the organizers' actions of an event (migration 0269): owner, write moderators and platform admins like an export; the key is new
 +GET /api/admin/client-addresses | keys: platform.addresses.read @ platform | admin API for the stored client addresses (no UI yet); owner decision 2026-11-28 Q7: platform.addresses.read
 +GET /api/access/groups | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, spec A.3.14 N9): the platform keys that pick a group to grant; event.staff.update at any event is not declarable yet (no scope source)
 +GET /api/access/groups/:id | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, A.3.14 N9; event.staff.update at any event is not declarable yet): the members only with access.groups.manage
@@ -71,3 +74,8 @@ POST /api/events/:id/participants/:userID/approve | keys: event.participants.upd
 POST /api/events/:id/participants/:userID/reject | keys: event.participants.delete @ platform | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 GET /api/events/:id/solution-attempts | keys: event.attempts.read @ platform | data: event.attempts.answers.read | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 PATCH /api/events/:id/solution-attempts/:attemptID/decision | keys: event.attempts.update @ platform | review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
++GET /api/events/:id/manage/page-gates/:pageID | keys: event.pages.read @ event(:id) | what a page blocks until a person confirms it (rules, a briefing): the organizer's reading of the page gate; event redesign wave 1
++PUT /api/events/:id/manage/page-gates/:pageID | keys: event.pages.update @ event(:id) | the organizer sets what a page blocks until it is confirmed; it holds at once and is not part of the page draft; event redesign wave 1
++POST /api/events/:id/manage/page-gates/:pageID/waive | keys: event.pages.update @ event(:id) | the organizer waives a confirmation for one person with a reason (nobody confirms for another); event redesign wave 1
++POST /api/events/:id/pages/:slug/confirm | keys: self @ event(:id) | a person confirms a page of the event for themself; event redesign wave 1
++GET /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | a participant downloads the cover of a big task they may see on their board; event redesign wave 1

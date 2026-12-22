@@ -126,6 +126,7 @@ super_admin (platform) | event.staff.delete | event | 2F
 super_admin (platform) | event.owner.transfer | event | -
 super_admin (platform) | event.preview.participant | event | -
 super_admin (platform) | event.access.audit.read | event | E
+super_admin (platform) | event.journal.read | event | P,E
 super_admin (platform) | event.exercises.request | event | -
 super_admin (platform) | event.archive | event | P
 super_admin (platform) | event.archived.read | event | P,E
@@ -192,6 +193,7 @@ admin (platform) | event.stats.sensitive.read | event | P
 admin (platform) | event.stats.sensitive.update | event | P
 admin (platform) | event.stats.people.read | event | P
 admin (platform) | event.export | event | P,E
+admin (platform) | event.journal.read | event | P,E
 admin (platform) | event.archived.read | event | P,E
 admin_viewer (platform) | users.list | platform | -
 admin_viewer (platform) | users.read | platform | -
@@ -319,6 +321,7 @@ event_owner (event) | event.staff.delete | event | 2F
 event_owner (event) | event.owner.transfer | event | -
 event_owner (event) | event.preview.participant | event | -
 event_owner (event) | event.access.audit.read | event | E
+event_owner (event) | event.journal.read | event | P,E
 event_owner (event) | event.exercises.request | event | -
 event_owner (event) | event.archived.read | event | P,E
 event_manager (event) | exercises.testlab.start | event | -
@@ -375,6 +378,7 @@ event_manager (event) | event.staff.update | event | 2F
 event_manager (event) | event.staff.delete | event | 2F
 event_manager (event) | event.preview.participant | event | -
 event_manager (event) | event.access.audit.read | event | E
+event_manager (event) | event.journal.read | event | P,E
 event_manager (event) | event.exercises.request | event | -
 event_manager (event) | event.archived.read | event | P,E
 event_moderator (event) | exercises.testlab.start | event | -
@@ -428,6 +432,7 @@ event_moderator (event) | event.stats.people.read | event | P
 event_moderator (event) | event.export | event | P,E
 event_moderator (event) | event.staff.read | event | E
 event_moderator (event) | event.preview.participant | event | -
+event_moderator (event) | event.journal.read | event | P,E
 event_moderator (event) | event.archived.read | event | P,E
 event_observer (event) | event.read | event | P,E
 event_observer (event) | event.settings.read | event | P

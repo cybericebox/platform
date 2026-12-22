@@ -97,6 +97,7 @@ type Queries interface {
 	ListVersionVariantDevices(ctx context.Context, ids []uuid.UUID) ([]postgres.ListVersionVariantDevicesRow, error)
 	ListFileExerciseIDs(ctx context.Context, arg postgres.ListFileExerciseIDsParams) ([]uuid.UUID, error)
 	ListFileOwners(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileOwnersRow, error)
+	ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileContentTypesRow, error)
 	GetExerciseFileByHash(ctx context.Context, arg postgres.GetExerciseFileByHashParams) (postgres.GetExerciseFileByHashRow, error)
 	ClaimExerciseFile(ctx context.Context, arg postgres.ClaimExerciseFileParams) (uuid.UUID, error)
 	ListFileHashes(ctx context.Context, ids []uuid.UUID) ([]postgres.ListFileHashesRow, error)
@@ -482,7 +483,11 @@ func (r *Repository) InsertImportedVersion(ctx context.Context, v exerciseModel.
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
-	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt)})
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
+	row, err := r.q.InsertImportedExerciseVersion(ctx, postgres.InsertImportedExerciseVersionParams{Narrative: narrative, ID: v.ID, ExerciseID: v.ExerciseID, Status: string(v.Status), Name: v.Name, Description: v.Description, Tags: nonNilTags(v.Tags), AdminNote: v.AdminNote, Label: v.Label, Variants: variants, CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, PublishedAt: timestamptzFromPtr(v.PublishedAt)})
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
@@ -532,7 +537,12 @@ func (r *Repository) upsertDraft(ctx context.Context, exerciseID, newID uuid.UUI
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
 	row, err := r.q.UpsertExerciseDraft(ctx, postgres.UpsertExerciseDraftParams{
+		Narrative:         narrative,
 		ExerciseID:        exerciseID,
 		NewID:             newID,
 		AdminNote:         v.AdminNote,
@@ -571,7 +581,11 @@ func (r *Repository) PublishValidated(ctx context.Context, v exerciseModel.Exerc
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
-	row, err := r.q.PublishValidatedExerciseDraft(ctx, postgres.PublishValidatedExerciseDraftParams{ExerciseID: v.ExerciseID, PublishedAt: timestamptzFromTime(at), ExpectedID: v.ID, ExpectedName: v.Name, ExpectedDescription: v.Description, ExpectedTags: v.Tags, ExpectedAdminNote: v.AdminNote, ExpectedVariants: variants})
+	narrative, err := exerciseModel.MarshalNarrative(v.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to marshal the narrative").Err()
+	}
+	row, err := r.q.PublishValidatedExerciseDraft(ctx, postgres.PublishValidatedExerciseDraftParams{ExpectedNarrative: narrative, ExerciseID: v.ExerciseID, PublishedAt: timestamptzFromTime(at), ExpectedID: v.ID, ExpectedName: v.Name, ExpectedDescription: v.Description, ExpectedTags: v.Tags, ExpectedAdminNote: v.AdminNote, ExpectedVariants: variants})
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
@@ -687,12 +701,17 @@ func VersionToDomain(row postgres.ExerciseVersion) (exerciseModel.ExerciseVersio
 	if err != nil {
 		return exerciseModel.ExerciseVersion{}, err
 	}
+	narrative, err := exerciseModel.UnmarshalNarrative(row.Narrative)
+	if err != nil {
+		return exerciseModel.ExerciseVersion{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the narrative").Err()
+	}
 	var publishedAt *time.Time
 	if row.PublishedAt.Valid {
 		t := row.PublishedAt.Time
 		publishedAt = &t
 	}
 	return exerciseModel.ExerciseVersion{
+		Narrative:   narrative,
 		ID:          row.ID,
 		ExerciseID:  row.ExerciseID,
 		Status:      exerciseModel.VersionStatus(row.Status),
@@ -906,6 +925,19 @@ func (r *Repository) FileOwners(ctx context.Context, ids []uuid.UUID) (map[uuid.
 	out := make(map[uuid.UUID]uuid.NullUUID, len(rows))
 	for _, row := range rows {
 		out[row.ID] = row.CreatedBy
+	}
+	return out, nil
+}
+
+// FileContentTypes maps each stored file to its content type; a file that does not exist is absent.
+func (r *Repository) FileContentTypes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := r.q.ListFileContentTypes(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.ContentType
 	}
 	return out, nil
 }

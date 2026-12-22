@@ -59,6 +59,15 @@ func (r *Repository) GetFieldConfig(ctx context.Context, eventID uuid.UUID) (eve
 	return form, nil
 }
 
+// FieldConfigUpdatedAt is the moment the team fields were last published: the version a client reads and sends back.
+func (r *Repository) FieldConfigUpdatedAt(ctx context.Context, eventID uuid.UUID) (time.Time, error) {
+	row, err := r.q.GetEventTeamFieldConfig(ctx, eventID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return row.UpdatedAt, nil
+}
+
 func (r *Repository) PutFieldConfig(ctx context.Context, eventID uuid.UUID, form eventFormModel.Form, now time.Time) (eventFormModel.Form, error) {
 	document, err := json.Marshal(form.Document)
 	if err != nil {

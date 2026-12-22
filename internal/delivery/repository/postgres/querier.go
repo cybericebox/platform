@@ -107,6 +107,8 @@ type Querier interface {
 	CompleteRequestIdempotency(ctx context.Context, arg CompleteRequestIdempotencyParams) (int64, error)
 	CompleteSignalHookExecution(ctx context.Context, arg CompleteSignalHookExecutionParams) (int64, error)
 	CompleteSignalOutbox(ctx context.Context, arg CompleteSignalOutboxParams) (int64, error)
+	// A person confirms the current version of a page for themself; a repeat keeps the first time of that version.
+	ConfirmEventPage(ctx context.Context, arg ConfirmEventPageParams) (EventPageConfirmation, error)
 	// Confirms the setup that holds this very secret (not one started again meanwhile) with the step of its first code.
 	ConfirmUserTOTP(ctx context.Context, arg ConfirmUserTOTPParams) (int64, error)
 	ConsumeEventStageRuntimeSelection(ctx context.Context, arg ConsumeEventStageRuntimeSelectionParams) (int64, error)
@@ -147,6 +149,8 @@ type Querier interface {
 	// the event's infrastructure off.
 	CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error)
 	CountEventLiveScreens(ctx context.Context, eventID uuid.UUID) (int64, error)
+	// How many people confirmed or were waived at the current version of the page (for the organiser's list).
+	CountEventPageConfirmations(ctx context.Context, arg CountEventPageConfirmationsParams) (CountEventPageConfirmationsRow, error)
 	// Tab counters: applications count only undecided requests.
 	CountEventParticipantKinds(ctx context.Context, eventID uuid.UUID) (CountEventParticipantKindsRow, error)
 	// Every event row of the user (any status): an unclaimed account left without any is an orphan.
@@ -257,10 +261,14 @@ type Querier interface {
 	// Timestamps come from the domain factory. participation is null at creation.
 	CreateEventConfig(ctx context.Context, arg CreateEventConfigParams) (EventConfig, error)
 	CreateEventExercise(ctx context.Context, arg CreateEventExerciseParams) (EventExercise, error)
+	CreateEventExerciseAfter(ctx context.Context, arg CreateEventExerciseAfterParams) error
 	CreateEventFormAssignment(ctx context.Context, arg CreateEventFormAssignmentParams) (EventFormAssignment, error)
 	CreateEventFormDelivery(ctx context.Context, arg CreateEventFormDeliveryParams) (int64, error)
 	CreateEventFormVersion(ctx context.Context, arg CreateEventFormVersionParams) (EventFormVersion, error)
 	CreateEventGroupAllocation(ctx context.Context, arg CreateEventGroupAllocationParams) error
+	// The log of the organiser's actions of an event (migration 0269, internal/useCase/event/journal.go). Append-only: rows are
+	// written in the transaction of the change they record and never updated; they go with the event.
+	CreateEventJournalEntry(ctx context.Context, arg CreateEventJournalEntryParams) error
 	CreateEventLabObservation(ctx context.Context, arg CreateEventLabObservationParams) (EventLabObservation, error)
 	// A new screen goes last.
 	CreateEventLiveScreen(ctx context.Context, arg CreateEventLiveScreenParams) (EventLiveScreen, error)
@@ -384,6 +392,7 @@ type Querier interface {
 	// file reference cleanup.
 	DeleteEventEmailTemplatesOfType(ctx context.Context, arg DeleteEventEmailTemplatesOfTypeParams) ([]uuid.UUID, error)
 	DeleteEventExercise(ctx context.Context, arg DeleteEventExerciseParams) (int64, error)
+	DeleteEventExerciseAfter(ctx context.Context, arg DeleteEventExerciseAfterParams) error
 	// Resets an Event override: every Event row (any status) of the type goes, so
 	// the Event falls back to the platform template.
 	DeleteEventInAppTemplatesOfType(ctx context.Context, arg DeleteEventInAppTemplatesOfTypeParams) (int64, error)
@@ -666,6 +675,7 @@ type Querier interface {
 	GetEventManager(ctx context.Context, arg GetEventManagerParams) (EventManager, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	GetEventPageBySlug(ctx context.Context, arg GetEventPageBySlugParams) (EventPage, error)
+	GetEventPageGate(ctx context.Context, arg GetEventPageGateParams) (EventPageGate, error)
 	GetEventParticipant(ctx context.Context, arg GetEventParticipantParams) (EventParticipant, error)
 	// One participant for the manager's detail view: the same joined columns as
 	// the moderation list, the role in the team, and their own attempt figures
@@ -674,7 +684,9 @@ type Querier interface {
 	GetEventParticipantDetail(ctx context.Context, arg GetEventParticipantDetailParams) (GetEventParticipantDetailRow, error)
 	GetEventParticipantFieldsMissing(ctx context.Context, arg GetEventParticipantFieldsMissingParams) (int32, error)
 	// Event analytics, "Participants" and "Communications" sections
-	// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team is never counted.
+	// (docs/EVENT-ANALYTICS.md §6.2, §6.7). The moderators team and hidden teams are never counted;
+	// registration numbers keep teams that are not admitted yet, attempts and solves count only
+	// the competing teams (see the head of event_analytics.sql).
 	// The participation funnel: invited → registered → approved → in a team →
 	// first attempt → first solve. Registered excludes invitations not accepted
 	// yet; a solve is an effectively correct attempt of the participant.
@@ -829,9 +841,9 @@ type Querier interface {
 	GetPlatformLabCapacityObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabCapacityObservationCursorRow, error)
 	GetPlatformLabObservationCursor(ctx context.Context, id uuid.UUID) (GetPlatformLabObservationCursorRow, error)
 	GetPlatformMailIdentity(ctx context.Context) (MailIdentity, error)
-	// Attempts and effective solves from the 5-minute buckets (the moderators
-	// team is never in them). The join on events makes each event read its own
-	// (event_id, bucket_at) primary key range.
+	// Attempts and effective solves from the 5-minute buckets of the competing teams
+	// (visibility is applied here, the buckets hold every team but the moderators team).
+	// The join on events makes each event read its own (event_id, bucket_at) primary key range.
 	GetPlatformOverviewActivity(ctx context.Context, arg GetPlatformOverviewActivityParams) (GetPlatformOverviewActivityRow, error)
 	// Events by lifecycle status at now (the same derivation as ListEventsPage):
 	// draft = not_available + not_published, running = started, finished also
@@ -850,7 +862,8 @@ type Querier interface {
 	// Platform analytics, "Overview" (docs/EVENT-ANALYTICS.md §8). Aggregates across
 	// the whole platform. Every window is a half-open [from, to) of UTC days; the
 	// previous window is passed as prev_from/prev_to (an empty window for "all
-	// time"). The moderators team is never counted.
+	// time"). The moderators team and hidden teams are never counted; attempts and solves
+	// count the competing teams only (see the head of event_analytics.sql).
 	// Accounts: total now, registered in the window and in the previous one.
 	GetPlatformOverviewUsers(ctx context.Context, arg GetPlatformOverviewUsersParams) (GetPlatformOverviewUsersRow, error)
 	GetPlatformSMTPProvider(ctx context.Context, id uuid.UUID) (MailSmtpConfig, error)
@@ -862,7 +875,7 @@ type Querier interface {
 	// both, and none (neither, e.g. an invited account that has not finished
 	// registration). *_new count the accounts registered in the window.
 	GetPlatformUsersMethods(ctx context.Context, arg GetPlatformUsersMethodsParams) (GetPlatformUsersMethodsRow, error)
-	// How many events each account took part in (approved, moderators team
+	// How many events each account took part in (approved, moderators team and hidden teams
 	// excluded) up to the end of the window: 1, 2, 3 or more, and never.
 	GetPlatformUsersRetention(ctx context.Context, toAt time.Time) (GetPlatformUsersRetentionRow, error)
 	GetPublishedEmailTemplate(ctx context.Context, arg GetPublishedEmailTemplateParams) (NotificationEmailTemplate, error)
@@ -898,6 +911,10 @@ type Querier interface {
 	// current version still has: a retained row of a terminal Lab may keep an index
 	// a source switch dropped while the team's other rows were re-picked.
 	GetTeamEventExerciseVariant(ctx context.Context, arg GetTeamEventExerciseVariantParams) (int32, error)
+	// What the one rule of task access (model/taskAccess) needs about a task of a team at a moment, in one read and without
+	// a lock: the team's copy readiness, the organiser's publication, a removed set, the phase of the part at the given
+	// moment and whether every prerequisite is solved by the team.
+	GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAccessFactsParams) (GetTeamTaskAccessFactsRow, error)
 	GetTemporalCodeByCode(ctx context.Context, code string) (TemporalCode, error)
 	// The one query per signed-in request: the global role and the status (blocked) of the caller.
 	GetUserAccess(ctx context.Context, id uuid.UUID) (GetUserAccessRow, error)
@@ -1067,10 +1084,11 @@ type Querier interface {
 	ListErrorSamples(ctx context.Context, arg ListErrorSamplesParams) ([]ErrorSample, error)
 	ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTelegramChat, error)
 	ListEventAccessGrants(ctx context.Context, arg ListEventAccessGrantsParams) ([]ListEventAccessGrantsRow, error)
-	// The event-wide 5-minute series in [from_at, to_at).
+	// The event-wide 5-minute series in [from_at, to_at), of the competing teams.
 	ListEventActivitySeries(ctx context.Context, arg ListEventActivitySeriesParams) ([]ListEventActivitySeriesRow, error)
 	// Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
-	// The moderators team is never counted. Period bounds are [from_at, to_at).
+	// Only the competing teams count (event_team_visible: not hidden, not the moderators
+	// team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
 	// The published challenges of the event in board order, with the declared
 	// difficulty from the snapshot. A NULL challenge_id lists them all.
 	ListEventAnalyticsChallenges(ctx context.Context, arg ListEventAnalyticsChallengesParams) ([]ListEventAnalyticsChallengesRow, error)
@@ -1079,13 +1097,26 @@ type Querier interface {
 	// teams (individual teams are one per participant and are not news). The
 	// moderators team is never listed.
 	ListEventAnalyticsFeed(ctx context.Context, arg ListEventAnalyticsFeedParams) ([]ListEventAnalyticsFeedRow, error)
-	// Team activity per hour over the period, from the 5-minute rollup.
+	// Team activity per hour over the period, from the 5-minute rollup, of the competing teams.
 	ListEventAnalyticsHeatmap(ctx context.Context, arg ListEventAnalyticsHeatmapParams) ([]ListEventAnalyticsHeatmapRow, error)
 	// The team × task cells that were touched in the period: attempts, and the
 	// solve time when solved. Untouched cells are not returned.
 	ListEventAnalyticsMatrix(ctx context.Context, arg ListEventAnalyticsMatrixParams) ([]ListEventAnalyticsMatrixRow, error)
 	// Event analytics (docs/EVENT-ANALYTICS.md): the rollup job's statements and
-	// the reads of the analytics API. The moderators team is never counted.
+	// the reads of the analytics API.
+	//
+	// Which teams count (one rule for the scoreboard and every analytics read):
+	//   competing  = event_team_visible(...): not hidden, not the moderators team, admitted.
+	//                Every number about results and activity (attempts, solves, hints, opens,
+	//                score, who is active) counts these teams only.
+	//   registered = NOT hidden AND NOT moderators. Registration numbers (the participation
+	//                funnel, team fill, registrations per day, drop-off) also count teams that
+	//                are not admitted yet: that is what they measure.
+	// Operational reads (stands, VPN, lab usage, mail) are not about the ranking and keep
+	// every team but the moderators team; they are listed in
+	// internal/delivery/repository/postgres/counted_teams_test.go.
+	// The 5-minute buckets store every team but the moderators team; visibility is applied
+	// when they are read, so a team hidden or admitted later changes the numbers at once.
 	// Events the rollup job still has work for: started, and without finalized
 	// buckets (or with results changed since), or with a VPN or lab usage rollup
 	// still open (infrastructure events), or with raw observations not archived
@@ -1108,11 +1139,11 @@ type Querier interface {
 	// the solve time after the first unlock (hinted teams); since_start_secs is
 	// the solve time after the team's first open or attempt (others). -1: none.
 	ListEventAnalyticsTaskHintEffect(ctx context.Context, arg ListEventAnalyticsTaskHintEffectParams) ([]ListEventAnalyticsTaskHintEffectRow, error)
-	// One challenge's 5-minute activity over the period, from the rollup.
+	// One challenge's 5-minute activity over the period, from the rollup, of the competing teams.
 	ListEventAnalyticsTaskSeries(ctx context.Context, arg ListEventAnalyticsTaskSeriesParams) ([]ListEventAnalyticsTaskSeriesRow, error)
 	// Per-task figures over the period. Times are seconds; -1 means "no solves".
 	// since_open counts only solves after the team's first recorded task open.
-	// First blood is the first solve of a ranked team (not hidden, admitted).
+	// First blood is the first solve of a competing team.
 	ListEventAnalyticsTaskStats(ctx context.Context, arg ListEventAnalyticsTaskStatsParams) ([]ListEventAnalyticsTaskStatsRow, error)
 	// The most common wrong answers of a challenge in the period (sensitive:
 	// answer texts). The text is cut to 200 characters.
@@ -1156,6 +1187,9 @@ type Querier interface {
 	// Approved participants who never submitted an attempt, with how many tasks
 	// they opened. total is the full count; the list is cut at row_limit.
 	ListEventDropOffParticipants(ctx context.Context, arg ListEventDropOffParticipantsParams) ([]ListEventDropOffParticipantsRow, error)
+	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]ListEventExerciseAfterRow, error)
+	// The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
+	ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]ListEventExerciseCoversRow, error)
 	// The event's attachments with everything the manage list shows, in one
 	// query: names, scope, catalog version numbers (ordinal among published
 	// versions), newer versions, fork source, infrastructure, counts.
@@ -1209,6 +1243,9 @@ type Querier interface {
 	// Every stored expected flag of an event by (event exercise, variant, task),
 	// one pass for a rebuild of the event's filters.
 	ListEventIssuedFlags(ctx context.Context, eventID uuid.UUID) ([]ListEventIssuedFlagsRow, error)
+	// Newest first, keyset by (at, id): after_id is the last row of the previous page. action matches the whole action or
+	// its dotted prefix ("team" finds "team.hidden"); every filter is optional.
+	ListEventJournal(ctx context.Context, arg ListEventJournalParams) ([]ListEventJournalRow, error)
 	// The hidden moderators team has no participant rows: its VPN clients are the
 	// event owner and moderators (observers are read-only and get no client).
 	ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error)
@@ -1252,6 +1289,7 @@ type Querier interface {
 	ListEventNotificationDispatchStats(ctx context.Context, arg ListEventNotificationDispatchStatsParams) ([]ListEventNotificationDispatchStatsRow, error)
 	// Everyone who manages at least one event, for the organizer filter.
 	ListEventOrganizers(ctx context.Context) ([]ListEventOrganizersRow, error)
+	ListEventPageGates(ctx context.Context, eventID uuid.UUID) ([]EventPageGate, error)
 	ListEventPages(ctx context.Context, eventID uuid.UUID) ([]EventPage, error)
 	// Every participant of the event with the latest registration answers (NULL
 	// when none): the input of the «missing required fields» recount.
@@ -1292,7 +1330,7 @@ type Querier interface {
 	// activity series come from the overview statements.
 	// The final table of the ranked teams (admitted, not hidden), live scores.
 	ListEventReportRanking(ctx context.Context, eventID uuid.UUID) ([]ListEventReportRankingRow, error)
-	// Per-task statistics over all teams but the moderators team, in board order.
+	// Per-task statistics over the competing teams, in board order.
 	ListEventReportTasks(ctx context.Context, eventID uuid.UUID) ([]ListEventReportTasksRow, error)
 	ListEventResultChangesAfter(ctx context.Context, arg ListEventResultChangesAfterParams) ([]EventResultChange, error)
 	// The latest changes of the event's schedule (who, when, from what to what), newest first.
@@ -1484,6 +1522,8 @@ type Querier interface {
 	// tell a new network from a known one.
 	ListFairplayPriorAddresses(ctx context.Context, arg ListFairplayPriorAddressesParams) ([]ListFairplayPriorAddressesRow, error)
 	ListFairplayVenueNetworks(ctx context.Context, eventID uuid.UUID) ([]string, error)
+	// The stored type of each of the files: the cover of a version must be a raster picture.
+	ListFileContentTypes(ctx context.Context, ids []uuid.UUID) ([]ListFileContentTypesRow, error)
 	// Exercises whose versions reference a file (attachment download policy).
 	ListFileExerciseIDs(ctx context.Context, arg ListFileExerciseIDsParams) ([]uuid.UUID, error)
 	// The content hash of each of the files; a file that does not exist is absent.
@@ -1511,6 +1551,9 @@ type Querier interface {
 	ListInactiveAccountsToDelete(ctx context.Context, arg ListInactiveAccountsToDeleteParams) ([]ListInactiveAccountsToDeleteRow, error)
 	// super_admin accounts are never removed automatically (lockout guard).
 	ListInactiveAccountsToWarn(ctx context.Context, arg ListInactiveAccountsToWarnParams) ([]ListInactiveAccountsToWarnRow, error)
+	// The required, enabled forms the person has not completed, with the capabilities each one blocks (the same rule as
+	// HasIncompleteRequiredEventFormDelivery, for every capability at once).
+	ListIncompleteRequiredEventFormGates(ctx context.Context, arg ListIncompleteRequiredEventFormGatesParams) ([]ListIncompleteRequiredEventFormGatesRow, error)
 	ListInfrastructureAgents(ctx context.Context) ([]InfrastructureAgent, error)
 	// The dismissals that apply to the event: its own and those of the catalog
 	// exercises it uses.
@@ -1630,7 +1673,8 @@ type Querier interface {
 	// viewers cannot act on requests).
 	ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
-	// across events; the moderators team is never counted. Period bounds are
+	// across events; the moderators team and hidden teams are never counted, and the competing
+	// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
 	// [from_at, to_at), aligned to UTC days. Lifecycle status codes match
 	// eventModel.LifecycleStatus: 0 not published, 1 published, 2 started,
 	// 3 finished, 4 withdrawn.
@@ -1644,15 +1688,15 @@ type Querier interface {
 	ListPlatformAnalyticsEventStatuses(ctx context.Context, arg ListPlatformAnalyticsEventStatusesParams) ([]ListPlatformAnalyticsEventStatusesRow, error)
 	// The events of the period (same scope as the status counts), newest start
 	// first, at most row_limit. total is the size of the whole scope. The figures
-	// are aggregates per event: registered participants, teams (the moderators
-	// team excluded), solves and the teams with at least one solve. The
+	// are aggregates per event: registered participants, competing teams (not hidden,
+	// not the moderators team, admitted), solves and the teams with at least one solve. The
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEvents(ctx context.Context, arg ListPlatformAnalyticsEventsParams) ([]ListPlatformAnalyticsEventsRow, error)
 	// The events of the period (same scope as the status counts), filtered by a search over the tag and the name,
 	// sorted by a column of the table and cut to one page. total is the size of the filtered scope. The figures
-	// are aggregates per event: registered participants, teams (the moderators
-	// team excluded), solves and the teams with at least one solve. The
+	// are aggregates per event: registered participants, competing teams (not hidden,
+	// not the moderators team, admitted), solves and the teams with at least one solve. The
 	// effective finish is the earlier of the scheduled and the manual finish
 	// (the epoch when there is none).
 	ListPlatformAnalyticsEventsPage(ctx context.Context, arg ListPlatformAnalyticsEventsPageParams) ([]ListPlatformAnalyticsEventsPageRow, error)
@@ -1661,7 +1705,7 @@ type Querier interface {
 	// [from_at, to_at). The catalog is the exercises table (scope 0); a task is
 	// one (exercise, task) pair, an event challenge is its use in one event. The
 	// category is an exercise tag, the level is the task difficulty. The
-	// moderators team is never counted.
+	// competing teams only are counted (not hidden, not the moderators team, admitted).
 	// One row per catalog task used in the period, most used first (at most
 	// row_limit; total is the size of the whole result). Definitions, as in the
 	// event calibration: attempts are the effective ones; teams_tried are the
@@ -1794,12 +1838,12 @@ type Querier interface {
 	// moment the account was seen (session or account last_seen); expired
 	// sessions are purged, so older days are thinner than recent ones.
 	ListPlatformUsersDailyActive(ctx context.Context, arg ListPlatformUsersDailyActiveParams) ([]ListPlatformUsersDailyActiveRow, error)
-	// The most active accounts: events joined (approved, moderators team
+	// The most active accounts: events joined (approved, moderators team and hidden teams
 	// excluded), then most recently seen; at most `limit_val` rows. Solves are
 	// counted for these rows only (distinct team tasks with an effectively
 	// correct attempt of the account). Per-user data: super_admin only.
 	ListPlatformUsersPeople(ctx context.Context, limitVal int32) ([]ListPlatformUsersPeopleRow, error)
-	// Every account that joined an event (approved, the moderators team excluded), filtered by a search over the name and
+	// Every account that joined an event (approved, the moderators team and hidden teams excluded), filtered by a search over the name and
 	// the email, sorted by a column and cut to one page; total is the size of the filtered list. Solves are the distinct
 	// team tasks with an effectively correct attempt of the account. Per-user data: super_admin only.
 	ListPlatformUsersPeoplePage(ctx context.Context, arg ListPlatformUsersPeoplePageParams) ([]ListPlatformUsersPeoplePageRow, error)
@@ -1854,6 +1898,12 @@ type Querier interface {
 	ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// The stored expected flags of one task variant of an event exercise.
 	ListTaskVariantIssuedFlags(ctx context.Context, arg ListTaskVariantIssuedFlagsParams) ([]string, error)
+	// For every big task of the event, the big tasks it comes after, with their names and whether the team finished them.
+	ListTeamBigTaskAfter(ctx context.Context, arg ListTeamBigTaskAfterParams) ([]ListTeamBigTaskAfterRow, error)
+	// The big tasks the team has on its board (at least one published question prepared for it), with their place, the
+	// narrative of the pinned version and the team's count of questions and solved ones. The one rule of task access
+	// (model/taskAccess) decides their state; this only reads the facts.
+	ListTeamBigTasks(ctx context.Context, arg ListTeamBigTasksParams) ([]ListTeamBigTasksRow, error)
 	// The team's board: every assignment with its current presentation metadata.
 	// published_only keeps the participant board to board-published challenges;
 	// the moderators board passes false to also see unpublished ones.
@@ -1880,6 +1930,9 @@ type Querier interface {
 	// The newest answer of one team to each of its tasks (all attempts, practice ones included).
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
+	// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
+	// answer the team replaced with a new one waits for nobody.
+	ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.
 	ListTeamScoreTimeline(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamScoreTimelineRow, error)
@@ -1894,6 +1947,8 @@ type Querier interface {
 	// A historical dispatched generation with no persisted requests is unknown,
 	// never a zero-capacity certificate. Unlaunched objective pins do not hold CPU.
 	ListUnaccountedEventLabStarts(ctx context.Context) ([]ListUnaccountedEventLabStartsRow, error)
+	// The published pages that block something the person has not confirmed (and nobody waived) at the current version.
+	ListUnconfirmedEventPageGates(ctx context.Context, arg ListUnconfirmedEventPageGatesParams) ([]ListUnconfirmedEventPageGatesRow, error)
 	// The tasks of the event's active sets that are not published to participants yet (the readiness view).
 	ListUnpublishedEventChallenges(ctx context.Context, eventID uuid.UUID) ([]ListUnpublishedEventChallengesRow, error)
 	// Rows (tags) of the platform digests the tag collector may remove: every row of the digest was uploaded before
@@ -1961,6 +2016,8 @@ type Querier interface {
 	// Serializes the variant pick of one event exercise: concurrent preparations
 	// count the teams per variant one after another, never from the same snapshot.
 	LockEventExerciseVariantPick(ctx context.Context, eventExerciseID uuid.UUID) error
+	// Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
+	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// Serialize roster creation/change without blocking the KEY SHARE locks of
 	// concurrent answer inserts while we wait for their team admission locks.
 	LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -2543,6 +2600,8 @@ type Querier interface {
 	// lock on updated_at (a fresh config from CreateEventConfig has updated_at set
 	// to created_at, so the lock has a non-null baseline from the first write).
 	UpdateEventConfig(ctx context.Context, arg UpdateEventConfigParams) (int64, error)
+	// The place of an active big task in the event: its order and how it opens and closes.
+	UpdateEventExercisePlacement(ctx context.Context, arg UpdateEventExercisePlacementParams) (EventExercise, error)
 	// In-place switch of the pinned source (update / fork / revert): the row and
 	// its board challenges stay, the revision counts the switches.
 	UpdateEventExerciseSource(ctx context.Context, arg UpdateEventExerciseSourceParams) (EventExercise, error)
@@ -2628,6 +2687,8 @@ type Querier interface {
 	UpsertEventListColumns(ctx context.Context, arg UpsertEventListColumnsParams) (EventListColumn, error)
 	UpsertEventMailIdentity(ctx context.Context, arg UpsertEventMailIdentityParams) (MailIdentity, error)
 	UpsertEventManager(ctx context.Context, arg UpsertEventManagerParams) (EventManager, error)
+	// The version moves only when the organiser asks everybody to confirm again.
+	UpsertEventPageGate(ctx context.Context, arg UpsertEventPageGateParams) (EventPageGate, error)
 	// Join creates the row; a conflicting (event,user) row is left untouched and
 	// returned (the use case decides whether that is ErrAlreadyParticipant).
 	UpsertEventParticipant(ctx context.Context, arg UpsertEventParticipantParams) (EventParticipant, error)
@@ -2698,6 +2759,8 @@ type Querier interface {
 	UserTOTPExists(ctx context.Context) (bool, error)
 	VacateEventChallengeGroupOrders(ctx context.Context, eventID uuid.UUID) error
 	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
+	// An organiser waives the page for one person at the current version: who, when and why stay.
+	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
 }
 
 var _ Querier = (*Queries)(nil)

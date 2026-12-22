@@ -14,6 +14,8 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 	"github.com/cybericebox/backend/internal/model/usertext"
 )
@@ -28,6 +30,7 @@ type Queries interface {
 	ListTeamSolveAwards(context.Context, uuid.UUID) ([]postgres.ListTeamSolveAwardsRow, error)
 	ListEventChallengeSolves(context.Context, postgres.ListEventChallengeSolvesParams) ([]postgres.ListEventChallengeSolvesRow, error)
 	ListFileSizes(context.Context, []uuid.UUID) ([]postgres.ListFileSizesRow, error)
+	ListEventExerciseCovers(context.Context, []uuid.UUID) ([]postgres.ListEventExerciseCoversRow, error)
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
 	UpdateTeamChallengeReadiness(context.Context, postgres.UpdateTeamChallengeReadinessParams) (int64, error)
 	PublishAvailableTeamChallenges(context.Context, postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error)
@@ -41,6 +44,98 @@ type Queries interface {
 	LockEventExerciseVariantPick(context.Context, uuid.UUID) error
 	CountEventExerciseVariantTeams(context.Context, uuid.UUID) ([]postgres.CountEventExerciseVariantTeamsRow, error)
 	GetTeamEventExerciseVariant(context.Context, postgres.GetTeamEventExerciseVariantParams) (int32, error)
+	GetTeamTaskAccessFacts(context.Context, postgres.GetTeamTaskAccessFactsParams) (postgres.GetTeamTaskAccessFactsRow, error)
+	ListTeamBigTasks(context.Context, postgres.ListTeamBigTasksParams) ([]postgres.ListTeamBigTasksRow, error)
+	ListTeamBigTaskAfter(context.Context, postgres.ListTeamBigTaskAfterParams) ([]postgres.ListTeamBigTaskAfterRow, error)
+}
+
+// Place is where a big task stands in the event, as the access rule reads it.
+type Place struct {
+	OpenMode  eventExerciseModel.OpenMode
+	OpenAt    *time.Time
+	CloseAt   *time.Time
+	OpenedAt  *time.Time
+	AfterDone bool
+}
+
+func timePtr(v pgtype.Timestamptz) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
+}
+
+// BigTaskOfTeam is a big task on a team's board: its place, narrative and the team's count of questions.
+type BigTaskOfTeam struct {
+	ID        uuid.UUID
+	Name      string
+	SortOrder int32
+	Place     Place
+	Stage     eventModel.StagePhase
+	Narrative exerciseModel.Narrative
+	Total     int32
+	Solved    int32
+	After     []BigTaskAfter
+}
+
+// BigTaskAfter is a big task another one comes after, and whether the team finished it.
+type BigTaskAfter struct {
+	ID       uuid.UUID
+	Name     string
+	Finished bool
+}
+
+// BigTasks lists the big tasks of the team's board in the order of the event, each with the big tasks it comes after.
+func (r *Repository) BigTasks(ctx context.Context, eventID, teamID uuid.UUID, at time.Time) ([]BigTaskOfTeam, error) {
+	rows, err := r.q.ListTeamBigTasks(ctx, postgres.ListTeamBigTasksParams{EventID: eventID, EventTeamID: teamID, At: at})
+	if err != nil {
+		return nil, err
+	}
+	afterRows, err := r.q.ListTeamBigTaskAfter(ctx, postgres.ListTeamBigTaskAfterParams{EventID: eventID, EventTeamID: teamID})
+	if err != nil {
+		return nil, err
+	}
+	after := map[uuid.UUID][]BigTaskAfter{}
+	for _, row := range afterRows {
+		after[row.EventExerciseID] = append(after[row.EventExerciseID], BigTaskAfter{ID: row.AfterID, Name: row.AfterName, Finished: row.Finished})
+	}
+	out := make([]BigTaskOfTeam, 0, len(rows))
+	for _, row := range rows {
+		narrative, narrativeErr := exerciseModel.UnmarshalNarrative(row.Narrative)
+		if narrativeErr != nil {
+			narrative = exerciseModel.Narrative{}
+		}
+		out = append(out, BigTaskOfTeam{ID: row.ID, Name: row.Name, SortOrder: row.SortOrder, Stage: eventModel.StagePhase(row.StagePhase), Narrative: narrative,
+			Total: row.Total, Solved: row.Solved, After: after[row.ID],
+			Place: Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}})
+	}
+	return out, nil
+}
+
+// AccessFacts are the facts of one task of one team the rule of task access decides on (model/taskAccess).
+type AccessFacts struct {
+	TeamChallengeID     uuid.UUID
+	EventID             uuid.UUID
+	TeamPublished       bool
+	Published           bool
+	Detached            bool
+	Stage               eventModel.StagePhase
+	PrerequisitesSolved bool
+	EventExerciseID     uuid.UUID
+	Place               Place
+}
+
+// AccessFacts reads them in one query, without a lock; the stage phase is the one at the given moment.
+func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.UUID, at time.Time) (AccessFacts, error) {
+	row, err := r.q.GetTeamTaskAccessFacts(ctx, postgres.GetTeamTaskAccessFactsParams{EventTeamID: teamID, EventChallengeID: challengeID, At: at})
+	if err != nil {
+		return AccessFacts{}, err
+	}
+	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
+		Published: row.Published, Detached: row.Detached, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
+		EventExerciseID: row.EventExerciseID,
+		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
 
 type Availability struct {
@@ -262,6 +357,23 @@ func (r *Repository) FileSizes(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 	}
 	for _, row := range rows {
 		out[row.ID] = row.SizeBytes
+	}
+	return out, nil
+}
+
+// EventExerciseCovers maps each given big task of an event to the cover of its pinned version; a task without one is
+// absent.
+func (r *Repository) EventExerciseCovers(ctx context.Context, eventExerciseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID, len(eventExerciseIDs))
+	if len(eventExerciseIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.q.ListEventExerciseCovers(ctx, eventExerciseIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.EventExerciseID] = row.CoverFileID
 	}
 	return out, nil
 }

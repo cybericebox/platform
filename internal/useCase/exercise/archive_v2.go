@@ -63,7 +63,16 @@ type (
 		Exercise  *archiveExerciseV2 `json:"exercise,omitempty"`
 		AdminNote string             `json:"admin_note,omitempty"`
 		Label     string             `json:"label,omitempty"`
-		Variants  []archiveVariantV2 `json:"variants"`
+		// Narrative is what the task tells beside its questions: a cover and a story.
+		Narrative *archiveNarrativeV2 `json:"narrative,omitempty"`
+		Variants  []archiveVariantV2  `json:"variants"`
+	}
+
+	// archiveNarrativeV2: cover is a picture file relative to the task folder (png, jpeg, gif or webp); story is
+	// a rich-text document like the description of a task, without substitutions.
+	archiveNarrativeV2 struct {
+		Cover string          `json:"cover,omitempty"`
+		Story json.RawMessage `json:"story,omitempty"`
 	}
 
 	archiveVariantV2 struct {
@@ -102,8 +111,15 @@ type (
 	}
 
 	archiveCheckV2 struct {
-		Answer *archiveAnswerV2 `json:"answer,omitempty"`
-		State  *archiveStateV2  `json:"state,omitempty"`
+		Answer   *archiveAnswerV2   `json:"answer,omitempty"`
+		State    *archiveStateV2    `json:"state,omitempty"`
+		Reviewed *archiveReviewedV2 `json:"reviewed,omitempty"`
+	}
+
+	// archiveReviewedV2: an answer a person reviews (see exerciseModel.ReviewedCheck).
+	archiveReviewedV2 struct {
+		AcceptAutomatically bool   `json:"accept_automatically,omitempty"`
+		InputHint           string `json:"input_hint,omitempty"`
 	}
 
 	// archiveAnswerV2: ignore_case and trim are pointers so that naming them on a flag is seen and refused.
@@ -645,6 +661,11 @@ func (d archiveDocV2) toParsedWithImages(files map[string][]byte, images map[str
 		}
 		mapped := exerciseModel.ExerciseVersion{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label,
 			Name: metadata.Name, Description: metadata.Description, Tags: metadata.Tags}
+		narrative, narrativeErr := version.Narrative.toDomain(fmt.Sprintf("versions[%d].narrative", vi+1), links)
+		if narrativeErr != nil {
+			return ParsedExerciseArchive{}, narrativeErr
+		}
+		mapped.Narrative = narrative
 		// Ids first: a linked variant names its base by position, possibly a later one.
 		// A repeated id would make the link name two variants at once.
 		ids := make([]uuid.UUID, len(version.Variants))
@@ -810,13 +831,22 @@ func (c *archiveCheckV2) toDomain(
 	path string,
 	deviceIDs map[string]uuid.UUID,
 ) (exerciseModel.Check, error) {
-	if c == nil || (c.Answer == nil && c.State == nil) {
+	if c == nil || (c.Answer == nil && c.State == nil && c.Reviewed == nil) {
 		return exerciseModel.Check{}, nil // a draft may be incomplete; the publish check asks for exactly one
 	}
-	if c.Answer != nil && c.State != nil {
+	named := 0
+	for _, set := range []bool{c.Answer != nil, c.State != nil, c.Reviewed != nil} {
+		if set {
+			named++
+		}
+	}
+	if named > 1 {
 		return exerciseModel.Check{}, archiveInvalid(
-			path + " must hold exactly one of answer and state",
+			path + " must hold exactly one of answer, state and reviewed",
 		)
+	}
+	if c.Reviewed != nil {
+		return exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{AcceptAutomatically: c.Reviewed.AcceptAutomatically, InputHint: c.Reviewed.InputHint}}, nil
 	}
 	if c.Answer != nil {
 		answer, err := c.Answer.toDomain(path + ".answer")
@@ -1090,7 +1120,7 @@ func buildV2DocumentWithEdit(e exerciseModel.Exercise, versions []exerciseModel.
 	doc := archiveDocV2{Edit: edit, Exercise: archiveExerciseV2{ID: e.ID.String(), Name: e.Name, Description: e.Description, Tags: e.Tags}}
 	for _, version := range versions {
 		metadata := e.WithVersionMetadata(version)
-		out := archiveVersionV2{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label, Variants: []archiveVariantV2{},
+		out := archiveVersionV2{Status: version.Status, AdminNote: version.AdminNote, Label: version.Label, Narrative: exportNarrativeV2(version.Narrative, paths), Variants: []archiveVariantV2{},
 			Exercise: &archiveExerciseV2{Name: metadata.Name, Description: metadata.Description, Tags: metadata.Tags}}
 		for _, variant := range version.Variants {
 			if linked, ok := exportLinkedVariantV2(variant, version.Variants, paths, imagePaths); ok {
@@ -1290,6 +1320,9 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 // exportCheckV2 writes the check of a task; a task with no check at all (an unfinished draft) writes none.
 func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 	out := &archiveCheckV2{}
+	if r := check.Reviewed; r != nil {
+		out.Reviewed = &archiveReviewedV2{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
+	}
 	if a := check.Answer; a != nil {
 		answer := &archiveAnswerV2{
 			Type:      a.Type,
@@ -1339,7 +1372,7 @@ func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 		}
 		out.State = state
 	}
-	if out.Answer == nil && out.State == nil {
+	if out.Answer == nil && out.State == nil && out.Reviewed == nil {
 		return nil
 	}
 	return out

@@ -125,6 +125,7 @@ func TestResolveContentVariablesRegistrationClosedBySettings(t *testing.T) {
 func TestEventPageErrorsAreMappedToDomainResponses(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	pageID := uuid.Must(uuid.NewV7())
@@ -230,6 +231,7 @@ func TestParticipantPageCountsOnlyOwnAccessibleChallenges(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			q := postgresMocks.NewMockQuerier(ctrl)
+			allowJournal(q)
 			uc := NewEventUseCase(Dependencies{Repo: q})
 			eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			now := time.Now().UTC()
@@ -253,6 +255,7 @@ func TestParticipantPageCountsOnlyOwnAccessibleChallenges(t *testing.T) {
 			q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{
 				EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true},
 			}, nil)
+			q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil)
 			if tc.want > 0 {
 				q.EXPECT().ListTeamBoardChallenges(gomock.Any(), gomock.Any()).Return([]postgres.ListTeamBoardChallengesRow{
 					{Readiness: int16(teamChallengeModel.ReadinessPublished)},
@@ -347,6 +350,7 @@ func TestNavigationPagesRevealOnlyVisibleEnabledEntries(t *testing.T) {
 func TestGetEventContentCombinesStoredDocumentsAndLiveValues(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	now := time.Now().UTC()
@@ -383,6 +387,7 @@ func TestGetEventContentCombinesStoredDocumentsAndLiveValues(t *testing.T) {
 func TestSaveLandingDraftValidatesAndWritesDraft(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	document := eventContentModel.Document{Blocks: []eventContentModel.Block{{ID: "intro", Type: eventContentModel.BlockText, RichText: testutil.RichText("Welcome")}}}
@@ -404,6 +409,7 @@ func TestSaveLandingDraftValidatesAndWritesDraft(t *testing.T) {
 func TestSaveLandingDraftRejectsResultCountWhenResultsAreHidden(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	uc := NewEventUseCase(Dependencies{Repo: q})
 	eventID := uuid.Must(uuid.NewV7())
 	document := eventContentModel.Document{Blocks: []eventContentModel.Block{{

@@ -12,6 +12,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // GetEventLifecycle returns the canonical runtime state for an event manager.
@@ -44,6 +45,9 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 			return EventLifecycleView{}, eventModel.ErrEventNotFound.Err()
 		}
 		return EventLifecycleView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
+	}
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return EventLifecycleView{}, err
 	}
 	if e.Lifecycle.ManualFinishAt != nil {
 		// Editing scheduled dates must retain an actual finish already recorded by a manager.
@@ -81,8 +85,17 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 			return EventLifecycleView{}, err
 		}
 	}
+	before := e.Lifecycle
 	e.UpdateLifecycle(lifecycle, updatedBy, now)
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now)
+	record := func(txCtx context.Context) error {
+		b, a := lifecycleFacts(before, e.Lifecycle)
+		if len(a) == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: updatedBy, Action: eventJournalModel.ActionLifecycleUpdated,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id, Before: b, After: a})
+	}
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, now, record)
 	if err != nil {
 		return EventLifecycleView{}, err
 	}
@@ -115,17 +128,24 @@ func (u *EventUseCase) UpdateEventLifecycle(ctx context.Context, id uuid.UUID, i
 
 // saveLifecycleWithStages writes the event schedule after validating the stages within its new bounds.
 // Only explicitly bound, future stage dates follow the event schedule.
-func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time) (int64, error) {
+func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel.Event, expected, now time.Time, record func(context.Context) error) (int64, error) {
 	stages, err := u.stages.List(ctx, e.ID)
 	if err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
 	}
 	if len(stages) == 0 && !u.lifecycleControls {
-		affected, updateErr := u.events.UpdateLifecycle(ctx, e, expected)
-		if updateErr != nil {
-			return 0, model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event lifecycle").Err()
-		}
-		return affected, nil
+		var affected int64
+		err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+			var updateErr error
+			if affected, updateErr = tx.events.UpdateLifecycle(txCtx, e, expected); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event lifecycle").Err()
+			}
+			if affected == 0 {
+				return nil
+			}
+			return record(txCtx)
+		})
+		return affected, err
 	}
 	if u.uow == nil {
 		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
@@ -175,6 +195,9 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		if err = u.recomputeRetentionPinsInTransaction(txCtx, txRepo, e.ID, now); err != nil {
 			return 0, err
 		}
+	}
+	if err = record(txCtx); err != nil {
+		return 0, err
 	}
 	if err = unit.Save(); err != nil {
 		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()

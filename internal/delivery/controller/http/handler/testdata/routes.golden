@@ -227,6 +227,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
+PUT    /api/events/:id/manage/exercises/:exerciseID/placement | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 PUT    /api/events/:id/manage/exercises/:exerciseID/stage | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
@@ -248,6 +249,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries | gate: self | layers: ev
 PUT    /api/events/:id/manage/general | gate: self | layers: event.requireManage | keys: event.settings.update @ event(:id)
 GET    /api/events/:id/manage/hint-unlocks | gate: self | layers: event.requireRead | keys: event.attempts.read @ event(:id)
 GET    /api/events/:id/manage/images/availability | gate: self | layers: imageRegistry.requireRead | keys: event.registry.images.read @ event(:id)
+GET    /api/events/:id/manage/journal | gate: self | layers: event.requireJournalRead | keys: event.journal.read @ event(:id)
 GET    /api/events/:id/manage/labs | gate: self | layers: event.requireRead | keys: event.labs.read @ event(:id)
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | gate: self | layers: event.requireManage | keys: event.labs.update @ event(:id)
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | gate: self | layers: event.requireManage | keys: event.labs.update @ event(:id)
@@ -312,6 +314,9 @@ POST   /api/events/:id/manage/notification-templates/in-app/:templateID/publish 
 POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback | gate: self | layers: event.requireManage | keys: event.comms.update @ event(:id)
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | gate: self | layers: event.requireManage | keys: event.comms.update @ event(:id)
 GET    /api/events/:id/manage/notification-types | gate: self | layers: event.requireRead | keys: event.comms.read @ event(:id)
+GET    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: event.requireRead | keys: event.pages.read @ event(:id)
+PUT    /api/events/:id/manage/page-gates/:pageID | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
+POST   /api/events/:id/manage/page-gates/:pageID/waive | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
 GET    /api/events/:id/manage/pages | gate: self | layers: event.requireRead | keys: event.pages.read @ event(:id)
 POST   /api/events/:id/manage/pages | gate: self | layers: event.requireManage | keys: event.pages.update @ event(:id)
 DELETE /api/events/:id/manage/pages/:pageID | gate: self | layers: event.requireManage | keys: event.pages.delete @ event(:id)
@@ -391,6 +396,7 @@ PUT    /api/events/:id/manage/teams/:teamID/hidden | gate: self | layers: event.
 POST   /api/events/:id/manage/teams/:teamID/invitations | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage | keys: event.teams.delete @ event(:id)
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | gate: self | layers: event.requireManage | keys: event.participants.update @ event(:id)
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireRead | keys: event.teams.read @ event(:id)
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
 POST   /api/events/:id/manage/teams/batch | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
@@ -399,6 +405,7 @@ PUT    /api/events/:id/manage/theme | gate: self | layers: event.requireManage |
 GET    /api/events/:id/managers | gate: events.read | layers: - | keys: events.read @ platform
 DELETE /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.delete @ platform
 PUT    /api/events/:id/managers/:userID | gate: events.write | layers: - | keys: events.staff.update @ platform
+POST   /api/events/:id/pages/:slug/confirm | gate: self | layers: eventself.touchPresence,middleware.RateLimitPerUser.func | keys: self @ event(:id)
 GET    /api/events/:id/participants | gate: events.read | layers: - | keys: event.participants.list @ platform data(event.personal-data.read)
 POST   /api/events/:id/participants/:userID/approve | gate: events.write | layers: event.requireWritableEvent | keys: event.participants.update @ platform
 POST   /api/events/:id/participants/:userID/reject | gate: events.write | layers: - | keys: event.participants.delete @ platform
@@ -427,6 +434,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | gate: self | l
 GET    /api/events/:id/teams/challenges/:challengeID/solves | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/challenges/:challengeID/submit | gate: self | layers: eventself.touchPresence,middleware.ReceivedAfterBody | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/challenges/mine | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/join | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/teams/labs/:labID | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 POST   /api/events/:id/teams/labs/:labID/restart | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)

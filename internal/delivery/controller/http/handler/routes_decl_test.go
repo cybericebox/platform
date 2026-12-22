@@ -392,6 +392,7 @@ var layerChecks = map[string][]authz.LegacyCheck{
 	"eventAnalytics.requireSensitive":                    {authz.CheckAnalyticsSensitive},
 	"eventAnalytics.requirePeople":                       {authz.CheckAnalyticsPeople},
 	"event.requirePreviewCleanup":                        {authz.CheckRequireManage},
+	"event.requireJournalRead":                           {authz.CheckRequireExport},
 	"imageRegistry.requireManageAccess":                  {authz.CheckRequireManage},
 	"eventself.(*EventRenderHandler).resolveGrantTenant": {authz.CheckRequireRead},
 	"assistant.author":                                   {authz.CheckRequireAuthor},

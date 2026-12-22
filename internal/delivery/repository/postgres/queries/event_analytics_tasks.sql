@@ -1,5 +1,6 @@
 -- Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
--- The moderators team is never counted. Period bounds are [from_at, to_at).
+-- Only the competing teams count (event_team_visible: not hidden, not the moderators
+-- team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
 
 -- name: ListEventAnalyticsChallenges :many
 -- The published challenges of the event in board order, with the declared
@@ -20,13 +21,12 @@ ORDER BY (g.id IS NULL), g.order_index, COALESCE(ec.board_order, ec.order_index)
 -- name: ListEventAnalyticsTaskStats :many
 -- Per-task figures over the period. Times are seconds; -1 means "no solves".
 -- since_open counts only solves after the team's first recorded task open.
--- First blood is the first solve of a ranked team (not hidden, admitted).
+-- First blood is the first solve of a competing team.
 WITH teams AS (
     SELECT t.id,
-           event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name,
-           (event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)) AS counted
+           event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), challenges AS (
     SELECT ec.id
     FROM event_challenges ec
@@ -82,7 +82,6 @@ WITH teams AS (
     SELECT DISTINCT ON (s.challenge_id) s.challenge_id, teams.name AS team_name, s.solved_at
     FROM solves s
     JOIN teams ON teams.id = s.team_id
-    WHERE teams.counted
     ORDER BY s.challenge_id, s.solved_at, s.team_challenge_id
 ), hints AS (
     SELECT h.event_challenge_id AS challenge_id, count(*) AS hints_opened, COALESCE(sum(h.cost), 0) AS hint_points
@@ -113,19 +112,20 @@ LEFT JOIN first_blood fb ON fb.challenge_id = c.id
 LEFT JOIN hints h ON h.challenge_id = c.id;
 
 -- name: ListEventAnalyticsTaskSeries :many
--- One challenge's 5-minute activity over the period, from the rollup.
-SELECT bucket_at,
-       sum(attempts)::bigint AS attempts,
-       sum(correct)::bigint  AS correct,
-       sum(solves)::bigint   AS solves,
-       sum(opens)::bigint    AS opens
-FROM event_activity_buckets
-WHERE event_id = sqlc.arg(event_id)
-  AND challenge_id = sqlc.arg(challenge_id)
-  AND bucket_at >= sqlc.arg(from_at)::timestamptz
-  AND bucket_at < sqlc.arg(to_at)::timestamptz
-GROUP BY bucket_at
-ORDER BY bucket_at;
+-- One challenge's 5-minute activity over the period, from the rollup, of the competing teams.
+SELECT b.bucket_at,
+       sum(b.attempts)::bigint AS attempts,
+       sum(b.correct)::bigint  AS correct,
+       sum(b.solves)::bigint   AS solves,
+       sum(b.opens)::bigint    AS opens
+FROM event_activity_buckets b
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+WHERE b.event_id = sqlc.arg(event_id)
+  AND b.challenge_id = sqlc.arg(challenge_id)
+  AND b.bucket_at >= sqlc.arg(from_at)::timestamptz
+  AND b.bucket_at < sqlc.arg(to_at)::timestamptz
+GROUP BY b.bucket_at
+ORDER BY b.bucket_at;
 
 -- name: ListEventAnalyticsTaskFailedTeams :many
 -- Teams with attempts on the challenge in the period and no solve of it at
@@ -133,7 +133,7 @@ ORDER BY bucket_at;
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, count(*) AS attempts, max(a.received_at) AS last_attempt_at
     FROM effective_challenge_attempts a
@@ -166,7 +166,7 @@ SELECT left(a.answer, 200)::text                AS answer,
        count(DISTINCT a.event_team_id)::bigint  AS teams,
        max(a.received_at)::timestamptz          AS last_at
 FROM effective_challenge_attempts a
-JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
+JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
 WHERE a.event_id = sqlc.arg(event_id)
   AND tc.event_challenge_id = sqlc.arg(challenge_id)
@@ -183,7 +183,7 @@ LIMIT sqlc.arg(row_limit);
 -- the solve time after the first unlock (hinted teams); since_start_secs is
 -- the solve time after the team's first open or attempt (others). -1: none.
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, min(a.received_at) AS first_attempt_at
     FROM effective_challenge_attempts a
@@ -235,7 +235,7 @@ ORDER BY 2 ASC, 1 ASC;
 -- The team × task cells that were touched in the period: attempts, and the
 -- solve time when solved. Untouched cells are not returned.
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), tried AS (
     SELECT a.event_team_id AS team_id, tc.event_challenge_id AS challenge_id, count(*) AS attempts
     FROM effective_challenge_attempts a
@@ -262,18 +262,19 @@ FROM tried
 FULL JOIN solved ON solved.team_id = tried.team_id AND solved.challenge_id = tried.challenge_id;
 
 -- name: ListEventAnalyticsHeatmap :many
--- Team activity per hour over the period, from the 5-minute rollup.
-SELECT date_bin('1 hour', bucket_at, 'epoch'::timestamptz)::timestamptz AS hour_at,
-       team_id,
-       sum(attempts)::bigint AS attempts,
-       sum(opens)::bigint    AS opens,
-       sum(solves)::bigint   AS solves
-FROM event_activity_buckets
-WHERE event_id = sqlc.arg(event_id)
-  AND bucket_at >= sqlc.arg(from_at)::timestamptz
-  AND bucket_at < sqlc.arg(to_at)::timestamptz
-GROUP BY 1, team_id
-HAVING sum(attempts) + sum(opens) + sum(solves) > 0
+-- Team activity per hour over the period, from the 5-minute rollup, of the competing teams.
+SELECT date_bin('1 hour', b.bucket_at, 'epoch'::timestamptz)::timestamptz AS hour_at,
+       b.team_id,
+       sum(b.attempts)::bigint AS attempts,
+       sum(b.opens)::bigint    AS opens,
+       sum(b.solves)::bigint   AS solves
+FROM event_activity_buckets b
+JOIN event_teams t ON t.id = b.team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+WHERE b.event_id = sqlc.arg(event_id)
+  AND b.bucket_at >= sqlc.arg(from_at)::timestamptz
+  AND b.bucket_at < sqlc.arg(to_at)::timestamptz
+GROUP BY 1, b.team_id
+HAVING sum(b.attempts) + sum(b.opens) + sum(b.solves) > 0
 ORDER BY 1, team_id;
 
 -- name: ListEventAnalyticsTeamActivity :many

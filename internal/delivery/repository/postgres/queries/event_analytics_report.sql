@@ -22,11 +22,11 @@ GROUP BY t.id
 ORDER BY points DESC, MAX(score.solved_at) FILTER (WHERE score.solve) ASC NULLS LAST, t.id ASC;
 
 -- name: ListEventReportTasks :many
--- Per-task statistics over all teams but the moderators team, in board order.
+-- Per-task statistics over the competing teams, in board order.
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name
     FROM event_teams t
-    WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 ), att AS (
     SELECT tc.event_challenge_id AS challenge_id, a.event_team_id AS team_id,
            count(*) AS attempts, count(*) FILTER (WHERE a.effective_correct) AS correct
@@ -76,7 +76,7 @@ ORDER BY ex.created_at, c.order_index, c.id;
 -- The participation funnel below the approved participants: how many of
 -- them and their teams ever opened a task, tried an answer and solved.
 WITH teams AS (
-    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND NOT t.moderators
+    SELECT t.id FROM event_teams t WHERE t.event_id = sqlc.arg(event_id) AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 )
 SELECT (SELECT count(DISTINCT o.user_id) FROM event_activity o JOIN teams ON teams.id = o.team_id
         WHERE o.event_id = sqlc.arg(event_id) AND o.kind = 'task_opened' AND o.user_id IS NOT NULL)::bigint AS participants_opened,

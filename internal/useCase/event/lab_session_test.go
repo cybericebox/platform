@@ -31,14 +31,8 @@ func TestOpenOwnLabLink_IsUnavailableWithoutAnIssuer(t *testing.T) {
 }
 
 func TestOpenOwnLabLink_RefusesAChallengeThatIsNotPublishedForTheTeam(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	q := newFormGateMock(ctrl)
-	sessions := &recordingSessions{}
-	uc := event.NewEventUseCase(event.Dependencies{Repo: q, LabSessions: sessions})
-	eventID, userID, teamID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	now := time.Now()
-	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, Readiness: 0, CreatedAt: now}, nil)
+	q, uc, sessions, eventID, userID, _, challengeID := openLinkFixture(t)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 0, Published: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	if _, err := uc.OpenOwnLabLink(context.Background(), eventID, userID, challengeID, "web", 80); err == nil || len(sessions.sessions) != 0 {
 		t.Fatalf("err=%v sessions=%v: a preparing task must not get a web session", err, sessions.sessions)
 	}
@@ -76,13 +70,13 @@ func openLinkFixture(t *testing.T) (*postgresMocks.MockQuerier, *event.EventUseC
 	eventID, userID, teamID, challengeID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: 2, TeamID: uuid.NullUUID{UUID: teamID, Valid: true}, CreatedAt: now}, nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, Readiness: 2, CreatedAt: now}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 	return q, uc, sessions, eventID, userID, teamID, challengeID
 }
 
 func TestOpenOwnLabLink_RefusesAnUnpublishedBoardChallenge(t *testing.T) {
 	q, uc, sessions, eventID, userID, _, challengeID := openLinkFixture(t)
-	q.EXPECT().GetEventChallengeForEvent(gomock.Any(), postgres.GetEventChallengeForEventParams{ID: challengeID, EventID: eventID}).Return(postgres.EventChallenge{ID: challengeID, Published: false}, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 2, Published: false, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	if _, err := uc.OpenOwnLabLink(context.Background(), eventID, userID, challengeID, "web", 80); err == nil || len(sessions.sessions) != 0 {
 		t.Fatalf("err=%v sessions=%v: an unpublished task must not get a lab link", err, sessions.sessions)
 	}
@@ -90,21 +84,15 @@ func TestOpenOwnLabLink_RefusesAnUnpublishedBoardChallenge(t *testing.T) {
 
 func TestOpenOwnLabLink_RefusesATaskOfADetachedSet(t *testing.T) {
 	q, uc, sessions, eventID, userID, _, challengeID := openLinkFixture(t)
-	setID := uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventChallengeForEvent(gomock.Any(), gomock.Any()).Return(postgres.EventChallenge{ID: challengeID, EventExerciseID: setID, Published: true}, nil)
-	q.EXPECT().GetEventExerciseByID(gomock.Any(), postgres.GetEventExerciseByIDParams{ID: setID, EventID: eventID}).Return(postgres.EventExercise{ID: setID, EventID: eventID, Status: 2}, nil)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 2, Published: true, Detached: true, StagePhase: 1, PrerequisitesSolved: true, AfterDone: true}, nil)
 	if _, err := uc.OpenOwnLabLink(context.Background(), eventID, userID, challengeID, "web", 80); err == nil || len(sessions.sessions) != 0 {
 		t.Fatalf("err=%v sessions=%v: a detached set has no lab link", err, sessions.sessions)
 	}
 }
 
 func TestOpenOwnLabLink_RefusesALockedPrerequisiteChallenge(t *testing.T) {
-	q, uc, sessions, eventID, userID, teamID, challengeID := openLinkFixture(t)
-	setID, prerequisiteID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventChallengeForEvent(gomock.Any(), gomock.Any()).Return(postgres.EventChallenge{ID: challengeID, EventExerciseID: setID, Published: true}, nil)
-	q.EXPECT().GetEventExerciseByID(gomock.Any(), gomock.Any()).Return(postgres.EventExercise{ID: setID, EventID: eventID, Status: 0}, nil)
-	q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), challengeID).Return([]uuid.UUID{prerequisiteID}, nil)
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: prerequisiteID}).Return(postgres.GetTeamChallengeRow{EventTeamID: teamID, EventChallengeID: prerequisiteID}, nil)
+	q, uc, sessions, eventID, userID, _, challengeID := openLinkFixture(t)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Return(postgres.GetTeamTaskAccessFactsRow{EventID: eventID, Readiness: 2, Published: true, StagePhase: 1, PrerequisitesSolved: false, AfterDone: true}, nil)
 	if _, err := uc.OpenOwnLabLink(context.Background(), eventID, userID, challengeID, "web", 80); err == nil || len(sessions.sessions) != 0 {
 		t.Fatalf("err=%v sessions=%v: a task locked by an unsolved prerequisite has no lab link", err, sessions.sessions)
 	}

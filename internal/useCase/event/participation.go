@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
@@ -443,6 +444,11 @@ func (u *EventUseCase) SetIndividualParticipantHidden(ctx context.Context, event
 		if err = recordScoreboardRecalculation(txCtx, txRepo, eventID); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to record result change").Err()
 		}
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionParticipantHidden,
+			ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID,
+			Before: eventJournalModel.Facts{"hidden": !hidden}, After: eventJournalModel.Facts{"hidden": hidden}}); err != nil {
+			return err
+		}
 	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save personal team visibility").Err()
@@ -466,7 +472,7 @@ func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, 
 		}
 		return nil
 	}
-	if err := u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationApproved, true, notStaff, func(p *participantModel.Participant, now time.Time) error {
+	if err := u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationApproved, true, eventJournalModel.ActionParticipantApproved, notStaff, func(p *participantModel.Participant, now time.Time) error {
 		if p.Invited {
 			return participantModel.ErrInvitationRequired.Err()
 		}
@@ -480,7 +486,7 @@ func (u *EventUseCase) ApproveParticipant(ctx context.Context, eventID, userID, 
 // RejectParticipant transitions a pending request to rejected. Route gate:
 // events.write (or a dedicated moderation permission).
 func (u *EventUseCase) RejectParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error {
-	return u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationRejected, false, nil, func(p *participantModel.Participant, now time.Time) error {
+	return u.decideParticipantWithSignal(ctx, eventID, userID, by, signalModel.TypeParticipantApprovalRegistrationRejected, false, eventJournalModel.ActionParticipantRejected, nil, func(p *participantModel.Participant, now time.Time) error {
 		return p.Reject(now, by)
 	})
 }
@@ -490,6 +496,7 @@ func (u *EventUseCase) decideParticipantWithSignal(
 	eventID, userID, by uuid.UUID,
 	decisionType signalModel.Type,
 	enroll bool,
+	action string,
 	guard func(context.Context, IRepository) error,
 	decide func(*participantModel.Participant, time.Time) error,
 ) error {
@@ -514,6 +521,7 @@ func (u *EventUseCase) decideParticipantWithSignal(
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get participant").Err()
 	}
+	previous := p.Status
 	if err = decide(&p, time.Now()); err != nil {
 		return err
 	}
@@ -523,6 +531,9 @@ func (u *EventUseCase) decideParticipantWithSignal(
 	}
 	if affected == 0 {
 		return participantModel.ErrParticipantNotFound.Err()
+	}
+	if err = u.journalParticipantDecision(txCtx, eventID, userID, action, previous, p.Status); err != nil {
+		return err
 	}
 	if enroll {
 		config, configErr := eventConfigRepo.New(txRepo).Get(txCtx, eventID)
@@ -566,6 +577,25 @@ func (u *EventUseCase) decideParticipantWithSignal(
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to update participant").Err()
 	}
 	return nil
+}
+
+// journalParticipantDecision logs an approval or a rejection of a registration.
+func (u *EventUseCase) journalParticipantDecision(ctx context.Context, eventID, userID uuid.UUID, action string, from, to participantModel.Status) error {
+	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: action, ObjectType: eventJournalModel.ObjectParticipant,
+		ObjectID: userID, Before: eventJournalModel.Facts{"status": participantStatusName(from)},
+		After: eventJournalModel.Facts{"status": participantStatusName(to)}})
+}
+
+func participantStatusName(s participantModel.Status) string {
+	switch s {
+	case participantModel.StatusPending:
+		return "pending"
+	case participantModel.StatusApproved:
+		return "approved"
+	case participantModel.StatusRejected:
+		return "rejected"
+	}
+	return "none"
 }
 
 // participantViews completes listed rows with registration answers and the

@@ -35,13 +35,13 @@ func newSubmitFixture(t *testing.T, phase int16) *submitFixture {
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: f.eventID, UserID: f.userID}).Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: 2, TeamID: uuid.NullUUID{UUID: f.teamID, Valid: true}, CreatedAt: f.now}, nil).AnyTimes()
 	q.EXPECT().ReserveRequestIdempotency(gomock.Any(), gomock.Any()).Return([]postgres.RequestIdempotency{{}}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil).AnyTimes()
-	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: f.teamID, EventChallengeID: f.challengeID}).Return(postgres.GetTeamChallengeRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: f.now}, nil)
-	q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error) {
+	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: f.teamID, EventChallengeID: f.challengeID}).Return(postgres.GetTeamChallengeRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, ExpectedFlag: "ICE{ok}", Readiness: 2, CreatedAt: f.now}, nil).AnyTimes()
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.GetTeamTaskAccessFactsParams) (postgres.GetTeamTaskAccessFactsRow, error) {
 		// the gate is judged at the request time
 		if !p.At.Equal(f.now) {
 			t.Errorf("the stage gate must use ReceivedAt, got %v want %v", p.At, f.now)
 		}
-		return postgres.GetEventChallengeAccessRow{Published: true, Phase: phase}, nil
+		return postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil
 	})
 	return f
 }
@@ -70,7 +70,6 @@ func TestSubmitChallenge_ReturnableStageAfterCloseIsPractice(t *testing.T) {
 	for name, correct := range map[string]bool{"correct": true, "wrong": false} {
 		t.Run(name, func(t *testing.T) {
 			f := newSubmitFixture(t, 2)
-			f.q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), f.challengeID).Return(nil, nil)
 			expectAttemptWindows(f.q, f.eventID, f.teamID, f.challengeID, f.teamChallengeID, f.now, 1, 1)
 			f.q.EXPECT().CreateChallengeAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateChallengeAttemptParams) (postgres.ChallengeAttempt, error) {
 				if !p.Practice || p.Correct != correct {
@@ -97,7 +96,6 @@ func TestSubmitChallenge_ReturnableStageAfterCloseIsPractice(t *testing.T) {
 
 func TestSubmitChallenge_PracticeStillHitsTheRateLimit(t *testing.T) {
 	f := newSubmitFixture(t, 2)
-	f.q.EXPECT().ListEventChallengePrerequisites(gomock.Any(), f.challengeID).Return(nil, nil)
 	expectAttemptWindows(f.q, f.eventID, f.teamID, f.challengeID, f.teamChallengeID, f.now, 5, 0)
 	expectRejectionLogged(f.q, f.eventID, f.userID, f.teamID, f.challengeID, f.now, "rate_limit")
 	if _, err := f.submit("ICE{ok}"); err == nil || f.unit.saved {
@@ -117,7 +115,7 @@ func TestSubmitModeratorsChallenge_BypassesTheStageGate(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil).AnyTimes()
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil).AnyTimes()
 	q.EXPECT().GetTeamChallenge(gomock.Any(), postgres.GetTeamChallengeParams{EventTeamID: teamID, EventChallengeID: challengeID}).Return(postgres.GetTeamChallengeRow{ID: teamChallengeID, EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID, ExpectedFlag: "ICE{ok}", Readiness: 1, CreatedAt: now}, nil)
-	q.EXPECT().GetEventChallengeAccess(gomock.Any(), gomock.Any()).Times(0)
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).Times(0)
 	q.EXPECT().LockEventTeamChallenge(gomock.Any(), gomock.Any()).Return(teamChallengeID, nil)
 	q.EXPECT().GetTeamChallengeAttemptWindow(gomock.Any(), gomock.Any()).Return(postgres.GetTeamChallengeAttemptWindowRow{}, nil)
 	q.EXPECT().GetTeamAttemptWindow(gomock.Any(), gomock.Any()).Return(postgres.GetTeamAttemptWindowRow{}, nil)
@@ -144,11 +142,13 @@ func hintStageFixture(t *testing.T, phase int16) (*event.EventUseCase, *postgres
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).
 		Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: 2, TeamID: uuid.NullUUID{UUID: f.teamID, Valid: true}, CreatedAt: f.now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), f.eventID).Return(startedEvent(f.eventID, f.now), nil)
-	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil)
+	q.EXPECT().GetEventConfig(gomock.Any(), f.eventID).Return(postgres.EventConfig{EventID: f.eventID, HintChargeMode: 1}, nil).AnyTimes()
+	q.EXPECT().GetTeamTaskAccessFacts(gomock.Any(), gomock.Any()).
+		Return(postgres.GetTeamTaskAccessFactsRow{ID: f.teamChallengeID, EventID: f.eventID, Readiness: 2, Published: true, StagePhase: phase, PrerequisitesSolved: true, AfterDone: true}, nil)
 	q.EXPECT().GetTeamChallengeHints(gomock.Any(), gomock.Any()).
 		Return(postgres.GetTeamChallengeHintsRow{ID: f.teamChallengeID, EventID: f.eventID, EventTeamID: f.teamID, EventChallengeID: f.challengeID, Readiness: 2, StagePhase: phase,
 			TeamHints: []byte(`[{"id":"` + f.hintID.String() + `","text":"Variant text"}]`), BoardHints: []byte(`[{"id":"` + f.hintID.String() + `","cost":20,"text":"Canonical"}]`),
-			HintsEnabled: true, Published: true}, nil)
+			HintsEnabled: true, Published: true}, nil).AnyTimes()
 	return uc, q, unit, f
 }
 
@@ -166,7 +166,6 @@ func TestUnlockHint_UpcomingStageIsHiddenAndClosedIsRefused(t *testing.T) {
 // After a returnable stage ended an unlock is allowed and free: the rating is frozen, so no result change either.
 func TestUnlockHint_ReturnableStageAfterCloseIsFree(t *testing.T) {
 	uc, q, unit, f := hintStageFixture(t, 2)
-	q.EXPECT().ListTeamChallengePrerequisites(gomock.Any(), f.teamID).Return(nil, nil)
 	q.EXPECT().CreateHintUnlock(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateHintUnlockParams) (postgres.CreateHintUnlockRow, error) {
 		if arg.Cost != 0 {
 			t.Errorf("an unlock after the stage closed must cost 0, got %d", arg.Cost)

@@ -278,7 +278,7 @@ LIMIT sqlc.arg(limit_val);
 -- the domain (Exercise.HasUnpublishedChanges) without asking.
 -- label is deliberately not compared: it names snapshots, never content.
 SELECT (d.variants <> p.variants OR d.admin_note <> p.admin_note
-    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags)::boolean AS differs
+    OR d.name <> p.name OR d.description <> p.description OR d.tags <> p.tags OR d.narrative <> p.narrative)::boolean AS differs
 FROM exercises e
 JOIN exercise_versions d ON d.id = e.draft_version_id
 JOIN exercise_versions p ON p.id = e.published_version_id
@@ -370,6 +370,12 @@ WHERE reference.file_id = sqlc.arg(file_id)
 -- Who uploaded each of the files: an exercise draft may attach only files its author uploaded or the exercise
 -- already holds.
 SELECT id, created_by
+FROM files
+WHERE id = ANY (sqlc.arg(ids)::uuid[]);
+
+-- name: ListFileContentTypes :many
+-- The stored type of each of the files: the cover of a version must be a raster picture.
+SELECT id, content_type
 FROM files
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 

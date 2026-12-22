@@ -16,6 +16,7 @@ import (
 const countEventSolutionAttempts = `-- name: CountEventSolutionAttempts :one
 SELECT count(*)
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 WHERE ca.event_id = $1::uuid
@@ -23,8 +24,10 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
+  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
 `
 
 type CountEventSolutionAttemptsParams struct {
@@ -33,6 +36,7 @@ type CountEventSolutionAttemptsParams struct {
 	ParticipantID uuid.NullUUID      `json:"participant_id"`
 	ChallengeID   uuid.NullUUID      `json:"challenge_id"`
 	Correct       pgtype.Bool        `json:"correct"`
+	ReviewPending pgtype.Bool        `json:"review_pending"`
 	FromAt        pgtype.Timestamptz `json:"from_at"`
 	ToAt          pgtype.Timestamptz `json:"to_at"`
 }
@@ -44,6 +48,7 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
+		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 	)
@@ -54,10 +59,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip)
+                                practice, ip, reviewed)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, $11)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip
+        $6, $7, $8, $9, $10, $11,
+        $12::boolean)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip, reviewed
 `
 
 type CreateChallengeAttemptParams struct {
@@ -72,6 +78,7 @@ type CreateChallengeAttemptParams struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
+	Reviewed        bool        `json:"reviewed"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -87,6 +94,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.CreatedAt,
 		arg.Practice,
 		arg.Ip,
+		arg.Reviewed,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -101,6 +109,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.CreatedAt,
 		&i.Practice,
 		&i.Ip,
+		&i.Reviewed,
 	)
 	return i, err
 }
@@ -343,11 +352,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.id = $1
@@ -524,11 +534,15 @@ SELECT ca.id,
        ca.decided_by,
        ca.decided_at,
        ca.received_at,
+       raw.reviewed AS reviewed,
+       (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
+JOIN challenge_attempts raw ON raw.id = ca.id
 JOIN event_teams t ON t.id = ca.event_team_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -550,11 +564,13 @@ WHERE ca.event_id = $1::uuid
   AND ($3::uuid IS NULL OR ca.user_id = $3::uuid)
   AND ($4::uuid IS NULL OR ec.id = $4::uuid)
   AND ($5::bool IS NULL OR ca.effective_correct = $5::bool)
-  AND ($6::timestamptz IS NULL OR ca.received_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR ca.received_at < $7::timestamptz)
-  AND (ca.received_at, ca.id) < ($8::timestamptz, $9::uuid)
+  AND ($6::bool IS NULL OR (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
+       AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id))) = $6::bool)
+  AND ($7::timestamptz IS NULL OR ca.received_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR ca.received_at < $8::timestamptz)
+  AND (ca.received_at, ca.id) < ($9::timestamptz, $10::uuid)
 ORDER BY ca.received_at DESC, ca.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListEventSolutionAttemptsParams struct {
@@ -563,6 +579,7 @@ type ListEventSolutionAttemptsParams struct {
 	ParticipantID    uuid.NullUUID      `json:"participant_id"`
 	ChallengeID      uuid.NullUUID      `json:"challenge_id"`
 	Correct          pgtype.Bool        `json:"correct"`
+	ReviewPending    pgtype.Bool        `json:"review_pending"`
 	FromAt           pgtype.Timestamptz `json:"from_at"`
 	ToAt             pgtype.Timestamptz `json:"to_at"`
 	CursorReceivedAt time.Time          `json:"cursor_received_at"`
@@ -591,6 +608,8 @@ type ListEventSolutionAttemptsRow struct {
 	DecidedBy        uuid.UUID   `json:"decided_by"`
 	DecidedAt        time.Time   `json:"decided_at"`
 	ReceivedAt       time.Time   `json:"received_at"`
+	Reviewed         bool        `json:"reviewed"`
+	ReviewPending    bool        `json:"review_pending"`
 	Scored           bool        `json:"scored"`
 	Points           int32       `json:"points"`
 	AttemptsAllowed  pgtype.Int4 `json:"attempts_allowed"`
@@ -604,6 +623,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 		arg.ParticipantID,
 		arg.ChallengeID,
 		arg.Correct,
+		arg.ReviewPending,
 		arg.FromAt,
 		arg.ToAt,
 		arg.CursorReceivedAt,
@@ -638,6 +658,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
+			&i.Reviewed,
+			&i.ReviewPending,
 			&i.Scored,
 			&i.Points,
 			&i.AttemptsAllowed,
@@ -662,11 +684,12 @@ FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = tc.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
+    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND NOT x.reviewed AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong,
            COALESCE(bool_or(x.first_correct IS NOT NULL), false) AS solved
-    FROM (SELECT a.effective_correct, a.received_at,
+    FROM (SELECT a.effective_correct, a.received_at, r.reviewed,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
+          JOIN challenge_attempts r ON r.id = a.id
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
@@ -899,6 +922,46 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTeamReviewPending = `-- name: ListTeamReviewPending :many
+SELECT DISTINCT tc.event_challenge_id
+FROM challenge_attempts a
+JOIN effective_challenge_attempts e ON e.id = a.id
+JOIN team_challenges tc ON tc.id = a.team_challenge_id
+WHERE a.event_id = $1
+  AND a.event_team_id = $2
+  AND a.reviewed
+  AND NOT e.effective_correct
+  AND e.decision = 0
+  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id))
+`
+
+type ListTeamReviewPendingParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	EventTeamID uuid.UUID `json:"event_team_id"`
+}
+
+// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
+// answer the team replaced with a new one waits for nobody.
+func (q *Queries) ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTeamReviewPending, arg.EventID, arg.EventTeamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var event_challenge_id uuid.UUID
+		if err := rows.Scan(&event_challenge_id); err != nil {
+			return nil, err
+		}
+		items = append(items, event_challenge_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

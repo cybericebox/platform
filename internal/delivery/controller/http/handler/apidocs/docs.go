@@ -5163,6 +5163,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5261,6 +5267,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5363,6 +5375,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateConfigRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -5578,6 +5596,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.setInfrastructureRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -10152,6 +10176,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/exercises/{exerciseID}/placement": {
+            "put": {
+                "description": "The data of the place only: nothing opens or closes by it yet. The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Set the place of a big task: order, how it opens, when it closes and which big tasks it comes after",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "placement",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setEventExercisePlacementRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.eventExerciseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/exercises/{exerciseID}/replace": {
             "post": {
                 "consumes": [
@@ -10725,6 +10809,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventFormSwaggerRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -10934,6 +11024,101 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/journal": {
+            "get": {
+                "description": "Who changed what, when, from what to what, and why; newest first, in pages. Written in the transaction of the change. No personal data: people and teams are named by id, the facts are short states. Owner, write moderators and platform admins (key event.journal.read); an archived event is still readable.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The log of the organizers' actions of an event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "from this moment (RFC 3339), inclusive",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "up to this moment (RFC 3339), exclusive",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "an action (team.hidden_changed) or its group (team)",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "event, stage, team, participant, task, challenge, attempt, page, form, stand or staff",
+                        "name": "objectType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one object",
+                        "name": "objectId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "one person who acted",
+                        "name": "actorId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "the NextCursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-200, default 50",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.journalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -11500,6 +11685,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.standSettingsRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -11802,6 +11993,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateLifecycleRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -12340,6 +12537,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventPublicNameRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -13860,6 +14063,159 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/page-gates/{pageID}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Read what a page blocks until it is confirmed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.pageGateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "It holds at once and is not part of the page draft. People confirm for themselves; an organizer can only waive.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Set what a page blocks until a person confirms it",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what the page blocks",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.pageGateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.pageGateResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/page-gates/{pageID}/waive": {
+            "post": {
+                "description": "Nobody confirms for another person; the organizer releases them instead, with a reason that is kept with who and when.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Waive the confirmation of a page for one person",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page ID",
+                        "name": "pageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the person and the reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.waivePageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/pages": {
             "get": {
                 "produces": [
@@ -13989,6 +14345,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.eventPageSwaggerRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -14096,6 +14458,12 @@ const docTemplate = `{
                         "name": "pageID",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version of the page read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15828,6 +16196,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.resultsSettingsRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15908,6 +16282,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.resultsOpenedRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -15998,6 +16378,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventScoringProfileRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16391,6 +16777,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateEventStageRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -16511,6 +16903,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.configureParticipantFormRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -17046,7 +17444,7 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "hidden flag",
+                        "description": "hidden flag and an optional reason, kept in the event journal",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -17146,6 +17544,79 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/teams/{teamID}/members/{userID}/replace": {
+            "put": {
+                "description": "The old person leaves the team (in a formed team: the event) and loses at once the stand access, the VPN profile and the lab client of the event; their account is not touched. The new person is found or made by the address, gets an invitation to the same team (the captain's place stays the captain's) and the answer is the same whether the address had an account or not. A person who is already in the event is moved, not replaced in. Audited with ids only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Replace a team member with another person, in one step",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the member who leaves",
+                        "name": "userID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the new person",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.replaceMemberRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.replaceMemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -17375,6 +17846,42 @@ const docTemplate = `{
                         "type": "string",
                         "description": "user ID",
                         "name": "userID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/pages/{slug}/confirm": {
+            "post": {
+                "description": "The caller confirms for themself the current version of the page; an organizer can only waive. A repeat is harmless.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Confirm a page of the event that blocks something until it is confirmed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page address",
+                        "name": "slug",
                         "in": "path",
                         "required": true
                     }
@@ -18505,6 +19012,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/exercises/{exerciseID}/cover": {
+            "get": {
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Download the cover picture of a big task on the participant's board",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "big task (event exercise) ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/join": {
             "post": {
                 "consumes": [
@@ -19215,6 +19757,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/event.updateThemeRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -32304,6 +32852,7 @@ const docTemplate = `{
                 "event.owner.transfer",
                 "event.preview.participant",
                 "event.access.audit.read",
+                "event.journal.read",
                 "event.exercises.request",
                 "event.archive",
                 "event.archived.read"
@@ -32436,6 +32985,7 @@ const docTemplate = `{
                 "EventOwnerTransfer",
                 "EventPreviewParticipant",
                 "EventAccessAuditRead",
+                "EventJournalRead",
                 "EventExercisesRequest",
                 "EventArchive",
                 "EventArchivedRead"
@@ -33713,6 +34263,10 @@ const docTemplate = `{
                 "lab": {
                     "$ref": "#/definitions/event.ParticipantLabView"
                 },
+                "pending": {
+                    "description": "Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.",
+                    "type": "boolean"
+                },
                 "practice": {
                     "description": "Practice: the answer came after a returnable stage closed; it was verified but is not rated.",
                     "type": "boolean"
@@ -34123,6 +34677,10 @@ const docTemplate = `{
             "properties": {
                 "AllowPseudonyms": {
                     "type": "boolean"
+                },
+                "BoardView": {
+                    "description": "BoardView: how the participant board is drawn: list | tiles.",
+                    "type": "string"
                 },
                 "EventID": {
                     "type": "string"
@@ -34667,12 +35225,21 @@ const docTemplate = `{
         "event.eventExerciseResponse": {
             "type": "object",
             "properties": {
+                "After": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "AvgDifficulty": {
                     "description": "The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:\nnone), the subtask count (null: no variant) and the subtask names, of the fixed variant of a fixed attachment,\nelse of the first.",
                     "type": "number"
                 },
                 "ChallengeCount": {
                     "type": "integer"
+                },
+                "CloseAt": {
+                    "type": "string"
                 },
                 "CreatedAt": {
                     "type": "string"
@@ -34718,8 +35285,22 @@ const docTemplate = `{
                 "LatestVersionNumber": {
                     "type": "integer"
                 },
+                "Narrative": {
+                    "description": "Narrative is the cover and the story of the pinned version.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.eventNarrativeResponse"
+                        }
+                    ]
+                },
                 "NoAgentFits": {
                     "type": "boolean"
+                },
+                "OpenAt": {
+                    "type": "string"
+                },
+                "OpenMode": {
+                    "type": "integer"
                 },
                 "PublishedCount": {
                     "type": "integer"
@@ -34744,6 +35325,10 @@ const docTemplate = `{
                 "Scope": {
                     "description": "W4: version N is the catalog version ordinal, not the event revision.",
                     "type": "string"
+                },
+                "SortOrder": {
+                    "description": "SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it\ncomes after) are the place of the big task in the event.",
+                    "type": "integer"
                 },
                 "StageID": {
                     "description": "StageID is the stage the set belongs to; null lives for the whole event.",
@@ -35002,6 +35587,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.eventNarrativeResponse": {
+            "type": "object",
+            "properties": {
+                "CoverFileID": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                }
+            }
+        },
         "event.eventPageSwaggerRequest": {
             "type": "object",
             "properties": {
@@ -35031,6 +35627,14 @@ const docTemplate = `{
                 },
                 "Document": {},
                 "Draft": {},
+                "Gate": {
+                    "description": "Gate is what the page blocks until it is confirmed; null when it blocks nothing (the organizer's list only).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/event.pageGateResponse"
+                        }
+                    ]
+                },
                 "ID": {
                     "type": "string"
                 },
@@ -35406,6 +36010,59 @@ const docTemplate = `{
                             "$ref": "#/definitions/eventContentModel.LiveScreenExpiry"
                         }
                     ]
+                }
+            }
+        },
+        "event.journalEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Action": {
+                    "type": "string"
+                },
+                "ActorID": {
+                    "type": "string"
+                },
+                "ActorName": {
+                    "type": "string"
+                },
+                "After": {
+                    "type": "object"
+                },
+                "At": {
+                    "type": "string"
+                },
+                "Before": {
+                    "type": "object"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "ObjectID": {
+                    "type": "string"
+                },
+                "ObjectLabel": {
+                    "type": "string"
+                },
+                "ObjectType": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.journalResponse": {
+            "type": "object",
+            "properties": {
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.journalEntryResponse"
+                    }
+                },
+                "NextCursor": {
+                    "description": "NextCursor is the cursor of the next page; absent on the last page.",
+                    "type": "string"
                 }
             }
         },
@@ -36069,6 +36726,48 @@ const docTemplate = `{
                 }
             }
         },
+        "event.pageGateRequest": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "description": "Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,\nteam.join_or_create, team.manage. An empty list switches the gate off.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Reconfirm": {
+                    "description": "Reconfirm asks everybody to confirm again (a new text of the rules); without it the confirmed stay confirmed.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "event.pageGateResponse": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Confirmed": {
+                    "type": "integer"
+                },
+                "UpdatedAt": {
+                    "type": "string"
+                },
+                "UpdatedBy": {
+                    "type": "string"
+                },
+                "Version": {
+                    "type": "integer"
+                },
+                "Waived": {
+                    "type": "integer"
+                }
+            }
+        },
         "event.participantDetailResponse": {
             "type": "object",
             "properties": {
@@ -36649,6 +37348,53 @@ const docTemplate = `{
                 }
             }
         },
+        "event.replaceMemberRequest": {
+            "type": "object",
+            "required": [
+                "Email"
+            ],
+            "properties": {
+                "AcceptNow": {
+                    "description": "AcceptNow accepts the invitation for the new person at once.",
+                    "type": "boolean"
+                },
+                "Email": {
+                    "type": "string"
+                },
+                "Fields": {
+                    "description": "Fields are the answers of the registration form the organiser fills in for the new person.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "SendEmail": {
+                    "description": "SendEmail false sends no mail (omitted: send): the organiser tells the person to come in.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "event.replaceMemberResponse": {
+            "type": "object",
+            "properties": {
+                "Accepted": {
+                    "description": "Accepted: the invitation was accepted for the person.",
+                    "type": "boolean"
+                },
+                "Captain": {
+                    "description": "Captain: the place was the captain's and is now the new person's.",
+                    "type": "boolean"
+                },
+                "UserID": {
+                    "description": "UserID is the new person: the same whether their address had an account or not.",
+                    "type": "string"
+                }
+            }
+        },
         "event.rescueDeviceRequest": {
             "type": "object",
             "properties": {
@@ -37029,6 +37775,39 @@ const docTemplate = `{
                 }
             }
         },
+        "event.setEventExercisePlacementRequest": {
+            "type": "object",
+            "properties": {
+                "After": {
+                    "description": "After lists the big tasks (attachment ids of this event) this one comes after; at most 20, no cycle.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "CloseAt": {
+                    "description": "CloseAt is optional and follows OpenAt when both are set.",
+                    "type": "string"
+                },
+                "OpenAt": {
+                    "description": "OpenAt is required for OpenMode 1 and refused otherwise.",
+                    "type": "string"
+                },
+                "OpenMode": {
+                    "description": "OpenMode: 0 opens with its part (or the event), 1 at OpenAt, 2 by the button.",
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        1,
+                        2
+                    ]
+                },
+                "SortOrder": {
+                    "description": "SortOrder is the order among the big tasks (0..10000, lower first).",
+                    "type": "integer"
+                }
+            }
+        },
         "event.setEventExerciseStageRequest": {
             "type": "object",
             "properties": {
@@ -37083,6 +37862,10 @@ const docTemplate = `{
             "properties": {
                 "Hidden": {
                     "type": "boolean"
+                },
+                "Reason": {
+                    "description": "Reason is optional and kept in the event journal (up to 1000 characters).",
+                    "type": "string"
                 }
             }
         },
@@ -37167,6 +37950,13 @@ const docTemplate = `{
                 },
                 "ReceivedAt": {
                     "type": "string"
+                },
+                "ReviewPending": {
+                    "type": "boolean"
+                },
+                "Reviewed": {
+                    "description": "Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the\nreviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.",
+                    "type": "boolean"
                 },
                 "TeamChallengeID": {
                     "type": "string"
@@ -37701,6 +38491,10 @@ const docTemplate = `{
                     "description": "AllowPseudonyms omitted keeps the current value.",
                     "type": "boolean"
                 },
+                "BoardView": {
+                    "description": "BoardView omitted keeps the current value: list | tiles.",
+                    "type": "string"
+                },
                 "FinishCountdownMinutes": {
                     "type": "integer"
                 },
@@ -37998,6 +38792,18 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "SignalType": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.waivePageRequest": {
+            "type": "object",
+            "properties": {
+                "Reason": {
+                    "description": "Reason is kept with the waiver: who waived, when and why.",
+                    "type": "string"
+                },
+                "UserID": {
                     "type": "string"
                 }
             }
@@ -40757,6 +41563,86 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.bigTaskAfterResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventself.bigTaskResponse": {
+            "type": "object",
+            "properties": {
+                "After": {
+                    "description": "After lists the big tasks it comes after that the team has not finished yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskAfterResponse"
+                    }
+                },
+                "ClosesAt": {
+                    "type": "string"
+                },
+                "CoverURL": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpensAt": {
+                    "description": "OpensAt is set only for the reason \"time\".",
+                    "type": "string"
+                },
+                "Order": {
+                    "type": "integer"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Solved": {
+                    "type": "integer"
+                },
+                "State": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventself.blockingItemResponse": {
+            "type": "object",
+            "properties": {
+                "Blocks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Slug": {
+                    "type": "string"
+                },
+                "Title": {
+                    "type": "string"
+                }
+            }
+        },
         "eventself.boardStageResponse": {
             "type": "object",
             "properties": {
@@ -41312,6 +42198,20 @@ const docTemplate = `{
         "eventself.ownBoardResponse": {
             "type": "object",
             "properties": {
+                "BigTasks": {
+                    "description": "BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is \"\" | time | button\n| dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskResponse"
+                    }
+                },
+                "Blocking": {
+                    "description": "Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is\nleft. While one blocks the tasks, Challenges is empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.blockingItemResponse"
+                    }
+                },
                 "Challenges": {
                     "type": "array",
                     "items": {
@@ -41355,6 +42255,10 @@ const docTemplate = `{
                 },
                 "Closed": {
                     "type": "boolean"
+                },
+                "CoverFileID": {
+                    "description": "CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded\nfrom the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.",
+                    "type": "string"
                 },
                 "EventChallengeID": {
                     "type": "string"
@@ -41440,6 +42344,10 @@ const docTemplate = `{
                 },
                 "Readiness": {
                     "type": "integer"
+                },
+                "ReviewPending": {
+                    "description": "ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).",
+                    "type": "boolean"
                 },
                 "Snapshot": {
                     "type": "object"
@@ -41901,6 +42809,10 @@ const docTemplate = `{
         "eventself.publicEventPageResponse": {
             "type": "object",
             "properties": {
+                "AwaitsConfirmation": {
+                    "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
+                    "type": "boolean"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.publicEventPageContentResponse"
                 },
@@ -42144,6 +43056,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "Pending": {
+                    "description": "Pending: the question is reviewed by a person and the answer waits for the verdict (not wrong, not accepted yet).",
+                    "type": "boolean"
+                },
                 "Practice": {
                     "description": "Practice: the answer came after a returnable stage closed; verified, not rated.",
                     "type": "boolean"
@@ -42345,7 +43261,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/exercise.ImportImageChange"
                 },
                 "MetadataChanged": {
-                    "description": "MetadataChanged includes Name/Description/Tags and the version AdminNote.",
+                    "description": "MetadataChanged includes Name/Description/Tags, the version AdminNote and the narrative (cover, story).",
                     "type": "boolean"
                 },
                 "Subtasks": {
@@ -42850,6 +43766,14 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "$ref": "#/definitions/exercise.answerDTO"
+                },
+                "Reviewed": {
+                    "description": "Reviewed: the answer is a free text that a person accepts or rejects (AcceptAutomatically credits it at once).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.reviewedDTO"
+                        }
+                    ]
                 },
                 "State": {
                     "$ref": "#/definitions/exercise.stateDTO"
@@ -44906,6 +45830,17 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.narrativeDTO": {
+            "type": "object",
+            "properties": {
+                "CoverFileID": {
+                    "type": "string"
+                },
+                "Story": {
+                    "type": "object"
+                }
+            }
+        },
         "exercise.nativeSourceDTO": {
             "type": "object",
             "properties": {
@@ -45211,6 +46146,14 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
+                "Narrative": {
+                    "description": "Narrative is the cover and the story of the version.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
+                },
                 "PublishedAt": {
                     "type": "string"
                 },
@@ -45389,6 +46332,17 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.reviewedDTO": {
+            "type": "object",
+            "properties": {
+                "AcceptAutomatically": {
+                    "type": "boolean"
+                },
+                "InputHint": {
+                    "type": "string"
+                }
+            }
+        },
         "exercise.routeDTO": {
             "type": "object",
             "properties": {
@@ -45452,6 +46406,14 @@ const docTemplate = `{
             "properties": {
                 "AdminNote": {
                     "type": "string"
+                },
+                "Narrative": {
+                    "description": "Narrative is optional: absent keeps the cover and the story of the working copy.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
                 },
                 "Revision": {
                     "description": "Revision is the Revision of the working copy the editor started from, sent back unchanged (\"\" when it had none).\nA stale one is refused with 409 and the current revision, who saved it and when.",
@@ -45942,6 +46904,14 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                },
+                "Narrative": {
+                    "description": "Narrative is the cover and the story of the version.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/exercise.narrativeDTO"
+                        }
+                    ]
                 },
                 "PublishedAt": {
                     "type": "string"

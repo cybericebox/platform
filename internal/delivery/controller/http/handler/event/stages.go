@@ -135,6 +135,7 @@ func parseStageParams(ctx *gin.Context) (eventID, stageID uuid.UUID, ok bool) {
 // @Param stageID path string true "stage ID"
 // @Param body body updateEventStageRequest true "changes"
 // @Success 200 {object} response.Response{data=eventStageResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/stages/{stageID} [put]
 func (h *Handler) updateEventStage(ctx *gin.Context) {
 	eventID, stageID, ok := parseStageParams(ctx)

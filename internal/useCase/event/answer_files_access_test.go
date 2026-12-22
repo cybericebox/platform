@@ -39,6 +39,7 @@ func TestUploadOwnAnswerFileRequiresTheCallersParticipation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: &brandMediaFake{}})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			if tc.status == nil {
@@ -100,6 +101,7 @@ func TestUploadOwnAnswerFileFollowsTheEventSchedule(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := event.NewEventUseCase(event.Dependencies{Repo: q, BrandMedia: &brandMediaFake{}})
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(answerFileEvent(eventID, tc.finished, tc.lockedAtStart, tc.published), nil).AnyTimes()

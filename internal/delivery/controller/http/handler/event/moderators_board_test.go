@@ -42,7 +42,7 @@ func (u *moderatorsBoardUC) ListModeratorsChallengeSolves(_ context.Context, _, 
 	return eventUseCase.ChallengeSolvesPage{Items: []eventUseCase.ChallengeSolveView{{TeamName: "Alpha", Own: true}}, HasMore: true, Next: u.next, Total: 7}, nil
 }
 
-func (u *moderatorsBoardUC) SetTeamHidden(_ context.Context, _, teamID uuid.UUID, hidden bool) (eventUseCase.TeamView, error) {
+func (u *moderatorsBoardUC) SetTeamHidden(_ context.Context, _, teamID uuid.UUID, hidden bool, _ string) (eventUseCase.TeamView, error) {
 	return eventUseCase.TeamView{ID: teamID, Hidden: hidden}, nil
 }
 

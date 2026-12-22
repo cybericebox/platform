@@ -74,6 +74,7 @@ func TestIssueLabLinkRefusesAfterTheEventFinish(t *testing.T) {
 	} {
 		ctrl := gomock.NewController(t)
 		q := postgresMocks.NewMockQuerier(ctrl)
+		allowJournal(q)
 		q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(eventFinishingAt(c.finish, c.manual), nil).AnyTimes()
 		issuer := &linkIssuer{}
 		uc := NewEventUseCase(Dependencies{Repo: q, Infra: &clientInfra{}, LabSessions: issuer})

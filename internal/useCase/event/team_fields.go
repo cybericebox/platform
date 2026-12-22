@@ -11,7 +11,9 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 )
 
@@ -29,7 +31,11 @@ func (u *EventUseCase) GetTeamFields(ctx context.Context, eventID uuid.UUID) (Pa
 	if err != nil {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count teams").Err()
 	}
-	return ParticipantFormView{Version: form.Version, Enabled: form.Enabled, Required: form.Required, Document: form.Document,
+	at, err := u.teams.FieldConfigUpdatedAt(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
+	}
+	return ParticipantFormView{UpdatedAt: at, Version: form.Version, Enabled: form.Enabled, Required: form.Required, Document: form.Document,
 		RequireExisting: form.RequireExisting, BlockSubmissions: form.BlockSubmissions, Answered: answered}, nil
 }
 
@@ -113,21 +119,41 @@ func (u *EventUseCase) ConfigureTeamFields(ctx context.Context, eventID uuid.UUI
 	var previous eventFormModel.Form
 	if current, err := u.teams.GetFieldConfig(ctx, eventID); err == nil {
 		previous = current
+		if _, expected := eventModel.ExpectedVersion(ctx); expected {
+			if at, atErr := u.teams.FieldConfigUpdatedAt(ctx, eventID); atErr == nil {
+				if err = eventModel.CheckExpectedVersion(ctx, at); err != nil {
+					return ParticipantFormView{}, err
+				}
+			}
+		}
 	} else if !repositoryTools.IsObjectNotFoundError(err) && err != pgx.ErrNoRows {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
-	created, err := u.teams.PutFieldConfig(ctx, eventID, form, time.Now().UTC())
-	if err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save team fields").Err()
+	var created eventFormModel.Form
+	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var putErr error
+		if created, putErr = tx.teams.PutFieldConfig(txCtx, eventID, form, time.Now().UTC()); putErr != nil {
+			return model.ErrPlatform.WithError(putErr).WithMessage("Failed to save team fields").Err()
+		}
+		if recountErr := recountTeamFields(txCtx, tx.teams, eventID, created); recountErr != nil {
+			return model.ErrPlatform.WithError(recountErr).WithMessage("Failed to recount team fields").Err()
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormUpdated,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: eventID, ObjectLabel: "team fields",
+			Before: eventJournalModel.Facts{"enabled": previous.Enabled, "required": previous.Required, "version": int(previous.Version)},
+			After:  eventJournalModel.Facts{"enabled": created.Enabled, "required": created.Required, "version": int(created.Version)}})
+	}); err != nil {
+		return ParticipantFormView{}, err
 	}
-	if err = recountTeamFields(ctx, u.teams, eventID, created); err != nil {
-		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to recount team fields").Err()
+	at, err := u.teams.FieldConfigUpdatedAt(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	answered, err := u.teams.Count(ctx, eventID)
 	if err != nil {
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count teams").Err()
 	}
-	return ParticipantFormView{Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
+	return ParticipantFormView{UpdatedAt: at, Version: created.Version, Enabled: created.Enabled, Required: created.Required, Document: created.Document,
 		RequireExisting: created.RequireExisting, BlockSubmissions: created.BlockSubmissions, Answered: answered}, nil
 }

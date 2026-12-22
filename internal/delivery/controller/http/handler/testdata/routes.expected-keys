@@ -240,6 +240,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | keys: event.tasks.update @ event(:id) | data: - | A.3 #220
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | keys: event.tasks.update @ event(:id) | data: - | A.3 #221
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | keys: event.tasks.update @ event(:id) | data: - | A.3 #222
+PUT    /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | keys: event.tasks.update @ event(:id) | data: - | A.3 #223
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | keys: event.tasks.update @ event(:id) | data: - | A.3 #224
 PUT    /api/events/:id/manage/exercises/:exerciseID/stage | keys: event.tasks.update @ event(:id) | data: - | A.3 #225
@@ -261,6 +262,7 @@ POST   /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.updat
 PUT    /api/events/:id/manage/general | keys: event.settings.update @ event(:id) | data: - | A.3 #241
 GET    /api/events/:id/manage/hint-unlocks | keys: event.attempts.read @ event(:id) | data: - | A.3 #242
 GET    /api/events/:id/manage/images/availability | keys: event.registry.images.read @ event(:id) | data: - | A.3 #243
+GET    /api/events/:id/manage/journal | keys: event.journal.read @ event(:id) | data: - | not in A.3; override: the log of the organizers' actions of an event (migration 0269): owner, write moderators and platform admins like an export; the key is new
 GET    /api/events/:id/manage/labs | keys: event.labs.read @ event(:id) | data: - | A.3 #244
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | keys: event.labs.update @ event(:id) | data: - | A.3 #245
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | keys: event.labs.update @ event(:id) | data: - | A.3 #246
@@ -326,6 +328,9 @@ POST   /api/events/:id/manage/notification-templates/in-app/:templateID/rollback
 DELETE /api/events/:id/manage/notification-templates/in-app/type/:notificationType | keys: event.comms.update @ event(:id) | data: - | A.3 #306
 GET    /api/events/:id/manage/notification-types | keys: event.comms.read @ event(:id) | data: - | A.3 #307
 POST   /api/events/:id/manage/owner | keys: event.owner.transfer @ event(:id) | data: - | A.3 #N16
+GET    /api/events/:id/manage/page-gates/:pageID | keys: event.pages.read @ event(:id) | data: - | not in A.3; override: what a page blocks until a person confirms it (rules, a briefing): the organizer's reading of the page gate; event redesign wave 1
+PUT    /api/events/:id/manage/page-gates/:pageID | keys: event.pages.update @ event(:id) | data: - | not in A.3; override: the organizer sets what a page blocks until it is confirmed; it holds at once and is not part of the page draft; event redesign wave 1
+POST   /api/events/:id/manage/page-gates/:pageID/waive | keys: event.pages.update @ event(:id) | data: - | not in A.3; override: the organizer waives a confirmation for one person with a reason (nobody confirms for another); event redesign wave 1
 GET    /api/events/:id/manage/pages | keys: event.pages.read @ event(:id) | data: - | A.3 #308
 POST   /api/events/:id/manage/pages | keys: event.pages.update @ event(:id) | data: - | A.3 #309
 DELETE /api/events/:id/manage/pages/:pageID | keys: event.pages.delete @ event(:id) | data: - | A.3 #310
@@ -405,6 +410,7 @@ PUT    /api/events/:id/manage/teams/:teamID/hidden | keys: event.teams.update @ 
 POST   /api/events/:id/manage/teams/:teamID/invitations | keys: event.teams.update @ event(:id) | data: - | A.3 #384
 DELETE /api/events/:id/manage/teams/:teamID/members/:userID | keys: event.teams.delete @ event(:id) | data: - | A.3 #385
 POST   /api/events/:id/manage/teams/:teamID/members/:userID | keys: event.teams.update @ event(:id) | data: - | A.3 #386
+PUT    /api/events/:id/manage/teams/:teamID/members/:userID/replace | keys: event.participants.update @ event(:id) | data: - | not in A.3; override: replace a person in a team in one step (people on the event day, backend); the legacy gate is event.requireManage
 GET    /api/events/:id/manage/teams/:teamID/staff-fields | keys: event.teams.read @ event(:id) | data: - | A.3 #387
 PUT    /api/events/:id/manage/teams/:teamID/staff-fields | keys: event.teams.update @ event(:id) | data: - | A.3 #388
 POST   /api/events/:id/manage/teams/batch | keys: event.teams.update @ event(:id) | data: - | A.3 #389
@@ -414,6 +420,7 @@ GET    /api/events/:id/managers | keys: events.read @ platform | data: - | A.3 #
 DELETE /api/events/:id/managers/:userID | keys: events.staff.delete @ platform | data: - | A.3 #393; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 PUT    /api/events/:id/managers/:userID | keys: events.staff.update @ platform | data: - | A.3 #394; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/owner | keys: events.owner.transfer @ platform | data: - | A.3 #N17
+POST   /api/events/:id/pages/:slug/confirm | keys: self @ event(:id) | data: - | not in A.3; override: a person confirms a page of the event for themself; event redesign wave 1
 GET    /api/events/:id/participants | keys: event.participants.list @ platform | data: event.personal-data.read | A.3 #106; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/participants/:userID/approve | keys: event.participants.update @ platform | data: - | A.3 #107; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/participants/:userID/reject | keys: event.participants.delete @ platform | data: - | A.3 #108; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
@@ -442,6 +449,7 @@ POST   /api/events/:id/teams/challenges/:challengeID/run-checks | keys: (partici
 GET    /api/events/:id/teams/challenges/:challengeID/solves | keys: (participant) @ event(:id) | data: - | A.3 #413
 POST   /api/events/:id/teams/challenges/:challengeID/submit | keys: (participant) @ event(:id) | data: - | A.3 #414
 GET    /api/events/:id/teams/challenges/mine | keys: (participant) @ event(:id) | data: - | A.3 #415
+GET    /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | data: - | not in A.3; override: a participant downloads the cover of a big task they may see on their board; event redesign wave 1
 POST   /api/events/:id/teams/join | keys: (participant) @ event(:id) | data: - | A.3 #416
 GET    /api/events/:id/teams/labs/:labID | keys: (participant) @ event(:id) | data: - | A.3 #417
 POST   /api/events/:id/teams/labs/:labID/restart | keys: (participant) @ event(:id) | data: - | A.3 #418

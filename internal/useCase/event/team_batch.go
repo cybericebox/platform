@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -378,6 +379,11 @@ func (u *EventUseCase) CreateManagedTeams(ctx context.Context, eventID, by uuid.
 				return BatchTeamsResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record invitation").Err()
 			}
 		}
+	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionTeamCreated,
+		ObjectType: eventJournalModel.ObjectEvent, ObjectID: eventID,
+		After: eventJournalModel.Facts{"batch": true, "teams": len(result.Teams), "assigned": result.Assigned, "invited": len(invitations)}}); err != nil {
+		return BatchTeamsResult{}, err
 	}
 	if err = unit.Save(); err != nil {
 		return BatchTeamsResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create event teams").Err()

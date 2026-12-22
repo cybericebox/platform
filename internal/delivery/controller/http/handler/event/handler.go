@@ -113,11 +113,14 @@ type (
 		RegenerateLiveScreenLink(ctx context.Context, eventID, screenID, by uuid.UUID) (eventUseCase.IssuedLiveScreenLinkView, error)
 		RevokeLiveScreenLink(ctx context.Context, eventID, screenID uuid.UUID) error
 		CreateEventPage(ctx context.Context, eventID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
-		ListEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
+		ListManagedEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
 		GetEventPage(ctx context.Context, eventID uuid.UUID, slug string) (eventUseCase.EventPageView, error)
 		SaveEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
 		PublishEventPage(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.EventPageView, error)
 		DiscardEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID) error
+		GetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.PageGateView, error)
+		SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (eventUseCase.PageGateView, error)
+		WaiveEventPage(ctx context.Context, eventID, pageID, userID, by uuid.UUID, reason string) error
 		DeleteEventPage(ctx context.Context, eventID, pageID uuid.UUID) error
 		UpdateEventConfig(ctx context.Context, eventID uuid.UUID, in eventUseCase.UpdateConfigInput, by uuid.UUID) (eventUseCase.EventConfigView, error)
 		UpdateEventTheme(ctx context.Context, eventID uuid.UUID, brand, accent string, by uuid.UUID) (eventUseCase.EventConfigView, error)
@@ -145,6 +148,7 @@ type (
 		InviteParticipants(ctx context.Context, eventID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		InviteTeamMembers(ctx context.Context, eventID, teamID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		ResendParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) (eventUseCase.ParticipantInvitationResult, error)
+		ReplaceTeamMember(ctx context.Context, eventID, teamID, oldUserID, by uuid.UUID, in eventUseCase.ReplaceMemberInput) (eventUseCase.ReplaceMemberResult, error)
 		RevokeParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) error
 		AcceptParticipantInvitationFor(
 			ctx context.Context,
@@ -175,7 +179,8 @@ type (
 		MoveParticipantToTeam(ctx context.Context, eventID, userID, toTeamID uuid.UUID) error
 		GetTeamProfile(ctx context.Context, eventID, teamID uuid.UUID) (eventUseCase.TeamProfileView, error)
 		SetTeamAdmission(ctx context.Context, eventID, teamID uuid.UUID, admittedManually bool) (eventUseCase.TeamView, error)
-		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool) (eventUseCase.TeamView, error)
+		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (eventUseCase.TeamView, error)
+		journalUseCase
 		GetListColumns(ctx context.Context, eventID uuid.UUID, list string) ([]eventUseCase.ListColumnView, error)
 		PutListColumns(ctx context.Context, eventID uuid.UUID, list string, columns []eventUseCase.ListColumnView, by uuid.UUID) ([]eventUseCase.ListColumnView, error)
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
@@ -228,6 +233,7 @@ type (
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
 		SetEventExerciseStage(ctx context.Context, eventID, eventExerciseID uuid.UUID, stageID *uuid.UUID) (eventUseCase.EventExerciseView, error)
+		SetEventExercisePlacement(ctx context.Context, eventID, eventExerciseID uuid.UUID, in eventUseCase.SetEventExercisePlacementInput) (eventUseCase.EventExerciseView, error)
 		ListEventStages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventStageView, error)
 		CreateEventStage(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateStageInput) (eventUseCase.EventStageView, error)
 		UpdateEventStage(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.UpdateStageInput) (eventUseCase.EventStageView, error)
@@ -278,6 +284,7 @@ type (
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+		EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error)
 	}
 )
 
@@ -325,6 +332,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage := ev.Group(":id/manage", h.prot.RequirePermission(rbac.PermSelf))
 		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getPublicName)
+		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.requireJournalRead, h.listJournal)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)
@@ -361,6 +369,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("pages/:slug", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPage)
 		manage.PUT("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.saveEventPageDraft)
 		manage.POST("pages/:pageID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.publishEventPage)
+		manage.GET("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPageGate)
+		manage.PUT("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.setEventPageGate)
+		manage.POST("page-gates/:pageID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.waiveEventPage)
 		manage.DELETE("pages/:pageID/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.discardEventPageDraft)
 		manage.DELETE("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesDelete), nil), h.requireManage, h.deleteEventPage)
 		manage.PUT("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateConfig)
@@ -415,6 +426,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 			h.requireManage,
 			h.changeInvitationEmail,
 		)
+		manage.PUT("teams/:teamID/members/:userID/replace", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.replaceMember)
 		manage.PUT("participants/:userID/team/:teamID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.moveParticipantToTeam)
 		manage.GET("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getListColumns)
 		manage.PUT("list-columns/:list", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.putListColumns)
@@ -502,6 +514,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.PUT("exercises/:exerciseID/challenges/order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderEventChallenges)
 		manage.PUT("exercises/:exerciseID/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseVisibility)
 		manage.PUT("exercises/:exerciseID/stage", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExerciseStage)
+		manage.PUT("exercises/:exerciseID/placement", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.setEventExercisePlacement)
 		manage.GET("stages", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.listEventStages)
 		manage.POST("stages", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.createEventStage)
 		manage.PUT("stages/:stageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateEventStage)
@@ -1183,6 +1196,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1195,6 +1209,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 // @Param    body  body  updateLifecycleRequest  true  "lifecycle fields"
 // @Success  200  {object}  response.Response{data=lifecycleResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/manage/lifecycle [put]
 func (h *Handler) updateLifecycle(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1216,6 +1231,7 @@ func (h *Handler) updateLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1229,6 +1245,7 @@ func (h *Handler) getParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1247,6 +1264,7 @@ func (h *Handler) configureParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1345,6 +1363,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, value.UpdatedAt)
 	response.AbortWithData(ctx, value)
 }
 
@@ -1357,6 +1376,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 // @Param formID path string true "form ID"
 // @Param body body eventFormSwaggerRequest true "form"
 // @Success 200 {object} response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/forms/{formID} [put]
 func (h *Handler) updateForm(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1491,6 +1511,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1502,6 +1523,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateEventScoringProfileRequest true "complete scoring profile"
 // @Success 200 {object} response.Response{data=scoringProfileResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/scoring [put]
 func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1523,6 +1545,7 @@ func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1583,6 +1606,9 @@ func (h *Handler) requireManage(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireWritableEvent guards the admin routes that write an event's settings: an archived event stays read-only.
@@ -1592,6 +1618,9 @@ func (h *Handler) requireWritableEvent(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireExport admits the staff who may take the event's data out of the system (CSV exports): the owner, write
@@ -1655,7 +1684,7 @@ func (h *Handler) requireRead(ctx *gin.Context) {
 	}
 }
 
-// getManagementAccess reports write capability for this event only. The read
+// getManagementAccess reports write capability for this event only, and the event keys of the caller. The read
 // middleware has already hidden missing memberships behind a 403 response.
 func (h *Handler) getManagementAccess(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1686,7 +1715,17 @@ func (h *Handler) getManagementAccess(ctx *gin.Context) {
 		response.AbortWithError(ctx, exportErr)
 		return
 	}
-	response.AbortWithData(ctx, gin.H{"CanManage": err == nil, "CanExport": exportErr == nil, "InfrastructureAllowed": event.InfrastructureAllowed})
+	// Keys: the expanded event keys the caller holds in this event, so the frontend asks can(key) instead of deriving it
+	// from CanManage and a role. The same list in every AUTHZ_MODE; a caller with no event key gets an empty list.
+	keys, keysErr := h.useCase.EventKeys(ctx.Request.Context(), id, claims)
+	if keysErr != nil {
+		response.AbortWithError(ctx, keysErr)
+		return
+	}
+	if keys == nil {
+		keys = []authz.Key{}
+	}
+	response.AbortWithData(ctx, gin.H{"CanManage": err == nil, "CanExport": exportErr == nil, "InfrastructureAllowed": event.InfrastructureAllowed, "Keys": keys})
 }
 
 // list godoc
@@ -1801,6 +1840,7 @@ func (h *Handler) get(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1813,6 +1853,7 @@ func (h *Handler) get(ctx *gin.Context) {
 // @Param    body  body  updateEventRequest  true  "event fields"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id} [put]
 func (h *Handler) update(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1827,6 +1868,9 @@ func (h *Handler) update(ctx *gin.Context) {
 	var req updateEventRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
 		return
 	}
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
@@ -1848,6 +1892,7 @@ func (h *Handler) update(ctx *gin.Context) {
 			"ArchiveAt",
 		),
 	)
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1860,6 +1905,7 @@ func (h *Handler) update(ctx *gin.Context) {
 // @Param    body  body  setInfrastructureRequest  true  "flag"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  409  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/infrastructure [put]
 func (h *Handler) setInfrastructure(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1892,6 +1938,7 @@ func (h *Handler) setInfrastructure(ctx *gin.Context) {
 // @Param    id  path  string  true  "event ID"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/archive [post]
 func (h *Handler) archive(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1905,12 +1952,16 @@ func (h *Handler) archive(ctx *gin.Context) {
 	}
 	audit.SetTarget(ctx, "event:"+id.String())
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
+		return
+	}
 	v, err := h.useCase.ArchiveEvent(ctx, id, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventStateFields(before), eventStateFields(v), "Archived", "ArchiveAt", "StartAt", "FinishAt"))
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -2005,6 +2056,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2017,6 +2069,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 // @Param    body  body  updateConfigRequest  true  "config fields"
 // @Success  200  {object}  response.Response{data=configResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/config [put]
 func (h *Handler) updateConfig(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2042,6 +2095,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2053,6 +2107,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateThemeRequest true "theme inputs"
 // @Success 200 {object} response.Response{data=configResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/theme [put]
 func (h *Handler) updateTheme(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2078,6 +2133,7 @@ func (h *Handler) updateTheme(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 

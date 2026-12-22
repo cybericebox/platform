@@ -23,6 +23,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -215,6 +216,11 @@ func (u *EventUseCase) inviteParticipant(ctx context.Context, eventID uuid.UUID,
 			return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to record invitation").Err()
 		}
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionInvitationSent,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: user.ID,
+		After: eventJournalModel.Facts{"to_team": targetTeamID.Valid, "unmailed": noEmail}}); err != nil {
+		return uuid.Nil, err
+	}
 	if err = unit.Save(); err != nil {
 		return uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to save invitation").Err()
 	}
@@ -386,6 +392,12 @@ func (u *EventUseCase) ChangeParticipantInvitationEmail(
 		return u.ResendParticipantInvitation(ctx, eventID, userID, by)
 	}
 	if err = u.moveInvitation(txCtx, txRepo, &move, by, noEmail); err != nil {
+		return ParticipantInvitationResult{}, err
+	}
+	// The log says that the address of the invitation was corrected, never what it was.
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionInvitationEmail,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: move.user.ID,
+		After: eventJournalModel.Facts{"unmailed": noEmail, "new_account": move.orphan}}); err != nil {
 		return ParticipantInvitationResult{}, err
 	}
 	if err = unit.Save(); err != nil {
@@ -682,6 +694,13 @@ func (u *EventUseCase) removeInvitation(ctx context.Context, eventID, userID, by
 	if err = u.signalPublishers(txRepo).Publish(txCtx, signal, &payload); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to publish invitation signal").Err()
 	}
+	if by != uuid.Nil {
+		// An organizer's revocation; the invited person declining is their own act, not the organizer's.
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionInvitationRevoked,
+			ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID}); err != nil {
+			return err
+		}
+	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to remove invitation").Err()
 	}
@@ -749,6 +768,12 @@ func (u *EventUseCase) acceptParticipantInvitation(
 	}
 	if err = u.seatAcceptedInvitee(txCtx, txRepo, invitedEvent, p, by); err != nil {
 		return JoinInfoView{}, err
+	}
+	if onBehalf {
+		if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionInvitationAccepted,
+			ObjectType: eventJournalModel.ObjectParticipant, ObjectID: userID}); err != nil {
+			return JoinInfoView{}, err
+		}
 	}
 	if err = unit.Save(); err != nil {
 		return JoinInfoView{}, model.ErrPlatform.WithError(err).

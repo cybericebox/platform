@@ -286,6 +286,8 @@ type VersionView struct {
 	Tags        []string
 	AdminNote   string
 	Label       string
+	// Narrative is the cover and the story of the version.
+	Narrative exerciseModel.Narrative
 
 	Variants []exerciseModel.Variant // secrets masked
 	// SecretGroups[variant][device][env] groups the stored secrets that hold the same value (1, 2, …; 0 for a plain
@@ -344,6 +346,7 @@ func toVersionView(v exerciseModel.ExerciseVersion) VersionView {
 		Tags:         v.Tags,
 		AdminNote:    v.AdminNote,
 		Label:        v.Label,
+		Narrative:    v.Narrative,
 		Variants:     maskSecrets(v.Variants),
 		VariantCount: len(v.Variants),
 		CreatedAt:    v.CreatedAt,

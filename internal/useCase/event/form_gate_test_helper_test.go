@@ -29,6 +29,13 @@ func userClockMarksOf(q *postgresMocks.MockQuerier) []uuid.UUID {
 // describe a pending form, so their default is the non-blocking case. Gate
 // behavior itself is asserted by the focused internal-package tests.
 func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
+	q := newFormGateMockWithoutJournal(ctrl)
+	allowJournal(q)
+	return q
+}
+
+// newFormGateMockWithoutJournal is newFormGateMock for a test that asserts the journal entry itself.
+func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// Existing unrelated source-change fixtures have no canonical Lab rows;
@@ -47,6 +54,12 @@ func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 			return false, nil
 		}).
 		AnyTimes()
+	// Nothing waits for a confirmation (the gates of the one rule of task access): no required form, no gated page.
+	q.EXPECT().ListIncompleteRequiredEventFormGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListUnconfirmedEventPageGates(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// No big tasks on the board unless a test describes them.
+	q.EXPECT().ListTeamBigTasks(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListTeamBigTaskAfter(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// Every roster change starts with the event's team lock.
 	q.EXPECT().LockEventForTeamChange(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()
 	stubParticipationModelReads(q)

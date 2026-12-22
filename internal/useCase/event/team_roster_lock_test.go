@@ -37,6 +37,7 @@ func TestRosterChangesTakeTheEventLockBeforeReadingAnything(t *testing.T) {
 	}
 	for name, call := range calls {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		unit := &testUoW{}
 		uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 		gomock.InOrder(
@@ -52,6 +53,7 @@ func TestRosterChangesTakeTheEventLockBeforeReadingAnything(t *testing.T) {
 func TestAFailedRosterLockEndsTheChangeWithoutAWrite(t *testing.T) {
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	q.EXPECT().LockEventForTeamChange(gomock.Any(), eventID).Return(uuid.Nil, errors.New("lock timeout"))

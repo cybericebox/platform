@@ -872,6 +872,7 @@ definitions:
     - event.owner.transfer
     - event.preview.participant
     - event.access.audit.read
+    - event.journal.read
     - event.exercises.request
     - event.archive
     - event.archived.read
@@ -1004,6 +1005,7 @@ definitions:
     - EventOwnerTransfer
     - EventPreviewParticipant
     - EventAccessAuditRead
+    - EventJournalRead
     - EventExercisesRequest
     - EventArchive
     - EventArchivedRead
@@ -1856,6 +1858,10 @@ definitions:
         type: boolean
       lab:
         $ref: '#/definitions/event.ParticipantLabView'
+      pending:
+        description: 'Pending: the question is reviewed by a person and has no verdict
+          yet; the answer is kept, not wrong.'
+        type: boolean
       practice:
         description: 'Practice: the answer came after a returnable stage closed; it
           was verified but is not rated.'
@@ -2127,6 +2133,9 @@ definitions:
     properties:
       AllowPseudonyms:
         type: boolean
+      BoardView:
+        description: 'BoardView: how the participant board is drawn: list | tiles.'
+        type: string
       EventID:
         type: string
       FinishCountdownMinutes:
@@ -2511,6 +2520,10 @@ definitions:
     type: object
   event.eventExerciseResponse:
     properties:
+      After:
+        items:
+          type: string
+        type: array
       AvgDifficulty:
         description: |-
           The pinned version (event_exercises.exercise_version_id): the mean difficulty (1 elementary … 6 insane; null:
@@ -2519,6 +2532,8 @@ definitions:
         type: number
       ChallengeCount:
         type: integer
+      CloseAt:
+        type: string
       CreatedAt:
         type: string
       DetachedAt:
@@ -2548,8 +2563,16 @@ definitions:
         type: string
       LatestVersionNumber:
         type: integer
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/event.eventNarrativeResponse'
+        description: Narrative is the cover and the story of the pinned version.
       NoAgentFits:
         type: boolean
+      OpenAt:
+        type: string
+      OpenMode:
+        type: integer
       PublishedCount:
         type: integer
       ReplacesID:
@@ -2569,6 +2592,11 @@ definitions:
         description: 'W4: version N is the catalog version ordinal, not the event
           revision.'
         type: string
+      SortOrder:
+        description: |-
+          SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
+          comes after) are the place of the big task in the event.
+        type: integer
       StageID:
         description: StageID is the stage the set belongs to; null lives for the whole
           event.
@@ -2745,6 +2773,13 @@ definitions:
       UserID:
         type: string
     type: object
+  event.eventNarrativeResponse:
+    properties:
+      CoverFileID:
+        type: string
+      Story:
+        type: object
+    type: object
   event.eventPageSwaggerRequest:
     properties:
       Document: {}
@@ -2765,6 +2800,11 @@ definitions:
         type: string
       Document: {}
       Draft: {}
+      Gate:
+        allOf:
+        - $ref: '#/definitions/event.pageGateResponse'
+        description: Gate is what the page blocks until it is confirmed; null when
+          it blocks nothing (the organizer's list only).
       ID:
         type: string
       Navigation:
@@ -3025,6 +3065,42 @@ definitions:
         description: 'Expiry: none | day | week | event_end.'
     required:
     - Expiry
+    type: object
+  event.journalEntryResponse:
+    properties:
+      Action:
+        type: string
+      ActorID:
+        type: string
+      ActorName:
+        type: string
+      After:
+        type: object
+      At:
+        type: string
+      Before:
+        type: object
+      ID:
+        type: string
+      ObjectID:
+        type: string
+      ObjectLabel:
+        type: string
+      ObjectType:
+        type: string
+      Reason:
+        type: string
+    type: object
+  event.journalResponse:
+    properties:
+      Items:
+        items:
+          $ref: '#/definitions/event.journalEntryResponse'
+        type: array
+      NextCursor:
+        description: NextCursor is the cursor of the next page; absent on the last
+          page.
+        type: string
     type: object
   event.labPolicyRequest:
     properties:
@@ -3473,6 +3549,37 @@ definitions:
       UserID:
         type: string
     type: object
+  event.pageGateRequest:
+    properties:
+      Blocks:
+        description: |-
+          Blocks names what the page holds back until it is confirmed: challenge.view, challenge.submit, lab.access,
+          team.join_or_create, team.manage. An empty list switches the gate off.
+        items:
+          type: string
+        type: array
+      Reconfirm:
+        description: Reconfirm asks everybody to confirm again (a new text of the
+          rules); without it the confirmed stay confirmed.
+        type: boolean
+    type: object
+  event.pageGateResponse:
+    properties:
+      Blocks:
+        items:
+          type: string
+        type: array
+      Confirmed:
+        type: integer
+      UpdatedAt:
+        type: string
+      UpdatedBy:
+        type: string
+      Version:
+        type: integer
+      Waived:
+        type: integer
+    type: object
   event.participantDetailResponse:
     properties:
       Answers:
@@ -3881,6 +3988,42 @@ definitions:
           says whether the update does).
         type: boolean
     type: object
+  event.replaceMemberRequest:
+    properties:
+      AcceptNow:
+        description: AcceptNow accepts the invitation for the new person at once.
+        type: boolean
+      Email:
+        type: string
+      Fields:
+        additionalProperties: {}
+        description: Fields are the answers of the registration form the organiser
+          fills in for the new person.
+        type: object
+      FirstName:
+        type: string
+      LastName:
+        type: string
+      SendEmail:
+        description: 'SendEmail false sends no mail (omitted: send): the organiser
+          tells the person to come in.'
+        type: boolean
+    required:
+    - Email
+    type: object
+  event.replaceMemberResponse:
+    properties:
+      Accepted:
+        description: 'Accepted: the invitation was accepted for the person.'
+        type: boolean
+      Captain:
+        description: 'Captain: the place was the captain''s and is now the new person''s.'
+        type: boolean
+      UserID:
+        description: 'UserID is the new person: the same whether their address had
+          an account or not.'
+        type: string
+    type: object
   event.rescueDeviceRequest:
     properties:
       Enable:
@@ -4160,6 +4303,32 @@ definitions:
       UpdatedAt:
         type: string
     type: object
+  event.setEventExercisePlacementRequest:
+    properties:
+      After:
+        description: After lists the big tasks (attachment ids of this event) this
+          one comes after; at most 20, no cycle.
+        items:
+          type: string
+        type: array
+      CloseAt:
+        description: CloseAt is optional and follows OpenAt when both are set.
+        type: string
+      OpenAt:
+        description: OpenAt is required for OpenMode 1 and refused otherwise.
+        type: string
+      OpenMode:
+        description: 'OpenMode: 0 opens with its part (or the event), 1 at OpenAt,
+          2 by the button.'
+        enum:
+        - 0
+        - 1
+        - 2
+        type: integer
+      SortOrder:
+        description: SortOrder is the order among the big tasks (0..10000, lower first).
+        type: integer
+    type: object
   event.setEventExerciseStageRequest:
     properties:
       StageID:
@@ -4195,6 +4364,10 @@ definitions:
     properties:
       Hidden:
         type: boolean
+      Reason:
+        description: Reason is optional and kept in the event journal (up to 1000
+          characters).
+        type: string
     type: object
   event.solutionAttemptDecisionResponse:
     properties:
@@ -4254,6 +4427,13 @@ definitions:
         type: integer
       ReceivedAt:
         type: string
+      ReviewPending:
+        type: boolean
+      Reviewed:
+        description: |-
+          Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue of the
+          reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
+        type: boolean
       TeamChallengeID:
         type: string
       TeamName:
@@ -4619,6 +4799,9 @@ definitions:
       AllowPseudonyms:
         description: AllowPseudonyms omitted keeps the current value.
         type: boolean
+      BoardView:
+        description: 'BoardView omitted keeps the current value: list | tiles.'
+        type: string
       FinishCountdownMinutes:
         type: integer
       FinishCountdownMode:
@@ -4826,6 +5009,14 @@ definitions:
       Enabled:
         type: boolean
       SignalType:
+        type: string
+    type: object
+  event.waivePageRequest:
+    properties:
+      Reason:
+        description: 'Reason is kept with the waiver: who waived, when and why.'
+        type: string
+      UserID:
         type: string
     type: object
   eventAnalytics.accessResponse:
@@ -6691,6 +6882,60 @@ definitions:
       size:
         type: integer
     type: object
+  eventself.bigTaskAfterResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
+    type: object
+  eventself.bigTaskResponse:
+    properties:
+      After:
+        description: After lists the big tasks it comes after that the team has not
+          finished yet.
+        items:
+          $ref: '#/definitions/eventself.bigTaskAfterResponse'
+        type: array
+      ClosesAt:
+        type: string
+      CoverURL:
+        type: string
+      ID:
+        type: string
+      Name:
+        type: string
+      OpensAt:
+        description: OpensAt is set only for the reason "time".
+        type: string
+      Order:
+        type: integer
+      Reason:
+        type: string
+      Solved:
+        type: integer
+      State:
+        type: string
+      Story:
+        type: object
+      Total:
+        type: integer
+    type: object
+  eventself.blockingItemResponse:
+    properties:
+      Blocks:
+        items:
+          type: string
+        type: array
+      ID:
+        type: string
+      Kind:
+        type: string
+      Slug:
+        type: string
+      Title:
+        type: string
+    type: object
   eventself.boardStageResponse:
     properties:
       ClosesAt:
@@ -7069,6 +7314,20 @@ definitions:
     type: object
   eventself.ownBoardResponse:
     properties:
+      BigTasks:
+        description: |-
+          BigTasks are the big tasks in the order of the screen. State is open | closed | over; Reason is "" | time | button
+          | dependency | confirmation. A closed one has no Story and no Total, and none of its questions is in Challenges.
+        items:
+          $ref: '#/definitions/eventself.bigTaskResponse'
+        type: array
+      Blocking:
+        description: |-
+          Blocking lists the pages and forms to confirm before the tasks, answers or machines open; empty when nothing is
+          left. While one blocks the tasks, Challenges is empty.
+        items:
+          $ref: '#/definitions/eventself.blockingItemResponse'
+        type: array
       Challenges:
         items:
           $ref: '#/definitions/eventself.ownChallengeResponse'
@@ -7104,6 +7363,11 @@ definitions:
         type: integer
       Closed:
         type: boolean
+      CoverFileID:
+        description: |-
+          CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded
+          from the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.
+        type: string
       EventChallengeID:
         type: string
       EventExerciseID:
@@ -7165,6 +7429,10 @@ definitions:
         type: array
       Readiness:
         type: integer
+      ReviewPending:
+        description: 'ReviewPending: an answer of the own team waits for a person
+          to check it (it is not wrong).'
+        type: boolean
       Snapshot:
         type: object
       SolveCount:
@@ -7486,6 +7754,10 @@ definitions:
     type: object
   eventself.publicEventPageResponse:
     properties:
+      AwaitsConfirmation:
+        description: 'AwaitsConfirmation: the page blocks something and the caller
+          has not confirmed it yet; personal, false for a guest and for staff.'
+        type: boolean
       Page:
         $ref: '#/definitions/eventself.publicEventPageContentResponse'
       Variables:
@@ -7663,6 +7935,10 @@ definitions:
         - $ref: '#/definitions/eventself.lastAnswerResponse'
         description: LastAnswer is the own team's newest answer to the task (the one
           just given); null when the event hides it.
+      Pending:
+        description: 'Pending: the question is reviewed by a person and the answer
+          waits for the verdict (not wrong, not accepted yet).'
+        type: boolean
       Practice:
         description: 'Practice: the answer came after a returnable stage closed; verified,
           not rated.'
@@ -7805,8 +8081,8 @@ definitions:
       Images:
         $ref: '#/definitions/exercise.ImportImageChange'
       MetadataChanged:
-        description: MetadataChanged includes Name/Description/Tags and the version
-          AdminNote.
+        description: MetadataChanged includes Name/Description/Tags, the version AdminNote
+          and the narrative (cover, story).
         type: boolean
       Subtasks:
         $ref: '#/definitions/exercise.ImportSubtaskCount'
@@ -8150,6 +8426,11 @@ definitions:
     properties:
       Answer:
         $ref: '#/definitions/exercise.answerDTO'
+      Reviewed:
+        allOf:
+        - $ref: '#/definitions/exercise.reviewedDTO'
+        description: 'Reviewed: the answer is a free text that a person accepts or
+          rejects (AcceptAutomatically credits it at once).'
       State:
         $ref: '#/definitions/exercise.stateDTO'
     type: object
@@ -9639,6 +9920,13 @@ definitions:
       Variant:
         type: integer
     type: object
+  exercise.narrativeDTO:
+    properties:
+      CoverFileID:
+        type: string
+      Story:
+        type: object
+    type: object
   exercise.nativeSourceDTO:
     properties:
       Kind:
@@ -9852,6 +10140,10 @@ definitions:
         type: array
       Name:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: Narrative is the cover and the story of the version.
       PublishedAt:
         type: string
       Resources:
@@ -9976,6 +10268,13 @@ definitions:
       MemoryRequest:
         type: string
     type: object
+  exercise.reviewedDTO:
+    properties:
+      AcceptAutomatically:
+        type: boolean
+      InputHint:
+        type: string
+    type: object
   exercise.routeDTO:
     properties:
       Dst:
@@ -10019,6 +10318,11 @@ definitions:
     properties:
       AdminNote:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: 'Narrative is optional: absent keeps the cover and the story
+          of the working copy.'
       Revision:
         description: |-
           Revision is the Revision of the working copy the editor started from, sent back unchanged ("" when it had none).
@@ -10385,6 +10689,10 @@ definitions:
         type: array
       Name:
         type: string
+      Narrative:
+        allOf:
+        - $ref: '#/definitions/exercise.narrativeDTO'
+        description: Narrative is the cover and the story of the version.
       PublishedAt:
         type: string
       Resources:
@@ -18652,6 +18960,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -18680,6 +18993,11 @@ paths:
         in: path
         name: id
         required: true
+        type: string
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
         type: string
       produces:
       - application/json
@@ -18742,6 +19060,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateConfigRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -18877,6 +19200,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.setInfrastructureRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -21687,6 +22015,46 @@ paths:
         exercise'
       tags:
       - events
+  /events/{id}/manage/exercises/{exerciseID}/placement:
+    put:
+      consumes:
+      - application/json
+      description: 'The data of the place only: nothing opens or closes by it yet.
+        The tasks it comes after must be active attachments of this event and must
+        not come after it, directly or through others (409).'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      - description: placement
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setEventExercisePlacementRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.eventExerciseResponse'
+              type: object
+      summary: 'Set the place of a big task: order, how it opens, when it closes and
+        which big tasks it comes after'
+      tags:
+      - events
   /events/{id}/manage/exercises/{exerciseID}/replace:
     post:
       consumes:
@@ -22160,6 +22528,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventFormSwaggerRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -22300,6 +22673,70 @@ paths:
       summary: The event's tasks whose images cannot be pulled now
       tags:
       - event-registry
+  /events/{id}/manage/journal:
+    get:
+      description: 'Who changed what, when, from what to what, and why; newest first,
+        in pages. Written in the transaction of the change. No personal data: people
+        and teams are named by id, the facts are short states. Owner, write moderators
+        and platform admins (key event.journal.read); an archived event is still readable.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: from this moment (RFC 3339), inclusive
+        in: query
+        name: from
+        type: string
+      - description: up to this moment (RFC 3339), exclusive
+        in: query
+        name: to
+        type: string
+      - description: an action (team.hidden_changed) or its group (team)
+        in: query
+        name: action
+        type: string
+      - description: event, stage, team, participant, task, challenge, attempt, page,
+          form, stand or staff
+        in: query
+        name: objectType
+        type: string
+      - description: one object
+        in: query
+        name: objectId
+        type: string
+      - description: one person who acted
+        in: query
+        name: actorId
+        type: string
+      - description: the NextCursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      - description: 1-200, default 50
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.journalResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The log of the organizers' actions of an event
+      tags:
+      - events
   /events/{id}/manage/labs:
     get:
       parameters:
@@ -22787,6 +23224,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.standSettingsRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -22844,6 +23286,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateLifecycleRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -23171,6 +23618,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventPublicNameRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -24125,6 +24577,104 @@ paths:
       summary: List the notification types an Event can configure
       tags:
       - events
+  /events/{id}/manage/page-gates/{pageID}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.pageGateResponse'
+              type: object
+      summary: Read what a page blocks until it is confirmed
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: It holds at once and is not part of the page draft. People confirm
+        for themselves; an organizer can only waive.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      - description: what the page blocks
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.pageGateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.pageGateResponse'
+              type: object
+      summary: Set what a page blocks until a person confirms it
+      tags:
+      - events
+  /events/{id}/manage/page-gates/{pageID}/waive:
+    post:
+      consumes:
+      - application/json
+      description: Nobody confirms for another person; the organizer releases them
+        instead, with a reason that is kept with who and when.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page ID
+        in: path
+        name: pageID
+        required: true
+        type: string
+      - description: the person and the reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.waivePageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Waive the confirmation of a page for one person
+      tags:
+      - events
   /events/{id}/manage/pages:
     get:
       parameters:
@@ -24223,6 +24773,12 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.eventPageSwaggerRequest'
+      - description: 'The version of the page read: the ETag of the matching read.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -24270,6 +24826,12 @@ paths:
         in: path
         name: pageID
         required: true
+        type: string
+      - description: 'The version of the page read: the ETag of the matching read.
+          Another version answers 409 (the event was modified); without it nothing
+          is checked.'
+        in: header
+        name: If-Match
         type: string
       produces:
       - application/json
@@ -25356,6 +25918,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.resultsSettingsRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25405,6 +25972,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.resultsOpenedRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25458,6 +26030,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventScoringProfileRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25732,6 +26309,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateEventStageRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
@@ -25785,6 +26367,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.configureParticipantFormRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       responses:
         "200":
           description: OK
@@ -26068,7 +26655,7 @@ paths:
         name: teamID
         required: true
         type: string
-      - description: hidden flag
+      - description: hidden flag and an optional reason, kept in the event journal
         in: body
         name: body
         required: true
@@ -26136,6 +26723,58 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Assign an event participant to a team
+      tags:
+      - events
+  /events/{id}/manage/teams/{teamID}/members/{userID}/replace:
+    put:
+      consumes:
+      - application/json
+      description: 'The old person leaves the team (in a formed team: the event) and
+        loses at once the stand access, the VPN profile and the lab client of the
+        event; their account is not touched. The new person is found or made by the
+        address, gets an invitation to the same team (the captain''s place stays the
+        captain''s) and the answer is the same whether the address had an account
+        or not. A person who is already in the event is moved, not replaced in. Audited
+        with ids only.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: team ID
+        in: path
+        name: teamID
+        required: true
+        type: string
+      - description: the member who leaves
+        in: path
+        name: userID
+        required: true
+        type: string
+      - description: the new person
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.replaceMemberRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.replaceMemberResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Replace a team member with another person, in one step
       tags:
       - events
   /events/{id}/manage/teams/{teamID}/staff-fields:
@@ -26341,6 +26980,31 @@ paths:
       summary: Grant or change a non-owner event manager role
       tags:
       - events
+  /events/{id}/pages/{slug}/confirm:
+    post:
+      description: The caller confirms for themself the current version of the page;
+        an organizer can only waive. A repeat is harmless.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: page address
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Confirm a page of the event that blocks something until it is confirmed
+      tags:
+      - events-self
   /events/{id}/participants:
     get:
       parameters:
@@ -27235,6 +27899,29 @@ paths:
       summary: 'The caller''s team board: published challenges and the stage context'
       tags:
       - events-self
+  /events/{id}/teams/exercises/{exerciseID}/cover:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: big task (event exercise) ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download the cover picture of a big task on the participant's board
+      tags:
+      - events-self
   /events/{id}/teams/join:
     post:
       consumes:
@@ -27512,6 +28199,11 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/event.updateThemeRequest'
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
       produces:
       - application/json
       responses:
