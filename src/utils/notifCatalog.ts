@@ -12,6 +12,7 @@ export const NOTIFICATION_TYPES = [
   "event.application.submitted",
   "event.lab.failed",
   "event.manager.assigned",
+  "event.tasks.hidden",
   "exercise.proposal.approved",
   "exercise.proposal.rejected",
   "exercise.proposal.submitted",

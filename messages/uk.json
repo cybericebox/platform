@@ -41,6 +41,7 @@
   "admin.notif.type.flag_accepted": "Прапор зараховано",
   "admin.notif.type.smtp_test": "Перевірка SMTP",
   "admin.notif.type.event.manager.assigned": "Призначення менеджера заходу",
+  "admin.notif.type.event.tasks.hidden": "Приховані завдання перед стартом",
   "admin.notif.type.participant.approval_registration.submitted": "Заявка на участь подана",
   "admin.notif.type.participant.approval_registration.approved": "Заявку на участь схвалено",
   "admin.notif.type.participant.approval_registration.rejected": "Заявку на участь відхилено",
