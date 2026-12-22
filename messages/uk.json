@@ -456,7 +456,7 @@
   "signIn.notYou": "Не ви?",
   "signIn.useOtherAddress": "Увійти з іншою адресою",
   "consent.functional.title": "Функціональні",
-  "consent.functional.text": "Запамʼятовують зручності: що ви вже увійшли, останню адресу пошти, прочитані повідомлення, чернетки форм, вигляд таблиць.",
+  "consent.functional.text": "Запамʼятовують зручності: що ви вже увійшли, останню адресу пошти, прочитані повідомлення, вигляд таблиць.",
   "googleConfirm.toAccount": "До облікового запису",
   "googleConfirm.notMe": "Це не ви?",
   "googleConfirm.notMeAction": "Скасувати підключення",

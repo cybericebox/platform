@@ -36,6 +36,7 @@ export const FUNCTIONAL_STORAGE = {
   local: [STORAGE_INBOX_READ],
   localPrefixes: [] as string[],
   session: [STORAGE_BACK],
-  sessionPrefixes: [...ACCOUNT_DRAFT_PREFIXES, SETUP_DRAFT] as string[],
+  // Form drafts (ACCOUNT_DRAFT_PREFIXES, SETUP_DRAFT) are not here: the person typed that text.
+  sessionPrefixes: [] as string[],
   cookies: [COOKIE_SIGNED_IN],
 } as const

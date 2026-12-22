@@ -130,8 +130,10 @@ describe("consent", () => {
     jar.set("cib_signed_in", "1")
     consent.saveConsent({ analytics: false, functional: false })
     expect(consent.functionalAllowed()).toBe(false)
-    expect(removed).toEqual(expect.arrayContaining(["cib_inbox_read", "cib_back", "cib_draft_profile_name_u1", "cib_setup_draft_t"]))
-    // necessary keys stay: the user's own banner choice and the one-time link token
+    expect(removed).toEqual(expect.arrayContaining(["cib_inbox_read", "cib_back"]))
+    // necessary keys stay: form drafts (typed by the person), the user's own banner choice and the one-time link token
+    expect(removed).not.toContain("cib_draft_profile_name_u1")
+    expect(removed).not.toContain("cib_setup_draft_t")
     expect(removed).not.toContain("cib_site_banner_dismissed_1_")
     expect(removed).not.toContain("cib_url_token_/reset-password/")
     expect(jar.has("cib_signed_in")).toBe(false)

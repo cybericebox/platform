@@ -456,7 +456,7 @@
   "signIn.notYou": "Not you?",
   "signIn.useOtherAddress": "Sign in with another address",
   "consent.functional.title": "Functional",
-  "consent.functional.text": "Remember conveniences: that you are signed in, your last email address, read messages, form drafts, table layouts.",
+  "consent.functional.text": "Remember conveniences: that you are signed in, your last email address, read messages, table layouts.",
   "googleConfirm.toAccount": "To the account",
   "googleConfirm.notMe": "Not you?",
   "googleConfirm.notMeAction": "Cancel the link",

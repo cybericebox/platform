@@ -1,6 +1,5 @@
 "use client"
 
-import { functionalAllowed } from "@/lib/consent"
 import React, { useState, useRef, useEffect } from "react"
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -94,7 +93,7 @@ export function ProfileTab({
     const sub = form.watch((values) => {
       try {
         // drafts are functional storage: written only with functional consent
-        if (functionalAllowed()) sessionStorage.setItem(draftKey, JSON.stringify(values))
+        sessionStorage.setItem(draftKey, JSON.stringify(values))
       } catch {
         /* ignore */
       }
@@ -213,7 +212,7 @@ export function ProfileTab({
       form.reset(data, { keepValues })
       // A newer draft still needs to survive an auth redirect.
       try {
-        if (keepValues) { if (functionalAllowed()) sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
+        if (keepValues) { sessionStorage.setItem(draftKey, JSON.stringify(form.getValues())) }
         else sessionStorage.removeItem(draftKey)
       } catch { /* storage may be unavailable */ }
       toast.success(t("profile.profile.saved"))
