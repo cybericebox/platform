@@ -490,7 +490,8 @@ export const topologySchema = z
         }
       }
       connection.Endpoints.forEach((ep, side) => {
-        if (ep.Kind !== "device") return
+        // Nothing chosen yet: the endpoint itself says so.
+        if (ep.Kind !== "device" || ep.DeviceID === "") return
         const device = topology.Devices.find((d) => d.ID === ep.DeviceID)
         if (!device) {
           ctx.addIssue({
@@ -766,7 +767,8 @@ function variablesToDTO(variables: VariableFormValues[]): VariableDTO[] {
 export function topologyToDTO(topology: TopologyFormValues): TopologyDTO {
   const connections: ConnectionDTO[] = topology.Connections.map((c) => ({
     ...(c.Kind ? { Kind: c.Kind } : {}),
-    Endpoints: c.Endpoints.map((ep) => ({ Kind: ep.Kind, DeviceID: ep.DeviceID, ...(ep.Interface ? { Interface: ep.Interface } : {}) })),
+    // An end with nothing chosen yet leaves the device out: "" is not a UUID and the server would refuse the whole working copy.
+    Endpoints: c.Endpoints.map((ep) => ({ Kind: ep.Kind, ...(ep.DeviceID ? { DeviceID: ep.DeviceID } : {}), ...(ep.Interface ? { Interface: ep.Interface } : {}) })),
   }))
   return {
     ...(topology.Variables.length ? { Variables: variablesToDTO(topology.Variables) } : {}),

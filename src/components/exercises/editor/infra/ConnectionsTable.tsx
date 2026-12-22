@@ -172,7 +172,9 @@ function EndpointSelect({ path, side, disabled, options }: { path: `Variants.${n
   const deviceError = useFieldError(`${path}.DeviceID`)
   const portError = useFieldError(`${path}.Interface`)
   const wholeError = useFieldError(path)
-  const error = deviceError ?? portError ?? wholeError
+  const chosen = useWatch({ control, name: path })
+  // Said at once for an end with nothing chosen: the draft saves so, publish does not.
+  const error = deviceError ?? portError ?? wholeError ?? (!disabled && chosen?.Kind === "device" && chosen.DeviceID === "" ? t("admin.ex.val.endpointDevice") : undefined)
   const props = fieldProps(`${path}.DeviceID`, error)
   const label = t(side === 0 ? "admin.exTopo.endpoint.first" : "admin.exTopo.endpoint.second")
   return <Controller control={control} name={path} render={({ field }) => <div className="min-w-0" data-field-name={`${path}.Interface`} tabIndex={-1}>

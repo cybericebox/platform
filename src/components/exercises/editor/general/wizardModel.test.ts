@@ -109,6 +109,20 @@ describe("wizardModel", () => {
     expect(created[1].Index).toBe(3)
   })
 
+  it("copies from the base what the server does not take from it and lets a variant repeat", () => {
+    const a = baseVariant()
+    a.Tasks[0].Check.Answer.Values = ["template:ICE{[a-f0-9]{8}}"]
+    a.Tasks[1].Check.Answer = { ...a.Tasks[1].Check.Answer, Type: "one", Values: [], Options: [{ ID: "o1", Text: "ARP", Correct: true }, { ID: "o2", Text: "DNS", Correct: false }] }
+    a.Tasks[1].Attachments = [{ FileID: "f", Name: "x" }]
+    const [created] = buildLinked([a], 0, { ans: {}, files: {}, img: { d1: true } }, [{ ans: {}, files: {}, img: { d1: "img:2" } }], 1)
+    expect(created.Tasks[0].Check.Answer.Values).toEqual(["template:ICE{[a-f0-9]{8}}"])
+    expect(created.Tasks[1].Check.Answer.Options).toEqual(a.Tasks[1].Check.Answer.Options)
+    expect(created.Tasks[1].Attachments).toEqual([{ FileID: "f", Name: "x" }])
+    // A fixed value may not repeat across a base and its linked variants: it stays empty.
+    a.Tasks[0].Check.Answer.Values = ["ICE{fixed}"]
+    expect(buildLinked([a], 0, { ans: {}, files: {}, img: { d1: true } }, [{ ans: {}, files: {}, img: { d1: "img:2" } }], 1)[0].Tasks[0].Check.Answer.Values).toEqual([])
+  })
+
   it("inserts new variants after the base and the variants already based on it", () => {
     const a = baseVariant()
     const b = linkedVariant("b", "a", a)

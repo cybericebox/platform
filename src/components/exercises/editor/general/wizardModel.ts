@@ -5,6 +5,7 @@
 import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { answerValueError, emptyVariant, MAX_VARIANT_WEIGHT, MIN_VARIANT_WEIGHT, type VariantFormValues } from "@/lib/exerciseSchemas"
 import { deliveriesOfTask } from "@/lib/editor/refs"
+import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 import { baseCandidates, newLinkedVariant, withOwnImage } from "@/lib/linkedVariants"
 
 export type PresetId = "files" | "answers" | "image" | "copy" | "empty"
@@ -165,10 +166,16 @@ export function buildLinked(variants: VariantFormValues[], baseIdx: number, own:
   return fills.map((fill, k) => {
     const created = newLinkedVariant(base, variants.length + k + 1, {
       Note: "",
-      Tasks: base.Tasks.map((_, position) => ({
-        Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : [] } },
-        Attachments: own.files[position] ? (fill.files[position] ?? []) : [],
-      })),
+      // The server takes none of these from the base, so what is not the variant's own is copied here: listed answers,
+      // files, and templates (a fixed value may not repeat within a base and its linked variants).
+      Tasks: base.Tasks.map((task, position) => {
+        const { Values, Accept, Pattern, Options, Pairs, Distractors } = task.Check.Answer
+        const templates = Values.every((value) => value.startsWith(TEMPLATE_PREFIX)) ? Values : []
+        return {
+          Check: { Answer: { Values: own.ans[position] ? [fill.ans[position]] : templates, Accept, Pattern, Options, Pairs, Distractors } },
+          Attachments: own.files[position] ? (fill.files[position] ?? []) : task.Attachments,
+        }
+      }),
     })
     created.Weight = parseWeight(fill.weight ?? "") ?? weight
     let overrides = created.ImageOverrides ?? []

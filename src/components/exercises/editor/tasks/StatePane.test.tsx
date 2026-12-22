@@ -124,6 +124,11 @@ describe("StatePane: conditions", () => {
     expect(conditions(values)[0].DeviceID).toBe("d2")
   })
 
+  it("says beside the device that none is chosen, before anything is published", () => {
+    renderState([emptyCondition("file")])
+    expect(screen.getByRole("alert")).toHaveTextContent("ed.b.val.deviceRequired")
+  })
+
   it("is empty: one fixed empty state, add button", () => {
     renderInEditor(<StatePane variantIndex={0} taskIndex={0} disabled={false} />, { variants: [{ tasks: [stateTask([])], devices: devices() }], resolver: false })
     expect(document.querySelector("[data-empty-state]")).not.toBeNull()
