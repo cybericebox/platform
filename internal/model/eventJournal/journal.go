@@ -68,6 +68,10 @@ const (
 	ActionTeamHidden            = "team.hidden_changed"
 	ActionAttemptDecided        = "attempts.decided"
 	ActionSolveAnnulled         = "attempts.solve_annulled"
+	ActionRunStarted            = "run.started"
+	ActionRunCancelled          = "run.cancelled"
+	ActionRunExtended           = "run.extended"
+	ActionStageTeamsChanged     = "stage.teams_changed"
 	ActionStaffSet              = "staff.set"
 	ActionStaffRemoved          = "staff.removed"
 )

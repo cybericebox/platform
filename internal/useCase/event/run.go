@@ -13,7 +13,9 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
+	calendarUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 )
 
 // The start by the button and the extension (parts of an event, wave 2). Every moment here comes from the clock of the
@@ -82,6 +84,9 @@ type RunStateView struct {
 	Event     RunPartView
 	Parts     []RunPartView
 	Readiness RunReadinessView
+	// ReservationConflict: the laboratory has no room for the schedule the event has now (what the sync could not repair);
+	// the organizer sees it here, not only in a log.
+	ReservationConflict bool
 }
 
 // RunPressInput presses the button of the event (PartID nil) or of one part.
@@ -163,6 +168,12 @@ func (u *EventUseCase) GetRunState(ctx context.Context, eventID uuid.UUID) (RunS
 	}
 	if view.Readiness, err = u.runReadiness(ctx, eventID, nil, false); err != nil {
 		return RunStateView{}, err
+	}
+	if e.Lifecycle.Configured && e.Lifecycle.StartMode == eventModel.StartByButton {
+		if fitter, ok := u.resourceGate.(reservationFitter); ok {
+			err = fitter.CheckEventReservationFit(ctx, eventID, e.Lifecycle, uuid.Nil)
+			view.ReservationConflict = errors.Is(err, calModel.ErrReservationConflict.Err())
+		}
 	}
 	return view, nil
 }
@@ -335,7 +346,7 @@ func (u *EventUseCase) pressOnce(ctx context.Context, eventID uuid.UUID, in RunP
 	if err != nil {
 		return false, err
 	}
-	return true, u.writeRun(ctx, t, result.Window, by, modePress)
+	return true, u.writeRun(ctx, t, result.Window, by, modePress, runNote{startAnyway: in.StartAnyway && !readiness.Ready, unpublished: readiness.UnpublishedTasks, standsNotReady: readiness.StandsNotReady})
 }
 
 // requireStartable refuses a press on an event that is not published, is over or withdrawn.
@@ -350,9 +361,9 @@ func requireStartable(e eventModel.Event, now time.Time) error {
 // writeRun stores a window of a press, a cancel or an extension, for the event or for a part. Every write carries its
 // conditions in the statement (the row as it was read, the press still open, the cancel not late, the end still ahead),
 // judged by the database; a lost race is ErrEventModified (read again), a late cancel or an ended run its own error.
-func (u *EventUseCase) writeRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode) error {
+func (u *EventUseCase) writeRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode, note runNote) error {
 	if t.part == nil {
-		return u.writeEventRun(ctx, t, w, by, mode)
+		return u.writeEventRun(ctx, t, w, by, mode, note)
 	}
 	next := t.part.WithWindow(w, t.now)
 	all := slices.Clone(t.stages)
@@ -392,6 +403,9 @@ func (u *EventUseCase) writeRun(ctx context.Context, t runTarget, w eventModel.R
 			return err
 		}
 	}
+	if err = u.journalEntry(txCtx, runEntry(t, w, by, mode, note)); err != nil {
+		return err
+	}
 	if err = unit.Save(); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save the run of a part").Err()
 	}
@@ -426,7 +440,7 @@ func (u *EventUseCase) lostRunRace(ctx context.Context, eventID uuid.UUID, partI
 	return eventModel.ErrEventModified.Err()
 }
 
-func (u *EventUseCase) writeEventRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode) error {
+func (u *EventUseCase) writeEventRun(ctx context.Context, t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode, note runNote) error {
 	e := t.e
 	expected := e.UpdatedAt
 	lifecycle, err := e.Lifecycle.WithRunWindow(w)
@@ -438,14 +452,46 @@ func (u *EventUseCase) writeEventRun(ctx context.Context, t runTarget, w eventMo
 		(lifecycle.WithdrawAt != nil && lifecycle.WithdrawAt.After(e.ArchiveAt))) {
 		return eventModel.ErrEventLifecycleInvalid.Err()
 	}
+	e.UpdateLifecycle(lifecycle, by, t.now)
+	record := func(txCtx context.Context) error { return u.journalEntry(txCtx, runEntry(t, w, by, mode, note)) }
 	if mode != modeCancel {
-		// Room for the new window is settled BEFORE anything is written, so nobody sees a countdown that is taken away.
-		if err = u.requireReservationRoom(ctx, e.ID, lifecycle, by); err != nil {
-			return err
+		// A start or an extension that moves the window of the reservation is one transaction with it: the calendar lock,
+		// the room, the guarded write of the run and the window commit together or not at all. Two events that start at
+		// once cannot both take the last room. (A cancel brings the schedule back; the window was only ever widened, so it
+		// is left as it is: narrowing it would be a second decision on the calendar for no gain.)
+		if runner, ok := u.resourceGate.(reservationRunner); ok {
+			var affected int64
+			handled, runErr := runner.RunWithReservation(ctx, e.ID, lifecycle, by, func(txCtx context.Context, tx any) error {
+				repo, isRepo := tx.(IRepository)
+				if !isRepo {
+					return model.ErrPlatform.WithMessage("The calendar transaction is not the event's").Err()
+				}
+				var writeErr error
+				// the entry of the log joins this transaction through the context, like the writes
+				txCtx = context.WithValue(txCtx, unitRepoKey{}, repo)
+				affected, writeErr = u.saveLifecycleIn(txCtx, repo, e, expected, t.now, mode.guard(), record)
+				if writeErr == nil && affected == 0 {
+					return errRunNotWritten
+				}
+				return writeErr
+			})
+			switch {
+			case !handled && runErr == nil:
+				// the window needs no change: the run is written alone
+			case errors.Is(runErr, errRunNotWritten):
+				return u.lostRunRace(ctx, e.ID, nil, expected, mode)
+			case errors.Is(runErr, calendarUseCase.ErrCalendarBusy):
+				return eventModel.ErrEventRunBusy.Err()
+			case errors.Is(runErr, calModel.ErrReservationConflict.Err()):
+				return eventModel.ErrEventRunNoCapacity.Err()
+			case runErr != nil:
+				return runErr
+			default:
+				return nil
+			}
 		}
 	}
-	e.UpdateLifecycle(lifecycle, by, t.now)
-	affected, err := u.saveLifecycleWithStages(ctx, e, expected, t.now, mode.guard(), func(context.Context) error { return nil })
+	affected, err := u.saveLifecycleWithStages(ctx, e, expected, t.now, mode.guard(), record)
 	if err != nil {
 		return err
 	}
@@ -455,20 +501,8 @@ func (u *EventUseCase) writeEventRun(ctx context.Context, t runTarget, w eventMo
 	return nil
 }
 
-// requireReservationRoom refuses a schedule the laboratory cannot hold; nothing is saved by the check.
-func (u *EventUseCase) requireReservationRoom(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID) error {
-	fitter, ok := u.resourceGate.(reservationFitter)
-	if !ok {
-		return nil
-	}
-	if err := fitter.CheckEventReservationFit(ctx, eventID, lifecycle, by); err != nil {
-		if errors.Is(err, calModel.ErrReservationConflict.Err()) {
-			return eventModel.ErrEventRunNoCapacity.Err()
-		}
-		return err
-	}
-	return nil
-}
+// errRunNotWritten: the guarded statement of the run wrote no row (a lost race, a late cancel, an end that has passed).
+var errRunNotWritten = errors.New("the run was not written")
 
 // afterRunChange follows a run change that is already committed. It never fails the call: the run has started, so an
 // error (the laboratory does not answer, the organizer's connection went away) is logged and the background sync repeats
@@ -502,7 +536,8 @@ func (u *EventUseCase) repairRunReservation(ctx context.Context, e eventModel.Ev
 	}
 }
 
-// CancelRun takes a press back while more than a second is left before T0 by the clock of the database; the write
+// CancelRun takes a press back (the reservation window is not narrowed: a start only ever widened it, so the wider window
+// stays and costs nothing) while more than a second is left before T0 by the clock of the database; the write
 // itself checks it under the row lock, so a cancel and T0 cannot both happen.
 func (u *EventUseCase) CancelRun(ctx context.Context, eventID uuid.UUID, in RunPartInput, by uuid.UUID) (RunStateView, error) {
 	return retryModified(func() (RunStateView, error) {
@@ -514,7 +549,7 @@ func (u *EventUseCase) CancelRun(ctx context.Context, eventID uuid.UUID, in RunP
 		if err != nil {
 			return RunStateView{}, err
 		}
-		if err = u.writeRun(ctx, t, next, by, modeCancel); err != nil {
+		if err = u.writeRun(ctx, t, next, by, modeCancel, runNote{}); err != nil {
 			return RunStateView{}, err
 		}
 		u.afterRunChange(ctx, eventID)
@@ -537,10 +572,58 @@ func (u *EventUseCase) ExtendRun(ctx context.Context, eventID uuid.UUID, in RunE
 		if err != nil {
 			return RunStateView{}, err
 		}
-		if err = u.writeRun(ctx, t, next, by, modeExtend); err != nil {
+		if err = u.writeRun(ctx, t, next, by, modeExtend, runNote{minutes: in.Minutes}); err != nil {
 			return RunStateView{}, err
 		}
 		u.afterRunChange(ctx, eventID)
 		return u.GetRunState(context.WithoutCancel(ctx), eventID)
 	})
+}
+
+// runNote is what a run entry of the log says besides the schedule: a start although machines were not ready (with how many
+// tasks and stands), and how long an extension was.
+type runNote struct {
+	startAnyway                 bool
+	unpublished, standsNotReady int
+	minutes                     int
+}
+
+// runEntry is the entry of the log of a press, a cancel or an extension of the event (t.part nil) or of a part: the
+// moments before and after, no names (a part is named by its id and its label).
+func runEntry(t runTarget, w eventModel.RunWindow, by uuid.UUID, mode runMode, note runNote) eventJournalModel.Entry {
+	entry := eventJournalModel.Entry{EventID: t.e.ID, ActorID: by, ObjectType: eventJournalModel.ObjectEvent, ObjectID: t.e.ID,
+		Before: eventJournalModel.Facts{}, After: eventJournalModel.Facts{}}
+	if t.part != nil {
+		entry.ObjectType, entry.ObjectID, entry.ObjectLabel = eventJournalModel.ObjectStage, t.part.ID, t.part.Name
+	}
+	moment := func(facts eventJournalModel.Facts, name string, at *time.Time) {
+		if at != nil {
+			facts[name] = timeFact(at)
+		}
+	}
+	end := func(win eventModel.RunWindow) *time.Time { return win.EndAt }
+	switch mode {
+	case modePress:
+		entry.Action = eventJournalModel.ActionRunStarted
+		start, finish := t.window.StartAt, end(t.window)
+		entry.Before["start_at"] = timeFact(&start)
+		moment(entry.Before, "end_at", finish)
+		moment(entry.After, "started_at", w.StartedAt)
+		moment(entry.After, "start_at", &w.StartAt)
+		moment(entry.After, "end_at", end(w))
+		entry.After["start_anyway"] = note.startAnyway
+		if note.startAnyway {
+			entry.After["unpublished_tasks"], entry.After["stands_not_ready"] = note.unpublished, note.standsNotReady
+		}
+	case modeCancel:
+		entry.Action = eventJournalModel.ActionRunCancelled
+		moment(entry.Before, "started_at", t.window.StartedAt)
+		moment(entry.After, "start_at", &w.StartAt)
+	case modeExtend:
+		entry.Action = eventJournalModel.ActionRunExtended
+		moment(entry.Before, "end_at", end(t.window))
+		moment(entry.After, "end_at", end(w))
+		entry.After["minutes"] = note.minutes
+	}
+	return entry
 }

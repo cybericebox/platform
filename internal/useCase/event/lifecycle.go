@@ -183,8 +183,7 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 	if u.uow == nil {
 		return 0, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
-	changed, err := eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now)
-	if err != nil {
+	if _, err = eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now); err != nil {
 		return 0, err
 	}
 	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
@@ -192,7 +191,28 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 		return 0, err
 	}
 	defer unit.Restore()
+	affected, err := u.saveLifecycleIn(txCtx, txRepo, e, expected, now, guard, record)
+	if err != nil || affected == 0 {
+		return 0, err
+	}
+	if err = unit.Save(); err != nil {
+		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
+	}
+	return affected, nil
+}
+
+// saveLifecycleIn is the write of the schedule on a transaction the caller owns: the stages that follow it, the
+// lifecycle row (under guard) and the retention that depends on it. The caller commits.
+func (u *EventUseCase) saveLifecycleIn(txCtx context.Context, txRepo IRepository, e eventModel.Event, expected, now time.Time, guard runGuard, record func(context.Context) error) (int64, error) {
 	stageRepo := eventStageRepo.New(txRepo)
+	stages, err := stageRepo.List(txCtx, e.ID)
+	if err != nil {
+		return 0, err
+	}
+	changed, err := eventModel.PlanStageLifecycle(stages, e.Lifecycle.StartAt, e.Lifecycle.FinishAt, e.ArchiveAt, now)
+	if err != nil {
+		return 0, err
+	}
 	if u.lifecycleControls {
 		if _, err = txRepo.LockEventForLabSourceChange(txCtx, e.ID); err != nil {
 			return 0, err
@@ -231,9 +251,6 @@ func (u *EventUseCase) saveLifecycleWithStages(ctx context.Context, e eventModel
 	}
 	if err = record(txCtx); err != nil {
 		return 0, err
-	}
-	if err = unit.Save(); err != nil {
-		return 0, model.ErrPlatform.WithError(err).WithMessage("Failed to update event lifecycle").Err()
 	}
 	return affected, nil
 }

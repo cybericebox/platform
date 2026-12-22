@@ -376,6 +376,30 @@ func (u *ResourceCalendarUseCase) inTx(ctx context.Context, fn func(ctx context.
 	})
 }
 
+// inTxWait is inTx with a bound on the wait for the calendar lock: a lock not free within wait is ErrCalendarBusy and the
+// transaction is rolled back (wait 0: wait as long as it takes, like inTx).
+func (u *ResourceCalendarUseCase) inTxWait(ctx context.Context, wait time.Duration, fn func(ctx context.Context, s Store) error) error {
+	if wait <= 0 {
+		return u.inTx(ctx, fn)
+	}
+	return u.tx.Do(ctx, func(ctx context.Context, s Store) error {
+		if limiter, ok := s.(interface {
+			LimitLockWait(ctx context.Context, wait time.Duration) error
+		}); ok {
+			if err := limiter.LimitLockWait(ctx, wait); err != nil {
+				return platformErr(err, "Failed to bound the calendar lock wait")
+			}
+		}
+		if err := s.Lock(ctx); err != nil {
+			if repositoryTools.IsLockNotAvailable(err) {
+				return ErrCalendarBusy
+			}
+			return platformErr(err, "Failed to lock the resource calendar")
+		}
+		return fn(ctx, s)
+	})
+}
+
 // others filters out the reservation itself.
 func others(all []*calModel.Reservation, self uuid.UUID) []*calModel.Reservation {
 	out := make([]*calModel.Reservation, 0, len(all))

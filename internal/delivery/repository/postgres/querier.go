@@ -2079,8 +2079,6 @@ type Querier interface {
 	LockExerciseImportUpload(ctx context.Context, id uuid.UUID) (MediaUpload, error)
 	// Serializes the "one active test lab per user" check and insert of one owner until the transaction ends.
 	LockExerciseTestDeploysOf(ctx context.Context, owner string) error
-	// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
-	// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
 	// Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 	// transaction ends: no two admissions see the same free room.
 	LockResourceCalendar(ctx context.Context) error

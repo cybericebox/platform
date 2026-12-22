@@ -21,6 +21,12 @@ type reservationShortener interface {
 	ShortenEventReservation(ctx context.Context, eventID uuid.UUID, newEnd time.Time, by uuid.UUID) (oldEnd time.Time, err error)
 }
 
+// reservationRunner is the optional part of the resource gate that writes a run on the transaction of the calendar decision
+// that moves the reservation window (see ResourceCalendarUseCase.RunWithReservation).
+type reservationRunner interface {
+	RunWithReservation(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID, write func(ctx context.Context, tx any) error) (handled bool, err error)
+}
+
 // reservationFitter is the optional part of the resource gate that moves the reservation window to the schedule the event
 // has now (a start pressed earlier, an end extended).
 type reservationFitter interface {

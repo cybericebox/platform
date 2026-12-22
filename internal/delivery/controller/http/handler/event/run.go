@@ -57,6 +57,8 @@ type runStateResponse struct {
 	Event     runPartResponse      `json:"Event"`
 	Parts     []runPartResponse    `json:"Parts"`
 	Readiness runReadinessResponse `json:"Readiness"`
+	// ReservationConflict: the laboratory has no room for the schedule the event has now (a start the sync could not repair).
+	ReservationConflict bool `json:"ReservationConflict"`
 }
 
 type pressRunRequest struct {
@@ -87,7 +89,7 @@ func toRunPartResponse(v eventUseCase.RunPartView) runPartResponse {
 
 func toRunStateResponse(v eventUseCase.RunStateView) runStateResponse {
 	out := runStateResponse{Now: v.Now, Event: toRunPartResponse(v.Event), Parts: make([]runPartResponse, 0, len(v.Parts)),
-		Readiness: runReadinessResponse{Ready: v.Readiness.Ready, UnpublishedTasks: v.Readiness.UnpublishedTasks, UnpublishedTaskNames: v.Readiness.UnpublishedTaskNames, StandsNotReady: v.Readiness.StandsNotReady, Teams: v.Readiness.Teams}}
+		ReservationConflict: v.ReservationConflict, Readiness: runReadinessResponse{Ready: v.Readiness.Ready, UnpublishedTasks: v.Readiness.UnpublishedTasks, UnpublishedTaskNames: v.Readiness.UnpublishedTaskNames, StandsNotReady: v.Readiness.StandsNotReady, Teams: v.Readiness.Teams}}
 	for _, p := range v.Parts {
 		out.Parts = append(out.Parts, toRunPartResponse(p))
 	}

@@ -44,6 +44,11 @@ type EventReservationInput struct {
 	// Lifecycle is the schedule the event is about to have; the window and its bounds are judged against it instead of the
 	// stored one (a press or an extension is checked before it is written).
 	Lifecycle *eventModel.Lifecycle
+	// LockWait bounds the wait for the calendar lock (0: no bound); a lock not free in time is ErrCalendarBusy.
+	LockWait time.Duration
+	// OnSaved runs inside the transaction, after the reservation is saved and before it commits, with the handle of the
+	// transaction (the same queries): a caller's write that must commit with the window or not at all.
+	OnSaved func(ctx context.Context, tx any) error
 }
 
 // eventWindow is the window of an event. By default it is relative to the event: StartLead before the start (the
@@ -129,7 +134,7 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 		result ReservationResult
 		raised []alarmEvent
 	)
-	err = u.inTx(ctx, func(ctx context.Context, s Store) error {
+	err = u.inTxWait(ctx, in.LockWait, func(ctx context.Context, s Store) error {
 		existing, getErr := s.GetEventReservation(ctx, eventID)
 		if getErr != nil && !notFound(getErr) {
 			return platformErr(getErr, "Failed to read the event reservation")
@@ -251,6 +256,15 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 			}
 		}
 		result.Saved = true
+		if in.OnSaved != nil {
+			var handle any
+			if h, ok := s.(interface{ Underlying() any }); ok {
+				handle = h.Underlying()
+			}
+			if err = in.OnSaved(ctx, handle); err != nil {
+				return err
+			}
+		}
 		if err = u.splitParts(ctx, s, r, in.ForceShrink, now); err != nil {
 			return err
 		}

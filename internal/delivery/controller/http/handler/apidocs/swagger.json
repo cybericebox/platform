@@ -38393,6 +38393,10 @@
                 },
                 "Readiness": {
                     "$ref": "#/definitions/event.runReadinessResponse"
+                },
+                "ReservationConflict": {
+                    "description": "ReservationConflict: the laboratory has no room for the schedule the event has now (a start the sync could not repair).",
+                    "type": "boolean"
                 }
             }
         },

@@ -454,6 +454,20 @@ func (q *Queries) GetResourceReservation(ctx context.Context, id uuid.UUID) (Res
 	return i, err
 }
 
+const limitLockWait = `-- name: LimitLockWait :exec
+
+SELECT set_config('lock_timeout', ($1::int)::text || 'ms', true)
+`
+
+// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
+// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
+// Bounds the wait for any lock of this transaction (the calendar lock first): a start that must not hang on another
+// decision gives up with lock_not_available instead.
+func (q *Queries) LimitLockWait(ctx context.Context, waitMs int32) error {
+	_, err := q.db.Exec(ctx, limitLockWait, waitMs)
+	return err
+}
+
 const listActiveResourceTestLabHolds = `-- name: ListActiveResourceTestLabHolds :many
 SELECT id, owner_id, via, reservation_id, cpu_millicores, memory_bytes, starts_at, expires_at, snapshot_quota_bytes, event_id, group_name FROM resource_test_lab_holds WHERE expires_at > $1 OR event_id IS NOT NULL ORDER BY starts_at, id
 `
@@ -922,12 +936,9 @@ func (q *Queries) ListResourceReservationsInWindow(ctx context.Context, arg List
 }
 
 const lockResourceCalendar = `-- name: LockResourceCalendar :exec
-
 SELECT pg_advisory_xact_lock(hashtextextended('resource-calendar', 0))
 `
 
-// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
-// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
 // Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 // transaction ends: no two admissions see the same free room.
 func (q *Queries) LockResourceCalendar(ctx context.Context) error {

@@ -367,6 +367,13 @@ func (*laboratoryGate) HoldsForAllTeams(context.Context, uuid.UUID, resourcesMod
 	return nil
 }
 
+func (g *laboratoryGate) RunWithReservation(context.Context, uuid.UUID, eventModel.Lifecycle, uuid.UUID, func(context.Context, any) error) (bool, error) {
+	if g.checkErr != nil {
+		return true, g.checkErr
+	}
+	return false, nil
+}
+
 func (g *laboratoryGate) CheckEventReservationFit(context.Context, uuid.UUID, eventModel.Lifecycle, uuid.UUID) error {
 	return g.checkErr
 }

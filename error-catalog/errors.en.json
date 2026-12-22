@@ -536,6 +536,7 @@
   "71188": "The event is not in a state to be started",
   "71189": "This type of part is not available yet",
   "71190": "The laboratory has no room for the longer window: keep the end time",
+  "71191": "The calendar is busy with another start: try again",
   "71201": "Participation type cannot be changed after publication",
   "71211": "Team size cannot be changed after publication",
   "71301": "Registration is closed for this event",

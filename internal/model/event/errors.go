@@ -175,6 +175,9 @@ var (
 	// ErrEventStageKindUnsupported: a part of the type Attack-Defense can be stored, but the game does not exist yet.
 	ErrEventStageKindUnsupported = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("This type of part is not available yet").WithDetailCode(89)
+	// ErrEventRunBusy: another decision holds the resource calendar; nothing was written, try again.
+	ErrEventRunBusy = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+			WithMessage("The calendar is busy with another start: try again").WithDetailCode(91)
 	// ErrEventRunNoCapacity: the laboratory cannot hold the machines for the longer window.
 	ErrEventRunNoCapacity = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("The laboratory has no room for the longer window: keep the end time").WithDetailCode(90)
