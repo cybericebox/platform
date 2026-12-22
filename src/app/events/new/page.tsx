@@ -32,7 +32,8 @@ export default function NewEventPage() {
   const [managersError, setManagersError] = useState<{ cause: unknown } | null>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const [infrastructure, setInfrastructure] = useState(true)
+  // The choice of the person or of the copied event; null: none, the default follows the connected cluster.
+  const [infrastructure, setInfrastructure] = useState<boolean | null>(null)
   // "Copy from an event": the schedule, the settings and the organizers of an existing event; name and tag stay new.
   const [sources, setSources] = useState<EventRow[]>([])
   const [copyFrom, setCopyFrom] = useState("")
@@ -50,8 +51,8 @@ export default function NewEventPage() {
     setDraft((current) => ({ ...current, Name: current.Name || t("admin.events.create.copyName", { name: source.Name || source.Tag }), AvailableFrom: isoToLocal(source.AvailableFrom), ArchiveAt: isoToLocal(source.ArchiveAt) }))
     if (source.InfrastructureAllowed !== undefined) setInfrastructure(source.InfrastructureAllowed)
   }
-  // null = unknown (no infrastructure.read or the status request failed):
-  // keep the choice enabled and let the backend validate it.
+  // null = unknown (still loading, no infrastructure.read or the status request failed):
+  // nothing is sent and the backend turns it on only when a cluster is connected.
   const [infrastructureAvailable, setInfrastructureAvailable] = useState<boolean | null>(null)
   const canReadInfrastructure = can("infrastructure.read")
 
@@ -61,7 +62,6 @@ export default function NewEventPage() {
     getInfrastructureAvailable().then((available) => {
       if (!active) return
       setInfrastructureAvailable(available)
-      if (!available) setInfrastructure(false)
     }).catch(() => {})
     return () => { active = false }
   }, [canReadInfrastructure])
@@ -90,7 +90,7 @@ export default function NewEventPage() {
         Tag: draft.Tag,
         AvailableFrom: localToIso(draft.AvailableFrom),
         ArchiveAt: draft.ArchiveAt ? localToIso(draft.ArchiveAt) : null,
-        InfrastructureAllowed: infrastructure,
+        ...(infrastructureAvailable === null ? {} : { InfrastructureAllowed: infrastructureAvailable && (infrastructure ?? true) }),
         ...(copyFrom ? { CopyFromEventID: copyFrom } : {}),
       })
       setCreated(saved)
@@ -121,7 +121,7 @@ export default function NewEventPage() {
           <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.availableFrom")} <span className="text-destructive" aria-hidden="true">*</span></label><FieldHelp text={t("admin.events.field.availableFromHelp")} /></div><FieldValidation label={t("admin.events.field.availableFrom")} error={fields.AvailableFrom}><DateTimePicker value={draft.AvailableFrom} onChange={(value) => { setFields((current) => ({ ...current, AvailableFrom: "" })); setDraft({ ...draft, AvailableFrom: value }) }} aria-label={t("admin.events.field.availableFrom")} /></FieldValidation></div>
           <div className="space-y-1.5"><div className="flex items-center gap-1.5"><label className="text-sm font-medium">{t("admin.events.field.archiveAt")}</label><FieldHelp text={t("admin.events.field.archiveAtHelp")} /></div><FieldValidation label={t("admin.events.field.archiveAt")} error={fields.ArchiveAt}><DateTimePicker value={draft.ArchiveAt} onChange={(value) => { setFields((current) => ({ ...current, ArchiveAt: "" })); setDraft({ ...draft, ArchiveAt: value }) }} aria-label={t("admin.events.field.archiveAt")} allowClear /></FieldValidation></div>
         </div>
-        <div className="space-y-1.5"><div className="flex items-center gap-1.5"><div className="flex items-center gap-2"><Switch id="new-event-infrastructure" checked={infrastructure} onCheckedChange={setInfrastructure} disabled={infrastructureAvailable === false} /><label htmlFor="new-event-infrastructure" className="text-sm leading-snug cursor-pointer select-none">{t("admin.events.field.infrastructure")}</label></div><FieldHelp text={t("admin.events.field.infrastructureHelp")} /></div>{fields.InfrastructureAllowed && <p role="alert" className="text-xs text-destructive">{fields.InfrastructureAllowed}</p>}{infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}</p>}</div>
+        {canReadInfrastructure && <div className="space-y-1.5"><div className="flex items-center gap-1.5"><div className="flex items-center gap-2"><Switch id="new-event-infrastructure" checked={infrastructureAvailable === true && (infrastructure ?? true)} onCheckedChange={setInfrastructure} disabled={infrastructureAvailable !== true} /><label htmlFor="new-event-infrastructure" className="text-sm leading-snug cursor-pointer select-none">{t("admin.events.field.infrastructure")}</label></div><FieldHelp text={t("admin.events.field.infrastructureHelp")} /></div>{fields.InfrastructureAllowed && <p role="alert" className="text-xs text-destructive">{fields.InfrastructureAllowed}</p>}{infrastructureAvailable === false && <p className="text-xs text-muted-foreground">{t("admin.events.field.infrastructureUnavailable")}</p>}</div>}
         <div className="flex justify-end gap-2"><Button asChild type="button" variant="outline"><Link href="/events">{t("admin.events.dialog.cancel")}</Link></Button><Button type="submit" busy={busy} busyLabel={t("busy.creating")} disabled={!draft.Name.trim() || !draft.Tag.trim() || !draft.AvailableFrom}>{t("admin.events.dialog.submit")}</Button></div>
       </form>
     </CardContent></Card> : <>
