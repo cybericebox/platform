@@ -94,6 +94,7 @@ var eventSessionRoutes = map[string]eventSessionRule{
 	"GET /api/events/:id/results":                              eventSessionPath,
 	"GET /api/events/:id/results/changes":                      eventSessionPath,
 	"GET /api/events/:id/results/live":                         eventSessionPath,
+	"GET /api/events/:id/results/screen":                       eventSessionPath,
 	"GET /api/events/:id/results/team":                         eventSessionPath,
 	"GET /api/events/:id/results/participation":                eventSessionPath,
 	"GET /api/events/:id/content/pages":                        eventSessionPath,

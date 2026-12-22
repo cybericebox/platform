@@ -405,6 +405,10 @@ func (f fakeUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, 
 	}
 	return eventUseCase.ResultsSnapshotView{}, nil
 }
+func (fakeUseCase) ResultsPageScreen(context.Context, uuid.UUID, eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error) {
+	return eventUseCase.LiveScreenView{}, nil
+}
+
 func (f fakeUseCase) ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error) {
 	if f.block != nil {
 		return f.block(ctx, eventID, ref, access)

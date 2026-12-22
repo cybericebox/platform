@@ -8827,6 +8827,13 @@ definitions:
         type: integer
       ResultsAvailability:
         type: string
+      ResultsPage:
+        description: |-
+          ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
+          for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
+        type: string
+      ResultsPageOwn:
+        type: boolean
       ShowFinishCountdown:
         type: boolean
       ShowStartCountdown:
@@ -29977,6 +29984,33 @@ paths:
               type: object
       summary: 'Get the caller''s participation statistics: own team results, members''
         contributions and solves'
+      tags:
+      - events-self
+  /events/{id}/results/screen:
+    get:
+      description: The event identity and the layout the built-in page draws (table
+        and, per settings, chart); the numbers come from GET /events/{id}/results
+        without a block. 404 while the event has its own published page with a results
+        block; the results settings decide who reads it.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventself.liveScreenResponse'
+              type: object
+      summary: The built-in results page of the event
       tags:
       - events-self
   /events/{id}/results/team:

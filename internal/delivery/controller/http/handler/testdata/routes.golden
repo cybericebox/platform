@@ -458,6 +458,7 @@ GET    /api/events/:id/results | gate: events.results.read(public) | layers: - |
 GET    /api/events/:id/results/changes | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
 GET    /api/events/:id/results/live | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
 GET    /api/events/:id/results/participation | gate: self | layers: eventself.touchPresence | keys: anyOf(event.labs.moderator-team.use,(participant)) @ event(:id)
+GET    /api/events/:id/results/screen | gate: events.results.read(public) | layers: - | keys: - @ public(scoreboard,results) data(event.scoreboard.read)
 GET    /api/events/:id/results/team | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/run/live | gate: self | layers: eventself.touchPresence | keys: (participant) @ event(:id)
 GET    /api/events/:id/solution-attempts | gate: events.solution-attempts.read | layers: - | keys: event.attempts.read @ platform data(event.attempts.answers.read)

@@ -20713,6 +20713,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/results/screen": {
+            "get": {
+                "description": "The event identity and the layout the built-in page draws (table and, per settings, chart); the numbers come from GET /events/{id}/results without a block. 404 while the event has its own published page with a results block; the results settings decide who reads it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "The built-in results page of the event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventself.liveScreenResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/results/team": {
             "get": {
                 "produces": [
@@ -46822,6 +46863,13 @@ const docTemplate = `{
                 },
                 "ResultsAvailability": {
                     "type": "string"
+                },
+                "ResultsPage": {
+                    "description": "ResultsPage: the slug of the organizers' own results page this reader may open; \"\" when there is none or it is not\nfor them. ResultsPageOwn: an own page exists, so the built-in results page is off.",
+                    "type": "string"
+                },
+                "ResultsPageOwn": {
+                    "type": "boolean"
                 },
                 "ShowFinishCountdown": {
                     "type": "boolean"

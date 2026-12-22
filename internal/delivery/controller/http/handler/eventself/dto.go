@@ -666,6 +666,10 @@ type participantEventInfoResponse struct {
 	HintChargeMode string `json:"HintChargeMode"`
 	// BoardView: how the board is drawn: list | tiles. A setting of the event.
 	BoardView string `json:"BoardView"`
+	// ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
+	// for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
+	ResultsPage    string `json:"ResultsPage"`
+	ResultsPageOwn bool   `json:"ResultsPageOwn"`
 }
 
 func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) participantEventInfoResponse {
@@ -675,7 +679,7 @@ func toParticipantEventInfoResponse(v eventUseCase.ParticipantEventInfoView) par
 		participation = &value
 	}
 	return participantEventInfoResponse{
-		EventID: v.EventID, UseVPN: v.UseVPN, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
+		EventID: v.EventID, UseVPN: v.UseVPN, ResultsPage: v.ResultsPage.Slug, ResultsPageOwn: v.ResultsPage.Own, CanViewResults: v.CanViewResults, ResultsAvailability: string(v.ResultsAvailability), CanViewParticipants: v.CanViewParticipants,
 		Participation: participation, RealName: v.RealName, Pseudonym: v.Pseudonym, DisplayName: v.DisplayName,
 		AllowPseudonyms: v.AllowPseudonyms, PseudonymEditable: v.PseudonymEditable, TeamID: v.TeamID, TeamAdmitted: v.TeamAdmitted,
 		MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
@@ -724,6 +728,10 @@ type publicEventInfoResponse struct {
 	FinishCountdownMinutes int32 `json:"FinishCountdownMinutes"`
 	// FinishCountdownMode: before_end | from_start (see the manage config).
 	FinishCountdownMode string `json:"FinishCountdownMode"`
+	// ResultsPage: the slug of the organizers' own results page this reader may open; "" when there is none or it is not
+	// for them. ResultsPageOwn: an own page exists, so the built-in results page is off.
+	ResultsPage    string `json:"ResultsPage"`
+	ResultsPageOwn bool   `json:"ResultsPageOwn"`
 }
 
 func toPublicEventInfoResponse(v eventUseCase.EventInfoView) publicEventInfoResponse {
@@ -737,6 +745,8 @@ func toPublicEventInfoResponse(v eventUseCase.EventInfoView) publicEventInfoResp
 		StartTime: v.StartTime, FinishTime: v.FinishTime, Status: int32(v.Status),
 		Participation:       participation,
 		Registration:        int32(v.Registration),
+		ResultsPage:         v.ResultsPage.Slug,
+		ResultsPageOwn:      v.ResultsPage.Own,
 		CanViewResults:      v.ResultsAvailability == eventUseCase.ResultsAvailable,
 		ResultsAvailability: string(v.ResultsAvailability),
 		CanViewParticipants: v.ParticipantsVisibility == eventConfigModel.VisibilityPublic,

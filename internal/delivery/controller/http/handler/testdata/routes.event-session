@@ -459,6 +459,7 @@ GET /api/events/:id/results | event
 GET /api/events/:id/results/changes | event
 GET /api/events/:id/results/live | event
 GET /api/events/:id/results/participation | event
+GET /api/events/:id/results/screen | event
 GET /api/events/:id/results/team | event
 GET /api/events/:id/run/live | event
 GET /api/events/:id/solution-attempts | refused
