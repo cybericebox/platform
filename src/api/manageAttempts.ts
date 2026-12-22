@@ -4,6 +4,8 @@ import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {localToISO} from "@/components/ui/dateTimePicker";
 import {list} from "@/api/wire";
+import {addSortParams} from "@/components/event/manage/journalSort";
+import type {TableSort} from "@/components/event/manage/tableFilterModel";
 
 const id = z.string().uuid();
 const attemptSchema = z.object({
@@ -28,7 +30,7 @@ const attemptSchema = z.object({
     BigTaskName: z.string().nullish().transform(value => value ?? ""),
     DecidedByName: z.string().optional(),
 });
-const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
+const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: z.string().optional()});
 const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
 
 export type ManageAttempt = z.infer<typeof attemptSchema>;
@@ -78,8 +80,10 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
-export function getManageAttempts(eventID: string, filters: AttemptFilters, cursor: string | null, pageSize = attemptPageSizes[0]) {
-    return request(eventID, `solution-attempts?${attemptQueryParams(filters, cursor, pageSize)}`, pageSchema);
+export function getManageAttempts(eventID: string, filters: AttemptFilters, cursor: string | null, pageSize = attemptPageSizes[0], sort?: TableSort) {
+    const params = attemptQueryParams(filters, cursor, pageSize);
+    addSortParams(params, sort);
+    return request(eventID, `solution-attempts?${params}`, pageSchema);
 }
 
 // “Annul solve”: rejects every accepted attempt of the team+challenge

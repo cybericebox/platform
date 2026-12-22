@@ -16,8 +16,12 @@ import {DetailRecipient, MailErrorText, MailRecipient} from "./MailJournalParts"
 import {useManager} from "./ManagerShell";
 import {ManageTable, ManageTablePagination, useCursorPages} from "./ManageTable";
 import {formatDateTime, zoneOffset} from "@/utils/dateTime";
+import {SortHeader} from "./TableFilters";
+import {useTableState} from "./useTableState";
+import {newestFirst, serverSort} from "./journalSort";
 
 const all = "all";
+const sortColumns = ["time", "recipient", "type", "status", "transport", "attempts"];
 
 const typeTitle = (type: string) => mailJournalTypeLabel(type, value => signalLabel(value).title);
 
@@ -28,10 +32,16 @@ export function MailJournal() {
     const eventID = event.EventID;
     const [filters, setFilters] = useState<MailJournalFilters>(emptyMailJournalFilters);
     const pages = useCursorPages();
+    // The order lives in the address; the server sorts the whole log. Another order is another list: its first page.
+    const table = useTableState([], newestFirst);
+    const sort = serverSort(table.sort, sortColumns);
+    const sortKey = `${sort.key} ${sort.desc}`;
+    const [listed, setListed] = useState(sortKey);
+    if (listed !== sortKey) {setListed(sortKey); pages.reset();}
     const [detail, setDetail] = useState<MailJournalItem | null>(null);
     const query = useQuery({
-        queryKey: ["event-manage-mail-journal", eventID, filters, pages.cursor, pages.pageSize],
-        queryFn: () => getEventMailJournal(eventID, filters, pages.cursor, pages.pageSize),
+        queryKey: ["event-manage-mail-journal", eventID, filters, sortKey, pages.cursor, pages.pageSize],
+        queryFn: () => getEventMailJournal(eventID, filters, pages.cursor, pages.pageSize, sort),
         refetchOnWindowFocus: false, placeholderData: keepPreviousData,
     });
     const filtered = filters.type !== null || filters.status !== null || filters.result !== null || filters.transport !== null || filters.channel !== emptyMailJournalFilters.channel;
@@ -51,6 +61,8 @@ export function MailJournal() {
     const statusOptions = [{value: all, label: t("manage.mail.journal.allStatuses")}, ...mailDispatchStatuses.map(value => ({value, label: t(`manage.mail.journal.status.${value}`)}))];
     const resultOptions = [{value: all, label: t("manage.mail.journal.allResults")}, ...(["done", "error", "deferred"] as const).map(value => ({value, label: mailResultLabels[value]}))];
 
+    const head = (column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={sort} onSort={table.setSort} />;
+
     const toolbar = <>
         <EventSelect ariaLabel={t("manage.mail.journal.typeLabel")} value={filters.type ?? all} options={typeOptions} onValueChange={value => changeFilters({type: value === all ? null : value})} />
         <EventSelect ariaLabel={t("manage.mail.journal.statusLabel")} value={filters.status ?? all} options={statusOptions} onValueChange={value => changeFilters({status: value === all ? null : value})} />
@@ -65,12 +77,12 @@ export function MailJournal() {
         <ManageTable cards event={event} state={state} busy={busy} loadingLabel={t("manage.mail.journal.loading")} emptyMessage={t(filtered ? "manage.mail.journal.emptyFiltered" : "manage.mail.journal.empty")}
             errorMessage={t("manage.mail.journal.loadError")} onRetry={() => void query.refetch()} error={query.error} toolbar={toolbar}
             head={<tr>
-                <th scope="col">{t("manage.mail.journal.col.time", {zone: zoneOffset()})}</th>
-                <th scope="col">{t("manage.mail.journal.col.recipient")}</th>
-                <th scope="col">{t("manage.mail.journal.col.type")}</th>
-                <th scope="col">{t("manage.mail.journal.col.status")}</th>
-                {email && <th scope="col">{t("manage.mail.journal.col.transport")}</th>}
-                <th scope="col" className="ib-num">{t("manage.mail.journal.col.attempts")}</th>
+                {head("time", t("manage.mail.journal.col.time", {zone: zoneOffset()}))}
+                {head("recipient", t("manage.mail.journal.col.recipient"))}
+                {head("type", t("manage.mail.journal.col.type"))}
+                {head("status", t("manage.mail.journal.col.status"))}
+                {email && head("transport", t("manage.mail.journal.col.transport"))}
+                {head("attempts", t("manage.mail.journal.col.attempts"), true)}
                 <th scope="col"><span className="ib-sr">{t("manage.mail.journal.col.details")}</span></th>
             </tr>}
             footer={<ManageTablePagination event={event} page={pages.page} pageSize={pages.pageSize} total={query.data?.Total ?? 0} hasNext={!!query.data?.NextCursor} busy={busy}
