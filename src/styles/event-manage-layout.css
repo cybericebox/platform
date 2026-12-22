@@ -32,6 +32,9 @@ input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-ou
 /* A grid or flex item never grows to its widest table or chart: an «auto» track would take the content's min-content
    width and push the toolbar and the page past the screen (participants, analytics). Wide content scrolls in its own box. */
 .event-manage-shell .ib-admin-shell__scroll :is(.ib-tabpanel,[role="tabpanel"],.event-manage-section){min-width:0}
+/* The scroll area holds what is absolute inside it (hidden legends and labels): outside it they stretched the shell, and
+   scrolling a field into view moved the header and the menu away with no way back. */
+.event-manage-shell .ib-admin-shell__scroll{position:relative}
 .event-manage-shell :is(.event-manage-heading,.event-manage-heading__actions){min-width:0;flex-wrap:wrap}
 .event-manage-shell .event-manage-heading>div{min-width:0;overflow-wrap:anywhere}
 

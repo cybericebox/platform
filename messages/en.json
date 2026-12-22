@@ -2295,6 +2295,8 @@
   "manage.eventJournal.fact.manual_finish_at": "finished by hand",
   "manage.eventJournal.fact.publish_at": "publication",
   "manage.eventJournal.fact.start_at": "start",
+  "manage.eventJournal.fact.started_at": "started",
+  "manage.eventJournal.fact.end_at": "end",
   "manage.eventJournal.fact.tag_changed": "address changed",
   "manage.eventJournal.fact.withdraw_at": "withdrawal",
   "manage.eventJournal.fact.floor_percent": "threshold, %",

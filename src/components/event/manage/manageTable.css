@@ -105,18 +105,27 @@ tr.is-locked{background:var(--ib-soft)}
 }
 /* Cards keep sorting: the sortable column names stay as a row of buttons above the cards. */
 @container event-manage-table (max-width:560px){
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto;border-bottom:1px solid var(--ib-line)}
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead>tr{display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-4);padding:var(--ib-3) var(--ib-4)}
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th{display:none;position:static;padding:0;border:0}
-  .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th[aria-sort]{display:flex;align-items:center;gap:var(--ib-1);min-height:32px}
+  /* The head is the same while loading, empty and filled, so nothing under it moves when the rows arrive. */
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead{position:static;display:block;width:auto;height:auto;overflow:visible;clip:auto;border-bottom:1px solid var(--ib-line)}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead>tr{display:flex;flex-wrap:wrap;gap:var(--ib-1) var(--ib-4);padding:var(--ib-3) var(--ib-4)}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead th{display:none;position:static;padding:0;border:0}
+  .event-manage-table .event-manage-table__scroll>table:has(th[aria-sort])>thead th[aria-sort]{display:flex;align-items:center;gap:var(--ib-1);min-height:32px}
+  .event-manage-table__scroll>table.is-state:not(:has(th[aria-sort]))>thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* The state takes the room of the rows: a column of the head and the body, the body the rest. */
+  .event-manage-table__scroll>table.is-state{display:flex;flex-direction:column;min-width:0;height:100%}
+  .event-manage-table__scroll>table.is-state>tbody{display:flex;flex:1 1 auto;flex-direction:column}
+  .event-manage-table__scroll>table.is-state>tbody>tr{display:flex;flex:1 1 auto;flex-direction:column}
+  .event-manage-table .event-manage-table__scroll>table.is-state>tbody>tr>td.event-manage-table__state{display:flex;flex:1 1 auto;flex-direction:column;justify-content:center}
 }
-/* On a phone rows scroll with the page: in a fixed-height block a tall toolbar leaves the rows no height at all.
+/* On a phone the block is as tall as its toolbar, rows and foot, and the rows scroll with the page: a list with its own
+   scroll holds the finger inside. Loading, empty and error take a tall room, so the rows that arrive do not push much.
    A table without cards still scrolls sideways. */
 @media(max-width:640px){
   /* Stronger than a page's own fixed table height. */
   html .event-manage-table.event-manage-table{height:auto}
   .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}
   .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
+  html .event-manage-table__scroll>table.is-state{height:var(--event-analytics-table-h,70dvh)}
 }
 
 /* fit: the block is as tall as its rows, the page scrolls. */

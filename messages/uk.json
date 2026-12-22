@@ -2295,6 +2295,8 @@
   "manage.eventJournal.fact.manual_finish_at": "завершено вручну",
   "manage.eventJournal.fact.publish_at": "публікація",
   "manage.eventJournal.fact.start_at": "початок",
+  "manage.eventJournal.fact.started_at": "запущено",
+  "manage.eventJournal.fact.end_at": "кінець",
   "manage.eventJournal.fact.tag_changed": "адресу змінено",
   "manage.eventJournal.fact.withdraw_at": "зняття з публікації",
   "manage.eventJournal.fact.floor_percent": "поріг, %",

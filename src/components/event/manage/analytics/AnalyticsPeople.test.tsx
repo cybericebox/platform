@@ -88,10 +88,17 @@ describe("Registration answers", () => {
 });
 
 describe("Participants", () => {
+    it("holds the place of the counters while the numbers are on their way", () => {
+        globalThis.fetch = vi.fn(() => new Promise<Response>(() => undefined)) as typeof fetch;
+        renderWith(<ParticipantsSections tiles />);
+        const tiles = screen.getByRole("region", {name: "Ключові числа"});
+        expect(tiles.querySelectorAll(".event-analytics-stat")).toHaveLength(4);
+    });
+
     it("shows the funnel, registrations, team fill, answers and the drop-off list", async () => {
         const calls = mockApi(participants());
         renderWith(<ParticipantsSections tiles />);
-        await screen.findByRole("region", {name: "Ключові числа"});
+        await screen.findByText("Ірина Коваль");
         const funnel = screen.getByRole("region", {name: "Воронка участі"});
         expect(within(funnel).getByTestId("chart").getAttribute("data-points")).toBe("6");
         expect(screen.getByRole("region", {name: "Реєстрації за днями"})).toBeTruthy();
@@ -122,7 +129,7 @@ describe("Participants", () => {
     it("searches the drop-off list and says so when nobody matches", async () => {
         mockApi(participants());
         renderWith(<ParticipantsSections tiles />);
-        await screen.findByRole("region", {name: "Ключові числа"});
+        await screen.findByText("Ірина Коваль");
         const dropoff = screen.getByRole("region", {name: "Затверджені без жодної спроби"});
         fireEvent.change(within(dropoff).getByRole("searchbox"), {target: {value: "zzz"}});
         expect(within(dropoff).getByText("Нікого не знайдено")).toBeTruthy();
@@ -138,7 +145,7 @@ describe("Participants", () => {
             Answers: {Respondents: 0, Questions: []}, DropOff: {Total: 0, Rows: []},
         }));
         renderWith(<ParticipantsSections tiles />);
-        await screen.findByRole("region", {name: "Ключові числа"});
+        await screen.findByText("Ще немає учасників");
         const funnel = screen.getByRole("region", {name: "Воронка участі"});
         expect(within(funnel).getByText("Ще немає учасників")).toBeTruthy();
         expect(screen.queryByRole("region", {name: "Заповнення команд"})).toBeNull();

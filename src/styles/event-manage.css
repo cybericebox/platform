@@ -96,6 +96,10 @@
 .event-manage-heading__actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ib-2)}
 /* The line under the title of the results table is long: it wraps beside the actions instead of pushing them down. */
 .event-manage-results .event-manage-heading>div:first-child{flex:1 1 320px}
+/* A phone stacks the heading: there the 320px would be a height, an empty field under the title. */
+@media(max-width:640px){.event-manage-results .event-manage-heading>div:first-child{flex-basis:auto}}
+/* The freeze bar stands above the table and is known with the results only: until then one loader holds the room. */
+.event-results-loading{display:flex;flex-direction:column;justify-content:center;min-height:max(360px,60dvh);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg);background:var(--ib-surface)}
 .event-manage-icon-action{display:grid;place-items:center;width:var(--ib-control-h);height:var(--ib-control-h);padding:0}
 .event-manage-eyebrow{margin-bottom:var(--ib-2);color:var(--ib-accent);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
 .event-manage-planned{max-width:880px;margin:0 auto}
