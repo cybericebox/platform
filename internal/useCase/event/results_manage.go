@@ -6,19 +6,16 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
-	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/mailRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	signalModel "github.com/cybericebox/backend/internal/model/signal"
 )
 
 // GetResultsSettings is the moderator "results settings" read.
@@ -52,14 +49,11 @@ func (u *EventUseCase) UpdateResultsSettings(ctx context.Context, eventID uuid.U
 	return u.resultsSettingsView(ctx, cfg)
 }
 
-// SetResultsOpened ends the freeze ("open results") or restores it.
-// Opening announces participant.event.results_published (participants and
-// managers, Activity), but only while the participants can see the results.
+// SetResultsOpened ends the freeze ("open results") or restores it. It tells nobody: the organizers send the notice
+// themselves (SendResultsNotice).
 func (u *EventUseCase) SetResultsOpened(ctx context.Context, eventID uuid.UUID, opened bool, by uuid.UUID) (ResultsSettingsView, error) {
 	now := time.Now()
-	var newlyOpened bool
 	cfg, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionResultsOpened, func(c *eventConfigModel.EventConfig) error {
-		newlyOpened = opened && c.Results.OpenedAt == nil
 		c.SetResultsOpened(opened, now, by)
 		return nil
 	})
@@ -69,32 +63,7 @@ func (u *EventUseCase) SetResultsOpened(ctx context.Context, eventID uuid.UUID, 
 	if err = u.announceScoreboardReload(ctx, eventID, now); err != nil {
 		return ResultsSettingsView{}, err
 	}
-	if newlyOpened {
-		u.publishResultsOpened(ctx, eventID, cfg.ScoreboardVisibility)
-	}
 	return u.resultsSettingsView(ctx, cfg)
-}
-
-// publishResultsOpened is best-effort: the results are already open, so a
-// failed announcement is logged, not returned. While the participants cannot
-// see the results (unpublished, not started, hidden) the notice is noise.
-func (u *EventUseCase) publishResultsOpened(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility) {
-	if u.signalPublishers == nil || u.uow == nil {
-		return
-	}
-	e, err := u.events.GetByID(ctx, eventID)
-	if err == nil && !participantsSeeResults(visibility, e.Lifecycle, time.Now()) {
-		return
-	}
-	if err == nil {
-		payload := signalModel.EventNoticePayload{ScopeEventID: e.ID, EventTag: e.Tag, EventName: e.Name, EventURL: u.eventURL(e.Tag)}
-		err = u.publishNotice(ctx, signalModel.TypeParticipantEventResultsPublished, &payload, func(context.Context, *mailRepo.Repository) error {
-			return nil
-		})
-	}
-	if err != nil {
-		log.Error().Err(err).Str("event_id", eventID.String()).Msg("Failed to announce opened results")
-	}
 }
 
 // participantsSeeResults: the event is running or finished and its results
@@ -120,7 +89,11 @@ func (u *EventUseCase) resultsSettingsView(ctx context.Context, cfg eventConfigM
 		return ResultsSettingsView{}, err
 	}
 	s := cfg.Results
-	return ResultsSettingsView{UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
+	sentAt, recipients, err := u.resultsNotice(ctx, cfg.EventID)
+	if err != nil {
+		return ResultsSettingsView{}, err
+	}
+	return ResultsSettingsView{NoticeSentAt: sentAt, NoticeRecipients: recipients, UpdatedAt: cfg.UpdatedAt, ScoreboardVisibility: cfg.ScoreboardVisibility, FreezeEnabled: s.FreezeEnabled, FreezeMinutes: s.FreezeMinutes, FreezeEndMode: s.FreezeEndMode.OrDefault(), LiveFreeze: s.LiveFreeze,
 		FreezeBannerText: s.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(s.FreezeBannerLevel),
 		ChartEnabled: s.ChartEnabled, ChartTeams: s.ChartTeams, RowsLimit: s.RowsLimit, OpenedAt: s.OpenedAt, Freeze: freezeView(s, finish, time.Now()),
 		SolvesVisibility: s.SolvesVisibility.OrDefault(), ShowOwnPoints: s.ShowOwnPoints, ResultsDetail: s.ResultsDetail.OrDefault(), TeamDetail: s.TeamDetail.OrDefault()}, nil

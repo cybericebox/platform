@@ -409,6 +409,7 @@ GET    /api/events/:id/manage/results | keys: event.scoreboard.read @ event(:id)
 GET    /api/events/:id/manage/results-settings | keys: event.scoreboard.read @ event(:id) | data: - | A.3 #358
 PUT    /api/events/:id/manage/results-settings | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #359
 GET    /api/events/:id/manage/results/export.csv | keys: event.export @ event(:id) | data: event.attempts.answers.read | A.3 #360
+POST   /api/events/:id/manage/results/notice | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #361
 PUT    /api/events/:id/manage/results/opened | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #361
 GET    /api/events/:id/manage/run | keys: event.read @ event(:id) | data: - | A.3 #N45
 POST   /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | data: - | A.3 #N49

@@ -41,6 +41,8 @@ type Queries interface {
 	MarkEventStartReminderSent(ctx context.Context, arg postgres.MarkEventStartReminderSentParams) error
 	ListEventsDueFinishedNotice(ctx context.Context, nowAt pgtype.Timestamptz) ([]postgres.ListEventsDueFinishedNoticeRow, error)
 	MarkEventFinishedNotified(ctx context.Context, arg postgres.MarkEventFinishedNotifiedParams) error
+	GetResultsNotice(ctx context.Context, eventID uuid.UUID) (postgres.GetResultsNoticeRow, error)
+	MarkResultsNoticeSent(ctx context.Context, arg postgres.MarkResultsNoticeSentParams) (int64, error)
 	ListInvitationExpiryCandidates(ctx context.Context, nowAt time.Time) ([]postgres.ListInvitationExpiryCandidatesRow, error)
 	MarkInvitationExpiredNotified(ctx context.Context, arg postgres.MarkInvitationExpiredNotifiedParams) (int64, error)
 }
@@ -388,4 +390,11 @@ func nullable(v *uuid.UUID) uuid.NullUUID {
 		return uuid.NullUUID{}
 	}
 	return uuid.NullUUID{UUID: *v, Valid: true}
+}
+
+// MarkResultsNoticeSent records that the notice about the results goes out now; false: it was sent already.
+func (r *Repository) MarkResultsNoticeSent(ctx context.Context, eventID, by uuid.UUID, now time.Time) (bool, error) {
+	written, err := r.q.MarkResultsNoticeSent(ctx, postgres.MarkResultsNoticeSentParams{EventID: eventID,
+		SentAt: pgtype.Timestamptz{Time: now, Valid: true}, SentBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}})
+	return written > 0, err
 }

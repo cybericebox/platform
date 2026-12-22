@@ -1051,6 +1051,10 @@ type ResultsSettingsView struct {
 	RowsLimit            *int32
 	OpenedAt             *time.Time
 	Freeze               ResultsFreezeView
+	// NoticeSentAt: when the organizers sent the notice "the results are published"; nil: not sent. NoticeRecipients is
+	// how many people it reaches, by the rules of its delivery.
+	NoticeSentAt     *time.Time
+	NoticeRecipients int
 	// The participant visibility settings (applied to participants at once; staff and the live screen see everything).
 	SolvesVisibility eventConfigModel.SolvesVisibility
 	ShowOwnPoints    bool

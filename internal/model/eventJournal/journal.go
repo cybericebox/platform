@@ -53,6 +53,7 @@ const (
 	ActionRequirementWaived         = "requirements.waived"
 	ActionResultsSettings           = "results.settings_updated"
 	ActionResultsOpened             = "results.opened"
+	ActionResultsNoticeSent         = "results.notice_sent"
 	ActionExerciseVisibility        = "tasks.visibility_updated"
 	ActionChallengeHintCosts        = "hints.costs_updated"
 	ActionChallengeUpdated          = "tasks.challenge_updated"

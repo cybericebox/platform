@@ -395,6 +395,7 @@ GET    /api/events/:id/manage/results | gate: self | layers: event.requireRead |
 GET    /api/events/:id/manage/results-settings | gate: self | layers: event.requireRead | keys: event.scoreboard.read @ event(:id)
 PUT    /api/events/:id/manage/results-settings | gate: self | layers: event.requireManage | keys: event.scoreboard.update @ event(:id)
 GET    /api/events/:id/manage/results/export.csv | gate: self | layers: event.requireExport | keys: event.export @ event(:id) data(event.attempts.answers.read)
+POST   /api/events/:id/manage/results/notice | gate: self | layers: event.requireManage | keys: event.scoreboard.update @ event(:id)
 PUT    /api/events/:id/manage/results/opened | gate: self | layers: event.requireManage | keys: event.scoreboard.update @ event(:id)
 GET    /api/events/:id/manage/run | gate: self | layers: event.requireRead | keys: event.read @ event(:id)
 POST   /api/events/:id/manage/run/extend | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)

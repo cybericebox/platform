@@ -164,6 +164,22 @@ func (q *Queries) GetPlatformSMTPProvider(ctx context.Context, id uuid.UUID) (Ma
 	return i, err
 }
 
+const getResultsNotice = `-- name: GetResultsNotice :one
+SELECT results_notice_sent_at, results_notice_sent_by FROM event_mail_settings WHERE event_id = $1
+`
+
+type GetResultsNoticeRow struct {
+	ResultsNoticeSentAt pgtype.Timestamptz `json:"results_notice_sent_at"`
+	ResultsNoticeSentBy uuid.NullUUID      `json:"results_notice_sent_by"`
+}
+
+func (q *Queries) GetResultsNotice(ctx context.Context, eventID uuid.UUID) (GetResultsNoticeRow, error) {
+	row := q.db.QueryRow(ctx, getResultsNotice, eventID)
+	var i GetResultsNoticeRow
+	err := row.Scan(&i.ResultsNoticeSentAt, &i.ResultsNoticeSentBy)
+	return i, err
+}
+
 const insertPlatformSMTPProvider = `-- name: InsertPlatformSMTPProvider :one
 WITH claimed AS (
     UPDATE notification_dispatch_targets t
@@ -543,6 +559,30 @@ type MarkPlatformSMTPUsedParams struct {
 func (q *Queries) MarkPlatformSMTPUsed(ctx context.Context, arg MarkPlatformSMTPUsedParams) error {
 	_, err := q.db.Exec(ctx, markPlatformSMTPUsed, arg.At, arg.ID)
 	return err
+}
+
+const markResultsNoticeSent = `-- name: MarkResultsNoticeSent :execrows
+INSERT INTO event_mail_settings (event_id, results_notice_sent_at, results_notice_sent_by, updated_at)
+VALUES ($1, $2, $3, $2)
+ON CONFLICT (event_id) DO UPDATE
+    SET results_notice_sent_at = EXCLUDED.results_notice_sent_at,
+        results_notice_sent_by = EXCLUDED.results_notice_sent_by
+    WHERE event_mail_settings.results_notice_sent_at IS NULL
+`
+
+type MarkResultsNoticeSentParams struct {
+	EventID uuid.UUID          `json:"event_id"`
+	SentAt  pgtype.Timestamptz `json:"sent_at"`
+	SentBy  uuid.NullUUID      `json:"sent_by"`
+}
+
+// Once per event: no row is written when the notice was sent already, also by a request that runs at the same time.
+func (q *Queries) MarkResultsNoticeSent(ctx context.Context, arg MarkResultsNoticeSentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markResultsNoticeSent, arg.EventID, arg.SentAt, arg.SentBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const releasePlatformSMTPSend = `-- name: ReleasePlatformSMTPSend :exec

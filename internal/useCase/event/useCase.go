@@ -89,6 +89,9 @@ import (
 // types. The gomock Querier and the real Queries both satisfy it structurally.
 type IRepository interface {
 	eventCopyQueries
+	// The recipients of a notice sent by hand are counted by the rules of its delivery.
+	ListEventManagerUserIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	ListEffectiveEnabledSignalNotificationSubscriptions(context.Context, postgres.ListEffectiveEnabledSignalNotificationSubscriptionsParams) ([]postgres.ListEffectiveEnabledSignalNotificationSubscriptionsRow, error)
 	participantPreviewRepo.Queries
 	platformSettingsRepo.Queries
 	eventLabAllocationRepo.Queries

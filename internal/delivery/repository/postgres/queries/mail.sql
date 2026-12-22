@@ -260,3 +260,15 @@ SET invitation_expired_notified_at = $3
 WHERE event_id = $1
   AND user_id = $2
   AND invitation_expired_notified_at IS NULL;
+
+-- name: GetResultsNotice :one
+SELECT results_notice_sent_at, results_notice_sent_by FROM event_mail_settings WHERE event_id = sqlc.arg(event_id);
+
+-- name: MarkResultsNoticeSent :execrows
+-- Once per event: no row is written when the notice was sent already, also by a request that runs at the same time.
+INSERT INTO event_mail_settings (event_id, results_notice_sent_at, results_notice_sent_by, updated_at)
+VALUES (sqlc.arg(event_id), sqlc.arg(sent_at), sqlc.narg(sent_by), sqlc.arg(sent_at))
+ON CONFLICT (event_id) DO UPDATE
+    SET results_notice_sent_at = EXCLUDED.results_notice_sent_at,
+        results_notice_sent_by = EXCLUDED.results_notice_sent_by
+    WHERE event_mail_settings.results_notice_sent_at IS NULL;
