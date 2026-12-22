@@ -28,8 +28,8 @@ func (a *pickyAgent) DeleteLabClient(ctx context.Context, group, client string) 
 	return a.dropAgent.DeleteLabClient(ctx, group, client)
 }
 
-// A hundred drops that can never be done must not hold back the drops behind them (the pass reads a page of a hundred, oldest first).
-func TestHostile3_DropsThatCanNeverBeDoneDoNotBlockTheOthers(t *testing.T) {
+// A hundred drops that can never be done must not hold back the drops behind them (the pass reads them by pages of a hundred, oldest first).
+func TestLabClientDrops_ThoseThatCanNeverBeDoneDoNotBlockTheOthers(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
 	f.pass(t)
@@ -90,7 +90,7 @@ func (v *vpnRecorder) DeleteConfig(_ context.Context, user uuid.UUID, _ vpnModel
 
 // A late drop (the agent was down) of a person who is by now an approved participant of the event must not delete the stored VPN
 // config of the participant.
-func TestHostile3_ALateDropDoesNotDeleteTheConfigOfAParticipant(t *testing.T) {
+func TestLabClientDrops_ALateDropDoesNotDeleteTheConfigOfAParticipant(t *testing.T) {
 	f := newStandFixture(t)
 	ctx := context.Background()
 	f.pass(t)
