@@ -12,3 +12,9 @@
 .event-mail-technical{margin-top:2px;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-mail-technical summary{cursor:pointer}
 .event-mail-technical code{display:block;margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--ib-font-mono,monospace)}
+
+.event-journal__changes{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--ib-1)}
+.event-journal__changes li{overflow-wrap:anywhere}
+.event-journal__reason{margin:var(--ib-1) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.event-journal__changes+.event-journal__reason{margin-top:var(--ib-2)}
+.event-journal__more{display:flex;justify-content:center;padding:var(--ib-3) 0}
