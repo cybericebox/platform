@@ -736,3 +736,19 @@ func (allowAllProtection) Route(_ authz.Decl, legacy gin.HandlerFunc) gin.Handle
 		}
 	}
 }
+
+// The page answer carries a personal field: a signed-in caller's copy is never cached, and it varies with the credentials.
+func TestPublicPage_PersonalAnswerIsNotShared(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewEventSelfAPIHandler(fakeUseCase{page: func(_ context.Context, _ uuid.UUID, _ string, access eventUseCase.ContentAccess) (eventUseCase.PublicEventPageView, error) {
+		return eventUseCase.PublicEventPageView{AwaitsConfirmation: access.UserID != nil}, nil
+	}}, nil)
+	signedIn := publicGet(h, h.publicPage, "/api/events/x/content/pages/rules", &rbac.Claims{UserID: uuid.Must(uuid.NewV7()), Role: rbac.RoleUser}, "")
+	if signedIn.Header().Get("Cache-Control") != "private, no-store" || !strings.Contains(signedIn.Header().Get("Vary"), "Cookie") || !strings.Contains(signedIn.Body.String(), `"AwaitsConfirmation":true`) {
+		t.Fatalf("signed in: cache %q vary %q body %s", signedIn.Header().Get("Cache-Control"), signedIn.Header().Get("Vary"), signedIn.Body.String())
+	}
+	guest := publicGet(h, h.publicPage, "/api/events/x/content/pages/rules", nil, "")
+	if !strings.Contains(guest.Header().Get("Vary"), "Authorization") || !strings.Contains(guest.Body.String(), `"AwaitsConfirmation":false`) {
+		t.Fatalf("guest: vary %q body %s", guest.Header().Get("Vary"), guest.Body.String())
+	}
+}

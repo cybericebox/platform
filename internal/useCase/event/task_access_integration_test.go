@@ -198,3 +198,28 @@ func TestTaskOfARemovedSetTakesNoAnswers(t *testing.T) {
 	require.Error(t, err)
 	require.Empty(t, f.board(t).Challenges)
 }
+
+// The page tells the person whether it still waits for their confirmation: personal, false for a guest and for staff.
+func TestPublicPageSaysWhetherItAwaitsConfirmation(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	page := f.taskAccessPage(t, "rules")
+	if _, err := f.db.Pool.Exec(ctx, `UPDATE event_pages SET visibility = $2 WHERE id = $1`, page, int16(eventContentModel.PageVisibilityPublic)); err != nil {
+		t.Fatal(err)
+	}
+	read := func(user *uuid.UUID) bool {
+		view, err := f.uc.GetPublicEventPage(ctx, f.eventID, "rules", event.ContentAccess{UserID: user})
+		require.NoError(t, err)
+		return view.AwaitsConfirmation
+	}
+	require.False(t, read(&f.captainID), "a page that blocks nothing waits for nobody")
+	f.gate(t, page, false, "challenge.submit")
+	require.True(t, read(&f.captainID))
+	require.False(t, read(nil), "a guest has nothing to confirm")
+	require.False(t, read(&f.ownerID), "staff have nothing to confirm")
+	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"))
+	require.False(t, read(&f.captainID))
+	require.NoError(t, f.uc.ConfirmEventPage(ctx, f.eventID, f.captainID, "rules"), "a repeat is harmless")
+	f.gate(t, page, true, "challenge.submit")
+	require.True(t, read(&f.captainID), "a new version asks again")
+}

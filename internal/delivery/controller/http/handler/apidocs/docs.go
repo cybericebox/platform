@@ -42211,6 +42211,10 @@ const docTemplate = `{
         "eventself.publicEventPageResponse": {
             "type": "object",
             "properties": {
+                "AwaitsConfirmation": {
+                    "description": "AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.",
+                    "type": "boolean"
+                },
                 "Page": {
                     "$ref": "#/definitions/eventself.publicEventPageContentResponse"
                 },

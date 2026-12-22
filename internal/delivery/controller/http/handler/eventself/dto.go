@@ -376,6 +376,8 @@ type publicEventContentResponse struct {
 type publicEventPageResponse struct {
 	Page      publicEventPageContentResponse `json:"Page"`
 	Variables map[string]any                 `json:"Variables"`
+	// AwaitsConfirmation: the page blocks something and the caller has not confirmed it yet; personal, false for a guest and for staff.
+	AwaitsConfirmation bool `json:"AwaitsConfirmation"`
 }
 type publicEventPageContentResponse struct {
 	Slug     string `json:"Slug"`
@@ -387,6 +389,8 @@ func toPublicEventPageResponse(v eventUseCase.PublicEventPageView) publicEventPa
 	return publicEventPageResponse{
 		Page:      publicEventPageContentResponse{Slug: v.Page.Slug, Title: v.Page.Title, Document: v.Page.Document},
 		Variables: v.Variables,
+
+		AwaitsConfirmation: v.AwaitsConfirmation,
 	}
 }
 

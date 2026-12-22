@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -163,4 +164,26 @@ func TestBoardView_DefaultsToTheListAndFollowsTheSetting(t *testing.T) {
 	info, err := f.uc.GetApprovedParticipantInfo(ctx, f.eventID, f.captainID)
 	require.NoError(t, err)
 	require.Equal(t, eventConfigModel.BoardViewTiles, info.BoardView)
+}
+
+// The cover of a big task is part of what a closed big task shows (its name and cover); a big task that is not on the board of
+// the team gives none. The route is by big task, because a closed one lists no question to hang the cover on.
+func TestBigTaskCover_ClosedTaskShowsItHiddenTaskDoesNot(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	cover := uuid.Must(uuid.NewV7())
+	_, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
+		WHERE id = (SELECT exercise_version_id FROM event_exercises WHERE id = (SELECT event_exercise_id FROM event_challenges WHERE id = $1))`, f.staticChallenge, cover.String())
+	require.NoError(t, err)
+	f.setPlace(t, 2, nil, nil, nil)
+	task := f.mainBigTask(t)
+	require.Equal(t, "closed", task.State)
+	require.NotNil(t, task.CoverURL, "a closed big task shows its cover")
+	// No media store in the test: reaching it means the rule let the cover through.
+	_, _, err = f.uc.StreamOwnBigTaskCover(ctx, f.eventID, f.captainID, task.ID)
+	require.ErrorIs(t, err, mediaModel.ErrMediaStorageNotConfigured.Err())
+	_, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET status = 2 WHERE id = $1`, task.ID)
+	require.NoError(t, err)
+	_, _, err = f.uc.StreamOwnBigTaskCover(ctx, f.eventID, f.captainID, task.ID)
+	require.ErrorIs(t, err, mediaModel.ErrFileNotFound.Err(), "a big task that is not on the board gives no cover")
 }

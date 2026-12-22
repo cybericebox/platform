@@ -38,6 +38,9 @@ type PublicEventContentView struct {
 type PublicEventPageView struct {
 	Page      EventPageView
 	Variables map[string]any
+	// AwaitsConfirmation: the page blocks something and this person has not confirmed it yet. Personal: false for a guest
+	// and for staff, so the answer must never come from a shared cache.
+	AwaitsConfirmation bool
 }
 
 type NavigationPageView struct {
@@ -271,11 +274,12 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 	if err != nil {
 		return PublicEventPageView{}, err
 	}
-	approved := false
+	approved, takesPart := false, false
 	var teamID *uuid.UUID
 	if access.UserID != nil {
 		participant, participantErr := u.participants.Get(ctx, eventID, *access.UserID)
 		approved = participantErr == nil && participant.Status == participantModel.StatusApproved
+		takesPart = participantErr == nil && participant.Status != participantModel.StatusRejected
 		if approved {
 			teamID = participant.TeamID
 		}
@@ -301,7 +305,19 @@ func (u *EventUseCase) GetPublicEventPage(ctx context.Context, eventID uuid.UUID
 	} else if page.Visibility == eventContentModel.PageVisibilityParticipant {
 		content.Variables["event.availableChallengeCount"] = int64(0)
 	}
-	return PublicEventPageView{Page: page, Variables: projectContentVariables(page.Document, content.Variables, page.Visibility)}, nil
+	view := PublicEventPageView{Page: page, Variables: projectContentVariables(page.Document, content.Variables, page.Visibility)}
+	if takesPart {
+		pending, pendingErr := u.pageGates.Pending(ctx, eventID, *access.UserID)
+		if pendingErr != nil {
+			return PublicEventPageView{}, model.ErrPlatform.WithError(pendingErr).WithMessage("Failed to read the pages waiting for a confirmation").Err()
+		}
+		for _, waiting := range pending {
+			if waiting.PageID == page.ID {
+				view.AwaitsConfirmation = true
+			}
+		}
+	}
+	return view, nil
 }
 
 // RequirePublicEventPage is a cheap uncached access check before a caller uses
