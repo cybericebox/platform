@@ -254,7 +254,6 @@ JOIN users author ON author.id = e.created_by
 WHERE (sqlc.arg(search)::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || sqlc.arg(search)::text || '%')
   AND (coalesce(cardinality(sqlc.arg(ids)::uuid[]), 0) = 0 OR author.id = ANY (sqlc.arg(ids)::uuid[]))
-  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid))
 GROUP BY author.id, author.first_name, author.last_name
 ORDER BY exercise_count DESC, lower(COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')), author.id
@@ -271,7 +270,6 @@ LEFT JOIN exercise_versions version ON version.id = CASE WHEN sqlc.narg(viewer_i
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE (sqlc.arg(prefix)::text = ''
     OR left(tag, char_length(sqlc.arg(prefix)::text)) = lower(sqlc.arg(prefix)::text))
-  AND (sqlc.arg(fit)::text = '' OR exercise_version_fit(e.published_version_id) = sqlc.arg(fit)::text)
   AND (sqlc.narg(viewer_id)::uuid IS NULL OR exercise_readable_by(e.id, sqlc.narg(viewer_id)::uuid))
 GROUP BY tag
 ORDER BY exercise_count DESC, tag ASC

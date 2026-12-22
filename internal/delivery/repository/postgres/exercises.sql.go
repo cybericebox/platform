@@ -504,17 +504,15 @@ JOIN users author ON author.id = e.created_by
 WHERE ($1::text = ''
     OR concat_ws(' ', author.first_name, author.last_name) ILIKE '%' || $1::text || '%')
   AND (coalesce(cardinality($2::uuid[]), 0) = 0 OR author.id = ANY ($2::uuid[]))
-  AND ($3::text = '' OR exercise_version_fit(e.published_version_id) = $3::text)
-  AND ($4::uuid IS NULL OR exercise_readable_by(e.id, $4::uuid))
+  AND ($3::uuid IS NULL OR exercise_readable_by(e.id, $3::uuid))
 GROUP BY author.id, author.first_name, author.last_name
 ORDER BY exercise_count DESC, lower(COALESCE(btrim(concat_ws(' ', author.first_name, author.last_name)), '')), author.id
-LIMIT $5
+LIMIT $4
 `
 
 type ListExerciseAuthorsParams struct {
 	Search   string        `json:"search"`
 	Ids      []uuid.UUID   `json:"ids"`
-	Fit      string        `json:"fit"`
 	ViewerID uuid.NullUUID `json:"viewer_id"`
 	LimitVal int32         `json:"limit_val"`
 }
@@ -532,7 +530,6 @@ func (q *Queries) ListExerciseAuthors(ctx context.Context, arg ListExerciseAutho
 	rows, err := q.db.Query(ctx, listExerciseAuthors,
 		arg.Search,
 		arg.Ids,
-		arg.Fit,
 		arg.ViewerID,
 		arg.LimitVal,
 	)
@@ -684,17 +681,15 @@ LEFT JOIN exercise_versions version ON version.id = CASE WHEN $1::uuid IS NULL O
 CROSS JOIN LATERAL unnest(COALESCE(version.tags, e.tags)) AS tag
 WHERE ($2::text = ''
     OR left(tag, char_length($2::text)) = lower($2::text))
-  AND ($3::text = '' OR exercise_version_fit(e.published_version_id) = $3::text)
   AND ($1::uuid IS NULL OR exercise_readable_by(e.id, $1::uuid))
 GROUP BY tag
 ORDER BY exercise_count DESC, tag ASC
-LIMIT $4
+LIMIT $3
 `
 
 type ListExerciseTagsParams struct {
 	ViewerID uuid.NullUUID `json:"viewer_id"`
 	Prefix   string        `json:"prefix"`
-	Fit      string        `json:"fit"`
 	LimitVal int32         `json:"limit_val"`
 }
 
@@ -707,12 +702,7 @@ type ListExerciseTagsRow struct {
 // Prefix matching is literal (%, _ are not LIKE wildcards) and
 // case-insensitive. viewer_id set = count only exercises the viewer may read.
 func (q *Queries) ListExerciseTags(ctx context.Context, arg ListExerciseTagsParams) ([]ListExerciseTagsRow, error) {
-	rows, err := q.db.Query(ctx, listExerciseTags,
-		arg.ViewerID,
-		arg.Prefix,
-		arg.Fit,
-		arg.LimitVal,
-	)
+	rows, err := q.db.Query(ctx, listExerciseTags, arg.ViewerID, arg.Prefix, arg.LimitVal)
 	if err != nil {
 		return nil, err
 	}
