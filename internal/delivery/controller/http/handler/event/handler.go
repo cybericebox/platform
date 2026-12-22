@@ -231,6 +231,7 @@ type (
 		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
 		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
 		SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error
+		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
 		BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error)
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
@@ -548,6 +549,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.getRunPulse)
 		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.pressRun)
 		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
+		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
 		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
 		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
 		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)

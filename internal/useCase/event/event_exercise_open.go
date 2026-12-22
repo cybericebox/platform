@@ -2,8 +2,6 @@ package event
 
 import (
 	"context"
-	"time"
-
 	"github.com/gofrs/uuid"
 
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -69,7 +67,7 @@ func (u *EventUseCase) requireRunningPart(ctx context.Context, eventID uuid.UUID
 		}
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	now := time.Now().UTC()
+	now := u.dbNow(ctx).UTC()
 	if event.Lifecycle.Status(now) != eventModel.LifecycleStarted {
 		return eventExerciseModel.ErrEventExerciseNotRunning.Err()
 	}

@@ -3664,6 +3664,14 @@ definitions:
       Name:
         type: string
     type: object
+  event.openEventExerciseResponse:
+    properties:
+      OpenedAt:
+        description: OpenedAt is the moment of the press by the clock of the database;
+          a second press returns the same moment.
+        type: string
+        x-nullable: true
+    type: object
   event.organizerResponse:
     properties:
       Email:
@@ -22562,6 +22570,38 @@ paths:
               type: object
       summary: 'Customize for the event: switch to the event''s own copy of the catalog
         exercise'
+      tags:
+      - events
+  /events/{id}/manage/exercises/{exerciseID}/open:
+    post:
+      description: Opens a big task that opens by the button, for its teams, once,
+        by the clock of the database; a second press returns the same moment and writes
+        nothing. Works only while the event and the part of the task run. Nothing
+        takes it back.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event exercise attachment ID
+        in: path
+        name: exerciseID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.openEventExerciseResponse'
+              type: object
+      summary: Press the button of a big task
       tags:
       - events
   /events/{id}/manage/exercises/{exerciseID}/placement:

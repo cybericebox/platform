@@ -228,6 +228,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
+POST   /api/events/:id/manage/exercises/:exerciseID/open | gate: self | layers: event.requireManage | keys: event.run.control @ event(:id)
 PUT    /api/events/:id/manage/exercises/:exerciseID/placement | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | gate: self | layers: event.requireManage | keys: event.tasks.update @ event(:id)

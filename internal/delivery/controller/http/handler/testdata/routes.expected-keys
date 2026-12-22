@@ -241,6 +241,7 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/:challengeID/rela
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/order | keys: event.tasks.update @ event(:id) | data: - | A.3 #220
 PUT    /api/events/:id/manage/exercises/:exerciseID/challenges/scoring | keys: event.tasks.update @ event(:id) | data: - | A.3 #221
 POST   /api/events/:id/manage/exercises/:exerciseID/fork | keys: event.tasks.update @ event(:id) | data: - | A.3 #222
+POST   /api/events/:id/manage/exercises/:exerciseID/open | keys: event.run.control @ event(:id) | data: - | not in A.3; override: the button of a big task, once (wave 2); not in A.3 yet
 PUT    /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 POST   /api/events/:id/manage/exercises/:exerciseID/replace | keys: event.tasks.update @ event(:id) | data: - | A.3 #223
 POST   /api/events/:id/manage/exercises/:exerciseID/revert | keys: event.tasks.update @ event(:id) | data: - | A.3 #224
@@ -389,9 +390,9 @@ GET    /api/events/:id/manage/results-settings | keys: event.scoreboard.read @ e
 PUT    /api/events/:id/manage/results-settings | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #359
 GET    /api/events/:id/manage/results/export.csv | keys: event.export @ event(:id) | data: event.attempts.answers.read | A.3 #360
 PUT    /api/events/:id/manage/results/opened | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #361
-GET    /api/events/:id/manage/run/live | keys: event.read @ event(:id) | data: - | not in A.3; override: the stream of the run for staff (wave 2); not in A.3 yet
 GET    /api/events/:id/manage/run | keys: event.read @ event(:id) | data: - | not in A.3; override: the run state of the event and its parts (wave 2, parts of an event); not in A.3 yet
 POST   /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | data: - | not in A.3; override: moves the end later (wave 2); not in A.3 yet
+GET    /api/events/:id/manage/run/live | keys: event.read @ event(:id) | data: - | not in A.3; override: the stream of the run for staff (wave 2); not in A.3 yet
 GET    /api/events/:id/manage/run/pulse | keys: event.read @ event(:id) | data: event.attempts.answers.read | not in A.3; override: the pulse of the running event in one read; answer texts only with the answers key (wave 2); not in A.3 yet
 POST   /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) | data: - | not in A.3; override: the start button of the event or a part (wave 2); not in A.3 yet
 POST   /api/events/:id/manage/run/start/cancel | keys: event.run.control @ event(:id) | data: - | not in A.3; override: takes the press back (wave 2); not in A.3 yet
@@ -407,8 +408,8 @@ POST   /api/events/:id/manage/stages | keys: event.tasks.update @ event(:id) | d
 DELETE /api/events/:id/manage/stages/:stageID | keys: event.tasks.delete @ event(:id) | data: - | A.3 #371
 PUT    /api/events/:id/manage/stages/:stageID | keys: event.tasks.update @ event(:id) | data: - | A.3 #372
 GET    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.read @ event(:id) | data: - | not in A.3; override: who takes part in a part (wave 2); not in A.3 yet
-POST   /api/events/:id/manage/stages/:stageID/teams/copy | keys: event.teams.update @ event(:id) | data: - | not in A.3; override: fills the teams of a part from another part (wave 2); not in A.3 yet
 PUT    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.update @ event(:id) | data: - | not in A.3; override: chooses who takes part in a part (wave 2); not in A.3 yet
+POST   /api/events/:id/manage/stages/:stageID/teams/copy | keys: event.teams.update @ event(:id) | data: - | not in A.3; override: fills the teams of a part from another part (wave 2); not in A.3 yet
 GET    /api/events/:id/manage/team-fields | keys: event.forms.read @ event(:id) | data: - | A.3 #373
 PUT    /api/events/:id/manage/team-fields | keys: event.forms.update @ event(:id) | data: - | A.3 #374
 GET    /api/events/:id/manage/teams | keys: event.teams.read @ event(:id) | data: - | A.3 #375

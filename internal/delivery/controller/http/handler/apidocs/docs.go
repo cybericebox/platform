@@ -10231,6 +10231,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/exercises/{exerciseID}/open": {
+            "post": {
+                "description": "Opens a big task that opens by the button, for its teams, once, by the clock of the database; a second press returns the same moment and writes nothing. Works only while the event and the part of the task run. Nothing takes it back.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Press the button of a big task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.openEventExerciseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/exercises/{exerciseID}/placement": {
             "put": {
                 "description": "The data of the place only: nothing opens or closes by it yet. The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
@@ -37535,6 +37583,16 @@ const docTemplate = `{
                 },
                 "Name": {
                     "type": "string"
+                }
+            }
+        },
+        "event.openEventExerciseResponse": {
+            "type": "object",
+            "properties": {
+                "OpenedAt": {
+                    "description": "OpenedAt is the moment of the press by the clock of the database; a second press returns the same moment.",
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },
