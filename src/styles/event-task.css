@@ -52,6 +52,8 @@
 .ib-cmodal__count{margin-top:var(--ib-1);align-self:flex-end;font-size:var(--ib-fs-12);color:var(--ib-dim)}
 .ib-cmodal__count.is-over{color:var(--ib-danger)}
 .event-task__answer-state{margin-bottom:var(--ib-3)}
-.event-task__last-answer{margin:0 0 var(--ib-2);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r-2,8px);background:var(--ib-sunken,rgba(0,0,0,.04))}
+.event-task__last-answer{margin:0 0 var(--ib-2);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r);background:var(--ib-hover)}
 .event-task__last-answer figcaption{margin:0 0 var(--ib-1);font-size:var(--ib-fs-12);color:var(--ib-dim)}
 .event-task__last-answer p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.event-task__pane .ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text),.ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text){flex-direction:column;align-items:stretch}
+.event-task__pane .ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text)>.ib-btn,.ib-cmodal__flag .ib-cmodal__row:has(.ib-cmodal__text)>.ib-btn{align-self:flex-end;width:auto;min-width:160px}
