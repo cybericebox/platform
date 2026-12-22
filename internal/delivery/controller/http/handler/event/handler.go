@@ -345,6 +345,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
 		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.fairPlayTimeline)
 		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.decideFairPlayCase)
+		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.reviseFairPlayCase)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)

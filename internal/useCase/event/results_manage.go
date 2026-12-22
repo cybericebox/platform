@@ -302,7 +302,7 @@ func (u *EventUseCase) annulSolveIn(txCtx context.Context, txRepo IRepository, e
 			"attempts_rejected": len(accepted)}}); err != nil {
 		return AnnulSolveView{}, err
 	}
-	return AnnulSolveView{TeamID: teamID, ChallengeID: challengeID, Rejected: len(accepted)}, nil
+	return AnnulSolveView{TeamID: teamID, ChallengeID: challengeID, Rejected: len(accepted), AttemptIDs: accepted}, nil
 }
 
 // GetSolutionAttemptsStamp is the change marker of the live attempts journal.

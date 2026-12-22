@@ -10750,7 +10750,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "open or decided",
+                        "description": "open, decided or withdrawn; without it the withdrawn ones are left out",
                         "name": "status",
                         "in": "query"
                     },
@@ -10887,6 +10887,72 @@ const docTemplate = `{
                     },
                     {
                         "description": "the decision",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.fairPlayDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/cases/{caseId}/revision": {
+            "post": {
+                "description": "The jury puts a new decision over the old one of a decided case; a reason is required. The old decision stays in the history, an answer it annulled comes back, the team gets a neutral message that the decision changed. The same key as deciding.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Revise the decision of a case of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "case ID",
+                        "name": "caseId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the new decision",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -36678,6 +36744,13 @@ const docTemplate = `{
                 "DecidedBy": {
                     "type": "string"
                 },
+                "Decisions": {
+                    "description": "Decisions is the history: the first decision and every revision, oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayDecisionResponse"
+                    }
+                },
                 "FactCount": {
                     "type": "integer"
                 },
@@ -36699,11 +36772,18 @@ const docTemplate = `{
                 "Outcome": {
                     "type": "integer"
                 },
+                "PreviousID": {
+                    "type": "string"
+                },
                 "Reason": {
                     "type": "string"
                 },
                 "Rule": {
                     "type": "string"
+                },
+                "Sequence": {
+                    "description": "Sequence counts the cases of one key; PreviousID is the one before (a new fact after a decision opens the next).",
+                    "type": "integer"
                 },
                 "Status": {
                     "type": "string"
@@ -36746,8 +36826,15 @@ const docTemplate = `{
                 "Outcome": {
                     "type": "integer"
                 },
+                "PreviousID": {
+                    "type": "string"
+                },
                 "Rule": {
                     "type": "string"
+                },
+                "Sequence": {
+                    "description": "Sequence counts the cases of one key; PreviousID is the one before (a new fact after a decision opens the next).",
+                    "type": "integer"
                 },
                 "Status": {
                     "type": "string"
@@ -36780,6 +36867,26 @@ const docTemplate = `{
                 },
                 "TeamID": {
                     "description": "TeamID and ChallengeID name the solve to annul (outcome 2): a team of the case and one of its tasks.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayDecisionResponse": {
+            "type": "object",
+            "properties": {
+                "DecidedAt": {
+                    "type": "string"
+                },
+                "DecidedBy": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "type": "integer"
+                },
+                "Reason": {
                     "type": "string"
                 }
             }

@@ -38,7 +38,7 @@ func ForeignFlagCases(hits []ForeignFlagHit) []Case {
 			byKey[key] = c
 			order = append(order, key)
 		}
-		c.Facts = append(c.Facts, Fact{Kind: FactForeignFlagSent, ChallengeID: h.ChallengeID, At: h.At, Payload: map[string]any{
+		c.Facts = append(c.Facts, Fact{Key: "attempt:" + h.AttemptID.String(), Kind: FactForeignFlagSent, ChallengeID: h.ChallengeID, At: h.At, Payload: map[string]any{
 			"attempt_id": h.AttemptID.String(), "owner_challenge_id": h.OwnerChallengeID.String(),
 		}})
 	}
@@ -115,7 +115,7 @@ func RareWrongCases(rows []SharedWrong) []Case {
 		c := Case{Rule: RuleRareWrong, Level: LevelCheck, Key: fmt.Sprintf("%s|%s", pk.a, pk.b),
 			Teams: []CaseTeam{{TeamID: pk.a, Role: RoleSubject}, {TeamID: pk.b, Role: RoleSubject}}}
 		for _, s := range list {
-			c.Facts = append(c.Facts, Fact{Kind: FactRareWrongShared, ChallengeID: s.challenge, At: s.second.FirstAt, Payload: map[string]any{
+			c.Facts = append(c.Facts, Fact{Key: fmt.Sprintf("wrong:%s:%s:%s", s.challenge, s.second.TeamID, s.value), Kind: FactRareWrongShared, ChallengeID: s.challenge, At: s.second.FirstAt, Payload: map[string]any{
 				"value": s.value, "first_team_id": s.first.TeamID.String(), "first_at": s.first.FirstAt.UTC(), "second_team_id": s.second.TeamID.String(),
 			}})
 		}

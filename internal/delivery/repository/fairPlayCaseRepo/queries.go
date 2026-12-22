@@ -14,7 +14,13 @@ type Queries interface {
 	MarkFairPlayCaseScanned(context.Context, postgres.MarkFairPlayCaseScannedParams) error
 	ListFairPlayForeignFlagHits(context.Context, uuid.UUID) ([]postgres.ListFairPlayForeignFlagHitsRow, error)
 	ListFairPlaySharedWrongAnswers(context.Context, uuid.UUID) ([]postgres.ListFairPlaySharedWrongAnswersRow, error)
-	UpsertFairPlayCase(context.Context, postgres.UpsertFairPlayCaseParams) (postgres.UpsertFairPlayCaseRow, error)
+	GetLatestFairPlayCaseByKey(context.Context, postgres.GetLatestFairPlayCaseByKeyParams) (postgres.GetLatestFairPlayCaseByKeyRow, error)
+	CreateFairPlayCase(context.Context, postgres.CreateFairPlayCaseParams) error
+	RefreshFairPlayCase(context.Context, postgres.RefreshFairPlayCaseParams) error
+	WithdrawFairPlayCases(context.Context, postgres.WithdrawFairPlayCasesParams) (int64, error)
+	CreateFairPlayDecision(context.Context, postgres.CreateFairPlayDecisionParams) error
+	GetLastFairPlayDecision(context.Context, uuid.UUID) (postgres.GetLastFairPlayDecisionRow, error)
+	ReviseFairPlayCase(context.Context, postgres.ReviseFairPlayCaseParams) (uuid.UUID, error)
 	DeleteFairPlayCaseFacts(context.Context, uuid.UUID) error
 	CreateFairPlayCaseFact(context.Context, postgres.CreateFairPlayCaseFactParams) error
 	AddFairPlayCaseTeam(context.Context, postgres.AddFairPlayCaseTeamParams) error

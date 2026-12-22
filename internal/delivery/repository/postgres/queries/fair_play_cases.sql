@@ -88,21 +88,45 @@ FROM wrong w
 JOIN shared s ON s.challenge_id = w.challenge_id AND s.value = w.value
 ORDER BY w.challenge_id, w.value, w.first_at;
 
--- name: UpsertFairPlayCase :one
--- Opens the case or, while it is open, refreshes its level and time. A decided case is left as it is. inserted tells a new one.
-INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, opened_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(rule), sqlc.arg(level), sqlc.arg(case_key), sqlc.arg(now), sqlc.arg(now))
-ON CONFLICT (event_id, rule, case_key) DO UPDATE
-    SET level      = CASE WHEN fair_play_cases.status = 'open' THEN EXCLUDED.level ELSE fair_play_cases.level END,
-        updated_at = CASE WHEN fair_play_cases.status = 'open' THEN EXCLUDED.updated_at ELSE fair_play_cases.updated_at END
-RETURNING id, status, (xmax = 0)::boolean AS inserted;
+-- name: GetLatestFairPlayCaseByKey :one
+-- The latest case of one key and the facts every decided case of that key already covers.
+SELECT c.id, c.status, c.sequence,
+       COALESCE((SELECT array_agg(DISTINCT f.fact_key)
+                 FROM fair_play_cases d
+                          JOIN fair_play_case_facts f ON f.case_id = d.id
+                 WHERE d.event_id = c.event_id AND d.rule = c.rule AND d.case_key = c.case_key AND d.status = 'decided'),
+                '{}'::text[])::text[] AS decided_fact_keys
+FROM fair_play_cases c
+WHERE c.event_id = sqlc.arg(event_id) AND c.rule = sqlc.arg(rule) AND c.case_key = sqlc.arg(case_key)
+ORDER BY c.sequence DESC
+LIMIT 1;
+
+-- name: CreateFairPlayCase :exec
+INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, sequence, previous_case_id, opened_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(rule), sqlc.arg(level), sqlc.arg(case_key), sqlc.arg(sequence),
+        sqlc.arg(previous_case_id), sqlc.arg(now), sqlc.arg(now));
+
+-- name: RefreshFairPlayCase :exec
+-- An open case is refreshed; a withdrawn one whose facts came back is open again. A decided case is never touched.
+UPDATE fair_play_cases
+SET level = sqlc.arg(level), updated_at = sqlc.arg(now), status = 'open'
+WHERE id = sqlc.arg(id) AND status IN ('open', 'withdrawn');
+
+-- name: WithdrawFairPlayCases :execrows
+-- Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.
+UPDATE fair_play_cases
+SET status = 'withdrawn', updated_at = sqlc.arg(now)
+WHERE event_id = sqlc.arg(event_id)
+  AND status = 'open'
+  AND rule = ANY (sqlc.arg(rules)::text[])
+  AND NOT (case_key = ANY (sqlc.arg(keys)::text[]));
 
 -- name: DeleteFairPlayCaseFacts :exec
 DELETE FROM fair_play_case_facts WHERE case_id = sqlc.arg(case_id);
 
 -- name: CreateFairPlayCaseFact :exec
-INSERT INTO fair_play_case_facts (id, case_id, kind, challenge_id, at, payload)
-VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.arg(kind), sqlc.arg(challenge_id), sqlc.arg(at), sqlc.arg(payload));
+INSERT INTO fair_play_case_facts (id, case_id, kind, fact_key, challenge_id, at, payload)
+VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.arg(kind), sqlc.arg(fact_key), sqlc.arg(challenge_id), sqlc.arg(at), sqlc.arg(payload));
 
 -- name: AddFairPlayCaseTeam :exec
 INSERT INTO fair_play_case_teams (case_id, team_id, role)
@@ -110,7 +134,7 @@ VALUES (sqlc.arg(case_id), sqlc.arg(team_id), sqlc.arg(role))
 ON CONFLICT (case_id, team_id) DO NOTHING;
 
 -- name: ListFairPlayCases :many
-SELECT c.id, c.rule, c.level, c.status, c.opened_at, c.updated_at, c.outcome, c.decided_at,
+SELECT c.id, c.rule, c.level, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.decided_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
                                  ORDER BY ct.role DESC, ct.team_id)
@@ -120,7 +144,7 @@ SELECT c.id, c.rule, c.level, c.status, c.opened_at, c.updated_at, c.outcome, c.
        (SELECT count(*) FROM fair_play_case_facts f WHERE f.case_id = c.id)::int AS fact_count
 FROM fair_play_cases c
 WHERE c.event_id = sqlc.arg(event_id)
-  AND (sqlc.arg(status)::text = '' OR c.status = sqlc.arg(status)::text)
+  AND ((sqlc.arg(status)::text = '' AND c.status <> 'withdrawn') OR c.status = sqlc.arg(status)::text)
   AND (sqlc.arg(rule)::text = '' OR c.rule = sqlc.arg(rule)::text)
   AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid
     OR EXISTS (SELECT 1 FROM fair_play_case_teams x WHERE x.case_id = c.id AND x.team_id = sqlc.arg(team_id)::uuid))
@@ -128,7 +152,7 @@ ORDER BY (c.status = 'open') DESC, (c.level = 'strong') DESC, c.updated_at DESC,
 LIMIT sqlc.arg(row_limit);
 
 -- name: GetFairPlayCase :one
-SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
+SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
        c.decided_by, c.decided_at, c.team_message, c.team_notified_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
@@ -139,7 +163,12 @@ SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.opened_at, c.u
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', f.kind, 'challenge_id', f.challenge_id, 'at', f.at, 'payload', f.payload)
                                  ORDER BY f.at, f.id)
                  FROM fair_play_case_facts f
-                 WHERE f.case_id = c.id), '[]'::jsonb)::jsonb AS facts
+                 WHERE f.case_id = c.id), '[]'::jsonb)::jsonb AS facts,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', d.kind, 'outcome', d.outcome, 'reason', d.reason, 'decided_by', d.decided_by,
+                                                     'decided_at', d.decided_at)
+                                 ORDER BY d.decided_at, d.id)
+                 FROM fair_play_case_decisions d
+                 WHERE d.case_id = c.id), '[]'::jsonb)::jsonb AS decisions
 FROM fair_play_cases c
 WHERE c.id = sqlc.arg(id) AND c.event_id = sqlc.arg(event_id);
 
@@ -174,3 +203,29 @@ LEFT JOIN event_challenges c ON c.id = tc.event_challenge_id
 WHERE tc.event_id = sqlc.arg(event_id)
   AND tc.event_team_id = ANY (sqlc.arg(team_ids)::uuid[])
 ORDER BY tc.event_challenge_id, s.solved_at;
+
+-- name: CreateFairPlayDecision :exec
+INSERT INTO fair_play_case_decisions (id, case_id, kind, outcome, reason, decided_by, decided_at, team_message,
+                                      annul_team_id, annul_challenge_id, annulled_attempts)
+VALUES (sqlc.arg(id), sqlc.arg(case_id), sqlc.arg(kind), sqlc.arg(outcome), sqlc.arg(reason), sqlc.arg(decided_by),
+        sqlc.arg(decided_at), sqlc.arg(team_message), sqlc.arg(annul_team_id), sqlc.arg(annul_challenge_id), sqlc.arg(annulled_attempts)::uuid[]);
+
+-- name: GetLastFairPlayDecision :one
+SELECT id, kind, outcome, annul_team_id, annul_challenge_id, annulled_attempts
+FROM fair_play_case_decisions
+WHERE case_id = sqlc.arg(case_id)
+ORDER BY decided_at DESC, id DESC
+LIMIT 1;
+
+-- name: ReviseFairPlayCase :one
+-- A decided case takes a new decision over the old one (the old one stays in fair_play_case_decisions).
+UPDATE fair_play_cases
+SET outcome        = sqlc.arg(outcome),
+    outcome_reason = sqlc.arg(reason),
+    decided_by     = sqlc.arg(decided_by),
+    decided_at     = sqlc.arg(now),
+    updated_at     = sqlc.arg(now),
+    team_message   = sqlc.arg(team_message),
+    team_notified_at = NULL
+WHERE id = sqlc.arg(id) AND event_id = sqlc.arg(event_id) AND status = 'decided'
+RETURNING id;

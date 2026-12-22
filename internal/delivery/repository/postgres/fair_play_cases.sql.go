@@ -30,15 +30,47 @@ func (q *Queries) AddFairPlayCaseTeam(ctx context.Context, arg AddFairPlayCaseTe
 	return err
 }
 
+const createFairPlayCase = `-- name: CreateFairPlayCase :exec
+INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, sequence, previous_case_id, opened_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $8)
+`
+
+type CreateFairPlayCaseParams struct {
+	ID             uuid.UUID     `json:"id"`
+	EventID        uuid.UUID     `json:"event_id"`
+	Rule           string        `json:"rule"`
+	Level          string        `json:"level"`
+	CaseKey        string        `json:"case_key"`
+	Sequence       int32         `json:"sequence"`
+	PreviousCaseID uuid.NullUUID `json:"previous_case_id"`
+	Now            time.Time     `json:"now"`
+}
+
+func (q *Queries) CreateFairPlayCase(ctx context.Context, arg CreateFairPlayCaseParams) error {
+	_, err := q.db.Exec(ctx, createFairPlayCase,
+		arg.ID,
+		arg.EventID,
+		arg.Rule,
+		arg.Level,
+		arg.CaseKey,
+		arg.Sequence,
+		arg.PreviousCaseID,
+		arg.Now,
+	)
+	return err
+}
+
 const createFairPlayCaseFact = `-- name: CreateFairPlayCaseFact :exec
-INSERT INTO fair_play_case_facts (id, case_id, kind, challenge_id, at, payload)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO fair_play_case_facts (id, case_id, kind, fact_key, challenge_id, at, payload)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type CreateFairPlayCaseFactParams struct {
 	ID          uuid.UUID     `json:"id"`
 	CaseID      uuid.UUID     `json:"case_id"`
 	Kind        string        `json:"kind"`
+	FactKey     string        `json:"fact_key"`
 	ChallengeID uuid.NullUUID `json:"challenge_id"`
 	At          time.Time     `json:"at"`
 	Payload     []byte        `json:"payload"`
@@ -49,9 +81,48 @@ func (q *Queries) CreateFairPlayCaseFact(ctx context.Context, arg CreateFairPlay
 		arg.ID,
 		arg.CaseID,
 		arg.Kind,
+		arg.FactKey,
 		arg.ChallengeID,
 		arg.At,
 		arg.Payload,
+	)
+	return err
+}
+
+const createFairPlayDecision = `-- name: CreateFairPlayDecision :exec
+INSERT INTO fair_play_case_decisions (id, case_id, kind, outcome, reason, decided_by, decided_at, team_message,
+                                      annul_team_id, annul_challenge_id, annulled_attempts)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11::uuid[])
+`
+
+type CreateFairPlayDecisionParams struct {
+	ID               uuid.UUID     `json:"id"`
+	CaseID           uuid.UUID     `json:"case_id"`
+	Kind             string        `json:"kind"`
+	Outcome          int16         `json:"outcome"`
+	Reason           string        `json:"reason"`
+	DecidedBy        uuid.NullUUID `json:"decided_by"`
+	DecidedAt        time.Time     `json:"decided_at"`
+	TeamMessage      string        `json:"team_message"`
+	AnnulTeamID      uuid.NullUUID `json:"annul_team_id"`
+	AnnulChallengeID uuid.NullUUID `json:"annul_challenge_id"`
+	AnnulledAttempts []uuid.UUID   `json:"annulled_attempts"`
+}
+
+func (q *Queries) CreateFairPlayDecision(ctx context.Context, arg CreateFairPlayDecisionParams) error {
+	_, err := q.db.Exec(ctx, createFairPlayDecision,
+		arg.ID,
+		arg.CaseID,
+		arg.Kind,
+		arg.Outcome,
+		arg.Reason,
+		arg.DecidedBy,
+		arg.DecidedAt,
+		arg.TeamMessage,
+		arg.AnnulTeamID,
+		arg.AnnulChallengeID,
+		arg.AnnulledAttempts,
 	)
 	return err
 }
@@ -105,7 +176,7 @@ func (q *Queries) DeleteFairPlayCaseFacts(ctx context.Context, caseID uuid.UUID)
 }
 
 const getFairPlayCase = `-- name: GetFairPlayCase :one
-SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
+SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
        c.decided_by, c.decided_at, c.team_message, c.team_notified_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
@@ -116,7 +187,12 @@ SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.opened_at, c.u
        COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', f.kind, 'challenge_id', f.challenge_id, 'at', f.at, 'payload', f.payload)
                                  ORDER BY f.at, f.id)
                  FROM fair_play_case_facts f
-                 WHERE f.case_id = c.id), '[]'::jsonb)::jsonb AS facts
+                 WHERE f.case_id = c.id), '[]'::jsonb)::jsonb AS facts,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('kind', d.kind, 'outcome', d.outcome, 'reason', d.reason, 'decided_by', d.decided_by,
+                                                     'decided_at', d.decided_at)
+                                 ORDER BY d.decided_at, d.id)
+                 FROM fair_play_case_decisions d
+                 WHERE d.case_id = c.id), '[]'::jsonb)::jsonb AS decisions
 FROM fair_play_cases c
 WHERE c.id = $1 AND c.event_id = $2
 `
@@ -133,6 +209,8 @@ type GetFairPlayCaseRow struct {
 	Level          string             `json:"level"`
 	CaseKey        string             `json:"case_key"`
 	Status         string             `json:"status"`
+	Sequence       int32              `json:"sequence"`
+	PreviousCaseID uuid.NullUUID      `json:"previous_case_id"`
 	OpenedAt       time.Time          `json:"opened_at"`
 	UpdatedAt      time.Time          `json:"updated_at"`
 	Outcome        pgtype.Int2        `json:"outcome"`
@@ -143,6 +221,7 @@ type GetFairPlayCaseRow struct {
 	TeamNotifiedAt pgtype.Timestamptz `json:"team_notified_at"`
 	Teams          []byte             `json:"teams"`
 	Facts          []byte             `json:"facts"`
+	Decisions      []byte             `json:"decisions"`
 }
 
 func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams) (GetFairPlayCaseRow, error) {
@@ -155,6 +234,8 @@ func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams
 		&i.Level,
 		&i.CaseKey,
 		&i.Status,
+		&i.Sequence,
+		&i.PreviousCaseID,
 		&i.OpenedAt,
 		&i.UpdatedAt,
 		&i.Outcome,
@@ -165,6 +246,77 @@ func (q *Queries) GetFairPlayCase(ctx context.Context, arg GetFairPlayCaseParams
 		&i.TeamNotifiedAt,
 		&i.Teams,
 		&i.Facts,
+		&i.Decisions,
+	)
+	return i, err
+}
+
+const getLastFairPlayDecision = `-- name: GetLastFairPlayDecision :one
+SELECT id, kind, outcome, annul_team_id, annul_challenge_id, annulled_attempts
+FROM fair_play_case_decisions
+WHERE case_id = $1
+ORDER BY decided_at DESC, id DESC
+LIMIT 1
+`
+
+type GetLastFairPlayDecisionRow struct {
+	ID               uuid.UUID     `json:"id"`
+	Kind             string        `json:"kind"`
+	Outcome          int16         `json:"outcome"`
+	AnnulTeamID      uuid.NullUUID `json:"annul_team_id"`
+	AnnulChallengeID uuid.NullUUID `json:"annul_challenge_id"`
+	AnnulledAttempts []uuid.UUID   `json:"annulled_attempts"`
+}
+
+func (q *Queries) GetLastFairPlayDecision(ctx context.Context, caseID uuid.UUID) (GetLastFairPlayDecisionRow, error) {
+	row := q.db.QueryRow(ctx, getLastFairPlayDecision, caseID)
+	var i GetLastFairPlayDecisionRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Outcome,
+		&i.AnnulTeamID,
+		&i.AnnulChallengeID,
+		&i.AnnulledAttempts,
+	)
+	return i, err
+}
+
+const getLatestFairPlayCaseByKey = `-- name: GetLatestFairPlayCaseByKey :one
+SELECT c.id, c.status, c.sequence,
+       COALESCE((SELECT array_agg(DISTINCT f.fact_key)
+                 FROM fair_play_cases d
+                          JOIN fair_play_case_facts f ON f.case_id = d.id
+                 WHERE d.event_id = c.event_id AND d.rule = c.rule AND d.case_key = c.case_key AND d.status = 'decided'),
+                '{}'::text[])::text[] AS decided_fact_keys
+FROM fair_play_cases c
+WHERE c.event_id = $1 AND c.rule = $2 AND c.case_key = $3
+ORDER BY c.sequence DESC
+LIMIT 1
+`
+
+type GetLatestFairPlayCaseByKeyParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	Rule    string    `json:"rule"`
+	CaseKey string    `json:"case_key"`
+}
+
+type GetLatestFairPlayCaseByKeyRow struct {
+	ID              uuid.UUID `json:"id"`
+	Status          string    `json:"status"`
+	Sequence        int32     `json:"sequence"`
+	DecidedFactKeys []string  `json:"decided_fact_keys"`
+}
+
+// The latest case of one key and the facts every decided case of that key already covers.
+func (q *Queries) GetLatestFairPlayCaseByKey(ctx context.Context, arg GetLatestFairPlayCaseByKeyParams) (GetLatestFairPlayCaseByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getLatestFairPlayCaseByKey, arg.EventID, arg.Rule, arg.CaseKey)
+	var i GetLatestFairPlayCaseByKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.Sequence,
+		&i.DecidedFactKeys,
 	)
 	return i, err
 }
@@ -255,7 +407,7 @@ func (q *Queries) ListFairPlayCaseTeamIDs(ctx context.Context, caseID uuid.UUID)
 }
 
 const listFairPlayCases = `-- name: ListFairPlayCases :many
-SELECT c.id, c.rule, c.level, c.status, c.opened_at, c.updated_at, c.outcome, c.decided_at,
+SELECT c.id, c.rule, c.level, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.decided_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
                                  ORDER BY ct.role DESC, ct.team_id)
@@ -265,7 +417,7 @@ SELECT c.id, c.rule, c.level, c.status, c.opened_at, c.updated_at, c.outcome, c.
        (SELECT count(*) FROM fair_play_case_facts f WHERE f.case_id = c.id)::int AS fact_count
 FROM fair_play_cases c
 WHERE c.event_id = $1
-  AND ($2::text = '' OR c.status = $2::text)
+  AND (($2::text = '' AND c.status <> 'withdrawn') OR c.status = $2::text)
   AND ($3::text = '' OR c.rule = $3::text)
   AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid
     OR EXISTS (SELECT 1 FROM fair_play_case_teams x WHERE x.case_id = c.id AND x.team_id = $4::uuid))
@@ -282,16 +434,18 @@ type ListFairPlayCasesParams struct {
 }
 
 type ListFairPlayCasesRow struct {
-	ID        uuid.UUID          `json:"id"`
-	Rule      string             `json:"rule"`
-	Level     string             `json:"level"`
-	Status    string             `json:"status"`
-	OpenedAt  time.Time          `json:"opened_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
-	Outcome   pgtype.Int2        `json:"outcome"`
-	DecidedAt pgtype.Timestamptz `json:"decided_at"`
-	Teams     []byte             `json:"teams"`
-	FactCount int32              `json:"fact_count"`
+	ID             uuid.UUID          `json:"id"`
+	Rule           string             `json:"rule"`
+	Level          string             `json:"level"`
+	Status         string             `json:"status"`
+	Sequence       int32              `json:"sequence"`
+	PreviousCaseID uuid.NullUUID      `json:"previous_case_id"`
+	OpenedAt       time.Time          `json:"opened_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+	Outcome        pgtype.Int2        `json:"outcome"`
+	DecidedAt      pgtype.Timestamptz `json:"decided_at"`
+	Teams          []byte             `json:"teams"`
+	FactCount      int32              `json:"fact_count"`
 }
 
 func (q *Queries) ListFairPlayCases(ctx context.Context, arg ListFairPlayCasesParams) ([]ListFairPlayCasesRow, error) {
@@ -314,6 +468,8 @@ func (q *Queries) ListFairPlayCases(ctx context.Context, arg ListFairPlayCasesPa
 			&i.Rule,
 			&i.Level,
 			&i.Status,
+			&i.Sequence,
+			&i.PreviousCaseID,
 			&i.OpenedAt,
 			&i.UpdatedAt,
 			&i.Outcome,
@@ -541,41 +697,89 @@ func (q *Queries) MarkFairPlayCaseScanned(ctx context.Context, arg MarkFairPlayC
 	return err
 }
 
-const upsertFairPlayCase = `-- name: UpsertFairPlayCase :one
-INSERT INTO fair_play_cases (id, event_id, rule, level, case_key, opened_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
-ON CONFLICT (event_id, rule, case_key) DO UPDATE
-    SET level      = CASE WHEN fair_play_cases.status = 'open' THEN EXCLUDED.level ELSE fair_play_cases.level END,
-        updated_at = CASE WHEN fair_play_cases.status = 'open' THEN EXCLUDED.updated_at ELSE fair_play_cases.updated_at END
-RETURNING id, status, (xmax = 0)::boolean AS inserted
+const refreshFairPlayCase = `-- name: RefreshFairPlayCase :exec
+UPDATE fair_play_cases
+SET level = $1, updated_at = $2, status = 'open'
+WHERE id = $3 AND status IN ('open', 'withdrawn')
 `
 
-type UpsertFairPlayCaseParams struct {
-	ID      uuid.UUID `json:"id"`
-	EventID uuid.UUID `json:"event_id"`
-	Rule    string    `json:"rule"`
-	Level   string    `json:"level"`
-	CaseKey string    `json:"case_key"`
-	Now     time.Time `json:"now"`
+type RefreshFairPlayCaseParams struct {
+	Level string    `json:"level"`
+	Now   time.Time `json:"now"`
+	ID    uuid.UUID `json:"id"`
 }
 
-type UpsertFairPlayCaseRow struct {
-	ID       uuid.UUID `json:"id"`
-	Status   string    `json:"status"`
-	Inserted bool      `json:"inserted"`
+// An open case is refreshed; a withdrawn one whose facts came back is open again. A decided case is never touched.
+func (q *Queries) RefreshFairPlayCase(ctx context.Context, arg RefreshFairPlayCaseParams) error {
+	_, err := q.db.Exec(ctx, refreshFairPlayCase, arg.Level, arg.Now, arg.ID)
+	return err
 }
 
-// Opens the case or, while it is open, refreshes its level and time. A decided case is left as it is. inserted tells a new one.
-func (q *Queries) UpsertFairPlayCase(ctx context.Context, arg UpsertFairPlayCaseParams) (UpsertFairPlayCaseRow, error) {
-	row := q.db.QueryRow(ctx, upsertFairPlayCase,
+const reviseFairPlayCase = `-- name: ReviseFairPlayCase :one
+UPDATE fair_play_cases
+SET outcome        = $1,
+    outcome_reason = $2,
+    decided_by     = $3,
+    decided_at     = $4,
+    updated_at     = $4,
+    team_message   = $5,
+    team_notified_at = NULL
+WHERE id = $6 AND event_id = $7 AND status = 'decided'
+RETURNING id
+`
+
+type ReviseFairPlayCaseParams struct {
+	Outcome     pgtype.Int2        `json:"outcome"`
+	Reason      string             `json:"reason"`
+	DecidedBy   uuid.NullUUID      `json:"decided_by"`
+	Now         pgtype.Timestamptz `json:"now"`
+	TeamMessage string             `json:"team_message"`
+	ID          uuid.UUID          `json:"id"`
+	EventID     uuid.UUID          `json:"event_id"`
+}
+
+// A decided case takes a new decision over the old one (the old one stays in fair_play_case_decisions).
+func (q *Queries) ReviseFairPlayCase(ctx context.Context, arg ReviseFairPlayCaseParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, reviseFairPlayCase,
+		arg.Outcome,
+		arg.Reason,
+		arg.DecidedBy,
+		arg.Now,
+		arg.TeamMessage,
 		arg.ID,
 		arg.EventID,
-		arg.Rule,
-		arg.Level,
-		arg.CaseKey,
-		arg.Now,
 	)
-	var i UpsertFairPlayCaseRow
-	err := row.Scan(&i.ID, &i.Status, &i.Inserted)
-	return i, err
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const withdrawFairPlayCases = `-- name: WithdrawFairPlayCases :execrows
+UPDATE fair_play_cases
+SET status = 'withdrawn', updated_at = $1
+WHERE event_id = $2
+  AND status = 'open'
+  AND rule = ANY ($3::text[])
+  AND NOT (case_key = ANY ($4::text[]))
+`
+
+type WithdrawFairPlayCasesParams struct {
+	Now     time.Time `json:"now"`
+	EventID uuid.UUID `json:"event_id"`
+	Rules   []string  `json:"rules"`
+	Keys    []string  `json:"keys"`
+}
+
+// Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.
+func (q *Queries) WithdrawFairPlayCases(ctx context.Context, arg WithdrawFairPlayCasesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, withdrawFairPlayCases,
+		arg.Now,
+		arg.EventID,
+		arg.Rules,
+		arg.Keys,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

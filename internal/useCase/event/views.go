@@ -1048,6 +1048,8 @@ type ManageResultsSolveView struct {
 type AnnulSolveView struct {
 	TeamID, ChallengeID uuid.UUID
 	Rejected            int
+	// AttemptIDs are the attempts the annulment rejected (a revision of a fair play decision gives them back).
+	AttemptIDs []uuid.UUID
 }
 
 // SolutionAttemptsStampView changes whenever an attempt or a decision is

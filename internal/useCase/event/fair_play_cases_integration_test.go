@@ -34,6 +34,17 @@ func newFairPlayFixture(t *testing.T) *fairPlayFixture {
 	return f
 }
 
+// makeForeignFlag gives Blue's task a flag of its own (the fixture's task has one shared value) and the task a random flag.
+func (f *fairPlayFixture) makeForeignFlag(t *testing.T, value string) {
+	t.Helper()
+	ctx := context.Background()
+	f.send(t, f.captainID, f.staticChallenge, "ICE{wrong}")
+	_, err := f.db.Pool.Exec(ctx, "UPDATE team_challenges SET expected_flag = $3 WHERE event_team_id = $1 AND event_challenge_id = $2", f.blueID, f.staticChallenge, value)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, "UPDATE exercise_versions SET variants = jsonb_set(variants, '{0,tasks,0,check,answer,values}', '[]'::jsonb)")
+	require.NoError(t, err)
+}
+
 func (f *fairPlayFixture) send(t *testing.T, who uuid.UUID, challenge uuid.UUID, answer string) {
 	t.Helper()
 	_, err := f.uc.SubmitChallenge(context.Background(), f.eventID, who, challenge, event.SubmitChallengeInput{Answer: answer, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
@@ -180,4 +191,122 @@ func TestFairPlayRareWrongNeedsThreeTasks(t *testing.T) {
 	_, err = f.uc.FairPlayTimeline(context.Background(), f.eventID, f.blueID, uuid.Must(uuid.NewV7()))
 	require.Error(t, err, "a team of another event or none is refused")
 	require.False(t, errors.Is(err, nil))
+}
+
+// A new fact after a decision opens the next case of the key, linked to the one before; the earlier decision stays as it was.
+func TestFairPlayNewFactAfterADecisionOpensANewCase(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	f.makeForeignFlag(t, "ICE{blue-own-flag-0003}")
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0003}")
+	f.scan(t)
+	first := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, first, 1)
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, first[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing}, f.ownerID)
+	require.NoError(t, err)
+
+	f.scan(t)
+	require.Len(t, f.cases(t, event.FairPlayCaseFilter{}), 1, "nothing new: nothing opens")
+
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0003}")
+	f.scan(t)
+	items := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, items, 2)
+	var next, old event.FairPlayCaseView
+	for _, c := range items {
+		if c.ID == first[0].ID {
+			old = c
+		} else {
+			next = c
+		}
+	}
+	require.Equal(t, "open", next.Status)
+	require.Equal(t, 2, next.Sequence)
+	require.NotNil(t, next.PreviousID)
+	require.Equal(t, first[0].ID, *next.PreviousID)
+	require.Equal(t, 1, next.FactCount, "only what the earlier decision does not cover")
+	require.Equal(t, "decided", old.Status)
+	require.Equal(t, 1, old.FactCount, "the old case keeps its own facts and its decision")
+	require.NotNil(t, old.Outcome)
+}
+
+// A case that can annul only what its facts are about.
+func TestFairPlayAnnulmentNamesATaskOfTheCase(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	f.makeForeignFlag(t, "ICE{blue-own-flag-0004}")
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0004}")
+	f.scan(t)
+	items := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, items, 1)
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeAnswerAnnulled, Reason: "x", TeamID: f.blueID, ChallengeID: f.infraOne}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err(), "a task the facts are not about")
+	require.Equal(t, "open", f.cases(t, event.FairPlayCaseFilter{})[0].Status)
+}
+
+// The jury can be wrong: a revision puts a new decision over the old one, the annulled answer comes back and the team gets a neutral
+// message; the old decision stays in the history.
+func TestFairPlayRevisionBringsTheAnswerBack(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	f.makeForeignFlag(t, "ICE{blue-own-flag-0005}")
+	f.send(t, f.captainID, f.staticChallenge, "ICE{blue-own-flag-0005}") // Blue solves its own task
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0005}")
+	solves := func() int {
+		return f.count(t, "SELECT count(*) FROM team_challenge_solves s JOIN team_challenges tc ON tc.id = s.team_challenge_id WHERE tc.event_team_id = $1 AND tc.event_challenge_id = $2", f.blueID, f.staticChallenge)
+	}
+	require.Equal(t, 1, solves())
+	f.scan(t)
+	items := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, items, 1)
+
+	_, err := f.uc.ReviseFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "x"}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayCaseDecided.Err(), "an open case is decided, not revised")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeAnswerAnnulled, Reason: "handed over", TeamID: f.blueID, ChallengeID: f.staticChallenge}, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, 0, solves())
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReasonInvalid.Err(), "a revision needs a reason")
+	revised, err := f.uc.ReviseFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "the flag was Blue's own"}, f.ownerID)
+	require.NoError(t, err)
+	require.Equal(t, 1, solves(), "the annulled answer is back")
+	require.Equal(t, "decided", revised.Status)
+	require.NotNil(t, revised.Outcome)
+	require.Equal(t, 0, *revised.Outcome)
+	require.NotEmpty(t, revised.TeamMessage, "the team is told, neutrally, that the decision changed")
+	require.Len(t, revised.Decisions, 2)
+	require.Equal(t, "decision", revised.Decisions[0].Kind)
+	require.Equal(t, 2, revised.Decisions[0].Outcome)
+	require.Equal(t, "revision", revised.Decisions[1].Kind)
+	require.Len(t, f.journal(t, event.JournalFilter{Action: "cases.revised"}), 1)
+}
+
+// An open case whose facts are gone is closed by the pass itself, without a decision, and left out of the list.
+func TestFairPlayWithdrawsACaseWhoseFactsAreGone(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	f.makeForeignFlag(t, "ICE{blue-own-flag-0006}")
+	f.send(t, f.redCaptain, f.staticChallenge, "ICE{blue-own-flag-0006}")
+	f.scan(t)
+	require.Len(t, f.cases(t, event.FairPlayCaseFilter{}), 1)
+
+	// Red is hidden: its submissions no longer count
+	_, err := f.uc.SetTeamHidden(ctx, f.eventID, f.redID, true, "left the room")
+	require.NoError(t, err)
+	f.scan(t)
+	require.Empty(t, f.cases(t, event.FairPlayCaseFilter{}), "withdrawn cases are left out by default")
+	gone := f.cases(t, event.FairPlayCaseFilter{Status: "withdrawn"})
+	require.Len(t, gone, 1)
+	require.Nil(t, gone[0].Outcome, "no decision")
+	require.Empty(t, f.journal(t, event.JournalFilter{Action: "cases"}), "and nothing in the journal")
+
+	// the facts come back: the case is open again, not a second one
+	_, err = f.uc.SetTeamHidden(ctx, f.eventID, f.redID, false, "back")
+	require.NoError(t, err)
+	f.scan(t)
+	again := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, again, 1)
+	require.Equal(t, gone[0].ID, again[0].ID)
+	require.Equal(t, "open", again[0].Status)
 }

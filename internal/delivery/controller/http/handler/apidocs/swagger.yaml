@@ -3038,6 +3038,12 @@ definitions:
         type: string
       DecidedBy:
         type: string
+      Decisions:
+        description: 'Decisions is the history: the first decision and every revision,
+          oldest first.'
+        items:
+          $ref: '#/definitions/event.fairPlayDecisionResponse'
+        type: array
       FactCount:
         type: integer
       Facts:
@@ -3052,10 +3058,16 @@ definitions:
         type: string
       Outcome:
         type: integer
+      PreviousID:
+        type: string
       Reason:
         type: string
       Rule:
         type: string
+      Sequence:
+        description: Sequence counts the cases of one key; PreviousID is the one before
+          (a new fact after a decision opens the next).
+        type: integer
       Status:
         type: string
       TeamMessage:
@@ -3083,8 +3095,14 @@ definitions:
         type: string
       Outcome:
         type: integer
+      PreviousID:
+        type: string
       Rule:
         type: string
+      Sequence:
+        description: Sequence counts the cases of one key; PreviousID is the one before
+          (a new fact after a decision opens the next).
+        type: integer
       Status:
         type: string
       Teams:
@@ -3109,6 +3127,19 @@ definitions:
       TeamID:
         description: 'TeamID and ChallengeID name the solve to annul (outcome 2):
           a team of the case and one of its tasks.'
+        type: string
+    type: object
+  event.fairPlayDecisionResponse:
+    properties:
+      DecidedAt:
+        type: string
+      DecidedBy:
+        type: string
+      Kind:
+        type: string
+      Outcome:
+        type: integer
+      Reason:
         type: string
     type: object
   event.fairPlayFactResponse:
@@ -22921,7 +22952,8 @@ paths:
         name: id
         required: true
         type: string
-      - description: open or decided
+      - description: open, decided or withdrawn; without it the withdrawn ones are
+          left out
         in: query
         name: status
         type: string
@@ -23033,6 +23065,50 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Decide a case of fair play
+      tags:
+      - events
+  /events/{id}/manage/fairplay/cases/{caseId}/revision:
+    post:
+      consumes:
+      - application/json
+      description: The jury puts a new decision over the old one of a decided case;
+        a reason is required. The old decision stays in the history, an answer it
+        annulled comes back, the team gets a neutral message that the decision changed.
+        The same key as deciding.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: case ID
+        in: path
+        name: caseId
+        required: true
+        type: string
+      - description: the new decision
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.fairPlayDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.fairPlayCaseDetailResponse'
+              type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Revise the decision of a case of fair play
       tags:
       - events
   /events/{id}/manage/fairplay/timeline:

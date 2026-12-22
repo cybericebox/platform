@@ -40,6 +40,8 @@ type Status string
 const (
 	StatusOpen    Status = "open"
 	StatusDecided Status = "decided"
+	// StatusWithdrawn: a case of the engine whose facts are gone; closed by the pass, without a decision and a message.
+	StatusWithdrawn Status = "withdrawn"
 )
 
 // Outcome is what the jury decided. The numbers are stored.
@@ -83,6 +85,9 @@ const (
 
 // Fact is one derived fact of a case. Payload keys are fixed per kind.
 type Fact struct {
+	// Key says what the fact is about (an attempt, a task and a value), so a later pass tells a new fact from one a decision
+	// already covered.
+	Key         string
 	Kind        string
 	ChallengeID uuid.UUID
 	At          time.Time

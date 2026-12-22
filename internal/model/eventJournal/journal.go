@@ -75,6 +75,7 @@ const (
 	ActionStaffSet              = "staff.set"
 	ActionStaffRemoved          = "staff.removed"
 	ActionCaseDecided           = "cases.decided"
+	ActionCaseRevised           = "cases.revised"
 )
 
 // Object types of an entry.

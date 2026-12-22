@@ -23,6 +23,7 @@ type fairPlayUseCase interface {
 	ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f eventUseCase.FairPlayCaseFilter, limit int) ([]eventUseCase.FairPlayCaseView, error)
 	GetFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	DecideFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
+	ReviseFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error)
 }
 
@@ -34,16 +35,19 @@ type (
 	}
 
 	fairPlayCaseResponse struct {
-		ID        uuid.UUID              `json:"ID"`
-		Rule      string                 `json:"Rule"`
-		Level     string                 `json:"Level"`
-		Status    string                 `json:"Status"`
-		OpenedAt  time.Time              `json:"OpenedAt"`
-		UpdatedAt time.Time              `json:"UpdatedAt"`
-		Outcome   *int                   `json:"Outcome"`
-		DecidedAt *time.Time             `json:"DecidedAt"`
-		Teams     []fairPlayTeamResponse `json:"Teams"`
-		FactCount int                    `json:"FactCount"`
+		ID     uuid.UUID `json:"ID"`
+		Rule   string    `json:"Rule"`
+		Level  string    `json:"Level"`
+		Status string    `json:"Status"`
+		// Sequence counts the cases of one key; PreviousID is the one before (a new fact after a decision opens the next).
+		Sequence   int                    `json:"Sequence"`
+		PreviousID *uuid.UUID             `json:"PreviousID"`
+		OpenedAt   time.Time              `json:"OpenedAt"`
+		UpdatedAt  time.Time              `json:"UpdatedAt"`
+		Outcome    *int                   `json:"Outcome"`
+		DecidedAt  *time.Time             `json:"DecidedAt"`
+		Teams      []fairPlayTeamResponse `json:"Teams"`
+		FactCount  int                    `json:"FactCount"`
 	}
 
 	fairPlayFactResponse struct {
@@ -61,6 +65,16 @@ type (
 		TeamMessage    string                 `json:"TeamMessage"`
 		TeamNotifiedAt *time.Time             `json:"TeamNotifiedAt"`
 		Facts          []fairPlayFactResponse `json:"Facts"`
+		// Decisions is the history: the first decision and every revision, oldest first.
+		Decisions []fairPlayDecisionResponse `json:"Decisions"`
+	}
+
+	fairPlayDecisionResponse struct {
+		Kind      string     `json:"Kind"`
+		Outcome   int        `json:"Outcome"`
+		Reason    string     `json:"Reason"`
+		DecidedBy *uuid.UUID `json:"DecidedBy"`
+		DecidedAt time.Time  `json:"DecidedAt"`
 	}
 
 	fairPlayDecisionRequest struct {
@@ -83,13 +97,17 @@ func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseRespons
 	for _, t := range v.Teams {
 		teams = append(teams, fairPlayTeamResponse{ID: t.ID, Role: t.Role, Name: t.Name})
 	}
-	return fairPlayCaseResponse{ID: v.ID, Rule: v.Rule, Level: v.Level, Status: v.Status, OpenedAt: v.OpenedAt, UpdatedAt: v.UpdatedAt,
+	return fairPlayCaseResponse{ID: v.ID, Rule: v.Rule, Level: v.Level, Status: v.Status, Sequence: v.Sequence, PreviousID: v.PreviousID, OpenedAt: v.OpenedAt, UpdatedAt: v.UpdatedAt,
 		Outcome: v.Outcome, DecidedAt: v.DecidedAt, Teams: teams, FactCount: v.FactCount}
 }
 
 func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCaseDetailResponse, error) {
 	out := fairPlayCaseDetailResponse{fairPlayCaseResponse: toFairPlayCaseResponse(v.FairPlayCaseView), Reason: v.Reason, DecidedBy: v.DecidedBy,
-		TeamMessage: v.TeamMessage, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts))}
+		TeamMessage: v.TeamMessage, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts)),
+		Decisions: make([]fairPlayDecisionResponse, 0, len(v.Decisions))}
+	for _, d := range v.Decisions {
+		out.Decisions = append(out.Decisions, fairPlayDecisionResponse{Kind: d.Kind, Outcome: d.Outcome, Reason: d.Reason, DecidedBy: d.DecidedBy, DecidedAt: d.DecidedAt})
+	}
 	for _, f := range v.Facts {
 		payload := map[string]any{}
 		if len(f.Payload) > 0 {
@@ -108,7 +126,7 @@ func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCa
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
-// @Param status query string false "open or decided"
+// @Param status query string false "open, decided or withdrawn; without it the withdrawn ones are left out"
 // @Param rule query string false "foreign_flag, rare_wrong, report or manual"
 // @Param teamId query string false "cases that concern this team"
 // @Param pageSize query int false "1-200, default 200"
@@ -121,7 +139,7 @@ func (h *Handler) listFairPlayCases(ctx *gin.Context) {
 		return
 	}
 	f := eventUseCase.FairPlayCaseFilter{Status: ctx.Query("status"), Rule: ctx.Query("rule")}
-	if f.Status != "" && f.Status != string(fairPlayCaseModel.StatusOpen) && f.Status != string(fairPlayCaseModel.StatusDecided) {
+	if f.Status != "" && f.Status != string(fairPlayCaseModel.StatusOpen) && f.Status != string(fairPlayCaseModel.StatusDecided) && f.Status != string(fairPlayCaseModel.StatusWithdrawn) {
 		response.AbortWithBadRequest(ctx)
 		return
 	}
@@ -201,7 +219,23 @@ func (h *Handler) getFairPlayCase(ctx *gin.Context) {
 // @Success 200 {object} response.Response{data=fairPlayCaseDetailResponse}
 // @Failure 409 {object} response.Response
 // @Router /events/{id}/manage/fairplay/cases/{caseId}/decision [post]
-func (h *Handler) decideFairPlayCase(ctx *gin.Context) {
+func (h *Handler) decideFairPlayCase(ctx *gin.Context) { h.verdictFairPlayCase(ctx, false) }
+
+// reviseFairPlayCase godoc
+// @Summary Revise the decision of a case of fair play
+// @Description The jury puts a new decision over the old one of a decided case; a reason is required. The old decision stays in the history, an answer it annulled comes back, the team gets a neutral message that the decision changed. The same key as deciding.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param caseId path string true "case ID"
+// @Param body body fairPlayDecisionRequest true "the new decision"
+// @Success 200 {object} response.Response{data=fairPlayCaseDetailResponse}
+// @Failure 409 {object} response.Response
+// @Router /events/{id}/manage/fairplay/cases/{caseId}/revision [post]
+func (h *Handler) reviseFairPlayCase(ctx *gin.Context) { h.verdictFairPlayCase(ctx, true) }
+
+func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
 	if !ok {
 		response.AbortWithUnauthenticated(ctx)
@@ -221,8 +255,12 @@ func (h *Handler) decideFairPlayCase(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.DecideFairPlayCase(ctx, eventID, caseID, eventUseCase.DecideFairPlayCaseInput{
-		Outcome: fairPlayCaseModel.Outcome(req.Outcome), Reason: req.Reason, TeamID: req.TeamID, ChallengeID: req.ChallengeID}, claims.UserID)
+	in := eventUseCase.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.Outcome(req.Outcome), Reason: req.Reason, TeamID: req.TeamID, ChallengeID: req.ChallengeID}
+	decide := h.useCase.DecideFairPlayCase
+	if revise {
+		decide = h.useCase.ReviseFairPlayCase
+	}
+	v, err := decide(ctx, eventID, caseID, in, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

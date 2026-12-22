@@ -19,6 +19,7 @@ type fairPlayHTTPUC struct {
 	filter   eventUseCase.FairPlayCaseFilter
 	limit    int
 	decided  eventUseCase.DecideFairPlayCaseInput
+	revised  eventUseCase.DecideFairPlayCaseInput
 	decider  uuid.UUID
 	timeline [2]uuid.UUID
 	err      error
@@ -44,6 +45,11 @@ func (u *fairPlayHTTPUC) GetFairPlayCase(_ context.Context, _, caseID uuid.UUID)
 
 func (u *fairPlayHTTPUC) DecideFairPlayCase(_ context.Context, _, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error) {
 	u.decided, u.decider = in, by
+	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: caseID, Status: "decided"}}, u.err
+}
+
+func (u *fairPlayHTTPUC) ReviseFairPlayCase(_ context.Context, _, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error) {
+	u.revised, u.decider = in, by
 	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: caseID, Status: "decided"}}, u.err
 }
 
@@ -92,6 +98,11 @@ func TestFairPlayRoutes(t *testing.T) {
 	}
 	if w = journalCall(router, http.MethodPost, base+"/cases/"+caseID.String()+"/decision", "{", nil); w.Code != http.StatusBadRequest {
 		t.Fatalf("a bad body: %d", w.Code)
+	}
+
+	w = journalCall(router, http.MethodPost, base+"/cases/"+caseID.String()+"/revision", `{"Outcome":0,"Reason":"it was theirs"}`, nil)
+	if w.Code != http.StatusOK || u.revised.Reason != "it was theirs" || u.revised.Outcome != fairPlayCaseModel.OutcomeNothing || u.decided.Reason != "handed over" {
+		t.Fatalf("revision: %d %s %+v", w.Code, w.Body.String(), u.revised)
 	}
 
 	w = journalCall(router, http.MethodGet, base+"/timeline?teamA="+a.String()+"&teamB="+b.String(), "", nil)

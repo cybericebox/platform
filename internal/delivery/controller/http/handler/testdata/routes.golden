@@ -243,6 +243,7 @@ PUT    /api/events/:id/manage/exercises/bulk/visibility | gate: self | layers: e
 GET    /api/events/:id/manage/fairplay/cases | gate: self | layers: event.requireFairPlayRead | keys: event.stats.sensitive.read @ event(:id)
 GET    /api/events/:id/manage/fairplay/cases/:caseId | gate: self | layers: event.requireFairPlayRead | keys: event.stats.sensitive.read @ event(:id)
 POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | gate: self | layers: event.requireVerdict | keys: event.verdicts.decide @ event(:id)
+POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | gate: self | layers: event.requireVerdict | keys: event.verdicts.decide @ event(:id)
 GET    /api/events/:id/manage/fairplay/timeline | gate: self | layers: event.requireFairPlayRead | keys: event.stats.sensitive.read @ event(:id)
 GET    /api/events/:id/manage/forms | gate: self | layers: event.requireRead | keys: event.forms.read @ event(:id)
 POST   /api/events/:id/manage/forms | gate: self | layers: event.requireManage | keys: event.forms.update @ event(:id)
