@@ -140,7 +140,7 @@ export function SignUpScreen() {
   return (
     <AuthLayout reversed={true} variant="signup">
       <AuthPane>
-        <AuthHeading title={t("register.title")} subtitle={t("register.subtitle")} />
+        <AuthHeading title={t("register.title")} />
 
           {/* Google sign-in bounced here because the account doesn't exist yet — say why, up top. */}
           {googleError === "not_registered" && (
