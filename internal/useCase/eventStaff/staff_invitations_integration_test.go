@@ -286,7 +286,8 @@ func TestInvite_TheLimits(t *testing.T) {
 	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
 	// The pause passes.
-	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours', last_attempt_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
+	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
+	f.exec(`UPDATE event_staff_letter_attempts SET attempted_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
 	require.NoError(t, invite("a@x.test", authz.EventJury))
 	require.Len(t, f.mail.sent, 2)
 	// The cap: three wait, a fourth address is refused until one is withdrawn.
@@ -384,4 +385,54 @@ func TestInvite_ThePauseCountsTheAttemptNotTheDelivery(t *testing.T) {
 	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "failing@x.test").ID))
 	requireErr(t, invite("failing@x.test"), eventStaffModel.ErrInvitationTooSoon)
 	require.Len(t, f.mail.sent, 1)
+}
+
+// One address gets at most five letters in 24 hours over ALL events, whoever invites, renewals included (attempts, not
+// invitations). The refusal is the one of the ordinary pause, so it does not tell that another event wrote to the address.
+func TestInvite_AnAddressGetsFiveLettersADayFromAllEvents(t *testing.T) {
+	f := newFixture(t)
+	other := f.event2("other")
+	f.exec(`INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 0, now())`, other.ID, f.owner)
+	ctx := f.as(f.owner)
+	invite := func(event uuid.UUID, addr string) error {
+		_, err := f.uc.GrantStaff(ctx, event, eventStaff.GrantInput{Email: addr, Role: authz.EventJury})
+		return err
+	}
+	// Three attempts in one event (the same invitation renewed twice), two in the other.
+	for i := 0; i < 3; i++ {
+		require.NoError(t, invite(f.event.ID, "victim@x.test"))
+	}
+	require.NoError(t, invite(other.ID, "victim@x.test"))
+	require.NoError(t, invite(other.ID, "victim@x.test"))
+	require.Len(t, f.mail.sent, 5)
+	// The sixth, in either event, gets the answer of the pause.
+	pause := invite(f.event.ID, "victim@x.test")
+	requireErr(t, pause, eventStaffModel.ErrInvitationTooSoon)
+	require.Equal(t, pause, invite(other.ID, "victim@x.test"))
+	require.Len(t, f.mail.sent, 5)
+	// Another address is not touched, and a day later the address is free again.
+	require.NoError(t, invite(f.event.ID, "bystander@x.test"))
+	f.exec(`UPDATE event_staff_letter_attempts SET attempted_at = now() - interval '25 hours' WHERE email = 'victim@x.test'`)
+	require.NoError(t, invite(f.event.ID, "victim@x.test"))
+}
+
+// An event writes at most 50 letters an hour (the number is set here), counting every attempt, the withdrawn invitations too.
+func TestInvite_AnEventWritesALimitedNumberOfLettersAnHour(t *testing.T) {
+	f := newFixture(t)
+	uc := eventStaff.New(eventStaff.Dependencies{
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
+		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1, EventLetters: 3,
+	})
+	ctx := f.as(f.owner)
+	for i := 0; i < 3; i++ {
+		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: fmt.Sprintf("a+%d@x.test", i), Role: authz.EventJury})
+		require.NoError(t, err)
+		require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, fmt.Sprintf("a+%d@x.test", i)).ID))
+	}
+	_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: authz.EventJury})
+	requireErr(t, err, eventStaffModel.ErrTooManyInvitations)
+	require.Len(t, f.mail.sent, 3)
+	f.exec(`UPDATE event_staff_letter_attempts SET attempted_at = now() - interval '2 hours'`)
+	_, err = uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "d@x.test", Role: authz.EventJury})
+	require.NoError(t, err)
 }

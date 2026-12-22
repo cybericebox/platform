@@ -1049,6 +1049,7 @@ type Querier interface {
 	InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error)
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
+	InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
 	// The grant of a role to a person at an event; a grant that exists keeps its row and takes the new end.
 	InsertUserEventGrant(ctx context.Context, arg InsertUserEventGrantParams) (InsertUserEventGrantRow, error)
@@ -2271,6 +2272,9 @@ type Querier interface {
 	// Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 	// transaction ends: no two admissions see the same free room.
 	LockResourceCalendar(ctx context.Context) error
+	// Serialises the attempts at one address over all events, so the count of a day is read as the previous attempt left it. Held to
+	// the end of the transaction; taken after the lock of the event staff.
+	LockStaffAddress(ctx context.Context, email string) error
 	// Serializes the factor changes of one person (the last-factor guard and its write are one decision).
 	LockUserForFactorChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Open requests become read but stay open: only their decision closes them.
@@ -2799,9 +2803,10 @@ type Querier interface {
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
-	// What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
-	// invitation (address and role) is one of them, and when a letter was last tried for this address in this event, by any
-	// invitation, open or closed (the attempt, not the delivery).
+	// What the limits of the letters look at: how many invitations wait in the event (open, not past their days), whether this very
+	// invitation (address and role) is one of them, when a letter was last tried for this address in this event, and how many
+	// attempts were made at this address over all events in a day and at all addresses of this event in an hour. Attempts, not
+	// invitations: a renewal or a withdrawn invitation does not take one away.
 	StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error)
 	StartErrorNotification(ctx context.Context, arg StartErrorNotificationParams) error
 	// Background imports of task archives with device images (the import job aggregate: one row per source).

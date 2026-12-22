@@ -55,6 +55,10 @@ const (
 	DefaultMaxOpenInvitations = 100
 	// DefaultInvitationPause is how long the same address waits for a second letter in one event.
 	DefaultInvitationPause = 2 * time.Minute
+	// DefaultAddressLetters is how many letters one address gets in 24 hours over all events, whoever invites.
+	DefaultAddressLetters = 5
+	// DefaultEventLetters is how many letters one event writes in an hour, withdrawn invitations included.
+	DefaultEventLetters = 50
 )
 
 // Repository is what the use case reads and writes: a part of the sqlc queries. A transaction hands out the same
@@ -79,6 +83,8 @@ type Repository interface {
 	UpdateStaffInvitationExpiry(ctx context.Context, arg postgres.UpdateStaffInvitationExpiryParams) (int64, error)
 	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
 	StaffInvitationLimits(ctx context.Context, arg postgres.StaffInvitationLimitsParams) (postgres.StaffInvitationLimitsRow, error)
+	InsertStaffLetterAttempt(ctx context.Context, arg postgres.InsertStaffLetterAttemptParams) error
+	LockStaffAddress(ctx context.Context, email string) error
 	CloseStaffInvitation(ctx context.Context, arg postgres.CloseStaffInvitationParams) (int64, error)
 	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]postgres.ListClaimableStaffInvitationsRow, error)
 	InsertAccessGroupLog(ctx context.Context, arg postgres.InsertAccessGroupLogParams) error
@@ -120,6 +126,10 @@ type Dependencies struct {
 	MaxOpenInvitations int
 	// InvitationPause is how long the same address waits for a second letter in one event (0: DefaultInvitationPause; negative: none).
 	InvitationPause time.Duration
+	// AddressLetters caps the attempts at one address in 24 hours over all events (0: DefaultAddressLetters; negative: none).
+	AddressLetters int
+	// EventLetters caps the attempts of one event in an hour (0: DefaultEventLetters; negative: none).
+	EventLetters int
 }
 
 // Staff serves the staff page.
@@ -134,6 +144,8 @@ type Staff struct {
 	now         func() time.Time
 	maxOpen     int
 	pause       time.Duration
+	addressCap  int
+	eventCap    int
 }
 
 // New builds the use case.
@@ -153,7 +165,15 @@ func New(d Dependencies) *Staff {
 	if pause == 0 {
 		pause = DefaultInvitationPause
 	}
-	return &Staff{repo: d.Repo, uow: d.UoW, authz: d.Authz, old: d.Old, mail: d.Mail, mode: mode, eventDomain: d.EventDomain, now: now, maxOpen: maxOpen, pause: pause}
+	addressCap, eventCap := d.AddressLetters, d.EventLetters
+	if addressCap == 0 {
+		addressCap = DefaultAddressLetters
+	}
+	if eventCap == 0 {
+		eventCap = DefaultEventLetters
+	}
+	return &Staff{repo: d.Repo, uow: d.UoW, authz: d.Authz, old: d.Old, mail: d.Mail, mode: mode, eventDomain: d.EventDomain, now: now, maxOpen: maxOpen, pause: pause,
+		addressCap: addressCap, eventCap: eventCap}
 }
 
 // The kinds of a row.
@@ -742,6 +762,10 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 	if err != nil {
 		return platformErr(err, "Failed to store the invitation")
 	}
+	// The attempt is stamped here, in the locked transaction, before the letter: nothing that happens to the invitation takes it back.
+	if err = repo.InsertStaffLetterAttempt(txCtx, postgres.InsertStaffLetterAttemptParams{EventID: e.ID, Email: addr}); err != nil {
+		return platformErr(err, "Failed to record the attempt")
+	}
 	facts := eventJournalModel.Facts{"role": string(in.Role), "until": in.Until != nil}
 	if err = u.journal(txCtx, repo, e.ID, actor, eventJournalModel.ActionStaffInvited, id, nil, facts); err != nil {
 		return err
@@ -759,12 +783,23 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 // checkInvitationLimits refuses an invitation that would pass the cap of the invitations that wait in the event, or that would
 // write to the same address again within the pause (whatever the role, and also after the first invitation was withdrawn).
 func (u *Staff) checkInvitationLimits(ctx context.Context, repo Repository, eventID uuid.UUID, addr string, role authz.RoleName) error {
+	// The attempts at one address are counted over all events: one writer at a time per address.
+	if err := repo.LockStaffAddress(ctx, addr); err != nil {
+		return platformErr(err, "Failed to lock the address")
+	}
 	l, err := repo.StaffInvitationLimits(ctx, postgres.StaffInvitationLimitsParams{EventID: eventID, Email: addr, RoleKey: string(role)})
 	if err != nil {
 		return platformErr(err, "Failed to read the limits of the invitations")
 	}
 	if u.pause > 0 && l.LastAttempt.Year() > 1970 && u.now().Sub(l.LastAttempt) < u.pause {
 		return eventStaffModel.ErrInvitationTooSoon.Err()
+	}
+	// The same answer as the pause: it does not say that another event wrote to this address.
+	if u.addressCap > 0 && l.AddressAttempts >= int64(u.addressCap) {
+		return eventStaffModel.ErrInvitationTooSoon.Err()
+	}
+	if u.eventCap > 0 && l.EventAttempts >= int64(u.eventCap) {
+		return eventStaffModel.ErrTooManyInvitations.Err()
 	}
 	if !l.Renews && l.Waiting >= int64(u.maxOpen) {
 		return eventStaffModel.ErrTooManyInvitations.Err()

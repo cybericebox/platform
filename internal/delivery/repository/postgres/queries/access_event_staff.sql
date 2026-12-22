@@ -90,7 +90,6 @@ ON CONFLICT (event_id, email, role_key) WHERE closed_at IS NULL DO UPDATE SET ex
                                                                               invited_by  = EXCLUDED.invited_by,
                                                                               created_at  = now(),
                                                                               valid_until = EXCLUDED.valid_until,
-                                                                              last_attempt_at = now(),
                                                                               mailed_at   = NULL
 RETURNING id;
 
@@ -163,9 +162,20 @@ SELECT (EXISTS (SELECT 1
                  AND (g.expires_at IS NULL OR g.expires_at > now())))::boolean AS held;
 
 -- name: StaffInvitationLimits :one
--- What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
--- invitation (address and role) is one of them, and when a letter was last tried for this address in this event, by any
--- invitation, open or closed (the attempt, not the delivery).
+-- What the limits of the letters look at: how many invitations wait in the event (open, not past their days), whether this very
+-- invitation (address and role) is one of them, when a letter was last tried for this address in this event, and how many
+-- attempts were made at this address over all events in a day and at all addresses of this event in an hour. Attempts, not
+-- invitations: a renewal or a withdrawn invitation does not take one away.
 SELECT (SELECT count(*) FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.closed_at IS NULL AND i.valid_until > now())::bigint AS waiting,
        EXISTS (SELECT 1 FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.email = sqlc.arg(email)::text AND i.role_key = sqlc.arg(role_key)::text AND i.closed_at IS NULL AND i.valid_until > now())::boolean AS renews,
-       coalesce((SELECT max(i.last_attempt_at) FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.email = sqlc.arg(email)::text), 'epoch'::timestamptz)::timestamptz AS last_attempt;
+       coalesce((SELECT max(a.attempted_at) FROM event_staff_letter_attempts a WHERE a.event_id = sqlc.arg(event_id)::uuid AND a.email = sqlc.arg(email)::text), 'epoch'::timestamptz)::timestamptz AS last_attempt,
+       (SELECT count(*) FROM event_staff_letter_attempts a WHERE a.email = sqlc.arg(email)::text AND a.attempted_at > now() - interval '24 hours')::bigint AS address_attempts,
+       (SELECT count(*) FROM event_staff_letter_attempts a WHERE a.event_id = sqlc.arg(event_id)::uuid AND a.attempted_at > now() - interval '1 hour')::bigint AS event_attempts;
+
+-- name: InsertStaffLetterAttempt :exec
+INSERT INTO event_staff_letter_attempts (event_id, email) VALUES (sqlc.arg(event_id), sqlc.arg(email));
+
+-- name: LockStaffAddress :exec
+-- Serialises the attempts at one address over all events, so the count of a day is read as the previous attempt left it. Held to
+-- the end of the transaction; taken after the lock of the event staff.
+SELECT pg_advisory_xact_lock(hashtextextended('event-staff-address:' || sqlc.arg(email)::text, 0));

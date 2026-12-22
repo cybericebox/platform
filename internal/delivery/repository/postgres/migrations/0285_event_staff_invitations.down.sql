@@ -7,4 +7,5 @@ ALTER TABLE access_grant_log
     DROP CONSTRAINT access_grant_log_subject_type_check,
     ADD CONSTRAINT access_grant_log_subject_type_check CHECK (subject_type IN ('user', 'group'));
 
+DROP TABLE event_staff_letter_attempts;
 DROP TABLE event_staff_invitations;

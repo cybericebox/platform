@@ -248,6 +248,20 @@ func (q *Queries) HasLiveUserEventRole(ctx context.Context, arg HasLiveUserEvent
 	return held, err
 }
 
+const insertStaffLetterAttempt = `-- name: InsertStaffLetterAttempt :exec
+INSERT INTO event_staff_letter_attempts (event_id, email) VALUES ($1, $2)
+`
+
+type InsertStaffLetterAttemptParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	Email   string    `json:"email"`
+}
+
+func (q *Queries) InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error {
+	_, err := q.db.Exec(ctx, insertStaffLetterAttempt, arg.EventID, arg.Email)
+	return err
+}
+
 const insertUserEventGrant = `-- name: InsertUserEventGrant :one
 INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key, granted_by, expires_at, reason)
 VALUES ($1, 'user', $2, $3, $4, $5,
@@ -471,6 +485,17 @@ func (q *Queries) LockEventStaff(ctx context.Context, eventID uuid.UUID) error {
 	return err
 }
 
+const lockStaffAddress = `-- name: LockStaffAddress :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-staff-address:' || $1::text, 0))
+`
+
+// Serialises the attempts at one address over all events, so the count of a day is read as the previous attempt left it. Held to
+// the end of the transaction; taken after the lock of the event staff.
+func (q *Queries) LockStaffAddress(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockStaffAddress, email)
+	return err
+}
+
 const markStaffInvitationMailed = `-- name: MarkStaffInvitationMailed :exec
 UPDATE event_staff_invitations
 SET mailed_at = now()
@@ -485,7 +510,9 @@ func (q *Queries) MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) e
 const staffInvitationLimits = `-- name: StaffInvitationLimits :one
 SELECT (SELECT count(*) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.closed_at IS NULL AND i.valid_until > now())::bigint AS waiting,
        EXISTS (SELECT 1 FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text AND i.role_key = $3::text AND i.closed_at IS NULL AND i.valid_until > now())::boolean AS renews,
-       coalesce((SELECT max(i.last_attempt_at) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text), 'epoch'::timestamptz)::timestamptz AS last_attempt
+       coalesce((SELECT max(a.attempted_at) FROM event_staff_letter_attempts a WHERE a.event_id = $1::uuid AND a.email = $2::text), 'epoch'::timestamptz)::timestamptz AS last_attempt,
+       (SELECT count(*) FROM event_staff_letter_attempts a WHERE a.email = $2::text AND a.attempted_at > now() - interval '24 hours')::bigint AS address_attempts,
+       (SELECT count(*) FROM event_staff_letter_attempts a WHERE a.event_id = $1::uuid AND a.attempted_at > now() - interval '1 hour')::bigint AS event_attempts
 `
 
 type StaffInvitationLimitsParams struct {
@@ -495,18 +522,27 @@ type StaffInvitationLimitsParams struct {
 }
 
 type StaffInvitationLimitsRow struct {
-	Waiting     int64     `json:"waiting"`
-	Renews      bool      `json:"renews"`
-	LastAttempt time.Time `json:"last_attempt"`
+	Waiting         int64     `json:"waiting"`
+	Renews          bool      `json:"renews"`
+	LastAttempt     time.Time `json:"last_attempt"`
+	AddressAttempts int64     `json:"address_attempts"`
+	EventAttempts   int64     `json:"event_attempts"`
 }
 
-// What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
-// invitation (address and role) is one of them, and when a letter was last tried for this address in this event, by any
-// invitation, open or closed (the attempt, not the delivery).
+// What the limits of the letters look at: how many invitations wait in the event (open, not past their days), whether this very
+// invitation (address and role) is one of them, when a letter was last tried for this address in this event, and how many
+// attempts were made at this address over all events in a day and at all addresses of this event in an hour. Attempts, not
+// invitations: a renewal or a withdrawn invitation does not take one away.
 func (q *Queries) StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error) {
 	row := q.db.QueryRow(ctx, staffInvitationLimits, arg.EventID, arg.Email, arg.RoleKey)
 	var i StaffInvitationLimitsRow
-	err := row.Scan(&i.Waiting, &i.Renews, &i.LastAttempt)
+	err := row.Scan(
+		&i.Waiting,
+		&i.Renews,
+		&i.LastAttempt,
+		&i.AddressAttempts,
+		&i.EventAttempts,
+	)
 	return i, err
 }
 
@@ -561,7 +597,6 @@ ON CONFLICT (event_id, email, role_key) WHERE closed_at IS NULL DO UPDATE SET ex
                                                                               invited_by  = EXCLUDED.invited_by,
                                                                               created_at  = now(),
                                                                               valid_until = EXCLUDED.valid_until,
-                                                                              last_attempt_at = now(),
                                                                               mailed_at   = NULL
 RETURNING id
 `

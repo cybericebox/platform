@@ -14,15 +14,26 @@ CREATE TABLE event_staff_invitations
     invited_by    uuid REFERENCES users (id) ON DELETE SET NULL,
     created_at    timestamptz NOT NULL DEFAULT now(),
     valid_until   timestamptz NOT NULL,
-    -- When a letter was last tried for this address in this event, stamped in the locked transaction of the invitation before the
-    -- letter is sent and never cleared: the pause and the cap are read from it. mailed_at is only what the page shows.
-    last_attempt_at timestamptz NOT NULL DEFAULT now(),
+    -- When the letter was delivered: only what the page shows (the limits read event_staff_letter_attempts).
     mailed_at     timestamptz,
     closed_at     timestamptz,
     closed_reason text CHECK (closed_reason IN ('claimed', 'withdrawn', 'refused')),
     claimed_by    uuid REFERENCES users (id) ON DELETE SET NULL,
     CHECK ((closed_at IS NULL) = (closed_reason IS NULL))
 );
+
+-- One row per attempt to write to an address, stamped in the locked transaction that decides, before the letter is sent, and
+-- never cleared or changed by a renewal or a withdrawal: the pause of one address in one event, the letters a day to one address over
+-- all events and the letters an hour of one event are counted from it. A failed delivery is an attempt too.
+CREATE TABLE event_staff_letter_attempts
+(
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    event_id     uuid        NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+    email        text        NOT NULL CHECK (email = lower(btrim(email)) AND char_length(email) <= 254),
+    attempted_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX event_staff_letter_attempts_email_idx ON event_staff_letter_attempts (email, attempted_at);
+CREATE INDEX event_staff_letter_attempts_event_idx ON event_staff_letter_attempts (event_id, attempted_at);
 
 -- One open invitation per address, event and role: a second invitation renews the first.
 CREATE UNIQUE INDEX event_staff_invitations_open_idx ON event_staff_invitations (event_id, email, role_key) WHERE closed_at IS NULL;
