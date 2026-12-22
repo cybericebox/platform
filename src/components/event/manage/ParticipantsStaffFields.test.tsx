@@ -42,7 +42,7 @@ const field = (key: string, label: string, extra: Partial<FormField> = {}): Form
 const person = (id: string, name: string, extra: Partial<ManageParticipant> = {}): ManageParticipant => ({
     UserID: id, Name: name, Email: `${id}@test.test`, Pseudonym: "", DisplayName: name, TeamID: null, TeamName: "", Hidden: false, Invited: false, InvitedToTeam: false,
     InvitedTeamID: null, InvitedTeamName: "", InvitationSentAt: null, InvitationExpired: false, InvitationAwaitingPublication: false, Status: 2, CreatedAt: "2026-09-01T10:00:00Z", DecidedAt: null,
-    Answers: {}, FieldsMissing: 0, LastSeenAt: null, LastLabAt: null, ...extra,
+    Answers: {}, FieldsMissing: 0, InvitationMail: "", LastSeenAt: null, LastLabAt: null, ...extra,
 });
 
 beforeEach(() => {
