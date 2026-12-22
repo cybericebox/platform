@@ -196,3 +196,20 @@ func TestHidingATeamTakesAReason(t *testing.T) {
 		t.Fatalf("without a reason: %d hidden=%v reason=%q", w.Code, u.hiddenFlag, u.hiddenReason)
 	}
 }
+
+func TestJournalRouteGivesTheLabelsOfThePage(t *testing.T) {
+	actor, eventID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	u := &journalHTTPUC{page: eventUseCase.JournalPage{Labels: map[uuid.UUID]string{teamID: "Blue"}, Items: []eventUseCase.JournalEntryView{
+		{ID: uuid.Must(uuid.NewV7()), At: time.Now(), Action: "team.hidden_changed", ObjectType: "team", ObjectID: teamID},
+	}}}
+	w := journalCall(journalRouter(u, actor), http.MethodGet, "/api/events/"+eventID.String()+"/manage/journal", "", nil)
+	var envelope struct {
+		Data struct{ Labels map[string]string }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil || w.Code != http.StatusOK || envelope.Data.Labels[teamID.String()] != "Blue" {
+		t.Fatalf("labels: %d %s", w.Code, w.Body.String())
+	}
+	if !u.filter.WithPeople {
+		t.Fatal("the owner may see the people of the event: the log names them")
+	}
+}

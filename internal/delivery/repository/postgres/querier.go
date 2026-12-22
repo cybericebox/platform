@@ -1228,6 +1228,10 @@ type Querier interface {
 	// Newest first, keyset by (at, id): after_id is the last row of the previous page. action matches the whole action or
 	// its dotted prefix ("team" finds "team.hidden"); every filter is optional.
 	ListEventJournal(ctx context.Context, arg ListEventJournalParams) ([]ListEventJournalRow, error)
+	// Labels for the ids a page of the event journal shows. The journal keeps ids only; the labels are read when a page is read, in one
+	// statement for every kind. A deleted object has no row and so no label. People are named only when the caller may see them
+	// (with_people) and only if they are in this event.
+	ListEventJournalLabels(ctx context.Context, arg ListEventJournalLabelsParams) ([]ListEventJournalLabelsRow, error)
 	// The hidden moderators team has no participant rows: its VPN clients are the
 	// event owner and moderators (observers are read-only and get no client).
 	ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error)

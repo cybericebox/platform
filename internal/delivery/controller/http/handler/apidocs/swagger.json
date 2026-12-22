@@ -35461,6 +35461,13 @@
                         "$ref": "#/definitions/event.journalEntryResponse"
                     }
                 },
+                "Labels": {
+                    "description": "Labels name the ids the page shows: teams, tasks, pages, stages, forms and, for who may see participants, people. The log\nkeeps ids only; a deleted object has no label.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "NextCursor": {
                     "description": "NextCursor is the cursor of the next page; absent on the last page.",
                     "type": "string"

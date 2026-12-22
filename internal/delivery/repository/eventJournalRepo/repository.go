@@ -17,6 +17,7 @@ import (
 type Queries interface {
 	CreateEventJournalEntry(context.Context, postgres.CreateEventJournalEntryParams) error
 	ListEventJournal(context.Context, postgres.ListEventJournalParams) ([]postgres.ListEventJournalRow, error)
+	ListEventJournalLabels(context.Context, postgres.ListEventJournalLabelsParams) ([]postgres.ListEventJournalLabelsRow, error)
 }
 
 type Repository struct{ q Queries }
@@ -96,6 +97,43 @@ func (r *Repository) List(ctx context.Context, eventID uuid.UUID, f Filter, limi
 		})
 	}
 	return out, nil
+}
+
+// LabelIDs are the ids of one page of the log by what they name.
+type LabelIDs struct {
+	Teams, Challenges, Tasks, Pages, Stages, Forms, People []uuid.UUID
+}
+
+// Empty reports whether there is nothing to name.
+func (l LabelIDs) Empty() bool {
+	return len(l.Teams)+len(l.Challenges)+len(l.Tasks)+len(l.Pages)+len(l.Stages)+len(l.Forms)+len(l.People) == 0
+}
+
+// Labels names the ids in one statement: id to label. A deleted object has no label; people only with withPeople.
+func (r *Repository) Labels(ctx context.Context, eventID uuid.UUID, ids LabelIDs, withPeople bool) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	if ids.Empty() {
+		return out, nil
+	}
+	rows, err := r.q.ListEventJournalLabels(ctx, postgres.ListEventJournalLabelsParams{EventID: eventID, TeamIds: nonNil(ids.Teams),
+		ChallengeIds: nonNil(ids.Challenges), TaskIds: nonNil(ids.Tasks), PageIds: nonNil(ids.Pages), StageIds: nonNil(ids.Stages),
+		FormIds: nonNil(ids.Forms), WithPeople: withPeople, PersonIds: nonNil(ids.People)})
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range rows {
+		if v.Label != "" {
+			out[v.ID] = v.Label
+		}
+	}
+	return out, nil
+}
+
+func nonNil(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }
 
 func encode(f eventJournalModel.Facts) ([]byte, error) {
