@@ -12,7 +12,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { t
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 afterEach(() => {cleanup(); vi.clearAllMocks();});
 
-const part = (n: number, weight = 1): ManageStage => ({ID: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, Name: `Частина ${n}`, OpensAt: "", ClosesAt: "", OpensWithEvent: false, ClosesWithEvent: false,
+const part = (n: number, weight = 1): ManageStage => ({ID: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, Name: `Частина ${n}`, StartMode: 0, StartedAt: null, CountdownSeconds: 0, OpensAt: "", ClosesAt: "", OpensWithEvent: false, ClosesWithEvent: false,
     LabRetentionMinutes: null, State: "open", First: false, Last: false, DeployLeadMinutes: 0, RatingWeight: weight});
 
 function mount(stages: ManageStage[]) {
