@@ -243,13 +243,13 @@ it("replacement preview run cancels an obsolete first GET before observing its o
     expect(view.container.querySelector("dialog[open]")).toBeTruthy();
     expect(screen.getByRole("link", {name: "https://web.test"})).toBeTruthy();
 });
-it.each([false, true])("a solved task with a live shared lab waits for initial runtime admission (practice=%s)", async practice => {
+it("a solved task with a live shared lab waits for initial runtime admission", async () => {
     const response = deferred<LabRuntime>(); api.runtime.mockReturnValue(response.promise);
-    const view = mount({...task, SolvedAt: practice ? null : "2026-10-01T12:00:00Z", Practice: practice});
+    const view = mount({...task, SolvedAt: "2026-10-01T12:00:00Z"});
     fireEvent.click(view.tile());
     expectPreparing(view.container, view.tile());
     await act(async () => response.resolve(ready));
     expect(await screen.findByRole("link", {name: "https://web.test"})).toBeTruthy();
-    expect(screen.getByText(practice ? "Розвʼязано (практика, без балів)" : "Розвʼязано", {selector: "b"})).toBeTruthy();
+    expect(screen.getByText("Розвʼязано", {selector: "b"})).toBeTruthy();
     expect(screen.queryByLabelText("Прапор")).toBeNull();
 });

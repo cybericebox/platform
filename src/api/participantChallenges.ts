@@ -93,11 +93,10 @@ export const challengeSchema = z.object({
     AttemptsLeft: z.number().int().nullish().transform(value => value ?? null),
     // Moderators board only: the challenge is (not yet) on the participants' board.
     BoardPublished: z.boolean().optional(),
-    // The stage of the task's set (null: the whole event). Closed: the stage closed and is not returnable (visible, no
-    // submissions or hints). Practice: solved after a returnable stage closed, which the rating does not count.
+    // The stage of the task's set (null: the whole event). Closed: the stage closed (visible, no
+    // submissions or hints).
     StageID: id.nullish().transform(value => value ?? null),
     Closed: z.boolean().default(false),
-    Practice: z.boolean().default(false),
     // A reviewed question: the answer waits for a person, or came back with the reviewer's words (null for accepted and annulled ones).
     ReviewPending: z.boolean().default(false),
     ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
@@ -136,13 +135,13 @@ export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form
 export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.
 const boardStageSchema = z.object({
-    ID: id, Name: z.string(), OpensAt: z.string(), ClosesAt: z.string(), Returnable: z.boolean().default(false),
+    ID: id, Name: z.string(), OpensAt: z.string().nullish().transform(value => value ?? null), ClosesAt: z.string().nullish().transform(value => value ?? null),
     State: z.enum(["open", "closed"]).catch("closed"),
 });
 // The open stage with its own closing countdown when visible. Last is its place in the order,
 // and does not imply that closing the stage finishes the event.
 const currentStageSchema = z.object({
-    ID: id, Name: z.string(), OpensAt: z.string(),
+    ID: id, Name: z.string(), OpensAt: z.string().nullish().transform(value => value ?? null),
     EndsAt: z.string().nullish().transform(value => value ?? null), Last: z.boolean().default(false),
 });
 const optionalTime = z.string().nullish().transform(value => value ?? null);
@@ -159,7 +158,7 @@ export const ownBoardSchema = z.object({
     NextChangeAt: optionalTime,
 });
 export const submissionSchema = z.object({
-    Correct: z.boolean(), FirstSolve: z.boolean().default(false), Practice: z.boolean().default(false),
+    Correct: z.boolean(), FirstSolve: z.boolean().default(false),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
 const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().default(false)})

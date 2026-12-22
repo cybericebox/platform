@@ -8,7 +8,7 @@ const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 afterEach(() => fetchMock.mockReset());
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status});
-const stage = {ID: "11111111-1111-4111-8111-111111111111", Name: "Один", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", Returnable: true, State: "open", First: true, Last: false};
+const stage = {ID: "11111111-1111-4111-8111-111111111111", Name: "Один", OpensAt: "2026-10-01T10:00:00Z", ClosesAt: "2026-10-01T12:00:00Z", State: "open", First: true, Last: false};
 
 describe("manage stages API", () => {
     it("lists the stages and fills the optional fields", async () => {
@@ -22,8 +22,8 @@ describe("manage stages API", () => {
 
     it("creates, updates (partial, with 'Close now'), and deletes", async () => {
         fetchMock.mockImplementation(async () => reply({Data: stage}));
-        await createManageStage("e1", {Name: "Один", OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: false});
-        expect(fetchMock.mock.calls[0][1]).toMatchObject({method: "POST", body: JSON.stringify({Name: "Один", OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: false})});
+        await createManageStage("e1", {Name: "Один", OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt});
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({method: "POST", body: JSON.stringify({Name: "Один", OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt})});
         await updateManageStage("e1", stage.ID, {CloseNow: true});
         expect(fetchMock.mock.calls[1][0]).toBe(`https://api.test/api/events/e1/manage/stages/${stage.ID}`);
         expect(fetchMock.mock.calls[1][1]).toMatchObject({method: "PUT", body: JSON.stringify({CloseNow: true})});

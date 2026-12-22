@@ -168,7 +168,7 @@ it("centers a card when an unavailable difficulty produces no visible metadata",
 
 it.each([false,true])("matches all approved card metadata/state combinations (difficulty=%s)", showDifficulty => {
     for (const infrastructure of [false,true]) for (const state of ["available","solved","closed"] as const) {
-        const challenge={...fixtureChallenge,Infrastructure:infrastructure,SolvedAt:state==="solved"?"2026-10-01T10:00:00Z":null,Closed:state==="closed",Locked:false,Practice:false,Snapshot:{...fixtureChallenge.Snapshot,name:LONG_WORD}};
+        const challenge={...fixtureChallenge,Infrastructure:infrastructure,SolvedAt:state==="solved"?"2026-10-01T10:00:00Z":null,Closed:state==="closed",Locked:false,Snapshot:{...fixtureChallenge.Snapshot,name:LONG_WORD}};
         const view=render(<ChallengeTile challenge={challenge} showDifficulty={showDifficulty} onOpen={()=>{}}/>);
         const tile=view.container.querySelector(".ib-tile")!;
         expect(tile.querySelector(".ib-tile__name")?.textContent).toBe(LONG_WORD);

@@ -41,7 +41,7 @@ beforeAll(() => {
 });
 afterEach(() => {api.preview = false; cleanup(); api.submit.mockReset(); api.moderator.mockReset(); api.board.mockReset(); api.runtime.mockReset(); window.history.replaceState(null, "", "/challenges");});
 
-const base: OwnChallenge = {...fixtureChallenge, SolvedAt: null, Infrastructure: false, Practice: false, Points: 100, AttemptsLeft: null};
+const base: OwnChallenge = {...fixtureChallenge, SolvedAt: null, Infrastructure: false, Points: 100, AttemptsLeft: null};
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const noop = () => {};
 
@@ -115,8 +115,8 @@ describe("authoritative shared Lab on the participant board", () => {
         api.runtime.mockImplementation(() => new Promise<LabRuntime>(resolve => {runtimeReply = resolve;}));
         let boardReply!: (value: OwnBoard) => void;
         api.board.mockImplementation(() => new Promise<OwnBoard>(resolve => {boardReply = resolve;}));
-        api.submit.mockResolvedValueOnce({Correct: true, FirstSolve: true, Practice: false, Lab: runningLab})
-            .mockResolvedValueOnce({Correct: true, FirstSolve: true, Practice: false, Lab: completedLab});
+        api.submit.mockResolvedValueOnce({Correct: true, FirstSolve: true, Lab: runningLab})
+            .mockResolvedValueOnce({Correct: true, FirstSolve: true, Lab: completedLab});
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
         await send();
         const first = client.getQueryData<OwnBoard>(key)!;
@@ -153,19 +153,6 @@ describe("authoritative shared Lab on the participant board", () => {
         expect(client.getQueryData<LabRuntime>(["event-challenge-lab", "participant", "e", uuid(1)])?.Lab?.ID).toBe(runningLab.ID);
     });
 
-    it("practice follows the accepted path without creating a rated solve", async () => {
-        const client = await start();
-        api.board.mockImplementation(() => new Promise(() => {}));
-        api.submit.mockResolvedValue({Correct: true, FirstSolve: false, Practice: true, Lab: completedLab});
-        fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
-        await send();
-        const result = client.getQueryData<OwnBoard>(key)!;
-        expect(result.Challenges[0]).toMatchObject({Practice: true, SolvedAt: null, AwardedPoints: null});
-        expect(result.Challenges.map(item => item.Lab?.LogicalClosed)).toEqual([true, true, false]);
-        expect(screen.getByText("Розвʼязано (практика, без балів)")).toBeTruthy();
-        expect(screen.queryByText(/^\+\d/)).toBeNull();
-    });
-
     it("still accepts a pending solve after closing its dialog in the same session", async () => {
         const client = await start();
         let reply!: (value: object) => void;
@@ -175,7 +162,7 @@ describe("authoritative shared Lab on the participant board", () => {
         fireEvent.click(screen.getByRole("button", {name: "Закрити"}));
         await act(async () => {await client.refetchQueries({queryKey: key, exact: true});});
         api.board.mockImplementation(() => new Promise(() => {}));
-        await act(async () => {reply({Correct: true, FirstSolve: true, Practice: false, Lab: completedLab});});
+        await act(async () => {reply({Correct: true, FirstSolve: true, Lab: completedLab});});
         const result = client.getQueryData<OwnBoard>(key)!;
         expect(result.Challenges.map(item => !!item.SolvedAt)).toEqual([true, false, false]);
         expect(result.Challenges.map(item => item.Lab?.LogicalClosed)).toEqual([true, true, false]);
@@ -191,7 +178,7 @@ describe("authoritative shared Lab on the participant board", () => {
         client.clear();
         client.setQueryData(labKey("e", runningLab.ID), runningLab);
         client.setQueryData(key, initial);
-        await act(async () => {reply({Correct: true, FirstSolve: true, Practice: false, Lab: completedLab});});
+        await act(async () => {reply({Correct: true, FirstSolve: true, Lab: completedLab});});
         expect(client.getQueryData(labKey("e", runningLab.ID))).toEqual(runningLab);
         expect(client.getQueryData<OwnBoard>(key)!.Challenges.map(item => !!item.SolvedAt)).toEqual([false, false, false]);
     });
@@ -213,12 +200,6 @@ describe("solved task dialog", () => {
         expect(screen.getByText("+100")).toBeTruthy();
     });
 
-    it("a practice solve says so and awards nothing", () => {
-        renderModal({...base, Practice: true});
-        expect(screen.getByText("Розвʼязано (практика, без балів)")).toBeTruthy();
-        expect(screen.queryByText(/^\+\d/)).toBeNull();
-        expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
-    });
 });
 
 describe("a correct answer turns the card solved at once", () => {
@@ -238,7 +219,7 @@ describe("a correct answer turns the card solved at once", () => {
     };
 
     it("participant: the card is solved without a refresh", async () => {
-        api.submit.mockResolvedValue({Correct: true, FirstSolve: false, Practice: false});
+        api.submit.mockResolvedValue({Correct: true, FirstSolve: false});
         render(<Harness mode="participant" />);
         fireEvent.click(screen.getByRole("button", {name: /^Завдання 1/}));
         await send();

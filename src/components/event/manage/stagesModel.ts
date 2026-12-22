@@ -21,8 +21,8 @@ export function stageDirty(stage: ManageStage, draft: StageDraft): boolean {
 }
 
 // What a stage allows by its state (the server enforces the same): upcoming everything; open its name, the
-// returnable switch and the closing time; closed only the name. Every stage has its own explicit dates.
-export type StageLocks = {name: boolean; opens: boolean; closes: boolean; returnable: boolean; canClose: boolean; canDelete: boolean};
+// closing time; closed only the name. Every stage has its own explicit dates.
+export type StageLocks = {name: boolean; opens: boolean; closes: boolean; canClose: boolean; canDelete: boolean};
 
 export function stageLocks(stage: Pick<ManageStage, "State">): StageLocks {
     const closed = stage.State === "closed";
@@ -31,7 +31,6 @@ export function stageLocks(stage: Pick<ManageStage, "State">): StageLocks {
         name: false,
         opens: opened,
         closes: closed,
-        returnable: closed,
         canClose: stage.State === "open",
         canDelete: stage.State === "upcoming",
     };
