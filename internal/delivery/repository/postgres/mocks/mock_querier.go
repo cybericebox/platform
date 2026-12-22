@@ -4919,6 +4919,21 @@ func (mr *MockQuerierMockRecorder) EraseDeletedAuthorsReportBodies(ctx, batchSiz
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseDeletedAuthorsReportBodies", reflect.TypeOf((*MockQuerier)(nil).EraseDeletedAuthorsReportBodies), ctx, batchSize)
 }
 
+// EraseDismissalNotes mocks base method.
+func (m *MockQuerier) EraseDismissalNotes(ctx context.Context, arg postgres.EraseDismissalNotesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EraseDismissalNotes", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EraseDismissalNotes indicates an expected call of EraseDismissalNotes.
+func (mr *MockQuerierMockRecorder) EraseDismissalNotes(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EraseDismissalNotes", reflect.TypeOf((*MockQuerier)(nil).EraseDismissalNotes), ctx, arg)
+}
+
 // EraseFairPlayCaseTexts mocks base method.
 func (m *MockQuerier) EraseFairPlayCaseTexts(ctx context.Context, arg postgres.EraseFairPlayCaseTextsParams) (int64, error) {
 	m.ctrl.T.Helper()

@@ -244,7 +244,8 @@ func TestDismissIntegrityPattern(t *testing.T) {
 	require.NoError(t, f.uc.DismissIntegrityPattern(adminCtx, f.eventID, f.tooFast, by, eventAnalyticsModel.DismissExercise, eventAnalyticsModel.IntegritySharedWrong, "  ICE{Decoy} ", ""))
 	list, err = f.uc.ListIntegrityDismissals(ctx, f.eventID)
 	require.NoError(t, err)
-	require.Equal(t, "ice{decoy}", list[0].Key, "the value is stored normalized")
+	require.Equal(t, eventAnalyticsModel.DismissalKey("ice{decoy}"), f.store.dismissals[len(f.store.dismissals)-1].Key, "the normalized value is stored as its hash")
+	require.Empty(t, list[0].Key, "no team of the event sent the value, so there is nothing to show")
 	require.Equal(t, eventAnalyticsModel.DismissExercise, list[0].Scope)
 }
 
@@ -395,4 +396,19 @@ func TestLabTrafficQuestionNamesTaskSurfaces(t *testing.T) {
 	require.Zero(t, noLab, "no VPN session does not flag a proxy-only task")
 	lab, _ = run(false, false)
 	require.Equal(t, []labTraffic.Surface{labTraffic.SurfaceVPN}, lab.surfaces)
+}
+
+// A dismissed wrong value is stored as its hash; the list still shows the value, read back from the answers.
+func TestDismissSharedWrongValueIsStoredHashed(t *testing.T) {
+	f := newIntegrityFixture(t)
+	ctx := context.Background()
+	f.store.facts.Attempts = []eventAnalyticsModel.IntegrityAttempt{{TeamChallengeID: f.tooFast, ChallengeID: f.taskWeb, Answer: " ICE{Decoy} "}}
+
+	require.NoError(t, f.uc.DismissIntegrityPattern(ctx, f.eventID, f.tooFast, uuid.UUID{15: 77}, eventAnalyticsModel.DismissEvent, eventAnalyticsModel.IntegritySharedWrong, "ICE{decoy}", ""))
+
+	require.Equal(t, eventAnalyticsModel.DismissalKey("ice{decoy}"), f.store.dismissals[0].Key)
+	require.NotContains(t, f.store.dismissals[0].Key, "decoy")
+	list, err := f.uc.ListIntegrityDismissals(ctx, f.eventID)
+	require.NoError(t, err)
+	require.Equal(t, "ice{decoy}", list[0].Key)
 }

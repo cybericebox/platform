@@ -459,7 +459,7 @@ func TestApplyDismissals(t *testing.T) {
 	require.Len(t, all, 2)
 
 	t.Run("a dismissed value stops raising shared_wrong; the other stays", func(t *testing.T) {
-		got := m.ApplyDismissals(all, []m.Dismissal{{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-1}"}})
+		got := m.ApplyDismissals(all, []m.Dismissal{{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-1}")}})
 		for _, f := range got {
 			for _, s := range f.Signals {
 				if s.Kind == m.IntegritySharedWrong {
@@ -472,8 +472,8 @@ func TestApplyDismissals(t *testing.T) {
 	})
 	t.Run("all values dismissed drops the signal and the solve", func(t *testing.T) {
 		got := m.ApplyDismissals(all, []m.Dismissal{
-			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-1}"},
-			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: "ice{decoy-2}"},
+			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-1}")},
+			{ExerciseID: exercise, TaskID: task, Kind: m.IntegritySharedWrong, Key: m.DismissalKey("ice{decoy-2}")},
 			{ExerciseID: exercise, TaskID: task, Kind: m.IntegrityTooFast},
 		})
 		require.Empty(t, got)

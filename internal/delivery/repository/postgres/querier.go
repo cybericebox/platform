@@ -569,6 +569,9 @@ type Querier interface {
 	EraseChallengeAttemptAddresses(ctx context.Context, arg EraseChallengeAttemptAddressesParams) (int64, error)
 	// What a person with a deleted account wrote goes at once when the report is closed, without waiting for the period.
 	EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error)
+	// The note of "do not flag such cases" is a text about fair play too: one of an event goes on the same terms as the
+	// others, one of a catalog exercise belongs to no event and goes as long after it was written. The dismissal stays.
+	EraseDismissalNotes(ctx context.Context, arg EraseDismissalNotesParams) (int64, error)
 	// Fair play: the daily job erases texts and facts once their period is over (migration 0296). Who, what kind, the outcome,
 	// the dates and the links stay. Nothing of an open case, of a case with a report still to answer, or of an open report goes.
 	// One statement: every copy is read from the rows as they were, so the reasons can be matched before they are erased.

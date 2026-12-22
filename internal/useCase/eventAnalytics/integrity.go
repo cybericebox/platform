@@ -382,6 +382,7 @@ func (u *EventAnalyticsUseCase) DismissIntegrityPattern(ctx context.Context, eve
 		if key == "" || utf8.RuneCountInString(key) > 200 {
 			return eventAnalyticsModel.ErrEventAnalyticsDismissalInvalid.Err()
 		}
+		key = eventAnalyticsModel.DismissalKey(key)
 	} else {
 		key = ""
 	}
@@ -401,6 +402,32 @@ func (u *EventAnalyticsUseCase) DismissIntegrityPattern(ctx context.Context, eve
 	return nil
 }
 
+// dismissedValues reads back the wrong values behind the stored hashes from the answers of the event. A value no team of
+// this event sent (an exercise dismissal of another event) stays unknown.
+func (u *EventAnalyticsUseCase) dismissedValues(ctx context.Context, eventID uuid.UUID, stored []eventAnalyticsRepo.IntegrityDismissal) (map[string]string, error) {
+	values := map[string]string{}
+	for _, d := range stored {
+		if d.Kind == eventAnalyticsModel.IntegritySharedWrong {
+			values[d.Key] = ""
+		}
+	}
+	if len(values) == 0 {
+		return values, nil
+	}
+	facts, err := u.store.IntegrityFacts(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read event integrity facts").Err()
+	}
+	for _, a := range facts.Attempts {
+		if key := eventAnalyticsModel.DismissalKey(a.Answer); !a.Correct {
+			if _, wanted := values[key]; wanted {
+				values[key] = eventAnalyticsModel.NormalizeAnswer(a.Answer)
+			}
+		}
+	}
+	return values, nil
+}
+
 // ListIntegrityDismissals lists the dismissals that apply to the event.
 func (u *EventAnalyticsUseCase) ListIntegrityDismissals(ctx context.Context, eventID uuid.UUID) ([]DismissalView, error) {
 	if _, err := u.event(ctx, eventID); err != nil {
@@ -410,10 +437,14 @@ func (u *EventAnalyticsUseCase) ListIntegrityDismissals(ctx context.Context, eve
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read integrity dismissals").Err()
 	}
+	values, err := u.dismissedValues(ctx, eventID, stored)
+	if err != nil {
+		return nil, err
+	}
 	admin := isPlatformAdmin(ctx)
 	out := make([]DismissalView, 0, len(stored))
 	for _, d := range stored {
-		view := DismissalView{ID: d.ID, Scope: d.Scope, Kind: d.Kind, Key: d.Key, Note: d.Note,
+		view := DismissalView{ID: d.ID, Scope: d.Scope, Kind: d.Kind, Key: values[d.Key], Note: d.Note,
 			ChallengeName: d.ChallengeName, CreatedBy: d.CreatedByName, CreatedAt: d.CreatedAt}
 		if d.Scope == eventAnalyticsModel.DismissExercise && !admin {
 			// Written by another event's manager (or an admin): its author and

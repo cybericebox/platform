@@ -75,6 +75,46 @@ func (q *Queries) EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize
 	return result.RowsAffected(), nil
 }
 
+const eraseDismissalNotes = `-- name: EraseDismissalNotes :execrows
+UPDATE integrity_dismissals
+SET note = ''
+WHERE id IN (SELECT d.id
+             FROM integrity_dismissals d
+                      LEFT JOIN events e ON e.id = d.event_id
+             WHERE d.note <> ''
+               AND ((d.scope = 'exercise' AND d.created_at < $1::timestamptz)
+                 OR (e.lifecycle_configured
+                     AND ((e.finish_at IS NULL AND d.created_at < $1::timestamptz)
+                         OR (LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz
+                             AND (d.created_at < LEAST(e.manual_finished_at, e.finish_at) + $2::bigint * interval '1 second'
+                                 OR d.created_at < $3::timestamptz)))))
+             ORDER BY d.id
+             LIMIT $4
+             FOR UPDATE OF d SKIP LOCKED)
+`
+
+type EraseDismissalNotesParams struct {
+	EndedBefore     time.Time `json:"ended_before"`
+	AfterEndSeconds int64     `json:"after_end_seconds"`
+	DecidedBefore   time.Time `json:"decided_before"`
+	BatchSize       int32     `json:"batch_size"`
+}
+
+// The note of "do not flag such cases" is a text about fair play too: one of an event goes on the same terms as the
+// others, one of a catalog exercise belongs to no event and goes as long after it was written. The dismissal stays.
+func (q *Queries) EraseDismissalNotes(ctx context.Context, arg EraseDismissalNotesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, eraseDismissalNotes,
+		arg.EndedBefore,
+		arg.AfterEndSeconds,
+		arg.DecidedBefore,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const eraseFairPlayCaseTexts = `-- name: EraseFairPlayCaseTexts :execrows
 
 WITH batch AS (
