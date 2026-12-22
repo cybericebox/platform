@@ -1,7 +1,7 @@
 "use client";
 
 import {Check, Lock} from "lucide-react";
-import type {BoardBlocking} from "@/api/participantChallenges";
+import {blockingOf, BLOCKS_VIEW, type BoardBlocking} from "@/api/participantChallenges";
 import {BlockedLines} from "./BlockedPage";
 import {t} from "@/i18n/t";
 import {closingLabel, lockLabel, storyLine, type BigTask} from "./bigTaskModel";
@@ -26,7 +26,7 @@ function BigTaskRow({task, eventFinish, onOpen, blocking}: {task: BigTask; event
             {!task.lock && <span className="event-bigtask__prog"><span className="event-bigtask__bar" role="progressbar" aria-label={task.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={task.percent} aria-valuetext={`${task.percent}%`}><span style={{width: `${task.percent}%`}} /></span>{!task.finished && task.percent > 0 && <span className="event-bigtask__pct">{task.percent}%</span>}</span>}
         </span>
         <span className="event-bigtask__side">
-            {task.lock && <span className="event-bigtask__lock"><Lock className="ib-icon" aria-hidden="true" />{task.lock.kind === "confirmation" && blocking.length ? <BlockedLines items={blocking.slice(0, 1)} className="event-bigtask__blocked" /> : lockLabel(task.lock) || <span className="ib-sr">{t("challenges.big.closed")}</span>}</span>}
+            {task.lock && <span className="event-bigtask__lock"><Lock className="ib-icon" aria-hidden="true" />{task.lock.kind === "confirmation" && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedLines items={blockingOf(blocking, BLOCKS_VIEW).slice(0, 1)} className="event-bigtask__blocked" /> : lockLabel(task.lock) || <span className="ib-sr">{t("challenges.big.closed")}</span>}</span>}
             {!task.lock && task.finished && <span className="event-bigtask__done"><Check className="ib-icon" aria-hidden="true" />{t("challenges.big.finished")}</span>}
             {closing && <span className="event-bigtask__until">{closing}</span>}
         </span>

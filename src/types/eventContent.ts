@@ -98,6 +98,8 @@ export const EventContentSchema = z.object({Landing: ContentDocumentSchema, Vari
 export const EventPageContentSchema = z.object({
     Page: z.object({Slug: z.string(), Title: z.string(), Document: ContentDocumentSchema}),
     Variables: z.record(z.string(), ContentValueSchema),
+    // Only for the person who reads it: the page blocks something until this person confirms it.
+    AwaitsConfirmation: z.boolean().optional(),
 });
 export type ContentDocument = z.infer<typeof ContentDocumentSchema>;
 export type ContentBlock = ContentDocument["blocks"][number];

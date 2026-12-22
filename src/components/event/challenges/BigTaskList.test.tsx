@@ -59,6 +59,12 @@ describe("BigTaskList", () => {
         expect(link.getAttribute("href")).toBe("/rules");
         expect(link.parentElement?.textContent).toBe("Спершу підтвердьте: Правила заходу");
     });
+    it("names only a page that holds back the tasks, not one that closes only the machines", () => {
+        const blocking = [blockingSchema.parse({Kind: "page", Slug: "labs", Title: "Правила стендів", Blocks: ["lab.access"]}), blockingSchema.parse({Kind: "page", Slug: "rules", Title: "Правила заходу", Blocks: ["challenge.view"]})];
+        render(<BigTaskList blocking={blocking} tasks={buildBigTasks([], [info({ID: A, Name: "Locked", State: "closed", Reason: "confirmation"})])} eventFinish={null} onOpen={vi.fn()} />);
+        expect(screen.getByRole("link", {name: "Правила заходу"})).toBeTruthy();
+        expect(screen.queryByRole("link", {name: "Правила стендів"})).toBeNull();
+    });
     it("shows the name, the story, a plain bar with the per cent at its end, and opens the task", () => {
         const onOpen = vi.fn();
         const tasks = buildBigTasks([question(A, solved), question(A)], [info({ID: A, Name: "Night shift", Story: story("The switches opened by themselves."), Solved: 1, Total: 2})]);

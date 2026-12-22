@@ -148,10 +148,12 @@ function HintText({text, variables, links, openVariables, onRetry, runtimeUnavai
 // Hints: participants see each hint's price, never its level (moderators do);
 // participants unlock one by one (paid ones after a confirm); the
 // moderators board shows every text and never unlocks.
-export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlocked, closed = false, previewMode = false, variables, links, openVariables, teamMode = false, onRuntimeRetry, runtimeUnavailable = false}: {
+export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlocked, closed = false, locked = false, previewMode = false, variables, links, openVariables, teamMode = false, onRuntimeRetry, runtimeUnavailable = false}: {
     challenge: OwnChallenge; eventID: string; moderators: boolean; chargeMode: HintChargeMode; onUnlocked: () => void;
     // The stage is closed: unlocked texts stay readable, nothing new opens.
     closed?: boolean;
+    // A page holds back answers (challenge.submit): hints stay shut, the line about the confirmation stands beside.
+    locked?: boolean;
     previewMode?: boolean;
     teamMode?: boolean;
     onRuntimeRetry?: () => void;
@@ -206,7 +208,7 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
                         <span className="event-cmodal__hint-title">{moderatorPresentation ? t("challenges.hints.itemWithLevel", {number: index + 1, level: hintLevelLabel(hint.Level)}) : t("challenges.hints.item", {number: index + 1})}<span className="ib-num"> · {hintCostLabel(hint.Cost)}</span></span><ChevronDown aria-hidden="true" />
                     </button>
                     : <span className="event-cmodal__hint-title">{t("challenges.hints.item", {number: index + 1})}<span className="ib-num"> · {hintCostLabel(hint.Cost)}</span></span>}
-                {!moderatorPresentation && !hint.Unlocked && !closed && <EventTooltip floating content={t("challenges.hints.openCost", {cost: hintCostLabel(hint.Cost)})}>{tooltipID => <EventButton className="ib-icon-btn ib-icon-btn--sm event-cmodal__hint-open" aria-label={t("challenges.hints.openCost", {cost: hintCostLabel(hint.Cost)})} aria-describedby={tooltipID} disabled={!!busyID} busy={busyID === hint.ID} busyLabel={t("common.busy.unlocking")}
+                {!moderatorPresentation && !hint.Unlocked && !closed && !locked && <EventTooltip floating content={t("challenges.hints.openCost", {cost: hintCostLabel(hint.Cost)})}>{tooltipID => <EventButton className="ib-icon-btn ib-icon-btn--sm event-cmodal__hint-open" aria-label={t("challenges.hints.openCost", {cost: hintCostLabel(hint.Cost)})} aria-describedby={tooltipID} disabled={!!busyID} busy={busyID === hint.ID} busyLabel={t("common.busy.unlocking")}
                     onClick={() => {if (hintNeedsConfirm(hint)) {setConfirmError(""); setConfirm({hint, index});} else void unlock(hint);}}><Lightbulb aria-hidden="true" /></EventButton>}</EventTooltip>}
             </div>
             {(hint.Unlocked || moderatorPresentation) && <div className="event-cmodal__hint-body" id={bodyID} hidden={!bodyExpanded} tabIndex={hint.Content ? 0 : undefined}>
@@ -616,7 +618,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 </section>}
 
 
-                {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
+                {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
                 {practice && !solved && <p className="ib-cmodal__hint event-cmodal__note" role="status">{t("challenges.modal.practiceNote")}</p>}
                 {(solved || practiceSolved || accepted) && <SolvedPanel challenge={challenge} practice={practiceSolved || (accepted && practiceAnswer)} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
