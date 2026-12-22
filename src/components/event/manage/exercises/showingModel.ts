@@ -30,3 +30,23 @@ export function showingText(showing: Showing, inPart: boolean): string {
         : showing.CloseAfterSeconds ? t("manage.showing.untilAfter", {minutes: minutes(showing.CloseAfterSeconds)}) : "";
     return until ? `${from} · ${until}` : from;
 }
+
+type Ordered = {ID: string; ExerciseName: string; OpenMode: number; After?: string[] | null};
+
+/**
+ * The name of the module that keeps this one shut for good: it comes after a module that never shows (not chosen, or
+ * itself behind such a one). "" when nothing does, or when the module is not chosen itself (that warning says enough).
+ */
+export function blockerOf(module: Ordered, all: Ordered[]): string {
+    if (module.OpenMode === SHOWING.notChosen) return "";
+    const byID = new Map(all.map(item => [item.ID, item]));
+    const never = (item: Ordered, seen: Set<string>): boolean => item.OpenMode === SHOWING.notChosen
+        || (item.After ?? []).some(id => {
+            const next = byID.get(id);
+            if (!next || seen.has(id)) return false;
+            seen.add(id);
+            return never(next, seen);
+        });
+    const found = (module.After ?? []).map(id => byID.get(id)).find(item => !!item && never(item, new Set([item.ID])));
+    return found ? found.ExerciseName : "";
+}

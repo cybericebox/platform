@@ -8,14 +8,14 @@ import {t} from "@/i18n/t";
 import {closingLabel, lockLabel, storyLine, type BigTask} from "./bigTaskModel";
 
 // The list of big tasks: a cover, the name with its completion in per cent, the story, a plain progress bar; on the
-// right the closing time (only when it differs from the event's), «Finished», or, for a closed task, what opens it.
+// right the closing time (only when it differs from the event's), «Finished» (all solved, or its time is over), or, for a closed task, what opens it.
 export function BigTaskList({tasks, eventFinish, onOpen, blocking = []}: {tasks: BigTask[]; eventFinish: string | null; onOpen: (task: BigTask) => void; blocking?: BoardBlocking[]}) {
     return <ul className="event-bigtasks">{tasks.map(task => <li key={task.key}><BigTaskRow task={task} eventFinish={eventFinish} onOpen={onOpen} blocking={blocking} /></li>)}</ul>;
 }
 
 function BigTaskRow({task, eventFinish, onOpen, blocking}: {task: BigTask; eventFinish: string | null; onOpen: (task: BigTask) => void; blocking: BoardBlocking[]}) {
     const story = storyLine(task);
-    const closing = task.lock ? "" : closingLabel(task, eventFinish);
+    const closing = task.lock || task.over ? "" : closingLabel(task, eventFinish);
     const body = <>
         <span className="event-bigtask__cover" aria-hidden="true">{task.coverURL
             // The cover is a picture of the organizer's: its size is fixed by the box, not by the file.
@@ -29,6 +29,7 @@ function BigTaskRow({task, eventFinish, onOpen, blocking}: {task: BigTask; event
         <span className="event-bigtask__side">
             {task.lock && <span className="event-bigtask__lock"><Lock className="ib-icon" aria-hidden="true" />{task.lock.kind === "confirmation" && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedLines items={blockingOf(blocking, BLOCKS_VIEW).slice(0, 1)} className="event-bigtask__blocked" /> : lockLabel(task.lock) || <span className="ib-sr">{t("challenges.big.closed")}</span>}</span>}
             {!task.lock && task.finished && <span className="event-bigtask__done"><Check className="ib-icon" aria-hidden="true" />{t("challenges.big.finished")}</span>}
+            {!task.lock && !task.finished && task.over && <span className="event-bigtask__until">{t("challenges.big.finished")}</span>}
             {closing && <span className="event-bigtask__until">{closing}</span>}
         </span>
     </>;
