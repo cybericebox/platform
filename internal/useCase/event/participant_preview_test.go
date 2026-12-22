@@ -58,6 +58,7 @@ type previewFixture struct {
 	selections                                                           []byte
 	infrastructureAllowed                                                bool
 	variants                                                             []byte
+	narrative                                                            []byte
 	row                                                                  *postgres.EventPreviewRun
 	defaults                                                             []byte
 }
@@ -115,7 +116,7 @@ func newPreviewFixtureWith(t *testing.T, dynamic bool, check exerciseModel.Check
 		return postgres.GetEventPreviewSettingsRow{Selections: f.selections}, nil
 	}).AnyTimes()
 	q.EXPECT().GetExerciseVersionByID(gomock.Any(), f.version).DoAndReturn(func(context.Context, uuid.UUID) (postgres.ExerciseVersion, error) {
-		return postgres.ExerciseVersion{ID: f.version, ExerciseID: f.exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: f.variants}, nil
+		return postgres.ExerciseVersion{ID: f.version, ExerciseID: f.exercise, Status: "published", PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, Variants: f.variants, Narrative: f.narrative}, nil
 	}).AnyTimes()
 	q.EXPECT().GetExerciseByID(gomock.Any(), f.exercise).Return(postgres.Exercise{ID: f.exercise, Name: "Catalog"}, nil).AnyTimes()
 	q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), postgres.IsExerciseAvailableToEventParams{EventID: f.event, ExerciseID: f.exercise}).Return(true, nil).AnyTimes()
@@ -779,5 +780,25 @@ func TestPreviewReviewedQuestionWaitsForAPersonOrIsAcceptedAtOnce(t *testing.T) 
 		if err != nil || !result.Correct || !result.FirstSolve || result.Pending {
 			t.Fatalf("dynamic=%v: accepted at once = %+v, %v", dynamic, result, err)
 		}
+	}
+}
+
+func TestPreviewBoardCarriesTheStoryAndTheCoverOfTheBigTask(t *testing.T) {
+	f := newPreviewFixture(t, false)
+	cover := uuid.Must(uuid.NewV7())
+	f.narrative = []byte(`{"cover":"` + cover.String() + `","story":{"root":{"children":[]}}}`)
+	board, err := f.uc.PreviewBoard(context.Background(), f.event, f.user)
+	if err != nil || len(board.BigTasks) != 1 {
+		t.Fatalf("board = %+v, %v", board.BigTasks, err)
+	}
+	big := board.BigTasks[0]
+	want := "/api/events/" + f.event.String() + "/manage/participant-preview/selections/" + f.selection.String() + "/cover"
+	if big.ID != f.selection || big.Name != "Catalog" || string(big.Story) != `{"root":{"children":[]}}` || big.CoverURL == nil || *big.CoverURL != want {
+		t.Fatalf("big task = %+v, want the name, the story and the cover path %s", big, want)
+	}
+	f.narrative = nil
+	board, err = f.uc.PreviewBoard(context.Background(), f.event, f.user)
+	if err != nil || len(board.BigTasks) != 1 || board.BigTasks[0].CoverURL != nil || len(board.BigTasks[0].Story) != 0 {
+		t.Fatalf("a task without a narrative = %+v, %v", board.BigTasks, err)
 	}
 }

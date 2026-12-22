@@ -93,6 +93,7 @@ DELETE /api/events/:id/manage/pages/:pageID/draft | event(:id) | :pageID
 POST   /api/events/:id/manage/pages/:pageID/publish | event(:id) | :pageID
 GET    /api/events/:id/manage/pages/:slug | event(:id) | :slug
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | event(:id) | :deployID
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | event(:id) | :selectionID
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | event(:id) | :selectionID
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | event(:id) | :selectionID
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | event(:id) | :selectionID

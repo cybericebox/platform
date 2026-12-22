@@ -347,6 +347,7 @@ GET    /api/events/:id/manage/participant-preview/board | keys: event.preview.pa
 GET    /api/events/:id/manage/participant-preview/catalog | keys: event.preview.participant @ event(:id) | data: - | A.3 #319
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | keys: event.preview.participant @ event(:id) | data: - | A.3 #320
 DELETE /api/events/:id/manage/participant-preview/runs | keys: event.preview.participant @ event(:id) | data: - | A.3 #321
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | keys: event.preview.participant @ event(:id) | data: - | not in A.3; override: the cover of the big task of a preview selection (the preview shows what the participants read)
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | keys: event.preview.participant @ event(:id) | data: - | A.3 #322
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | keys: event.preview.participant @ event(:id) | data: - | A.3 #323
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | keys: event.preview.participant @ event(:id) | data: - | A.3 #324

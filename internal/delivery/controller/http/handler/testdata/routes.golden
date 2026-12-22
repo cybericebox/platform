@@ -333,6 +333,7 @@ GET    /api/events/:id/manage/participant-preview/board | gate: self | layers: e
 GET    /api/events/:id/manage/participant-preview/catalog | gate: self | layers: event.requireManage | keys: event.preview.participant @ event(:id)
 DELETE /api/events/:id/manage/participant-preview/labs/:deployID | gate: self | layers: event.requireManage | keys: event.preview.participant @ event(:id)
 DELETE /api/events/:id/manage/participant-preview/runs | gate: self | layers: event.requirePreviewCleanup | keys: event.preview.participant @ event(:id)
+GET    /api/events/:id/manage/participant-preview/selections/:selectionID/cover | gate: self | layers: event.requireManage | keys: event.preview.participant @ event(:id)
 GET    /api/events/:id/manage/participant-preview/selections/:selectionID/lab | gate: self | layers: event.requireManage | keys: event.preview.participant @ event(:id)
 POST   /api/events/:id/manage/participant-preview/selections/:selectionID/proxy | gate: self | layers: event.requireManage | keys: event.preview.participant @ event(:id)
 DELETE /api/events/:id/manage/participant-preview/selections/:selectionID/run | gate: self | layers: event.requirePreviewCleanup | keys: event.preview.participant @ event(:id)

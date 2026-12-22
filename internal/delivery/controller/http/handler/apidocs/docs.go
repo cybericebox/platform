@@ -14766,6 +14766,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participant-preview/selections/{selectionID}/cover": {
+            "get": {
+                "tags": [
+                    "participant-preview"
+                ],
+                "summary": "Download the cover of the big task of a preview selection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "selectionID",
+                        "name": "selectionID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participant-preview/selections/{selectionID}/lab": {
             "get": {
                 "tags": [

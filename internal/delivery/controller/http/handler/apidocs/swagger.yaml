@@ -25549,6 +25549,27 @@ paths:
       summary: Reset all owned preview progress and laboratories
       tags:
       - participant-preview
+  /events/{id}/manage/participant-preview/selections/{selectionID}/cover:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: selectionID
+        in: path
+        name: selectionID
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download the cover of the big task of a preview selection
+      tags:
+      - participant-preview
   /events/{id}/manage/participant-preview/selections/{selectionID}/lab:
     get:
       parameters:
