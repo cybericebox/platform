@@ -35,6 +35,18 @@ CREATE TABLE event_staff_letter_attempts
 CREATE INDEX event_staff_letter_attempts_email_idx ON event_staff_letter_attempts (email, attempted_at);
 CREATE INDEX event_staff_letter_attempts_event_idx ON event_staff_letter_attempts (event_id, attempted_at);
 
+-- A person who stopped being a moderator or an observer still has a VPN client in the moderators team. The drop is written in the
+-- transaction of the change and done by the pass of the lab access (best effort right after the commit), so a process that dies
+-- between the two leaves nothing undone.
+CREATE TABLE event_lab_client_drops
+(
+    id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    event_id   uuid        NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+    user_id    uuid        NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX event_lab_client_drops_event_idx ON event_lab_client_drops (event_id);
+
 -- One open invitation per address, event and role: a second invitation renews the first.
 CREATE UNIQUE INDEX event_staff_invitations_open_idx ON event_staff_invitations (event_id, email, role_key) WHERE closed_at IS NULL;
 CREATE INDEX event_staff_invitations_email_idx ON event_staff_invitations (email) WHERE closed_at IS NULL;

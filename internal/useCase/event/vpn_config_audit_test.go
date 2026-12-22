@@ -145,7 +145,12 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {
 		return postgres.EventManager(a), nil
 	})
+	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
+		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
+	// The demotion wrote the drop in its transaction; the step after the commit does it at once.
+	pendingLabClientDrops = []postgres.ListLabClientDropsRow{{ID: 1, EventID: eventID, UserID: userID}}
+	t.Cleanup(func() { pendingLabClientDrops = nil })
 	_, err := uc.SetEventManager(context.Background(), eventID, event.SetEventManagerInput{UserID: userID, Role: int16(eventManagerModel.RoleViewer)})
 	require.NoError(t, err)
 	require.Len(t, infra.deleted, 1)

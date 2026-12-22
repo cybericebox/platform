@@ -481,6 +481,7 @@ type Querier interface {
 	// count as unarchived again).
 	DeleteLabArchiveChunk(ctx context.Context, id uuid.UUID) error
 	DeleteLabBindingsForChallenges(ctx context.Context, ids []uuid.UUID) error
+	DeleteLabClientDrop(ctx context.Context, id int64) error
 	DeleteLabGroupPlacement(ctx context.Context, labGroupName string) error
 	// Closes the entries chosen as settled, by (user_id, queued_at): an entry queued again meanwhile (a new time) stays.
 	DeleteLabTelemetryErasures(ctx context.Context, entries []byte) error
@@ -1056,6 +1057,8 @@ type Querier interface {
 	InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error)
 	InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error)
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
+	// A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
+	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
 	InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
@@ -1745,6 +1748,7 @@ type Querier interface {
 	ListLabBindingChallenges(ctx context.Context, arg ListLabBindingChallengesParams) ([]uuid.UUID, error)
 	// The platform admin's view of one person's lab client addresses (the same table as the person's export).
 	ListLabClientAddressesForAdmin(ctx context.Context, arg ListLabClientAddressesForAdminParams) ([]ListLabClientAddressesForAdminRow, error)
+	ListLabClientDrops(ctx context.Context) ([]ListLabClientDropsRow, error)
 	// Accounts erased from the lab telemetry that have not settled yet, a page at a time by (queued_at, user_id).
 	ListLabTelemetryErasures(ctx context.Context, arg ListLabTelemetryErasuresParams) ([]LabTelemetryErasure, error)
 	// Spans of a team that overlap [since, until].

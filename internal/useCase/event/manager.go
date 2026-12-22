@@ -200,13 +200,59 @@ func (u *EventUseCase) SetEventManagerIn(ctx context.Context, txRepo IRepository
 	if err = u.journalStaffSet(txCtx, eventID, in.UserID, old, old.UserID != uuid.Nil, role); err != nil {
 		return EventManagerView{}, nil, err
 	}
+	// What the commit must not lose is written in this transaction: the request to derive the moderators' lab access again, and the
+	// VPN client of a person who stopped being a moderator (the pass of the lab access does both, whatever happens to this process).
+	if err = u.withTx(txRepo).enqueueModeratorsChange(txCtx, eventID, in.UserID, demoted); err != nil {
+		return EventManagerView{}, nil, err
+	}
 	view := EventManagerView{UserID: value.UserID, Role: int16(value.Role), CreatedAt: value.CreatedAt}
-	return view, func(ctx context.Context) error {
-		if demoted {
-			u.dropModeratorLabClient(ctx, eventID, in.UserID)
+	return view, u.dropPendingAfterCommit, nil
+}
+
+// dropPendingAfterCommit does at once what the pass of the lab access would do later: the VPN clients that the changes of the
+// managers left to drop. It is a promptness, not a guarantee; a failure is the pass's to retry.
+func (u *EventUseCase) dropPendingAfterCommit(ctx context.Context) error {
+	return u.DropPendingLabClients(ctx)
+}
+
+// enqueueModeratorsChange writes, in the transaction of a change of the managers, what has to follow it outside the database: the
+// derivation of the moderators' lab access again, and (for a person who left the moderators) the drop of their VPN client.
+func (u *EventUseCase) enqueueModeratorsChange(txCtx context.Context, eventID, userID uuid.UUID, dropClient bool) error {
+	if dropClient {
+		if err := u.repo.InsertLabClientDrop(txCtx, postgres.InsertLabClientDropParams{EventID: eventID, UserID: userID}); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to record the lab client to drop").Err()
 		}
-		return u.requestModeratorsLabAccess(ctx, eventID)
-	}, nil
+	}
+	return u.requestModeratorsLabAccess(txCtx, eventID)
+}
+
+// DropPendingLabClients removes the VPN clients of people who left the moderators and are not moderators now. A drop that fails stays
+// for the next pass.
+func (u *EventUseCase) DropPendingLabClients(ctx context.Context) error {
+	rows, err := u.repo.ListLabClientDrops(ctx)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to list the lab clients to drop").Err()
+	}
+	var errs []error
+	for _, r := range rows {
+		// A person made a moderator again meanwhile keeps the client (an observer has none).
+		if m, getErr := u.managers.Get(ctx, r.EventID, r.UserID); getErr == nil && m.Role != eventManagerModel.RoleViewer {
+			if err = u.repo.DeleteLabClientDrop(ctx, r.ID); err != nil {
+				errs = append(errs, err)
+			}
+			continue
+		}
+		if team, teamErr := u.stands.GetModeratorsTeam(ctx, r.EventID); teamErr == nil {
+			if err = u.tryDropMemberLabClient(ctx, r.EventID, team.ID, r.UserID); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+		}
+		if err = u.repo.DeleteLabClientDrop(ctx, r.ID); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // dropModeratorLabClient removes the lab VPN client of a person who is no
@@ -272,7 +318,7 @@ func (u *EventUseCase) RemoveEventManager(ctx context.Context, eventID, userID u
 	}); err != nil {
 		return err
 	}
-	return u.afterManagerRemoved(ctx, eventID, userID)
+	return u.DropPendingLabClients(ctx)
 }
 
 // deleteManagerRow removes the row of a moderator or an observer and writes the entry of the log, in the transaction of the context.
@@ -284,17 +330,12 @@ func (u *EventUseCase) deleteManagerRow(txCtx context.Context, eventID, userID u
 	if affected == 0 {
 		return eventManagerModel.ErrEventManagerNotFound.Err()
 	}
-	return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStaffRemoved,
+	if err := u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionStaffRemoved,
 		ObjectType: eventJournalModel.ObjectStaff, ObjectID: userID,
-		Before: eventJournalModel.Facts{"role": staffRoleName(role)}})
-}
-
-// afterManagerRemoved is what follows the commit of a removal: the VPN client of the person goes, the moderators' access is derived again.
-func (u *EventUseCase) afterManagerRemoved(ctx context.Context, eventID, userID uuid.UUID) error {
-	if team, teamErr := u.stands.GetModeratorsTeam(ctx, eventID); teamErr == nil {
-		u.dropMemberLabClient(ctx, eventID, team.ID, userID)
+		Before: eventJournalModel.Facts{"role": staffRoleName(role)}}); err != nil {
+		return err
 	}
-	return u.requestModeratorsLabAccess(ctx, eventID)
+	return u.enqueueModeratorsChange(txCtx, eventID, userID, true)
 }
 
 // RemoveEventManagerIn is RemoveEventManager inside a transaction the caller owns; the follow-up runs after the caller's commit.
@@ -314,7 +355,7 @@ func (u *EventUseCase) RemoveEventManagerIn(ctx context.Context, txRepo IReposit
 	if err = tx.deleteManagerRow(txCtx, eventID, userID, membership.Role); err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context) error { return u.afterManagerRemoved(ctx, eventID, userID) }, nil
+	return u.dropPendingAfterCommit, nil
 }
 
 // requestModeratorsLabAccess re-derives the moderators team VPN clients after

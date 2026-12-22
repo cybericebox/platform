@@ -4049,6 +4049,20 @@ func (mr *MockQuerierMockRecorder) DeleteLabBindingsForChallenges(ctx, ids any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLabBindingsForChallenges", reflect.TypeOf((*MockQuerier)(nil).DeleteLabBindingsForChallenges), ctx, ids)
 }
 
+// DeleteLabClientDrop mocks base method.
+func (m *MockQuerier) DeleteLabClientDrop(ctx context.Context, id int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteLabClientDrop", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteLabClientDrop indicates an expected call of DeleteLabClientDrop.
+func (mr *MockQuerierMockRecorder) DeleteLabClientDrop(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLabClientDrop", reflect.TypeOf((*MockQuerier)(nil).DeleteLabClientDrop), ctx, id)
+}
+
 // DeleteLabGroupPlacement mocks base method.
 func (m *MockQuerier) DeleteLabGroupPlacement(ctx context.Context, labGroupName string) error {
 	m.ctrl.T.Helper()
@@ -8845,6 +8859,20 @@ func (mr *MockQuerierMockRecorder) InsertImportedExerciseVersion(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertImportedExerciseVersion", reflect.TypeOf((*MockQuerier)(nil).InsertImportedExerciseVersion), ctx, arg)
 }
 
+// InsertLabClientDrop mocks base method.
+func (m *MockQuerier) InsertLabClientDrop(ctx context.Context, arg postgres.InsertLabClientDropParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "InsertLabClientDrop", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// InsertLabClientDrop indicates an expected call of InsertLabClientDrop.
+func (mr *MockQuerierMockRecorder) InsertLabClientDrop(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertLabClientDrop", reflect.TypeOf((*MockQuerier)(nil).InsertLabClientDrop), ctx, arg)
+}
+
 // InsertPlatformSMTPProvider mocks base method.
 func (m *MockQuerier) InsertPlatformSMTPProvider(ctx context.Context, arg postgres.InsertPlatformSMTPProviderParams) (postgres.MailSmtpConfig, error) {
 	m.ctrl.T.Helper()
@@ -12843,6 +12871,21 @@ func (m *MockQuerier) ListLabClientAddressesForAdmin(ctx context.Context, arg po
 func (mr *MockQuerierMockRecorder) ListLabClientAddressesForAdmin(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListLabClientAddressesForAdmin", reflect.TypeOf((*MockQuerier)(nil).ListLabClientAddressesForAdmin), ctx, arg)
+}
+
+// ListLabClientDrops mocks base method.
+func (m *MockQuerier) ListLabClientDrops(ctx context.Context) ([]postgres.ListLabClientDropsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListLabClientDrops", ctx)
+	ret0, _ := ret[0].([]postgres.ListLabClientDropsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListLabClientDrops indicates an expected call of ListLabClientDrops.
+func (mr *MockQuerierMockRecorder) ListLabClientDrops(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListLabClientDrops", reflect.TypeOf((*MockQuerier)(nil).ListLabClientDrops), ctx)
 }
 
 // ListLabTelemetryErasures mocks base method.
