@@ -127,15 +127,15 @@ WHERE id = sqlc.arg(id)
 
 -- name: ListClaimableStaffInvitations :many
 -- The open, unexpired invitations that name the address of a confirmed (active) account: they become grants when that
--- person signs in.
+-- person signs in. Read without a lock: the claim takes the lock of the event first and reads each row again under it (the
+-- order of every change of the staff), and the events are taken in one order, so two claims never wait for each other.
 SELECT i.id, i.event_id, i.email, i.role_key, i.expires_at, i.invited_by
 FROM event_staff_invitations i
          JOIN users u ON lower(u.email) = i.email AND u.id = sqlc.arg(user_id) AND u.status = 'active' AND u.deleted_at IS NULL
 WHERE i.closed_at IS NULL
   AND i.valid_until > now()
-ORDER BY i.created_at, i.id
-LIMIT 50
-FOR UPDATE OF i;
+ORDER BY i.event_id, i.created_at, i.id
+LIMIT 50;
 
 -- name: UpdateStaffInvitationExpiry :execrows
 UPDATE event_staff_invitations

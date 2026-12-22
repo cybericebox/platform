@@ -1149,7 +1149,8 @@ type Querier interface {
 	ListBroadcastDeliveries(ctx context.Context, arg ListBroadcastDeliveriesParams) ([]ListBroadcastDeliveriesRow, error)
 	ListBroadcastQueuedUserIDs(ctx context.Context, broadcastID uuid.NullUUID) ([]uuid.UUID, error)
 	// The open, unexpired invitations that name the address of a confirmed (active) account: they become grants when that
-	// person signs in.
+	// person signs in. Read without a lock: the claim takes the lock of the event first and reads each row again under it (the
+	// order of every change of the staff), and the events are taken in one order, so two claims never wait for each other.
 	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]ListClaimableStaffInvitationsRow, error)
 	// Every agent that holds a part (for the periodic reconcile).
 	ListClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)

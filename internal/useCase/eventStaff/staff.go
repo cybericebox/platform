@@ -1100,6 +1100,18 @@ func (u *Staff) ClaimInvitations(ctx context.Context, userID uuid.UUID) error {
 		if err = repo.LockEventUserAccess(txCtx, postgres.LockEventUserAccessParams{EventID: inv.EventID, UserID: userID}); err != nil {
 			return platformErr(err, "Failed to lock the person at the event")
 		}
+		// The row again, under the lock: a withdrawal, a claim or an expiry that came first is seen now.
+		if current, err := repo.GetStaffInvitation(txCtx, postgres.GetStaffInvitationParams{ID: inv.ID, EventID: inv.EventID}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			return platformErr(err, "Failed to read the invitation")
+		} else if current.ClosedAt.Valid || !current.ValidUntil.After(u.now()) {
+			continue
+		} else {
+			inv.ExpiresAt, inv.RoleKey, inv.InvitedBy = current.ExpiresAt, current.RoleKey, current.InvitedBy
+			role = authz.RoleName(inv.RoleKey)
+		}
 		e, err := repo.GetStaffEvent(txCtx, inv.EventID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
