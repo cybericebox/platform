@@ -66,6 +66,8 @@ function devContentSecurityPolicy(): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
+    // The films of a theory task are shown from the API.
+    `media-src 'self' ${api}`,
     // The lab domains (https://*.labs.<domain> and the extra ones; isConsoleFrameUrl narrows each to one label); the dev fixture mode also frames its canned console page ('self' and blob:).
     `frame-src ${devFrameSrc(DOMAIN, Boolean(process.env.NEXT_PUBLIC_EDITOR_FIXTURES), extraLabDomains)}`,
     "object-src 'none'",

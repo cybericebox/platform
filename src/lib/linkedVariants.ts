@@ -6,7 +6,13 @@
 import type { VariantFormValues } from "@/lib/exerciseSchemas"
 import { TEMPLATE_PREFIX } from "@/lib/flagPattern"
 
-type OwnTask = { Check: { Answer: { Values: string[] } }; Attachments: { FileID: string; Name: string }[] }
+type Solution = Pick<VariantFormValues["Tasks"][number]["Check"]["Answer"], "Values" | "Accept" | "Pattern" | "Options" | "Pairs" | "Distractors">
+type OwnTask = { Check: { Answer: Partial<Solution> & { Values: string[] } }; Attachments: { FileID: string; Name: string }[] }
+
+/** What a linked variant answers on its own: the solution fields; empty = the variant has none of its own. */
+function ownSolution(answer: Partial<Solution> | undefined): Solution {
+  return clone({ Values: answer?.Values ?? [], Accept: answer?.Accept ?? [], Pattern: answer?.Pattern ?? "", Options: answer?.Options ?? [], Pairs: answer?.Pairs ?? [], Distractors: answer?.Distractors ?? [] })
+}
 
 function clone<T>(value: T): T {
   return structuredClone(value)
@@ -48,7 +54,7 @@ function inheritFrom(base: VariantFormValues, own: { ID: string; ClientKey?: str
   rebuilt.Topology.Devices.forEach((device) => { const image = images.get(device.ID); if (image) device.Image = image })
   rebuilt.Tasks.forEach((task, position) => {
     const mine = matchOwnTask(own.Tasks, task.ID, position)
-    task.Check.Answer.Values = mine ? clone(mine.Check.Answer.Values) : []
+    Object.assign(task.Check.Answer, ownSolution(mine?.Check.Answer))
     task.Attachments = mine ? clone(mine.Attachments) : []
   })
   rebuilt.ID = own.ID
@@ -106,7 +112,7 @@ export function newLinkedVariant(base: VariantFormValues, index: number, own: { 
   created.LinkedTo = base.ID
   delete created.CopyOf
   created.Tasks.forEach((task, position) => {
-    task.Check.Answer.Values = clone(own.Tasks[position]?.Check.Answer.Values ?? [])
+    Object.assign(task.Check.Answer, ownSolution(own.Tasks[position]?.Check.Answer))
     task.Attachments = clone(own.Tasks[position]?.Attachments ?? [])
   })
   return created

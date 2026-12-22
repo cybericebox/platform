@@ -109,6 +109,8 @@ echo '}' >> "$tmp/map"
 
 script_src="'self'$common \$csp_page_hashes"
 connect_src="'self' https://$host"
+# The pictures and films of a theory task are shown from the API (img-src already allows https:).
+media_src="'self' https://$host"
 # The only frames the catalog allows: lab hosts, <label>.labs.<domain> (the lab consoles) and, below, the same under each extra lab
 # domain of NEXT_PUBLIC_LAB_DOMAINS. A CSP cannot say «exactly one label», so this is the whole labs domain; src/lib/consoleFrame.ts
 # (isConsoleFrameUrl) is the guard that decides what is framed. No http.
@@ -144,7 +146,7 @@ fi
 # style-src keeps 'unsafe-inline': React inline style attributes and Next's <style> tags cannot be
 # hashed. Scripts, the risky part, stay strict. img-src allows https: because pictures (avatars,
 # event logos) come from the API/media hosts and Google profile photos.
-policy="default-src 'self'; script-src $script_src; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src $connect_src; frame-src $frame_src; object-src 'none'; base-uri 'self'; form-action $form_action; frame-ancestors 'none'"
+policy="default-src 'self'; script-src $script_src; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src $connect_src; media-src $media_src; frame-src $frame_src; object-src 'none'; base-uri 'self'; form-action $form_action; frame-ancestors 'none'"
 
 mkdir -p "$(dirname "$OUT")" "$(dirname "$MAP")"
 cp "$tmp/map" "$MAP"

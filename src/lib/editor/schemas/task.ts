@@ -12,13 +12,15 @@ import { hasSubstitution } from "../refs"
 import { z } from "zod"
 import { t } from "@/i18n/t"
 import { parseFlagCandidate, flagCandidateErrorKey, TEMPLATE_PREFIX } from "@/lib/flagPattern"
+import { contentSchema, contentToDTO, contentToForm, parseVideoLink, type ContentFormValues } from "../content"
 import { LINK_SCHEMES, isValidLinkPath, isValidLinkPort } from "@/lib/placeholderLink"
 import { hintTextHasContent } from "@/lib/hintText"
 import { MAX_HINTS, MAX_HINT_TEXT } from "@/lib/hintLimits"
 import { HINT_LEVELS } from "@/lib/hintLevels"
 import {
+  MAX_ACCEPT, MAX_CONTENT_BLOCKS, MAX_ITEM_TEXT, MAX_OPTIONS, MAX_OPTION_TEXT, MAX_PATTERN, MAX_RIGHT_ITEMS,
   MAX_ANSWER_VALUES, MAX_ANSWER_VALUE_LEN, MAX_CONDITIONS, MAX_INPUT_HINT, MAX_REQUIRES, OBSERVATION_KINDS, OBSERVATION_WIRE_KEY, TASK_KEY_RE,
-  type AnswerType, type CheckDTO, type ConditionDTO, type ObservationKind, type RequestProtocol, type StateMode,
+  type AnswerType, type CheckDTO, type ConditionDTO, type ObservationKind, type RequestProtocol, type StateMode, type TaskKind,
 } from "@/api/exercises/model"
 import type { NormalizedTask, PlaceholderAccess, PlaceholderDTO, PlaceholderKind, TaskDTO } from "@/api/exercises/versions"
 
@@ -35,6 +37,16 @@ export type AnswerFormValues = {
   IgnoreCase: boolean
   /** text only; the wire sends Trim only when it is off (absent = on). */
   Trim: boolean
+  /** text only, form-only: "values" pins one value per team; "accept" lists the right spellings and/or an expression. */
+  Mode: "values" | "accept"
+  Accept: string[]
+  Pattern: string
+  Options: { ID: string; Text: string; Correct: boolean }[]
+  Pairs: { LeftID: string; Left: string; RightID: string; Right: string }[]
+  Distractors: { ID: string; Text: string }[]
+  /** text only: a person checks the answer (on the wire this is Check.Reviewed, not Check.Answer). */
+  Reviewed: boolean
+  AutoAccept: boolean
 }
 
 export type FileObservationForm = { Path: string; Exists: Tri; Type: "" | "file" | "directory" | "symlink"; Contains: string; Matches: string; Checksum: string; Mode: string; Owner: string; Group: string }
@@ -91,7 +103,16 @@ export type PlaceholderFormValues = {
 }
 
 /** ClientKey: form-only, the stable identity of the task in this browser (lib/clientKeys); never sent. */
-export type TaskFormValues = Omit<NormalizedTask, "Placeholders" | "Check"> & { Placeholders: PlaceholderFormValues[]; Check: CheckFormValues; ClientKey?: string }
+export type TaskFormValues = Omit<NormalizedTask, "Placeholders" | "Check" | "Content" | "Kind"> & { Kind: TaskKind; Content: ContentFormValues[]; Placeholders: PlaceholderFormValues[]; Check: CheckFormValues; ClientKey?: string }
+
+/** The answer is pinned per instance from Values (generated, delivered into the lab): flags and texts "by value". */
+export function hasPinnedValues(check: CheckFormValues): boolean {
+  const { Type, Mode, Reviewed } = check.Answer
+  return check.Kind === "answer" && (Type === "flag" || (Type === "text" && !Reviewed && Mode === "values"))
+}
+
+/** A new item of a choice or a matching table: a random id of its own, never derived from its place. */
+export const itemId = () => crypto.randomUUID()
 
 // ── Regexes and helpers ───────────────────────────────────────────────────────
 
@@ -181,12 +202,26 @@ export function answerValueError(type: AnswerType, raw: string): string {
 }
 
 const answerSchema = z.object({
-  Type: z.enum(["flag", "text"]),
+  Type: z.enum(["flag", "text", "one", "many", "match"]),
   Values: z.array(z.string()),
   InputHint: z.string(),
   IgnoreCase: z.boolean(),
   Trim: z.boolean(),
+  Mode: z.enum(["values", "accept"]),
+  Accept: z.array(z.string()),
+  Pattern: z.string(),
+  Options: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_OPTION_TEXT, t("ed.b.val.itemTooLong", { max: MAX_OPTION_TEXT })), Correct: z.boolean() })).max(MAX_OPTIONS, t("ed.b.val.optionsMax", { max: MAX_OPTIONS })),
+  Pairs: z.array(z.object({ LeftID: z.string(), Left: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })), RightID: z.string(), Right: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })).max(MAX_OPTIONS, t("ed.b.val.pairsMax", { max: MAX_OPTIONS })),
+  Distractors: z.array(z.object({ ID: z.string(), Text: z.string().max(MAX_ITEM_TEXT, t("ed.b.val.itemTooLong", { max: MAX_ITEM_TEXT })) })),
+  Reviewed: z.boolean(),
+  AutoAccept: z.boolean(),
 }).superRefine((answer, ctx) => {
+  if (answer.Accept.length > MAX_ACCEPT) ctx.addIssue({ code: "custom", path: ["Accept"], message: t("ed.b.val.answerMax", { max: MAX_ACCEPT }) })
+  answer.Accept.forEach((value, index) => { if (value.length > MAX_ANSWER_VALUE_LEN) ctx.addIssue({ code: "custom", path: ["Accept", index], message: t("ed.b.val.answerTooLong", { max: MAX_ANSWER_VALUE_LEN }) }) })
+  if (answer.Pattern.length > MAX_PATTERN) ctx.addIssue({ code: "custom", path: ["Pattern"], message: t("ed.b.val.answerTooLong", { max: MAX_PATTERN }) })
+  if (answer.Pairs.length + answer.Distractors.length > MAX_RIGHT_ITEMS) ctx.addIssue({ code: "custom", path: ["Distractors"], message: t("ed.b.val.rightMax", { max: MAX_RIGHT_ITEMS }) })
+  // Values are read only for a flag or a text "by value".
+  if (!(answer.Type === "flag" || (answer.Type === "text" && !answer.Reviewed && answer.Mode === "values"))) return
   if (answer.Values.length > MAX_ANSWER_VALUES) ctx.addIssue({ code: "custom", path: ["Values"], message: t("ed.b.val.answerMax", { max: MAX_ANSWER_VALUES }) })
   const seen = new Set<string>()
   answer.Values.forEach((value, index) => {
@@ -320,6 +355,8 @@ export const taskSchema = z.object({
   ),
   Difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]),
   Requires: z.array(z.string()).max(MAX_REQUIRES, t("ed.b.val.requiresMax", { max: MAX_REQUIRES })),
+  Kind: z.enum(["practice", "theory"]),
+  Content: z.array(contentSchema).max(MAX_CONTENT_BLOCKS, t("ed.b.val.blocksMax", { max: MAX_CONTENT_BLOCKS })),
   Check: checkSchema,
   Attachments: z.array(z.object({ FileID: z.string(), Name: z.string(), ContentHash: z.string().optional() })),
   Placeholders: z.array(placeholderSchema),
@@ -356,8 +393,13 @@ export function refineVariantTasks(
       const path = [...base, index, "Requires", requireIndex]
       if (key === task.Key && key !== "") ctx.addIssue({ code: "custom", path, message: t("ed.b.val.requiresSelf") })
       else if (!keys.has(key)) ctx.addIssue({ code: "custom", path, message: t("ed.b.val.requiresUnknown") })
+      // Theory is never done, so nothing can wait for it.
+      else if (tasks[keys.get(key) as number]?.Kind === "theory") ctx.addIssue({ code: "custom", path, message: t("ed.b.val.requiresTheory") })
       else if (seen.has(key)) ctx.addIssue({ code: "custom", path, message: t("ed.b.val.requiresRepeat") })
       seen.add(key)
+    })
+    task.Content.forEach((block, blockIndex) => {
+      if (block.Type === "embed" && block.Url.trim() && !parseVideoLink(block.Url)) ctx.addIssue({ code: "custom", path: [...base, index, "Content", blockIndex, "Url"], message: t("ed.b.val.videoLink") })
     })
     if (task.Check.Kind === "state") task.Check.State.Conditions.forEach((condition, conditionIndex) => {
       if (condition.DeviceID !== "" && !nodeDeviceIds.has(condition.DeviceID)) {
@@ -388,7 +430,7 @@ export function refineVariantTasks(
 
 // ── Factories ─────────────────────────────────────────────────────────────────
 
-export const emptyAnswer = (type: AnswerType = "flag"): AnswerFormValues => ({ Type: type, Values: [], InputHint: "", IgnoreCase: false, Trim: true })
+export const emptyAnswer = (type: AnswerType = "flag"): AnswerFormValues => ({ Type: type, Values: [], InputHint: "", IgnoreCase: false, Trim: true, Mode: "values", Accept: [], Pattern: "", Options: [], Pairs: [], Distractors: [], Reviewed: false, AutoAccept: false })
 
 export const emptyState = (): StateFormValues => ({ Mode: "once", Interval: "", Manual: false, Conditions: [] })
 
@@ -414,15 +456,17 @@ export function nextTaskKey(tasks: Pick<TaskFormValues, "Key">[]): string {
   for (let i = tasks.length + 1; ; i += 1) if (!used.has(`task_${i}`)) return `task_${i}`
 }
 
-export function emptyTask(key = ""): TaskFormValues {
+export function emptyTask(key = "", kind: TaskKind = "practice"): TaskFormValues {
   return {
+    Kind: kind,
+    Content: [],
     ID: "",
     Key: key,
     Name: "",
     Description: null,
     Difficulty: "easy",
     Requires: [],
-    Check: emptyCheck("answer"),
+    Check: emptyCheck(kind === "theory" ? "none" : "answer"),
     Attachments: [],
     Placeholders: [],
     Hints: [],
@@ -457,7 +501,17 @@ export function checkToForm(dto: CheckDTO): CheckFormValues {
   const out = emptyCheck("none")
   if (dto.Answer) {
     out.Kind = "answer"
-    out.Answer = { Type: dto.Answer.Type, Values: dto.Answer.Values ?? [], InputHint: s(dto.Answer.InputHint), IgnoreCase: dto.Answer.IgnoreCase ?? false, Trim: dto.Answer.Trim ?? true }
+    const a = dto.Answer
+    out.Answer = {
+      ...emptyAnswer(a.Type), Values: a.Values ?? [], InputHint: s(a.InputHint), IgnoreCase: a.IgnoreCase ?? false, Trim: a.Trim ?? true,
+      Mode: a.Accept?.length || a.Pattern ? "accept" : "values", Accept: a.Accept ?? [], Pattern: s(a.Pattern),
+      Options: (a.Options ?? []).map((o) => ({ ID: o.ID || itemId(), Text: o.Text, Correct: o.Correct ?? false })),
+      Pairs: (a.Pairs ?? []).map((p) => ({ LeftID: p.LeftID || itemId(), Left: p.Left, RightID: p.RightID || itemId(), Right: p.Right })),
+      Distractors: (a.Distractors ?? []).map((d) => ({ ID: d.ID || itemId(), Text: d.Text })),
+    }
+  } else if (dto.Reviewed) {
+    out.Kind = "answer"
+    out.Answer = { ...emptyAnswer("text"), Reviewed: true, AutoAccept: dto.Reviewed.AcceptAutomatically ?? false, InputHint: s(dto.Reviewed.InputHint) }
   } else if (dto.State) {
     out.Kind = "state"
     out.State = { Mode: dto.State.Mode ?? "once", Interval: s(dto.State.Interval), Manual: dto.State.Manual ?? false, Conditions: dto.State.Conditions.map(conditionToForm) }
@@ -486,6 +540,8 @@ export function placeholderToForm(p: PlaceholderDTO, fallbackKey: string): Place
 export function taskToForm(task: NormalizedTask, variantIndex: number, taskIndex: number): TaskFormValues {
   return {
     ...task,
+    Kind: task.Kind ?? "practice",
+    Content: (task.Content ?? []).map(contentToForm),
     Check: checkToForm(task.Check),
     Placeholders: task.Placeholders.map((p, pi) => placeholderToForm(p, `ph_legacy_${variantIndex}_${taskIndex}_${pi}`)),
   }
@@ -544,11 +600,19 @@ export function conditionToDTO(c: ConditionFormValues): ConditionDTO {
 export function checkToDTO(check: CheckFormValues): CheckDTO | undefined {
   if (check.Kind === "answer") {
     const a = check.Answer
+    if (a.Type === "text" && a.Reviewed) return { Reviewed: { ...(a.AutoAccept ? { AcceptAutomatically: true } : {}), ...(a.InputHint ? { InputHint: a.InputHint } : {}) } }
+    const byValue = a.Type === "flag" || (a.Type === "text" && a.Mode === "values")
+    const accept = a.Accept.filter((value) => value.trim())
     return {
       Answer: {
         Type: a.Type,
-        ...(a.Values.length ? { Values: a.Values } : {}),
-        ...(a.InputHint ? { InputHint: a.InputHint } : {}),
+        ...(byValue && a.Values.length ? { Values: a.Values } : {}),
+        ...(a.Type === "text" && !byValue && accept.length ? { Accept: accept } : {}),
+        ...(a.Type === "text" && !byValue && a.Pattern ? { Pattern: a.Pattern } : {}),
+        ...((a.Type === "one" || a.Type === "many") && a.Options.length ? { Options: a.Options.map((o) => ({ ID: o.ID, Text: o.Text, ...(o.Correct ? { Correct: true } : {}) })) } : {}),
+        ...(a.Type === "match" && a.Pairs.length ? { Pairs: a.Pairs } : {}),
+        ...(a.Type === "match" && a.Distractors.length ? { Distractors: a.Distractors } : {}),
+        ...(a.InputHint && (a.Type === "flag" || a.Type === "text") ? { InputHint: a.InputHint } : {}),
         // IgnoreCase and Trim are for the type text only (an error on flag).
         ...(a.Type === "text" && a.IgnoreCase ? { IgnoreCase: true } : {}),
         ...(a.Type === "text" && !a.Trim ? { Trim: false } : {}),
@@ -563,6 +627,15 @@ export function checkToDTO(check: CheckFormValues): CheckDTO | undefined {
 }
 
 export function taskToDTO(task: TaskFormValues): TaskDTO {
+  if (task.Kind === "theory") return {
+    ...(task.ID ? { ID: task.ID } : {}),
+    ...(task.Key ? { Key: task.Key } : {}),
+    Name: task.Name,
+    Kind: "theory",
+    ...(task.Content.length ? { Content: task.Content.map(contentToDTO) } : {}),
+    ...(task.Requires.length ? { Requires: task.Requires } : {}),
+    Attachments: task.Attachments.map((file) => ({ FileID: file.FileID, Name: file.Name })),
+  }
   const check = checkToDTO(task.Check)
   return {
     ...(task.ID ? { ID: task.ID } : {}),

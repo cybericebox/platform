@@ -349,7 +349,9 @@ describe("what the laboratories can run", () => {
   it(`without laboratory support for state checks the kind "State" says why and does not switch`, () => {
     const { values } = renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, { caps: { ...caps, Checks: "none" }, variants: [{ tasks: [task("task_1", "T")], devices: devices() }] })
     expect(screen.getByRole("status")).toHaveTextContent("ed.ui.lab.none")
-    fireEvent.click(screen.getByRole("radio", { name: "ed.b.kind.state" }))
+    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.check.kindAria" }), { button: 0, ctrlKey: false })
+    expect(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ })).toHaveAttribute("data-disabled")
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /ed\.b\.kind\.state(?!Note)/ }))
     expect(values().Variants[0].Tasks[0].Check.Kind).toBe("answer")
   })
 })

@@ -19,6 +19,7 @@
  *    additional data), and is sealed again for the exercise entry with the key (at once, or after a reload).
  * Entries older than two days are deleted.
  */
+import { emptyAnswer } from "@/lib/editor/schemas/task"
 import { set } from "react-hook-form"
 import { currentDraftKey, getDraftKey, subscribeDraftKey, type DraftKey } from "@/lib/draftKey"
 import { consolePortToForm, serialPortToForm } from "@/lib/editor/consolePorts"
@@ -70,7 +71,26 @@ const envSlot = (variant: Keyed, device: Keyed, row: Keyed) =>
 const credentialSlot = (variant: Keyed, row: Keyed) =>
   variant.ClientKey && row.ClientKey ? JSON.stringify(["c", variant.ClientKey, row.ClientKey]) : null
 
-type SlotVisit = { slot: string; kind: "answers"; path: string; value: string[] } | { slot: string; kind: "env"; path: string; value: string }
+type SlotVisit = { slot: string; kind: "answers"; path: string; value: string[] } | { slot: string; kind: "env"; path: string; value: string } |
+  // The accepted spellings, the expression, the options and the pairs of an answer, sealed as one JSON text.
+  { slot: string; kind: "solution"; path: string; value: string }
+
+const SOLUTION_KEYS = ["Accept", "Pattern", "Options", "Pairs", "Distractors"] as const
+const NO_SOLUTION = { Accept: [] as string[], Pattern: "", Options: [], Pairs: [], Distractors: [] }
+
+function solutionText(answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"] | undefined): string {
+  if (!answer || !(answer.Accept?.length || answer.Pattern || answer.Options?.length || answer.Pairs?.length || answer.Distractors?.length)) return ""
+  return JSON.stringify(Object.fromEntries(SOLUTION_KEYS.map((key) => [key, answer[key] ?? NO_SOLUTION[key]])))
+}
+
+/** The fields a sealed value of a visit goes back into. */
+function fieldsOf(visit: SlotVisit, value: string | string[]): { path: string; value: unknown }[] {
+  if (visit.kind !== "solution") return [{ path: visit.path, value: Array.isArray(value) ? [...value] : value }]
+  const solution = JSON.parse(value as string) as Record<string, unknown>
+  return SOLUTION_KEYS.map((key) => ({ path: `${visit.path}.${key}`, value: solution[key] ?? NO_SOLUTION[key] }))
+}
+
+const sealedOf = (secrets: PendingSecrets, visit: SlotVisit) => (visit.kind === "answers" ? secrets.answers[visit.slot] : secrets.env[visit.slot])
 
 /** Every slot of a draft (with its form path and value), whatever its value. */
 function slotsOf(draft: DraftFormValues): SlotVisit[] {
@@ -79,6 +99,7 @@ function slotsOf(draft: DraftFormValues): SlotVisit[] {
     variant.Tasks.forEach((task, ti) => {
       const slot = answerSlot(variant, task)
       if (slot) out.push({ slot, kind: "answers", path: `Variants.${vi}.Tasks.${ti}.Check.Answer.Values`, value: task.Check?.Answer?.Values ?? [] })
+      if (slot) out.push({ slot: `s${slot}`, kind: "solution", path: `Variants.${vi}.Tasks.${ti}.Check.Answer`, value: solutionText(task.Check?.Answer) })
     })
     variant.Topology.Devices.forEach((device, di) => {
       device.Bootstrap.Env.forEach((row, ei) => {
@@ -101,7 +122,7 @@ export function collectPendingSecrets(draft: DraftFormValues): PendingSecrets {
   const secrets = emptySecrets()
   for (const visit of slotsOf(draft)) {
     if (visit.kind === "answers" && visit.value.length > 0) secrets.answers[visit.slot] = [...visit.value]
-    if (visit.kind === "env" && visit.value !== "") secrets.env[visit.slot] = visit.value
+    if (visit.kind !== "answers" && visit.value !== "") secrets.env[visit.slot] = visit.value
   }
   return secrets
 }
@@ -129,6 +150,7 @@ function withoutSlots(secrets: PendingSecrets, slots: Iterable<string>): Pending
 }
 
 const sealedAnswer = (secrets: PendingSecrets, variant: Keyed, task: Keyed) => { const slot = answerSlot(variant, task); return slot ? secrets.answers[slot] : undefined }
+const sealedSolution = (secrets: PendingSecrets, variant: Keyed, task: Keyed) => { const slot = answerSlot(variant, task); return slot ? secrets.env[`s${slot}`] : undefined }
 const sealedEnv = (secrets: PendingSecrets, variant: Keyed, device: Keyed, row: Keyed) => { const slot = envSlot(variant, device, row); return slot ? secrets.env[slot] : undefined }
 const sealedCredential = (secrets: PendingSecrets, variant: Keyed, row: Keyed) => { const slot = credentialSlot(variant, row); return slot ? secrets.env[slot] : undefined }
 
@@ -136,8 +158,8 @@ const sealedCredential = (secrets: PendingSecrets, variant: Keyed, row: Keyed) =
 export function applyPendingSecrets(draft: DraftFormValues, secrets: PendingSecrets): DraftFormValues {
   const out = structuredClone(draft)
   for (const visit of slotsOf(out)) {
-    const value = visit.kind === "answers" ? secrets.answers[visit.slot] : secrets.env[visit.slot]
-    if (value !== undefined) set(out, visit.path, Array.isArray(value) ? [...value] : value)
+    const value = sealedOf(secrets, visit)
+    if (value !== undefined) for (const field of fieldsOf(visit, value)) set(out, field.path, field.value)
   }
   return out
 }
@@ -161,16 +183,16 @@ export function markPendingBaseline(key: string, draft: DraftFormValues): void {
  * The fields to fill with sealed values that could be opened only after the form was shown: the buffered value wins over
  * the shown one, unless the author changed that field since the restore. Matched by client key only.
  */
-export function pendingSecretFills(key: string, draft: DraftFormValues, secrets: PendingSecrets): { path: string; value: string | string[] }[] {
+export function pendingSecretFills(key: string, draft: DraftFormValues, secrets: PendingSecrets): { path: string; value: unknown }[] {
   const baseline = baselines.get(key) ?? emptySecrets()
   const current = collectPendingSecrets(draft)
-  const fills: { path: string; value: string | string[] }[] = []
+  const fills: { path: string; value: unknown }[] = []
   for (const visit of slotsOf(draft)) {
-    const value = visit.kind === "answers" ? secrets.answers[visit.slot] : secrets.env[visit.slot]
+    const value = sealedOf(secrets, visit)
     if (value === undefined) continue
     if (slotValue(current, visit.slot) !== slotValue(baseline, visit.slot)) continue
     if (slotValue(current, visit.slot) === JSON.stringify(value)) continue
-    fills.push({ path: visit.path, value: Array.isArray(value) ? [...value] : value })
+    fills.push(...fieldsOf(visit, value))
   }
   return fills
 }
@@ -454,7 +476,7 @@ export function sanitizePendingDraft(draft: DraftFormValues): DraftFormValues {
     Variants: draft.Variants.map((variant) => ({
       ...variant,
       // The expected answers are never buffered in the browser.
-      Tasks: variant.Tasks.map((task) => ({ ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, Values: [] } } })),
+      Tasks: variant.Tasks.map((task) => ({ ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, Values: [], ...NO_SOLUTION } } })),
       Topology: {
         ...variant.Topology,
         Devices: variant.Topology.Devices.map((device) => ({
@@ -546,7 +568,7 @@ export function clearPendingChanges(key: string): void {
 
 type ServerVariantInfo = {
   taskIds: Set<string>
-  answers: Map<string, string[]>
+  answers: Map<string, DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]>
   devicesById: Map<string, DeviceFormValues>
   variant: DraftFormValues["Variants"][number]
 }
@@ -647,9 +669,9 @@ export function mergePendingDraft(server: DraftFormValues, pending: DraftFormVal
   for (const variant of server.Variants) {
     if (!variant.ID) continue
     const taskIds = new Set<string>()
-    const answers = new Map<string, string[]>()
+    const answers = new Map<string, DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]>()
     for (const task of variant.Tasks) {
-      if (task.ID) { taskIds.add(task.ID); answers.set(task.ID, task.Check.Answer.Values) }
+      if (task.ID) { taskIds.add(task.ID); answers.set(task.ID, task.Check.Answer) }
     }
     const devicesById = new Map(variant.Topology.Devices.map((device) => [device.ID, device] as const))
     serverInfoByVariant.set(variant.ID, { taskIds, answers, devicesById, variant })
@@ -665,11 +687,24 @@ export function mergePendingDraft(server: DraftFormValues, pending: DraftFormVal
         ...variant,
         Defender: withCredentialValues(variant.Defender, info?.variant.Defender, (row) => secrets ? sealedCredential(secrets, variant, row) : undefined),
         Tasks: variant.Tasks
-          .map((task) => ({ task, sealedValues: secrets ? sealedAnswer(secrets, variant, task) : undefined }))
+          .map((task) => ({ task, sealedValues: secrets ? sealedAnswer(secrets, variant, task) : undefined, sealedSolution: secrets ? sealedSolution(secrets, variant, task) : undefined }))
           .filter(({ task }) => !task.ID || info?.taskIds.has(task.ID))
           // Buffers written before hints existed carry no Hints array; before
           // levels, hints carried a cost and no level.
-          .map(({ task, sealedValues }) => ({ ...task, Hints: (task.Hints ?? []).map((hint) => ({ ID: hint.ID, Text: hint.Text, Level: hint.Level ?? "nudge" })), Check: { ...task.Check, Answer: { ...task.Check.Answer, Values: sealedValues ? [...sealedValues] : task.ID && info?.answers.has(task.ID) ? [...info.answers.get(task.ID)!] : [] } } })),
+          // Buffers written before theory tasks and the new answer kinds carry none of their fields.
+          .map(({ task, sealedValues, sealedSolution: solution }) => {
+            const stored = task.ID ? info?.answers.get(task.ID) : undefined
+            const answer = { ...emptyAnswer(), ...task.Check.Answer, Mode: task.Check.Answer.Mode ?? "values" }
+            return {
+              ...task, Kind: task.Kind ?? "practice", Content: task.Content ?? [],
+              Hints: (task.Hints ?? []).map((hint) => ({ ID: hint.ID, Text: hint.Text, Level: hint.Level ?? "nudge" })),
+              Check: { ...task.Check, Answer: {
+                ...answer,
+                Values: sealedValues ? [...sealedValues] : [...(stored?.Values ?? [])],
+                ...(solution ? JSON.parse(solution) as Partial<typeof answer> : stored ? Object.fromEntries(SOLUTION_KEYS.map((key) => [key, structuredClone(stored[key])])) : {}),
+              } },
+            }
+          }),
         Topology: {
           ...variant.Topology,
           Devices: variant.Topology.Devices.map((device) => {

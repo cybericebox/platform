@@ -24,6 +24,11 @@ export function exerciseFileURL(fileId: string): string {
   return `${BASE_URL}${FILES}/${fileId}`
 }
 
+/** A stored picture or film shown inside the page (png, jpeg, webp, mp4, webm), cookie-auth, with byte ranges. */
+export function exerciseInlineURL(fileId: string): string {
+  return `${BASE_URL}${FILES}/${fileId}/inline`
+}
+
 /**
  * Uploads the file. Progress is sent bytes, 0–100. A big file goes up in chunks and resumes on a repeated call
  * (the retry button) from the first chunk the server does not have.

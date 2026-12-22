@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 
-import { ResourceHeavyBadge, StatusCell, SubtaskCountCell, UpdatedCell } from "./CatalogCells"
+import { ResourceHeavyBadge, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { LIST_EXTRAS, OWNERSHIP } from "@/test/exerciseFixtures"
 import type { ExerciseListItem } from "@/api/exercises/catalog"
 
@@ -21,6 +21,17 @@ describe("catalog resource-heavy badge", () => {
     const { container } = render(<StatusCell item={item(false)} />)
     expect(container.querySelector("[data-badge='resource-heavy']")).toBeNull()
     expect(render(<ResourceHeavyBadge show={false} />).container).toBeEmptyDOMElement()
+  })
+})
+
+describe("suitability mark", () => {
+  it("marks what is for competitions or not for events, and nothing else", () => {
+    for (const value of ["competition", "not_for_events"] as const) {
+      const { container, unmount } = render(<SuitabilityBadge suitability={value} />)
+      expect(container.querySelector(`[data-badge='${value}']`)).toHaveTextContent(`exercises.suitability.${value}`)
+      unmount()
+    }
+    for (const value of ["mixed", ""] as const) expect(render(<SuitabilityBadge suitability={value} />).container).toBeEmptyDOMElement()
   })
 })
 

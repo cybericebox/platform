@@ -61,7 +61,7 @@ export function serverFieldTargets(error: unknown, draft: Pick<DraftFormValues, 
     else if (code === ERR.requires) rest = ["Requires"]
     else if (code === ERR.checkMissing || code === ERR.stateNotForEvents) rest = ["Check", "Kind"]
     if (!rest) return null
-    const isAnswer = rest[0] === "Check" && rest[1] === "Answer" && rest[2] === "Values"
+    const isAnswer = rest[0] === "Check" && rest[1] === "Answer" && rest[2] !== undefined
     draft.Variants.forEach((variant, vi) => {
       if (named >= 0 ? vi !== named : !isAnswer && !own(vi)) return
       // `task` is the task key; only a task that has no key yet is named by `task_name`, which then must be the one name in the variant.

@@ -39,5 +39,7 @@
   "ed.shell.variant.trigger": "Variant {n}, {kind}. Change the variant",
   "ed.shell.variant.weight": "weight {n}",
   "ed.shell.issue.opponents": "opponents",
-  "ed.shell.issue.defender": "defender's dossier"
+  "ed.shell.issue.defender": "defender's dossier",
+  "ed.shell.val.taskKindMismatch": "Theory or practice is the same in every variant",
+  "ed.shell.issue.block": "block {n}"
 }

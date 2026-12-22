@@ -177,6 +177,16 @@ describe("exercise page — publishing and history", () => {
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
+  it("publishes a working copy with a theory task, which has no description", async () => {
+    const theory = { ...task, ID: "task-2", Name: "How ARP works", Description: null, Kind: "theory" as const, Content: [{ Type: "text" as const, Doc: task.Description }], Check: {} }
+    vi.mocked(getDraft).mockResolvedValue({ ...workingCopy, Variants: [{ ...workingCopy.Variants[0], Tasks: [task, theory] }] })
+    vi.mocked(publishDraft).mockResolvedValue({ ...workingCopy, Status: "published", Warnings: [] })
+    render(<Page />)
+    fireEvent.click(await screen.findByRole("button", { name: "admin.exPage.action.publish" }))
+    await waitFor(() => expect(publishDraft).toHaveBeenCalledWith("ex-1"))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it("publishes and warns (not an error) about a subtask with files in only some variants", async () => {
     vi.mocked(publishDraft).mockResolvedValue({ ...workingCopy, Status: "published", Warnings: [{ Code: "attachments_in_some_variants", Task: "Find the flag", WithFiles: [1], WithoutFiles: [2] }] })
     render(<Page />)

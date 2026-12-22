@@ -7,7 +7,6 @@ import { t } from "@/i18n/t"
 import { Input } from "@/components/ui/input"
 import { SelectMenu } from "@/components/ui/select-menu"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -34,27 +33,14 @@ const TEXT_PARTS = [
   { stem: "hex8", text: "[a-f0-9]{8}", back: 0 }, { stem: "alnum12", text: "[a-z0-9]{12}", back: 0 }, { stem: "digits4", text: String.raw`\d{4}`, back: 0 }, { stem: "lower6", text: String.raw`\l{6}`, back: 0 },
 ] as const
 
-function randomHex(length: number): string {
-  const bytes = new Uint8Array(Math.ceil(length / 2))
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, length)
-}
-
-/** The first line of the inherited answer of a linked variant: `ICE{…} (+2) · by template`. */
-function inheritedLine(values: string[]): string {
-  if (values.length === 0) return t("ed.b.answer.random")
-  const first = values[0].replace(TEMPLATE_PREFIX, "")
-  return `${first}${values.length > 1 ? ` (+${values.length - 1})` : ""}${values[0].startsWith(TEMPLATE_PREFIX) ? ` · ${t("ed.b.answer.byPattern").toLowerCase()}` : ""}`
-}
-
 type PasteLine = { line: number; text: string }
 
 /**
  * AnswerValues — “value” of an answer check (flag or text). Several values; each is “Fixed” (one value for all) or
- * “By pattern” (a new value per participant), chosen in a dropdown at the value. A linked variant inherits the base values
- * until it gets its own. Errors sit beside the value they belong to. A pasted list of lines becomes several values.
+ * “By pattern” (a new value per participant), chosen in a dropdown at the value. A linked variant has its own values only;
+ * the kind of each is the base's. Errors sit beside the value they belong to. A pasted list of lines becomes several values.
  */
-export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked, baseValues }: {
+export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked }: {
   variantIndex: number
   taskIndex: number
   type: AnswerType
@@ -62,8 +48,6 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked, 
   disabled: boolean
   /** The variant is linked: it may change the values only. */
   linked: boolean
-  /** The base variant's values (linked variants). */
-  baseValues: string[]
 }) {
   const path = `Variants.${variantIndex}.Tasks.${taskIndex}.Check.Answer.Values`
   const { control } = useFormContext<DraftFormValues>()
@@ -84,10 +68,8 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked, 
     document.getElementById(fieldId(`${path}.${values.length - 1}`))?.focus()
   }, [values.length, path])
 
-  const inherited = linked && values.length === 0
   const change = (next: string[]) => field.onChange(next)
   const add = () => { focusLast.current = true; change([...values, type === "flag" ? "ICE{}" : ""]) }
-  const own = () => { focusLast.current = true; change([type === "flag" ? `ICE{${randomHex(16)}}` : ""]) }
 
   const pasteResults = (() => {
     if (!pending) return []
@@ -110,29 +92,21 @@ export function AnswerValues({ variantIndex, taskIndex, type, disabled, linked, 
         items: [{ term: t("ed.b.answer.fixed"), text: lowerFirst(t("ed.b.answer.fixedHint")) }, { term: t("ed.b.answer.byPattern"), text: lowerFirst(t("ed.b.answer.byPatternHint")) }],
         default: type === "flag" ? t("ed.b.answer.values.defaultFlag") : t("ed.b.answer.values.defaultText"),
       }} />
-      {linked && !inherited && <Badge tone="info">{t("ed.b.answer.own")}</Badge>}
     </div>
     <div role="group" aria-labelledby={`${path}-label`} {...fieldProps(path, listError)} tabIndex={-1} className="space-y-1 rounded-md focus-visible:outline-none aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-destructive/60">
-      {inherited
-        ? <div className="flex min-h-9 flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-1.5">
-          <span className="min-w-0 flex-1 truncate font-mono text-sm">{inheritedLine(baseValues)}</span>
-          <Badge tone="muted">{t("ed.b.answer.inherited")}</Badge>
-          {!disabled && <Button type="button" size="sm" variant="outline" className="h-7" onClick={own}>{t("ed.b.answer.ownAction")}</Button>}
-        </div>
-        : values.map((raw, index) => <ValueRow key={index} path={`${path}.${index}`} index={index} raw={raw} type={type} values={values}
+      {values.map((raw, index) => <ValueRow key={index} path={`${path}.${index}`} index={index} raw={raw} type={type} values={values}
           disabled={disabled} linked={linked} policy={policy}
           onText={(next) => change(values.map((value, i) => (i === index ? next : value)))}
           onRemove={() => change(values.filter((_, i) => i !== index))}
           onPaste={(lines) => { setPasteMode("fixed"); setPending({ index, lines }) }} />)}
-      {!inherited && values.length === 0 && (type === "flag"
+      {values.length === 0 && (type === "flag"
         ? <div className="flex min-h-9 items-center gap-2 rounded-md border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground"><RefreshCw aria-hidden="true" className="h-4 w-4 shrink-0" />{t("ed.b.answer.random")}</div>
         : <p className="text-sm text-muted-foreground">{t("ed.b.answer.textRequired")}</p>)}
     </div>
     {listError && <FieldError path={path} />}
     {!disabled && keyNote && values.some((value) => value !== "") && <p className="text-xs text-muted-foreground">{keyNote}</p>}
-    {!disabled && !inherited && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
+    {!disabled && <div className="flex flex-wrap items-center gap-2 subtask-add-left">
       <SectionAddButton label={t("ed.b.answer.add")} onClick={add} blockedReason={values.length >= MAX_ANSWER_VALUES ? t("ed.b.answer.limit", { max: MAX_ANSWER_VALUES }) : null} />
-      {linked && <Button type="button" size="sm" variant="outline" onClick={() => change([])}><RefreshCw aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.answer.reset")}</Button>}
     </div>}
     <Dialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null) }}>
       <DialogContent className="max-h-[min(90dvh,38rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto">

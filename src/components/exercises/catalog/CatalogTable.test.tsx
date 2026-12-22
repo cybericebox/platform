@@ -22,6 +22,11 @@ function table(state?: React.ReactNode, rows = [item], onWidth = vi.fn(), column
 }
 
 describe("CatalogTable", () => {
+  it("marks a task for competitions or not for events beside its name", () => {
+    const { container } = table(undefined, [{ ...item, Suitability: "not_for_events" }])
+    expect(container.querySelector(".catalog-name [data-badge='not_for_events']")).toHaveTextContent("exercises.suitability.not_for_events")
+  })
+
   it("gives every column but the unset name its own width; the name takes the rest, the filler none", () => {
     const { container } = table()
     const cols = [...container.querySelectorAll("col")]

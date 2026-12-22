@@ -1,5 +1,6 @@
 "use client"
 
+import { hasPinnedValues } from "@/lib/editor/schemas/task"
 import { Braces, Plus } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
@@ -29,7 +30,7 @@ export function TaskRefPicker({ variantIndex, onPick, disabled = false, classNam
   const { control } = useFormContext<DraftFormValues>()
   const tasks = useWatch({ control, name: `Variants.${variantIndex}.Tasks` }) ?? []
   const variables = useWatch({ control, name: `Variants.${variantIndex}.Topology.Variables` }) ?? []
-  const answers = taskRefOptions(tasks.filter((task) => task.Check.Kind === "answer" && task.Key !== excludeTaskKey))
+  const answers = taskRefOptions(tasks.filter((task) => hasPinnedValues(task.Check) && task.Key !== excludeTaskKey))
   const vars = variables.filter((variable) => variable.Name.trim() !== "")
   const label = t("ed.ui.ref.insert")
   return <DropdownMenu>

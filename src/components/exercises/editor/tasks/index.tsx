@@ -11,7 +11,7 @@ import "@/styles/editor-tasks.css"
 import { useEditorPosition } from "../../EditorPosition"
 import { useEditor } from "../context"
 import { TaskFormView } from "./TaskFormView"
-import { TaskRail } from "./TaskRail"
+import { AddMenu, TaskRail } from "./TaskRail"
 import { useTaskList } from "./taskList"
 import { useFormContext } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -38,7 +38,7 @@ export function TasksView() {
   if (fields.length === 0) {
     return <div className="flex flex-1 flex-col items-center justify-center gap-2">
       <EmptyState message={t("ed.b.rail.empty")} />
-      {editable && <Button type="button" variant="outline" size="sm" onClick={() => setSelected(add())}><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.rail.add")}</Button>}
+      {editable && <AddMenu onAdd={(kind) => setSelected(add(kind))}><Button type="button" variant="outline" size="sm"><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.rail.add")}</Button></AddMenu>}
     </div>
   }
   const removingTask = removing === null ? null : rows[removing]
@@ -48,7 +48,7 @@ export function TasksView() {
   const opponents = removingTask?.Key ? getValues("Variants").filter((variant) => !variant.LinkedTo).reduce((sum, variant) => sum + opponentsNamingTask(variant, removingTask.Key), 0) : 0
   return <section className="subtasks">
     <TaskRail rows={rows} selected={active} onSelect={setSelected} editable={editable} phone={phone}
-      onAdd={() => setSelected(add())} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onRemove={setRemoving} />
+      onAdd={(kind) => setSelected(add(kind))} onMove={(from, to) => { moveTo(from, to); setSelected(to) }} onRemove={setRemoving} />
     <div key={fields[active].id} className="subtasks-pane">
       <TaskFormView variantIndex={variantIndex} taskIndex={active} />
     </div>

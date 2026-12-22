@@ -5,6 +5,7 @@
  */
 import { t } from "@/i18n/t"
 import { richTextHasContent } from "@/lib/hintText"
+import { MIN_OPTIONS } from "@/api/exercises/model"
 import { draftSchema, type DraftFormValues } from "@/lib/exerciseSchemas"
 
 export type EditorIssue = {
@@ -33,6 +34,7 @@ function placeOf(values: DraftFormValues, path: (string | number)[]): string[] {
     if (path[4] === "Check" && path[5] === "State" && path[6] === "Conditions" && typeof path[7] === "number") parts.push(t("ed.shell.issue.condition", { n: path[7] + 1 }))
     if (path[4] === "Hints" && typeof path[5] === "number") parts.push(t("ed.shell.issue.hint", { n: path[5] + 1 }))
     if (path[4] === "Placeholders" && typeof path[5] === "number") parts.push(t("ed.shell.issue.placeholder"))
+    if (path[4] === "Content" && typeof path[5] === "number") parts.push(t("ed.shell.issue.block", { n: path[5] + 1 }))
   }
   if (path[2] === "Topology") {
     if (path[3] === "Devices" && typeof path[4] === "number") {
@@ -51,6 +53,35 @@ export function describeIssue(values: DraftFormValues, path: (string | number)[]
   return { path, message, variant, text: upperFirst(where.length ? `${where.join(", ")}: ${lowerFirst(message)}` : message) }
 }
 
+/** What a choice, a matching table or a list of spellings still needs before publishing. */
+export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"][number]["Check"]["Answer"]): { path: (string | number)[]; message: string }[] {
+  const out: { path: (string | number)[]; message: string }[] = []
+  const at = (path: (string | number)[], message: string) => out.push({ path, message })
+  const unique = (items: { text: string; path: (string | number)[] }[]) => {
+    const seen = new Set<string>()
+    for (const item of items) {
+      const text = item.text.trim().toLowerCase()
+      if (!text) at(item.path, t("ed.b.val.itemRequired"))
+      else if (seen.has(text)) at(item.path, t("ed.b.val.itemDuplicate"))
+      seen.add(text)
+    }
+  }
+  if (answer.Type === "one" || answer.Type === "many") {
+    if (answer.Options.length < MIN_OPTIONS) at(["Options"], t("ed.b.val.optionsMin"))
+    unique(answer.Options.map((option, i) => ({ text: option.Text, path: ["Options", i, "Text"] })))
+    const right = answer.Options.filter((option) => option.Correct).length
+    if (answer.Type === "one" && right !== 1) at(["Options"], t("ed.b.val.correctOne"))
+    if (answer.Type === "many" && (right === 0 || right === answer.Options.length)) at(["Options"], t("ed.b.val.correctMany"))
+  }
+  if (answer.Type === "match") {
+    if (answer.Pairs.length < MIN_OPTIONS) at(["Pairs"], t("ed.b.val.pairsMin"))
+    unique(answer.Pairs.map((pair, i) => ({ text: pair.Left, path: ["Pairs", i, "Left"] })))
+    unique([...answer.Pairs.map((pair, i) => ({ text: pair.Right, path: ["Pairs", i, "Right"] })), ...answer.Distractors.map((item, i) => ({ text: item.Text, path: ["Distractors", i, "Text"] }))])
+  }
+  if (answer.Type === "text" && !answer.Reviewed && answer.Mode === "accept" && !answer.Pattern && !answer.Accept.some((value) => value.trim())) at(["Accept"], t("ed.b.val.acceptRequired"))
+  return out
+}
+
 /** Every invalid field of the draft, one line per field and message. */
 export function draftIssues(values: DraftFormValues): EditorIssue[] {
   const found: { path: (string | number)[]; message: string }[] = []
@@ -58,7 +89,20 @@ export function draftIssues(values: DraftFormValues): EditorIssue[] {
   if (!parsed.success) for (const issue of parsed.error.issues) found.push({ path: issue.path.filter((part): part is string | number => typeof part !== "symbol"), message: issue.message })
   // Publish needs a description; the draft saves without one.
   values.Variants.forEach((variant, vi) => variant.Tasks.forEach((task, ti) => {
-    if (!richTextHasContent(task.Description)) found.push({ path: ["Variants", vi, "Tasks", ti, "Description"], message: t("admin.ex.err.taskDescriptionRequired") })
+    const at = (path: (string | number)[], message: string) => found.push({ path: ["Variants", vi, "Tasks", ti, ...path], message })
+    if (task.Kind === "theory") {
+      if (task.Content.length === 0) at(["Content"], t("ed.b.val.contentRequired"))
+      task.Content.forEach((block, bi) => {
+        if (block.Type === "text" && !richTextHasContent(block.Doc)) at(["Content", bi, "Doc"], t("ed.b.val.blockText"))
+        if (block.Type === "embed" && !block.Url.trim()) at(["Content", bi, "Url"], t("ed.b.val.videoLink"))
+        if (block.Type !== "text" && block.Type !== "embed" && !block.FileID) at(["Content", bi, "FileID"], t("ed.b.val.blockFile"))
+      })
+      return
+    }
+    if (!richTextHasContent(task.Description)) at(["Description"], t("admin.ex.err.taskDescriptionRequired"))
+    if (task.Check.Kind !== "answer") return
+    const answer = task.Check.Answer
+    for (const issue of answerIssues(answer)) at(["Check", "Answer", ...issue.path], issue.message)
   }))
   const seen = new Set<string>()
   const out: EditorIssue[] = []

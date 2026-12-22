@@ -12,7 +12,11 @@ import { CheckSection } from "./CheckSection"
 import { getDraftKey, resetDraftKeyForTests } from "@/lib/draftKey"
 import { flagTask, node, renderInEditor, task } from "./harness"
 
-const kind = (name: string) => screen.getByRole("radio", { name })
+const picker = () => screen.getByRole("button", { name: "ed.b.check.kindAria" })
+const choose = (name: string) => {
+  fireEvent.pointerDown(picker(), { button: 0, ctrlKey: false })
+  fireEvent.click(screen.getByRole("menuitemradio", { name: (label) => label.includes(name) }))
+}
 const valueInputs = () => screen.getAllByTestId("answer-value-row").map((row) => within(row).getByRole("textbox") as HTMLInputElement)
 
 beforeEach(() => { vi.clearAllMocks() })
@@ -22,13 +26,13 @@ describe("CheckSection: kind of check", () => {
     const { values } = renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, {
       variants: [{ tasks: [flagTask("task_1", "First", ["ICE{one}"])], devices: [node("d1", "web")] }, { tasks: [flagTask("task_1", "First", ["ICE{two}"])], devices: [node("d2", "db")] }],
     })
-    fireEvent.click(kind("ed.b.kind.text"))
+    choose("ed.b.kind.text")
     expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.Answer.Type])).toEqual([["answer", "text"], ["answer", "text"]])
-    fireEvent.click(kind("ed.b.kind.state"))
+    choose("ed.b.kind.state")
     // A state task starts with one condition on the first node device of each variant.
     expect(values().Variants.map((variant) => [variant.Tasks[0].Check.Kind, variant.Tasks[0].Check.State.Conditions.map((c) => c.DeviceID)])).toEqual([["state", ["d1"]], ["state", ["d2"]]])
     expect(screen.getByTestId("state-pane")).toBeInTheDocument()
-    fireEvent.click(kind("ed.b.kind.flag"))
+    choose("ed.b.kind.flag")
     expect(values().Variants[0].Tasks[0].Check.Answer.Values).toEqual(["ICE{one}"])
     expect(values().Variants[1].Tasks[0].Check.Answer.Values).toEqual(["ICE{two}"])
   })
@@ -41,8 +45,7 @@ describe("CheckSection: kind of check", () => {
 
   it("is locked in read-only mode", () => {
     renderInEditor(<CheckSection variantIndex={0} taskIndex={0} />, { disabled: true })
-    expect(kind("ed.b.kind.state").closest("[aria-disabled=true]")).not.toBeNull()
-    fireEvent.click(kind("ed.b.kind.state"))
+    expect(picker()).toBeDisabled()
     expect(screen.queryByTestId("state-pane")).toBeNull()
   })
 })
@@ -105,18 +108,33 @@ describe("CheckSection: answer values", () => {
     expect(values().Variants[0].Tasks[0].Check.Answer.Values).toEqual(["ICE{b}"])
   })
 
-  it("a linked variant gets its own values and can go back to the inherited ones", () => {
+  it("a linked variant has its own values only: nothing of the base is shown as its answer", () => {
     const { values } = renderInEditor(<CheckSection variantIndex={1} taskIndex={0} />, {
       variantIndex: 1,
       variants: [{ tasks: [flagTask("task_1", "First", ["ICE{base}"])] }, { linkedTo: "v1", tasks: [flagTask("task_1", "First", [])] }],
     })
-    expect(screen.queryByRole("button", { name: "ed.b.answer.add" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.ownAction" }))
-    expect(values().Variants[1].Tasks[0].Check.Answer.Values[0]).toMatch(/^ICE\{[0-9a-f]{16}\}$/)
+    expect(screen.queryByText("ICE{base}")).toBeNull()
+    expect(screen.getByText("ed.b.answer.random")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.add" }))
+    expect(values().Variants[1].Tasks[0].Check.Answer.Values).toEqual(["ICE{}"])
+    expect(values().Variants[0].Tasks[0].Check.Answer.Values).toEqual(["ICE{base}"])
     // A linked variant cannot change the kind of value: the dropdown is the base's.
     expect(screen.queryByRole("button", { name: /ed.b.answer.modeN/ })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.reset" }))
-    expect(values().Variants[1].Tasks[0].Check.Answer.Values).toEqual([])
+  })
+
+  it("a linked variant starts a choice from a copy of the base's when asked", () => {
+    const choice = (options: { ID: string; Text: string; Correct: boolean }[]) => {
+      const task = flagTask("task_1", "First")
+      return { ...task, Check: { ...task.Check, Answer: { ...task.Check.Answer, Type: "one" as const, Options: options } } }
+    }
+    const { values } = renderInEditor(<CheckSection variantIndex={1} taskIndex={0} />, {
+      variantIndex: 1,
+      variants: [{ tasks: [choice([{ ID: "o1", Text: "ARP", Correct: true }, { ID: "o2", Text: "DNS", Correct: false }])] }, { linkedTo: "v1", tasks: [choice([])] }],
+    })
+    expect(screen.queryByRole("textbox", { name: /ed\.b\.options\.text/ })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "ed.b.answer.copyBase" }))
+    expect(values().Variants[1].Tasks[0].Check.Answer.Options.map((option) => option.Text)).toEqual(["ARP", "DNS"])
+    expect(screen.queryByRole("button", { name: "ed.b.answer.copyBase" })).toBeNull()
   })
 })
 

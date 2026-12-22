@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState, type ReactNode } from "react"
 import { MoreHorizontal, Plus, Search, SlidersHorizontal, Upload, X } from "lucide-react"
-import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter } from "@/api/exercises/catalog"
+import { listExerciseAuthors, type InfrastructureFilter, type ScopeFilter, type SuitabilityFilter } from "@/api/exercises/catalog"
 import type { EventOption } from "@/api/events/list"
 import { Button } from "@/components/ui/button"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
@@ -19,7 +19,7 @@ import { ColumnsMenu } from "./ColumnsMenu"
 import { DifficultyRange, scopeTabs } from "./CatalogFilterFields"
 
 /** Filters that are not on the bar until they are added (or set by a shared link). */
-export const EXTRA_FILTERS = ["difficulty", "infrastructure", "events", "scope"] as const
+export const EXTRA_FILTERS = ["difficulty", "infrastructure", "suitability", "events", "scope"] as const
 export type ExtraFilter = (typeof EXTRA_FILTERS)[number]
 
 export const STATUS_LABEL_KEYS: Record<StatusFilter, string> = {
@@ -31,10 +31,13 @@ export const STATUS_LABEL_KEYS: Record<StatusFilter, string> = {
 
 const INFRA_KEYS: Record<Exclude<InfrastructureFilter, "">, string> = { yes: "exercises.filter.infraYes", no: "exercises.filter.infraNo" }
 
+export const SUITABILITY_OPTIONS = [["", "exercises.filter.suitability.all"], ["competition", "exercises.suitability.competition"], ["mixed", "exercises.filter.suitability.mixed"], ["not_for_events", "exercises.suitability.not_for_events"]] as const
+
 /** Whether an extra filter differs from its default (then its chip stays on the bar). */
 export function extraActive(key: ExtraFilter, filters: CatalogFilters, isAdmin: boolean): boolean {
   if (key === "difficulty") return filters.difficultyMin !== null || filters.difficultyMax !== null
   if (key === "infrastructure") return Boolean(filters.infrastructure)
+  if (key === "suitability") return Boolean(filters.suitability)
   if (key === "events") return filters.events.length > 0
   return filters.scope !== defaultFilters(isAdmin).scope
 }
@@ -123,6 +126,11 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
       <RadioList label={t("exercises.filter.infra")} value={filters.infrastructure} onChange={(value) => onChange({ infrastructure: value as InfrastructureFilter })}
         options={[{ value: "", label: t("exercises.filter.infraAll") }, { value: "yes", label: t(INFRA_KEYS.yes) }, { value: "no", label: t(INFRA_KEYS.no) }]} />
     </FilterChip>
+    if (key === "suitability") return <FilterChip key={key} label={t("exercises.filter.suitability.label")} {...chipOpen(key)}
+      value={filters.suitability ? t(SUITABILITY_OPTIONS.find(([value]) => value === filters.suitability)![1]) : ""} onClear={() => removeExtra(key, { suitability: "" })}>
+      <RadioList label={t("exercises.filter.suitability.label")} value={filters.suitability} onChange={(value) => onChange({ suitability: value as SuitabilityFilter })}
+        options={SUITABILITY_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
+    </FilterChip>
     if (key === "events") return <FilterChip key={key} label={t(`exercises.filter.events.${filters.scope || "all"}`)} {...chipOpen(key)} contentClassName="w-80 p-1.5"
       value={filters.events.map((id) => eventName(id) ?? id).join(", ")} onClear={() => removeExtra(key, { events: [] })}>
       <EventOptions value={filters.events} options={eventOptions} onChange={(events) => onChange({ events })} />
@@ -156,7 +164,7 @@ function DesktopToolbar({ filters, isAdmin, search, onSearch, onClearSearch, eve
         <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">{t("exercises.filter.addTitle")}</p>
         {addable.map((key) => <button key={key} type="button" className="catalog-opt w-full text-left"
           onClick={() => { addedChip.current = key; setAdded((list) => [...list, key]); setOpenChip(null) }}>
-          {key === "difficulty" ? t("exercises.filter.difficulty.label") : key === "infrastructure" ? t("exercises.filter.infra") : key === "events" ? t(`exercises.filter.events.${filters.scope || "all"}`) : t("exercises.catalog.storage")}
+          {key === "difficulty" ? t("exercises.filter.difficulty.label") : key === "infrastructure" ? t("exercises.filter.infra") : key === "suitability" ? t("exercises.filter.suitability.label") : key === "events" ? t(`exercises.filter.events.${filters.scope || "all"}`) : t("exercises.catalog.storage")}
         </button>)}
       </PopoverContent>
     </Popover>}

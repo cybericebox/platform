@@ -6,6 +6,19 @@ import {
   hasActiveFilters, loadCatalogPage, MAX_AUTHORS, MAX_EVENTS, mergeCardIntoRow, statusQuery, type CatalogFilters,
 } from "./catalogList"
 
+describe("the suitability filter", () => {
+  it("goes through the address and to the server, and counts as a filter", async () => {
+    const filters = filtersFromSearch("suitability=not_for_events", true)
+    expect(filters.suitability).toBe("not_for_events")
+    expect(filtersToSearch(filters, true)).toBe("suitability=not_for_events")
+    expect(countActiveFilters(filters, true)).toBe(1)
+    const fetchPage = vi.fn(async () => ({ Items: [], Total: 0, Page: 1, PageSize: 50 }))
+    await loadCatalogPage(fetchPage, filters, 1, 50)
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ suitability: "not_for_events" }))
+    expect(filtersFromSearch("suitability=other", true).suitability).toBe("")
+  })
+})
+
 function row(id: string, patch: Partial<ExerciseListItem> = {}): ExerciseListItem {
   return {
     ...OWNERSHIP, ...LIST_EXTRAS, ID: id, Name: id, Description: "", Tags: [], HasDraft: false, HasPublished: true, Status: null,
@@ -53,10 +66,10 @@ describe("filters and the URL", () => {
   it("round-trips every filter", () => {
     const filters: CatalogFilters = {
       search: "sql", tags: ["web", "crypto"], tagMode: "any", notTags: ["legacy"], statuses: ["changed", "archived"], authors: ["u1", "u2"],
-      difficultyMin: 2, difficultyMax: 4, scope: "catalog", events: ["e1", "e2"], infrastructure: "no", sortBy: "difficulty", sortDir: "asc",
+      difficultyMin: 2, difficultyMax: 4, scope: "catalog", events: ["e1", "e2"], infrastructure: "no", suitability: "mixed", sortBy: "difficulty", sortDir: "asc",
     }
     const query = filtersToSearch(filters, true)
-    expect(query).toBe("q=sql&tag=web&tag=crypto&tagmode=any&notag=legacy&status=changed&status=archived&author=u1&author=u2&dmin=2&dmax=4&scope=catalog&event=e1&event=e2&infra=no&sort=difficulty&dir=asc")
+    expect(query).toBe("q=sql&tag=web&tag=crypto&tagmode=any&notag=legacy&status=changed&status=archived&author=u1&author=u2&dmin=2&dmax=4&scope=catalog&event=e1&event=e2&infra=no&suitability=mixed&sort=difficulty&dir=asc")
     expect(filtersFromSearch(query, true)).toEqual(filters)
   })
 

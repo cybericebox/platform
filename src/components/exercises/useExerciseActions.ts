@@ -113,7 +113,7 @@ export function useExerciseActions({
       const valid = await editor.draftForm.trigger()
       const values = editor.draftForm.getValues()
       const missingDescriptions = values.Variants.flatMap((variant, vi) => variant.Tasks.flatMap((task, ti) =>
-        richTextHasContent(task.Description) ? [] : [`Variants.${vi}.Tasks.${ti}.Description` as const]))
+        task.Kind === "theory" || richTextHasContent(task.Description) ? [] : [`Variants.${vi}.Tasks.${ti}.Description` as const]))
       for (const path of missingDescriptions) editor.draftForm.setError(path, { type: "required", message: t("admin.ex.err.taskDescriptionRequired") })
       if (!valid || missingDescriptions.length > 0) {
         if (canWrite) setMode("edit")

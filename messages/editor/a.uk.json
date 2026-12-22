@@ -91,8 +91,6 @@
   "ed.a.variants.addFileTo": "Додати файл до підзавдання {task}",
   "ed.a.variants.answerOf": "Відповідь підзавдання {task}, варіант {n}",
   "ed.a.variants.answerPlaceholder": "Відповідь",
-  "ed.a.variants.asInBase": "як в основному",
-  "ed.a.variants.asInBaseValue": "як в основному: {value}",
   "ed.a.variants.basedOn": "на основі {base}",
   "ed.a.variants.col.differs": "Чим відрізняється",
   "ed.a.variants.col.variant": "Варіант",
@@ -107,7 +105,7 @@
   "ed.a.variants.detached": "Варіант {n} тепер окремий",
   "ed.a.variants.devices": "Пристрої",
   "ed.a.variants.duplicated": "Створено варіант {n}",
-  "ed.a.variants.filesAsInBase": "файли як в основному: {count}",
+  "ed.a.variants.filesNeeded": "потрібні свої файли, в основному: {count}",
   "ed.a.variants.help.col.differs.default": "Повʼязаний варіант: свої відповіді, файли та образи.",
   "ed.a.variants.help.col.differs.intro": "Що в варіанта своє, а що він бере в основного.",
   "ed.a.variants.help.col.variant.default": "Повʼязаний варіант змінює лише відповіді, файли й образи основного.",
@@ -271,5 +269,6 @@
   "ed.a.wizard.val.weight": "Ціле число від 1 до 100",
   "ed.a.wizard.variantN": "Варіант {n}",
   "ed.a.wizard.weight": "Вага",
-  "ed.a.wizard.which": "Який варіант"
+  "ed.a.wizard.which": "Який варіант",
+  "ed.a.variants.ownInTask": "Відповідь задається у варіанті"
 }

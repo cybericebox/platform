@@ -107,6 +107,7 @@
 .catalog-archived .catalog-task-link,.catalog-archived td{color:var(--ib-dim)}
 .catalog-name-content{display:flex;min-width:0;align-items:center;gap:6px}
 .catalog-name-content>span:first-child{min-width:0;overflow:hidden}
+.catalog-name-content>[data-badge]{flex:none;white-space:nowrap}
 .catalog-task-link{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--ib-ink)}
 .catalog-task-link:hover{text-decoration:underline;text-underline-offset:3px}
 .catalog-task-link:focus-visible{outline:2px solid var(--ib-action);outline-offset:2px;border-radius:var(--ib-r-sm)}

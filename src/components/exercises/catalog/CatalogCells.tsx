@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { ChevronDown } from "lucide-react"
-import { getExercise, type ExerciseListItem, type ExerciseOwnership } from "@/api/exercises/catalog"
+import { getExercise, type ExerciseListItem, type ExerciseOwnership, type Suitability } from "@/api/exercises/catalog"
 import { getEventOption } from "@/api/events/list"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { LoadingArea } from "@/components/ui/spinner"
@@ -32,6 +32,12 @@ export function StatusBadges({ status }: { status: CatalogStatus }) {
 /** Tasks with an approved resource elevation are marked in lists. */
 export function ResourceHeavyBadge({ show }: { show: boolean }) {
   return show ? <Badge tone="info" data-badge="resource-heavy">{t("exercises.res.heavy")}</Badge> : null
+}
+
+/** Whether the published version fits a competition; a mixed one carries no mark. */
+export function SuitabilityBadge({ suitability }: { suitability?: Suitability }) {
+  if (suitability !== "competition" && suitability !== "not_for_events") return null
+  return <Badge tone={suitability === "competition" ? "info" : "warn"} data-badge={suitability}>{t(`exercises.suitability.${suitability}`)}</Badge>
 }
 
 /** One status per row. */
