@@ -275,17 +275,70 @@ func TestEventCodeUnfinishedAccount(t *testing.T) {
 	require.False(t, load().ProfileUnfinished)
 	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_participants WHERE user_id = $1 AND status = 2`, person))
 
-	// 29 days after the event is over the account that never finished is still kept; after 30 it goes.
+	// The account that never finished stays while the event is not over and 30 days after its effective finish or its
+	// archiving; an event without any finish keeps it however old it is.
 	e.exec(`UPDATE users SET status = 'incomplete' WHERE id = $1`, person)
+	day := 24 * time.Hour
+	at := func(ago time.Duration) *time.Time { v := time.Now().Add(-ago); return &v }
 	for _, c := range []struct {
-		archived string
-		purged   int64
-	}{{"29 days", 0}, {"31 days", 1}} {
-		e.exec(`UPDATE events SET available_from = now() - interval '90 days', archive_at = now() - $2::interval WHERE id = $1`, eventID, c.archived)
-		purged, err = e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * 24 * time.Hour), NowAt: time.Now(), BatchSize: 100})
-		require.NoError(t, err)
-		require.Equal(t, c.purged, purged, c.archived)
+		name                     string
+		finish, manual, archived *time.Time
+		purged                   int64
+	}{
+		{name: "no finish at all"},
+		{name: "not yet finished", finish: at(-day)},
+		{name: "finished 30 days ago less an hour", finish: at(30*day - time.Hour)},
+		{name: "finished by hand 30 days ago less an hour", manual: at(30*day - time.Hour)},
+		{name: "archived 30 days ago less an hour", archived: at(30*day - time.Hour)},
+		{name: "finished 30 days and an hour ago", finish: at(30*day + time.Hour), purged: 1},
+	} {
+		e.exec(`UPDATE events SET lifecycle_configured = true, publish_at = $2, start_at = $2, available_from = $2,
+			finish_at = $3, withdraw_at = NULL, manual_finished_at = $4, archive_at = $5 WHERE id = $1`,
+			eventID, at(90*day), c.finish, c.manual, c.archived)
+		purged, err = e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * day), NowAt: time.Now(), BatchSize: 100})
+		require.NoError(t, err, c.name)
+		require.Equal(t, c.purged, purged, c.name)
 	}
+}
+
+// After the finish an open session goes on (12 hours): the results and the closing forms are read, no code is issued
+// or taken. Then it is dead. (That it can not answer is held by the event: useCase/event.)
+func TestEventCodeAfterTheFinish(t *testing.T) {
+	e := newCodeEnv(t)
+	ctx := context.Background()
+	eventID := e.event("ctf", true)
+	lifecycle := func(finishedAgo time.Duration) {
+		e.exec(`UPDATE events SET lifecycle_configured = true, publish_at = now() - interval '2 days', start_at = now() - interval '2 days',
+			available_from = now() - interval '2 days', finish_at = $2, withdraw_at = NULL WHERE id = $1`, eventID, time.Now().Add(-finishedAgo))
+	}
+	e.exec(`UPDATE event_configs SET scoreboard_visibility = 2 WHERE event_id = $1`, eventID) // the results are public
+	lifecycle(-time.Hour)
+	person, late := e.participant(eventID), e.participant(eventID)
+	team := uuid.Must(uuid.NewV7())
+	e.exec(`INSERT INTO event_teams (id, event_id, name, join_code, captain_id, member_count, individual, created_at, updated_at) VALUES ($1, $2, 'Team', 'code', $3, 1, true, now(), now())`, team, eventID, person)
+	e.exec(`UPDATE event_participants SET team_id = $1, team_role = 0 WHERE event_id = $2 AND user_id = $3`, team, eventID, person)
+	cookie, err := signInWith(e.auth, eventID, e.issue(eventID, person), "b", "203.0.113.1")
+	require.NoError(t, err)
+	unused := e.issue(eventID, late)
+	pass, err := e.auth.OpenSession(cookie)
+	require.NoError(t, err)
+
+	lifecycle(time.Minute)
+	claims, err := e.auth.LoadCaller(ctx, pass)
+	require.NoError(t, err)
+	session := rbac.ContextWithCurrentUserSession(ctx, claims)
+	_, err = e.events.ListPendingEventForms(session, eventID, person)
+	require.NoError(t, err)
+	_, err = e.events.GetOwnTeamResults(session, eventID, person)
+	require.NoError(t, err)
+	_, err = e.events.IssueSignInCode(e.actor(), eventID, late, e.organizer)
+	require.ErrorIs(t, err, authModel.ErrAuthEventSessionEventOver.Err())
+	_, err = signInWith(e.auth, eventID, unused, "b2", "203.0.113.1")
+	require.ErrorIs(t, err, authModel.ErrAuthEntryCodeInvalid.Err())
+
+	lifecycle(authModel.EventSessionAfterFinish)
+	_, err = e.auth.LoadCaller(ctx, pass)
+	require.ErrorIs(t, err, authModel.ErrAuthInvalidSession.Err())
 }
 
 func TestEventCodeSwitchOff(t *testing.T) {
