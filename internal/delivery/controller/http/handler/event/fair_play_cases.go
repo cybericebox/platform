@@ -103,7 +103,9 @@ func toFairPlayCaseResponse(v eventUseCase.FairPlayCaseView) fairPlayCaseRespons
 		Outcome: v.Outcome, DecidedAt: v.DecidedAt, Teams: teams, FactCount: v.FactCount}
 }
 
-func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCaseDetailResponse, error) {
+// toFairPlayDetailResponse is the page of a case. The text of a wrong answer a team sent (payload.value) is shown only to who may read
+// answers (answers false: the key is the data key of the route, as for the pulse).
+func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView, answers bool) (fairPlayCaseDetailResponse, error) {
 	out := fairPlayCaseDetailResponse{fairPlayCaseResponse: toFairPlayCaseResponse(v.FairPlayCaseView), Reason: v.Reason, DecidedBy: v.DecidedBy,
 		TeamMessage: v.TeamMessage, TeamNotifiedAt: v.TeamNotifiedAt, Facts: make([]fairPlayFactResponse, 0, len(v.Facts)),
 		Decisions: make([]fairPlayDecisionResponse, 0, len(v.Decisions))}
@@ -116,6 +118,9 @@ func toFairPlayDetailResponse(v eventUseCase.FairPlayCaseDetailView) (fairPlayCa
 			if err := json.Unmarshal(f.Payload, &payload); err != nil {
 				return out, err
 			}
+		}
+		if !answers {
+			delete(payload, "value")
 		}
 		out.Facts = append(out.Facts, fairPlayFactResponse{Kind: f.Kind, ChallengeID: f.ChallengeID, At: f.At, Payload: payload})
 	}
@@ -201,7 +206,12 @@ func (h *Handler) getFairPlayCase(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out, err := toFairPlayDetailResponse(v)
+	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -267,7 +277,12 @@ func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	out, err := toFairPlayDetailResponse(v)
+	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if keyErr != nil {
+		response.AbortWithError(ctx, keyErr)
+		return
+	}
+	out, err := toFairPlayDetailResponse(v, answers)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

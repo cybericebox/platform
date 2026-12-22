@@ -255,9 +255,9 @@ POST   /api/events/:id/manage/exercises/bulk/detach | keys: event.tasks.delete @
 PUT    /api/events/:id/manage/exercises/bulk/scoring | keys: event.tasks.update @ event(:id) | data: - | A.3 #232
 PUT    /api/events/:id/manage/exercises/bulk/visibility | keys: event.tasks.update @ event(:id) | data: - | A.3 #233
 GET    /api/events/:id/manage/fairplay/cases | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N41
-GET    /api/events/:id/manage/fairplay/cases/:caseId | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N42
-POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | keys: event.verdicts.decide @ event(:id) | data: - | A.3 #N44
-POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | keys: event.verdicts.decide @ event(:id) | data: - | A.3 #N54
+GET    /api/events/:id/manage/fairplay/cases/:caseId | keys: event.stats.sensitive.read @ event(:id) | data: event.attempts.answers.read | A.3 #N42; override: hostile review 2026-12-23: the facts of a case carry the text of a wrong answer a team sent, so the case page has the data key of the pulse
+POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | keys: event.verdicts.decide @ event(:id) | data: event.attempts.answers.read | A.3 #N44; override: hostile review 2026-12-23: the answer is the page of the case, with its facts
+POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | keys: event.verdicts.decide @ event(:id) | data: event.attempts.answers.read | A.3 #N54; override: hostile review 2026-12-23: the answer is the page of the case, with its facts
 GET    /api/events/:id/manage/fairplay/reports | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N55
 GET    /api/events/:id/manage/fairplay/reports/:reportId | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N56
 POST   /api/events/:id/manage/fairplay/reports/:reportId/answer | keys: anyOf(event.attempts.update,event.verdicts.decide) @ event(:id) | data: - | A.3 #N57
