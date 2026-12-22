@@ -28,6 +28,13 @@
 .event-task__solves>summary{cursor:pointer;list-style:none}
 .event-task__solves>summary::-webkit-details-marker{display:none}
 .event-task__solves>summary:hover{color:var(--ib-ink)}
+.event-intro{display:flex;flex-direction:column;align-items:stretch;gap:var(--ib-5)}
+.event-intro>*{margin:0;min-width:0}
+.event-intro__cover{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:var(--ib-r)}
+.event-intro__lab.ib-cmodal .ib-cmodal__body{padding:0}
+.event-intro__lab .event-machines{margin-top:var(--ib-3)}
+.event-intro__start{align-self:flex-start}
+.event-cmodal__report+.event-cmodal__report{margin-left:var(--ib-3)}
 .event-machines{margin:var(--ib-6) 0 0}
 .event-machines>ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--ib-line)}
 .event-machines__head{display:flex;justify-content:flex-end;margin-bottom:var(--ib-2)}
