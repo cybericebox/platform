@@ -6,7 +6,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 )
 
-// ParticipantObjectCode — next free detail code: 31
+// ParticipantObjectCode — next free detail code: 37
 var (
 	ErrRegistrationClosed = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 				WithMessage("Registration is closed for this event").WithDetailCode(1)
@@ -77,7 +77,7 @@ var (
 					WithMessage("This action does not fit the state of the answer").WithDetailCode(32)
 	// ErrEventFormReviewOwn: nobody accepts, returns or waives their own requirement, or that of their own team.
 	ErrEventFormReviewOwn = err.ErrForbidden.WithObjectCode(model.ParticipantObjectCode).
-				WithMessage("A person cannot decide on their own requirement or that of their own team").WithDetailCode(35)
+				WithMessage("A person cannot decide on their own requirement or that of their own team").WithDetailCode(36)
 	// ErrEventFormImpactChanged: the number of people a requirement would stop is not the one the organizer saw; the
 	// public context gives the numbers now.
 	ErrEventFormImpactChanged = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
