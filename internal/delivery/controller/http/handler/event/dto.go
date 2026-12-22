@@ -297,6 +297,10 @@ type eventFormAssignmentSwaggerRequest struct {
 	Enabled       bool `json:"Enabled"`
 }
 
+type reviewFormDeliveryRequest struct {
+	Reason string `json:"Reason"`
+}
+
 type scoringProfileResponse struct {
 	Mode              int16     `json:"Mode"`
 	MinPoints         int32     `json:"MinPoints"`

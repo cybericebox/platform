@@ -197,6 +197,7 @@ var legacy = map[Key]Legacy{
 	EventTeamsDelete:          perm(CheckRequireManage),
 	EventFormsRead:            perm(CheckRequireRead, rbac.PermEventsRead),
 	EventFormsUpdate:          perm(CheckRequireManage),
+	EventRequirementsReview:   perm(CheckRequireManage),
 	EventTasksList:            perm(CheckRequireRead, rbac.PermEventsRead),
 	EventTasksRead:            perm(CheckRequireRead, rbac.PermEventsRead),
 	EventTasksUpdate:          perm(CheckRequireManage),

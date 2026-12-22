@@ -151,7 +151,9 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 	}
 	result := make([]EventFormDeliveryView, 0, len(deliveries))
 	for _, delivery := range deliveries {
-		result = append(result, EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt})
+		result = append(result, EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
+			State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
+			ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason})
 	}
 	return result, nil
 }
@@ -193,7 +195,7 @@ func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userI
 	}
 	out := make([]PendingEventFormView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt})
+		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason})
 	}
 	return out, nil
 }
@@ -216,14 +218,114 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 	if err = version.Form.ValidateAnswers(in.Answers); err != nil {
 		return participantAnswersError(err)
 	}
+	review, err := u.forms.ReviewOf(ctx, delivery.AssignmentID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read how the form is checked").Err()
+	}
+	next, err := eventFormModel.OnSubmit(delivery.State, review)
+	if err != nil {
+		return participantModel.ErrEventFormAnswerLocked.Err()
+	}
 	now := time.Now().UTC()
 	if _, err = u.forms.SaveAnswer(ctx, eventFormRepo.Answer{EventID: eventID, UserID: userID, FormVersionID: version.ID, Values: in.Answers, SubmittedAt: now}); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to save event form response").Err()
+	}
+	if next == eventFormModel.StateSubmitted {
+		if _, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to hand the event form response in for a check").Err()
+		}
+		return nil
 	}
 	if _, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to complete event form delivery").Err()
 	}
 	return nil
+}
+
+// ReviewAction is what an organizer does with the delivery of one person.
+type ReviewAction string
+
+const (
+	ReviewAccept ReviewAction = "accept"
+	ReviewReturn ReviewAction = "return"
+	ReviewWaive  ReviewAction = "waive"
+)
+
+// ReviewEventFormDelivery accepts or returns an answer that waits for a check, or waives what a person has still to do.
+// A return and a waiver need a reason; every decision is in the journal (who, whom, why). Nobody answers in the name of
+// a person: the organizer can only let the person off.
+func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action ReviewAction, reason string, by uuid.UUID) (EventFormDeliveryView, error) {
+	form, err := u.forms.GetForm(ctx, eventID, formID)
+	if err != nil {
+		return EventFormDeliveryView{}, err
+	}
+	var cleaned string
+	if action == ReviewReturn || action == ReviewWaive {
+		if cleaned, err = eventFormModel.CleanReason(reason); err != nil {
+			return EventFormDeliveryView{}, participantModel.ErrEventFormReasonInvalid.Err()
+		}
+	}
+	var view EventFormDeliveryView
+	err = u.inUnit(ctx, func(ctx context.Context, tx *EventUseCase) error {
+		delivery, getErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
+		if getErr != nil {
+			if repositoryTools.IsObjectNotFoundError(getErr) {
+				return participantModel.ErrEventFormNotFoundForAnswer.Err()
+			}
+			return model.ErrPlatform.WithError(getErr).WithMessage("Failed to get event form delivery").Err()
+		}
+		now := time.Now().UTC()
+		var (
+			next          eventFormModel.State
+			changed       bool
+			journalAction string
+			transitionErr error
+		)
+		switch action {
+		case ReviewAccept:
+			if next, transitionErr = eventFormModel.OnAccept(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Accept(ctx, delivery.FormVersionID, userID, by, now)
+			}
+			journalAction = eventJournalModel.ActionRequirementAccepted
+		case ReviewReturn:
+			if next, transitionErr = eventFormModel.OnReturn(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Return(ctx, delivery.FormVersionID, userID, by, now, cleaned)
+			}
+			journalAction = eventJournalModel.ActionRequirementReturned
+		case ReviewWaive:
+			if next, transitionErr = eventFormModel.OnWaive(delivery.State); transitionErr == nil {
+				changed, getErr = tx.forms.Waive(ctx, delivery.FormVersionID, userID, by, now, cleaned)
+			}
+			journalAction = eventJournalModel.ActionRequirementWaived
+		default:
+			return participantModel.ErrEventFormReviewTransition.Err()
+		}
+		if transitionErr != nil || (getErr == nil && !changed) {
+			return participantModel.ErrEventFormReviewTransition.Err()
+		}
+		if getErr != nil {
+			return model.ErrPlatform.WithError(getErr).WithMessage("Failed to decide on the event form answer").Err()
+		}
+		if journalErr := tx.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: journalAction,
+			ObjectType: eventJournalModel.ObjectForm, ObjectID: formID, ObjectLabel: form.Title,
+			Before: eventJournalModel.Facts{"state": string(delivery.State)},
+			After:  eventJournalModel.Facts{"state": string(next), "person": userID}, Reason: cleaned}); journalErr != nil {
+			return journalErr
+		}
+		updated, readErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
+		if readErr != nil {
+			return model.ErrPlatform.WithError(readErr).WithMessage("Failed to read the event form delivery").Err()
+		}
+		view = toEventFormDeliveryView(updated)
+		return nil
+	})
+	return view, err
+}
+
+func toEventFormDeliveryView(delivery eventFormRepo.Delivery) EventFormDeliveryView {
+	return EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
+		State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
+		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason}
 }
 
 func toEventFormView(value eventFormRepo.Form) EventFormView {

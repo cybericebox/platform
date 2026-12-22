@@ -36,6 +36,11 @@ type Queries interface {
 	ListEventFormDeliveries(context.Context, postgres.ListEventFormDeliveriesParams) ([]postgres.EventFormDelivery, error)
 	ListPendingEventFormDeliveries(context.Context, postgres.ListPendingEventFormDeliveriesParams) ([]postgres.ListPendingEventFormDeliveriesRow, error)
 	CompleteEventFormDelivery(context.Context, postgres.CompleteEventFormDeliveryParams) (int64, error)
+	SubmitEventFormDelivery(context.Context, postgres.SubmitEventFormDeliveryParams) (int64, error)
+	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
+	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
+	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
+	GetEventFormAssignmentReview(context.Context, uuid.UUID) (string, error)
 	ListActiveFutureTimedEventFormAssignments(context.Context, uuid.UUID) ([]postgres.EventFormAssignment, error)
 	ListDueTimedEventFormAssignmentsForUpdate(context.Context, postgres.ListDueTimedEventFormAssignmentsForUpdateParams) ([]postgres.EventFormAssignment, error)
 	MarkEventFormAssignmentMaterialized(context.Context, postgres.MarkEventFormAssignmentMaterializedParams) (int64, error)
@@ -74,6 +79,8 @@ type PendingDelivery struct {
 	Dismissible   bool
 	Gates         []eventFormModel.Capability
 	CreatedAt     time.Time
+	State         eventFormModel.State
+	ReturnReason  string
 }
 type Answer struct {
 	EventID, UserID, FormVersionID uuid.UUID
@@ -99,6 +106,10 @@ type Delivery struct {
 	Gates                               []eventFormModel.Capability
 	CompletedAt                         *time.Time
 	CreatedAt                           time.Time
+	State                               eventFormModel.State
+	SubmittedAt, ReviewedAt, WaivedAt   *time.Time
+	ReviewedBy, WaivedBy                *uuid.UUID
+	ReturnReason, WaiveReason           string
 }
 
 type Repository struct{ q Queries }
@@ -368,7 +379,7 @@ func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {
 	if err := json.Unmarshal(row.Gates, &gates); err != nil {
 		return Assignment{}, fmt.Errorf("decode form gates: %w", err)
 	}
-	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates}
+	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review)}
 	if row.At.Valid {
 		at := row.At.Time
 		rule.At = &at
@@ -409,7 +420,7 @@ func (r *Repository) CreateAssignment(ctx context.Context, value Assignment, inc
 	if value.Rule.At != nil {
 		scheduledAt = pgtype.Timestamptz{Time: *value.Rule.At, Valid: true}
 	}
-	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at})
+	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review))})
 	if err != nil {
 		return Assignment{}, err
 	}
@@ -455,7 +466,7 @@ func (r *Repository) ListPendingDeliveries(ctx context.Context, eventID, userID 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, PendingDelivery{Form: form, FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt})
+		out = append(out, PendingDelivery{Form: form, FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String})
 	}
 	return out, nil
 }
@@ -506,7 +517,9 @@ func deliveryToDomain(row postgres.EventFormDelivery) (Delivery, error) {
 	if err := json.Unmarshal(row.Gates, &gates); err != nil {
 		return Delivery{}, err
 	}
-	value := Delivery{FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt}
+	value := Delivery{FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String, WaiveReason: row.WaiveReason.String}
+	value.SubmittedAt, value.ReviewedAt, value.WaivedAt = timestamptzPtr(row.SubmittedAt), timestamptzPtr(row.ReviewedAt), timestamptzPtr(row.WaivedAt)
+	value.ReviewedBy, value.WaivedBy = uuidPtr(row.ReviewedBy), uuidPtr(row.WaivedBy)
 	if row.CompletedAt.Valid {
 		completedAt := row.CompletedAt.Time
 		value.CompletedAt = &completedAt
@@ -534,4 +547,58 @@ func (r *Repository) LatestRegistrationAnswers(ctx context.Context, eventID uuid
 		out[row.UserID] = values
 	}
 	return out, nil
+}
+
+func reviewOrAuto(r eventFormModel.Review) eventFormModel.Review {
+	if r == "" {
+		return eventFormModel.ReviewAuto
+	}
+	return r
+}
+
+func timestamptzPtr(v pgtype.Timestamptz) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
+}
+
+func uuidPtr(v uuid.NullUUID) *uuid.UUID {
+	if !v.Valid {
+		return nil
+	}
+	id := v.UUID
+	return &id
+}
+
+// ReviewOf is how the answers of an assignment are accepted.
+func (r *Repository) ReviewOf(ctx context.Context, assignmentID uuid.UUID) (eventFormModel.Review, error) {
+	value, err := r.q.GetEventFormAssignmentReview(ctx, assignmentID)
+	if err != nil {
+		return "", err
+	}
+	return eventFormModel.Review(value), nil
+}
+
+// Submit marks an answer that waits for the organizer; false when the delivery is not pending or returned.
+func (r *Repository) Submit(ctx context.Context, formVersionID, userID uuid.UUID, at time.Time) (bool, error) {
+	n, err := r.q.SubmitEventFormDelivery(ctx, postgres.SubmitEventFormDeliveryParams{FormVersionID: formVersionID, UserID: userID, SubmittedAt: pgtype.Timestamptz{Time: at, Valid: true}})
+	return n == 1, err
+}
+
+// Accept, Return and Waive are the organizer's decisions; false when the state of the delivery does not fit.
+func (r *Repository) Accept(ctx context.Context, formVersionID, userID, by uuid.UUID, at time.Time) (bool, error) {
+	n, err := r.q.AcceptEventFormDelivery(ctx, postgres.AcceptEventFormDeliveryParams{FormVersionID: formVersionID, UserID: userID, By: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, At: pgtype.Timestamptz{Time: at, Valid: true}})
+	return n == 1, err
+}
+
+func (r *Repository) Return(ctx context.Context, formVersionID, userID, by uuid.UUID, at time.Time, reason string) (bool, error) {
+	n, err := r.q.ReturnEventFormDelivery(ctx, postgres.ReturnEventFormDeliveryParams{FormVersionID: formVersionID, UserID: userID, By: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, At: pgtype.Timestamptz{Time: at, Valid: true}, Reason: pgtype.Text{String: reason, Valid: true}})
+	return n == 1, err
+}
+
+func (r *Repository) Waive(ctx context.Context, formVersionID, userID, by uuid.UUID, at time.Time, reason string) (bool, error) {
+	n, err := r.q.WaiveEventFormDelivery(ctx, postgres.WaiveEventFormDeliveryParams{FormVersionID: formVersionID, UserID: userID, By: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, At: pgtype.Timestamptz{Time: at, Valid: true}, Reason: pgtype.Text{String: reason, Valid: true}})
+	return n == 1, err
 }

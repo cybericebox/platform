@@ -260,6 +260,9 @@ type PendingEventFormView struct {
 	Dismissible   bool
 	Gates         []eventFormModel.Capability
 	CreatedAt     time.Time
+	// State is pending, submitted (waits for the organizer) or returned (answer again; ReturnReason says why).
+	State        eventFormModel.State
+	ReturnReason string
 }
 
 type EventFormAnswerView struct {
@@ -281,6 +284,11 @@ type EventFormDeliveryView struct {
 	Gates         []eventFormModel.Capability
 	CompletedAt   *time.Time
 	CreatedAt     time.Time
+	// State is where the delivery stands; the reasons are the organizer's words to this person.
+	State                             eventFormModel.State
+	SubmittedAt, ReviewedAt, WaivedAt *time.Time
+	ReviewedBy, WaivedBy              *uuid.UUID
+	ReturnReason, WaiveReason         string
 }
 
 // EventContentView is the renderer-neutral response for landing and static

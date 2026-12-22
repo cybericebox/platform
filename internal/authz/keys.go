@@ -135,6 +135,7 @@ const (
 	EventTeamsDelete             Key = "event.teams.delete"
 	EventFormsRead               Key = "event.forms.read"
 	EventFormsUpdate             Key = "event.forms.update"
+	EventRequirementsReview      Key = "event.requirements.review"
 	EventTasksList               Key = "event.tasks.list"
 	EventTasksRead               Key = "event.tasks.read"
 	EventTasksUpdate             Key = "event.tasks.update"
@@ -278,6 +279,7 @@ var catalogue = []KeySpec{
 	{EventTeamsDelete, "Delete teams, remove members", event, false, false, false},
 	{EventFormsRead, "Participant form, team fields, forms, deliveries", event, true, false, false},
 	{EventFormsUpdate, "Change them, assign forms", event, false, false, false},
+	{EventRequirementsReview, "Accept or return a person's answer to a form that is checked, waive a form for a person", event, false, false, false},
 	{EventTasksList, "Tasks attached to the event, challenge groups", event, true, false, false},
 	{EventTasksRead, "Their challenges and team copies, without flags", event, true, false, false},
 	{EventTasksUpdate, "Attach, replace, fork, visibility, scoring, hints, order, stages", event, false, false, false},

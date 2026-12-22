@@ -1,0 +1,38 @@
+-- Requirements, step 1 (platform/specs/event-requirements.md): a delivery has a state, and an organizer may check it.
+--
+-- completed_at keeps its meaning: the delivery no longer holds anything back. It is set when the state is accepted, waived
+-- or declined (a valid refusal, for a confirmation); a submitted answer that waits for the organizer, or one that was
+-- returned, still holds.
+
+ALTER TABLE event_form_assignments
+    ADD COLUMN review text NOT NULL DEFAULT 'auto' CHECK (review IN ('auto', 'organiser'));
+
+ALTER TABLE event_form_deliveries
+    ADD COLUMN state         text NOT NULL DEFAULT 'pending'
+        CHECK (state IN ('pending', 'submitted', 'accepted', 'returned', 'waived', 'declined')),
+    ADD COLUMN submitted_at  timestamptz,
+    ADD COLUMN reviewed_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+    ADD COLUMN reviewed_at   timestamptz,
+    ADD COLUMN return_reason text,
+    ADD COLUMN waived_by     uuid REFERENCES users (id) ON DELETE SET NULL,
+    ADD COLUMN waived_at     timestamptz,
+    ADD COLUMN waive_reason  text;
+
+-- What was done before the states existed: a completed delivery was accepted at once.
+UPDATE event_form_deliveries
+SET state        = 'accepted',
+    submitted_at = completed_at
+WHERE completed_at IS NOT NULL;
+
+ALTER TABLE event_form_deliveries
+    ADD CONSTRAINT event_form_deliveries_state_done_check
+        CHECK ((completed_at IS NOT NULL) = (state IN ('accepted', 'waived', 'declined'))),
+    ADD CONSTRAINT event_form_deliveries_return_reason_check
+        CHECK (state <> 'returned' OR (return_reason IS NOT NULL AND return_reason <> '')),
+    ADD CONSTRAINT event_form_deliveries_waive_reason_check
+        CHECK (state <> 'waived' OR (waive_reason IS NOT NULL AND waive_reason <> ''));
+
+-- The organizer's list: what waits for a check.
+CREATE INDEX event_form_deliveries_review_idx
+    ON event_form_deliveries (form_version_id, submitted_at)
+    WHERE state = 'submitted';

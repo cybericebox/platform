@@ -11,8 +11,8 @@ import (
 
 func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 	keys := Catalogue()
-	if len(keys) != 131 {
-		t.Fatalf("catalogue has %d keys, Appendix A.2 has 130 plus event.run.control (wave 2; the spec lists it with the next edit)", len(keys))
+	if len(keys) != 132 {
+		t.Fatalf("catalogue has %d keys, Appendix A.2 has 130 plus event.run.control and event.requirements.review (the spec lists them with the next edit)", len(keys))
 	}
 	seen := map[Key]bool{}
 	counts := map[string]int{}

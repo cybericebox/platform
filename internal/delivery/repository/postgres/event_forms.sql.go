@@ -13,9 +13,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const acceptEventFormDelivery = `-- name: AcceptEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'accepted',
+    completed_at  = $1,
+    reviewed_by   = $2,
+    reviewed_at   = $1,
+    return_reason = NULL
+WHERE form_version_id = $3
+  AND user_id = $4
+  AND state = 'submitted'
+`
+
+type AcceptEventFormDeliveryParams struct {
+	At            pgtype.Timestamptz `json:"at"`
+	By            uuid.NullUUID      `json:"by"`
+	FormVersionID uuid.UUID          `json:"form_version_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+}
+
+func (q *Queries) AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptEventFormDelivery,
+		arg.At,
+		arg.By,
+		arg.FormVersionID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const completeEventFormDelivery = `-- name: CompleteEventFormDelivery :execrows
 UPDATE event_form_deliveries
-SET completed_at = $1
+SET completed_at = $1,
+    state        = 'accepted',
+    submitted_at = $1,
+    return_reason = NULL
 WHERE form_version_id = $2
   AND user_id = $3
   AND completed_at IS NULL
@@ -27,6 +62,7 @@ type CompleteEventFormDeliveryParams struct {
 	UserID        uuid.UUID          `json:"user_id"`
 }
 
+// An answer that needs no check: the delivery is accepted at once.
 func (q *Queries) CompleteEventFormDelivery(ctx context.Context, arg CompleteEventFormDeliveryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, completeEventFormDelivery, arg.CompletedAt, arg.FormVersionID, arg.UserID)
 	if err != nil {
@@ -38,14 +74,14 @@ func (q *Queries) CompleteEventFormDelivery(ctx context.Context, arg CompleteEve
 const createEventFormAssignment = `-- name: CreateEventFormAssignment :one
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
-    presentation, dismissible, gates, at, enabled, created_at, updated_at
+    presentation, dismissible, gates, at, enabled, created_at, updated_at, review
 )
 VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8,
-    $9, $10, $11, $12, $13
+    $9, $10, $11, $12, $13, $14
 )
-RETURNING id, event_id, form_id, trigger, audience, include_future_participants, presentation, dismissible, gates, at, enabled, created_at, updated_at, materialized_at
+RETURNING id, event_id, form_id, trigger, audience, include_future_participants, presentation, dismissible, gates, at, enabled, created_at, updated_at, materialized_at, review
 `
 
 type CreateEventFormAssignmentParams struct {
@@ -62,6 +98,7 @@ type CreateEventFormAssignmentParams struct {
 	Enabled                   bool               `json:"enabled"`
 	CreatedAt                 time.Time          `json:"created_at"`
 	UpdatedAt                 time.Time          `json:"updated_at"`
+	Review                    string             `json:"review"`
 }
 
 func (q *Queries) CreateEventFormAssignment(ctx context.Context, arg CreateEventFormAssignmentParams) (EventFormAssignment, error) {
@@ -79,6 +116,7 @@ func (q *Queries) CreateEventFormAssignment(ctx context.Context, arg CreateEvent
 		arg.Enabled,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Review,
 	)
 	var i EventFormAssignment
 	err := row.Scan(
@@ -96,6 +134,7 @@ func (q *Queries) CreateEventFormAssignment(ctx context.Context, arg CreateEvent
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.MaterializedAt,
+		&i.Review,
 	)
 	return i, err
 }
@@ -328,8 +367,21 @@ func (q *Queries) GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswer
 	return i, err
 }
 
+const getEventFormAssignmentReview = `-- name: GetEventFormAssignmentReview :one
+SELECT review
+FROM event_form_assignments
+WHERE id = $1
+`
+
+func (q *Queries) GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getEventFormAssignmentReview, id)
+	var review string
+	err := row.Scan(&review)
+	return review, err
+}
+
 const getEventFormDelivery = `-- name: GetEventFormDelivery :one
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
@@ -357,6 +409,14 @@ func (q *Queries) GetEventFormDelivery(ctx context.Context, arg GetEventFormDeli
 		&i.Gates,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.State,
+		&i.SubmittedAt,
+		&i.ReviewedBy,
+		&i.ReviewedAt,
+		&i.ReturnReason,
+		&i.WaivedBy,
+		&i.WaivedAt,
+		&i.WaiveReason,
 	)
 	return i, err
 }
@@ -474,7 +534,7 @@ func (q *Queries) HasIncompleteRequiredEventFormDelivery(ctx context.Context, ar
 }
 
 const listActiveFutureTimedEventFormAssignments = `-- name: ListActiveFutureTimedEventFormAssignments :many
-SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at
+SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at, assignment.review
 FROM event_form_assignments assignment
 JOIN event_forms form ON form.id = assignment.form_id
 WHERE assignment.event_id = $1
@@ -510,6 +570,7 @@ func (q *Queries) ListActiveFutureTimedEventFormAssignments(ctx context.Context,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.MaterializedAt,
+			&i.Review,
 		); err != nil {
 			return nil, err
 		}
@@ -522,7 +583,7 @@ func (q *Queries) ListActiveFutureTimedEventFormAssignments(ctx context.Context,
 }
 
 const listDueTimedEventFormAssignmentsForUpdate = `-- name: ListDueTimedEventFormAssignmentsForUpdate :many
-SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at
+SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at, assignment.review
 FROM event_form_assignments assignment
 JOIN event_forms form ON form.id = assignment.form_id
 JOIN events event ON event.id = assignment.event_id
@@ -570,6 +631,7 @@ func (q *Queries) ListDueTimedEventFormAssignmentsForUpdate(ctx context.Context,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.MaterializedAt,
+			&i.Review,
 		); err != nil {
 			return nil, err
 		}
@@ -643,7 +705,7 @@ func (q *Queries) ListEventFormAnswers(ctx context.Context, arg ListEventFormAns
 }
 
 const listEventFormAssignmentsByTrigger = `-- name: ListEventFormAssignmentsByTrigger :many
-SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at
+SELECT assignment.id, assignment.event_id, assignment.form_id, assignment.trigger, assignment.audience, assignment.include_future_participants, assignment.presentation, assignment.dismissible, assignment.gates, assignment.at, assignment.enabled, assignment.created_at, assignment.updated_at, assignment.materialized_at, assignment.review
 FROM event_form_assignments assignment
 JOIN event_forms form ON form.id = assignment.form_id
 WHERE assignment.event_id = $1
@@ -682,6 +744,7 @@ func (q *Queries) ListEventFormAssignmentsByTrigger(ctx context.Context, arg Lis
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.MaterializedAt,
+			&i.Review,
 		); err != nil {
 			return nil, err
 		}
@@ -694,7 +757,7 @@ func (q *Queries) ListEventFormAssignmentsByTrigger(ctx context.Context, arg Lis
 }
 
 const listEventFormDeliveries = `-- name: ListEventFormDeliveries :many
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
@@ -725,6 +788,14 @@ func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventForm
 			&i.Gates,
 			&i.CompletedAt,
 			&i.CreatedAt,
+			&i.State,
+			&i.SubmittedAt,
+			&i.ReviewedBy,
+			&i.ReviewedAt,
+			&i.ReturnReason,
+			&i.WaivedBy,
+			&i.WaivedAt,
+			&i.WaiveReason,
 		); err != nil {
 			return nil, err
 		}
@@ -931,7 +1002,7 @@ func (q *Queries) ListLatestRegistrationAnswersForUsers(ctx context.Context, arg
 }
 
 const listPendingEventFormDeliveries = `-- name: ListPendingEventFormDeliveries :many
-SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, form.id AS form_id, form.title, form.enabled AS form_enabled,
+SELECT delivery.form_version_id, delivery.user_id, delivery.assignment_id, delivery.presentation, delivery.dismissible, delivery.gates, delivery.completed_at, delivery.created_at, delivery.state, delivery.submitted_at, delivery.reviewed_by, delivery.reviewed_at, delivery.return_reason, delivery.waived_by, delivery.waived_at, delivery.waive_reason, form.id AS form_id, form.title, form.enabled AS form_enabled,
        form.required AS form_required, version.version, version.document
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
@@ -957,6 +1028,14 @@ type ListPendingEventFormDeliveriesRow struct {
 	Gates         []byte             `json:"gates"`
 	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt     time.Time          `json:"created_at"`
+	State         string             `json:"state"`
+	SubmittedAt   pgtype.Timestamptz `json:"submitted_at"`
+	ReviewedBy    uuid.NullUUID      `json:"reviewed_by"`
+	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
+	ReturnReason  pgtype.Text        `json:"return_reason"`
+	WaivedBy      uuid.NullUUID      `json:"waived_by"`
+	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason   pgtype.Text        `json:"waive_reason"`
 	FormID        uuid.UUID          `json:"form_id"`
 	Title         string             `json:"title"`
 	FormEnabled   bool               `json:"form_enabled"`
@@ -983,6 +1062,14 @@ func (q *Queries) ListPendingEventFormDeliveries(ctx context.Context, arg ListPe
 			&i.Gates,
 			&i.CompletedAt,
 			&i.CreatedAt,
+			&i.State,
+			&i.SubmittedAt,
+			&i.ReviewedBy,
+			&i.ReviewedAt,
+			&i.ReturnReason,
+			&i.WaivedBy,
+			&i.WaivedAt,
+			&i.WaiveReason,
 			&i.FormID,
 			&i.Title,
 			&i.FormEnabled,
@@ -1095,6 +1182,63 @@ func (q *Queries) PublishEventFormVersion(ctx context.Context, arg PublishEventF
 	return i, err
 }
 
+const returnEventFormDelivery = `-- name: ReturnEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'returned',
+    reviewed_by   = $1,
+    reviewed_at   = $2,
+    return_reason = $3
+WHERE form_version_id = $4
+  AND user_id = $5
+  AND state = 'submitted'
+`
+
+type ReturnEventFormDeliveryParams struct {
+	By            uuid.NullUUID      `json:"by"`
+	At            pgtype.Timestamptz `json:"at"`
+	Reason        pgtype.Text        `json:"reason"`
+	FormVersionID uuid.UUID          `json:"form_version_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+}
+
+func (q *Queries) ReturnEventFormDelivery(ctx context.Context, arg ReturnEventFormDeliveryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, returnEventFormDelivery,
+		arg.By,
+		arg.At,
+		arg.Reason,
+		arg.FormVersionID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const submitEventFormDelivery = `-- name: SubmitEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state        = 'submitted',
+    submitted_at = $1
+WHERE form_version_id = $2
+  AND user_id = $3
+  AND state IN ('pending', 'returned')
+`
+
+type SubmitEventFormDeliveryParams struct {
+	SubmittedAt   pgtype.Timestamptz `json:"submitted_at"`
+	FormVersionID uuid.UUID          `json:"form_version_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+}
+
+// An answer that waits for the organizer: it still holds what the form blocks.
+func (q *Queries) SubmitEventFormDelivery(ctx context.Context, arg SubmitEventFormDeliveryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, submitEventFormDelivery, arg.SubmittedAt, arg.FormVersionID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateEventFormSettings = `-- name: UpdateEventFormSettings :execrows
 UPDATE event_forms
 SET enabled = $1,
@@ -1185,4 +1329,38 @@ func (q *Queries) UpsertEventFormAnswer(ctx context.Context, arg UpsertEventForm
 		&i.SubmittedAt,
 	)
 	return i, err
+}
+
+const waiveEventFormDelivery = `-- name: WaiveEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state        = 'waived',
+    completed_at = $1,
+    waived_by    = $2,
+    waived_at    = $1,
+    waive_reason = $3
+WHERE form_version_id = $4
+  AND user_id = $5
+  AND state IN ('pending', 'submitted', 'returned')
+`
+
+type WaiveEventFormDeliveryParams struct {
+	At            pgtype.Timestamptz `json:"at"`
+	By            uuid.NullUUID      `json:"by"`
+	Reason        pgtype.Text        `json:"reason"`
+	FormVersionID uuid.UUID          `json:"form_version_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+}
+
+func (q *Queries) WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, waiveEventFormDelivery,
+		arg.At,
+		arg.By,
+		arg.Reason,
+		arg.FormVersionID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

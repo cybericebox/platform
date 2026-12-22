@@ -426,6 +426,7 @@ type EventFormAssignment struct {
 	CreatedAt                 time.Time          `json:"created_at"`
 	UpdatedAt                 time.Time          `json:"updated_at"`
 	MaterializedAt            pgtype.Timestamptz `json:"materialized_at"`
+	Review                    string             `json:"review"`
 }
 
 type EventFormDelivery struct {
@@ -437,6 +438,14 @@ type EventFormDelivery struct {
 	Gates         []byte             `json:"gates"`
 	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
 	CreatedAt     time.Time          `json:"created_at"`
+	State         string             `json:"state"`
+	SubmittedAt   pgtype.Timestamptz `json:"submitted_at"`
+	ReviewedBy    uuid.NullUUID      `json:"reviewed_by"`
+	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
+	ReturnReason  pgtype.Text        `json:"return_reason"`
+	WaivedBy      uuid.NullUUID      `json:"waived_by"`
+	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason   pgtype.Text        `json:"waive_reason"`
 }
 
 type EventFormVersion struct {

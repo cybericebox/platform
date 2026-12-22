@@ -192,6 +192,7 @@ type (
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
+		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
 		SetIndividualParticipantHidden(ctx context.Context, eventID, userID uuid.UUID, hidden bool) error
@@ -420,6 +421,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.requireRead, h.listFormAnswers)
 		manage.GET("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormDeliveries)
 		manage.POST("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.assignForm)
+		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
+		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
+		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
 		manage.GET("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getLifecycle)
 		manage.GET("lifecycle/changes", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.listScheduleChanges)
 		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getReadiness)
@@ -1525,6 +1529,81 @@ func (h *Handler) assignForm(ctx *gin.Context) {
 	}
 	response.AbortWithData(ctx, gin.H{"ok": true})
 }
+
+// reviewFormDelivery decides on the delivery of one person: accept an answer, return it with a reason, or waive the form.
+func (h *Handler) reviewFormDelivery(action eventUseCase.ReviewAction) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		id, ok := parseEventID(ctx)
+		if !ok {
+			return
+		}
+		formID, err := uuid.FromString(ctx.Param("formID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		userID, err := uuid.FromString(ctx.Param("userID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		var req reviewFormDeliveryRequest
+		if action != eventUseCase.ReviewAccept {
+			if err = ctx.ShouldBindJSON(&req); err != nil {
+				response.AbortWithBadRequest(ctx, err)
+				return
+			}
+		}
+		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		if !ok {
+			response.AbortWithUnauthenticated(ctx)
+			return
+		}
+		view, err := h.useCase.ReviewEventFormDelivery(ctx, id, formID, userID, action, req.Reason, claims.UserID)
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+		response.AbortWithData(ctx, view)
+	}
+}
+
+// acceptFormDelivery godoc
+// @Summary Accept the answer of a person to a form that is checked
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/accept [post]
+func acceptFormDeliveryDoc() {}
+
+// returnFormDelivery godoc
+// @Summary Return the answer of a person with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/return [post]
+func returnFormDeliveryDoc() {}
+
+// waiveFormDelivery godoc
+// @Summary Waive a form for a person, with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/waive [post]
+func waiveFormDeliveryDoc() {}
 
 // getScoringProfile godoc
 // @Summary Get the event scoring profile

@@ -69,6 +69,15 @@ var (
 				WithMessage("Event form not found").WithDetailCode(29)
 	ErrEventFormNotFoundForAnswer = err.ErrObjectNotFound.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("Event form to answer not found").WithDetailCode(30)
+	// ErrEventFormAnswerLocked: the answer waits for a check or is settled; the person does not change it now.
+	ErrEventFormAnswerLocked = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("The answer of this form waits for a check or is settled").WithDetailCode(31)
+	// ErrEventFormReviewTransition: the organizer's action does not fit the state of the answer.
+	ErrEventFormReviewTransition = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("This action does not fit the state of the answer").WithDetailCode(32)
+	// ErrEventFormReasonInvalid: returning an answer and waiving a form need a reason of up to 1000 characters.
+	ErrEventFormReasonInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("A reason of up to 1000 characters is required").WithDetailCode(33)
 )
 
 // DetailField names the form field key an answer error is about.

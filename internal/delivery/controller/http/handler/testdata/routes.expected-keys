@@ -261,6 +261,9 @@ PUT    /api/events/:id/manage/forms/:formID | keys: event.forms.update @ event(:
 GET    /api/events/:id/manage/forms/:formID/answers | keys: event.participants.read @ event(:id) | data: - | A.3 #238
 GET    /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.read @ event(:id) | data: - | A.3 #239
 POST   /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.update @ event(:id) | data: - | A.3 #240
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | keys: event.requirements.review @ event(:id) | data: - | not in A.3; override: the organizer accepts the answer of one person to a form that is checked; requirements wave 2, migration 0277
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | keys: event.requirements.review @ event(:id) | data: - | not in A.3; override: the organizer returns, with a reason, the answer of one person to a form that is checked; requirements wave 2, migration 0277
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | keys: event.requirements.review @ event(:id) | data: - | not in A.3; override: the organizer waives, with a reason, the answer of one person to a form that is checked; requirements wave 2, migration 0277
 PUT    /api/events/:id/manage/general | keys: event.settings.update @ event(:id) | data: - | A.3 #241
 GET    /api/events/:id/manage/hint-unlocks | keys: event.attempts.read @ event(:id) | data: - | A.3 #242
 GET    /api/events/:id/manage/images/availability | keys: event.registry.images.read @ event(:id) | data: - | A.3 #243

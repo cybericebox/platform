@@ -76,6 +76,8 @@ type Assignment struct {
 	Dismissible  bool
 	At           *time.Time
 	Gates        []Capability
+	// Review is who accepts the answers; empty means no check (ReviewAuto).
+	Review Review
 }
 
 func (a Assignment) Validate() error {
@@ -96,6 +98,9 @@ func (a Assignment) Validate() error {
 	}
 	if !validPresentation(a.Presentation) {
 		return fmt.Errorf("unsupported form presentation %q", a.Presentation)
+	}
+	if a.Review != "" && !a.Review.Valid() {
+		return fmt.Errorf("unsupported form review %q", a.Review)
 	}
 	for _, capability := range a.Gates {
 		if !validCapability(capability) {

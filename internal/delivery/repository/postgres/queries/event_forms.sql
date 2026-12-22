@@ -128,12 +128,12 @@ ORDER BY answer.submitted_at DESC, answer.user_id ASC;
 -- name: CreateEventFormAssignment :one
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
-    presentation, dismissible, gates, at, enabled, created_at, updated_at
+    presentation, dismissible, gates, at, enabled, created_at, updated_at, review
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(form_id), sqlc.arg(trigger), sqlc.arg(audience),
     sqlc.arg(include_future_participants), sqlc.arg(presentation), sqlc.arg(dismissible),
-    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at)
+    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review)
 )
 RETURNING *;
 
@@ -168,11 +168,61 @@ WHERE version.event_id = sqlc.arg(event_id)
 ORDER BY delivery.created_at ASC, delivery.form_version_id ASC;
 
 -- name: CompleteEventFormDelivery :execrows
+-- An answer that needs no check: the delivery is accepted at once.
 UPDATE event_form_deliveries
-SET completed_at = sqlc.arg(completed_at)
+SET completed_at = sqlc.arg(completed_at),
+    state        = 'accepted',
+    submitted_at = sqlc.arg(completed_at),
+    return_reason = NULL
 WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
   AND completed_at IS NULL;
+
+-- name: SubmitEventFormDelivery :execrows
+-- An answer that waits for the organizer: it still holds what the form blocks.
+UPDATE event_form_deliveries
+SET state        = 'submitted',
+    submitted_at = sqlc.arg(submitted_at)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state IN ('pending', 'returned');
+
+-- name: AcceptEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'accepted',
+    completed_at  = sqlc.arg(at),
+    reviewed_by   = sqlc.arg(by),
+    reviewed_at   = sqlc.arg(at),
+    return_reason = NULL
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state = 'submitted';
+
+-- name: ReturnEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state         = 'returned',
+    reviewed_by   = sqlc.arg(by),
+    reviewed_at   = sqlc.arg(at),
+    return_reason = sqlc.arg(reason)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state = 'submitted';
+
+-- name: WaiveEventFormDelivery :execrows
+UPDATE event_form_deliveries
+SET state        = 'waived',
+    completed_at = sqlc.arg(at),
+    waived_by    = sqlc.arg(by),
+    waived_at    = sqlc.arg(at),
+    waive_reason = sqlc.arg(reason)
+WHERE form_version_id = sqlc.arg(form_version_id)
+  AND user_id = sqlc.arg(user_id)
+  AND state IN ('pending', 'submitted', 'returned');
+
+-- name: GetEventFormAssignmentReview :one
+SELECT review
+FROM event_form_assignments
+WHERE id = sqlc.arg(id);
 
 -- name: CreateEventFormDelivery :execrows
 INSERT INTO event_form_deliveries (

@@ -238,7 +238,7 @@ var builtinRoleDefs = []roleDef{
 		EventRead, "event.settings.*", "event.pages.*", "event.forms.*",
 	}},
 	{EventTeams, "Participants, their personal data and teams", ScopeEvent, []Key{
-		EventRead, "event.participants.*", EventPersonalDataRead, "event.teams.*",
+		EventRead, "event.participants.*", EventPersonalDataRead, "event.teams.*", EventRequirementsReview,
 	}},
 	{EventLabOperator, "Stands and the moderators' team", ScopeEvent, []Key{
 		EventRead, "event.labs.*", EventTasksList, EventTasksRead, EventRegistryImagesRead,

@@ -52,6 +52,9 @@ PUT    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/answers | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/deliveries | event(:id) | :formID
 POST   /api/events/:id/manage/forms/:formID/deliveries | event(:id) | :formID
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | event(:id) | :formID,:userID
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | event(:id) | :formID,:userID
+POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | event(:id) | :formID,:userID
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/rescue | event(:id) | :teamID,:challengeID,:device
 POST   /api/events/:id/manage/labs/:teamID/challenges/:challengeID/devices/:device/reset | event(:id) | :teamID,:challengeID,:device
 GET    /api/events/:id/manage/labs/:teamID/detail | event(:id) | :teamID
