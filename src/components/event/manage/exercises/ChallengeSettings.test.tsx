@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
+import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
 const server = vi.hoisted(() => ({status: "published", mode: "all_ready", attempts: null as number | null, scoringMode: 0, bonus: undefined as [number, number, number] | undefined, putScoring: vi.fn(), put: vi.fn(), policy: null as {SnapshotMode: "skip" | "required"; MaxActiveLabsPerTeam: number | null; RetentionMinutes: number} | null, gate: null as null | (() => void)}));
@@ -28,6 +28,11 @@ vi.mock("@/components/ui/EventSelect", () => ({EventSelect: ({value, options, on
 import {toast} from "react-hot-toast";
 import {ChallengeSettings} from "./ChallengeSettings";
 import {ManualDraftProvider} from "@/components/event/manage/manualDraft";
+
+beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {this.setAttribute("open", "");};
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {this.removeAttribute("open");};
+});
 
 function renderPage(withDraftProvider = false) {
     const page = <ChallengeSettings />;
@@ -195,10 +200,51 @@ describe("points table", () => {
         expect(read).toHaveBeenCalledTimes(2);
     });
 
-    it("is read-only once the event has started", async () => {
-        server.status = "started";
+    it.each(["started", "finished"])("asks once before a change that recomputes the results of a %s event", async status => {
+        server.status = status;
+        server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
         renderPage();
-        expect((await screen.findByRole("spinbutton", {name: "Легка"})).matches(":disabled")).toBe(true);
+        await screen.findByRole("spinbutton", {name: "Легка"});
+        expect(field("Легка").matches(":disabled")).toBe(false);
+        fireEvent.change(field("Легка"), {target: {value: "150"}});
+        fireEvent.submit(field("Легка").closest("form")!);
+        const confirm = screen.getByRole("alertdialog", {name: "Змінити оцінювання?"});
+        expect(confirm.textContent).toContain("Бали всіх команд перерахуються.");
+        fireEvent.click(within(confirm).getByRole("button", {name: "Скасувати"}));
+        expect(server.putScoring).not.toHaveBeenCalled();
+        fireEvent.submit(field("Легка").closest("form")!);
+        fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Змінити"}));
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledTimes(1));
+    });
+
+    it("has partial points off and turns them on at once before the start", async () => {
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const partial = await screen.findByRole("switch", {name: "Часткові бали за вибір і відповідність"}) as HTMLInputElement;
+        expect(partial.checked).toBe(false);
+        expect(screen.getByText("Неправильні позначки віднімають бали; якщо позначити все, балів не буде.")).toBeTruthy();
+        fireEvent.click(partial);
+        await waitFor(() => expect(partial.checked).toBe(true));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(partial.matches(":disabled")).toBe(false);
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({PartialPoints: true})));
+        server.put.mockReset();
+    });
+
+    it("asks before turning partial points on in a started event", async () => {
+        server.status = "started";
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const partial = await screen.findByRole("switch", {name: "Часткові бали за вибір і відповідність"}) as HTMLInputElement;
+        fireEvent.click(partial);
+        fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Скасувати"}));
+        expect(partial.checked).toBe(false);
+        expect(server.put).not.toHaveBeenCalled();
+        fireEvent.click(partial);
+        fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({PartialPoints: true})));
+        expect(partial.checked).toBe(true);
+        server.put.mockReset();
     });
 
     it("takes the minimum as a percent of the maximum in dynamic scoring", async () => {

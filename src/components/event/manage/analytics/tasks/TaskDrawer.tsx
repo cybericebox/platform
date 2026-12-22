@@ -4,7 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {useQuery} from "@tanstack/react-query";
 import {X} from "lucide-react";
 import type {AnalyticsPeriod} from "@/api/manageAnalytics";
-import {getAnalyticsTaskDetail, getAnalyticsWrongAnswers, type AnalyticsHintGroup, type AnalyticsTaskDetail} from "@/api/manageAnalyticsTasks";
+import {getAnalyticsChoices, getAnalyticsTaskDetail, getAnalyticsWrongAnswers, type AnalyticsHintGroup, type AnalyticsTaskDetail} from "@/api/manageAnalyticsTasks";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {useManager} from "@/components/event/manage/ManagerShell";
@@ -17,6 +17,7 @@ import {useModeText} from "../modeText";
 import {AnalyticsStat, AnalyticsStatGrid} from "../AnalyticsStat";
 import {useAnalyticsAccess} from "../useAnalyticsAccess";
 import {HelpButton} from "./SectionBlock";
+import {TaskChoices} from "./TaskChoices";
 import {difficultyLabel, formatDuration, formatPercent, groupName} from "./tasksModel";
 import "../../eventModal.css";
 import "./tasks.css";
@@ -43,6 +44,13 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         queryFn: () => getAnalyticsWrongAnswers(eventID, task.ChallengeID, period),
         enabled: sensitive, refetchOnWindowFocus: false, retry: false,
     });
+    // A choice or a matching task shows what was chosen instead of the answer texts; a typed one has no variants.
+    const choices = useQuery({
+        queryKey: ["event-analytics-choices", eventID, task.ChallengeID, period.from, period.to],
+        queryFn: () => getAnalyticsChoices(eventID, task.ChallengeID, period),
+        enabled: sensitive, refetchOnWindowFocus: false, retry: false,
+    });
+    const chosen = !!choices.data?.Variants.length;
     const failedState: ManageTableState = detail.FailedTeams.length === 0 ? "empty" : "ready";
     const wrongState: ManageTableState = wrong.isPending ? "loading" : !wrong.data ? "error" : wrong.data.Answers.length === 0 ? "empty" : "ready";
     const failed = useTableState([], {key: "order", desc: false}, {prefix: "failed."});
@@ -79,7 +87,13 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
             </div>
         </section>
 
-        {sensitive && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
+        {sensitive && choices.isPending && <div className="event-analytics-drawer__state"><EventLoading event={event} label={t("manage.analytics.tasks.detail.loading")} /></div>}
+        {sensitive && choices.isError && <div className="event-analytics-drawer__state"><EventLoadError message={t("manage.analytics.tasks.detail.choicesFailed")} error={choices.error} onRetry={() => void choices.refetch()} /></div>}
+        {sensitive && chosen && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.choices")}>
+            <h3>{t("manage.analytics.tasks.detail.choices")}<HelpButton label={t("manage.analytics.tasks.detail.choices")} hint={tm("manage.analytics.tasks.detail.choicesHint")} /></h3>
+            <TaskChoices choices={choices.data!} />
+        </section>}
+        {sensitive && choices.data && !chosen && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
             <h3>{t("manage.analytics.tasks.detail.wrong")}<HelpButton label={t("manage.analytics.tasks.detail.wrong")} hint={t("manage.analytics.tasks.detail.wrongHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
                 <ManageTable cards event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}

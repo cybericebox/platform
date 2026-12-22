@@ -45,4 +45,13 @@
 .event-analytics-drawer__state>*{flex:1 1 auto}
 .event-analytics-drawer__section{display:grid;gap:var(--ib-2)}
 .event-analytics-drawer__section>h3{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
+.event-analytics-drawer__variant{display:grid;gap:var(--ib-2);min-width:0}
+.event-analytics-drawer__variant>h4{font-size:var(--ib-fs-13);color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+/* Three short columns: they fit the drawer, the long text of an option wraps, the height is the rows'. */
+.event-analytics-drawer__variant .event-analytics-tasks__table .event-manage-table{height:auto}
+.event-analytics-drawer__variant .event-manage-table__scroll>table:not(.is-state){min-width:0}
+.event-analytics-drawer__variant .event-manage-table td{white-space:normal;overflow-wrap:anywhere}
+.event-analytics-drawer__variant td>.ib-icon{display:inline-block;vertical-align:middle}
+/* On a phone the row is a card: the mark stands on the line of its label. */
+.event-analytics-drawer__variant .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:has(>.ib-icon){align-items:center}
 .event-analytics-drawer__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin-top:var(--ib-1)}

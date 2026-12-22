@@ -3,7 +3,7 @@ import {BookOpen, Check, Network} from "lucide-react";
 import type {OwnChallenge} from "@/api/participantChallenges";
 import {EventBrandLogo} from "@/components/event/EventBrandLogo";
 import {EventTooltip} from "@/components/ui/EventTooltip";
-import {t} from "@/i18n/t";
+import {t, tPlural} from "@/i18n/t";
 import {awardedPoints, difficultyLabel, isDone, isTheory, lockedLabel} from "./challengeBoardModel";
 import {pointsLabel} from "./hintModel";
 
@@ -24,8 +24,9 @@ export function ChallengeTile({challenge, showDifficulty = true, accepted = fals
         ? difficultyLabel(challenge.Snapshot.difficulty) : null;
     const label = challenge.Locked ? lockedLabel(challenge) : "";
     const classes = ["ib-tile", !difficulty && !theory && "ib-tile--title-only", challenge.Locked && "is-locked", solved && "is-solved", unavailable && "is-closed", loading && "is-loading"].filter(Boolean).join(" ");
-    return <EventTooltip content={name} className="ib-tile-tip" floating silent>{() => <button type="button" className={classes} data-challenge-id={challenge.EventChallengeID} data-accepted={accepted || undefined} aria-disabled={challenge.Locked || undefined} aria-busy={loading || undefined}
-        aria-label={[name, theory ? t("challenges.theory.label") : pointsLabel(solved ? awardedPoints(challenge) : challenge.Points), challenge.Infrastructure && t("challenges.modal.lab"), difficulty, label, solved && t(theory ? "challenges.theory.done" : "challenges.tile.state.solved"), challenge.Closed && t("challenges.tile.state.closed"), challenge.Withdrawn && t("challenges.tile.state.withdrawn")].filter(Boolean).join(", ")}
+    const partial = !solved && (challenge.PartialPoints ?? 0) > 0 ? tPlural("challenges.partial", challenge.PartialPoints!) : "";
+    return <EventTooltip content={[name, partial].filter(Boolean).join(". ")} className="ib-tile-tip" floating silent>{() => <button type="button" className={classes} data-challenge-id={challenge.EventChallengeID} data-accepted={accepted || undefined} aria-disabled={challenge.Locked || undefined} aria-busy={loading || undefined}
+        aria-label={[name, theory ? t("challenges.theory.label") : pointsLabel(solved ? awardedPoints(challenge) : challenge.Points), partial, challenge.Infrastructure && t("challenges.modal.lab"), difficulty, label, solved && t(theory ? "challenges.theory.done" : "challenges.tile.state.solved"), challenge.Closed && t("challenges.tile.state.closed"), challenge.Withdrawn && t("challenges.tile.state.withdrawn")].filter(Boolean).join(", ")}
         onClick={challenge.Locked ? undefined : event => onOpen(challenge, event.currentTarget)}>
         <span className="ib-tile__main">
             <span className="ib-tile__name">{name}</span>

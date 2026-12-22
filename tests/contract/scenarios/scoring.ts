@@ -5,6 +5,9 @@ import {state} from "../lib/state";
 import * as manage from "@/api/manage";
 import * as challenges from "@/api/manageChallenges";
 import * as stages from "@/api/manageStages";
+import * as corrections from "@/api/manageCorrections";
+import * as analytics from "@/api/manageAnalyticsTasks";
+import * as results from "@/api/manageResults";
 
 type Table = manage.PointsTable;
 const raised = (table: Table, by: number): Table => Object.fromEntries(manage.POINTS_LEVELS.map(level => [level, table[level] + by])) as Table;
@@ -24,7 +27,7 @@ async function firstTasks() {
 // The choice task of the module added before the start, for the attempts after it.
 let challengeID = "", wrong = "", right = "";
 
-// Called inside the organizer's steps before the start: the table is open then.
+// Called inside the organizer's steps before the start.
 export function pointsBeforeStart() {
     it("a new table moves the points of the tasks and leaves the one set by hand, which the table can take back", async () => {
         as("org");
@@ -69,15 +72,8 @@ export function pointsBeforeStart() {
 }
 
 export function scoringAndChoices() {
-    describe("the points table after the start, and attempts of a choice task", () => {
-                it("the table is locked; the same table with another setting is taken", async () => {
-            as("org");
-            const table = (await manage.getManageScoring(E)).PointsByDifficulty;
-            await expect(putTable(raised(table, 1))).rejects.toMatchObject({status: 400});
-            expect((await putTable(table)).PointsByDifficulty).toEqual(table);
-        });
-
-        const pick = async (option: string) => {
+    describe("attempts of a choice task", () => {
+                const pick = async (option: string) => {
             const response = await fetch("https://api.example.test/api/events/" + E + "/teams/challenges/" + challengeID + "/submit", {
                 method: "POST", headers: {Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": randomUUID()}, body: JSON.stringify({Options: [option]}),
             });
@@ -96,6 +92,50 @@ export function scoringAndChoices() {
             expect((await manage.putManageConfig(E, manage.manageConfigInput({...config, MaxChoiceAttempts: 2}))).MaxChoiceAttempts).toBe(2);
             as("p1");
             expect(await pick(right)).toMatchObject({status: 200, correct: true});
+        });
+    });
+    describe("recomputed after the start", () => {
+        it("a new table moves the points of the tasks and of the results", async () => {
+            as("org");
+            const table = (await manage.getManageScoring(E)).PointsByDifficulty;
+            const [attachment] = (await challenges.getEventExerciseAttachments(E)).filter(item => item.ExerciseName === "Contract choice");
+            const task = async () => (await challenges.getEventBoardChallenges(E, attachment.ID))[0];
+            const points = async () => (await results.getModeratorResults(E)).Teams.flatMap(team => team.Solves).find(solve => solve.ChallengeID === challengeID)!.Points;
+            const level = (await task()).Snapshot.difficulty as keyof Table;
+            await putTable(raised(table, 5));
+            expect((await task()).Points).toBe(table[level] + 5);
+            expect(await points()).toBe(table[level] + 5);
+            await putTable(table);
+            expect(await points()).toBe(table[level]);
+        });
+
+        it("partial points are turned on and off", async () => {
+            as("org");
+            const config = await manage.getManageConfig(E);
+            expect(config.PartialPoints).toBe(false);
+            const on = await manage.putManageConfig(E, manage.manageConfigInput({...config, PartialPoints: true}));
+            expect(on.PartialPoints).toBe(true);
+            expect((await manage.putManageConfig(E, manage.manageConfigInput({...on, PartialPoints: false}))).PartialPoints).toBe(false);
+        });
+
+        it("the analytics of a choice task counts the teams of each option", async () => {
+            as("org");
+            const choices = await analytics.getAnalyticsChoices(E, challengeID);
+            expect(choices.Type).toBe("one");
+            expect(choices.Variants[0].Options.find(option => option.ID === right)).toMatchObject({Correct: true, Teams: 1});
+        });
+
+        it("another answer of a choice task is read, previewed and accepted", async () => {
+            as("org");
+            const choices = await corrections.listQuestionChoices(E, challengeID);
+            expect(choices.Type).toBe("one");
+            const [variant] = choices.Variants;
+            expect(variant.Key.Options).toEqual([right]);
+            const request = {ChallengeID: challengeID, Kind: "answer" as const, Choice: {Options: [wrong]}, VariantIndex: variant.VariantIndex};
+            const preview = await corrections.previewCorrection(E, request);
+            await corrections.applyCorrection(E, {...request, Reason: "both are right", Fingerprint: preview.Fingerprint});
+            expect((await corrections.listCorrections(E, challengeID))[0]).toMatchObject({Kind: "answer", Choice: {Options: [wrong]}, VariantIndex: variant.VariantIndex});
+            expect((await corrections.listQuestionChoices(E, challengeID)).Variants[0].Accepted).toEqual([{Options: [wrong], Matches: []}]);
         });
     });
 }

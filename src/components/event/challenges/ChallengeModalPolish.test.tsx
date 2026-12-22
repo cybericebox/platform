@@ -58,6 +58,25 @@ describe("challenge modal tabs", () => {
     });
 });
 
+describe("partial points", () => {
+    const show = (patch: Partial<typeof fixtureChallenge>) => render(<QueryClientProvider client={readyClient()}>
+        <ChallengeModal challenge={{...fixtureChallenge, ...patch}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
+    </QueryClientProvider>);
+
+    it("says what the team already has for a not solved task", () => {
+        show({PartialPoints: 2, SolvedAt: null});
+        expect(screen.getByText("Частково зараховано: 2 бали")).toBeTruthy();
+    });
+
+    it("says nothing without partial points or once solved", () => {
+        show({SolvedAt: null});
+        expect(screen.queryByText(/Частково зараховано/)).toBeNull();
+        cleanup();
+        show({PartialPoints: 5, SolvedAt: "2026-10-20T08:00:00Z"});
+        expect(screen.queryByText(/Частково зараховано/)).toBeNull();
+    });
+});
+
 describe("moderators block", () => {
     it("holds the moderator-only info in one block with the access method and no links", async () => {
         const {container} = renderModal("moderators");

@@ -4,10 +4,10 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
 
-const api = vi.hoisted(() => ({preview: vi.fn(), apply: vi.fn(), list: vi.fn()}));
-vi.mock("@/api/manageCorrections", async importOriginal => ({...await importOriginal<typeof import("@/api/manageCorrections")>(), previewCorrection: (...args: unknown[]) => api.preview(...args), applyCorrection: (...args: unknown[]) => api.apply(...args), listCorrections: () => api.list()}));
+const api = vi.hoisted(() => ({preview: vi.fn(), apply: vi.fn(), list: vi.fn(), choices: vi.fn()}));
+vi.mock("@/api/manageCorrections", async importOriginal => ({...await importOriginal<typeof import("@/api/manageCorrections")>(), previewCorrection: (...args: unknown[]) => api.preview(...args), applyCorrection: (...args: unknown[]) => api.apply(...args), listCorrections: () => api.list(), listQuestionChoices: () => api.choices()}));
 
-const {QuestionCorrectionDialog} = await import("./QuestionCorrectionDialog");
+const {QuestionCorrectionDialog, correctionLine} = await import("./QuestionCorrectionDialog");
 
 beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -19,6 +19,8 @@ const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const preview = (over: Record<string, unknown> = {}) => ({Fingerprint: "fp1", AttemptsJudged: 3, TeamsNewlySolved: 2, TeamsSolvedEarlier: 0, TeamsUnsolved: 0, HintsRefunded: 0, TeamsInformed: 2, Teams: [{TeamID: ID(1), TeamName: "Сьома зміна", PlaceBefore: 5, PlaceAfter: 3, PointsBefore: 100, PointsAfter: 250, SolvedBefore: 4, SolvedAfter: 5}], ...over});
 const mount = (onClose = vi.fn()) => {
     api.list.mockResolvedValue([]);
+    // A typed question has no items to choose from.
+    if (!api.choices.getMockImplementation()) api.choices.mockRejectedValue(new ManageApiError(409, 1963));
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><QuestionCorrectionDialog eventID="e1" challengeID={ID(9)} challengeName="Звіт" open onClose={onClose} /></QueryClientProvider>);
     return onClose;
 };
@@ -63,7 +65,8 @@ describe("QuestionCorrectionDialog", () => {
     });
     it("needs the answer before the preview, with the error beside the field", async () => {
         mount();
-        fireEvent.click(await screen.findByRole("button", {name: "Далі"}));
+        await screen.findByLabelText("Відповідь");
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         expect(await screen.findByText("Напишіть відповідь")).toBeTruthy();
         expect(screen.getByLabelText("Відповідь").getAttribute("aria-invalid")).toBe("true");
         expect(api.preview).not.toHaveBeenCalled();
@@ -121,5 +124,34 @@ describe("QuestionCorrectionDialog", () => {
         fireEvent.click(screen.getByLabelText(/Відповідь «ICE\{late\}»/));
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
         await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "undo", CorrectionID: ID(5)}));
+    });
+
+    const choices = (type: "one" | "many" | "match") => ({Type: type, Variants: [0, 1].map(index => ({
+        VariantIndex: index, Teams: 2 + index, Options: [{ID: ID(10 * index + 1), Text: `Альфа ${index + 1}`}, {ID: ID(10 * index + 2), Text: `Бета ${index + 1}`}],
+        Left: [], Right: [], Key: {Options: [ID(10 * index + 1)], Matches: []}, Accepted: [],
+    }))});
+
+    it("accepts another set of options of a variant", async () => {
+        api.choices.mockResolvedValue(choices("many"));
+        api.preview.mockResolvedValue(preview());
+        api.apply.mockResolvedValue({ID: ID(7), Preview: preview()});
+        mount();
+        expect(await screen.findByText("Правильна відповідь: Альфа 1")).toBeTruthy();
+        expect(screen.queryByLabelText("Відповідь")).toBeNull();
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect(await screen.findByText("Оберіть хоча б одну відповідь")).toBeTruthy();
+        expect(api.preview).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByLabelText("Бета 1"));
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        await waitFor(() => expect(api.preview).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Choice: {Options: [ID(2)]}, VariantIndex: 0}));
+        fireEvent.change(await screen.findByLabelText("Причина"), {target: {value: "Помилка в ключі"}});
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Choice: {Options: [ID(2)]}, VariantIndex: 0, Reason: "Помилка в ключі", Fingerprint: "fp1", Notify: true}));
+    });
+
+    it("says in words what an earlier correction of a choice accepted", () => {
+        const item = {Kind: "answer" as const, Answer: null, Mode: null, VariantIndex: 1, Choice: {Options: [ID(12)], Matches: []}};
+        expect(correctionLine(item, choices("one").Variants.map(variant => ({...variant, Accepted: []})))).toBe("Відповідь «Бета 2»");
+        expect(correctionLine(item)).toBe("Ще одна відповідь");
     });
 });
