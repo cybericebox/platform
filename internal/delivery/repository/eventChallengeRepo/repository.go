@@ -45,6 +45,12 @@ type Queries interface {
 	DeleteTeamChallengesForChallenges(ctx context.Context, ids []uuid.UUID) error
 	DeleteEventChallengesByIDs(ctx context.Context, arg postgres.DeleteEventChallengesByIDsParams) error
 	UnpublishEventExerciseChallenges(ctx context.Context, eventExerciseID uuid.UUID) error
+	ListEventTaskFlags(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventTaskFlagsRow, error)
+	SetEventHintsEnabled(ctx context.Context, arg postgres.SetEventHintsEnabledParams) (int64, error)
+	GetEventHiddenTaskState(ctx context.Context, eventID uuid.UUID) (postgres.EventHiddenTaskState, error)
+	SetEventHiddenTasksIntended(ctx context.Context, arg postgres.SetEventHiddenTasksIntendedParams) error
+	MarkEventHiddenTasksNotice(ctx context.Context, arg postgres.MarkEventHiddenTasksNoticeParams) (int64, error)
+	ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 	SetEventExerciseChallengesPublished(ctx context.Context, arg postgres.SetEventExerciseChallengesPublishedParams) error
 	MaxEventChallengeOrder(ctx context.Context, eventExerciseID uuid.UUID) (int32, error)
 	ListUnpublishedEventChallenges(

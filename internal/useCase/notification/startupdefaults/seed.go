@@ -37,6 +37,7 @@ var inAppLook = map[string][2]string{
 	"exercise.elevation.requested":   {"mail", "info"},
 	"exercise.elevation.approved":    {"success", "success"},
 	"exercise.elevation.rejected":    {"warning", "warning"},
+	"event.tasks.hidden":             {"warning", "warning"},
 	"participant.fair_play.decision": {"info", "info"},
 	"participant.fair_play.answer":   {"mail", "info"},
 }

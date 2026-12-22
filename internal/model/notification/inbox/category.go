@@ -84,6 +84,7 @@ var categoryRules = map[string]map[RecipientRole]Category{
 	"participant.approval_registration.submitted": {"": CategoryPersonal},
 	TypeApplicationSubmitted:                      {"": CategoryRequests},
 	"event.lab.failed":                            {"": CategoryRequests},
+	"event.tasks.hidden":                          {"": CategoryActivity},
 	TypeProposalSubmitted:                         {RoleAdmin: CategoryRequests, "": CategoryPersonal},
 	TypeProposalApproved:                          {"": CategoryPersonal},
 	TypeProposalRejected:                          {"": CategoryPersonal},

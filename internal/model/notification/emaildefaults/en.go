@@ -146,6 +146,12 @@ func enTemplates() []Template {
 				rich(para("Check the team’s lab on the «Labs» page of the event panel."))),
 		},
 		{
+			Type: "event.tasks.hidden", Subject: "Hidden tasks: {{.count}}. Event «{{.event_name}}»", Preheader: "Participants do not see hidden tasks",
+			Body: blocks(logo(),
+				rich(heading("Some tasks are hidden"), para("Event «", variable("event_name"), "» (start ", variable("start_at"), ") has hidden tasks: ", variable("count"), ". Participants do not see them.")),
+				button("Review the tasks", "{{manage_url}}")),
+		},
+		{
 			Type: "participant.approval_registration.submitted", Participant: true,
 			Subject: "Application for «{{.event_name}}» received", Preheader: "Wait for the decision",
 			Body: blocks(logo(),

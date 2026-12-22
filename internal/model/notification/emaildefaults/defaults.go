@@ -5,6 +5,7 @@ package emaildefaults
 // with the defaults skip them.
 var StartupSeeded = map[string]bool{"email_changed": true, "google_link_code": true, "recovery_code_used": true,
 	"second_factor_confirmation": true, "second_factor_added": true, "second_factor_removed": true, "second_factor_reset": true,
+	"event.tasks.hidden":             true,
 	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
 	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true}
 

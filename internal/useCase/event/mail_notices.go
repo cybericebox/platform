@@ -39,6 +39,7 @@ func (u *EventUseCase) RunEventMailNotices(ctx context.Context) error {
 		u.emitFinishedNotices(ctx, now),
 		u.emitExpiredInvitations(ctx, now),
 		u.emitRequirementReminders(ctx, now),
+		u.emitHiddenTaskNotices(ctx, now),
 	)
 }
 

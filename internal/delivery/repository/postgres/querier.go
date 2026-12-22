@@ -757,6 +757,7 @@ type Querier interface {
 	// The team a person is in now (null: none), the team an answer to a requirement of a team is written for.
 	GetEventFormUserTeam(ctx context.Context, arg GetEventFormUserTeamParams) (uuid.NullUUID, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
+	GetEventHiddenTaskState(ctx context.Context, eventID uuid.UUID) (EventHiddenTaskState, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
 	// The first task open the event recorded: solves before it cannot be judged
 	// by access (the collector did not exist yet). 'epoch' = none recorded.
@@ -1578,6 +1579,8 @@ type Querier interface {
 	// The status log of stands and task labs, oldest first. A lab row carries the
 	// task it belongs to.
 	ListEventStandTransitions(ctx context.Context, eventID uuid.UUID) ([]ListEventStandTransitionsRow, error)
+	// Every task of the event's active sets with what decides whether it counts as hidden and whether it has hints.
+	ListEventTaskFlags(ctx context.Context, eventID uuid.UUID) ([]ListEventTaskFlagsRow, error)
 	ListEventTeamExtraFields(ctx context.Context, eventID uuid.UUID) ([]ListEventTeamExtraFieldsRow, error)
 	// Every team with its member count, the admission verdict and the invitees
 	// who were invited into it and have not joined yet.
@@ -1655,6 +1658,8 @@ type Querier interface {
 	// days_before_start option of the email subscription (Event override, else
 	// platform default, else 7).
 	ListEventsDueStartReminder(ctx context.Context, nowAt time.Time) ([]ListEventsDueStartReminderRow, error)
+	// Events whose start is within a day ahead or an hour behind and which nobody finished by hand.
+	ListEventsNearStart(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 	ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]Event, error)
 	// The active attachments (status 0: neither superseded nor detached) of an exercise in events, with what each runs
 	// now: its pinned version and how many team laboratories of it are running. Read by the import warning.
@@ -2379,6 +2384,8 @@ type Querier interface {
 	MarkEventActivityBucketsRefreshed(ctx context.Context, arg MarkEventActivityBucketsRefreshedParams) error
 	MarkEventFinishedNotified(ctx context.Context, arg MarkEventFinishedNotifiedParams) error
 	MarkEventFormAssignmentMaterialized(ctx context.Context, arg MarkEventFormAssignmentMaterializedParams) (int64, error)
+	// Claims one of the three notices for this start; 0 rows: another pass already told it.
+	MarkEventHiddenTasksNotice(ctx context.Context, arg MarkEventHiddenTasksNoticeParams) (int64, error)
 	MarkEventLabAccessSyncApplied(ctx context.Context, arg MarkEventLabAccessSyncAppliedParams) (int64, error)
 	MarkEventLabBindingsDestroyed(ctx context.Context, eventID uuid.UUID) error
 	MarkEventLabRevealTimeoutAlarmSent(ctx context.Context, arg MarkEventLabRevealTimeoutAlarmSentParams) error
@@ -2862,6 +2869,9 @@ type Querier interface {
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
 	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
+	SetEventHiddenTasksIntended(ctx context.Context, arg SetEventHiddenTasksIntendedParams) error
+	// The one switch: every task of the active sets that has hints follows it. Costs and opened hints stay.
+	SetEventHintsEnabled(ctx context.Context, arg SetEventHintsEnabledParams) (int64, error)
 	// Recompute of an event's lab telemetry rollups from the archive
 	// (docs/LAB-TRAFFIC-ACCOUNTING.md): a hold that keeps the jobs away, a reset
 	// of the derived tables and cursors, and a restore of archived raw rows.

@@ -60,6 +60,7 @@ func newDefaultRegistry() *Registry {
 	registry := NewRegistry()
 	registry.Register(TypeEventManagerAssigned, func() Payload { return &EventManagerPayload{} })
 	registry.Register(TypeEventLabFailed, func() Payload { return &EventLabFailedPayload{} })
+	registry.Register(TypeEventTasksHidden, func() Payload { return &EventTasksHiddenPayload{} })
 	registry.Register(TypeParticipantEventStartReminder, func() Payload { return &EventNoticePayload{} })
 	registry.Register(TypeParticipantEventFinished, func() Payload { return &EventNoticePayload{} })
 	registry.Register(TypeParticipantFairPlayDecision, func() Payload { return &FairPlayNoticePayload{} })

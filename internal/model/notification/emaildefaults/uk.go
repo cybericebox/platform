@@ -147,6 +147,12 @@ func ukTemplates() []Template {
 				rich(para("Перевірте лабораторію команди на сторінці «Лабораторії» панелі заходу."))),
 		},
 		{
+			Type: "event.tasks.hidden", Subject: "Приховано завдань: {{.count}}. Захід «{{.event_name}}»", Preheader: "Учасники не бачать прихованих завдань",
+			Body: blocks(logo(),
+				rich(heading("Є приховані завдання"), para("У заході «", variable("event_name"), "» (старт ", variable("start_at"), ") приховано завдань: ", variable("count"), ". Учасники їх не бачать.")),
+				button("Переглянути завдання", "{{manage_url}}")),
+		},
+		{
 			Type: "participant.approval_registration.submitted", Participant: true,
 			Subject: "Заявку на захід «{{.event_name}}» подано", Preheader: "Очікуйте рішення щодо участі",
 			Body: blocks(logo(),

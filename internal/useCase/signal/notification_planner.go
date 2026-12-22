@@ -248,6 +248,7 @@ func init() {
 	for _, typ := range []signalModel.Type{
 		signalModel.TypeEventManagerAssigned,
 		signalModel.TypeEventLabFailed,
+		signalModel.TypeEventTasksHidden,
 		signalModel.TypeParticipantApprovalRegistrationSubmitted,
 		signalModel.TypeParticipantApprovalRegistrationApproved,
 		signalModel.TypeParticipantApprovalRegistrationRejected,

@@ -509,8 +509,7 @@ type configResponse struct {
 	AllowPseudonyms        bool            `json:"AllowPseudonyms"`
 	ShowDifficulty         bool            `json:"ShowDifficulty"`
 	// BoardView: how the participant board is drawn: list | tiles.
-	BoardView     string `json:"BoardView"`
-	HintsDisabled bool   `json:"HintsDisabled"`
+	BoardView string `json:"BoardView"`
 	// HintChargeMode: reward (A, default) | balance (B).
 	HintChargeMode string `json:"HintChargeMode"`
 	// MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.
@@ -556,9 +555,8 @@ type updateConfigRequest struct {
 	AllowPseudonyms *bool `json:"AllowPseudonyms"`
 	// BoardView omitted keeps the current value: list | tiles.
 	BoardView *string `json:"BoardView"`
-	// ShowDifficulty / HintsDisabled omitted keep the current value.
+	// ShowDifficulty omitted keeps the current value.
 	ShowDifficulty *bool `json:"ShowDifficulty"`
-	HintsDisabled  *bool `json:"HintsDisabled"`
 	// HintChargeMode omitted keeps the current value: reward | balance.
 	HintChargeMode *string `json:"HintChargeMode"`
 	// MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.
@@ -1037,7 +1035,6 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		AllowPseudonyms:        v.AllowPseudonyms,
 		ShowDifficulty:         v.ShowDifficulty,
 		BoardView:              v.BoardView.String(),
-		HintsDisabled:          v.HintsDisabled,
 		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
 		MaxFlagAttempts:        v.MaxFlagAttempts,
 		MaxChoiceAttempts:      v.MaxChoiceAttempts,
@@ -1071,7 +1068,6 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		MaxTeams:               r.MaxTeams,
 		AllowPseudonyms:        r.AllowPseudonyms,
 		ShowDifficulty:         r.ShowDifficulty,
-		HintsDisabled:          r.HintsDisabled,
 		BoardView:              parseBoardView(r.BoardView),
 		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
 		MaxFlagAttempts:        r.MaxFlagAttempts,

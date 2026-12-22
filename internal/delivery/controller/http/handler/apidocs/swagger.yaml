@@ -2206,8 +2206,6 @@ definitions:
       HintChargeMode:
         description: 'HintChargeMode: reward (A, default) | balance (B).'
         type: string
-      HintsDisabled:
-        type: boolean
       InfrastructureAllowed:
         description: InfrastructureAllowed is the admin's creation-time decision (read-only).
         type: boolean
@@ -3357,6 +3355,20 @@ definitions:
           are not counted).
         type: integer
     type: object
+  event.hiddenTasksResponse:
+    properties:
+      Finished:
+        type: boolean
+      Hidden:
+        type: integer
+      Intended:
+        description: 'Intended: the organisers declared exactly this hidden set intended.'
+        type: boolean
+      Total:
+        description: Total is every task of the event; Hidden the ones participants
+          will not see that no schedule explains.
+        type: integer
+    type: object
   event.hintCostRequest:
     properties:
       Cost:
@@ -3386,6 +3398,14 @@ definitions:
         type: string
       UnlockedByName:
         type: string
+    type: object
+  event.hintsSwitchResponse:
+    properties:
+      Enabled:
+        type: integer
+      WithHints:
+        description: Enabled of the WithHints tasks show their hints.
+        type: integer
     type: object
   event.infrastructurePlanResponse:
     properties:
@@ -5282,6 +5302,13 @@ definitions:
       Enabled:
         type: boolean
     type: object
+  event.setHintsRequest:
+    properties:
+      Enabled:
+        type: boolean
+    required:
+    - Enabled
+    type: object
   event.setIndividualParticipantVisibilityRequest:
     properties:
       Hidden:
@@ -5830,8 +5857,6 @@ definitions:
       HintChargeMode:
         description: 'HintChargeMode omitted keeps the current value: reward | balance.'
         type: string
-      HintsDisabled:
-        type: boolean
       LabPolicy:
         $ref: '#/definitions/event.labPolicyRequest'
       MaxChoiceAttempts:
@@ -5866,7 +5891,7 @@ definitions:
       ScoreboardVisibility:
         type: integer
       ShowDifficulty:
-        description: ShowDifficulty / HintsDisabled omitted keep the current value.
+        description: ShowDifficulty omitted keeps the current value.
         type: boolean
       ShowFinishCountdown:
         type: boolean
@@ -25238,6 +25263,76 @@ paths:
       summary: Waive a form for a person, with a reason
       tags:
       - events
+  /events/{id}/manage/hidden-tasks:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.hiddenTasksResponse'
+              type: object
+      summary: Count the tasks participants will not see
+      tags:
+      - events
+  /events/{id}/manage/hidden-tasks/intended:
+    put:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.hiddenTasksResponse'
+              type: object
+      summary: 'Declare the hidden tasks intended: no strip and no notices until the
+        hidden set changes'
+      tags:
+      - events
+  /events/{id}/manage/hidden-tasks/show:
+    put:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.hiddenTasksResponse'
+              type: object
+      summary: Show every hidden task the strip counts, in one operation
+      tags:
+      - events
   /events/{id}/manage/hint-unlocks:
     get:
       parameters:
@@ -25261,6 +25356,59 @@ paths:
                   type: array
               type: object
       summary: Who unlocked which hint, when and for how much
+      tags:
+      - events
+  /events/{id}/manage/hints:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.hintsSwitchResponse'
+              type: object
+      summary: State of the one switch of hints
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: on or off
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setHintsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.hintsSwitchResponse'
+              type: object
+      summary: Switch the hints of every task that has them
       tags:
       - events
   /events/{id}/manage/images/availability:

@@ -271,7 +271,12 @@ POST /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/return | refused
 POST /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | refused
 PUT /api/events/:id/manage/general | refused
+GET /api/events/:id/manage/hidden-tasks | refused
+PUT /api/events/:id/manage/hidden-tasks/intended | refused
+PUT /api/events/:id/manage/hidden-tasks/show | refused
 GET /api/events/:id/manage/hint-unlocks | refused
+GET /api/events/:id/manage/hints | refused
+PUT /api/events/:id/manage/hints | refused
 GET /api/events/:id/manage/images/availability | refused
 GET /api/events/:id/manage/journal | refused
 GET /api/events/:id/manage/labs | refused

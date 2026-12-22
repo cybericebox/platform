@@ -225,15 +225,15 @@ func TestEffectiveMinTeamSize(t *testing.T) {
 
 func TestBoardPresentationDefaultsAndUpdates(t *testing.T) {
 	c := eventConfigModel.NewEventConfig(uuid.Must(uuid.NewV7()), cfgNow)
-	if !c.ShowDifficulty || c.HintsDisabled {
-		t.Fatalf("difficulty must default on and hints must not be disabled: %+v", c)
+	if !c.ShowDifficulty {
+		t.Fatalf("difficulty must default on: %+v", c)
 	}
 	in := newValidInput()
-	in.ShowDifficulty, in.HintsDisabled = false, true
+	in.ShowDifficulty = false
 	if err := c.Update(in, cfgNow.Add(time.Minute), uuid.Must(uuid.NewV7())); err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if c.ShowDifficulty || !c.HintsDisabled {
+	if c.ShowDifficulty {
 		t.Fatalf("board presentation not applied: %+v", c)
 	}
 }

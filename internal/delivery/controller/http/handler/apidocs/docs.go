@@ -12367,6 +12367,126 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/hidden-tasks": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Count the tasks participants will not see",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.hiddenTasksResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/hidden-tasks/intended": {
+            "put": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Declare the hidden tasks intended: no strip and no notices until the hidden set changes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.hiddenTasksResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/hidden-tasks/show": {
+            "put": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Show every hidden task the strip counts, in one operation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.hiddenTasksResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/hint-unlocks": {
             "get": {
                 "produces": [
@@ -12401,6 +12521,96 @@ const docTemplate = `{
                                             "items": {
                                                 "$ref": "#/definitions/event.hintUnlockResponse"
                                             }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/hints": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "State of the one switch of hints",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.hintsSwitchResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Switch the hints of every task that has them",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "on or off",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setHintsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.hintsSwitchResponse"
                                         }
                                     }
                                 }
@@ -37745,9 +37955,6 @@ const docTemplate = `{
                     "description": "HintChargeMode: reward (A, default) | balance (B).",
                     "type": "string"
                 },
-                "HintsDisabled": {
-                    "type": "boolean"
-                },
                 "InfrastructureAllowed": {
                     "description": "InfrastructureAllowed is the admin's creation-time decision (read-only).",
                     "type": "boolean"
@@ -39363,6 +39570,25 @@ const docTemplate = `{
                 }
             }
         },
+        "event.hiddenTasksResponse": {
+            "type": "object",
+            "properties": {
+                "Finished": {
+                    "type": "boolean"
+                },
+                "Hidden": {
+                    "type": "integer"
+                },
+                "Intended": {
+                    "description": "Intended: the organisers declared exactly this hidden set intended.",
+                    "type": "boolean"
+                },
+                "Total": {
+                    "description": "Total is every task of the event; Hidden the ones participants will not see that no schedule explains.",
+                    "type": "integer"
+                }
+            }
+        },
         "event.hintCostRequest": {
             "type": "object",
             "properties": {
@@ -39406,6 +39632,18 @@ const docTemplate = `{
                 },
                 "UnlockedByName": {
                     "type": "string"
+                }
+            }
+        },
+        "event.hintsSwitchResponse": {
+            "type": "object",
+            "properties": {
+                "Enabled": {
+                    "type": "integer"
+                },
+                "WithHints": {
+                    "description": "Enabled of the WithHints tasks show their hints.",
+                    "type": "integer"
                 }
             }
         },
@@ -42060,6 +42298,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.setHintsRequest": {
+            "type": "object",
+            "required": [
+                "Enabled"
+            ],
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "event.setIndividualParticipantVisibilityRequest": {
             "type": "object",
             "properties": {
@@ -42841,9 +43090,6 @@ const docTemplate = `{
                     "description": "HintChargeMode omitted keeps the current value: reward | balance.",
                     "type": "string"
                 },
-                "HintsDisabled": {
-                    "type": "boolean"
-                },
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyRequest"
                 },
@@ -42887,7 +43133,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "ShowDifficulty": {
-                    "description": "ShowDifficulty / HintsDisabled omitted keep the current value.",
+                    "description": "ShowDifficulty omitted keeps the current value.",
                     "type": "boolean"
                 },
                 "ShowFinishCountdown": {

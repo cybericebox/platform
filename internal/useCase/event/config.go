@@ -92,7 +92,6 @@ func (u *EventUseCase) GetApprovedParticipantInfo(ctx context.Context, eventID, 
 		PseudonymEditable:   config.AllowPseudonyms && !started,
 		MaxTeamSize:         config.MaxTeamSize,
 		ShowDifficulty:      config.ShowDifficulty,
-		HintsDisabled:       config.HintsDisabled,
 		HintChargeMode:      config.HintChargeMode,
 		BoardView:           config.BoardView,
 	}

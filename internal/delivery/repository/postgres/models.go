@@ -348,7 +348,6 @@ type EventConfig struct {
 	ResultsChartTeams            int32              `json:"results_chart_teams"`
 	ResultsRowsLimit             pgtype.Int4        `json:"results_rows_limit"`
 	HintChargeMode               int16              `json:"hint_charge_mode"`
-	HintsDisabled                bool               `json:"hints_disabled"`
 	ShowStartCountdown           bool               `json:"show_start_countdown"`
 	ShowFinishCountdown          bool               `json:"show_finish_countdown"`
 	FinishCountdownMinutes       int32              `json:"finish_countdown_minutes"`
@@ -481,6 +480,14 @@ type EventFormVersion struct {
 	FormID           uuid.UUID `json:"form_id"`
 	RequireExisting  bool      `json:"require_existing"`
 	BlockSubmissions bool      `json:"block_submissions"`
+}
+
+type EventHiddenTaskState struct {
+	EventID      uuid.UUID          `json:"event_id"`
+	DaySentFor   pgtype.Timestamptz `json:"day_sent_for"`
+	HourSentFor  pgtype.Timestamptz `json:"hour_sent_for"`
+	StartSentFor pgtype.Timestamptz `json:"start_sent_for"`
+	IntendedIds  []uuid.UUID        `json:"intended_ids"`
 }
 
 type EventLabAccessSync struct {

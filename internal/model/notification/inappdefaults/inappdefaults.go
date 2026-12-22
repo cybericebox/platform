@@ -28,6 +28,7 @@ type Template struct {
 var StartupSeeded = map[string]bool{
 	"exercise.elevation.requested": true, "exercise.elevation.approved": true, "exercise.elevation.rejected": true,
 	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
+	"event.tasks.hidden":               true,
 	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true,
 }
 
@@ -55,6 +56,7 @@ var uk = []Template{
 	{"participant.event.start_reminder", "Захід скоро почнеться", "Захід «{{.event_name}}» починається {{.start_at}} (за київським часом).", "{{.event_url}}"},
 	{"participant.event.finished", "Захід завершено", "Дякуємо за участь у заході «{{.event_name}}»!", "{{.event_url}}"},
 	{"participant.event.results_published", "Підсумки відкрито", "Результати заходу «{{.event_name}}» уже доступні.", "{{.event_url}}"},
+	{"event.tasks.hidden", "Є приховані завдання", "Приховано завдань: {{.count}}. Захід «{{.event_name}}», старт {{.start_at}}.", "{{.manage_url}}"},
 	{"participant.fair_play.decision", "Повідомлення журі", "{{.message}}", "{{.event_url}}"},
 	{"participant.fair_play.answer", "Відповідь на звернення", "{{.message}}", "{{.event_url}}"},
 	{"participant.requirement.reminder", "Заповніть форму", "Форма «{{.form_title}}» чекає на вашу відповідь.", "{{.event_url}}"},
@@ -81,6 +83,7 @@ var en = []Template{
 	{"participant.event.start_reminder", "The event starts soon", "«{{.event_name}}» starts {{.start_at}} (Kyiv time).", "{{.event_url}}"},
 	{"participant.event.finished", "The event has ended", "Thank you for taking part in «{{.event_name}}»!", "{{.event_url}}"},
 	{"participant.event.results_published", "Results are open", "The results of «{{.event_name}}» are now available.", "{{.event_url}}"},
+	{"event.tasks.hidden", "Some tasks are hidden", "Hidden tasks: {{.count}}. Event «{{.event_name}}», start {{.start_at}}.", "{{.manage_url}}"},
 	{"participant.fair_play.decision", "A message from the jury", "{{.message}}", "{{.event_url}}"},
 	{"participant.fair_play.answer", "The answer to your report", "{{.message}}", "{{.event_url}}"},
 	{"participant.requirement.reminder", "Please fill in the form", "The form “{{.form_title}}” is waiting for your answer.", "{{.event_url}}"},

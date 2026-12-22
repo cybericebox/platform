@@ -283,7 +283,12 @@ POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | keys: ev
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/return | keys: event.requirements.review @ event(:id) | data: - | A.3 #N62
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/waive | keys: event.requirements.review @ event(:id) | data: - | A.3 #N63
 PUT    /api/events/:id/manage/general | keys: event.settings.update @ event(:id) | data: - | A.3 #241
+GET    /api/events/:id/manage/hidden-tasks | keys: event.tasks.read @ event(:id) | data: - | not in A.3; override: the strip of the organisers: how many tasks participants will not see; counts only, no task content
+PUT    /api/events/:id/manage/hidden-tasks/intended | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: «As intended»: keeps the strip and the notices silent for this hidden set
+PUT    /api/events/:id/manage/hidden-tasks/show | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: «Show all»: the same right as the visibility of one set, in one write
 GET    /api/events/:id/manage/hint-unlocks | keys: event.attempts.read @ event(:id) | data: - | A.3 #242
+GET    /api/events/:id/manage/hints | keys: event.tasks.read @ event(:id) | data: - | not in A.3; override: the state of the one switch of hints: two counts
+PUT    /api/events/:id/manage/hints | keys: event.tasks.update @ event(:id) | data: - | not in A.3; override: the one switch of hints: the same right as the switch of one task
 GET    /api/events/:id/manage/images/availability | keys: event.registry.images.read @ event(:id) | data: - | A.3 #243
 GET    /api/events/:id/manage/journal | keys: event.journal.read @ event(:id) | data: - | A.3 #N35
 GET    /api/events/:id/manage/labs | keys: event.labs.read @ event(:id) | data: - | A.3 #244

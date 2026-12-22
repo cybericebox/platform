@@ -68,7 +68,7 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 		}
 		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team challenge").Err()
 	}
-	if !state.HintsEnabled || config.HintsDisabled {
+	if !state.HintsEnabled {
 		return OwnHintView{}, eventChallengeModel.ErrEventChallengeHintsDisabled.Err()
 	}
 	board := eventChallengeModel.EventChallenge{Hints: state.BoardHints, HintCosts: state.HintCosts}

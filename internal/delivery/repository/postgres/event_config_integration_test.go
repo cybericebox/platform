@@ -64,7 +64,6 @@ func TestEventConfigCreateGetRoundTrip(t *testing.T) {
 		PreviewDescription:     "A description",
 		PreviewPicture:         "https://example.test/pic.png",
 		ShowDifficulty:         false,
-		HintsDisabled:          true,
 	}
 	if err := cfg.Update(in, ecNow, actorID); err != nil {
 		t.Fatalf("Update: %v", err)
@@ -115,7 +114,7 @@ func TestEventConfigCreateGetRoundTrip(t *testing.T) {
 	if got.PreviewDescription != created.PreviewDescription || got.PreviewPicture != created.PreviewPicture {
 		t.Fatalf("Get preview mismatch: got %+v, want %+v", got, created)
 	}
-	if got.ShowDifficulty || !got.HintsDisabled {
+	if got.ShowDifficulty {
 		t.Fatalf("Get did not round-trip board presentation: %+v", got)
 	}
 	if got.StandTiming != created.StandTiming {

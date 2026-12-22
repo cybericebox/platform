@@ -21,7 +21,7 @@ INSERT INTO event_configs (event_id, participation, registration, scoreboard_vis
                            brand_color, accent_color, accent_light, accent_dark,
                            accent_live, theme_version, allow_pseudonyms,
                            stand_teardown_delay_minutes,
-                           show_difficulty, hints_disabled,
+                           show_difficulty,
                            results_freeze_enabled, results_freeze_minutes, results_opened_at,
                            results_live_freeze, results_chart_enabled, results_chart_teams,
                            results_rows_limit, hint_charge_mode,
@@ -32,9 +32,9 @@ INSERT INTO event_configs (event_id, participation, registration, scoreboard_vis
                            max_choice_attempts, partial_points)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
-        $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39,
-        $40, $41, $42,
-        $43, $44, $45, $46, $47, $48) RETURNING event_id, participation, registration, scoreboard_visibility, participants_visibility, preview_description, preview_picture, created_at, updated_at, updated_by, max_team_size, min_team_size, max_teams, brand_color, accent_color, accent_light, accent_dark, accent_live, theme_version, allow_pseudonyms, stand_teardown_delay_minutes, show_difficulty, results_freeze_enabled, results_freeze_minutes, results_opened_at, results_live_freeze, results_chart_enabled, results_chart_teams, results_rows_limit, hint_charge_mode, hints_disabled, show_start_countdown, show_finish_countdown, finish_countdown_minutes, capacity_expected_dynamic_tasks, capacity_avg_task_cpu_millicores, capacity_avg_task_memory_bytes, task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature, results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level, solves_visibility, show_own_points, results_detail, team_detail, board_view, sign_in_code_enabled, results_notice_sent_at, results_notice_sent_by, max_choice_attempts, partial_points
+        $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38,
+        $39, $40, $41,
+        $42, $43, $44, $45, $46, $47) RETURNING event_id, participation, registration, scoreboard_visibility, participants_visibility, preview_description, preview_picture, created_at, updated_at, updated_by, max_team_size, min_team_size, max_teams, brand_color, accent_color, accent_light, accent_dark, accent_live, theme_version, allow_pseudonyms, stand_teardown_delay_minutes, show_difficulty, results_freeze_enabled, results_freeze_minutes, results_opened_at, results_live_freeze, results_chart_enabled, results_chart_teams, results_rows_limit, hint_charge_mode, show_start_countdown, show_finish_countdown, finish_countdown_minutes, capacity_expected_dynamic_tasks, capacity_avg_task_cpu_millicores, capacity_avg_task_memory_bytes, task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature, results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level, solves_visibility, show_own_points, results_detail, team_detail, board_view, sign_in_code_enabled, results_notice_sent_at, results_notice_sent_by, max_choice_attempts, partial_points
 `
 
 type CreateEventConfigParams struct {
@@ -60,7 +60,6 @@ type CreateEventConfigParams struct {
 	AllowPseudonyms           bool               `json:"allow_pseudonyms"`
 	StandTeardownDelayMinutes int32              `json:"stand_teardown_delay_minutes"`
 	ShowDifficulty            bool               `json:"show_difficulty"`
-	HintsDisabled             bool               `json:"hints_disabled"`
 	ResultsFreezeEnabled      bool               `json:"results_freeze_enabled"`
 	ResultsFreezeMinutes      int32              `json:"results_freeze_minutes"`
 	ResultsOpenedAt           pgtype.Timestamptz `json:"results_opened_at"`
@@ -113,7 +112,6 @@ func (q *Queries) CreateEventConfig(ctx context.Context, arg CreateEventConfigPa
 		arg.AllowPseudonyms,
 		arg.StandTeardownDelayMinutes,
 		arg.ShowDifficulty,
-		arg.HintsDisabled,
 		arg.ResultsFreezeEnabled,
 		arg.ResultsFreezeMinutes,
 		arg.ResultsOpenedAt,
@@ -172,7 +170,6 @@ func (q *Queries) CreateEventConfig(ctx context.Context, arg CreateEventConfigPa
 		&i.ResultsChartTeams,
 		&i.ResultsRowsLimit,
 		&i.HintChargeMode,
-		&i.HintsDisabled,
 		&i.ShowStartCountdown,
 		&i.ShowFinishCountdown,
 		&i.FinishCountdownMinutes,
@@ -223,7 +220,7 @@ func (q *Queries) GetEventCapacityEstimate(ctx context.Context, eventID uuid.UUI
 }
 
 const getEventConfig = `-- name: GetEventConfig :one
-SELECT event_id, participation, registration, scoreboard_visibility, participants_visibility, preview_description, preview_picture, created_at, updated_at, updated_by, max_team_size, min_team_size, max_teams, brand_color, accent_color, accent_light, accent_dark, accent_live, theme_version, allow_pseudonyms, stand_teardown_delay_minutes, show_difficulty, results_freeze_enabled, results_freeze_minutes, results_opened_at, results_live_freeze, results_chart_enabled, results_chart_teams, results_rows_limit, hint_charge_mode, hints_disabled, show_start_countdown, show_finish_countdown, finish_countdown_minutes, capacity_expected_dynamic_tasks, capacity_avg_task_cpu_millicores, capacity_avg_task_memory_bytes, task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature, results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level, solves_visibility, show_own_points, results_detail, team_detail, board_view, sign_in_code_enabled, results_notice_sent_at, results_notice_sent_by, max_choice_attempts, partial_points
+SELECT event_id, participation, registration, scoreboard_visibility, participants_visibility, preview_description, preview_picture, created_at, updated_at, updated_by, max_team_size, min_team_size, max_teams, brand_color, accent_color, accent_light, accent_dark, accent_live, theme_version, allow_pseudonyms, stand_teardown_delay_minutes, show_difficulty, results_freeze_enabled, results_freeze_minutes, results_opened_at, results_live_freeze, results_chart_enabled, results_chart_teams, results_rows_limit, hint_charge_mode, show_start_countdown, show_finish_countdown, finish_countdown_minutes, capacity_expected_dynamic_tasks, capacity_avg_task_cpu_millicores, capacity_avg_task_memory_bytes, task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature, results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level, solves_visibility, show_own_points, results_detail, team_detail, board_view, sign_in_code_enabled, results_notice_sent_at, results_notice_sent_by, max_choice_attempts, partial_points
 FROM event_configs
 WHERE event_id = $1
 `
@@ -262,7 +259,6 @@ func (q *Queries) GetEventConfig(ctx context.Context, eventID uuid.UUID) (EventC
 		&i.ResultsChartTeams,
 		&i.ResultsRowsLimit,
 		&i.HintChargeMode,
-		&i.HintsDisabled,
 		&i.ShowStartCountdown,
 		&i.ShowFinishCountdown,
 		&i.FinishCountdownMinutes,
@@ -381,35 +377,34 @@ SET participation            = $2,
     allow_pseudonyms        = $19,
     stand_teardown_delay_minutes = $20,
     show_difficulty              = $21,
-    hints_disabled                   = $22,
-    results_freeze_enabled       = $23,
-    results_freeze_minutes       = $24,
-    results_opened_at            = $25,
-    results_live_freeze          = $26,
-    results_chart_enabled        = $27,
-    results_chart_teams          = $28,
-    results_rows_limit           = $29,
-    hint_charge_mode             = $30,
-    show_start_countdown         = $31,
-    show_finish_countdown        = $32,
-    finish_countdown_minutes     = $33,
-    task_reveal_mode             = $34,
-    max_flag_attempts            = $35,
-    finish_countdown_mode        = $36,
-    max_choice_attempts          = $37,
-    partial_points               = $38,
-    lab_policy                  = $39,
-    footer_signature            = $40,
-    results_freeze_end_mode      = $41,
-    results_freeze_banner_text   = $42,
-    results_freeze_banner_level  = $43,
-    solves_visibility            = $44,
-    show_own_points              = $45,
-    results_detail               = $46,
-    team_detail             = $47,
-    board_view                   = $48
+    results_freeze_enabled       = $22,
+    results_freeze_minutes       = $23,
+    results_opened_at            = $24,
+    results_live_freeze          = $25,
+    results_chart_enabled        = $26,
+    results_chart_teams          = $27,
+    results_rows_limit           = $28,
+    hint_charge_mode             = $29,
+    show_start_countdown         = $30,
+    show_finish_countdown        = $31,
+    finish_countdown_minutes     = $32,
+    task_reveal_mode             = $33,
+    max_flag_attempts            = $34,
+    finish_countdown_mode        = $35,
+    max_choice_attempts          = $36,
+    partial_points               = $37,
+    lab_policy                  = $38,
+    footer_signature            = $39,
+    results_freeze_end_mode      = $40,
+    results_freeze_banner_text   = $41,
+    results_freeze_banner_level  = $42,
+    solves_visibility            = $43,
+    show_own_points              = $44,
+    results_detail               = $45,
+    team_detail             = $46,
+    board_view                   = $47
 WHERE event_id = $1
-  AND updated_at IS NOT DISTINCT FROM $49
+  AND updated_at IS NOT DISTINCT FROM $48
 `
 
 type UpdateEventConfigParams struct {
@@ -434,7 +429,6 @@ type UpdateEventConfigParams struct {
 	AllowPseudonyms           bool               `json:"allow_pseudonyms"`
 	StandTeardownDelayMinutes int32              `json:"stand_teardown_delay_minutes"`
 	ShowDifficulty            bool               `json:"show_difficulty"`
-	HintsDisabled             bool               `json:"hints_disabled"`
 	ResultsFreezeEnabled      bool               `json:"results_freeze_enabled"`
 	ResultsFreezeMinutes      int32              `json:"results_freeze_minutes"`
 	ResultsOpenedAt           pgtype.Timestamptz `json:"results_opened_at"`
@@ -490,7 +484,6 @@ func (q *Queries) UpdateEventConfig(ctx context.Context, arg UpdateEventConfigPa
 		arg.AllowPseudonyms,
 		arg.StandTeardownDelayMinutes,
 		arg.ShowDifficulty,
-		arg.HintsDisabled,
 		arg.ResultsFreezeEnabled,
 		arg.ResultsFreezeMinutes,
 		arg.ResultsOpenedAt,

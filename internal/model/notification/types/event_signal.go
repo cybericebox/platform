@@ -62,6 +62,33 @@ type eventLabFailedSignalPayload struct {
 	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
 }
 
+// eventTasksHiddenSignalPayload is the variable contract of the organiser-facing warning about hidden tasks.
+type eventTasksHiddenSignalPayload struct {
+	ScopeEventID  string `var:"scope_event_id" desc:"Event identifier" default:"01900000-0000-7000-8000-000000000000"`
+	SubjectUserID string `var:"subject_user_id" desc:"Organiser who receives the warning" default:"01900000-0000-7000-8000-000000000002"`
+	EventTag      string `var:"event_tag" desc:"Event short tag" default:"ctf-2026"`
+	EventName     string `var:"event_name" desc:"Event name" default:"Cyber ICE Box CTF"`
+	ManageURL     string `var:"manage_url" desc:"Organisers' page of the tasks" default:"https://ctf-2026.example.org/manage/exercises"`
+	Count         string `var:"count" desc:"Number of hidden tasks" default:"3"`
+	StartAt       string `var:"start_at" desc:"Event start (Kyiv time)" default:"01.10.2026 10:00"`
+	UserID        string `var:"user_id" desc:"Recipient identifier" default:"01900000-0000-7000-8000-000000000003"`
+	UserEmail     string `var:"user_email" desc:"Recipient email" default:"moderator@example.org"`
+	UserFirstName string `var:"user_first_name" desc:"Recipient first name" default:"Jane"`
+	UserLastName  string `var:"user_last_name" desc:"Recipient last name" default:"Doe"`
+	UserPicture   string `var:"user_picture" desc:"Recipient profile image URL" default:"https://example.org/avatar.png"`
+	UserName      string `var:"user_name" desc:"Recipient full name" default:"Jane Doe"`
+}
+
+func (eventTasksHiddenSignalPayload) NotificationType() NotificationType {
+	return NotificationType(signalModel.TypeEventTasksHidden)
+}
+func (eventTasksHiddenSignalPayload) NotificationChannels() []NotificationChannel {
+	return []NotificationChannel{NotificationChannelEmail, NotificationChannelInApp}
+}
+func (eventTasksHiddenSignalPayload) Marshal() (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
+
 func (eventLabFailedSignalPayload) NotificationType() NotificationType {
 	return NotificationType(signalModel.TypeEventLabFailed)
 }
@@ -93,6 +120,7 @@ func init() {
 	// The role label placeholder is Ukrainian text: it comes from the text module, not from a struct tag.
 	setDescriptorDefault(NotificationType(signalModel.TypeEventManagerAssigned), "role_name", usertext.RoleModerator)
 	Register(eventLabFailedSignalPayload{})
+	Register(eventTasksHiddenSignalPayload{})
 	for _, typ := range eventScopedSignals {
 		Register(eventSignalPayload{Type: NotificationType(typ)})
 	}
