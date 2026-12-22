@@ -10,7 +10,7 @@ import {getPreviewBoard, previewBoardKey} from "@/api/participantPreview";
 import {getOwnBoard, blockingOf, BLOCKS_VIEW, type BoardBlocking, type BigTaskInfo, type BoardStage, type OwnBoard, type OwnChallenge, type ChallengeSubmission} from "@/api/participantChallenges";
 import {getModeratorsBoard, type ModeratorSubmission} from "@/api/moderatorsBoard";
 import {applySubmission, applyModeratorSubmission, reconcileBoard, reconcileChallenges} from "./labLifecycleCache";
-import {getManageAccess} from "@/api/manage";
+import {getManageAccess, getManageConfig} from "@/api/manage";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 import {useParticipantContext} from "@/components/event/ParticipantShell";
@@ -123,11 +123,12 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         const timer = window.setTimeout(() => setAcceptedID(null), 1700);
         return () => window.clearTimeout(timer);
     }, [acceptedID]);
-    const [filters, setFilters] = useBoardFilters();
+    const [addressFilters, setFilters] = useBoardFilters();
     const tasks = useMemo(() => buildBigTasks(challenges, bigTasks), [challenges, bigTasks]);
-    const names = useMemo(() => new Map(tasks.map((task, order) => [task.key, {name: task.title, order}])), [tasks]);
-    const groups = useMemo(() => buildGroups(challenges, names), [challenges, names]);
-    const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages), names), [challenges, filters, stages, names]);
+    const groups = useMemo(() => buildGroups(challenges), [challenges]);
+    // A link may name a group that is gone (the organizer changed the view or the groups): it filters nothing.
+    const filters = useMemo(() => ({...addressFilters, group: addressFilters.group.filter(key => groups.some(group => group.key === key))}), [addressFilters, groups]);
+    const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages)), [challenges, filters, stages]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
     const shownGroups = stageGroups.map(group => ({...group, visible: visible.filter(task => groupKeyOf(task) === group.key)}))
         .filter(group => group.visible.length > 0 || filters.status === "open" && group.challenges.every(task => boardStatus(task, stages) === "solved"));
@@ -195,6 +196,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
         return reconcileChallenges(queryClient, "moderators", event.EventID, response);
     }, select: data => preview.active ? data.filter(item => item.BoardPublished !== false) : data, enabled: !!access.data?.CanManage, retry: false, refetchInterval: 30000});
     useRefreshFailedToast(board.isError && !!board.data, board.errorUpdatedAt);
+    const config = useQuery({queryKey: ["event-management-config", event.EventID], queryFn: () => getManageConfig(event.EventID), enabled: !!access.data?.CanManage, retry: false, refetchOnWindowFocus: false});
     if (access.isPending) return <EventLoading label={t("challenges.loading")} />;
     // Staff without the manage right cannot register for their own event either: no “Join” for them.
     if (access.data && !access.data.CanManage) return <Page><EmptyState message={t("challenges.viewerOnly")} /></Page>;
@@ -206,7 +208,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
             : <EventLoadError message={t("challenges.moderators.unavailableTitle")} error={board.error} onRetry={() => void board.refetch()} />}</Page>;
     }
     return <EventVpnProvider eventID={event.EventID} eventTag={event.Tag} enabled={access.data.InfrastructureAllowed && board.data.some(item => item.Infrastructure)} moderators>
-        <Board eventID={event.EventID} mode="moderators" challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={!(preview.config?.HintsDisabled ?? false)} hintChargeMode={preview.config?.HintChargeMode}
+        <Board eventID={event.EventID} mode="moderators" view={config.data?.BoardView ?? "list"} challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={!(preview.config?.HintsDisabled ?? false)} hintChargeMode={preview.config?.HintChargeMode}
             onRefresh={() => void board.refetch()} banners={banner}
             onSolved={(id, result) => applyModeratorSubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />
     </EventVpnProvider>;

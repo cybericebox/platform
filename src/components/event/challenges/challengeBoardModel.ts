@@ -41,17 +41,15 @@ export function solvesLabel(n: number): string {
     return tPlural("challenges.solves", n);
 }
 
-// Groups keep the organizer's group order; tasks keep the organizer's order.
-// The group of a question on the board is its big task (the exercise); a board that does not name it falls back to the old group.
-export const groupKeyOf = (challenge: OwnChallenge) => challenge.EventExerciseID ?? challenge.GroupID ?? "ungrouped";
+// The tiles are grouped by the groups the organizer made, in the organizer's order; the questions without one come last
+// under the name the server gives them. (The list view has no groups: it shows the big tasks.)
+export const groupKeyOf = (challenge: OwnChallenge) => challenge.GroupID ?? (challenge.GroupName ? `name:${challenge.GroupName}` : "ungrouped");
 
-// Groups keep the order of the big tasks (names: key → name and place); tasks keep the organizer's order.
-export function buildGroups(challenges: OwnChallenge[], names?: Map<string, {name: string; order: number}>): BoardGroup[] {
+export function buildGroups(challenges: OwnChallenge[]): BoardGroup[] {
     const groups = new Map<string, BoardGroup>();
     for (const challenge of challenges) {
         const key = groupKeyOf(challenge);
-        const named = names?.get(key);
-        if (!groups.has(key)) groups.set(key, {key, name: named?.name || challenge.GroupName || t("challenges.otherGroup"), order: named?.order ?? challenge.GroupOrder, challenges: []});
+        if (!groups.has(key)) groups.set(key, {key, name: challenge.GroupName || t("challenges.otherGroup"), order: challenge.GroupOrder, challenges: []});
         groups.get(key)!.challenges.push(challenge);
     }
     return Array.from(groups.values())

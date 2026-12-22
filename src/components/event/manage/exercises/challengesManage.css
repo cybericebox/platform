@@ -257,3 +257,7 @@ button.event-sortable__main{cursor:pointer}
 .event-exercise-picker__failures p{margin:0}
 .event-exercise-picker__failures ul{display:grid;gap:var(--ib-1);margin:var(--ib-1) 0 0;padding-left:var(--ib-4)}
 .event-exercise-picker__failures li{display:flex;flex-wrap:wrap;gap:0 var(--ib-2)}
+/* «View and order»: the choice stands apart from what it shows, and a task keeps its number beside the name. */
+.event-board-view{display:grid;gap:var(--ib-4);min-width:0}
+.event-board-order__task{display:flex;flex:1 1 auto;align-items:center;gap:var(--ib-3);width:100%;min-width:0}
+.event-board-order__task strong{min-width:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
