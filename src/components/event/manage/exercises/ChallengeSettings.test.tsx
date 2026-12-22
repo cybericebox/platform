@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {act, cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
-const server = vi.hoisted(() => ({status: "published", mode: "all_ready", attempts: null as number | null, staticPoints: 100, scoringMode: 0, putScoring: vi.fn(), put: vi.fn(), policy: null as {SnapshotMode: "skip" | "required"; MaxActiveLabsPerTeam: number | null; RetentionMinutes: number} | null, gate: null as null | (() => void)}));
+const server = vi.hoisted(() => ({status: "published", mode: "all_ready", attempts: null as number | null, staticPoints: 100, scoringMode: 0, bonus: undefined as [number, number, number] | undefined, putScoring: vi.fn(), put: vi.fn(), policy: null as {SnapshotMode: "skip" | "required"; MaxActiveLabsPerTeam: number | null; RetentionMinutes: number} | null, gate: null as null | (() => void)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "3f1c2d4e-0000-4000-8000-000000000001", Name: "CTF", Participation: 0, LogoURL: null}, canManage: true})}));
 vi.mock("@/api/manage", async original => ({
     ...(await original() as object),
@@ -13,7 +13,7 @@ vi.mock("@/api/manage", async original => ({
         AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, TaskRevealMode: server.mode,
     }),
     getManageLifecycle: async () => ({Configured: true, Status: server.status, JoinPolicy: 0}),
-    getManageScoring: async () => ({Mode: server.scoringMode, MinPoints: server.scoringMode ? 100 : 0, MaxPoints: server.scoringMode ? 500 : 0, FloorAtPercent: server.scoringMode ? 50 : 0, StaticPoints: server.staticPoints, ForceEventScoring: false}),
+    getManageScoring: async () => ({Mode: server.scoringMode, MinPoints: server.scoringMode ? 100 : 0, MaxPoints: server.scoringMode ? 500 : 0, FloorAtPercent: server.scoringMode ? 50 : 0, StaticPoints: server.staticPoints, ForceEventScoring: false, FirstSolveBonus: server.bonus}),
     putManageScoring: server.putScoring,
     putManageConfig: server.put,
 }));
@@ -208,5 +208,38 @@ describe("dormant static draft under the real manual-draft provider", () => {
         await screen.findByRole("spinbutton",{name:/Максимум балів/});
         fireEvent.click(screen.getByLabelText(/^Статичне/));
         expect(screen.getByRole("spinbutton",{name:/Бали за завдання/})).toHaveProperty("value",typed);
+    });
+});
+
+describe("bonus for the first solves", () => {
+    afterEach(() => {cleanup(); server.bonus = undefined; server.scoringMode = 0; server.putScoring.mockReset();});
+    const save = () => fireEvent.submit(screen.getByRole("switch", {name: "Бонус за перші розвʼязання"}).closest("form")!);
+
+    it("is off until switched on, then offers 10, 5 and 3 percent and saves them", async () => {
+        server.bonus = [0, 0, 0]; server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        renderPage();
+        const toggle = await screen.findByRole("switch", {name: "Бонус за перші розвʼязання"});
+        expect(screen.queryByRole("spinbutton", {name: /1-ше місце/})).toBeNull();
+        fireEvent.click(toggle);
+        expect(["1-ше", "2-ге", "3-тє"].map(place => (screen.getByRole("spinbutton", {name: new RegExp(`${place} місце`)}) as HTMLInputElement).value)).toEqual(["10", "5", "3"]);
+        const first = screen.getByRole("spinbutton", {name: /1-ше місце/});
+        fireEvent.change(first, {target: {value: "101"}});
+        expect(document.getElementById(first.getAttribute("aria-describedby")!)?.textContent).toBe("Від 0 до 100.");
+        save(); expect(server.putScoring).not.toHaveBeenCalled();
+        fireEvent.change(first, {target: {value: "20"}});
+        save();
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({FirstSolveBonus: [20, 5, 3]})));
+    });
+
+    it("sends zeros when switched off and is not offered in scoring by order", async () => {
+        server.bonus = [15, 0, 0]; server.scoringMode = 1; server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        renderPage();
+        const toggle = await screen.findByRole("switch", {name: "Бонус за перші розвʼязання"});
+        expect((screen.getByRole("spinbutton", {name: /1-ше місце/}) as HTMLInputElement).value).toBe("15");
+        fireEvent.click(toggle);
+        save();
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({FirstSolveBonus: [0, 0, 0]})));
+        fireEvent.change(screen.getByRole("combobox"), {target: {value: "2"}});
+        expect(screen.queryByRole("switch", {name: "Бонус за перші розвʼязання"})).toBeNull();
     });
 });
