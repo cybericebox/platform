@@ -11,7 +11,7 @@ import {t} from "@/i18n/t";
 
 // The CSV export of a section for the chosen period. `section` is the API path
 // segment (`analytics/<section>/export.csv`) and the file name prefix.
-export function AnalyticsExportButton({eventID, section, period, disabled = false}: {eventID: string; section: string; period: AnalyticsPeriod; disabled?: boolean}) {
+export function AnalyticsExportButton({eventID, section, period, disabled = false, label}: {eventID: string; section: string; period: AnalyticsPeriod; disabled?: boolean; label?: string}) {
     const canExport = useCanExport();
     const [busy, setBusy] = useState(false);
     async function download() {
@@ -21,5 +21,5 @@ export function AnalyticsExportButton({eventID, section, period, disabled = fals
         finally {setBusy(false);}
     }
     if (!canExport) return null;
-    return <EventButton className="ib-btn" type="button" disabled={disabled || busy} busy={busy} busyLabel={t("common.busy.downloading")} onClick={() => void download()}><Download size={16} aria-hidden="true" /> {t("manage.analytics.export")}</EventButton>;
+    return <EventButton className="ib-btn" type="button" disabled={disabled || busy} busy={busy} busyLabel={t("common.busy.downloading")} onClick={() => void download()}><Download size={16} aria-hidden="true" /> {label ?? t("manage.analytics.export")}</EventButton>;
 }

@@ -35,7 +35,7 @@ export function ScoreBlock({period, team}: {period: AnalyticsPeriod; team: strin
         <EventSelect ariaLabel={tm("manage.analytics.progress.scores.addTeam")} value="" placeholder={tm("manage.analytics.progress.scores.addTeam")} disabled={added.length >= MAX_CHOSEN_TEAMS || !data}
             options={pickableTeams(data, added)} emptyLabel={tm("manage.analytics.progress.scores.noTeams")} onValueChange={id => setAdded(current => current.includes(id) ? current : [...current, id])} />
     </>;
-    return <SectionBlock title={t("manage.analytics.progress.scores.title")} subtitle={tm("manage.analytics.progress.scores.subtitle")} hint={tm("manage.analytics.progress.scores.hint")} actions={controls}>
+    return <SectionBlock title={t("manage.analytics.progress.scores.title")} subtitle={team ? undefined : tm("manage.analytics.progress.scores.subtitle")} hint={tm("manage.analytics.progress.scores.hint")} actions={controls}>
         {!team && added.length > 0 && <ul className="event-analytics-tasks__chips" aria-label={tm("manage.analytics.progress.scores.chosen")}>{added.map(id => <li className="event-analytics-tasks__chip" key={id}>
             <span>{teamName(id)}</span>
             <button type="button" aria-label={t("manage.analytics.progress.scores.remove", {team: teamName(id)})} onClick={() => setAdded(list => list.filter(item => item !== id))}><X size={12} aria-hidden="true" /></button>

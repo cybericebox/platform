@@ -1,11 +1,15 @@
 /* «Команди»: what an opened row shows. */
-.event-analytics-teams__detail{display:grid;gap:var(--ib-4);padding:var(--ib-3) 0;min-width:0}
+.event-analytics-teams__detail{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ib-4);padding:var(--ib-3) 0;min-width:0}
 .event-analytics-teams__detail h3{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
 .event-analytics-teams__facts dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--ib-2) var(--ib-4);margin:0;font-size:var(--ib-fs-13)}
 .event-analytics-teams__facts dt{color:var(--ib-dim)}
 .event-analytics-teams__facts dd{margin:0}
 .event-analytics-teams__facts ul{margin:var(--ib-3) 0 0;padding:0;list-style:none;color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-analytics-teams__members{overflow-x:auto}
-/* The opened part is not a set of labelled cells of a card. */
-.event-manage-table .event-manage-table__scroll>table>tbody>tr.event-analytics-teams__row>td{display:block;height:auto}
 .event-manage-table tbody tr.event-analytics-teams__row:hover>td{background:transparent}
+/* The hover of the opened row does not tint what is inside it. */
+.event-manage-table tbody .event-analytics-teams__detail tbody tr td{background:transparent}
+/* As a card the opened part is one column, never wider than the screen. */
+@container event-manage-table (max-width:560px){
+  .event-manage-table .event-manage-table__scroll>table>tbody>tr.event-analytics-teams__row>td{display:block;height:auto;min-width:0}
+}

@@ -35,7 +35,8 @@ const statuses: StandStatus[] = ["failed", "creating", "not_deployed", "ready", 
 const statusTone: Record<StandStatus, string> = {ready: "ib-tag--ok", failed: "ib-tag--danger", creating: "ib-tag--warn", not_deployed: "", removed: ""};
 const noMatrix: AnalyticsMatrix = {Tasks: [], Teams: [], Cells: [], Period: {From: "", To: ""}};
 
-// «Команди» (in an individual event «Учасники»): the stands and the usage of the old pages, one row per team.
+// «Команди» (in an individual event «Учасники»): the stands and the usage of the old pages, one row per team. The table
+// comes first: on the day it is what one looks for; the totals follow.
 export function AnalyticsTeams() {
     const {event} = useManager();
     const eventID = event.EventID;
@@ -62,15 +63,12 @@ export function AnalyticsTeams() {
         : row.lastAt !== null ? <LastActivity at={new Date(row.lastAt).toISOString()} /> : <span className="event-manage-table__dim">{noValue}</span>;
     const actions = <>
         <LiveStatus freshness={{kind: "polling", seconds: TEAMS_POLL_SECONDS, failing: matrix.isError}} updatedAt={matrix.dataUpdatedAt} />
-        {infrastructure && <AnalyticsExportButton eventID={eventID} section="stands" period={filter.period} />}
-        {usage.data?.Available && !usage.data.PeopleHidden && <AnalyticsExportButton eventID={eventID} section="usage" period={filter.period} />}
+        {infrastructure && <AnalyticsExportButton eventID={eventID} section="stands" period={filter.period} label={t("manage.analytics.teams.exportStands")} />}
+        {usage.data?.Available && !usage.data.PeopleHidden && <AnalyticsExportButton eventID={eventID} section="usage" period={filter.period} label={t("manage.analytics.teams.exportUsage")} />}
     </>;
 
     return <AnalyticsPage title={tm("manage.analytics.teams.title")} description={tm("manage.analytics.teams.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} team task />}>
-        {usage.data?.Available && <UsageTiles usage={usage.data} />}
-        {usage.data?.PeopleHidden && <p className="event-manage-notice" role="note">{t("manage.analytics.usage.peopleHidden")}</p>}
-        {infrastructure && stands.data && <StandsTiles stands={stands.data} teamMode={teamMode} />}
-        <ManageTable cards event={event} state={state} busy={matrix.isPlaceholderData} label={tm("manage.analytics.teams.title")}
+        <ManageTable cards fit event={event} state={state} busy={matrix.isPlaceholderData} label={tm("manage.analytics.teams.title")}
             loadingLabel={t("manage.analytics.progress.loading")} errorMessage={t("manage.analytics.progress.loadFailed")} onRetry={() => void matrix.refetch()} error={matrix.error}
             emptyMessage={tm(all.length ? "manage.analytics.progress.matrix.emptyFiltered" : "manage.analytics.progress.scores.noTeams")}
             toolbar={<TableToolbar table={table} specs={specs} searchLabel={tm("manage.analytics.progress.matrix.search")} />}
@@ -104,6 +102,9 @@ export function AnalyticsTeams() {
                 </Fragment>;
             })}</tbody>
         </ManageTable>
+        {usage.data?.Available && <UsageTiles usage={usage.data} />}
+        {usage.data?.PeopleHidden && <p className="event-manage-notice" role="note">{t("manage.analytics.usage.peopleHidden")}</p>}
+        {infrastructure && stands.data && <StandsTiles stands={stands.data} teamMode={teamMode} />}
         {infrastructure && stands.data && <section className="event-analytics__block" aria-label={t("manage.analytics.stands.chart.title")}>
             <div className="event-analytics__block-head"><h2>{t("manage.analytics.stands.chart.title")}</h2><p>{tm("manage.analytics.stands.chart.subtitle")}</p></div>
             <AnalyticsChart event={event} state={stands.data.Teams.some(item => item.DeploySeconds !== null) ? "ready" : "empty"} option={standsChartOption(stands.data)}

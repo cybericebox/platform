@@ -1,4 +1,6 @@
 {
+  "manage.analytics.teams.exportStands": "Stands CSV",
+  "manage.analytics.teams.exportUsage": "Connections CSV",
   "manage.analytics.funnels.invitations.hintSolo": "Invitations sent by staff and how many were accepted. Declined and revoked invitations are deleted, so they are not counted. The median is from sending to acceptance. Hidden participants and moderators are excluded.",
   "manage.analytics.funnels.registration.hintSolo": "Invitees whose account was created by the invitation and how many finished registration (the account left the “incomplete” status). Hidden participants and moderators are excluded.",
   "manage.analytics.funnels.applications.hintSolo": "Requests that went through approval (open registration is not an application). Approved and rejected shares are of decided ones. The median is from request to decision. Hidden participants and moderators are excluded.",
