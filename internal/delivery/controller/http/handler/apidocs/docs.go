@@ -21488,6 +21488,7 @@ const docTemplate = `{
                 "produces": [
                     "image/png",
                     "image/jpeg",
+                    "image/gif",
                     "image/webp",
                     "video/mp4",
                     "video/webm"
@@ -21495,7 +21496,7 @@ const docTemplate = `{
                 "tags": [
                     "events-self"
                 ],
-                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, gif, webp, mp4, webm only)",
                 "parameters": [
                     {
                         "type": "string",
@@ -24157,6 +24158,7 @@ const docTemplate = `{
                 "produces": [
                     "image/png",
                     "image/jpeg",
+                    "image/gif",
                     "image/webp",
                     "video/mp4",
                     "video/webm"
@@ -24164,7 +24166,7 @@ const docTemplate = `{
                 "tags": [
                     "exercises"
                 ],
-                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, gif, webp, mp4, webm only)",
                 "parameters": [
                     {
                         "type": "string",

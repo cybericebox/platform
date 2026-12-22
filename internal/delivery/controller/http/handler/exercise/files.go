@@ -208,9 +208,9 @@ type fileMetaResponse struct {
 
 // authorizedFile reads the file's metadata and checks the caller may download it; a stranger reads a missing file.
 // showFile godoc
-// @Summary Show a stored picture or film inside a page (byte ranges; png, jpeg, webp, mp4, webm only)
+// @Summary Show a stored picture or film inside a page (byte ranges; png, jpeg, gif, webp, mp4, webm only)
 // @Tags exercises
-// @Produce image/png,image/jpeg,image/webp,video/mp4,video/webm
+// @Produce image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm
 // @Param fileID path string true "file ID"
 // @Success 200 {file} file
 // @Success 206 {file} file

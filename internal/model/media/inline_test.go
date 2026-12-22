@@ -10,6 +10,7 @@ func TestInlineTypeReadsTheContent(t *testing.T) {
 	for name, c := range map[string]struct{ head, want string }{
 		"png":  {"\x89PNG\r\n\x1a\n....", "image/png"},
 		"jpeg": {"\xff\xd8\xff\xe0....", "image/jpeg"},
+		"gif":  {"GIF89a....", "image/gif"},
 		"webp": {"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp"},
 		"mp4":  {"\x00\x00\x00\x20ftypisom\x00\x00", "video/mp4"},
 		"webm": {"\x1a\x45\xdf\xa3\x01\x00\x42\x82\x84webm", "video/webm"},
@@ -22,7 +23,6 @@ func TestInlineTypeReadsTheContent(t *testing.T) {
 		"svg":      "<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>",
 		"html":     "<!doctype html><script>alert(1)</script>",
 		"pdf":      "%PDF-1.7",
-		"gif":      "GIF89a....",
 		"heic":     "\x00\x00\x00\x20ftypheic\x00\x00",
 		"matroska": "\x1a\x45\xdf\xa3\x01\x00\x42\x82\x88matroska",
 		"empty":    "",
