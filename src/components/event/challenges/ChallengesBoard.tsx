@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EmptyState} from "@/components/ui/EmptyState";
 import Link from "next/link";
@@ -17,6 +17,8 @@ import {useParticipantContext} from "@/components/event/ParticipantShell";
 import {useGuestEvent} from "@/components/event/GuestShell";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
 import {EventCountdown} from "@/components/event/EventCountdown";
+import {eventStarted} from "@/components/event/useLiveSchedule";
+import {boardPollMs, clockSpreadMs} from "./boardPoll";
 import {StageTimers} from "./StageTimers";
 import {TeamConfirmPrompt} from "@/components/event/participation/TeamConfirmPrompt";
 import {NotParticipant} from "@/components/event/participation/NotParticipant";
@@ -43,7 +45,8 @@ import {
 
 function useClock(event: PublicEventInfo | null) {
     const [now, setNow] = useState(() => Date.now());
-    const started = !!event && Date.parse(event.StartTime) <= now;
+    // The server's word wins over a browser clock that is behind.
+    const started = !!event && (Date.parse(event.StartTime) <= now || eventStarted(event));
     const finished = !!event?.FinishTime && Date.parse(event.FinishTime) <= now;
     // Tick until the finish so flag submission closes on time (U2).
     const ticking = !!event && (!started || (!!event.FinishTime && !finished));
@@ -103,12 +106,12 @@ function Page({banners, countdown, children}: {banners?: ReactNode; countdown?: 
     </div>;
 }
 
-export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null, bigTasks = [], blocking = [], partCountdown = null, waiting = false}: {
+export function Board({eventID, mode, challenges, stages = [], nextOpensAt = null, teamMode, finished, showDifficulty, showHints, hintChargeMode, onRefresh, onSolved, banners, countdown, view = "list", eventFinish = null, bigTasks = [], blocking = [], partCountdown = null, waiting = false, onClockZero = onRefresh}: {
     eventID: string; mode: BoardMode; challenges: OwnChallenge[]; stages?: BoardStage[]; nextOpensAt?: string | null; teamMode: boolean; finished: boolean;
     // «list»: the big tasks with their progress; «tiles»: every question as a tile (the organizer's choice). eventFinish: the event's closing time, to show a task's own only when it differs.
     view?: "list" | "tiles"; eventFinish?: string | null; bigTasks?: BigTaskInfo[]; blocking?: BoardBlocking[];
     // The start of a part whose button was pressed (the board is empty until then), and a part that is open without the team.
-    partCountdown?: string | null; waiting?: boolean;
+    partCountdown?: string | null; waiting?: boolean; onClockZero?: () => void;
     showDifficulty: boolean; showHints: boolean; hintChargeMode?: HintChargeMode; onRefresh: () => void; onSolved?: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => void; banners?: ReactNode; countdown?: ReactNode;
 }) {
     const [selectedID, setSelectedID] = useState<string | null>(null);
@@ -148,7 +151,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         onAccepted: (challengeID: string, result: ChallengeSubmission | ModeratorSubmission) => { setAcceptedID(challengeID); onSolved?.(challengeID, result); onRefresh(); },
         onRejected: onRefresh, onHintUnlocked: onRefresh};
     return <Page banners={banners} countdown={countdown}>
-        {!challenges.length && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedPage items={blockingOf(blocking, BLOCKS_VIEW)} /> : !challenges.length ? <PartWaiting startsAt={partCountdown} waiting={waiting} onZero={onRefresh} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} blocking={blocking} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
+        {!challenges.length && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedPage items={blockingOf(blocking, BLOCKS_VIEW)} /> : !challenges.length ? <PartWaiting startsAt={partCountdown} waiting={waiting} onZero={onClockZero} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} blocking={blocking} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
         {!current && <ChallengeModal blocking={blocking} challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
             showDifficulty={showDifficulty} showHints={showHints} hintChargeMode={hintChargeMode}
             onOpeningChange={openingChanged}
@@ -221,6 +224,7 @@ export function ChallengesBoard() {
     const ownTeam = participant?.ownTeam ?? null;
     const teamMode = event?.Participation === 1;
     const admitted = ownTeam ? ownTeam.Admitted !== false : false;
+    const [spread] = useState(() => 0.8 + 0.4 * Math.random());
     const teamParticipation = useParticipation(event?.EventID, !preview.active && !!participant && !!ownTeam && !ownTeam.Formed);
     const needsConfirmation = teamParticipation.data?.TeamNeedsConfirmation === true;
     const challenges = useQuery({
@@ -232,7 +236,9 @@ export function ChallengesBoard() {
         },
         enabled: !preview.active && !!participant && !!event && started && !!ownTeam && admitted && !!ownTeam.Formed,
         retry: false,
-        refetchInterval: 30000,
+        refetchInterval: query => spread * boardPollMs(query.state.data, event ? Date.now() - Date.parse(event.StartTime) : 0),
+        // A tab in the background is not polled: it reads the board again as soon as it is looked at.
+        refetchOnWindowFocus: "always",
     });
     // The stage clocks count against the server's time; the board is refetched at the next stage boundary, so it never polls for it.
     const board: OwnBoard | undefined = challenges.data;
@@ -243,9 +249,16 @@ export function ChallengesBoard() {
         if (!nextChangeAt) return;
         const delay = Date.parse(nextChangeAt) - (Date.now() + offset) + 500;
         if (!Number.isFinite(delay) || delay > 2_000_000_000) return;
-        const timer = setTimeout(() => void refetchBoard(), Math.max(delay, 500));
+        const timer = setTimeout(() => void refetchBoard(), Math.max(delay, 500) + Math.random() * clockSpreadMs);
         return () => clearTimeout(timer);
     }, [nextChangeAt, offset, refetchBoard]);
+    // A clock of the page reached zero: every page of the event does at the same moment, so the read is spread.
+    const clockTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const refetchAtZero = useCallback(() => {
+        clearTimeout(clockTimer.current);
+        clockTimer.current = setTimeout(() => void refetchBoard(), Math.random() * clockSpreadMs);
+    }, [refetchBoard]);
+    useEffect(() => () => clearTimeout(clockTimer.current), []);
 
     useRefreshFailedToast(challenges.isError && !!challenges.data, challenges.errorUpdatedAt);
     if (!event) return <EventLoading label={t("challenges.loading")} />;
@@ -271,7 +284,7 @@ export function ChallengesBoard() {
     }
     const countdown = <div className="event-challenges__timers">
         <EventCountdown event={event} hint={t("countdown.start.challenges")} showFinished={false} />
-        {board && <StageTimers board={board} offset={offset} onZero={() => void refetchBoard()} />}
+        {board && <StageTimers board={board} offset={offset} onZero={refetchAtZero} />}
     </div>;
     if (!started) return <Page><WaitingPage event={event} /></Page>;
     // A late-join team waits for its captain: the captain is asked to confirm, the members told to wait. Where
@@ -290,6 +303,6 @@ export function ChallengesBoard() {
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
         showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
         view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking} partCountdown={challenges.data.Countdown?.StartsAt ?? null} waiting={challenges.data.Waiting}
-        onRefresh={() => void challenges.refetch()} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
+        onRefresh={() => void challenges.refetch()} onClockZero={refetchAtZero} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;
 }

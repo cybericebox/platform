@@ -1,6 +1,6 @@
 "use client";
 
-import {type ReactNode, useSyncExternalStore} from "react";
+import {type ReactNode, useState, useSyncExternalStore} from "react";
 import {EventErrorScreen} from "@/components/event/EventErrorScreen";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser, getJoinStatus, getOwnTeam} from "@/api/clientAuth";
@@ -20,6 +20,7 @@ import {reservedPageSlugs} from "./content/pageSlugs";
 import {EventUnavailableScreen} from "./EventUnavailableScreen";
 import {SignInRedirect} from "./SignInRedirect";
 import {needsSession} from "@/utils/sessionRoutes";
+import {eventStarted, useLiveSchedule} from "./useLiveSchedule";
 import {isEventGone, subscribeEventGone} from "@/utils/eventGone";
 import {ManualDraftProvider} from "./manage/manualDraft";
 import {t} from "@/i18n/t";
@@ -75,10 +76,15 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
         enabled: approved && !!event && !unavailable && !isManagement && !isLive,
         retry: false, refetchInterval: false, refetchOnWindowFocus: false,
     });
+    const liveEvent = useLiveSchedule(event, approved && !unavailable && !isManagement && !isLive && !preview.active);
+    const [spread] = useState(() => 0.8 + 0.4 * Math.random());
     const ownTeam = useQuery({
         queryKey: ["event-own-team", event?.EventID], queryFn: () => getOwnTeam(event!.EventID),
         enabled: approved && !!event && !unavailable && !isManagement && !isLive,
-        retry: false, refetchInterval: false, refetchOnWindowFocus: false,
+        // A started event forms its teams: ask again until this one is (a late-join team waits for its captain).
+        retry: false, refetchOnWindowFocus: false,
+        refetchInterval: query => liveEvent && eventStarted(liveEvent) && query.state.data && !query.state.data.Formed
+            ? spread * (Date.now() - Date.parse(liveEvent.StartTime) < 120_000 ? 5_000 : 30_000) : false,
     });
 
     const draftFrame = (content: ReactNode) => <ManualDraftProvider userID={preview.active ? `participant-preview:${currentUser.data?.ID ?? ""}` : currentUser.data?.ID ?? ""} eventID={event?.EventID ?? ""}>{content}</ManualDraftProvider>;
@@ -106,19 +112,20 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
     // Public content is already in the server response. Keep it visible while
     // browser-only account and team requests finish.
     const identityPending = currentUser.isPending || (!!currentUser.data && joinStatus.isPending) || (approved && (participantInfo.isPending || ownTeam.isPending));
-    if (isContentPage && (!approved || participantInfo.isPending || ownTeam.isPending || currentUser.isError || joinStatus.isError || participantInfo.isError || ownTeam.isError)) {
+    if (isContentPage && (!approved || participantInfo.isPending || ownTeam.isPending || currentUser.isError || joinStatus.isError || participantInfo.isLoadingError || ownTeam.isLoadingError)) {
         return draftFrame(<GuestShell event={event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
     }
     if (identityPending) {
         return <EventLoading event={event} full label={t("shell.loadingEventFull")} />;
     }
-    if (currentUser.isError || joinStatus.isError || (approved && (participantInfo.isError || ownTeam.isError))) {
-        return <EventErrorScreen page title={t("shell.accessFailed.title")} body={t("shell.accessFailed.body")} error={currentUser.error ?? joinStatus.error ?? participantInfo.error ?? ownTeam.error} onRetry={() => void (currentUser.isError ? currentUser.refetch() : joinStatus.isError ? joinStatus.refetch() : participantInfo.isError ? participantInfo.refetch() : ownTeam.refetch())} />;
+    if (currentUser.isError || joinStatus.isError || (approved && (participantInfo.isLoadingError || ownTeam.isLoadingError))) {
+        return <EventErrorScreen page title={t("shell.accessFailed.title")} body={t("shell.accessFailed.body")} error={currentUser.error ?? joinStatus.error ?? participantInfo.error ?? ownTeam.error} onRetry={() => void (currentUser.isError ? currentUser.refetch() : joinStatus.isError ? joinStatus.refetch() : participantInfo.isLoadingError ? participantInfo.refetch() : ownTeam.refetch())} />;
     }
     const authenticated = !!currentUser.data;
     if (approved && participantInfo.data?.EventID !== event.EventID) {
         return <EventErrorScreen title={t("shell.eventFailed")} onRetry={() => window.location.reload()} page />;
     }
-    return draftFrame(<GuestShell event={event} authenticated={authenticated} joinStatus={joinStatus.data}
-        participant={approved && participantInfo.data ? {event, participantInfo: participantInfo.data, ownTeam: ownTeam.data ?? null} : null}>{children}</GuestShell>);
+    const shown = liveEvent ?? event;
+    return draftFrame(<GuestShell event={shown} authenticated={authenticated} joinStatus={joinStatus.data}
+        participant={approved && participantInfo.data ? {event: shown, participantInfo: participantInfo.data, ownTeam: ownTeam.data ?? null} : null}>{children}</GuestShell>);
 }
