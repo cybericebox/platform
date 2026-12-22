@@ -269,8 +269,11 @@ GET    /api/events/:id/manage/forms/:formID | keys: event.forms.read @ event(:id
 PUT    /api/events/:id/manage/forms/:formID | keys: event.forms.update @ event(:id) | data: - | A.3 #237
 GET    /api/events/:id/manage/forms/:formID/answers | keys: event.participants.read @ event(:id) | data: - | A.3 #238
 GET    /api/events/:id/manage/forms/:formID/assignments | keys: event.forms.read @ event(:id) | data: - | A.3 #N64
+DELETE /api/events/:id/manage/forms/:formID/assignments/:assignmentID | keys: event.forms.update @ event(:id) | data: - | not in A.3; override: the organizer deletes a delivery rule: what nobody answered is withdrawn, the answered stays readable and holds nobody; requirements step 5, migration 0281
 PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/blocks | keys: event.forms.update @ event(:id) | data: - | A.3 #N65
 GET    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/impact | keys: event.forms.read @ event(:id) | data: - | A.3 #N66
+POST   /api/events/:id/manage/forms/:formID/assignments/:assignmentID/remind | keys: event.forms.update @ event(:id) | data: - | not in A.3; override: the organizer reminds by hand the people who have not answered (not those whose answer waits for a check; rate limited); requirements step 5, migration 0281
+PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/remind | keys: event.forms.update @ event(:id) | data: - | not in A.3; override: switch the automatic reminders (before the deadline and when it has passed) of a requirement; requirements step 5, migration 0281
 GET    /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.read @ event(:id) | data: - | A.3 #239
 POST   /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.update @ event(:id) | data: - | A.3 #240
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | keys: event.requirements.review @ event(:id) | data: - | A.3 #N61

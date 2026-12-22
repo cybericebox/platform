@@ -92,7 +92,10 @@ func TestRequirementDelete_RaceWithAnAnswer(t *testing.T) {
 		var answerErr, deleteErr error
 		wg.Add(2)
 		go func() { defer wg.Done(); answerErr = f.answer(formID, versionID) }()
-		go func() { defer wg.Done(); deleteErr = f.uc.DeleteEventFormAssignment(ctx, f.eventID, formID, assignmentID, f.ownerID) }()
+		go func() {
+			defer wg.Done()
+			deleteErr = f.uc.DeleteEventFormAssignment(ctx, f.eventID, formID, assignmentID, f.ownerID)
+		}()
 		wg.Wait()
 		require.NoError(t, deleteErr)
 		require.False(t, f.blocked(t), "round %d: the person is not held by a deleted rule", round)

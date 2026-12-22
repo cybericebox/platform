@@ -258,5 +258,26 @@ func enTemplates() []Template {
 				rich(heading("The answer to your report"), para(variable("message"))),
 				button("Go to the event", "{{event_url}}")),
 		},
+		{
+			Type: "participant.requirement.reminder", Participant: true,
+			Subject: "Please fill in the form «{{.form_title}}»", Preheader: "The organisers are waiting for your answer",
+			Body: blocks(logo(),
+				rich(heading("Please fill in the form"), para("Event «", variable("event_name"), "»: the form «", variable("form_title"), "» is waiting for your answer.")),
+				button("Fill in the form", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.deadline_near", Participant: true,
+			Subject: "The deadline of the form «{{.form_title}}» is near", Preheader: "Please answer by {{.deadline_at}}",
+			Body: blocks(logo(),
+				rich(heading("The deadline is near"), para("The form «", variable("form_title"), "» of the event «", variable("event_name"), "»: please answer by ", variable("deadline_at"), ".")),
+				button("Fill in the form", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.overdue", Participant: true,
+			Subject: "The deadline of the form «{{.form_title}}» has passed", Preheader: "There is no answer yet",
+			Body: blocks(logo(),
+				rich(heading("The deadline has passed"), para("The form «", variable("form_title"), "» of the event «", variable("event_name"), "»: the deadline (", variable("deadline_at"), ") has passed and there is no answer yet.")),
+				button("Fill in the form", "{{event_url}}")),
+		},
 	}
 }

@@ -259,5 +259,26 @@ func ukTemplates() []Template {
 				rich(heading("Відповідь на звернення"), para(variable("message"))),
 				button("Перейти до заходу", "{{event_url}}")),
 		},
+		{
+			Type: "participant.requirement.reminder", Participant: true,
+			Subject: "Заповніть форму «{{.form_title}}»", Preheader: "Організатори чекають на вашу відповідь",
+			Body: blocks(logo(),
+				rich(heading("Заповніть форму"), para("Захід «", variable("event_name"), "»: форма «", variable("form_title"), "» чекає на вашу відповідь.")),
+				button("Заповнити форму", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.deadline_near", Participant: true,
+			Subject: "Строк форми «{{.form_title}}» наближається", Preheader: "Відповісти треба до {{.deadline_at}}",
+			Body: blocks(logo(),
+				rich(heading("Строк наближається"), para("Форма «", variable("form_title"), "» заходу «", variable("event_name"), "»: відповісти треба до ", variable("deadline_at"), ".")),
+				button("Заповнити форму", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.overdue", Participant: true,
+			Subject: "Строк форми «{{.form_title}}» минув", Preheader: "Відповіді ще немає",
+			Body: blocks(logo(),
+				rich(heading("Строк минув"), para("Форма «", variable("form_title"), "» заходу «", variable("event_name"), "»: строк (", variable("deadline_at"), ") минув, а відповіді ще немає.")),
+				button("Заповнити форму", "{{event_url}}")),
+		},
 	}
 }

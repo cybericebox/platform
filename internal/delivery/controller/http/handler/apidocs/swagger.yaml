@@ -5018,6 +5018,11 @@ definitions:
       ExpectedPeople:
         type: integer
     type: object
+  event.setFormAssignmentRemindRequest:
+    properties:
+      Enabled:
+        type: boolean
+    type: object
   event.setIndividualParticipantVisibilityRequest:
     properties:
       Hidden:
@@ -23891,6 +23896,36 @@ paths:
       summary: List the delivery rules of an event form
       tags:
       - events
+  /events/{id}/manage/forms/{formID}/assignments/{assignmentID}:
+    delete:
+      description: 'The rule is gone: deliveries nobody answered are withdrawn, the
+        answered ones stay readable and hold nobody.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: assignment ID
+        in: path
+        name: assignmentID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Delete a delivery rule of a form
+      tags:
+      - events
   /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks:
     put:
       consumes:
@@ -23956,6 +23991,73 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: How many people and teams a requirement would stop if it blocked now
+      tags:
+      - events
+  /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind:
+    post:
+      description: Not those whose answer waits for a check, and not those reminded
+        in the last hours. Answers how many were written to.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: assignment ID
+        in: path
+        name: assignmentID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Remind the people who have not answered a requirement
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: One reminder before the deadline and one when it has passed, to
+        those who have not answered; needs a deadline.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: form ID
+        in: path
+        name: formID
+        required: true
+        type: string
+      - description: assignment ID
+        in: path
+        name: assignmentID
+        required: true
+        type: string
+      - description: remind
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setFormAssignmentRemindRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Switch the automatic reminders of a requirement
       tags:
       - events
   /events/{id}/manage/forms/{formID}/deliveries:

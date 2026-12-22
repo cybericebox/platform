@@ -28,6 +28,7 @@ type Template struct {
 var StartupSeeded = map[string]bool{
 	"exercise.elevation.requested": true, "exercise.elevation.approved": true, "exercise.elevation.rejected": true,
 	"participant.fair_play.decision": true, "participant.fair_play.answer": true,
+	"participant.requirement.reminder": true, "participant.requirement.deadline_near": true, "participant.requirement.overdue": true,
 }
 
 // All returns the copy of lang, one entry per type whose text is rewritten.
@@ -56,6 +57,9 @@ var uk = []Template{
 	{"participant.event.results_published", "Підсумки відкрито", "Результати заходу «{{.event_name}}» уже доступні.", "{{.event_url}}"},
 	{"participant.fair_play.decision", "Повідомлення журі", "{{.message}}", "{{.event_url}}"},
 	{"participant.fair_play.answer", "Відповідь на звернення", "{{.message}}", "{{.event_url}}"},
+	{"participant.requirement.reminder", "Заповніть форму", "Форма «{{.form_title}}» чекає на вашу відповідь.", "{{.event_url}}"},
+	{"participant.requirement.deadline_near", "Строк наближається", "Форма «{{.form_title}}»: відповісти треба до {{.deadline_at}}.", "{{.event_url}}"},
+	{"participant.requirement.overdue", "Строк минув", "Строк форми «{{.form_title}}» ({{.deadline_at}}) минув, а відповіді ще немає.", "{{.event_url}}"},
 	{"exercise.elevation.requested", "Запит на більше ресурсів", "{{.requester_name}} просить дозволити пристроям завдання «{{.exercise_name}}» більше ресурсів, ніж дає платформа: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
 	{"exercise.elevation.approved", "Більше ресурсів схвалено", "Пристроям завдання «{{.exercise_name}}» дозволено більше ресурсів: {{.devices}}.", ""},
 	{"exercise.elevation.rejected", "Запит на ресурси відхилено", "Запит на більше ресурсів для завдання «{{.exercise_name}}» відхилено.", ""},
@@ -79,6 +83,9 @@ var en = []Template{
 	{"participant.event.results_published", "Results are open", "The results of «{{.event_name}}» are now available.", "{{.event_url}}"},
 	{"participant.fair_play.decision", "A message from the jury", "{{.message}}", "{{.event_url}}"},
 	{"participant.fair_play.answer", "The answer to your report", "{{.message}}", "{{.event_url}}"},
+	{"participant.requirement.reminder", "Please fill in the form", "The form “{{.form_title}}” is waiting for your answer.", "{{.event_url}}"},
+	{"participant.requirement.deadline_near", "The deadline is near", "The form “{{.form_title}}” must be answered by {{.deadline_at}}.", "{{.event_url}}"},
+	{"participant.requirement.overdue", "The deadline has passed", "The deadline of the form “{{.form_title}}” ({{.deadline_at}}) has passed and there is no answer yet.", "{{.event_url}}"},
 	{"exercise.elevation.requested", "More resources requested", "{{.requester_name}} asks to give devices of the task «{{.exercise_name}}» more than the platform frame: {{.devices}}.", "{{.admin_url}}elevations/detail/?id={{.elevation_id}}"},
 	{"exercise.elevation.approved", "More resources approved", "Devices of the task «{{.exercise_name}}» may use more resources: {{.devices}}.", ""},
 	{"exercise.elevation.rejected", "Resource request declined", "The request for more resources for the task «{{.exercise_name}}» was declined.", ""},

@@ -91,6 +91,9 @@ type Assignment struct {
 	// Subject is who the requirement is for: each person (empty) or a team as a whole: every member has a delivery and an
 	// answer or a decision on one of them counts for the team.
 	Subject Subject
+	// Remind asks for the automatic reminders: one before the deadline and one when it has passed, to those who have not
+	// answered (never to a person whose answer waits for a check). Off unless the organiser switches it on.
+	Remind bool
 }
 
 func (a Assignment) Validate() error {

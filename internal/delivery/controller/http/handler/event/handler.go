@@ -200,7 +200,9 @@ type (
 		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
 		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
 		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
-	DeleteEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) error
+		DeleteEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) error
+		RemindEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) (int, error)
+		SetEventFormAssignmentRemind(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, by uuid.UUID) error
 		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
@@ -442,7 +444,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/assignments", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormAssignments)
 		manage.GET("forms/:formID/assignments/:assignmentID/impact", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.formAssignmentImpact)
 		manage.PUT("forms/:formID/assignments/:assignmentID/blocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentBlocks)
-	manage.DELETE("forms/:formID/assignments/:assignmentID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.deleteFormAssignment)
+		manage.DELETE("forms/:formID/assignments/:assignmentID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.deleteFormAssignment)
+		manage.PUT("forms/:formID/assignments/:assignmentID/remind", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentRemind)
+		manage.POST("forms/:formID/assignments/:assignmentID/remind", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.remindFormAssignment)
 		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
 		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
 		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
@@ -1669,6 +1673,68 @@ func (h *Handler) setFormAssignmentBlocks(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, value)
+}
+
+// setFormAssignmentRemind godoc
+// @Summary Switch the automatic reminders of a requirement
+// @Description One reminder before the deadline and one when it has passed, to those who have not answered; needs a deadline.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Param body body setFormAssignmentRemindRequest true "remind"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind [put]
+func (h *Handler) setFormAssignmentRemind(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	var req setFormAssignmentRemindRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err := h.useCase.SetEventFormAssignmentRemind(ctx, id, formID, assignmentID, req.Enabled, claims.UserID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"ok": true})
+}
+
+// remindFormAssignment godoc
+// @Summary Remind the people who have not answered a requirement
+// @Description Not those whose answer waits for a check, and not those reminded in the last hours. Answers how many were written to.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind [post]
+func (h *Handler) remindFormAssignment(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	reminded, err := h.useCase.RemindEventFormAssignment(ctx, id, formID, assignmentID, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"Reminded": reminded})
 }
 
 // deleteFormAssignment godoc

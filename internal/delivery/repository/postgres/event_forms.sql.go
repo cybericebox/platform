@@ -45,6 +45,197 @@ func (q *Queries) AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFo
 	return result.RowsAffected(), nil
 }
 
+const claimManualRequirementReminders = `-- name: ClaimManualRequirementReminders :many
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.id = $2
+               AND delivery.state IN ('pending', 'returned')
+               AND (delivery.reminded_at IS NULL OR delivery.reminded_at <= $1::timestamptz - make_interval(secs => $3::int))
+             ORDER BY delivery.form_version_id, delivery.user_id
+                 FOR UPDATE OF delivery)
+UPDATE event_form_deliveries delivery
+SET reminded_at = $1
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at
+`
+
+type ClaimManualRequirementRemindersParams struct {
+	NowAt           pgtype.Timestamptz `json:"now_at"`
+	AssignmentID    uuid.UUID          `json:"assignment_id"`
+	IntervalSeconds int32              `json:"interval_seconds"`
+}
+
+type ClaimManualRequirementRemindersRow struct {
+	UserID     uuid.UUID          `json:"user_id"`
+	EventID    uuid.UUID          `json:"event_id"`
+	FormTitle  string             `json:"form_title"`
+	DeadlineAt pgtype.Timestamptz `json:"deadline_at"`
+}
+
+// The reminder an organiser sends by hand: the people of one rule who have not answered, not reminded within the interval.
+func (q *Queries) ClaimManualRequirementReminders(ctx context.Context, arg ClaimManualRequirementRemindersParams) ([]ClaimManualRequirementRemindersRow, error) {
+	rows, err := q.db.Query(ctx, claimManualRequirementReminders, arg.NowAt, arg.AssignmentID, arg.IntervalSeconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimManualRequirementRemindersRow{}
+	for rows.Next() {
+		var i ClaimManualRequirementRemindersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.EventID,
+			&i.FormTitle,
+			&i.DeadlineAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const claimNearRequirementReminders = `-- name: ClaimNearRequirementReminders :many
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN events event ON event.id = version.event_id
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.remind
+               AND assignment.deadline_at IS NOT NULL
+               AND assignment.deadline_at > $1
+               AND assignment.deadline_at <= $1::timestamptz + make_interval(secs => $2::int)
+               AND delivery.state IN ('pending', 'returned')
+               AND delivery.near_reminded_at IS NULL
+               AND COALESCE(event.manual_finished_at, event.finish_at) > $1
+             ORDER BY delivery.form_version_id, delivery.user_id
+             LIMIT $3
+                 FOR UPDATE OF delivery SKIP LOCKED)
+UPDATE event_form_deliveries delivery
+SET near_reminded_at = $1
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at
+`
+
+type ClaimNearRequirementRemindersParams struct {
+	NowAt         pgtype.Timestamptz `json:"now_at"`
+	WindowSeconds int32              `json:"window_seconds"`
+	LimitVal      int32              `json:"limit_val"`
+}
+
+type ClaimNearRequirementRemindersRow struct {
+	UserID     uuid.UUID          `json:"user_id"`
+	EventID    uuid.UUID          `json:"event_id"`
+	FormTitle  string             `json:"form_title"`
+	DeadlineAt pgtype.Timestamptz `json:"deadline_at"`
+}
+
+// The deliveries whose deadline is within the window, of requirements that ask for reminders, nobody has answered (an answer
+// that waits for a check is not written to): each is marked at once, so a delivery is reminded once.
+func (q *Queries) ClaimNearRequirementReminders(ctx context.Context, arg ClaimNearRequirementRemindersParams) ([]ClaimNearRequirementRemindersRow, error) {
+	rows, err := q.db.Query(ctx, claimNearRequirementReminders, arg.NowAt, arg.WindowSeconds, arg.LimitVal)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimNearRequirementRemindersRow{}
+	for rows.Next() {
+		var i ClaimNearRequirementRemindersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.EventID,
+			&i.FormTitle,
+			&i.DeadlineAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const claimOverdueRequirementReminders = `-- name: ClaimOverdueRequirementReminders :many
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN events event ON event.id = version.event_id
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.remind
+               AND assignment.deadline_at IS NOT NULL
+               AND assignment.deadline_at <= $1
+               AND delivery.state IN ('pending', 'returned')
+               AND delivery.overdue_reminded_at IS NULL
+               AND COALESCE(event.manual_finished_at, event.finish_at) > $1
+             ORDER BY delivery.form_version_id, delivery.user_id
+             LIMIT $2
+                 FOR UPDATE OF delivery SKIP LOCKED)
+UPDATE event_form_deliveries delivery
+SET overdue_reminded_at = $1
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at
+`
+
+type ClaimOverdueRequirementRemindersParams struct {
+	NowAt    pgtype.Timestamptz `json:"now_at"`
+	LimitVal int32              `json:"limit_val"`
+}
+
+type ClaimOverdueRequirementRemindersRow struct {
+	UserID     uuid.UUID          `json:"user_id"`
+	EventID    uuid.UUID          `json:"event_id"`
+	FormTitle  string             `json:"form_title"`
+	DeadlineAt pgtype.Timestamptz `json:"deadline_at"`
+}
+
+// The same for the deliveries whose deadline has passed, while the event still runs.
+func (q *Queries) ClaimOverdueRequirementReminders(ctx context.Context, arg ClaimOverdueRequirementRemindersParams) ([]ClaimOverdueRequirementRemindersRow, error) {
+	rows, err := q.db.Query(ctx, claimOverdueRequirementReminders, arg.NowAt, arg.LimitVal)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimOverdueRequirementRemindersRow{}
+	for rows.Next() {
+		var i ClaimOverdueRequirementRemindersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.EventID,
+			&i.FormTitle,
+			&i.DeadlineAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const completeEventFormDelivery = `-- name: CompleteEventFormDelivery :execrows
 UPDATE event_form_deliveries
 SET completed_at = $1,
@@ -100,13 +291,13 @@ const createEventFormAssignment = `-- name: CreateEventFormAssignment :one
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
     presentation, dismissible, gates, at, enabled, created_at, updated_at, review,
-    deadline_at, after_deadline, blocks_enabled, subject
+    deadline_at, after_deadline, blocks_enabled, subject, remind
 )
 VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8,
     $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18
+    $15, $16, $17, $18, $19
 )
 RETURNING id, event_id, form_id, trigger, audience, include_future_participants, presentation, dismissible, gates, at, enabled, created_at, updated_at, materialized_at, review, deadline_at, after_deadline, blocks_enabled, subject, remind, deleted_at
 `
@@ -130,6 +321,7 @@ type CreateEventFormAssignmentParams struct {
 	AfterDeadline             string             `json:"after_deadline"`
 	BlocksEnabled             bool               `json:"blocks_enabled"`
 	Subject                   string             `json:"subject"`
+	Remind                    bool               `json:"remind"`
 }
 
 func (q *Queries) CreateEventFormAssignment(ctx context.Context, arg CreateEventFormAssignmentParams) (EventFormAssignment, error) {
@@ -152,6 +344,7 @@ func (q *Queries) CreateEventFormAssignment(ctx context.Context, arg CreateEvent
 		arg.AfterDeadline,
 		arg.BlocksEnabled,
 		arg.Subject,
+		arg.Remind,
 	)
 	var i EventFormAssignment
 	err := row.Scan(
@@ -1713,6 +1906,38 @@ type SetEventFormAssignmentBlocksParams struct {
 func (q *Queries) SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setEventFormAssignmentBlocks,
 		arg.BlocksEnabled,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.EventID,
+		arg.FormID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setEventFormAssignmentRemind = `-- name: SetEventFormAssignmentRemind :execrows
+UPDATE event_form_assignments
+SET remind     = $1,
+    updated_at = $2
+WHERE id = $3
+  AND event_id = $4
+  AND form_id = $5
+  AND deleted_at IS NULL
+`
+
+type SetEventFormAssignmentRemindParams struct {
+	Remind    bool      `json:"remind"`
+	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+	FormID    uuid.UUID `json:"form_id"`
+}
+
+func (q *Queries) SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setEventFormAssignmentRemind,
+		arg.Remind,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.EventID,

@@ -19,7 +19,7 @@ func TestEventScopedTypes(t *testing.T) {
 	require.True(t, IsEventScoped(NotificationType(signalModel.TypeParticipantEventFinished)))
 	require.False(t, IsEventScoped(NotificationType(signalModel.TypeEventLabFailed)), "moderator mail stays platform")
 	require.True(t, IsEventScoped(NotificationType(signalModel.TypeParticipantEventResultsPublished)))
-	require.Len(t, EventScopedTypes(), 14)
+	require.Len(t, EventScopedTypes(), 17)
 	require.True(t, IsEventScoped(NotificationType(signalModel.TypeParticipantFairPlayDecision)))
 	require.True(t, IsEventScoped(NotificationType(signalModel.TypeParticipantFairPlayAnswer)))
 }

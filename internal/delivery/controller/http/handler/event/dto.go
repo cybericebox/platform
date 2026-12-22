@@ -306,6 +306,10 @@ type setFormAssignmentBlocksRequest struct {
 	ExpectedPeople int  `json:"ExpectedPeople"`
 }
 
+type setFormAssignmentRemindRequest struct {
+	Enabled bool `json:"Enabled"`
+}
+
 type reviewFormDeliveryRequest struct {
 	Reason string `json:"Reason"`
 }
