@@ -481,6 +481,9 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 if (!moderators) {
                     setSpend(current => spendAttempt(challenge, current));
                     onRejected?.();
+                } else if (choiceKind) {
+                    // The organizers' board has nothing to count, but a partial answer changes what the task shows.
+                    onRejected?.();
                 }
             }
         } catch (error) {
@@ -686,6 +689,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 {!theory && hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed || withdrawn} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
                 {withdrawn && <p className="event-cmodal__closed" role="status">{t("challenges.modal.withdrawn")}</p>}
+                {!theory && !solved && !accepted && (challenge.PartialPoints ?? 0) > 0 && <p className="ib-cmodal__hint" role="status">{tPlural("challenges.partial", challenge.PartialPoints!)}</p>}
                 {!theory && (solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
                 {!theory && !solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>

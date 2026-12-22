@@ -114,6 +114,15 @@ describe("table and solves options", () => {
         expect(liveTableSource(teams, {offset: 2}).offset).toBe(0);
     });
 
+    it("does not take a partly credited answer for a solve", () => {
+        const partial = {EventTeamID: id(2), EventChallengeID: id(102), ChallengeName: "Quiz", Points: 40, SolvedAt: "2026-10-20T07:10:00Z", Partial: true};
+        const timeline = [partial, ...results.Timeline];
+        expect(liveSolveItems(timeline, "first", 5).map(item => item.ChallengeName)).not.toContain("Quiz");
+        expect(liveSolveItems(timeline, "recent", 9)).toHaveLength(results.Timeline.length);
+        const facts = liveFacts(["solves", "solvedTasks", "firstBlood"], event, {...results, Timeline: timeline});
+        expect(facts).toEqual(liveFacts(["solves", "solvedTasks", "firstBlood"], event, results));
+    });
+
     it("lists the first solve of each task, newest first", () => {
         expect(liveSolveItems(results.Timeline, "first", 5).map(item => [item.EventTeamID, item.ChallengeName])).toEqual([[id(1), "Crypto: RSA Oracle"], [id(2), "Web: Login Bypass"]]);
         expect(liveSolveItems(results.Timeline, "recent", 2).map(item => item.SolvedAt)).toEqual(["2026-10-20T08:52:00Z", "2026-10-20T07:40:00Z"]);

@@ -217,6 +217,36 @@ describe("points table", () => {
         await waitFor(() => expect(server.putScoring).toHaveBeenCalledTimes(1));
     });
 
+    it("has partial points off and turns them on at once before the start", async () => {
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const partial = await screen.findByRole("switch", {name: "Часткові бали за вибір і відповідність"}) as HTMLInputElement;
+        expect(partial.checked).toBe(false);
+        expect(screen.getByText("Неправильні позначки віднімають бали; якщо позначити все, балів не буде.")).toBeTruthy();
+        fireEvent.click(partial);
+        await waitFor(() => expect(partial.checked).toBe(true));
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(partial.matches(":disabled")).toBe(false);
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({PartialPoints: true})));
+        server.put.mockReset();
+    });
+
+    it("asks before turning partial points on in a started event", async () => {
+        server.status = "started";
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const partial = await screen.findByRole("switch", {name: "Часткові бали за вибір і відповідність"}) as HTMLInputElement;
+        fireEvent.click(partial);
+        fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", {name: "Скасувати"}));
+        expect(partial.checked).toBe(false);
+        expect(server.put).not.toHaveBeenCalled();
+        fireEvent.click(partial);
+        fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({PartialPoints: true})));
+        expect(partial.checked).toBe(true);
+        server.put.mockReset();
+    });
+
     it("takes the minimum as a percent of the maximum in dynamic scoring", async () => {
         server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
         renderPage(); await screen.findByRole("spinbutton", {name: "Легка"});

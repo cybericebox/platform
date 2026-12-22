@@ -44,6 +44,8 @@ export const ManageConfigSchema = z.object({
     MaxFlagAttempts: attemptLimit,
     // The same for choice and matching tasks, where guessing is cheap (1 on a new event). A task can override it.
     MaxChoiceAttempts: attemptLimit,
+    // Choice and matching tasks credit the right marks of a not fully right answer. A PUT without it keeps the saved value.
+    PartialPoints: z.boolean().optional(),
     // all_ready (competition): a task shows once ready for every team; as_ready (training): per team. Locked after the start.
     TaskRevealMode: z.enum(["all_ready", "as_ready"]).catch("all_ready"),
     // Participant countdown to the start, and to the finish during its last N minutes.
@@ -73,6 +75,7 @@ export function manageConfigInput(config: ManageConfig): ManageConfigInput {
         MaxTeamSize: config.MaxTeamSize, MinTeamSize: config.MinTeamSize, MaxTeams: config.MaxTeams,
         AllowPseudonyms: config.AllowPseudonyms,
         ShowDifficulty: config.ShowDifficulty, HintsDisabled: config.HintsDisabled, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, MaxChoiceAttempts: config.MaxChoiceAttempts, TaskRevealMode: config.TaskRevealMode,
+        ...(config.PartialPoints === undefined ? {} : {PartialPoints: config.PartialPoints}),
     };
 }
 export type ManageThemeInput = Pick<ManageConfig["Theme"], "Brand" | "Accent">;
