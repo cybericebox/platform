@@ -1907,8 +1907,9 @@ type Querier interface {
 	ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error)
 	ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error)
 	// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
-	// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one
-	// counts for nothing: only the newest answer of a task says where it stands.
+	// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
+	// for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
+	// (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
 	ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error)
 	// Includes balance-mode hint penalties (negative points) so the running
 	// total matches the scoreboard.

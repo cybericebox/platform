@@ -2216,6 +2216,11 @@ definitions:
       Decision:
         type: string
       Reason:
+        description: |-
+          Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
+          on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
+          stays internal.
+        maxLength: 1000
         type: string
       SeenDecisionID:
         description: |-
@@ -7282,10 +7287,11 @@ definitions:
         type: integer
       Closed:
         type: boolean
-      CoverFileID:
+      CoverURL:
         description: |-
-          CoverFileID is the cover picture of the big task the task belongs to, null when it has none; it is downloaded
-          from the same route as the files (teams/challenges/{challengeID}/files/{fileID}), also while the task is locked.
+          CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected
+          route as the files of the task, so it is served only for a task that is on the board, a locked or closed one
+          too); null when the big task has no cover.
         type: string
       EventChallengeID:
         type: string

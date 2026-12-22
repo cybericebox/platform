@@ -336,3 +336,29 @@ func TestReviewed_TwoReviewersCannotDecideTheSameAnswerAtOnce(t *testing.T) {
 		t.Fatalf("a decision that saw the latest verdict = %v, solved %v", err, f.solved(t))
 	}
 }
+
+func TestReviewed_AnAnnulledAnswerSaysNothingToTheTeam(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	f.decide(t, f.queue(t)[0].ID, challengeAttempt.DecisionAccepted)
+	if !f.solved(t) {
+		t.Fatal("accepted")
+	}
+	// The organizers annul the solve for their own reason: the team is not told it.
+	if _, err := f.uc.AnnulSolve(context.Background(), f.eventID, f.blueID, f.question, "suspicion of shared answers", f.ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if view := f.boardView(t); view.ReviewPending || view.ReviewReturnReason != nil {
+		t.Fatalf("board after an annulment = pending %v, reason %v; want neither", view.ReviewPending, view.ReviewReturnReason)
+	}
+	// A real return does carry the words.
+	if _, err := f.submit("another report"); err != nil {
+		t.Fatal(err)
+	}
+	f.decide(t, f.queue(t)[0].ID, challengeAttempt.DecisionRejected)
+	if view := f.boardView(t); view.ReviewReturnReason == nil || *view.ReviewReturnReason != "read it" {
+		t.Fatalf("board after a return = %v, want the reviewer's words", view.ReviewReturnReason)
+	}
+}

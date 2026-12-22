@@ -958,9 +958,10 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 }
 
 const listTeamReviewState = `-- name: ListTeamReviewState :many
-SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason, s.decided_at
+SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason
 FROM (SELECT DISTINCT ON (tc.event_challenge_id)
-             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, e.decided_at
+             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, a.correct AS automatic_correct,
+             EXISTS (SELECT 1 FROM challenge_attempt_decisions earlier WHERE earlier.challenge_attempt_id = a.id AND earlier.decision = 1) AS was_accepted
       FROM challenge_attempts a
       JOIN effective_challenge_attempts e ON e.id = a.id
       JOIN team_challenges tc ON tc.id = a.team_challenge_id
@@ -969,6 +970,7 @@ FROM (SELECT DISTINCT ON (tc.event_challenge_id)
         AND a.reviewed
       ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
 WHERE NOT s.effective_correct
+  AND (s.decision = 0 OR (s.decision = 2 AND NOT s.automatic_correct AND NOT s.was_accepted))
 `
 
 type ListTeamReviewStateParams struct {
@@ -980,12 +982,12 @@ type ListTeamReviewStateRow struct {
 	EventChallengeID uuid.UUID `json:"event_challenge_id"`
 	Pending          bool      `json:"pending"`
 	Reason           string    `json:"reason"`
-	DecidedAt        time.Time `json:"decided_at"`
 }
 
 // Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
-// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one
-// counts for nothing: only the newest answer of a task says where it stands.
+// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
+// for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
+// (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
 func (q *Queries) ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error) {
 	rows, err := q.db.Query(ctx, listTeamReviewState, arg.EventID, arg.EventTeamID)
 	if err != nil {
@@ -995,12 +997,7 @@ func (q *Queries) ListTeamReviewState(ctx context.Context, arg ListTeamReviewSta
 	items := []ListTeamReviewStateRow{}
 	for rows.Next() {
 		var i ListTeamReviewStateRow
-		if err := rows.Scan(
-			&i.EventChallengeID,
-			&i.Pending,
-			&i.Reason,
-			&i.DecidedAt,
-		); err != nil {
+		if err := rows.Scan(&i.EventChallengeID, &i.Pending, &i.Reason); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

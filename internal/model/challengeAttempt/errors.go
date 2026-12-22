@@ -16,6 +16,10 @@ var ErrAttemptInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeOb
 var ErrDecisionInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("Challenge attempt decision is invalid").WithDetailCode(21)
 
+// ErrDecisionReasonTooLong: the reason of a verdict is longer than MaxDecisionReasonRunes.
+var ErrDecisionReasonTooLong = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
+	WithMessage("Challenge attempt decision reason is too long").WithDetailCode(68)
+
 var ErrDecisionReasonRequired = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("Challenge attempt decision reason is required").WithDetailCode(22)
 

@@ -151,7 +151,10 @@ func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers b
 
 type decideSolutionAttemptRequest struct {
 	Decision string `json:"Decision"`
-	Reason   string `json:"Reason"`
+	// Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
+	// on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
+	// stays internal.
+	Reason string `json:"Reason" maxLength:"1000"`
 	// SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict
 	// now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, a reviewed
 	// answer must still have no verdict and any other answer is not checked.
