@@ -658,11 +658,19 @@ WITH doomed AS (
     LEFT JOIN event_participants p ON p.event_id = a.event_id AND p.user_id = a.user_id
     WHERE a.answers ?| event_form_sensitive_keys(v.form_id)
       AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz)
-        OR (p.status = 3 AND p.decided_at < sqlc.arg(before)::timestamptz))
+        OR (p.status = 3 AND p.decided_at < sqlc.arg(before)::timestamptz)
+        -- A permanent event: from the acceptance, or from the answer when it came later; a waiting application is kept.
+        OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+            AND (p.user_id IS NULL OR p.status = 2)
+            AND GREATEST(COALESCE(p.decided_at, p.created_at), a.submitted_at, a.sensitive_changed_at) < sqlc.arg(before)::timestamptz))
     LIMIT sqlc.arg(batch_size)
     FOR UPDATE OF a SKIP LOCKED)
 UPDATE event_form_answers a
-SET answers = a.answers - doomed.keys
+SET answers     = a.answers - doomed.keys,
+    erased_keys = ARRAY(SELECT DISTINCT k
+                        FROM unnest(a.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (a.erased_keys)
+                           OR (a.answers ? k AND a.answers -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
 FROM doomed
 WHERE a.form_version_id = doomed.form_version_id
   AND a.user_id = doomed.user_id
@@ -676,12 +684,18 @@ WITH doomed AS (
     JOIN event_team_field_configs c ON c.event_id = t.event_id
     JOIN events e ON e.id = t.event_id
     WHERE t.extra_fields ?| event_sensitive_keys(c.document)
-      AND e.lifecycle_configured
-      AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz
+      AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(before)::timestamptz)
+        OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+            AND t.admitted_at IS NOT NULL
+            AND GREATEST(t.admitted_at, t.sensitive_changed_at) < sqlc.arg(before)::timestamptz))
     LIMIT sqlc.arg(batch_size)
     FOR UPDATE OF t SKIP LOCKED)
 UPDATE event_teams t
-SET extra_fields = t.extra_fields - doomed.keys
+SET extra_fields = t.extra_fields - doomed.keys,
+    erased_keys  = ARRAY(SELECT DISTINCT k
+                        FROM unnest(t.erased_keys || doomed.keys) AS k
+                        WHERE k = ANY (t.erased_keys)
+                           OR (t.extra_fields ? k AND t.extra_fields -> k NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)))
 FROM doomed
 WHERE t.id = doomed.id;
 
@@ -709,7 +723,20 @@ WITH doomed AS (
                                                       WHERE p.event_id = af.event_id
                                                         AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
                                                         AND p.status = 3
-                                                        AND p.decided_at < sqlc.arg(before)::timestamptz)))
+                                                        AND p.decided_at < sqlc.arg(before)::timestamptz))
+            -- A permanent event: from the acceptance of the person or the team, or from the upload when it came later.
+            OR (e.lifecycle_configured AND e.finish_at IS NULL AND e.planned_finish_at IS NULL
+                AND ((af.scope IN ('participant', 'form') AND EXISTS (SELECT 1
+                        FROM event_participants p
+                        WHERE p.event_id = af.event_id
+                          AND p.user_id = CASE WHEN af.scope = 'form' THEN af.uploaded_by ELSE af.owner_id END
+                          AND p.status = 2
+                          AND GREATEST(COALESCE(p.decided_at, p.created_at), af.attached_at, af.created_at) < sqlc.arg(before)::timestamptz))
+                    OR (af.scope = 'team' AND EXISTS (SELECT 1
+                        FROM event_teams t
+                        WHERE t.id = af.owner_id
+                          AND t.admitted_at IS NOT NULL
+                          AND GREATEST(t.admitted_at, af.attached_at, af.created_at) < sqlc.arg(before)::timestamptz)))))
         LIMIT sqlc.arg(batch_size)
         FOR UPDATE OF af SKIP LOCKED)
     RETURNING f.file_id)

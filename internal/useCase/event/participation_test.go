@@ -34,7 +34,7 @@ func TestJoinEvent_RequiredParticipantFormNeedsCurrentAnswer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			q := postgresMocks.NewMockQuerier(ctrl)
+			q := newQuerierMock(ctrl)
 			allowJournal(q)
 			allowNonStaff(q)
 			uc := newUC(q)

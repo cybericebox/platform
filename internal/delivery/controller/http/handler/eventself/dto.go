@@ -273,9 +273,11 @@ type teamMemberResponse struct {
 	Pending     bool       `json:"Pending"`
 }
 type participantAnswersResponse struct {
-	Form     participantFormResponse `json:"Form"`
-	Answers  map[string]any          `json:"Answers"`
-	Editable bool                    `json:"Editable"`
+	Form    participantFormResponse `json:"Form"`
+	Answers map[string]any          `json:"Answers"`
+	// ErasedAnswers: questions whose answers were removed after their retention period; they are not asked again.
+	ErasedAnswers []string `json:"ErasedAnswers,omitempty"`
+	Editable      bool     `json:"Editable"`
 	// Missing lists the required fields the caller still has to fill;
 	// Blocking: solution submissions wait until they do.
 	Missing  []string `json:"Missing"`
@@ -290,7 +292,7 @@ func toParticipantAnswersResponse(v eventUseCase.OwnParticipantAnswersView) part
 	if missing == nil {
 		missing = []string{}
 	}
-	return participantAnswersResponse{Form: toParticipantFormResponse(v.Form), Answers: participantVisibleAnswers(v.Form.Document, v.Answers), Editable: v.Editable, Missing: missing, Blocking: v.Blocking}
+	return participantAnswersResponse{Form: toParticipantFormResponse(v.Form), Answers: participantVisibleAnswers(v.Form.Document, v.Answers), ErasedAnswers: v.ErasedAnswers, Editable: v.Editable, Missing: missing, Blocking: v.Blocking}
 }
 
 type scoreboardEntryResponse struct {
@@ -945,6 +947,7 @@ type ownTeamResponse struct {
 	JoinCodeExpiresAt *time.Time     `json:"JoinCodeExpiresAt"`
 	MemberCount       int32          `json:"MemberCount"`
 	ExtraFields       map[string]any `json:"ExtraFields"`
+	ErasedFields      []string       `json:"ErasedFields,omitempty"`
 	Role              int16          `json:"Role"`
 	Admitted          bool           `json:"Admitted"`
 	MinTeamSize       int32          `json:"MinTeamSize"`
@@ -963,7 +966,7 @@ type ownTeamResponse struct {
 }
 
 func toOwnTeamResponse(v eventUseCase.OwnTeamView) ownTeamResponse {
-	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, Role: int16(v.Role),
+	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, ErasedFields: v.ErasedFields, Role: int16(v.Role),
 		Admitted: v.Admitted, MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
 		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt, Notice: v.Notice, CanAppeal: v.CanAppeal}
 }

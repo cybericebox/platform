@@ -15,7 +15,6 @@ import (
 	"go.uber.org/mock/gomock"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
@@ -92,7 +91,7 @@ func TestSetOwnPseudonymRefusesAnotherRealName(t *testing.T) {
 }
 
 func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	q.EXPECT().GetEventClock(gomock.Any()).Return(time.Now(), nil).AnyTimes()
 	uc := newUC(q)
@@ -108,7 +107,7 @@ func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
 
 // A user who never joined the event gets the forbidden answer the lab routes give, not a 500 from «no rows».
 func TestListOwnChallengesForANonParticipantIsForbidden(t *testing.T) {
-	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	q := newQuerierMock(gomock.NewController(t))
 	allowJournal(q)
 	q.EXPECT().GetEventClock(gomock.Any()).Return(time.Now(), nil).AnyTimes()
 	uc := newUC(q)

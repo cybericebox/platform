@@ -56,7 +56,9 @@ func (u *EventUseCase) UpdateOwnParticipantAnswers(ctx context.Context, eventID,
 	}
 	// Without «required from everyone» a participant of an older version may
 	// keep the gaps in fields that did not exist when they answered.
-	validate := state.form.Form.ValidateAnswers
+	validate := func(values map[string]any) error {
+		return state.form.Form.ValidateAnswersAllowingGaps(values, state.erased)
+	}
 	if !state.form.Form.RequireExisting {
 		validate = func(values map[string]any) error {
 			return state.form.Form.ValidateAnswersKeepingGaps(values, state.answers)
@@ -76,6 +78,11 @@ func (u *EventUseCase) UpdateOwnParticipantAnswers(ctx context.Context, eventID,
 		return OwnParticipantAnswersView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update participant fields").Err()
 	}
 	state.answers = saved.Values
+	after, err := u.forms.ErasedRegistrationKeys(ctx, eventID, []uuid.UUID{userID})
+	if err != nil {
+		return OwnParticipantAnswersView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant answers").Err()
+	}
+	state.erased = after[userID]
 	return state.view(), nil
 }
 
@@ -96,13 +103,15 @@ type ownAnswersState struct {
 	form     eventFormRepo.Version
 	answers  map[string]any
 	editable bool
+	// erased are the questions whose answers were removed after their retention period.
+	erased []string
 }
 
 func (s ownAnswersState) view() OwnParticipantAnswersView {
 	answers := s.form.Form.AnswersForParticipant(s.answers)
-	missing := missingRequired(s.form.Form, answers)
+	missing := withoutErased(missingRequired(s.form.Form, answers), s.erased)
 	return OwnParticipantAnswersView{
-		Form: toParticipantFormView(s.form).ForParticipant(), Answers: answers, Editable: s.editable,
+		Form: toParticipantFormView(s.form).ForParticipant(), Answers: answers, ErasedAnswers: s.erased, Editable: s.editable,
 		Missing: missing, Blocking: blocksSubmissions(s.form.Form, missing),
 	}
 }
@@ -126,6 +135,10 @@ func (u *EventUseCase) ownParticipantAnswers(ctx context.Context, eventID, userI
 	if err != nil {
 		return ownAnswersState{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant answers").Err()
 	}
+	erased, err := u.forms.ErasedRegistrationKeys(ctx, eventID, []uuid.UUID{userID})
+	if err != nil {
+		return ownAnswersState{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get participant answers").Err()
+	}
 	e, err := u.events.GetByID(ctx, eventID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
@@ -133,5 +146,5 @@ func (u *EventUseCase) ownParticipantAnswers(ctx context.Context, eventID, userI
 		}
 		return ownAnswersState{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
 	}
-	return ownAnswersState{form: form, answers: latest[userID], editable: participantModel.AnswersEditable(e.Lifecycle.EffectiveFinishAt(), time.Now())}, nil
+	return ownAnswersState{form: form, answers: latest[userID], erased: erased[userID], editable: participantModel.AnswersEditable(e.Lifecycle.EffectiveFinishAt(), time.Now())}, nil
 }
