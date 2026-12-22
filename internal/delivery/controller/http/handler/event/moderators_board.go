@@ -2,7 +2,6 @@ package event
 
 import (
 	"encoding/json"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	"mime"
 	"net/http"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	utils "github.com/cybericebox/backend/internal/delivery/controller/http/utils"
 	"github.com/cybericebox/backend/internal/model/clientip"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/cybericebox/backend/pkg/pagination"

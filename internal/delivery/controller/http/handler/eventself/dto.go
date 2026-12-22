@@ -2,13 +2,13 @@ package eventself
 
 import (
 	"encoding/json"
-	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	"time"
 
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	siteBannerModel "github.com/cybericebox/backend/internal/model/siteBanner"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"

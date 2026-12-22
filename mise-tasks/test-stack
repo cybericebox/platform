@@ -88,6 +88,8 @@ EOF
 down() {
   [ -n "$state" ] || { echo "test-stack: give TEST_STACK_STATE" >&2; exit 2; }
   [ -d "$state" ] || exit 0
+  # Only a folder this script made is removed.
+  [ -f "$state/path" ] || { echo "test-stack: $state is not a folder of test-stack" >&2; exit 2; }
   if [ -f "$state/daemon.pid" ]; then kill "$(cat "$state/daemon.pid")" 2>/dev/null || true; fi
   if [ -f "$state/container" ]; then docker rm -f "$(cat "$state/container")" >/dev/null 2>&1 || true; fi
   rm -rf "$state"
