@@ -32,3 +32,11 @@ export function useAnalyticsFilters() {
     };
 }
 export type AnalyticsFilters = ReturnType<typeof useAnalyticsFilters>;
+
+// A link to another page of the analytics keeps the filters.
+export function withFilters(path: string, filters: AnalyticsFilters): string {
+    const query = new URLSearchParams();
+    for (const [name, value] of [["from", filters.period.from], ["to", filters.period.to], ["team", filters.team], ["task", filters.task]] as const) if (value) query.set(name, value);
+    const text = query.toString();
+    return text ? `${path}?${text}` : path;
+}

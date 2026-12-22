@@ -1,7 +1,8 @@
 "use client";
 
-import {AnalyticsOverview} from "@/components/event/manage/analytics/AnalyticsOverview";
+import {AnalyticsRun} from "@/components/event/manage/analytics/run/AnalyticsRun";
 
-export default function AnalyticsOverviewPage() {
-    return <AnalyticsOverview />;
+// «Хід заходу».
+export default function AnalyticsRunPage() {
+    return <AnalyticsRun />;
 }

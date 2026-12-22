@@ -88,17 +88,6 @@ export const AnalyticsMatrixSchema = z.object({
 });
 export type AnalyticsMatrix = z.infer<typeof AnalyticsMatrixSchema>;
 
-export const AnalyticsHeatmapSchema = z.object({
-    Hours: list(z.string()),
-    Teams: list(matrixTeamSchema),
-    Cells: list(z.object({TeamID: z.string(), HourAt: z.string(), Attempts: count, Opens: count, Solves: count, Activity: count})),
-    MaxActivity: count,
-    Period: periodSchema,
-    RefreshedAt: optionalTime,
-    Final: z.boolean().nullish().transform(value => value ?? false),
-});
-export type AnalyticsHeatmap = z.infer<typeof AnalyticsHeatmapSchema>;
-
 export const AnalyticsInactiveSchema = z.object({
     Minutes: count,
     AsOf: z.string(),
@@ -126,8 +115,6 @@ export const getAnalyticsScores = (eventID: string, period: AnalyticsPeriod, top
     analyticsRequest(eventID, `progress/scores${scoresQuery(period, top, teamIDs)}`, AnalyticsScoresSchema);
 export const getAnalyticsMatrix = (eventID: string, period: AnalyticsPeriod = wholeEvent) =>
     analyticsRequest(eventID, `progress/matrix${periodQuery(period)}`, AnalyticsMatrixSchema);
-export const getAnalyticsHeatmap = (eventID: string, period: AnalyticsPeriod = wholeEvent) =>
-    analyticsRequest(eventID, `progress/heatmap${periodQuery(period)}`, AnalyticsHeatmapSchema);
 export const getAnalyticsInactive = (eventID: string, minutes: number) =>
     analyticsRequest(eventID, `progress/inactive?minutes=${minutes}`, AnalyticsInactiveSchema);
 
