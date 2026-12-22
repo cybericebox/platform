@@ -135,6 +135,7 @@ PUT    /api/events/:id/manage/stages/:stageID | event(:id) | :stageID
 GET    /api/events/:id/manage/stages/:stageID/teams | event(:id) | :stageID
 PUT    /api/events/:id/manage/stages/:stageID/teams | event(:id) | :stageID
 POST   /api/events/:id/manage/stages/:stageID/teams/copy | event(:id) | :stageID
+GET    /api/events/:id/manage/stages/:stageID/teams/preview | event(:id) | :stageID
 DELETE /api/events/:id/manage/teams/:teamID | event(:id) | :teamID
 GET    /api/events/:id/manage/teams/:teamID | event(:id) | :teamID
 PUT    /api/events/:id/manage/teams/:teamID | event(:id) | :teamID

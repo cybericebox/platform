@@ -300,6 +300,60 @@ type scoreboardEntryResponse struct {
 	// TaskDone: the questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
 	TaskDone []int32 `json:"TaskDone,omitempty"`
 }
+
+// ratingScopeResponse is a part that counts in the overall rating at the moment of the read.
+type ratingScopeResponse struct {
+	PartID uuid.UUID `json:"PartID"`
+	// Name is the organizer's own text.
+	Name   string `json:"Name"`
+	Weight int32  `json:"Weight"`
+}
+
+// ratingPartResponse is the standing of a team in one part: the points, the rating 0..100 against the best counted team of the part
+// and the place inside the part. Points are 0 for a reader who sees totals only.
+type ratingPartResponse struct {
+	PartID uuid.UUID `json:"PartID"`
+	Points int64     `json:"Points"`
+	Rating float64   `json:"Rating"`
+	Place  int32     `json:"Place"`
+}
+
+// ratingRowResponse is a team of the overall rating: Rating 0..100 is the main number, Points are the points of the whole event beside it.
+type ratingRowResponse struct {
+	Place    int32     `json:"Place"`
+	TeamID   uuid.UUID `json:"TeamID"`
+	TeamName string    `json:"TeamName"`
+	// NameHidden: the participant's real name is withheld by the event's participants visibility (TeamName is empty).
+	NameHidden bool                 `json:"NameHidden"`
+	Rating     float64              `json:"Rating"`
+	Points     int64                `json:"Points"`
+	Parts      []ratingPartResponse `json:"Parts"`
+}
+
+// resultsRatingResponse is the overall rating of the event: the parts that count and the teams ranked by it.
+type resultsRatingResponse struct {
+	Scopes  []ratingScopeResponse `json:"Scopes"`
+	Entries []ratingRowResponse   `json:"Entries"`
+}
+
+func toResultsRatingResponse(v *eventUseCase.ResultsRatingView) *resultsRatingResponse {
+	if v == nil {
+		return nil
+	}
+	out := &resultsRatingResponse{Scopes: make([]ratingScopeResponse, 0, len(v.Scopes)), Entries: make([]ratingRowResponse, 0, len(v.Entries))}
+	for _, scope := range v.Scopes {
+		out.Scopes = append(out.Scopes, ratingScopeResponse{PartID: scope.PartID, Name: scope.Name, Weight: scope.Weight})
+	}
+	for _, row := range v.Entries {
+		item := ratingRowResponse{Place: row.Place, TeamID: row.TeamID, TeamName: row.TeamName, NameHidden: row.NameHidden, Rating: row.Rating, Points: row.Points, Parts: make([]ratingPartResponse, 0, len(row.Parts))}
+		for _, part := range row.Parts {
+			item.Parts = append(item.Parts, ratingPartResponse{PartID: part.PartID, Points: part.Points, Rating: part.Rating, Place: part.Place})
+		}
+		out.Entries = append(out.Entries, item)
+	}
+	return out
+}
+
 type ownScoreTimelineEntryResponse struct {
 	EventChallengeID uuid.UUID `json:"EventChallengeID"`
 	Points           int32     `json:"Points"`
@@ -361,6 +415,8 @@ type resultsSnapshotResponse struct {
 	Scene   string                 `json:"Scene,omitempty"`
 	Freeze  resultsFreezeResponse  `json:"Freeze"`
 	Display resultsDisplayResponse `json:"Display"`
+	// Rating is the overall rating of the event (the cumulative rating over its parts); absent while no part counts.
+	Rating *resultsRatingResponse `json:"Rating,omitempty"`
 }
 
 // resultsFreezeResponse: Applied tells whether this response is the frozen
@@ -547,7 +603,7 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 		bigTasks = append(bigTasks, bigTaskResultResponse{ID: task.ID, Name: task.Name, Total: task.Total, FirstTeamID: task.FirstTeamID})
 	}
 	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, BigTasks: bigTasks, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
-		Freeze: toResultsFreezeResponse(v.Freeze),
+		Freeze: toResultsFreezeResponse(v.Freeze), Rating: toResultsRatingResponse(v.Rating),
 		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
 			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}
 }

@@ -49,6 +49,7 @@ func TestGetResultsSnapshotFreezesAllTeamsIncludingOwn(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return([]postgres.ListEventScoreboardRow{
 		{TeamID: leader, TeamName: "Leader", Points: 300, Solved: 2}, {TeamID: second, TeamName: "Second", Points: 200, Solved: 1}, {TeamID: own, TeamName: "Own", Points: 100, Solved: 1},
 	}, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return([]postgres.ListEventScoreTimelineRow{
 		{EventTeamID: leader, Points: 300, SolvedAt: frozenAt.Add(-time.Hour)}, {EventTeamID: second, Points: 200, SolvedAt: frozenAt.Add(-50 * time.Minute)}, {EventTeamID: own, Points: 100, SolvedAt: frozenAt.Add(-40 * time.Minute)},
 	}, nil)
@@ -89,6 +90,7 @@ func TestGetResultsSnapshotShowsModeratorsLiveDataDuringFreeze(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false)
 	if err != nil || !got.Freeze.Active || got.Freeze.Applied {
@@ -110,6 +112,7 @@ func TestGetResultsSnapshotLiveScreenFollowsLiveFreeze(t *testing.T) {
 	teams := []postgres.ListEventScoreboardRow{{TeamID: uuid.Must(uuid.NewV7())}, {TeamID: uuid.Must(uuid.NewV7())}}
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return(teams, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 12, PublishedMaxPoints: 1450}, nil)
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
@@ -141,6 +144,7 @@ func TestGetResultsSnapshotLiveScreenFreezesForModerator(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 12}, nil)
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
@@ -181,6 +185,7 @@ func TestReplayLiveResultsRequiresFrozenSnapshot(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	replay, err := uc.ReplayLiveResults(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), 4, false)
 	if err != nil || !replay.SnapshotRequired || len(replay.Changes) != 0 || replay.FreezeKey == "" {
 		t.Fatalf("replay = %+v, %v", replay, err)
@@ -364,6 +369,7 @@ func TestGetResultsSnapshotPageHasNoTaskCount(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Times(0)
 
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, false)
@@ -386,6 +392,7 @@ func TestGetResultsSnapshotLiveScreenSurvivesTaskCountFailure(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 1, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return([]postgres.ListEventScoreboardRow{{TeamID: uuid.Must(uuid.NewV7())}}, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, errors.New("db down"))
 	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 

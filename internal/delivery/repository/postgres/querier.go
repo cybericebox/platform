@@ -1402,6 +1402,9 @@ type Querier interface {
 	// Preview runtime stays charged until cleanup confirms deletion, even beyond its lease.
 	ListEventPreviewResourceHolds(ctx context.Context, eventID uuid.NullUUID) ([]ResourceTestLabHold, error)
 	ListEventPreviewRuns(ctx context.Context, arg ListEventPreviewRunsParams) ([]EventPreviewRun, error)
+	// The overall rating of the event as of the cutoff (NULL: now); see the function event_rating_cells. The nil id is a team
+	// that takes part in no part; the epoch is "no solve".
+	ListEventRatingCells(ctx context.Context, arg ListEventRatingCellsParams) ([]ListEventRatingCellsRow, error)
 	// The latest registration answers of every participant outside the
 	// moderators team.
 	ListEventRegistrationAnswers(ctx context.Context, eventID uuid.UUID) ([]ListEventRegistrationAnswersRow, error)

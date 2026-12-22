@@ -29,10 +29,10 @@ func (q *Queries) CountEventStageSets(ctx context.Context, stageID uuid.NullUUID
 
 const createEventStage = `-- name: CreateEventStage :one
 INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, opens_with_event, closes_with_event, lab_retention_minutes,
-                          kind, start_mode, countdown_seconds, keep_readable, created_at, updated_at)
+                          kind, start_mode, countdown_seconds, keep_readable, rating_weight, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
- $9, $10, $11, $12, $13, $14)
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+ $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 `
 
 type CreateEventStageParams struct {
@@ -48,6 +48,7 @@ type CreateEventStageParams struct {
 	StartMode           int16       `json:"start_mode"`
 	CountdownSeconds    int32       `json:"countdown_seconds"`
 	KeepReadable        bool        `json:"keep_readable"`
+	RatingWeight        int16       `json:"rating_weight"`
 	CreatedAt           time.Time   `json:"created_at"`
 	UpdatedAt           time.Time   `json:"updated_at"`
 }
@@ -66,6 +67,7 @@ func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStagePara
 		arg.StartMode,
 		arg.CountdownSeconds,
 		arg.KeepReadable,
+		arg.RatingWeight,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -92,6 +94,7 @@ func (q *Queries) CreateEventStage(ctx context.Context, arg CreateEventStagePara
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }
@@ -116,7 +119,7 @@ func (q *Queries) DeleteEventStage(ctx context.Context, arg DeleteEventStagePara
 }
 
 const getEventStage = `-- name: GetEventStage :one
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 FROM event_stages
 WHERE id = $1
   AND event_id = $2
@@ -152,12 +155,13 @@ func (q *Queries) GetEventStage(ctx context.Context, arg GetEventStageParams) (E
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }
 
 const listEventStages = `-- name: ListEventStages :many
-SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+SELECT id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 FROM event_stages
 WHERE event_id = $1
 ORDER BY opens_at ASC, id ASC
@@ -195,6 +199,7 @@ func (q *Queries) ListEventStages(ctx context.Context, eventID uuid.UUID) ([]Eve
 			&i.SolvesVisibility,
 			&i.ShowOwnPoints,
 			&i.TeamDetail,
+			&i.RatingWeight,
 		); err != nil {
 			return nil, err
 		}
@@ -263,23 +268,24 @@ SET lab_retention_minutes=$1,name       = $2,
     planned_closes_at = $11,
     countdown_seconds = $12,
     keep_readable = $13,
-    participants_mode = $14,
-    solves_visibility = $15,
-    show_own_points = $16,
-    team_detail = $17,
-    updated_at = $18
-WHERE id = $19
-  AND event_id = $20
+    rating_weight = $14,
+    participants_mode = $15,
+    solves_visibility = $16,
+    show_own_points = $17,
+    team_detail = $18,
+    updated_at = $19
+WHERE id = $20
+  AND event_id = $21
   -- Taking the press back is a part of the statement: only while more than a second is left before T0 by the clock of
   -- the database, so a cancel and T0 cannot both happen.
-  AND (NOT $21::boolean
+  AND (NOT $22::boolean
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
   -- The button of a part is written against what was read: the row must still be the one that was read (optimistic
   -- lock), a press needs the part still unpressed, an extension needs its end still ahead, all by the database.
-  AND ($22::timestamptz IS NULL OR updated_at = $22::timestamptz)
-  AND (NOT $23::boolean OR started_at IS NULL)
-  AND (NOT $24::boolean OR closes_at > clock_timestamp())
-RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail
+  AND ($23::timestamptz IS NULL OR updated_at = $23::timestamptz)
+  AND (NOT $24::boolean OR started_at IS NULL)
+  AND (NOT $25::boolean OR closes_at > clock_timestamp())
+RETURNING id, event_id, name, opens_at, closes_at, created_at, updated_at, lab_retention_minutes, opens_with_event, closes_with_event, kind, start_mode, started_at, planned_opens_at, planned_closes_at, countdown_seconds, participants_mode, keep_readable, solves_visibility, show_own_points, team_detail, rating_weight
 `
 
 type UpdateEventStageParams struct {
@@ -296,6 +302,7 @@ type UpdateEventStageParams struct {
 	PlannedClosesAt     pgtype.Timestamptz `json:"planned_closes_at"`
 	CountdownSeconds    int32              `json:"countdown_seconds"`
 	KeepReadable        bool               `json:"keep_readable"`
+	RatingWeight        int16              `json:"rating_weight"`
 	ParticipantsMode    int16              `json:"participants_mode"`
 	SolvesVisibility    pgtype.Text        `json:"solves_visibility"`
 	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
@@ -324,6 +331,7 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		arg.PlannedClosesAt,
 		arg.CountdownSeconds,
 		arg.KeepReadable,
+		arg.RatingWeight,
 		arg.ParticipantsMode,
 		arg.SolvesVisibility,
 		arg.ShowOwnPoints,
@@ -359,6 +367,7 @@ func (q *Queries) UpdateEventStage(ctx context.Context, arg UpdateEventStagePara
 		&i.SolvesVisibility,
 		&i.ShowOwnPoints,
 		&i.TeamDetail,
+		&i.RatingWeight,
 	)
 	return i, err
 }

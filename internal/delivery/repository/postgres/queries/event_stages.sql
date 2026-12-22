@@ -1,8 +1,8 @@
 -- name: CreateEventStage :one
 INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, opens_with_event, closes_with_event, lab_retention_minutes,
-                          kind, start_mode, countdown_seconds, keep_readable, created_at, updated_at)
+                          kind, start_mode, countdown_seconds, keep_readable, rating_weight, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(opens_at), sqlc.arg(closes_at), sqlc.arg(opens_with_event), sqlc.arg(closes_with_event), sqlc.narg(lab_retention_minutes),
- sqlc.arg(kind), sqlc.arg(start_mode), sqlc.arg(countdown_seconds), sqlc.arg(keep_readable), sqlc.arg(created_at), sqlc.arg(updated_at))
+ sqlc.arg(kind), sqlc.arg(start_mode), sqlc.arg(countdown_seconds), sqlc.arg(keep_readable), sqlc.arg(rating_weight), sqlc.arg(created_at), sqlc.arg(updated_at))
 RETURNING *;
 
 -- name: GetEventStage :one
@@ -32,6 +32,7 @@ SET lab_retention_minutes=sqlc.narg(lab_retention_minutes),name       = sqlc.arg
     planned_closes_at = sqlc.narg(planned_closes_at),
     countdown_seconds = sqlc.arg(countdown_seconds),
     keep_readable = sqlc.arg(keep_readable),
+    rating_weight = sqlc.arg(rating_weight),
     participants_mode = sqlc.arg(participants_mode),
     solves_visibility = sqlc.narg(solves_visibility),
     show_own_points = sqlc.narg(show_own_points),

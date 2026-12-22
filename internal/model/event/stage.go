@@ -110,6 +110,8 @@ type Stage struct {
 	ParticipantsMode ParticipantsMode
 	// KeepReadable: the tasks of a closed part stay readable (no answers, no machines).
 	KeepReadable bool
+	// RatingWeight is the weight of the part in the overall rating of the event: a whole number 0..100, 0 keeps the part out.
+	RatingWeight int
 	// SolvesVisibility / ShowOwnPoints / TeamDetail override the event's visibility settings in this part; nil inherits.
 	SolvesVisibility *string
 	ShowOwnPoints    *bool
@@ -119,6 +121,12 @@ type Stage struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
+
+// DefaultRatingWeight makes the parts of an event equal in the overall rating; MaxRatingWeight bounds a weight.
+const (
+	DefaultRatingWeight = 1
+	MaxRatingWeight     = 100
+)
 
 // Window is the part as a start and an end for the start by the button.
 func (s Stage) Window() RunWindow {
@@ -234,7 +242,7 @@ func NewStage(eventID uuid.UUID, name string, dates StageDates, startAt time.Tim
 	}
 	return Stage{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, OpensAt: dates.OpensAt, ClosesAt: dates.ClosesAt,
 		OpensWithEvent: dates.OpensWithEvent, ClosesWithEvent: dates.ClosesWithEvent, CountdownSeconds: DefaultCountdownSeconds,
-		KeepReadable: true, CreatedAt: now, UpdatedAt: now}, nil
+		KeepReadable: true, RatingWeight: DefaultRatingWeight, CreatedAt: now, UpdatedAt: now}, nil
 }
 
 // SetRun sets the type, the start mode and the countdown of a part that has not been pressed. The type Attack-Defense is
@@ -308,8 +316,10 @@ type StageEdit struct {
 	StartMode        *StartMode
 	CountdownSeconds *int
 	KeepReadable     *bool
-	OpensWithEvent   *bool
-	ClosesWithEvent  *bool
+	// RatingWeight may change in every state of the part.
+	RatingWeight    *int
+	OpensWithEvent  *bool
+	ClosesWithEvent *bool
 	// CloseNow is "Close now" on an open stage: closes_at becomes now.
 	CloseNow bool
 }
@@ -323,6 +333,12 @@ type StageEdit struct {
 func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt *time.Time) (Stage, error) {
 	next := s
 	next.UpdatedAt = now
+	if edit.RatingWeight != nil {
+		if *edit.RatingWeight < 0 || *edit.RatingWeight > MaxRatingWeight {
+			return Stage{}, ErrEventStageRatingWeight.Err()
+		}
+		next.RatingWeight = *edit.RatingWeight
+	}
 	if edit.Name != nil {
 		name, err := cleanStageName(*edit.Name)
 		if err != nil {

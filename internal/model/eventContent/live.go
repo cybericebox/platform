@@ -216,7 +216,7 @@ var livePropTypes = map[string]map[string]string{
 	"chart": {"lines": "lines", "labels": "chart-labels"},
 	"table": {"rowsPerPage": "rows", "pageSeconds": "seconds", "pinTop": "pin-top", "columns": "table-columns", "limit": "limit", "offset": "table-offset",
 		"highlightTop": "highlight-top", "placeColors": "place-colors", "showBars": "boolean", "marker": "place-marker", "placeImages": "place-images",
-		"showLegend": "boolean", "barsAt": "bars-at", "showFlags": "boolean", "showInitials": "boolean", "showTasks": "boolean"},
+		"showLegend": "boolean", "barsAt": "bars-at", "showFlags": "boolean", "showInitials": "boolean", "showTasks": "boolean", "rating": "boolean"},
 	"ad_table":     {"columns": "text-list"},
 	"logos":        {"mode": "logo-mode", "title": "text", "logos": "logo-list", "items": "logo-items", "color": "logo-color", "speed": "speed", "paused": "boolean", "rows": "logo-rows"},
 	"solves":       {"rows": "rows", "mode": "solves-mode"},

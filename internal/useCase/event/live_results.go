@@ -60,6 +60,10 @@ type LiveResultsStream struct {
 	needs      eventContentModel.LiveDataNeeds
 	scene      string
 	scopeKnown bool
+	// parts is the set of parts that counted in the overall rating at the last tick: a part that begins by its schedule moves
+	// no revision, so a change of the set makes the client load its snapshot again.
+	parts      string
+	partsKnown bool
 }
 
 // LiveResultsSubscription replays the changes after a cursor, once per tick.
@@ -118,6 +122,12 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	needs, scene := s.scope.needsAt(policy, now, s.liveScreen)
 	changed := s.scopeKnown && (scene != s.scene || needs != s.needs)
 	s.needs, s.scene, s.scopeKnown = needs, scene, true
+	rated, parts, err := s.readsRating(ctx, shared.revision.Revision)
+	if err != nil {
+		return LiveResultsReplay{}, err
+	}
+	changed = changed || (s.partsKnown && parts != s.parts)
+	s.parts, s.partsKnown = parts, true
 	if changed {
 		return LiveResultsReplay{SnapshotRequired: true}, nil
 	}
@@ -158,6 +168,11 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	vis, own := policy.visibility(), policy.ownTeam()
 	for _, change := range changes {
 		replay.LastRevision = change.Revision
+		if rated && movesScore(change.Kind) {
+			// The overall rating moves with every score: this reader reloads instead of applying a delta.
+			reload = true
+			continue
+		}
 		if vis != everything && restrictedSolveChange(vis, own, change) {
 			// The change names a team and a task (or moves the own total): this reader gets a reload instead.
 			reload = true

@@ -42,6 +42,7 @@ func TestBlockTableAddsTheOwnTeamBelowItsLastPlace(t *testing.T) {
 		return rows, nil
 	}).AnyTimes()
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, nil).AnyTimes()
 
 	layout := eventContentModel.DefaultLiveLayout()

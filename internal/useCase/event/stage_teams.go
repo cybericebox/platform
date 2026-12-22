@@ -46,6 +46,9 @@ type SetStageTeamsInput struct {
 	Note string
 	// Confirm accepts that teams lose a part that is open now; without it such a change is refused with the list.
 	Confirm bool
+	// ReasonCode is why the teams are on the list: empty or manual, or top_of_rating when the organizer took the first places of the
+	// rating of the event or of a part from the preview.
+	ReasonCode string
 }
 
 // CopyStageTeamsInput fills the list of a part from another part: the teams that took part in it (sent an answer to one of
@@ -106,7 +109,15 @@ func (u *EventUseCase) SetStageTeams(ctx context.Context, eventID, stageID uuid.
 		if in.Mode == eventModel.ParticipantsEverybody {
 			return stageTeamsChoice{mode: in.Mode, reasonCode: "manual", confirm: true}, nil
 		}
-		return stageTeamsChoice{mode: in.Mode, teams: in.TeamIDs, reasonCode: "manual", note: in.Note, confirm: in.Confirm}, nil
+		code := in.ReasonCode
+		switch code {
+		case "":
+			code = "manual"
+		case "manual", "top_of_rating":
+		default:
+			return stageTeamsChoice{}, eventModel.ErrEventStageTeamsReason.Err()
+		}
+		return stageTeamsChoice{mode: in.Mode, teams: in.TeamIDs, reasonCode: code, note: in.Note, confirm: in.Confirm}, nil
 	})
 }
 
