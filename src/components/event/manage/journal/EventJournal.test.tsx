@@ -84,7 +84,8 @@ describe("the journal model", () => {
     });
     it("never shows a code it does not know raw: it says changed", () => {
         expect(text({decision: "automatic"}, {decision: "brand_new"})).toEqual(["Рішення: змінено"]);
-        expect(text({role: 1}, {role: 2})).toEqual(["Роль: змінено"]);
+        expect(text({role: 1}, {role: 7})).toEqual(["Роль: змінено"]);
+        expect(text({mode: 0}, {mode: 1})).toEqual(["Режим: змінено"]);
     });
     it("names a team by the label of the server, and a deleted one as deleted", () => {
         const a = ID(7), b = ID(8);

@@ -15,9 +15,99 @@ export const objectLabel = (type: string) => known(`manage.eventJournal.object.$
 const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase("uk-UA") + text.slice(1);
 export const factLabel = (key: string) => upperFirst(known(`manage.eventJournal.fact.${key}`, key.replaceAll("_", " ")));
 
-// Facts whose value is a code of a closed list: its word is in the catalog, and a code the catalog does not know is
-// never shown raw ("changed" says it).
-const CODE_KEYS = new Set(["decision", "open_mode", "role", "status", "mode", "participation", "registration", "board_view", "hint_charge_mode", "results_freeze_end_mode", "countdown_finish_mode", "participants_visibility", "scoreboard_visibility", "task_reveal_mode", "join_policy", "trigger", "blocks"]);
+// Facts whose value is a code of a closed list, and the codes the backend writes for each: every one has its word in the
+// catalog (a test holds it). A code that is not listed is shown as «changed», never raw.
+export const CODE_VALUES: Record<string, string[]> = {
+    participation: [
+        "0",
+        "1"
+    ],
+    registration: [
+        "0",
+        "1",
+        "2"
+    ],
+    scoreboard_visibility: [
+        "0",
+        "1",
+        "2"
+    ],
+    participants_visibility: [
+        "0",
+        "1",
+        "2"
+    ],
+    hint_charge_mode: [
+        "0",
+        "1"
+    ],
+    board_view: [
+        "list",
+        "tiles"
+    ],
+    task_reveal_mode: [
+        "all_ready",
+        "as_ready"
+    ],
+    countdown_finish_mode: [
+        "before_end",
+        "from_start"
+    ],
+    results_freeze_end_mode: [
+        "at_finish",
+        "manual"
+    ],
+    join_policy: [
+        "0",
+        "1"
+    ],
+    role: [
+        "0",
+        "1",
+        "2"
+    ],
+    start_mode: [
+        "0",
+        "1"
+    ],
+    kind: [
+        "0",
+        "1"
+    ],
+    decision: [
+        "accepted",
+        "rejected"
+    ],
+    open_mode: [
+        "0",
+        "1",
+        "2"
+    ],
+    status: [
+        "pending",
+        "approved",
+        "rejected",
+        "none"
+    ],
+    trigger: [
+        "registration_open_completed",
+        "registration_approval_submitted",
+        "event_finished",
+        "at_time",
+        "manual"
+    ],
+    blocks: [
+        "challenge.view",
+        "challenge.submit",
+        "lab.access"
+    ]
+};
+const CODE_KEYS = new Set(Object.keys(CODE_VALUES));
+// Facts whose number means different things in different entries (a stage's mode, a scoring mode): said as «changed».
+const OPAQUE_KEYS = new Set(["mode", "reason_code"]);
+
+// Every fact name the backend writes into the log, each with its word in the catalog (a test holds it).
+export const FACT_KEYS = ["version","enabled","required","team_id","published","hidden","role","captain_id","unmailed","title","status","solved","infrastructure_allowed","hint_costs_set","device","challenge_id","blocks","archive_at","admitted_manually","trigger","to_team","times_restored","times_lost","teams_formed","teams","tasks","sort_order","points","person","open_at","new_account","members","max_flag_attempts","left_event","invited","include_future","hints_enabled","hints_changed","formed","close_at","batch","assigned","archive_at_restored","attempts_rejected","fields_changed","name_changed","renamed","replaced_by","rows","captain","hints_disabled","after_count","allow_pseudonyms","board_view","countdown_finish_minutes","countdown_finish_mode","countdown_show_finish","countdown_show_start","footer_signature_changed","hint_charge_mode","lab_policy_changed","max_team_size","max_teams","min_team_size","participants_visibility","participation","preview_description_changed","preview_picture_changed","registration","results_banner_changed","results_chart_enabled","results_chart_teams","results_freeze_enabled","results_freeze_end_mode","results_freeze_minutes","results_live_freeze","results_opened","results_rows_limit","scoreboard_visibility","show_difficulty","stand_teardown_minutes","task_reveal_mode","theme_changed","available_from","finish_at","join_policy","manual_finish_at","publish_at","start_at","tag_changed","withdraw_at","floor_percent","forced","max_points","min_points","mode","open_mode","decision","accept_now","added_team_ids","removed_team_ids","closes_at","opens_at","closes_with_event","opens_with_event","keep_readable","kind","returnable","start_mode","reason_code","fields"];
 
 const isoTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const isID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,6 +127,7 @@ const UNKNOWN = Symbol("unknown");
 // One value in words, or UNKNOWN for a code the catalog has no word for. "" is the catalog's «nothing was set».
 function valueWord(key: string, value: unknown, labels: Labels): string | typeof UNKNOWN {
     if (value === null || value === undefined || value === "") return t("manage.eventJournal.none");
+    if (OPAQUE_KEYS.has(key)) return UNKNOWN;
     // «Automatic» is the answer before any verdict: nothing was set.
     if (key === "decision" && value === "automatic") return "";
     if (CODE_KEYS.has(key) && (typeof value === "string" || typeof value === "number")) {
