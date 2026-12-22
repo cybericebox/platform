@@ -1,0 +1,5 @@
+.staff-note{margin:var(--ib-1) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.staff-form{display:grid;gap:var(--ib-3)}
+.staff-who{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1) var(--ib-2)}
+.staff-who small{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.staff-until{display:inline-flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap}
