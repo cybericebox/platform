@@ -127,10 +127,46 @@ describe("theory", () => {
         expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-presentation");
     });
 
+    const see = () => act(async () => {watched.forEach(seen => seen());});
+    const file = "33333333-3333-4333-8333-333333333333";
+
+    it("watches nothing until every picture has loaded or failed", async () => {
+        api.read.mockResolvedValue(undefined);
+        open(theory([{type: "image", file_id: file, alt: "Схема"}, {type: "image", file_id: file, alt: "Друга"}, {type: "file", file_id: file, name: "access.log"}]));
+        await see();
+        expect(api.read).not.toHaveBeenCalled();
+        fireEvent.load(screen.getByRole("img", {name: "Схема"}));
+        await see();
+        expect(api.read).not.toHaveBeenCalled();
+        fireEvent.error(screen.getByRole("img", {name: "Друга"}));
+        await see();
+        expect(api.read).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts a provider's video when it is opened, not when it is scrolled past", async () => {
+        api.read.mockResolvedValue(undefined);
+        open(theory([embed]));
+        await see();
+        expect(api.read).not.toHaveBeenCalled();
+        await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Показати відео"}));});
+        expect(api.read).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts what cannot be played by scrolling to it", async () => {
+        api.read.mockResolvedValue(undefined);
+        open(theory([{...embed, video_id: "bad"}, {type: "video", file_id: file, title: "Фільм"}]));
+        await see();
+        expect(api.read).not.toHaveBeenCalled();
+        await act(async () => {fireEvent.error(document.querySelector("video")!);});
+        expect(screen.getAllByText("Відео недоступне")).toHaveLength(2);
+        await see();
+        expect(api.read).toHaveBeenCalledTimes(1);
+    });
+
     it("is marked read once, after every block and 80 % of a film", async () => {
         api.read.mockResolvedValue(undefined);
         open(theory([embed, {type: "video", file_id: "33333333-3333-4333-8333-333333333333", title: "Фільм"}]));
-        await act(async () => {watched.forEach(seen => seen());});
+        await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Показати відео"}));});
         expect(api.read).not.toHaveBeenCalled();
         const video = document.querySelector("video")!;
         const play = async (seconds: number) => {
