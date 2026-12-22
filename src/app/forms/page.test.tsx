@@ -32,6 +32,13 @@ describe("forms page: requirements", () => {
         expect(screen.getByText("Видалимо через 30 днів після заходу")).toBeTruthy();
         expect(screen.getByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
     });
+    it("counts the retention from the acceptance when the server says so", async () => {
+        api.pending.mockResolvedValue([pending()]);
+        api.own.mockResolvedValue(form({SensitiveAfterAcceptance: true}));
+        mount();
+        expect(await screen.findByText("Видалимо через 30 днів після прийняття заявки або пізнішої відповіді")).toBeTruthy();
+        expect(screen.queryByText("Видалимо через 30 днів після заходу")).toBeNull();
+    });
     it("a submitted answer waits for the organiser: no form, no send", async () => {
         api.pending.mockResolvedValue([pending({State: "submitted"})]);
         api.own.mockResolvedValue(form());
