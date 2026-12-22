@@ -45159,6 +45159,68 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.ratingPartResponse": {
+            "type": "object",
+            "properties": {
+                "PartID": {
+                    "type": "string"
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                }
+            }
+        },
+        "eventself.ratingRowResponse": {
+            "type": "object",
+            "properties": {
+                "NameHidden": {
+                    "description": "NameHidden: the participant's real name is withheld by the event's participants visibility (TeamName is empty).",
+                    "type": "boolean"
+                },
+                "Parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingPartResponse"
+                    }
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventself.ratingScopeResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "description": "Name is the organizer's own text.",
+                    "type": "string"
+                },
+                "PartID": {
+                    "type": "string"
+                },
+                "Weight": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventself.regenerateJoinCodeRequest": {
             "type": "object",
             "properties": {
@@ -45273,6 +45335,23 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.resultsRatingResponse": {
+            "type": "object",
+            "properties": {
+                "Entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingRowResponse"
+                    }
+                },
+                "Scopes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingScopeResponse"
+                    }
+                }
+            }
+        },
         "eventself.resultsSnapshotResponse": {
             "type": "object",
             "properties": {
@@ -45300,6 +45379,14 @@ const docTemplate = `{
                 "MaxPoints": {
                     "description": "MaxPoints: the points all published tasks can award at most (static\npoints or dynamic max), only on the live screen (view=live).",
                     "type": "integer"
+                },
+                "Rating": {
+                    "description": "Rating is the overall rating of the event (the cumulative rating over its parts); absent while no part counts.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.resultsRatingResponse"
+                        }
+                    ]
                 },
                 "Revision": {
                     "type": "integer"

@@ -156,8 +156,17 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 	}
 	reload := false
 	vis, own := policy.visibility(), policy.ownTeam()
+	rated, err := s.readsRating(ctx, shared.revision.Revision, now)
+	if err != nil {
+		return LiveResultsReplay{}, err
+	}
 	for _, change := range changes {
 		replay.LastRevision = change.Revision
+		if rated && movesScore(change.Kind) {
+			// The overall rating moves with every score: this reader reloads instead of applying a delta.
+			reload = true
+			continue
+		}
 		if vis != everything && restrictedSolveChange(vis, own, change) {
 			// The change names a team and a task (or moves the own total): this reader gets a reload instead.
 			reload = true

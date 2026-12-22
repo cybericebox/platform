@@ -45,6 +45,7 @@ func TestFrozenResultsVersionDescribesOnlyVisibleProjection(t *testing.T) {
 		q.EXPECT().ListEventScoreboard(gomock.Any(), params).Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Renamed", Points: 100, Solved: 1}}, nil),
 	)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil).Times(3)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	ctx := context.Background()
 	first, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {

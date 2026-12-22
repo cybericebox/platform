@@ -45,6 +45,7 @@ func TestHallRunsLiveWhileTheParticipantsBlockIsFrozen(t *testing.T) {
 		return []postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Blue", Points: points, Solved: 1}}, nil
 	}).AnyTimes()
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return([]postgres.ListEventScoreTimelineRow{{EventTeamID: team, Points: 100, SolvedAt: frozenAt.Add(-time.Hour)}}, nil).AnyTimes()
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 4, PublishedMaxPoints: 400}, nil).AnyTimes()
 

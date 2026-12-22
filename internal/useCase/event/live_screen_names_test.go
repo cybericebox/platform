@@ -33,6 +33,7 @@ func liveBoardNames(t *testing.T, visibility eventConfigModel.Visibility, access
 		{TeamID: uuid.Must(uuid.NewV7()), TeamName: "Frost", Points: 200},
 	}, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	if access.Screen {
 		access = resultsViaScreenLink(q, eventID)
 	}

@@ -14,6 +14,8 @@ type LiveDataNeeds struct {
 	// places (0 = all the rows).
 	Scoreboard     bool
 	ScoreboardRows int
+	// Rating: the overall rating of the event, to the same rows (a table widget with the prop "rating").
+	Rating bool
 	// TimelineTeams: the solves of the first N places (a chart draws them).
 	TimelineTeams int
 	// SolvesLast and SolvesFirst: the latest N solves, and the latest N first
@@ -97,6 +99,9 @@ func (l LiveLayout) DataNeeds(scene string) LiveDataNeeds {
 			case "table":
 				needs.Scoreboard, needs.Tasks = true, true
 				needs.BigTasks = needs.BigTasks || widget.boolProp("showTasks")
+				if widget.boolProp("rating") {
+					needs.Rating = true
+				}
 				offset, limit := 0, widget.intProp("limit", 0)
 				if widget.intProp("offset", 0) == 3 {
 					offset = 3

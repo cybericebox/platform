@@ -8495,6 +8495,48 @@ definitions:
         additionalProperties: {}
         type: object
     type: object
+  eventself.ratingPartResponse:
+    properties:
+      PartID:
+        type: string
+      Place:
+        type: integer
+      Points:
+        type: integer
+      Rating:
+        type: number
+    type: object
+  eventself.ratingRowResponse:
+    properties:
+      NameHidden:
+        description: 'NameHidden: the participant''s real name is withheld by the
+          event''s participants visibility (TeamName is empty).'
+        type: boolean
+      Parts:
+        items:
+          $ref: '#/definitions/eventself.ratingPartResponse'
+        type: array
+      Place:
+        type: integer
+      Points:
+        type: integer
+      Rating:
+        type: number
+      TeamID:
+        type: string
+      TeamName:
+        type: string
+    type: object
+  eventself.ratingScopeResponse:
+    properties:
+      Name:
+        description: Name is the organizer's own text.
+        type: string
+      PartID:
+        type: string
+      Weight:
+        type: integer
+    type: object
   eventself.regenerateJoinCodeRequest:
     properties:
       Expiry:
@@ -8582,6 +8624,17 @@ definitions:
       OpenedAt:
         type: string
     type: object
+  eventself.resultsRatingResponse:
+    properties:
+      Entries:
+        items:
+          $ref: '#/definitions/eventself.ratingRowResponse'
+        type: array
+      Scopes:
+        items:
+          $ref: '#/definitions/eventself.ratingScopeResponse'
+        type: array
+    type: object
   eventself.resultsSnapshotResponse:
     properties:
       BigTasks:
@@ -8605,6 +8658,11 @@ definitions:
           MaxPoints: the points all published tasks can award at most (static
           points or dynamic max), only on the live screen (view=live).
         type: integer
+      Rating:
+        allOf:
+        - $ref: '#/definitions/eventself.resultsRatingResponse'
+        description: Rating is the overall rating of the event (the cumulative rating
+          over its parts); absent while no part counts.
       Revision:
         type: integer
       Scene:

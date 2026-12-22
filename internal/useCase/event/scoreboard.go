@@ -128,8 +128,19 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 	if withTasks && vis.showsTaskProgress() {
 		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
 	}
+	// The overall rating of the event (the cumulative rating): one read per revision, cut to the same visibility.
+	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen); err != nil {
+		return ResultsSnapshotView{}, err
+	}
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)
+		if view.Rating != nil {
+			for i := range view.Rating.Entries {
+				if row := &view.Rating.Entries[i]; row.NameIsReal && (own == nil || *own != row.TeamID) {
+					row.TeamName, row.NameHidden = "", true
+				}
+			}
+		}
 	}
 	if freeze.Applied {
 		view.Revision = frozenResultsVersion(view)

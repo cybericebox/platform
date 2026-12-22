@@ -994,6 +994,8 @@ type ResultsSnapshotView struct {
 	Scene   string
 	Freeze  ResultsFreezeView
 	Display ResultsDisplayView
+	// Rating is the overall rating of the event; nil while no part counts.
+	Rating *ResultsRatingView
 }
 
 // ResultsFreezeView is the scoreboard freeze state. Applied tells whether the
