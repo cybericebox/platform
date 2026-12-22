@@ -95,7 +95,7 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                 {notice && <p className="ib-form__error" role="alert">{notice}</p>}
                 <p className="event-fairplay__meta"><span className="ib-tag ib-tag--sm">{levelLabel(data.Level)}</span> {t("manage.fairplay.opened", {time: when(data.OpenedAt)})}{data.Sequence > 1 ? ` · ${t("manage.fairplay.sequence", {number: data.Sequence})}` : ""}</p>
                 <section aria-labelledby="fp-facts"><h3 id="fp-facts">{t("manage.fairplay.facts")}</h3>
-                    <ul className="event-fairplay__facts">{data.Facts.map((fact, index) => <li key={index}><time dateTime={fact.At}>{when(fact.At)}</time> {factText(fact, {team: teamName, task, subject: subject?.Name ?? ""})}</li>)}</ul>
+                    <ul className="event-fairplay__facts">{data.Facts.map((fact, index) => <li key={index}><time dateTime={fact.At}>{when(fact.At)}</time> {factText(fact, {team: teamName, task, subject: subject?.Name ?? ""}, data.TextsErased)}</li>)}</ul>
                 </section>
                 {subject && related && <section aria-labelledby="fp-line"><h3 id="fp-line">{t("manage.fairplay.timeline", {a: subject.Name, b: related.Name})}</h3>
                     {timeline.isPending ? <EventLoading event={event} /> : timeline.isError ? <EventLoadError message={t("manage.fairplay.timelineFailed")} error={timeline.error} onRetry={() => void timeline.refetch()} /> :
@@ -107,8 +107,8 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
                     </table></div>}
                 </section>}
                 {data.Decisions.length > 0 && <section aria-labelledby="fp-decisions"><h3 id="fp-decisions">{t("manage.fairplay.decisions")}</h3>
-                    <ul className="event-fairplay__decisions">{data.Decisions.map((item, index) => <li key={index}><b>{outcomeLabel(item.Outcome)}</b> <time dateTime={item.DecidedAt}>{when(item.DecidedAt)}</time>{item.Kind === "revision" ? ` · ${t("manage.fairplay.revision")}` : ""}{item.Reason && <p>{item.Reason}</p>}</li>)}</ul>
-                    {data.TeamMessage && <p className="event-fairplay__message">{t("manage.fairplay.teamHeard", {text: data.TeamMessage})}</p>}
+                    <ul className="event-fairplay__decisions">{data.Decisions.map((item, index) => <li key={index}><b>{outcomeLabel(item.Outcome)}</b> <time dateTime={item.DecidedAt}>{when(item.DecidedAt)}</time>{item.Kind === "revision" ? ` · ${t("manage.fairplay.revision")}` : ""}{data.TextsErased ? <p className="event-fairplay__meta">{t("fairplay.textErased")}</p> : item.Reason && <p>{item.Reason}</p>}</li>)}</ul>
+                    {(data.TeamMessage || data.TextsErased && data.TeamNotifiedAt) && <p className="event-fairplay__message">{t("manage.fairplay.teamHeard", {text: data.TeamMessage || t("fairplay.textErased")})}</p>}
                 </section>}
                 {canDecide && data.Status !== "withdrawn" && !deciding && <div><button type="button" className="ib-btn" onClick={() => setRevising(true)}>{t("manage.fairplay.revise")}</button></div>}
                 {deciding && <form id="fp-decision-form" className="event-fairplay__form" onSubmit={submit} noValidate>
