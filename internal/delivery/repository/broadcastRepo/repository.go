@@ -227,7 +227,7 @@ func toBroadcast(row postgres.ListNotificationBroadcastsRow) (broadcastModel.Bro
 			EmailBody: row.EmailBody, EmailStyling: row.EmailStyling,
 			InAppTitle: row.InappTitle, InAppBody: row.InappBody, InAppLink: row.InappLink,
 		},
-		Audience: audience, RecipientCount: row.RecipientCount, SentCount: row.SentCount, FailedCount: row.FailedCount,
+		Audience: audience, RecipientCount: row.RecipientCount, SentCount: row.SentCount, FailedCount: row.FailedCount, SkippedCount: row.SkippedCount,
 		Status: broadcastModel.Status(row.Status), CreatedAt: row.CreatedAt,
 	}
 	if row.ScopeEventID.Valid {

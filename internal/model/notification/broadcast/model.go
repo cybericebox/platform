@@ -168,9 +168,11 @@ type Broadcast struct {
 	RecipientCount int32
 	SentCount      int64
 	FailedCount    int64
-	Status         Status
-	CreatedAt      time.Time
-	FinishedAt     *time.Time
+	// SkippedCount: recipients whose message was deliberately not sent (a reserved domain); not part of SentCount.
+	SkippedCount int64
+	Status       Status
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
 }
 
 // Recipient is one resolved audience member.
