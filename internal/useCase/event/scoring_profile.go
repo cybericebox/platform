@@ -81,7 +81,7 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: by, Action: eventJournalModel.ActionScoringUpdated,
 			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
-			Before: scoringFacts(profileBefore, forcedBefore, bonusBefore), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus)})
+			Before: scoringFacts(profileBefore, forcedBefore, bonusBefore, table), After: scoringFacts(e.ScoringProfile, e.ForceEventScoring, e.FirstSolveBonus, e.PointsByDifficulty)})
 	}); err != nil {
 		return EventScoringProfileView{}, err
 	}
@@ -99,8 +99,10 @@ func scoringProfileView(e eventModel.Event) EventScoringProfileView {
 		FirstSolveBonus: e.FirstSolveBonus, PointsByDifficulty: e.PointsByDifficulty, UpdatedAt: e.UpdatedAt}
 }
 
-func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32) eventJournalModel.Facts {
+func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32, table eventModel.PointsTable) eventJournalModel.Facts {
 	return eventJournalModel.Facts{"mode": int(p.Mode), "min_percent": int(p.MinPercent),
 		"floor_percent": int(p.FloorAtPercent), "forced": forced,
-		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2])}
+		"bonus_first": int(bonus[0]), "bonus_second": int(bonus[1]), "bonus_third": int(bonus[2]),
+		"points_elementary": int(table.Elementary), "points_trivial": int(table.Trivial), "points_easy": int(table.Easy),
+		"points_medium": int(table.Medium), "points_hard": int(table.Hard), "points_insane": int(table.Insane)}
 }

@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -76,5 +77,37 @@ func TestThePointsTableIsFixedAfterTheStart(t *testing.T) {
 				t.Fatalf("table after the start: %v", err)
 			}
 		})
+	}
+}
+
+// The journal says what the points table was and what it is now.
+func TestAChangeOfThePointsTableIsInTheJournal(t *testing.T) {
+	q := newFormGateMockWithoutJournal(gomock.NewController(t))
+	uc := newUC(q)
+	id := uuid.Must(uuid.NewV7())
+	e := notStartedEvent(id, time.Now())
+	q.EXPECT().GetEventByID(gomock.Any(), id).Return(e, nil).AnyTimes()
+	q.EXPECT().UpdateEventScoringProfile(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+	q.EXPECT().AdvanceEventResultRevision(gomock.Any(), gomock.Any()).AnyTimes()
+	q.EXPECT().CreateEventResultChange(gomock.Any(), gomock.Any()).AnyTimes()
+	var entry postgres.CreateEventJournalEntryParams
+	q.EXPECT().CreateEventJournalEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, arg postgres.CreateEventJournalEntryParams) error {
+		entry = arg
+		return nil
+	})
+	table := eventModel.DefaultPointsTable()
+	old := table.Hard
+	table.Hard = old + 100
+	if _, err := uc.UpdateEventScoringProfile(context.Background(), id, event.UpdateEventScoringProfileInput{
+		Profile: eventModel.ScoringProfile{Mode: eventModel.ScoringStatic}, PointsByDifficulty: &table,
+	}, uuid.Must(uuid.NewV7())); err != nil {
+		t.Fatal(err)
+	}
+	var before, after map[string]any
+	if json.Unmarshal(entry.Before, &before) != nil || json.Unmarshal(entry.After, &after) != nil {
+		t.Fatalf("facts: %s %s", entry.Before, entry.After)
+	}
+	if before["points_hard"] != float64(old) || after["points_hard"] != float64(old+100) {
+		t.Errorf("points_hard: %v -> %v", before["points_hard"], after["points_hard"])
 	}
 }
