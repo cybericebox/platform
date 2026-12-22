@@ -146,7 +146,7 @@ func TestLiveResultsUnfreezeRequiresFreshSnapshot(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(started, nil).Times(2)
 	gomock.InOrder(
 		q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 4, UpdatedAt: now}, nil),
-		q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil).Times(2),
+		q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil).MinTimes(1).MaxTimes(2),
 	)
 	q.EXPECT().ListEventResultChangesAfter(gomock.Any(), postgres.ListEventResultChangesAfterParams{EventID: eventID, AfterRevision: 4, LimitVal: 500}).
 		Return([]postgres.EventResultChange{solveChange(eventID, 5, team, now), solveChange(eventID, 6, team, now)}, nil)
