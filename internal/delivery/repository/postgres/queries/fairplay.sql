@@ -166,12 +166,12 @@ GROUP BY x.user_id, x.team_id, x.surface, x.network, y.network;
         'shared_wrong'::text AS reason
  FROM effective_challenge_attempts a
           JOIN team_challenges ta ON ta.id = a.team_challenge_id
-          JOIN effective_challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND b.judged_wrong
+          JOIN effective_challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND b.judged_wrong AND NOT b.automatic_correct
           JOIN team_challenges tb ON tb.id = b.team_challenge_id AND tb.event_challenge_id = ta.event_challenge_id
  WHERE a.event_id = sqlc.arg(event_id)
    AND a.created_at >= sqlc.arg(since)::timestamptz
    AND b.created_at >= sqlc.arg(since)::timestamptz
-   AND a.judged_wrong
+   AND a.judged_wrong AND NOT a.automatic_correct
    AND length(btrim(a.answer)) >= 6
    AND lower(btrim(a.answer)) = lower(btrim(b.answer))
  GROUP BY 1, 2

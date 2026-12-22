@@ -15,6 +15,7 @@ SELECT a.id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
        a.reviewed                                                                   AS reviewed,
+       a.automatic_correct                                                          AS automatic_correct,
        a.received_at
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id

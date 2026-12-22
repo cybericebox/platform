@@ -118,7 +118,7 @@ JOIN team_challenges tc ON tc.id = a.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = sqlc.arg(event_id) AND ee.status <> 2
 WHERE a.event_id = sqlc.arg(event_id)
-  AND a.judged_wrong
+  AND a.judged_wrong AND NOT a.automatic_correct
   AND a.received_at <= sqlc.arg(as_of)::timestamptz
 GROUP BY ec.id, ec.snapshot ->> 'name', lower(btrim(left(a.answer, 200)))
 HAVING count(DISTINCT a.event_team_id) >= sqlc.arg(min_teams)::bigint

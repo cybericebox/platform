@@ -233,7 +233,9 @@ type (
 		Correct         bool
 		// Reviewed: the answer is a text that a person reads. It is never a wrong answer: it waits, is credited or is returned.
 		Reviewed bool
-		At       time.Time
+		// AutomaticCorrect: the check took it for the right value, even if a person annulled the solve after. Not a wrong answer.
+		AutomaticCorrect bool
+		At               time.Time
 	}
 
 	// IntegrityRejection is a submission the platform refused.
@@ -606,7 +608,7 @@ func newIntegrityIndex(facts IntegrityFacts, sharedMinLength int) *integrityInde
 		sort.SliceStable(list, func(i, j int) bool { return list[i].At.Before(list[j].At) })
 		for _, a := range list {
 			norm := normalizeAnswer(a.Answer)
-			if a.Correct || a.Reviewed || utf8.RuneCountInString(norm) < sharedMinLength {
+			if a.Correct || a.Reviewed || a.AutomaticCorrect || utf8.RuneCountInString(norm) < sharedMinLength {
 				continue
 			}
 			key := wrongKey{a.ChallengeID, norm}
@@ -669,7 +671,7 @@ func (x *integrityIndex) sharedWrong(s IntegritySolve, th IntegrityThresholds) (
 	others := map[uuid.UUID]string{}
 	seen := map[string]bool{}
 	for _, a := range x.byTeamChallenge[s.TeamChallengeID] {
-		if a.Correct || a.Reviewed || a.At.After(s.SolvedAt) {
+		if a.Correct || a.Reviewed || a.AutomaticCorrect || a.At.After(s.SolvedAt) {
 			continue
 		}
 		norm := normalizeAnswer(a.Answer)
