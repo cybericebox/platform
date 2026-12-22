@@ -4,6 +4,7 @@ import {LabLifecycleSchema} from "@/api/labLifecycle";
 import {manageApiError, ManageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const optionalText = z.string().nullish().transform(value => value ?? "");
@@ -34,13 +35,13 @@ const snapshotSchema = z.object({
     Rescue: z.boolean().nullish().transform(value => value ?? false),
 });
 export const LiveDeviceSchema = z.object({
-    Name: z.string(), Ready: z.boolean().default(false), Reason: optionalText,
+    Name: z.string(), Ready: z.boolean().nullish().transform(value => value ?? false), Reason: optionalText,
     Scheduling: schedulingSchema.nullish().transform(value => value ?? null),
     Snapshot: snapshotSchema.nullish().transform(value => value ?? null),
 });
 export type LiveDevice = z.infer<typeof LiveDeviceSchema>;
 const liveSchema = z.object({
-    Phase: optionalText, Ready: z.boolean().default(false),
+    Phase: optionalText, Ready: z.boolean().nullish().transform(value => value ?? false),
     Queue: LabQueueSchema.nullish().transform(value => value ?? null),
     ImageWarning: optionalText, GroupImageWarning: optionalText,
     Devices: z.array(LiveDeviceSchema).nullish().transform(value => value ?? []),
@@ -59,8 +60,8 @@ const standQueueSchema = z.object({
     NodeStartingLabs: optionalNumber, Attempt: optionalNumber, RetryAt: optionalTime, WaitingSince: optionalTime,
 });
 const standSchema = z.object({
-    TeamID: id, TeamName: optionalText, Moderators: z.boolean().default(false), Status: StandStatusSchema,
-    Reason: optionalText, UpdatedAt: optionalTime, Generation: z.number().int().default(0),
+    TeamID: id, TeamName: optionalText, Moderators: z.boolean().nullish().transform(value => value ?? false), Status: StandStatusSchema,
+    Reason: optionalText, UpdatedAt: optionalTime, Generation: z.number().int().nullish().transform(value => value ?? 0),
     Labs: z.array(standLabSchema).nullish().transform(value => value ?? []),
     Queue: standQueueSchema.nullish().transform(value => value ?? null),
     // Some images of the stand are pulled by tag, not by digest.
@@ -85,7 +86,7 @@ export const ManageLabsSchema = z.object({
     TeardownDelayMinutes: z.number().int(),
     // When the first labs start deploying: the start minus the lead the platform computes from the workload.
     DeployAt: optionalTime, TeardownAt: optionalTime, ChallengesOpened: z.boolean(),
-    ModeratorVPNReady: z.boolean().default(false),
+    ModeratorVPNReady: z.boolean().nullish().transform(value => value ?? false),
     Summary: summarySchema,
     Prewarm: prewarmSchema.nullish().transform(value => value ?? null),
     Items: z.array(standSchema).nullish().transform(value => value ?? []),
@@ -96,8 +97,8 @@ const detailLabSchema = standLabSchema.extend({
 });
 export const StandDetailSchema = z.object({
     Group: ManagedGroupViewSchema.nullish().transform(value => value ?? null),
-    TeamID: id, TeamName: optionalText, Moderators: z.boolean().default(false), Status: StandStatusSchema, Reason: optionalText,
-    Generation: z.number().int().default(0), LaboratoriesAvailable: z.boolean().default(false),
+    TeamID: id, TeamName: optionalText, Moderators: z.boolean().nullish().transform(value => value ?? false), Status: StandStatusSchema, Reason: optionalText,
+    Generation: z.number().int().nullish().transform(value => value ?? 0), LaboratoriesAvailable: z.boolean().nullish().transform(value => value ?? false),
     Labs: z.array(detailLabSchema).nullish().transform(value => value ?? []),
 });
 export type StandDetail = z.infer<typeof StandDetailSchema>;
@@ -107,15 +108,15 @@ export type ManageLabs = z.infer<typeof ManageLabsSchema>;
 export type ManageLabsSettings = Pick<ManageLabs, "TeardownDelayMinutes">;
 
 export const ModeratorChallengeSchema = z.object({
-    ChallengeID: id, Name: optionalText, Readiness: z.enum(["preparing", "ready", "available"]),
+    ChallengeID: id, Name: optionalText, Readiness: z.enum(["preparing", "ready", "available"]).catch("preparing"),
     Lab: z.object({Status: LabStatusSchema}).nullable().default(null),
 });
 export type ModeratorChallenge = z.infer<typeof ModeratorChallengeSchema>;
 
 // A gateway of the lab (VPN or Internet), in the order of the lab spec. The participant answer has no reverse fields.
 export const labGatewaySchema = z.object({
-    Name: z.string(), Kind: z.enum(["vpn", "internet"]), CIDR: optionalText, Ready: z.boolean(),
-    ReverseConnections: z.boolean().optional(), Reverse: z.enum(["blocked", "allowed", "not_enforced"]).optional(),
+    Name: z.string(), Kind: z.enum(["vpn", "internet"]).catch("internet"), CIDR: optionalText, Ready: z.boolean(),
+    ReverseConnections: z.boolean().optional(), Reverse: z.enum(["blocked", "allowed", "not_enforced"]).optional().catch(undefined),
 });
 export type LabGateway = z.infer<typeof labGatewaySchema>;
 
@@ -123,13 +124,13 @@ export type LabGateway = z.infer<typeof labGatewaySchema>;
 const labAccessSchema = z.object({Device: optionalText, Port: z.number().int(), Protocol: optionalText, URL: optionalText, Address: z.string().nullish(), Login: z.string().nullish()});
 export const LabRuntimeSchema = z.object({
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
-    Phase: optionalText, Ready: z.boolean(), Queue: LabQueueSchema.nullish().transform(value => value ?? null), Gateways: z.array(labGatewaySchema),
+    Phase: optionalText, Ready: z.boolean(), Queue: LabQueueSchema.nullish().transform(value => value ?? null), Gateways: list(labGatewaySchema),
     Access: z.array(labAccessSchema).nullish().transform(value => value ?? []),
 });
 export type LabRuntime = z.infer<typeof LabRuntimeSchema>;
 
 const vpnSchema = z.object({Config: z.string().min(1)});
-const ownStandSchema = z.object({Status: StandStatusSchema, VPNReady: z.boolean().default(false)});
+const ownStandSchema = z.object({Status: StandStatusSchema, VPNReady: z.boolean().nullish().transform(value => value ?? false)});
 
 export const TEARDOWN_DELAY_RANGE = {min: 0, max: 10080} as const;
 

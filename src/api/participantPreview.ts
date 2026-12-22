@@ -4,6 +4,7 @@ import {readApiError, readRetryAfter} from "@/api/apiErrors";
 import {LabRuntimeSchema} from "@/api/manageLabs";
 import {hintSchema, ownBoardSchema, ParticipantChallengeError, solvesPageSchema, submissionSchema, type OwnChallenge} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 type PreviewTask = Pick<OwnChallenge, "EventChallengeID" | "PreviewSelectionID" | "PreviewTaskID">;
 export const previewBoardKey = (eventID: string | undefined) => ["event-participant-preview-board", eventID] as const;
@@ -54,15 +55,15 @@ export const resetPreviewRuns = (eventID: string) => request(eventID, "/runs", z
 // Ends one of the caller's own test labs (studio or preview) named by a test-lab cap refusal.
 export const stopOwnTestLab = (eventID: string, deployID: string) => request(eventID, `/labs/${encodeURIComponent(deployID)}`, z.undefined(), "DELETE");
 // The labs holding the caller's test-lab cap, from the refusal's context; EventID marks a participant-mode preview.
-const runningLabsSchema = z.array(z.object({ID: z.string(), Name: z.string().default(""), EventID: z.string().optional()}));
+const runningLabsSchema = list(z.object({ID: z.string(), Name: z.string().nullish().transform(value => value ?? ""), EventID: z.string().optional()}));
 export type RunningTestLab = z.infer<typeof runningLabsSchema>[number];
 export function runningTestLabs(context: Record<string, unknown> | undefined): RunningTestLab[] {
     const parsed = runningLabsSchema.safeParse(context?.running);
     return parsed.success ? parsed.data : [];
 }
 export const previewLabSchema = LabRuntimeSchema.extend({
-    ExpiresAt: z.string().nullish(), Expired: z.boolean().default(false), Removing: z.boolean().default(false),
-    VPNConnected: z.boolean().nullable().optional(), VPNProbeURL: z.string().default(""),
+    ExpiresAt: z.string().nullish(), Expired: z.boolean().nullish().transform(value => value ?? false), Removing: z.boolean().nullish().transform(value => value ?? false),
+    VPNConnected: z.boolean().nullable().optional(), VPNProbeURL: z.string().nullish().transform(value => value ?? ""),
 });
 export type PreviewLab = z.infer<typeof previewLabSchema>;
 export async function getPreviewLab(eventID: string, selectionID: string) {

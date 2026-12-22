@@ -3,6 +3,7 @@ import {readRetryAfter} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {formDocumentSchema} from "@/api/manageParticipantForm";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 export const genericFormSchema = z.object({
@@ -10,7 +11,7 @@ export const genericFormSchema = z.object({
     CurrentVersionID: id, Version: z.number().int(), Document: formDocumentSchema,
     CreatedAt: z.string(), UpdatedAt: z.string(),
     // The days after the event the answers to its sensitive questions are kept (0: it asks none).
-    SensitiveRetentionDays: z.number().int().default(0),
+    SensitiveRetentionDays: z.number().int().nullish().transform(value => value ?? 0),
 });
 const baseAnswerSchema = z.object({
     UserID: id, Name: z.string(), Email: z.string(), Answers: z.record(z.string(), z.unknown()),
@@ -32,7 +33,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>): 
 }
 
 export async function getManageGenericForms(eventID: string): Promise<ManageGenericForm[]> {
-    return request(eventID, "forms", z.array(genericFormSchema));
+    return request(eventID, "forms", list(genericFormSchema));
 }
 
 async function writeForm(eventID: string, path: string, method: "POST" | "PUT", input: ManageGenericFormInput): Promise<ManageGenericForm> {
@@ -54,5 +55,5 @@ export function updateManageGenericForm(eventID: string, formID: string, input: 
 }
 
 export async function getManageGenericFormAnswers(eventID: string, formID: string): Promise<ManageGenericFormAnswer[]> {
-    return request(eventID, `forms/${encodeURIComponent(formID)}/answers`, z.array(genericAnswerSchema));
+    return request(eventID, `forms/${encodeURIComponent(formID)}/answers`, list(genericAnswerSchema));
 }

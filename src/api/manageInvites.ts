@@ -2,6 +2,7 @@ import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import type {ParticipantAnswers} from "@/api/participantForm";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const nilUUID = "00000000-0000-0000-0000-000000000000";
 
@@ -34,7 +35,7 @@ async function post(eventID: string, path: string, payload: unknown): Promise<un
 // sendEmails false creates the same invitations without any email: people accept on the event site.
 export async function sendInvitations(eventID: string, entries: InvitationEntry[], teamID?: string, sendEmails = true): Promise<InvitationResult[]> {
     const path = teamID ? `teams/${encodeURIComponent(teamID)}/invitations` : "participants/invitations";
-    const data = z.object({Data: z.array(invitationResultSchema)}).parse(await post(eventID, path, {Entries: entries, SendEmails: sendEmails})).Data;
+    const data = z.object({Data: list(invitationResultSchema)}).parse(await post(eventID, path, {Entries: entries, SendEmails: sendEmails})).Data;
     return data.map(result => ({Email: result.Email, UserID: result.UserID === nilUUID ? null : result.UserID, Code: invitationCode(result)}));
 }
 
@@ -42,8 +43,8 @@ export type BatchTeamMember = {Email: string; FirstName?: string; LastName?: str
 export type BatchTeam = {Name: string; CaptainEmail: string; Members: BatchTeamMember[]; Fields?: ParticipantAnswers};
 
 const batchResultSchema = z.object({
-    Issues: z.array(z.object({Team: z.number().int(), Email: z.string().optional().default(""), Code: z.string()})),
-    Teams: z.array(z.object({ID: z.string().uuid(), Name: z.string(), Created: z.boolean()})),
+    Issues: list(z.object({Team: z.number().int(), Email: z.string().nullish().transform(value => value ?? ""), Code: z.string()})),
+    Teams: list(z.object({ID: z.string().uuid(), Name: z.string(), Created: z.boolean()})),
     Assigned: z.number().int(), Invited: z.number().int(), Unchanged: z.number().int(),
     NotSent: z.array(z.string()).nullish().transform(value => value ?? []),
 });

@@ -6,10 +6,11 @@ import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
 import type {ResultsAvailability} from "@/types/resultsAvailability";
 import {t} from "@/i18n/t";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const scoreboardEntrySchema = z.object({
-    Rank: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().optional(), Points: z.number().int(), Solved: z.number().int().default(0),
+    Rank: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().optional(), Points: z.number().int(), Solved: z.number().int().nullish().transform(value => value ?? 0),
     // The questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
     TaskDone: z.array(z.number().int()).optional(),
 }).transform(entry => entry.NameHidden ? {...entry, TeamName: t("scoreboard.nameHidden")} : entry);
@@ -17,9 +18,9 @@ const timelineEntrySchema = z.object({EventTeamID: id, EventChallengeID: id, Cha
 // The overall rating of the event: the parts that count (only those that have begun and have a weight) and the teams
 // ranked by it, each with its standing in every part it takes part in.
 const ratingSchema = z.object({
-    Scopes: z.array(z.object({PartID: id, Name: z.string(), Weight: z.number().int()})),
+    Scopes: list(z.object({PartID: id, Name: z.string(), Weight: z.number().int()})),
     Entries: z.array(z.object({
-        Place: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().default(false), Rating: z.number(), Points: z.number().int(),
+        Place: z.number().int(), TeamID: id, TeamName: z.string(), NameHidden: z.boolean().nullish().transform(value => value ?? false), Rating: z.number(), Points: z.number().int(),
         Parts: z.array(z.object({PartID: id, Points: z.number().int(), Rating: z.number(), Place: z.number().int()})).nullish().transform(value => value ?? []),
     })),
 });
@@ -27,13 +28,13 @@ const ratingSchema = z.object({
 const bigTaskSchema = z.object({ID: id, Name: z.string(), Total: z.number().int(), FirstTeamID: id.nullish()});
 export const freezeSchema = z.object({
     Enabled: z.boolean(), FrozenAt: z.string().nullable(), FinishAt: z.string().nullable(), OpenedAt: z.string().nullable(),
-    Active: z.boolean(), Applied: z.boolean().default(false),
-    BannerText: z.string().default(""), BannerLevel: z.enum(bannerLevels).default("warning"),
+    Active: z.boolean(), Applied: z.boolean().nullish().transform(value => value ?? false),
+    BannerText: z.string().nullish().transform(value => value ?? ""), BannerLevel: z.enum(bannerLevels).default("warning"),
 });
 const displaySchema = z.object({ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(), OwnPointsHidden: z.boolean().optional()});
 const noFreeze = {Enabled: false, FrozenAt: null, FinishAt: null, OpenedAt: null, Active: false, Applied: false, BannerText: "", BannerLevel: "warning" as const};
 export const resultsSnapshotSchema = z.object({
-    Revision: z.number().int(), Scoreboard: z.array(scoreboardEntrySchema), Timeline: z.array(timelineEntrySchema),
+    Revision: z.number().int(), Scoreboard: list(scoreboardEntrySchema), Timeline: list(timelineEntrySchema),
     TotalTeams: z.number().int().optional(),
     // The published tasks count: the live screen (view=live) only.
     Tasks: z.number().int().optional(),
@@ -46,7 +47,7 @@ export const resultsSnapshotSchema = z.object({
     // The big tasks of the progress columns of a table; absent unless a table shows them.
     BigTasks: z.array(bigTaskSchema).optional(),
     // The event state the cut was made for (a screen shows its own screen per state); absent for staff.
-    Scene: z.enum(["before", "running", "frozen", "finished"]).optional(),
+    Scene: z.enum(["before", "running", "frozen", "finished"]).optional().catch(undefined),
     Freeze: freezeSchema.default(noFreeze),
     Display: displaySchema.default({ChartEnabled: true, ChartTeams: 10, RowsLimit: null}),
 }).transform(value => ({...value, TotalTeams: value.TotalTeams ?? value.Scoreboard.length}));
@@ -108,8 +109,8 @@ export const moderatorTeamSchema = z.object({
     Rank: z.number().int().nullable(), TeamID: id, Name: z.string(), RealName: z.string(), Pseudonym: z.string().nullable(),
     Individual: z.boolean(), Hidden: z.boolean(),
     // The hidden moderators team: Name is empty, it has no rank.
-    Moderators: z.boolean().default(false), Admitted: z.boolean(), Points: z.number().int(), Solved: z.number().int(), LastSolveAt: z.string().nullable(),
-    Hints: z.number().int().default(0), HintPoints: z.number().int().default(0),
+    Moderators: z.boolean().nullish().transform(value => value ?? false), Admitted: z.boolean(), Points: z.number().int(), Solved: z.number().int(), LastSolveAt: z.string().nullable(),
+    Hints: z.number().int().nullish().transform(value => value ?? 0), HintPoints: z.number().int().nullish().transform(value => value ?? 0),
     Solves: z.array(z.object({ChallengeID: id, ChallengeName: z.string(), Points: z.number().int(), SolvedAt: z.string(), FirstBlood: z.boolean()})).default([]),
 });
 const moderatorResultsSchema = z.object({
@@ -117,7 +118,7 @@ const moderatorResultsSchema = z.object({
     // The participants read the board now: the event runs or finished and its results are not hidden.
     ParticipantsSee: z.boolean(),
     Counts: z.object({Ranked: z.number().int(), Hidden: z.number().int(), NotAdmitted: z.number().int()}),
-    Teams: z.array(moderatorTeamSchema),
+    Teams: list(moderatorTeamSchema),
 });
 export type ModeratorResults = z.infer<typeof moderatorResultsSchema>;
 export type ModeratorResultsTeam = z.infer<typeof moderatorTeamSchema>;
@@ -126,7 +127,7 @@ export type ModeratorResultsSolve = ModeratorResultsTeam["Solves"][number];
 const settingsSchema = z.object({
     ScoreboardVisibility: z.union([z.literal(0), z.literal(1), z.literal(2)]),
     FreezeEnabled: z.boolean(), FreezeMinutes: z.number().int(), FreezeEndMode: z.enum(["at_finish", "manual"]).default("at_finish"), LiveFreeze: z.boolean(),
-    FreezeBannerText: z.string().default(""), FreezeBannerLevel: z.enum(bannerLevels).default("warning"),
+    FreezeBannerText: z.string().nullish().transform(value => value ?? ""), FreezeBannerLevel: z.enum(bannerLevels).default("warning"),
     ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(),
     OpenedAt: z.string().nullable(), Freeze: freezeSchema,
 });

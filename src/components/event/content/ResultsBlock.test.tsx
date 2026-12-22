@@ -59,6 +59,14 @@ describe("ResultsBlock", () => {
         expect(screen.queryByTestId("canvas")).toBeNull();
     });
 
+    it("says the same calm line when the table itself is 404 before the results are opened", async () => {
+        api.screen.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Screen: {ID: "s", Name: "Main"}, Stages: []});
+        api.useResults.mockReturnValue({results: {data: undefined, isError: true, error: new ManageApiError(404, 31111)}, stream: "connecting"});
+        mount();
+        await waitFor(() => expect(screen.getByText(t("content.results.closed"))).toBeTruthy());
+        expect(screen.queryByRole("button", {name: /ще раз|Retry/i})).toBeNull();
+    });
+
     it("does not fetch in the editor preview", () => {
         api.useResults.mockReturnValue({results: {data: undefined, isError: false}, stream: "connecting"});
         mount({page: "results", preview: true});

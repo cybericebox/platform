@@ -18,6 +18,8 @@ export type Team = {
     admitted: boolean; admittedManually: boolean;
     // The roster is closed (formed); hidden from the ranking; the answers of the team form.
     formed: boolean; hidden: boolean; fields: Record<string, unknown>;
+    // The jury suspended or excluded the team (empty: neither).
+    standing: "" | "suspended" | "excluded";
 };
 
 export type AttentionKind = "mailFailed" | "mailNone" | "stale" | "teamSmall";
@@ -57,7 +59,7 @@ export function buildTeams(teams: ManageTeam[], people: Person[], fallbackMin: n
         return {
             id: team.ID, name: team.Name, captainID: team.CaptainID, members, pending, seats: team.MemberCount,
             min: team.MinTeamSize ?? fallbackMin, admitted: team.Admitted, admittedManually: team.AdmittedManually,
-            formed: !!team.Formed, hidden: team.Hidden, fields: team.ExtraFields,
+            formed: !!team.Formed, hidden: team.Hidden, fields: team.ExtraFields, standing: team.Standing,
         };
     });
 }

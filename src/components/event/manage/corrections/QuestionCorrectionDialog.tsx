@@ -23,6 +23,8 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const [mode, setMode] = useState<CorrectionMode>("keep");
     const [undoID, setUndoID] = useState("");
     const [reason, setReason] = useState("");
+    // The teams are told by default; the organizer may switch it off for this correction.
+    const [notify, setNotify] = useState(true);
     const [preview, setPreview] = useState<CorrectionPreview | null>(null);
     const [busy, setBusy] = useState<"" | "preview" | "apply">("");
     const [errors, setErrors] = useState<Fields>({});
@@ -60,7 +62,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
         if (!reason.trim()) { setErrors({reason: t("manage.corrections.reasonRequired")}); return; }
         setErrors({}); setNotice(""); setBusy("apply");
         try {
-            await applyCorrection(eventID, {...request(), Reason: reason.trim(), Fingerprint: preview.Fingerprint});
+            await applyCorrection(eventID, {...request(), Reason: reason.trim(), Fingerprint: preview.Fingerprint, Notify: notify});
             await Promise.all([queryClient.invalidateQueries({queryKey: ["event-manage-attempts", eventID]}), queryClient.invalidateQueries({queryKey: ["event-question-corrections", eventID]}), queryClient.invalidateQueries({queryKey: ["event-management-moderator-results", eventID]})]);
             toast.success(t("manage.corrections.done"));
             close();
@@ -76,7 +78,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     }
     function close() {
         if (busy) return;
-        setPreview(null); setReason(""); setAnswer(""); setErrors({}); setNotice(""); setKind("answer"); setMode("keep"); setUndoID("");
+        setPreview(null); setReason(""); setAnswer(""); setErrors({}); setNotice(""); setKind("answer"); setMode("keep"); setUndoID(""); setNotify(true);
         onClose();
     }
 
@@ -117,7 +119,8 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
                 {errors.answer && <p className="ib-field__error" role="alert">{errors.answer}</p>}
             </fieldset>}
         </form> : <form id="correction-confirm" className="event-correction" onSubmit={event => void confirm(event)} noValidate>
-            <PreviewBody preview={preview} />
+            <PreviewBody preview={preview} notify={notify} />
+            {preview.TeamsInformed > 0 && <label className="event-correction__notify"><input type="checkbox" checked={notify} onChange={event => setNotify(event.target.checked)} /> <span>{t("manage.corrections.notify")}</span></label>}
             <div className={`ib-field${errors.reason ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor="correction-reason">{t("manage.corrections.reason")}</label>
                 <textarea id="correction-reason" className="ib-input" rows={3} maxLength={MAX_CORRECTION_REASON} value={reason} aria-invalid={!!errors.reason} aria-describedby={errors.reason ? "correction-reason-error" : undefined} onChange={event => {setReason(event.target.value); setErrors({});}} />
@@ -133,8 +136,8 @@ export function correctionLine(item: Pick<Correction, "Kind" | "Answer" | "Mode"
     return t("manage.corrections.line.undo");
 }
 
-function PreviewBody({preview}: {preview: CorrectionPreview}) {
-    const facts = previewFacts(preview);
+function PreviewBody({preview, notify}: {preview: CorrectionPreview; notify: boolean}) {
+    const facts = previewFacts(notify ? preview : {...preview, TeamsInformed: 0});
     return <>
         {facts.length > 0 ? <ul className="event-correction__facts">{facts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p className="event-correction__nothing">{t("manage.corrections.nothing")}</p>}
         {preview.Teams.length > 0 && <CorrectionTable teams={preview.Teams} />}

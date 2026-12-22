@@ -5,6 +5,7 @@ import {requireApiOrigin} from "@/utils/origins";
 import {resultsSnapshotSchema, type ResultsBlockRef} from "./manageResults";
 import {PublicEventInfoSchema} from "@/types/publicEventInfo";
 import {t} from "@/i18n/t";
+import {list} from "@/api/wire";
 
 export const liveRefreshDefault = 5;
 export const liveRefreshOptions = [2, 3, 5, 10, 15, 20, 30];
@@ -22,7 +23,7 @@ const formatsSchema = z.record(z.string(), z.object({
     placements: z.array(z.object({id: z.string(), x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int()})).optional(),
 }));
 // A scene (liveScenes.ts): the canvas of one event state.
-const sceneSchema = z.object({grid: gridSchema, widgets: z.array(widgetSchema), formats: formatsSchema.optional()});
+const sceneSchema = z.object({grid: gridSchema, widgets: list(widgetSchema), formats: formatsSchema.optional()});
 // The look of one screen (liveBrand.ts): three colours, a picture with its
 // darkening and a logo; everything else on the screen is derived from them.
 const brandSchema = z.object({
@@ -37,7 +38,7 @@ const liveLayoutObject = z.object({
     // uppercase: every text of the screen in capitals.
     screen: z.object({width: z.number().int(), height: z.number().int(), anchor: z.enum(["full", "top-left"]), textScale: z.number(), safeArea: z.number().optional(), uppercase: z.boolean().optional()}),
     grid: gridSchema,
-    widgets: z.array(widgetSchema),
+    widgets: list(widgetSchema),
     // Results refresh on the open screen, 2–30 s; layouts stored before the
     // setting existed get the default.
     refreshSeconds: z.number().int().optional().transform(value => value || liveRefreshDefault),
@@ -116,7 +117,7 @@ const screenSummarySchema = z.object({
     Link: screenLinkInfoSchema.nullable().optional(),
 });
 export type LiveScreenSummary = z.infer<typeof screenSummarySchema>;
-const screensSchema = z.object({Screens: z.array(screenSummarySchema), Max: z.number().int(), LinksVisible: z.boolean()});
+const screensSchema = z.object({Screens: list(screenSummarySchema), Max: z.number().int(), LinksVisible: z.boolean()});
 export type LiveScreens = z.infer<typeof screensSchema>;
 const screenEditorSchema = screenSummarySchema.extend({Published: liveLayoutSchema, Draft: liveLayoutSchema.nullable()});
 export type LiveScreenEditor = z.infer<typeof screenEditorSchema>;
@@ -206,7 +207,7 @@ async function screenRequest<T>(path: string, token: string, schema: z.ZodType<T
 const liveStageSchema = z.object({Name: z.string(), OpensAt: z.string(), ClosesAt: z.string()});
 export const liveScreenByLinkSchema = z.object({
     Event: PublicEventInfoSchema, Layout: liveLayoutSchema, Screen: z.object({ID: z.string(), Name: z.string()}).optional(),
-    Stages: z.array(liveStageSchema),
+    Stages: list(liveStageSchema),
 });
 export const getLiveScreenByLink = (token: string) => screenRequest("", token, liveScreenByLinkSchema);
 export type LiveScreenByLink = Awaited<ReturnType<typeof getLiveScreenByLink>>;

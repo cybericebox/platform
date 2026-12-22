@@ -17,7 +17,7 @@ const itemSchema = z.object({
     EventTag: z.string().nullable().optional().transform(value => value ?? null),
     // Categories (absent on older backends).
     Type: z.string().optional(),
-    Category: z.enum(["requests", "personal", "activity"]).optional(),
+    Category: z.enum(["requests", "personal", "activity"]).optional().catch(undefined),
     ActionRequired: z.boolean().optional(),
     ResolvedAt: z.string().nullable().optional(),
     // An unknown future resolution still renders (the generic “Resolved” line).

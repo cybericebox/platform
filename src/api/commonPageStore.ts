@@ -7,7 +7,7 @@ import type {RenderClaims} from "@/utils/server/eventRenderGrant";
 import type {PublicResponse} from "./publicFetch";
 
 const pageSchema = z.object({Slug:z.string(),Title:z.string()});
-const manifestSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string().min(1).max(256), Audience:z.enum(["public","staff"]), Page:pageSchema, CacheUntil:z.number().int()});
+const manifestSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string().min(1).max(256), Audience:z.enum(["public","staff"]).catch("staff"), Page:pageSchema, CacheUntil:z.number().int()});
 const bundleSchema = z.object({Event:PublicEventInfoSchema, Revision:z.string(), Page:pageSchema.extend({Document:ContentDocumentSchema}), Variables:z.record(z.string(),ContentValueSchema),Images:z.record(z.string(),z.object({Width:z.number().int().positive(),Height:z.number().int().positive()})).default({})});
 export type CommonManifest = z.infer<typeof manifestSchema>;
 export type CommonBundle = z.infer<typeof bundleSchema>;

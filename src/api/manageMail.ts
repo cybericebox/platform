@@ -3,6 +3,7 @@ import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
 import {parseNumberInput} from "@/components/ui/EventNumberInput";
+import {list} from "@/api/wire";
 
 // W7 “Mail”: event sender and reply-to identity, start reminder,
 // optional event SMTP and the delivery journal (spec 2026-09-29 §6).
@@ -36,9 +37,9 @@ const smtpSchema = z.object({
 // The limits in effect for the event's own SMTP (saved, else none) and the
 // messages it delivered in the last 24 hours.
 const limitsSchema = z.object({
-    PerSecond: z.number().default(0), DailyQuota: z.number().int().default(0),
+    PerSecond: z.number().nullish().transform(value => value ?? 0), DailyQuota: z.number().int().nullish().transform(value => value ?? 0),
     PerSecondSource: z.enum(["saved", "env", "none"]).catch("none"), DailyQuotaSource: z.enum(["saved", "env", "none"]).catch("none"),
-    Used24h: z.number().int().default(0),
+    Used24h: z.number().int().nullish().transform(value => value ?? 0),
 });
 const partySchema = z.object({Name: z.string().nullable().transform(value => value ?? ""), Address: z.string().nullable().transform(value => value ?? "")});
 const identitySchema = z.object({Sender: partySchema, ReplyTo: partySchema});
@@ -57,12 +58,12 @@ const settingsSchema = z.object({
     Limits: limitsSchema.default({PerSecond: 0, DailyQuota: 0, PerSecondSource: "none", DailyQuotaSource: "none", Used24h: 0}),
 });
 const testResultSchema = z.object({
-    Sent: z.boolean(), Recipient: z.string().default(""), Transport: z.string().default(""), Error: z.string().default(""),
+    Sent: z.boolean(), Recipient: z.string().nullish().transform(value => value ?? ""), Transport: z.string().nullish().transform(value => value ?? ""), Error: z.string().nullish().transform(value => value ?? ""),
 });
 const text = z.string().nullish().transform(value => value ?? "");
 const targetSchema = z.object({
-    Channel: z.string(), Status: z.string(), Error: z.string().default(""), Attempts: z.number().int().default(0),
-    Transport: z.string().default(""), Recipient: z.string().default(""), FallbackError: z.string().default(""),
+    Channel: z.string(), Status: z.string(), Error: z.string().nullish().transform(value => value ?? ""), Attempts: z.number().int().nullish().transform(value => value ?? 0),
+    Transport: z.string().nullish().transform(value => value ?? ""), Recipient: z.string().nullish().transform(value => value ?? ""), FallbackError: z.string().nullish().transform(value => value ?? ""),
     // Machine class of the SMTP failure and its reply code; "" for old rows and non-SMTP errors.
     ErrorKind: text, ErrorCode: text, FallbackErrorKind: text, FallbackErrorCode: text,
     // For in-app targets Recipient is the user's email and RecipientName their name.
@@ -80,7 +81,7 @@ const journalItemSchema = z.object({
     Targets: z.array(targetSchema).nullable().optional().transform(value => value ?? []),
 });
 const journalPageSchema = z.object({
-    Total: z.number().int(), Items: z.array(journalItemSchema), NextCursor: z.string().nullable().optional(),
+    Total: z.number().int(), Items: list(journalItemSchema), NextCursor: z.string().nullable().optional(),
 });
 
 export type MailParty = z.infer<typeof partySchema>;

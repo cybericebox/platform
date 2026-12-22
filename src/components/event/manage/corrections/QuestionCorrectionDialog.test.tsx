@@ -43,8 +43,23 @@ describe("QuestionCorrectionDialog", () => {
         expect(api.apply).not.toHaveBeenCalled();
         fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Помилка в умові"}});
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
-        await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Answer: "ICE{ok}", Reason: "Помилка в умові", Fingerprint: "fp1"}));
+        await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", {ChallengeID: ID(9), Kind: "answer", Answer: "ICE{ok}", Reason: "Помилка в умові", Fingerprint: "fp1", Notify: true}));
         await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+    it("lets the organizer switch off the message to the teams, and says it is on by default", async () => {
+        api.preview.mockResolvedValue(preview());
+        api.apply.mockResolvedValue({ID: ID(7), Preview: preview()});
+        mount();
+        fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: "ICE{ok}"}});
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        const tick = await screen.findByLabelText("Повідомити команди") as HTMLInputElement;
+        expect(tick.checked).toBe(true);
+        fireEvent.click(tick);
+        // Switched off: nobody is told, so the line about the teams told goes away too.
+        expect(screen.queryByText("Про це дізнаються 2 команди")).toBeNull();
+        fireEvent.change(screen.getByLabelText("Причина"), {target: {value: "Помилка в умові"}});
+        fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
+        await waitFor(() => expect(api.apply).toHaveBeenCalledWith("e1", expect.objectContaining({Notify: false})));
     });
     it("needs the answer before the preview, with the error beside the field", async () => {
         mount();

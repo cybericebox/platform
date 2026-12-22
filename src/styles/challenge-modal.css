@@ -103,3 +103,4 @@ dialog.ib-cmodal:not([open]){display:none}
 .ib-cmodal__meta>*{flex:none}
 .ib-cmodal__flag .ib-input,.ib-cmodal__flag .ib-btn{height:36px}
 .ib-cmodal__file:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
+.event-task__last{overflow-wrap:anywhere}

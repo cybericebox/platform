@@ -6,12 +6,13 @@ import {ContentDocumentSchema, ContentValueSchema, ContentRichTextSchema, type C
 import {ContentVariableCatalogSchema} from "@/components/event/content/variableCatalog";
 import {requireApiOrigin} from "@/utils/origins";
 import {redirectToSecondFactor, SECOND_FACTOR_ENROLMENT_REQUIRED} from "@/utils/signInRedirect";
+import {list} from "@/api/wire";
 
 const themeSchema = EventThemeSchema;
 const optionalLimit = z.number().int().positive().nullable();
 
 export const LabPolicySchema = z.object({
-    SnapshotMode: z.enum(["skip", "required"]),
+    SnapshotMode: z.enum(["skip", "required"]).catch("skip"),
     MaxActiveLabsPerTeam: z.number().int().min(1).max(1000).nullable(),
     RetentionMinutes: z.number().int().min(0).max(10080),
 });
@@ -31,11 +32,11 @@ export const ManageConfigSchema = z.object({
     MinTeamSize: optionalLimit,
     MaxTeams: optionalLimit,
     // Admin-owned at event creation; read-only for moderators.
-    InfrastructureAllowed: z.boolean().default(false),
-    AllowPseudonyms: z.boolean().default(false),
-    ShowDifficulty: z.boolean().default(true),
+    InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false),
+    AllowPseudonyms: z.boolean().nullish().transform(value => value ?? false),
+    ShowDifficulty: z.boolean().nullish().transform(value => value ?? true),
     // Hides hints of every task; it can never force them on (each task decides).
-    HintsDisabled: z.boolean().default(false),
+    HintsDisabled: z.boolean().nullish().transform(value => value ?? false),
     // reward (default): unlocked hints reduce the solve's reward; balance: charged at unlock.
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),
     // Wrong flag submissions allowed per team and task; null = unlimited. A task can override it.
@@ -43,9 +44,9 @@ export const ManageConfigSchema = z.object({
     // all_ready (competition): a task shows once ready for every team; as_ready (training): per team. Locked after the start.
     TaskRevealMode: z.enum(["all_ready", "as_ready"]).catch("all_ready"),
     // Participant countdown to the start, and to the finish during its last N minutes.
-    ShowStartCountdown: z.boolean().default(true),
-    ShowFinishCountdown: z.boolean().default(true),
-    FinishCountdownMinutes: z.number().int().min(1).max(1440).default(10),
+    ShowStartCountdown: z.boolean().nullish().transform(value => value ?? true),
+    ShowFinishCountdown: z.boolean().nullish().transform(value => value ?? true),
+    FinishCountdownMinutes: z.number().int().min(1).max(1440).nullish().transform(value => value ?? 10),
     // before_end: the time-left countdown shows during the last N minutes; from_start: from the start of the current stage (of the event without stages).
     FinishCountdownMode: z.enum(["before_end", "from_start"]).catch("before_end"),
     Theme: themeSchema,
@@ -81,7 +82,7 @@ export const ManageLifecycleSchema = z.object({
     StartAt: z.string().nullable(),
     FinishAt: z.string().nullable(),
     WithdrawAt: z.string().nullable(),
-    Status: z.enum(["not_published", "published", "started", "finished", "withdrawn"]),
+    Status: z.enum(["not_published", "published", "started", "finished", "withdrawn"]).catch("not_published"),
     UpdatedAt: z.string(),
     Infrastructure: z.object({HasDynamicLabs: z.boolean(), LaboratoriesAvailable: z.boolean(), RequiresVPN: z.boolean(), CanStart: z.boolean(), Reason: z.string().nullable().optional()}),
 });
@@ -113,7 +114,7 @@ const PageNavigationSchema = z.union([z.literal(0), z.literal(1)]);
 // "first" | "challenges" | "results" | page ID | "" (keep the current place).
 export const ManagePageDraftSchema = z.object({
     Slug: z.string(), Title: z.string(), Document: ContentDocumentSchema,
-    Visibility: PageVisibilitySchema, Navigation: PageNavigationSchema, NavigationAfter: z.string().default(""),
+    Visibility: PageVisibilitySchema, Navigation: PageNavigationSchema, NavigationAfter: z.string().nullish().transform(value => value ?? ""),
 });
 // Top-level fields are the published version (a never-published page shows its
 // current content and PublishedAt null); Draft holds unpublished changes.
@@ -149,7 +150,7 @@ export async function manageApiError(response: Response): Promise<ManageApiError
 // InfrastructureAllowed is the admin's creation-time decision; it gates “Stands”.
 // CanExport: CSV exports and report downloads (owner, write moderators, platform admins; never a viewer).
 // Keys: the event keys the caller holds (absent from an older backend: then CanManage decides).
-const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().default(false), Keys: z.array(z.string()).optional()});
+const accessSchema = z.object({CanManage: z.boolean(), CanExport: z.boolean(), InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false), Keys: z.array(z.string()).optional()});
 const nameSchema = z.object({Name: z.string()});
 
 async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
@@ -249,7 +250,7 @@ export const putManageScoring = (eventID: string, input: ManageScoringInput) => 
 export const getManageContent = (eventID: string) => request(eventID, "content", ManageContentSchema);
 export const getManageContentVariables = (eventID: string) => request(eventID, "content/variables", ContentVariableCatalogSchema);
 export const getManagePage = (eventID: string, slug: string) => request(eventID, `pages/${encodeURIComponent(slug)}`, ManagePageSchema);
-export const getManagePages = (eventID: string) => request(eventID, "pages", z.array(ManagePageSchema));
+export const getManagePages = (eventID: string) => request(eventID, "pages", list(ManagePageSchema));
 // Create and save store a draft; only publish makes the page (with its settings
 // and navbar place) public.
 export const createManagePage = (eventID: string, page: ManagePageInput) => request(eventID, "pages", ManagePageSchema, "POST", page);

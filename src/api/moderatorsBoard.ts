@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {LabLifecycleSchema} from "@/api/labLifecycle";
 import {manageApiError} from "@/api/manage";
-import {challengeSchema, type OwnChallenge} from "@/api/participantChallenges";
+import {challengeSchema, lastAnswerSchema, type OwnChallenge} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
 
 // The hidden moderators team: managers solve tasks as a real (hidden) team, so
@@ -18,7 +18,9 @@ export async function getModeratorsBoard(eventID: string): Promise<OwnChallenge[
 }
 
 export const moderatorSubmissionSchema = z.object({
-    Correct: z.boolean(), FirstSolve: z.boolean().default(false),
+    Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
+    Pending: z.boolean().nullish().transform(value => value ?? false),
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
 export type ModeratorSubmission = z.infer<typeof moderatorSubmissionSchema>;

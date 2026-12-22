@@ -14,16 +14,16 @@ export const StageSchema = z.object({
     // A part started by its button has no time until it is planned or started (empty).
     OpensAt: stageTime, ClosesAt: stageTime,
     // Start: 0 by the schedule, 1 by the button (the dates are then the plan, kept after the press).
-    StartMode: z.number().int().default(0), StartedAt: z.string().nullish().transform(value => value ?? null),
-    CountdownSeconds: z.number().int().default(0),
-    OpensWithEvent: z.boolean().default(false), ClosesWithEvent: z.boolean().default(false),
+    StartMode: z.number().int().nullish().transform(value => value ?? 0), StartedAt: z.string().nullish().transform(value => value ?? null),
+    CountdownSeconds: z.number().int().nullish().transform(value => value ?? 0),
+    OpensWithEvent: z.boolean().nullish().transform(value => value ?? false), ClosesWithEvent: z.boolean().nullish().transform(value => value ?? false),
     LabRetentionMinutes: z.number().int().min(0).max(10080).nullish().transform(value => value ?? null),
-    State: z.enum(["upcoming", "open", "closed"]),
-    First: z.boolean().default(false), Last: z.boolean().default(false),
+    State: z.enum(["upcoming", "open", "closed"]).catch("upcoming"),
+    First: z.boolean().nullish().transform(value => value ?? false), Last: z.boolean().nullish().transform(value => value ?? false),
     // The lead the platform computes for the labs that open with this stage (0 when unknown): their deploy starts that long before OpensAt.
-    DeployLeadMinutes: z.number().int().default(0),
+    DeployLeadMinutes: z.number().int().nullish().transform(value => value ?? 0),
     // The weight of the part in the overall rating of the event: 0 keeps it out.
-    RatingWeight: z.number().int().min(0).max(100).default(1),
+    RatingWeight: z.number().int().min(0).max(100).nullish().transform(value => value ?? 1),
 });
 export type ManageStage = z.infer<typeof StageSchema>;
 export type StageState = ManageStage["State"];
@@ -49,8 +49,8 @@ export const setExerciseStage = (eventID: string, attachmentID: string, stageID:
 
 // Who takes part in a part: Mode 0 everybody, 1 the chosen teams. ReasonCode: manual | took_part | all_of_part | top_of_rating.
 export const StageTeamsSchema = z.object({
-    Mode: z.number().int(), Count: z.number().int().default(0),
-    Teams: z.array(z.object({TeamID: id, Name: z.string(), ReasonCode: z.string().default("manual")})).nullish().transform(value => value ?? []),
+    Mode: z.number().int(), Count: z.number().int().nullish().transform(value => value ?? 0),
+    Teams: z.array(z.object({TeamID: id, Name: z.string(), ReasonCode: z.string().nullish().transform(value => value ?? "manual")})).nullish().transform(value => value ?? []),
 });
 export type StageTeams = z.infer<typeof StageTeamsSchema>;
 export const getStageTeams = (eventID: string, stageID: string) => request(eventID, `stages/${encodeURIComponent(stageID)}/teams`, StageTeamsSchema);
@@ -64,9 +64,9 @@ export const RatingPreviewSchema = z.object({
     FromPartID: id.nullish().transform(value => value ?? null),
     Teams: z.array(previewTeam).nullish().transform(value => value ?? []),
     TiedAtBoundary: z.array(previewTeam).nullish().transform(value => value ?? []),
-    Total: z.number().int().default(0),
+    Total: z.number().int().nullish().transform(value => value ?? 0),
     // The results are frozen for the participants: this list is as of now, not as of the freeze.
-    ResultsFrozen: z.boolean().default(false),
+    ResultsFrozen: z.boolean().nullish().transform(value => value ?? false),
 });
 export type RatingPreview = z.infer<typeof RatingPreviewSchema>;
 export type RatingPreviewTeam = RatingPreview["Teams"][number];

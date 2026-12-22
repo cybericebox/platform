@@ -17,14 +17,14 @@ export const hintLevelSchema = z.enum(HINT_LEVELS).catch("nudge");
 // Cost is what the team pays now, or what it paid. Level comes only on the
 // moderators board; participants never receive it (default fills the gap).
 export const hintSchema = z.object({
-    ID: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int().default(0), Unlocked: z.boolean().default(false),
+    ID: z.string(), Level: hintLevelSchema.default("nudge"), Cost: z.number().int().nullish().transform(value => value ?? 0), Unlocked: z.boolean().nullish().transform(value => value ?? false),
     Content: z.string().nullish().transform(value => value ?? null),
     UnlockedAt: z.string().nullish().transform(value => value ?? null),
     UnlockedByName: z.string().nullish().transform(value => value ?? ""),
 });
 // A description placeholder as the exercise stores it (snake_case, like the rest of the snapshot).
 export const placeholderSchema = z.object({
-    key: z.string().default(""),
+    key: z.string().nullish().transform(value => value ?? ""),
     kind: z.string(),
     ip_reference: z.string().optional(),
     // gateway.subnet, and ip by a gateway: the name of the gateway device.
@@ -48,7 +48,8 @@ const snapshotSchema = z.object({
     attachments: z.array(attachmentSchema).nullish().transform(value => value ?? []),
     placeholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
 });
-const fileSchema = z.object({FileID: id, Name: z.string(), Size: z.number().int().default(0)});
+export const lastAnswerSchema = z.object({Answer: z.string(), Correct: z.boolean(), At: z.string(), ByName: z.string().nullish().transform(value => value ?? "")});
+const fileSchema = z.object({FileID: id, Name: z.string(), Size: z.number().int().nullish().transform(value => value ?? 0)});
 const prerequisiteSchema = z.object({EventChallengeID: id, Name: z.string(), Solved: z.boolean()});
 export const challengeSchema = z.object({
     PreviewSelectionID: z.string().optional(),
@@ -77,9 +78,9 @@ export const challengeSchema = z.object({
     GroupID: id.nullable(),
     GroupName: z.string(),
     GroupOrder: z.number().int(),
-    Infrastructure: z.boolean().default(false),
-    HintsEnabled: z.boolean().default(false),
-    Locked: z.boolean().default(false),
+    Infrastructure: z.boolean().nullish().transform(value => value ?? false),
+    HintsEnabled: z.boolean().nullish().transform(value => value ?? false),
+    Locked: z.boolean().nullish().transform(value => value ?? false),
     // Client-only, set by the test-mode board: why a locked card waits, and whether a launch is under way.
     LockedNote: z.string().optional(),
     LockedBusy: z.boolean().optional(),
@@ -87,7 +88,7 @@ export const challengeSchema = z.object({
     Files: z.array(fileSchema).nullish().transform(value => value ?? null),
     SolveCount: z.number().int().nullish().transform(value => value ?? null),
     Hints: z.array(hintSchema).nullish().transform(value => value ?? []),
-    HintCostTotal: z.number().int().default(0),
+    HintCostTotal: z.number().int().nullish().transform(value => value ?? 0),
     // The team's wrong submissions allowed on the task and what remains; null when unlimited or already solved.
     MaxAttempts: z.number().int().nullish().transform(value => value ?? null),
     AttemptsLeft: z.number().int().nullish().transform(value => value ?? null),
@@ -96,10 +97,14 @@ export const challengeSchema = z.object({
     // The stage of the task's set (null: the whole event). Closed: the stage closed (visible, no
     // submissions or hints).
     StageID: id.nullish().transform(value => value ?? null),
-    Closed: z.boolean().default(false),
+    Closed: z.boolean().nullish().transform(value => value ?? false),
     // A reviewed question: the answer waits for a person, or came back with the reviewer's words (null for accepted and annulled ones).
-    ReviewPending: z.boolean().default(false),
+    ReviewPending: z.boolean().nullish().transform(value => value ?? false),
     ReviewReturnReason: z.string().nullish().transform(value => value ?? null),
+    // The organizers withdrew the question: its text stays readable, it takes no answers and no hints.
+    Withdrawn: z.boolean().nullish().transform(value => value ?? false),
+    // The own team's newest answer to the task; null when the event hides it or there is none.
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
 });
 // A big task of the board (the exercise of the event): where it stands, what keeps it closed and how far the team is.
 // A closed task sends no story and no questions; Total may be null then, so nothing is given away.
@@ -110,14 +115,14 @@ export const bigTaskSchema = z.object({
     Story: z.unknown().nullish().transform(value => value ?? null),
     // A path of the API (/api/events/{e}/teams/exercises/{id}/cover): the address of the API goes in front. Only here, never on a question.
     CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
-    Order: z.number().int().default(0),
+    Order: z.number().int().nullish().transform(value => value ?? 0),
     State: z.enum(BIG_TASK_STATES).catch("open"),
     Reason: z.enum(BIG_TASK_REASONS).catch(""),
     OpensAt: z.string().nullish().transform(value => value ?? null),
     ClosesAt: z.string().nullish().transform(value => value ?? null),
     After: z.array(z.object({ID: id, Name: z.string()})).nullish().transform(value => value ?? []),
     Total: z.number().int().nullish().transform(value => value ?? null),
-    Solved: z.number().int().default(0),
+    Solved: z.number().int().nullish().transform(value => value ?? 0),
 });
 export type BigTaskInfo = z.infer<typeof bigTaskSchema>;
 // A page or a form the organizer marked «blocks until done», and what it blocks, as capabilities: challenge.view (the
@@ -126,7 +131,7 @@ export const BLOCKS_VIEW = "challenge.view";
 export const BLOCKS_SUBMIT = "challenge.submit";
 export const BLOCKS_LAB = "lab.access";
 export const blockingSchema = z.object({
-    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().default(""), Slug: z.string().default(""), Title: z.string().default(""),
+    Kind: z.enum(["page", "form"]).catch("page"), ID: z.string().nullish().transform(value => value ?? ""), Slug: z.string().nullish().transform(value => value ?? ""), Title: z.string().nullish().transform(value => value ?? ""),
     Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
 });
 export type BoardBlocking = z.infer<typeof blockingSchema>;
@@ -142,7 +147,7 @@ const boardStageSchema = z.object({
 // and does not imply that closing the stage finishes the event.
 const currentStageSchema = z.object({
     ID: id, Name: z.string(), OpensAt: z.string().nullish().transform(value => value ?? null),
-    EndsAt: z.string().nullish().transform(value => value ?? null), Last: z.boolean().default(false),
+    EndsAt: z.string().nullish().transform(value => value ?? null), Last: z.boolean().nullish().transform(value => value ?? false),
 });
 const optionalTime = z.string().nullish().transform(value => value ?? null);
 // The participant board: tasks plus the stage context. The clocks count against ServerNow; the board is refetched at NextChangeAt.
@@ -153,19 +158,25 @@ export const ownBoardSchema = z.object({
     BigTasks: z.array(bigTaskSchema).nullish().transform(value => value ?? []),
     Blocking: z.array(blockingSchema).nullish().transform(value => value ?? []),
     CurrentStage: currentStageSchema.nullish().transform(value => value ?? null),
+    // Between the press of the button of a part and its start: only the moment, no name and no task. Waiting: a part is open and the team is not in it.
+    Countdown: z.object({StartsAt: z.string()}).nullish().transform(value => value ?? null),
+    Waiting: z.boolean().nullish().transform(value => value ?? false),
     // The start of the next stage, only during a break.
     NextOpensAt: optionalTime,
     NextChangeAt: optionalTime,
 });
 export const submissionSchema = z.object({
-    Correct: z.boolean(), FirstSolve: z.boolean().default(false),
+    Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
+    // The question is checked by a person and the answer waits for the verdict: not wrong, not accepted yet.
+    Pending: z.boolean().nullish().transform(value => value ?? false),
+    LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });
-const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().default(false)})
+const solveSchema = z.object({TeamName: z.string(), NameHidden: z.boolean().optional(), SolvedAt: z.string(), Own: z.boolean(), FirstBlood: z.boolean().nullish().transform(value => value ?? false)})
     .transform(row => row.NameHidden ? {...row, TeamName: t("scoreboard.nameHidden")} : row);
 export const solvesPageSchema = z.object({
-    Total: z.number().int().default(0),
-    Frozen: z.boolean().default(false),
+    Total: z.number().int().nullish().transform(value => value ?? 0),
+    Frozen: z.boolean().nullish().transform(value => value ?? false),
     Items: z.array(solveSchema).nullish().transform(value => value ?? []),
     NextCursor: id.nullish().transform(value => value ?? null),
 });

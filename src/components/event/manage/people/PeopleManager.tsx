@@ -66,10 +66,12 @@ const reasonText = (reason: AdmissionReason) => tPlural("manage.people.admission
 // An admitted team says nothing; one that is not says why, in one line, from what the server returned.
 function AdmissionStatus({team}: {team: Team}) {
     const admission = teamAdmission(team);
-    if (admission === "admitted") return null;
-    if (admission === "manual") return <Status tone="dim">{t("manage.people.admission.manual")}</Status>;
+    // The jury's decision about the team stands beside its admission.
+    const standing = team.standing ? <Status tone="warn" icon="lock">{t(`manage.people.standing.${team.standing}`)}</Status> : null;
+    if (admission === "admitted") return standing;
+    if (admission === "manual") return <>{standing}<Status tone="dim">{t("manage.people.admission.manual")}</Status></>;
     const reasons = admissionReasons(team);
-    return <><Status tone="warn" icon="lock">{t("manage.people.admission.not")}</Status>{reasons.length > 0 && <small>{reasonText(reasons[0])}{reasons.length > 1 ? ` +${reasons.length - 1}` : ""}</small>}</>;
+    return <>{standing}<Status tone="warn" icon="lock">{t("manage.people.admission.not")}</Status>{reasons.length > 0 && <small>{reasonText(reasons[0])}{reasons.length > 1 ? ` +${reasons.length - 1}` : ""}</small>}</>;
 }
 
 export function PeopleManager() {
@@ -378,7 +380,7 @@ function TeamPanel({eventID, team, busy, may, onHidden, onSaved, onDelete, onFor
     return <>
         <div className="people-panel__head"><div><h2>{team.name}</h2><small>{tPlural("manage.people.seats", team.seats)}{team.min !== null ? ` · ${t("manage.people.min", {count: team.min})}` : ""}</small></div>
             <button className="ib-icon-btn ib-icon-btn--sm" type="button" onClick={onClose} aria-label={t("common.close")}><X size={16} aria-hidden="true" /></button></div>
-        <div className="people-panel__block">{admission !== "admitted" && <p><AdmissionStatus team={team} /></p>}
+        <div className="people-panel__block">{(admission !== "admitted" || !!team.standing) && <p><AdmissionStatus team={team} /></p>}
             <div className="people-acts">
                 {!team.formed && may.team && <button className="ib-btn" type="button" onClick={onForm}>{t("manage.people.action.form")}</button>}
                 {admission === "not" && may.team && <button className="ib-btn" type="button" disabled={busy.includes(team.id)} onClick={() => onAdmit(true)}>{t("manage.people.action.admit")}</button>}

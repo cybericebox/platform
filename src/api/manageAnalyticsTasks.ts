@@ -21,10 +21,10 @@ export type CalibrationVerdict = z.infer<typeof CalibrationVerdictSchema>;
 export const TaskRowSchema = z.object({
     ChallengeID: z.string(),
     Name: z.string(),
-    Difficulty: z.string().default(""),
+    Difficulty: z.string().nullish().transform(value => value ?? ""),
     Points: count,
     GroupID: z.string(),
-    GroupName: z.string().default(""),
+    GroupName: z.string().nullish().transform(value => value ?? ""),
     Attempts: count,
     Correct: count,
     TeamsTried: count,
@@ -33,7 +33,7 @@ export const TaskRowSchema = z.object({
     SolveRate: rate,
     MedianSinceStartSeconds: optionalSeconds,
     MedianSinceOpenSeconds: optionalSeconds,
-    FirstBloodTeam: z.string().default(""),
+    FirstBloodTeam: z.string().nullish().transform(value => value ?? ""),
     FirstBloodAt: optionalTime,
     HintsOpened: count,
     HintPoints: count,
@@ -42,7 +42,7 @@ export const TaskRowSchema = z.object({
 export type AnalyticsTaskRow = z.infer<typeof TaskRowSchema>;
 
 const GroupRowSchema = z.object({
-    GroupID: z.string(), GroupName: z.string().default(""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
+    GroupID: z.string(), GroupName: z.string().nullish().transform(value => value ?? ""), Tasks: count, Attempts: count, TeamsTried: count, Solves: count, SolveRate: rate,
 });
 export type AnalyticsGroupRow = z.infer<typeof GroupRowSchema>;
 
@@ -60,7 +60,7 @@ export const AnalyticsTaskDetailSchema = z.object({
     HintEffect: z.object({With: hintGroupSchema, Without: hintGroupSchema}),
     Period: periodSchema,
     RefreshedAt: optionalTime,
-    Final: z.boolean().default(false),
+    Final: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnalyticsTaskDetail = z.infer<typeof AnalyticsTaskDetailSchema>;
 
@@ -81,7 +81,7 @@ const matrixTeamSchema = z.object({TeamID: z.string(), Name: z.string(), Points:
 export type AnalyticsMatrixTeam = z.infer<typeof matrixTeamSchema>;
 
 export const AnalyticsMatrixSchema = z.object({
-    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), GroupName: z.string().default("")})),
+    Tasks: list(z.object({ChallengeID: z.string(), Name: z.string(), GroupName: z.string().nullish().transform(value => value ?? "")})),
     Teams: list(matrixTeamSchema),
     Cells: list(z.object({TeamID: z.string(), ChallengeID: z.string(), Attempts: count, SolvedAt: optionalTime})),
     Period: periodSchema,
@@ -95,7 +95,7 @@ export const AnalyticsHeatmapSchema = z.object({
     MaxActivity: count,
     Period: periodSchema,
     RefreshedAt: optionalTime,
-    Final: z.boolean().default(false),
+    Final: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnalyticsHeatmap = z.infer<typeof AnalyticsHeatmapSchema>;
 

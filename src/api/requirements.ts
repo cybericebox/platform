@@ -51,7 +51,7 @@ export const ruleSchema = z.object({
     Trigger: z.string().transform(value => value as Trigger),
     Audience: audienceSchema,
     Presentation: z.string().transform(value => value as Presentation),
-    Dismissible: z.boolean().default(false),
+    Dismissible: z.boolean().nullish().transform(value => value ?? false),
     At: z.string().nullish().transform(value => value ?? null),
     Gates: z.array(gateSchema).nullish().transform(value => value ?? []),
     // Empty means auto and person on the wire.

@@ -31,7 +31,7 @@ export type ResourceChange = z.infer<typeof changeSchema>;
 // The organizer's view: never names an agent. Reserved=false means the admin has set no reservation.
 export const ManageResourcesSchema = z.object({
     Observation: ResourceObservationSchema.nullish().transform(value => value ?? null),
-    Reserved: z.boolean().default(false),
+    Reserved: z.boolean().nullish().transform(value => value ?? false),
     From: optionalTime,
     To: optionalTime,
     Teams: optionalNumber,
@@ -40,7 +40,7 @@ export const ManageResourcesSchema = z.object({
     Free: AmountSchema.nullish().transform(value => value ?? {CPUMillicores: 0, MemoryBytes: 0}),
     BufferPercent: optionalNumber,
     Dynamic: AmountSchema.nullish().transform(value => value ?? null),
-    Covered: z.boolean().default(true),
+    Covered: z.boolean().nullish().transform(value => value ?? true),
     Changes: z.array(changeSchema).nullish().transform(value => value ?? []),
 });
 export type ManageResources = z.infer<typeof ManageResourcesSchema>;

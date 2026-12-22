@@ -16,7 +16,7 @@ function participant(n: number, extra: Partial<ManageParticipant> = {}): ManageP
 function team(n: number, extra: Partial<ManageTeam> = {}): ManageTeam {
     return {
         ID: uid(100 + n), Name: `Team ${n}`, CaptainID: uid(1), Hidden: false, MemberCount: 2, ExtraFields: {}, CreatedAt: "2026-12-20T10:00:00Z", FieldsMissing: 0,
-        Members: [], PendingInvitations: [], Admitted: true, AdmittedManually: false, MinTeamSize: 2, CaptainPending: false, ...extra,
+        Members: [], PendingInvitations: [], Admitted: true, AdmittedManually: false, MinTeamSize: 2, CaptainPending: false, Standing: "", ...extra,
     };
 }
 

@@ -166,7 +166,7 @@ describe("submission lifecycle transport", () => {
     it("preserves authoritative closure on correct submission", async () => {
         const {submitChallenge} = await import("./participantChallenges");
         fetchMock.mockResolvedValue(reply({Data: {Correct: true, FirstSolve: true, Lab: completedLab}}));
-        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: true, FirstSolve: true, Lab: completedLab});
+        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: true, FirstSolve: true, Pending: false, LastAnswer: null, Lab: completedLab});
         expect(fetchMock.mock.calls[0]).toEqual(["https://api.test/api/events/e1/teams/challenges/c1/submit", expect.objectContaining({
             method: "POST", body: JSON.stringify({Answer: "answer"}), headers: expect.objectContaining({"Idempotency-Key": "key"}),
         })]);
@@ -175,7 +175,7 @@ describe("submission lifecycle transport", () => {
     it.each([undefined, null])("normalizes static/legacy submission Lab=%s", async Lab => {
         const {submitChallenge} = await import("./participantChallenges");
         fetchMock.mockResolvedValue(reply({Data: {Correct: false, Lab}}));
-        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: false, FirstSolve: false, Lab: null});
+        expect(await submitChallenge("e1", "c1", "answer", "key")).toEqual({Correct: false, FirstSolve: false, Pending: false, LastAnswer: null, Lab: null});
     });
 
     it("rejects malformed submission lifecycle", async () => {

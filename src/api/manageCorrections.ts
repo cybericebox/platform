@@ -19,16 +19,16 @@ export const correctionError = {
 export const MAX_CORRECTION_REASON = 1000;
 
 const teamRow = z.object({
-    TeamID: id, TeamName: z.string().default(""),
+    TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""),
     PlaceBefore: z.number().int().nullish().transform(value => value ?? null), PlaceAfter: z.number().int().nullish().transform(value => value ?? null),
-    PointsBefore: z.number().default(0), PointsAfter: z.number().default(0),
+    PointsBefore: z.number().nullish().transform(value => value ?? 0), PointsAfter: z.number().nullish().transform(value => value ?? 0),
     // How many questions the team has solved, before and after: more means this one counts now.
-    SolvedBefore: z.number().int().default(0), SolvedAfter: z.number().int().default(0),
+    SolvedBefore: z.number().int().nullish().transform(value => value ?? 0), SolvedAfter: z.number().int().nullish().transform(value => value ?? 0),
 });
 export const correctionPreviewSchema = z.object({
     Fingerprint: z.string(),
-    AttemptsJudged: z.number().int().default(0), TeamsNewlySolved: z.number().int().default(0), TeamsSolvedEarlier: z.number().int().default(0),
-    TeamsUnsolved: z.number().int().default(0), HintsRefunded: z.number().int().default(0), TeamsInformed: z.number().int().default(0),
+    AttemptsJudged: z.number().int().nullish().transform(value => value ?? 0), TeamsNewlySolved: z.number().int().nullish().transform(value => value ?? 0), TeamsSolvedEarlier: z.number().int().nullish().transform(value => value ?? 0),
+    TeamsUnsolved: z.number().int().nullish().transform(value => value ?? 0), HintsRefunded: z.number().int().nullish().transform(value => value ?? 0), TeamsInformed: z.number().int().nullish().transform(value => value ?? 0),
     // Only the teams whose place, points or result change.
     Teams: z.array(teamRow).nullish().transform(value => value ?? []),
 });
@@ -38,13 +38,14 @@ export type CorrectionTeam = z.infer<typeof teamRow>;
 export const correctionSchema = z.object({
     ID: id, ChallengeID: id, Kind: z.enum(CORRECTION_KINDS).catch("answer"),
     Answer: optionalText, Mode: optionalText, UndoesID: id.nullish().transform(value => value ?? null),
-    Reason: z.string().default(""), CreatedBy: id.nullish().transform(value => value ?? null), CreatedAt: z.string(),
+    Reason: z.string().nullish().transform(value => value ?? ""), CreatedBy: id.nullish().transform(value => value ?? null), CreatedAt: z.string(),
     // true while the correction stands (not undone): only such a correction can be undone.
     Standing: z.union([z.boolean(), z.string()]).default(false).transform(value => value === true || value === "true"),
 });
 export type Correction = z.infer<typeof correctionSchema>;
 
-export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; Mode?: CorrectionMode; CorrectionID?: string};
+// Notify: tell the teams the correction touches (the server defaults to yes); sent with the confirmation only.
+export type CorrectionRequest = {ChallengeID: string; Kind: CorrectionKind; Answer?: string; Mode?: CorrectionMode; CorrectionID?: string; Notify?: boolean};
 
 async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, method: "GET" | "POST", payload?: unknown): Promise<T> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/question-corrections${path}`, {

@@ -19,14 +19,14 @@ export type ReportRank = z.infer<typeof rankSchema>;
 const taskSchema = z.object({
     ChallengeID: z.string(), Name: z.string(), Points: count, TeamsOpened: count, TeamsAttempted: count,
     Attempts: count, CorrectAttempts: count, Solves: count, SolveRate: z.number(), HintsUnlocked: count,
-    FirstSolveAt: optionalTime, FirstSolveTeam: z.string().default(""),
+    FirstSolveAt: optionalTime, FirstSolveTeam: z.string().nullish().transform(value => value ?? ""),
 });
 export type ReportTask = z.infer<typeof taskSchema>;
 
 export const AnalyticsReportSchema = z.object({
     // false before the finish; then only EventName, StartAt and FinishAt are set.
     Available: z.boolean(),
-    EventName: z.string().default(""),
+    EventName: z.string().nullish().transform(value => value ?? ""),
     StartAt: z.string(),
     FinishAt: optionalTime,
     GeneratedAt: z.string(),

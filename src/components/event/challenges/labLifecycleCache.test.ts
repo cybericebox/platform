@@ -16,7 +16,7 @@ const makeBoard = (): OwnBoard => ({...ownBoardSchema.parse({ServerNow: "2026-10
     {...fixtureChallenge, EventChallengeID: "other", Lab: otherLab, SolvedAt: null},
     {...fixtureChallenge, EventChallengeID: "legacy", Lab: null, SolvedAt: null},
 ]});
-const accepted = (Lab = runningLab): ChallengeSubmission => ({Correct: true, FirstSolve: true, Lab});
+const accepted = (Lab = runningLab): ChallengeSubmission => ({Correct: true, FirstSolve: true, Pending: false, LastAnswer: null, Lab});
 
 describe("authoritative shared Lab lifecycle", () => {
     it("retains solved closure across smaller, equal and conflicting larger revisions", () => {
@@ -115,7 +115,7 @@ describe("authoritative shared Lab lifecycle", () => {
         const client = new QueryClient();
         client.setQueryData(["event-moderators-board", "event-a"], makeBoard().Challenges);
         client.setQueryData(["event-own-challenges", "event-a"], makeBoard());
-        applyModeratorSubmission(client, "event-a", "second", {Correct: true, FirstSolve: true, Lab: completedLab}, "moderator-at");
+        applyModeratorSubmission(client, "event-a", "second", {Correct: true, FirstSolve: true, Pending: false, LastAnswer: null, Lab: completedLab}, "moderator-at");
         const rows = client.getQueryData<ReturnType<typeof makeBoard>["Challenges"]>(["event-moderators-board", "event-a"])!;
         expect(rows.map(item => item.SolvedAt)).toEqual([null, "moderator-at", null, null]);
         expect(rows.map(item => item.Lab?.LogicalClosed ?? null)).toEqual([true, true, false, null]);

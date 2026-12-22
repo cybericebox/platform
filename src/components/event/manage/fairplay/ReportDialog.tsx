@@ -15,7 +15,10 @@ import {when} from "./fairplayModel";
 export const machinesLine = (report: Report): string => {
     const machines = report.Context.machines;
     if (!machines) return "";
-    const parts = [t("manage.fairplay.machines", {ready: machines.ready ?? 0, desired: machines.desired ?? 0})];
+    // The server sends the state of the machines in words (Running, Stopped, Deleted, or none for a team without them) and whether they are ready.
+    const state = machines.actual === "none" ? "none" : machines.actual === "Running" ? (machines.ready ? "running" : "starting") : machines.actual === "Stopped" ? "stopped" : machines.actual === "Deleted" ? "deleted" : "";
+    if (!state) return "";
+    const parts = [t("manage.fairplay.machines", {state: t(`manage.fairplay.machines.${state}`)})];
     // The failure is a code: shown in words from the lab catalog, an unknown code is not shown.
     const failure = machines.failure ? t(`lab.live.failure.${machines.failure}`) : "";
     if (failure && failure !== `lab.live.failure.${machines.failure}`) parts.push(failure);

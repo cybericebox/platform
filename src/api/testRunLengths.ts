@@ -1,8 +1,9 @@
 import {z} from "zod";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 // The run lengths a test laboratory may take (minutes, shortest first) and the one taken when none is chosen.
-const lengthsSchema = z.object({AllowedMinutes: z.array(z.number().int()), DefaultMinutes: z.number().int()});
+const lengthsSchema = z.object({AllowedMinutes: list(z.number().int()), DefaultMinutes: z.number().int()});
 export type TestRunLengths = z.infer<typeof lengthsSchema>;
 export const testRunLengthsKey = ["test-run-lengths"] as const;
 

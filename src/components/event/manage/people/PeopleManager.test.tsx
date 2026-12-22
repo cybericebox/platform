@@ -43,7 +43,7 @@ const person = (n: number, extra: Partial<ManageParticipant> = {}): ManagePartic
 });
 const team = (id: string, name: string, extra: Partial<ManageTeam> = {}): ManageTeam => ({
     ID: id, Name: name, CaptainID: uid(1), Hidden: false, MemberCount: 2, ExtraFields: {}, CreatedAt: "2026-12-20T10:00:00Z", FieldsMissing: 0, Members: [], PendingInvitations: [],
-    Admitted: true, AdmittedManually: false, MinTeamSize: 2, CaptainPending: false, ...extra,
+    Admitted: true, AdmittedManually: false, MinTeamSize: 2, CaptainPending: false, Standing: "", ...extra,
 });
 
 beforeEach(() => {

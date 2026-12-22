@@ -12,7 +12,7 @@ const solveSchema = z.object({
     EventChallengeID: z.string(), ChallengeName: z.string(), Category: z.string(),
     Points: z.number().int(), SolvedAt: z.string(),
     SolvedByUserID: z.string().nullish().transform(value => value ?? null),
-    SolvedByName: z.string().default(""), FirstBlood: z.boolean().default(false),
+    SolvedByName: z.string().nullish().transform(value => value ?? ""), FirstBlood: z.boolean().nullish().transform(value => value ?? false),
 });
 const memberSchema = z.object({
     // Other members' ids come to the captain only; for a member they are "" (results are matched by name).
@@ -25,7 +25,7 @@ const list = <T extends z.ZodType>(schema: T) => z.array(schema).nullish().trans
 
 export const participationStatsSchema = z.object({
     // 0: the results are not shown to the caller or the team is not ranked.
-    Rank: z.number().int(), Points: z.number().int(), Solved: z.number().int(), Frozen: z.boolean().default(false),
+    Rank: z.number().int(), Points: z.number().int(), Solved: z.number().int(), Frozen: z.boolean().nullish().transform(value => value ?? false),
     Team: z.object({
         TeamID: z.string(), TeamName: z.string(), Attempts: z.number().int(), CorrectAttempts: z.number().int(),
         Hints: z.number().int(), FirstBloods: z.number().int(), Solves: list(solveSchema), Members: list(memberSchema),

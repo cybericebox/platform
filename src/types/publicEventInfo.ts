@@ -18,14 +18,14 @@ export const PublicEventInfoSchema = z.object({
     PreviewDescription: z.string(),
     PreviewPicture: z.string(),
     FooterSignature: ContentRichTextSchema.nullish(),
-    LogoURL: z.string().default(""),
-    FaviconURL: z.string().default(""),
+    LogoURL: z.string().nullish().transform(value => value ?? ""),
+    FaviconURL: z.string().nullish().transform(value => value ?? ""),
     Theme: EventThemeSchema,
     // Participant countdown on “Task” and “Results”: to the start, and to the finish
     // during its last FinishCountdownMinutes.
-    ShowStartCountdown: z.boolean().default(true),
-    ShowFinishCountdown: z.boolean().default(true),
-    FinishCountdownMinutes: z.number().int().min(1).max(1440).default(10),
+    ShowStartCountdown: z.boolean().nullish().transform(value => value ?? true),
+    ShowFinishCountdown: z.boolean().nullish().transform(value => value ?? true),
+    FinishCountdownMinutes: z.number().int().min(1).max(1440).nullish().transform(value => value ?? 10),
     // before_end: the finish countdown shows during the last minutes; from_start: from the start of the current stage (of the event without stages).
     FinishCountdownMode: z.enum(["before_end", "from_start"]).catch("before_end").optional(),
 });

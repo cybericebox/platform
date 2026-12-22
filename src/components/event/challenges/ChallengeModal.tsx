@@ -80,7 +80,7 @@ function TestLabLimit({eventID, labs, onStopped}: {eventID: string; labs: {ID: s
     </div>;
 }
 // retry: the server was only busy; the message offers to send the same answer again.
-type Message = {text: string; tone: "error" | "warn"; retry?: boolean} | null;
+type Message = {text: string; tone: "error" | "warn" | "info"; retry?: boolean} | null;
 
 const svg = (path: React.ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">{path}</svg>;
 const ICON = {
@@ -98,6 +98,7 @@ function submitMessage(error: unknown): Message {
         if (error.code === ApiErrorCode.AnswerTooLong) return {text: apiErrorMessage(error.code, t("challenges.submit.failed")), tone: "error"};
         if (error.code === ApiErrorCode.AttemptLimitReached) return {text: t("challenges.modal.attemptsExhausted"), tone: "warn"};
         if (error.code === ApiErrorCode.StageClosed) return {text: t("challenges.submit.stageClosed"), tone: "warn"};
+        if (error.code === ApiErrorCode.QuestionWithdrawn) return {text: t("challenges.modal.withdrawn"), tone: "warn"};
         // The same answer is still being processed after the automatic tries: the server is busy, the same key may be sent again.
         if (error.code === ApiErrorCode.AnswerInProgress) return {text: t("error.overloaded"), tone: "warn", retry: true};
         if (error.status === 409 || error.status === 403) return {text: t("challenges.submit.notAccepting"), tone: "warn"};
@@ -428,6 +429,11 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 setAnswer("");
                 onAccepted(challenge.EventChallengeID, result);
                 titleRef.current?.focus();
+            } else if (result.Pending) {
+                // A question checked by a person: the answer is not wrong, it waits for the verdict.
+                setAnswer("");
+                setMessage({text: t("challenges.review.sent"), tone: "info"});
+                onRejected?.();
             } else {
                 setMessage({text: t("challenges.modal.flagRejected"), tone: "error"});
                 flagRef.current?.focus();
@@ -520,6 +526,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const solved = !!challenge?.SolvedAt;
     // A closed part refuses answers and hints; its tasks stay visible.
     const stageClosed = !moderators && !!challenge?.Closed;
+    // A withdrawn question stays readable but takes no answers and no hints.
+    const withdrawn = !moderators && !!challenge?.Withdrawn;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
     const exhausted = left === 0;
     const submitBlocked = blockingOf(blocking, BLOCKS_SUBMIT);
@@ -612,13 +620,14 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 </section>}
 
 
-                {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
+                {hints.length > 0 && <HintsBlock key={challenge.EventChallengeID} challenge={{...challenge, Hints: hints}} eventID={eventID} moderators={moderators} teamMode={teamMode} previewMode={isPreview} chargeMode={hintChargeMode} closed={stageClosed || withdrawn} locked={!moderators && submitBlocked.length > 0} variables={values.variables} links={values.links} openVariables={openVariables} onUnlocked={() => onHintUnlocked?.()} onRuntimeRetry={() => void lab.refetch()} runtimeUnavailable={runtimeWithdrawn || !!effectiveLifecycle?.LogicalClosed || runtimeEnded || unavailable} />}
                 {stageClosed && <p className="event-cmodal__closed" role="status">{t("challenges.modal.stageClosed")}</p>}
+                {withdrawn && <p className="event-cmodal__closed" role="status">{t("challenges.modal.withdrawn")}</p>}
                 {(solved || accepted) && <SolvedPanel challenge={challenge} at={challenge.SolvedAt ?? new Date(now).toISOString()} />}
                 {!solved && finished && !moderators && <p className="event-cmodal__closed" role="status">{richMessage(t("challenges.modal.finished"), {strong: <b>{t("challenges.modal.finishedStrong")}</b>})}</p>}
             </div>
-                {!solved && !accepted && (moderators || (!finished && !stageClosed)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
-                {!solved && !accepted && (moderators || (!finished && !stageClosed)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
+                {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && submitBlocked.length > 0 && !moderators && <div className="ib-cmodal__flag"><BlockedLines items={submitBlocked} /></div>}
+                {!solved && !accepted && (moderators || (!finished && !stageClosed && !withdrawn)) && (moderators || submitBlocked.length === 0) && <form className="ib-cmodal__flag" noValidate onSubmit={event => void submit(event)}>
                     <label htmlFor={`${id}-flag`} className={inline ? "ib-sr" : undefined}>{t("challenges.modal.flag")}</label>
                     <div className="ib-cmodal__row">
                         <div className="ib-cmodal__field">
@@ -634,6 +643,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     </div>
                     {!solved && !accepted && challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>}
                     {!solved && !accepted && challenge.ReviewPending && !challenge.ReviewReturnReason && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
+                    {!solved && !accepted && challenge.LastAnswer && <p className="ib-cmodal__hint event-task__last">{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {answer: challenge.LastAnswer.Answer, by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer", {answer: challenge.LastAnswer.Answer})}</p>}
                     {!waiting && !exhausted && message?.retry && <EventButton className="ib-btn ib-btn--sm" onClick={() => void send()}>{t("error.overloaded.retry")}</EventButton>}
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
