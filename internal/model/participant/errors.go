@@ -75,9 +75,19 @@ var (
 	// ErrEventFormReviewTransition: the organizer's action does not fit the state of the answer.
 	ErrEventFormReviewTransition = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("This action does not fit the state of the answer").WithDetailCode(32)
+	// ErrEventFormImpactChanged: the number of people a requirement would stop is not the one the organizer saw; the
+	// public context gives the numbers now.
+	ErrEventFormImpactChanged = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("The number of people this would stop has changed").WithDetailCode(34)
 	// ErrEventFormReasonInvalid: returning an answer and waiving a form need a reason of up to 1000 characters.
 	ErrEventFormReasonInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("A reason of up to 1000 characters is required").WithDetailCode(33)
+)
+
+// Public error contexts of ErrEventFormImpactChanged.
+const (
+	ContextImpactPeople = "people"
+	ContextImpactTeams  = "teams"
 )
 
 // DetailField names the form field key an answer error is about.

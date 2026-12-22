@@ -287,6 +287,8 @@ type assignEventFormRequest struct {
 	Rule          eventFormModel.Assignment `json:"Rule"`
 	IncludeFuture bool                      `json:"IncludeFuture"`
 	Enabled       bool                      `json:"Enabled"`
+	// BlocksEnabled: omitted means by the state of the event (not while it runs).
+	BlocksEnabled *bool `json:"BlocksEnabled"`
 }
 
 // eventFormAssignmentSwaggerRequest keeps selector/gate polymorphism opaque
@@ -295,6 +297,11 @@ type eventFormAssignmentSwaggerRequest struct {
 	Rule          any  `json:"Rule"`
 	IncludeFuture bool `json:"IncludeFuture"`
 	Enabled       bool `json:"Enabled"`
+}
+
+type setFormAssignmentBlocksRequest struct {
+	Enabled        bool `json:"Enabled"`
+	ExpectedPeople int  `json:"ExpectedPeople"`
 }
 
 type reviewFormDeliveryRequest struct {
@@ -418,7 +425,7 @@ func (r createEventFormRequest) toInput() eventUseCase.CreateEventFormInput {
 	return eventUseCase.CreateEventFormInput{Title: r.Title, Enabled: r.Enabled, Required: r.Required, Document: r.Document}
 }
 func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignmentInput {
-	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled}
+	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled, BlocksEnabled: r.BlocksEnabled}
 }
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {

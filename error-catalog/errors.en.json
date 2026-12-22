@@ -561,6 +561,7 @@
   "71326": "Registration is not open: the event is not published yet, or it has finished or been withdrawn",
   "71331": "The answer of this form waits for a check or is settled",
   "71332": "This action does not fit the state of the answer",
+  "71334": "The number of people this would stop has changed",
   "71401": "infrastructure agent is not connected",
   "71403": "The laboratory access is being reset, try again in a minute",
   "71405": "The device does not keep its state",

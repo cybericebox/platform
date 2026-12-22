@@ -14,4 +14,8 @@ ALTER TABLE event_form_deliveries
     DROP COLUMN IF EXISTS state;
 
 ALTER TABLE event_form_assignments
+    DROP CONSTRAINT IF EXISTS event_form_assignments_block_needs_deadline_check,
+    DROP COLUMN IF EXISTS blocks_enabled,
+    DROP COLUMN IF EXISTS after_deadline,
+    DROP COLUMN IF EXISTS deadline_at,
     DROP COLUMN IF EXISTS review;

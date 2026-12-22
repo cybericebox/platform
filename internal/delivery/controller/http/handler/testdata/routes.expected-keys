@@ -259,6 +259,9 @@ POST   /api/events/:id/manage/forms | keys: event.forms.update @ event(:id) | da
 GET    /api/events/:id/manage/forms/:formID | keys: event.forms.read @ event(:id) | data: - | A.3 #236
 PUT    /api/events/:id/manage/forms/:formID | keys: event.forms.update @ event(:id) | data: - | A.3 #237
 GET    /api/events/:id/manage/forms/:formID/answers | keys: event.participants.read @ event(:id) | data: - | A.3 #238
+GET    /api/events/:id/manage/forms/:formID/assignments | keys: event.forms.read @ event(:id) | data: - | not in A.3; override: the delivery rules of a form with what they block; requirements wave 2, migration 0277
+PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/blocks | keys: event.forms.update @ event(:id) | data: - | not in A.3; override: switch the gates of a requirement on (with the count seen) or off; requirements wave 2, migration 0277
+GET    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/impact | keys: event.forms.read @ event(:id) | data: - | not in A.3; override: how many people and teams a requirement would stop; requirements wave 2, migration 0277
 GET    /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.read @ event(:id) | data: - | A.3 #239
 POST   /api/events/:id/manage/forms/:formID/deliveries | keys: event.forms.update @ event(:id) | data: - | A.3 #240
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | keys: event.requirements.review @ event(:id) | data: - | not in A.3; override: the organizer accepts the answer of one person to a form that is checked; requirements wave 2, migration 0277

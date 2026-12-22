@@ -1052,6 +1052,21 @@ func (mr *MockQuerierMockRecorder) CountEventExerciseVariantTeams(ctx, eventExer
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventExerciseVariantTeams", reflect.TypeOf((*MockQuerier)(nil).CountEventExerciseVariantTeams), ctx, eventExerciseID)
 }
 
+// CountEventFormAssignmentImpact mocks base method.
+func (m *MockQuerier) CountEventFormAssignmentImpact(ctx context.Context, assignmentID uuid.UUID) (postgres.CountEventFormAssignmentImpactRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventFormAssignmentImpact", ctx, assignmentID)
+	ret0, _ := ret[0].(postgres.CountEventFormAssignmentImpactRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventFormAssignmentImpact indicates an expected call of CountEventFormAssignmentImpact.
+func (mr *MockQuerierMockRecorder) CountEventFormAssignmentImpact(ctx, assignmentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventFormAssignmentImpact", reflect.TypeOf((*MockQuerier)(nil).CountEventFormAssignmentImpact), ctx, assignmentID)
+}
+
 // CountEventInfrastructureExercises mocks base method.
 func (m *MockQuerier) CountEventInfrastructureExercises(ctx context.Context, eventID uuid.UUID) (int32, error) {
 	m.ctrl.T.Helper()
@@ -5648,6 +5663,21 @@ func (mr *MockQuerierMockRecorder) GetEventFormAnswer(ctx, arg any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAnswer", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAnswer), ctx, arg)
 }
 
+// GetEventFormAssignmentOfForm mocks base method.
+func (m *MockQuerier) GetEventFormAssignmentOfForm(ctx context.Context, arg postgres.GetEventFormAssignmentOfFormParams) (postgres.EventFormAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormAssignmentOfForm", ctx, arg)
+	ret0, _ := ret[0].(postgres.EventFormAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormAssignmentOfForm indicates an expected call of GetEventFormAssignmentOfForm.
+func (mr *MockQuerierMockRecorder) GetEventFormAssignmentOfForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentOfForm", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentOfForm), ctx, arg)
+}
+
 // GetEventFormAssignmentReview mocks base method.
 func (m *MockQuerier) GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error) {
 	m.ctrl.T.Helper()
@@ -9805,6 +9835,21 @@ func (m *MockQuerier) ListEventFormAssignmentsByTrigger(ctx context.Context, arg
 func (mr *MockQuerierMockRecorder) ListEventFormAssignmentsByTrigger(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormAssignmentsByTrigger", reflect.TypeOf((*MockQuerier)(nil).ListEventFormAssignmentsByTrigger), ctx, arg)
+}
+
+// ListEventFormAssignmentsOfForm mocks base method.
+func (m *MockQuerier) ListEventFormAssignmentsOfForm(ctx context.Context, arg postgres.ListEventFormAssignmentsOfFormParams) ([]postgres.EventFormAssignment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormAssignmentsOfForm", ctx, arg)
+	ret0, _ := ret[0].([]postgres.EventFormAssignment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormAssignmentsOfForm indicates an expected call of ListEventFormAssignmentsOfForm.
+func (mr *MockQuerierMockRecorder) ListEventFormAssignmentsOfForm(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormAssignmentsOfForm", reflect.TypeOf((*MockQuerier)(nil).ListEventFormAssignmentsOfForm), ctx, arg)
 }
 
 // ListEventFormCompletion mocks base method.
@@ -17297,6 +17342,21 @@ func (m *MockQuerier) SetEventExerciseStage(ctx context.Context, arg postgres.Se
 func (mr *MockQuerierMockRecorder) SetEventExerciseStage(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventExerciseStage", reflect.TypeOf((*MockQuerier)(nil).SetEventExerciseStage), ctx, arg)
+}
+
+// SetEventFormAssignmentBlocks mocks base method.
+func (m *MockQuerier) SetEventFormAssignmentBlocks(ctx context.Context, arg postgres.SetEventFormAssignmentBlocksParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventFormAssignmentBlocks", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetEventFormAssignmentBlocks indicates an expected call of SetEventFormAssignmentBlocks.
+func (mr *MockQuerierMockRecorder) SetEventFormAssignmentBlocks(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventFormAssignmentBlocks", reflect.TypeOf((*MockQuerier)(nil).SetEventFormAssignmentBlocks), ctx, arg)
 }
 
 // SetEventLabTelemetryHold mocks base method.

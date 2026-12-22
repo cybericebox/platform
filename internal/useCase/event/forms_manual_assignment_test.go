@@ -58,6 +58,7 @@ func TestAssignManualEventFormImmediatelyCreatesRecipientDeliveries(t *testing.T
 		Rule:          eventFormModel.Assignment{Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceAllParticipants}, Presentation: eventFormModel.PresentationTask},
 		Enabled:       true,
 		IncludeFuture: true,
+		BlocksEnabled: func() *bool { v := true; return &v }(),
 	})
 	if err != nil {
 		t.Fatalf("AssignEventForm: %v", err)

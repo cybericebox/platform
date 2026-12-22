@@ -192,6 +192,9 @@ type (
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
+		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
+		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
+		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
 		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
@@ -421,6 +424,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.requireRead, h.listFormAnswers)
 		manage.GET("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormDeliveries)
 		manage.POST("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.assignForm)
+		manage.GET("forms/:formID/assignments", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormAssignments)
+		manage.GET("forms/:formID/assignments/:assignmentID/impact", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.formAssignmentImpact)
+		manage.PUT("forms/:formID/assignments/:assignmentID/blocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentBlocks)
 		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
 		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
 		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
@@ -1528,6 +1534,103 @@ func (h *Handler) assignForm(ctx *gin.Context) {
 		return
 	}
 	response.AbortWithData(ctx, gin.H{"ok": true})
+}
+
+func (h *Handler) formIDs(ctx *gin.Context) (eventID, formID, assignmentID uuid.UUID, ok bool) {
+	eventID, ok = parseEventID(ctx)
+	if !ok {
+		return
+	}
+	var err error
+	if formID, err = uuid.FromString(ctx.Param("formID")); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return eventID, formID, assignmentID, false
+	}
+	if raw := ctx.Param("assignmentID"); raw != "" {
+		if assignmentID, err = uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return eventID, formID, assignmentID, false
+		}
+	}
+	return eventID, formID, assignmentID, true
+}
+
+// listFormAssignments godoc
+// @Summary List the delivery rules of an event form
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments [get]
+func (h *Handler) listFormAssignments(ctx *gin.Context) {
+	id, formID, _, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	values, err := h.useCase.ListEventFormAssignments(ctx, id, formID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, values)
+}
+
+// formAssignmentImpact godoc
+// @Summary How many people and teams a requirement would stop if it blocked now
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/impact [get]
+func (h *Handler) formAssignmentImpact(ctx *gin.Context) {
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	value, err := h.useCase.GetEventFormAssignmentImpact(ctx, id, formID, assignmentID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
+}
+
+// setFormAssignmentBlocks godoc
+// @Summary Switch the gates of a requirement on or off
+// @Description Switching on carries ExpectedPeople, the number the organizer saw in the impact; if it has changed the request is refused and the numbers now are in the error.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Param body body setFormAssignmentBlocksRequest true "blocks"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks [put]
+func (h *Handler) setFormAssignmentBlocks(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	var req setFormAssignmentBlocksRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	value, err := h.useCase.SetEventFormAssignmentBlocks(ctx, id, formID, assignmentID, req.Enabled, req.ExpectedPeople, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
 }
 
 // reviewFormDelivery decides on the delivery of one person: accept an answer, return it with a reason, or waive the form.

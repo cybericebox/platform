@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/stretchr/testify/require"
@@ -21,13 +22,21 @@ import (
 // back the answers of the team until it is accepted.
 func (f *flagAttemptFixture) checkedForm(t *testing.T, review eventFormModel.Review) (formID, versionID uuid.UUID) {
 	t.Helper()
+	return f.formWith(t, func(a *eventFormModel.Assignment) { a.Review = review }, yes())
+}
+
+// formWith creates the required form of checkedForm with the rule changed by tune; blocks nil is the default of the event.
+func (f *flagAttemptFixture) formWith(t *testing.T, tune func(*eventFormModel.Assignment), blocks *bool) (formID, versionID uuid.UUID) {
+	t.Helper()
 	ctx := context.Background()
 	form, err := f.uc.CreateEventForm(ctx, f.eventID, event.CreateEventFormInput{Title: "Proof", Enabled: true, Required: true,
 		Document: eventContentModel.Document{Blocks: []eventContentModel.Block{{ID: "q", Type: eventContentModel.BlockField, Key: "link", Label: "Link", Input: "text", Required: true}}}})
 	require.NoError(t, err)
-	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: eventFormModel.Assignment{
+	rule := eventFormModel.Assignment{
 		Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSelectedUsers, UserIDs: []uuid.UUID{f.captainID}},
-		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}, Review: review}}))
+		Presentation: eventFormModel.PresentationTask, Gates: []eventFormModel.Capability{eventFormModel.CapabilityChallengeSubmit}}
+	tune(&rule)
+	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule, BlocksEnabled: blocks}))
 	return form.ID, form.CurrentVersionID
 }
 
@@ -179,4 +188,77 @@ func (f *flagAttemptFixture) journalOf(t *testing.T, group string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func (f *flagAttemptFixture) setDeadline(t *testing.T, at time.Time) {
+	t.Helper()
+	_, err := f.db.Pool.Exec(context.Background(), `UPDATE event_form_assignments SET deadline_at = $1`, at)
+	require.NoError(t, err)
+}
+
+func yes() *bool { v := true; return &v }
+
+// A requirement that blocks at its deadline holds nothing before it and everything after; with only a mark it blocks from
+// the start and is marked overdue after the deadline.
+func TestRequirement_DeadlineBlocksAtItOrOnlyMarks(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	soon := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+	formID, _ := f.formWith(t, func(a *eventFormModel.Assignment) {
+		a.Deadline = &soon
+		a.AfterDeadline = eventFormModel.AfterDeadlineBlock
+	}, yes())
+	require.False(t, f.blocked(t), "the deadline has not come: nothing is held")
+	require.False(t, f.deliveryOf(t, formID).Overdue)
+	f.setDeadline(t, time.Now().Add(-time.Minute))
+	require.True(t, f.blocked(t), "from the deadline it holds")
+	require.True(t, f.deliveryOf(t, formID).Overdue)
+	pending, err := f.uc.ListPendingEventForms(context.Background(), f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	require.True(t, pending[0].BlocksNow)
+	require.True(t, pending[0].Overdue)
+	require.NotNil(t, pending[0].DeadlineAt)
+
+	g := newFlagAttemptFixture(t)
+	later := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+	markForm, _ := g.formWith(t, func(a *eventFormModel.Assignment) { a.Deadline = &later }, yes())
+	require.True(t, g.blocked(t), "a mark does not postpone the gates")
+	require.False(t, g.deliveryOf(t, markForm).Overdue)
+	g.setDeadline(t, time.Now().Add(-time.Minute))
+	require.True(t, g.deliveryOf(t, markForm).Overdue, "after the deadline it is marked")
+}
+
+// A requirement made while the event runs does not block until the organizer switches it on with the count he saw.
+func TestRequirement_AddedToARunningEventBlocksOnlyWhenSwitchedOn(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	formID, _ := f.formWith(t, func(*eventFormModel.Assignment) {}, nil)
+	require.False(t, f.blocked(t), "made in a running event: nothing is held")
+	assignments, err := f.uc.ListEventFormAssignments(ctx, f.eventID, formID)
+	require.NoError(t, err)
+	require.Len(t, assignments, 1)
+	require.False(t, assignments[0].BlocksEnabled)
+	id := assignments[0].ID
+
+	impact, err := f.uc.GetEventFormAssignmentImpact(ctx, f.eventID, formID, id)
+	require.NoError(t, err)
+	require.Equal(t, 1, impact.People)
+	require.Equal(t, 1, impact.Teams)
+
+	_, err = f.uc.SetEventFormAssignmentBlocks(ctx, f.eventID, formID, id, true, 0, f.ownerID)
+	require.ErrorIs(t, err, participantModel.ErrEventFormImpactChanged.Err(), "a count the organizer did not see")
+	require.False(t, f.blocked(t), "nothing was switched")
+
+	view, err := f.uc.SetEventFormAssignmentBlocks(ctx, f.eventID, formID, id, true, impact.People, f.ownerID)
+	require.NoError(t, err)
+	require.True(t, view.BlocksNow)
+	require.True(t, f.blocked(t))
+
+	_, err = f.uc.SetEventFormAssignmentBlocks(ctx, f.eventID, formID, id, false, 0, f.ownerID)
+	require.NoError(t, err, "switching off needs no count")
+	require.False(t, f.blocked(t))
+	require.Equal(t, []string{"requirements.blocks_updated", "requirements.blocks_updated"}, f.journalOf(t, "requirements."))
+
+	_, err = f.uc.GetEventFormAssignmentImpact(ctx, f.eventID, formID, uuid.Must(uuid.NewV7()))
+	require.Error(t, err)
 }

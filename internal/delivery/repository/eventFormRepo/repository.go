@@ -41,6 +41,10 @@ type Queries interface {
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
 	GetEventFormAssignmentReview(context.Context, uuid.UUID) (string, error)
+	ListEventFormAssignmentsOfForm(context.Context, postgres.ListEventFormAssignmentsOfFormParams) ([]postgres.EventFormAssignment, error)
+	GetEventFormAssignmentOfForm(context.Context, postgres.GetEventFormAssignmentOfFormParams) (postgres.EventFormAssignment, error)
+	CountEventFormAssignmentImpact(context.Context, uuid.UUID) (postgres.CountEventFormAssignmentImpactRow, error)
+	SetEventFormAssignmentBlocks(context.Context, postgres.SetEventFormAssignmentBlocksParams) (int64, error)
 	ListActiveFutureTimedEventFormAssignments(context.Context, uuid.UUID) ([]postgres.EventFormAssignment, error)
 	ListDueTimedEventFormAssignmentsForUpdate(context.Context, postgres.ListDueTimedEventFormAssignmentsForUpdateParams) ([]postgres.EventFormAssignment, error)
 	MarkEventFormAssignmentMaterialized(context.Context, postgres.MarkEventFormAssignmentMaterializedParams) (int64, error)
@@ -81,6 +85,10 @@ type PendingDelivery struct {
 	CreatedAt     time.Time
 	State         eventFormModel.State
 	ReturnReason  string
+	// Deadline, AfterDeadline and BlocksEnabled are the assignment's: BlocksNow reads them at the moment.
+	Deadline      *time.Time
+	AfterDeadline eventFormModel.AfterDeadline
+	BlocksEnabled bool
 }
 type Answer struct {
 	EventID, UserID, FormVersionID uuid.UUID
@@ -97,6 +105,9 @@ type Answer struct {
 type Assignment struct {
 	ID, EventID, FormID uuid.UUID
 	Rule                eventFormModel.Assignment
+	// BlocksEnabled: the gates of the requirement hold (the organizer switched them on, or it was made before the event ran).
+	BlocksEnabled bool
+	CreatedAt     time.Time
 }
 
 type Delivery struct {
@@ -379,7 +390,7 @@ func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {
 	if err := json.Unmarshal(row.Gates, &gates); err != nil {
 		return Assignment{}, fmt.Errorf("decode form gates: %w", err)
 	}
-	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review)}
+	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), Deadline: timestamptzPtr(row.DeadlineAt)}
 	if row.At.Valid {
 		at := row.At.Time
 		rule.At = &at
@@ -387,7 +398,7 @@ func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {
 	if err := rule.Validate(); err != nil {
 		return Assignment{}, err
 	}
-	return Assignment{ID: row.ID, EventID: row.EventID, FormID: row.FormID, Rule: rule}, nil
+	return Assignment{ID: row.ID, EventID: row.EventID, FormID: row.FormID, Rule: rule, BlocksEnabled: row.BlocksEnabled, CreatedAt: row.CreatedAt}, nil
 }
 
 // CreateDelivery is safe for replay: a pre-existing form-version/user pair
@@ -420,7 +431,7 @@ func (r *Repository) CreateAssignment(ctx context.Context, value Assignment, inc
 	if value.Rule.At != nil {
 		scheduledAt = pgtype.Timestamptz{Time: *value.Rule.At, Valid: true}
 	}
-	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review))})
+	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review)), DeadlineAt: timestamptzOf(value.Rule.Deadline), AfterDeadline: string(afterOrMark(value.Rule.AfterDeadline)), BlocksEnabled: value.BlocksEnabled})
 	if err != nil {
 		return Assignment{}, err
 	}
@@ -466,7 +477,8 @@ func (r *Repository) ListPendingDeliveries(ctx context.Context, eventID, userID 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, PendingDelivery{Form: form, FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String})
+		out = append(out, PendingDelivery{Form: form, FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String,
+			Deadline: timestamptzPtr(row.DeadlineAt), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), BlocksEnabled: row.BlocksEnabled})
 	}
 	return out, nil
 }
@@ -600,5 +612,60 @@ func (r *Repository) Return(ctx context.Context, formVersionID, userID, by uuid.
 
 func (r *Repository) Waive(ctx context.Context, formVersionID, userID, by uuid.UUID, at time.Time, reason string) (bool, error) {
 	n, err := r.q.WaiveEventFormDelivery(ctx, postgres.WaiveEventFormDeliveryParams{FormVersionID: formVersionID, UserID: userID, By: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, At: pgtype.Timestamptz{Time: at, Valid: true}, Reason: pgtype.Text{String: reason, Valid: true}})
+	return n == 1, err
+}
+
+func afterOrMark(a eventFormModel.AfterDeadline) eventFormModel.AfterDeadline {
+	if a == "" {
+		return eventFormModel.AfterDeadlineMark
+	}
+	return a
+}
+
+func timestamptzOf(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *t, Valid: true}
+}
+
+// ListAssignments lists the delivery rules of a form, oldest first.
+func (r *Repository) ListAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]Assignment, error) {
+	rows, err := r.q.ListEventFormAssignmentsOfForm(ctx, postgres.ListEventFormAssignmentsOfFormParams{EventID: eventID, FormID: formID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Assignment, 0, len(rows))
+	for _, row := range rows {
+		value, convErr := assignmentToDomain(row)
+		if convErr != nil {
+			return nil, convErr
+		}
+		out = append(out, value)
+	}
+	return out, nil
+}
+
+// GetAssignment reads one delivery rule of a form of the event.
+func (r *Repository) GetAssignment(ctx context.Context, eventID, formID, id uuid.UUID) (Assignment, error) {
+	row, err := r.q.GetEventFormAssignmentOfForm(ctx, postgres.GetEventFormAssignmentOfFormParams{ID: id, EventID: eventID, FormID: formID})
+	if err != nil {
+		return Assignment{}, err
+	}
+	return assignmentToDomain(row)
+}
+
+// Impact counts the admitted people whose delivery of the rule still holds, and their teams.
+func (r *Repository) Impact(ctx context.Context, assignmentID uuid.UUID) (people, teams int, err error) {
+	row, err := r.q.CountEventFormAssignmentImpact(ctx, assignmentID)
+	if err != nil {
+		return 0, 0, err
+	}
+	return int(row.People), int(row.Teams), nil
+}
+
+// SetBlocks switches the gates of a rule on or off; false when the rule is not there.
+func (r *Repository) SetBlocks(ctx context.Context, eventID, formID, id uuid.UUID, enabled bool, at time.Time) (bool, error) {
+	n, err := r.q.SetEventFormAssignmentBlocks(ctx, postgres.SetEventFormAssignmentBlocksParams{ID: id, EventID: eventID, FormID: formID, BlocksEnabled: enabled, UpdatedAt: at})
 	return n == 1, err
 }

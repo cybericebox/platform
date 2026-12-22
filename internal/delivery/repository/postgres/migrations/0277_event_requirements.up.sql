@@ -5,7 +5,14 @@
 -- returned, still holds.
 
 ALTER TABLE event_form_assignments
-    ADD COLUMN review text NOT NULL DEFAULT 'auto' CHECK (review IN ('auto', 'organiser'));
+    ADD COLUMN review text NOT NULL DEFAULT 'auto' CHECK (review IN ('auto', 'organiser')),
+    -- A deadline, and what follows it: only a mark (overdue), or the gates start to hold at the deadline (not before).
+    ADD COLUMN deadline_at timestamptz,
+    ADD COLUMN after_deadline text NOT NULL DEFAULT 'mark' CHECK (after_deadline IN ('mark', 'block')),
+    -- A requirement added to a running event does not block until the organizer switches it on (it sees the count first).
+    -- The rows that exist block as they did.
+    ADD COLUMN blocks_enabled boolean NOT NULL DEFAULT true,
+    ADD CONSTRAINT event_form_assignments_block_needs_deadline_check CHECK (after_deadline <> 'block' OR deadline_at IS NOT NULL);
 
 ALTER TABLE event_form_deliveries
     ADD COLUMN state         text NOT NULL DEFAULT 'pending'

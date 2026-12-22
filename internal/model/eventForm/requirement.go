@@ -3,6 +3,7 @@ package eventFormModel
 import (
 	"errors"
 	"strings"
+	"time"
 )
 
 // Review says who accepts an answer of a delivery: nobody (it counts at once) or an organizer.
@@ -92,3 +93,44 @@ func CleanReason(reason string) (string, error) {
 	}
 	return cleaned, nil
 }
+
+// AfterDeadline is what follows the deadline of a requirement.
+type AfterDeadline string
+
+const (
+	// AfterDeadlineMark: the delivery is only marked overdue; its gates hold from the start, as without a deadline.
+	AfterDeadlineMark AfterDeadline = "mark"
+	// AfterDeadlineBlock: the gates start to hold at the deadline, not before.
+	AfterDeadlineBlock AfterDeadline = "block"
+)
+
+func (a AfterDeadline) Valid() bool { return a == AfterDeadlineMark || a == AfterDeadlineBlock }
+
+// BlocksNow says an open delivery holds back what its gates name at now. A requirement the organizer has not switched on
+// holds nothing; one that blocks at its deadline holds from then on.
+func BlocksNow(blocksEnabled bool, deadline *time.Time, after AfterDeadline, now time.Time) bool {
+	if !blocksEnabled {
+		return false
+	}
+	if after == AfterDeadlineBlock {
+		return deadline != nil && !now.Before(*deadline)
+	}
+	return true
+}
+
+// Overdue says a delivery that is still open is past its deadline.
+func Overdue(deadline *time.Time, done bool, now time.Time) bool {
+	return !done && deadline != nil && !now.Before(*deadline)
+}
+
+// CheckImpact compares the count the organizer saw with the count now: a requirement is switched on only for the people the
+// organizer was told about.
+func CheckImpact(expected, current int) error {
+	if expected != current {
+		return ErrRequirementImpactChanged
+	}
+	return nil
+}
+
+// ErrRequirementImpactChanged: the number of people a requirement would stop is not the one the organizer saw.
+var ErrRequirementImpactChanged = errors.New("the number of people it would stop has changed")

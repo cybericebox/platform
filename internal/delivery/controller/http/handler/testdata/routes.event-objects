@@ -50,6 +50,9 @@ PUT    /api/events/:id/manage/exercises/:exerciseID/visibility | event(:id) | :e
 GET    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 PUT    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/answers | event(:id) | :formID
+GET    /api/events/:id/manage/forms/:formID/assignments | event(:id) | :formID
+PUT    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/blocks | event(:id) | :formID,:assignmentID
+GET    /api/events/:id/manage/forms/:formID/assignments/:assignmentID/impact | event(:id) | :formID,:assignmentID
 GET    /api/events/:id/manage/forms/:formID/deliveries | event(:id) | :formID
 POST   /api/events/:id/manage/forms/:formID/deliveries | event(:id) | :formID
 POST   /api/events/:id/manage/forms/:formID/deliveries/:userID/accept | event(:id) | :formID,:userID

@@ -263,6 +263,11 @@ type PendingEventFormView struct {
 	// State is pending, submitted (waits for the organizer) or returned (answer again; ReturnReason says why).
 	State        eventFormModel.State
 	ReturnReason string
+	// DeadlineAt is when it should be done (nil: none); BlocksNow says it holds back what its gates name at this moment;
+	// Overdue says the deadline has passed.
+	DeadlineAt *time.Time
+	BlocksNow  bool
+	Overdue    bool
 }
 
 type EventFormAnswerView struct {
@@ -289,6 +294,9 @@ type EventFormDeliveryView struct {
 	SubmittedAt, ReviewedAt, WaivedAt *time.Time
 	ReviewedBy, WaivedBy              *uuid.UUID
 	ReturnReason, WaiveReason         string
+	// DeadlineAt and Overdue come from the assignment of the delivery.
+	DeadlineAt *time.Time
+	Overdue    bool
 }
 
 // EventContentView is the renderer-neutral response for landing and static

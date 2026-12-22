@@ -78,6 +78,10 @@ type Assignment struct {
 	Gates        []Capability
 	// Review is who accepts the answers; empty means no check (ReviewAuto).
 	Review Review
+	// Deadline is when the requirement should be done; nil means none. AfterDeadline says what follows it: only a mark
+	// (overdue), or the gates start to hold at the deadline (empty means a mark).
+	Deadline      *time.Time
+	AfterDeadline AfterDeadline
 }
 
 func (a Assignment) Validate() error {
@@ -98,6 +102,12 @@ func (a Assignment) Validate() error {
 	}
 	if !validPresentation(a.Presentation) {
 		return fmt.Errorf("unsupported form presentation %q", a.Presentation)
+	}
+	if a.AfterDeadline != "" && !a.AfterDeadline.Valid() {
+		return fmt.Errorf("unsupported after-deadline behaviour %q", a.AfterDeadline)
+	}
+	if a.AfterDeadline == AfterDeadlineBlock && a.Deadline == nil {
+		return errors.New("blocking at the deadline requires a deadline")
 	}
 	if a.Review != "" && !a.Review.Valid() {
 		return fmt.Errorf("unsupported form review %q", a.Review)

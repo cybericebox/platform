@@ -128,12 +128,14 @@ ORDER BY answer.submitted_at DESC, answer.user_id ASC;
 -- name: CreateEventFormAssignment :one
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
-    presentation, dismissible, gates, at, enabled, created_at, updated_at, review
+    presentation, dismissible, gates, at, enabled, created_at, updated_at, review,
+    deadline_at, after_deadline, blocks_enabled
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(form_id), sqlc.arg(trigger), sqlc.arg(audience),
     sqlc.arg(include_future_participants), sqlc.arg(presentation), sqlc.arg(dismissible),
-    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review)
+    sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review),
+    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled)
 )
 RETURNING *;
 
@@ -157,10 +159,12 @@ ORDER BY delivery.created_at ASC, delivery.user_id ASC;
 
 -- name: ListPendingEventFormDeliveries :many
 SELECT delivery.*, form.id AS form_id, form.title, form.enabled AS form_enabled,
-       form.required AS form_required, version.version, version.document
+       form.required AS form_required, version.version, version.document,
+       assignment.deadline_at, assignment.after_deadline, assignment.blocks_enabled
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 JOIN event_forms form ON form.id = version.form_id
+JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
@@ -296,12 +300,15 @@ SELECT EXISTS (
     FROM event_form_deliveries delivery
     JOIN event_form_versions version ON version.id = delivery.form_version_id
     JOIN event_forms form ON form.id = version.form_id
+    JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
     WHERE version.event_id = sqlc.arg(event_id)
       AND delivery.user_id = sqlc.arg(user_id)
       AND delivery.completed_at IS NULL
       AND form.enabled
       AND form.required
       AND version.enabled
+      AND assignment.blocks_enabled
+      AND (assignment.after_deadline <> 'block' OR now() >= assignment.deadline_at)
       AND delivery.gates ? sqlc.arg(capability)
 );
 
@@ -323,10 +330,46 @@ SELECT form.id AS form_id, form.title, delivery.gates
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
          JOIN event_forms form ON form.id = version.form_id
+         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
   AND form.enabled
   AND form.required
   AND version.enabled
+  AND assignment.blocks_enabled
+  AND (assignment.after_deadline <> 'block' OR now() >= assignment.deadline_at)
   AND jsonb_array_length(delivery.gates) > 0;
+
+-- name: ListEventFormAssignmentsOfForm :many
+SELECT assignment.*
+FROM event_form_assignments assignment
+WHERE assignment.event_id = sqlc.arg(event_id)
+  AND assignment.form_id = sqlc.arg(form_id)
+ORDER BY assignment.created_at ASC, assignment.id ASC;
+
+-- name: GetEventFormAssignmentOfForm :one
+SELECT assignment.*
+FROM event_form_assignments assignment
+WHERE assignment.id = sqlc.arg(id)
+  AND assignment.event_id = sqlc.arg(event_id)
+  AND assignment.form_id = sqlc.arg(form_id);
+
+-- name: CountEventFormAssignmentImpact :one
+-- Who the requirement would stop if it blocked now: the admitted people whose delivery still holds, and their teams.
+SELECT count(*)::int AS people,
+       count(DISTINCT participant.team_id)::int AS teams
+FROM event_form_deliveries delivery
+JOIN event_form_versions version ON version.id = delivery.form_version_id
+JOIN event_participants participant ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id
+WHERE delivery.assignment_id = sqlc.arg(assignment_id)
+  AND delivery.completed_at IS NULL
+  AND participant.status = 2;
+
+-- name: SetEventFormAssignmentBlocks :execrows
+UPDATE event_form_assignments
+SET blocks_enabled = sqlc.arg(blocks_enabled),
+    updated_at     = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND form_id = sqlc.arg(form_id);

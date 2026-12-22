@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOnSubmit(t *testing.T) {
@@ -89,5 +90,62 @@ func TestAssignmentReview(t *testing.T) {
 	a.Review = "robot"
 	if err := a.Validate(); err == nil {
 		t.Fatal("an unknown review")
+	}
+}
+
+func TestBlocksNow(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	past, future := now.Add(-time.Hour), now.Add(time.Hour)
+	for _, tc := range []struct {
+		name     string
+		enabled  bool
+		deadline *time.Time
+		after    AfterDeadline
+		want     bool
+	}{
+		{"switched off holds nothing", false, nil, AfterDeadlineMark, false},
+		{"no deadline blocks from the start", true, nil, AfterDeadlineMark, true},
+		{"a mark blocks from the start, before and after the deadline", true, &future, AfterDeadlineMark, true},
+		{"a mark after the deadline still blocks", true, &past, AfterDeadlineMark, true},
+		{"blocks at the deadline: not before", true, &future, AfterDeadlineBlock, false},
+		{"blocks at the deadline: from it", true, &past, AfterDeadlineBlock, true},
+		{"blocks at the deadline: at the very moment", true, &now, AfterDeadlineBlock, true},
+		{"switched off, past the deadline", false, &past, AfterDeadlineBlock, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := BlocksNow(tc.enabled, tc.deadline, tc.after, now); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestOverdueAndImpact(t *testing.T) {
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	past := now.Add(-time.Minute)
+	if !Overdue(&past, false, now) || Overdue(&past, true, now) || Overdue(nil, false, now) {
+		t.Fatal("overdue is an open delivery past its deadline")
+	}
+	if err := CheckImpact(3, 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckImpact(3, 4); !errors.Is(err, ErrRequirementImpactChanged) {
+		t.Fatalf("a count that changed: %v", err)
+	}
+}
+
+func TestAssignmentDeadline(t *testing.T) {
+	at := time.Now().Add(time.Hour)
+	a := Assignment{Trigger: TriggerManual, Audience: Audience{Kind: AudienceAllParticipants}, Presentation: PresentationTask, AfterDeadline: AfterDeadlineBlock}
+	if err := a.Validate(); err == nil {
+		t.Fatal("blocking at the deadline needs a deadline")
+	}
+	a.Deadline = &at
+	if err := a.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	a.AfterDeadline = "remind"
+	if err := a.Validate(); err == nil {
+		t.Fatal("remind is not offered")
 	}
 }

@@ -149,9 +149,19 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event form deliveries").Err()
 	}
+	assignments, err := u.forms.ListAssignments(ctx, eventID, formID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the assignments of the form").Err()
+	}
+	deadlines := make(map[uuid.UUID]*time.Time, len(assignments))
+	for _, assignment := range assignments {
+		deadlines[assignment.ID] = assignment.Rule.Deadline
+	}
+	now := time.Now().UTC()
 	result := make([]EventFormDeliveryView, 0, len(deliveries))
 	for _, delivery := range deliveries {
-		result = append(result, EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
+		deadline := deadlines[delivery.AssignmentID]
+		result = append(result, EventFormDeliveryView{DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
 			State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
 			ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason})
 	}
@@ -166,7 +176,11 @@ func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid
 	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
 		return err
 	}
-	assignment, err := u.forms.CreateAssignment(ctx, eventFormRepo.Assignment{ID: uuid.Must(uuid.NewV7()), EventID: eventID, FormID: formID, Rule: in.Rule}, in.IncludeFuture, in.Enabled, time.Now().UTC())
+	blocks, err := u.blocksOnCreation(ctx, eventID, in.BlocksEnabled)
+	if err != nil {
+		return err
+	}
+	assignment, err := u.forms.CreateAssignment(ctx, eventFormRepo.Assignment{ID: uuid.Must(uuid.NewV7()), EventID: eventID, FormID: formID, Rule: in.Rule, BlocksEnabled: blocks}, in.IncludeFuture, in.Enabled, time.Now().UTC())
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to assign event form").Err()
 	}
@@ -185,7 +199,7 @@ func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid
 	}
 	return u.journalEntry(ctx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionFormAssigned,
 		ObjectType: eventJournalModel.ObjectForm, ObjectID: formID,
-		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture}})
+		After: eventJournalModel.Facts{"trigger": string(in.Rule.Trigger), "enabled": in.Enabled, "include_future": in.IncludeFuture, "blocks": blocks}})
 }
 
 func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userID uuid.UUID) ([]PendingEventFormView, error) {
@@ -195,7 +209,8 @@ func (u *EventUseCase) ListPendingEventForms(ctx context.Context, eventID, userI
 	}
 	out := make([]PendingEventFormView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason})
+		out = append(out, PendingEventFormView{Form: toEventFormView(row.Form), FormVersionID: row.FormVersionID, Presentation: row.Presentation, Dismissible: row.Dismissible, Gates: row.Gates, CreatedAt: row.CreatedAt, State: row.State, ReturnReason: row.ReturnReason,
+			DeadlineAt: row.Deadline, BlocksNow: eventFormModel.BlocksNow(row.BlocksEnabled, row.Deadline, row.AfterDeadline, time.Now().UTC()), Overdue: eventFormModel.Overdue(row.Deadline, false, time.Now().UTC())})
 	}
 	return out, nil
 }

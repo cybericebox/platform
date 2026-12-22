@@ -427,6 +427,9 @@ type EventFormAssignment struct {
 	UpdatedAt                 time.Time          `json:"updated_at"`
 	MaterializedAt            pgtype.Timestamptz `json:"materialized_at"`
 	Review                    string             `json:"review"`
+	DeadlineAt                pgtype.Timestamptz `json:"deadline_at"`
+	AfterDeadline             string             `json:"after_deadline"`
+	BlocksEnabled             bool               `json:"blocks_enabled"`
 }
 
 type EventFormDelivery struct {
