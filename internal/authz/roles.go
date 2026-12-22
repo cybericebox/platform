@@ -28,6 +28,7 @@ const (
 	EventObserver       RoleName = "event_observer"
 	EventTaskAuthor     RoleName = "event_task_author"
 	EventAnalyst        RoleName = "event_analyst"
+	EventJury           RoleName = "event_jury"
 	EventContent        RoleName = "event_content"
 	EventTeams          RoleName = "event_teams"
 	EventLabOperator    RoleName = "event_lab_operator"
@@ -214,13 +215,13 @@ var builtinRoleDefs = []roleDef{
 	}},
 
 	{EventOwner, "The event's one owner: every in-event key except archiving", ScopeEvent, concat(
-		eventKeysExcept(EventArchive), []Key{ExercisesTestlabStart},
+		eventKeysExcept(EventArchive, EventVerdictsDecide), []Key{ExercisesTestlabStart},
 	)},
 	{EventManager, "Full rights in the event except ownership transfer and archiving", ScopeEvent, concat(
-		eventKeysExcept(EventOwnerTransfer, EventArchive), []Key{ExercisesTestlabStart},
+		eventKeysExcept(EventOwnerTransfer, EventArchive, EventVerdictsDecide), []Key{ExercisesTestlabStart},
 	)},
 	{EventModerator, "Today's moderator: works in every section, does not manage staff", ScopeEvent, concat(
-		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventRequirementsReview, EventArchive),
+		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventRequirementsReview, EventArchive, EventVerdictsDecide),
 		[]Key{ExercisesTestlabStart},
 	)},
 	{EventObserver, "Today's observer: reads the event without flags, answers, personal data, secret names, sensitive or per-person analytics and the task library", ScopeEvent, observerKeys(
@@ -230,6 +231,9 @@ var builtinRoleDefs = []roleDef{
 	{EventTaskAuthor, "Creates and attaches the event's tasks", ScopeEvent, []Key{
 		EventRead, EventExercisesList, EventExercisesRead, EventExercisesCreate, EventExercisesUpdate,
 		EventTasksList, EventTasksRead, EventTasksUpdate, EventTasksDelete, EventRegistryImagesRead, ExercisesTestlabStart,
+	}},
+	{EventJury, "Decides the cases of fair play and the appeals; sees results, answers and cases, not the settings, the machines or the addresses", ScopeEvent, []Key{
+		EventRead, EventScoreboardRead, EventAttemptsRead, EventAttemptsAnswersRead, EventStatsSensitiveRead, EventArchivedRead, EventVerdictsDecide,
 	}},
 	{EventAnalyst, "Reads the analytics counts, also after the event is archived", ScopeEvent, []Key{
 		EventRead, EventStatsRead, EventArchivedRead,

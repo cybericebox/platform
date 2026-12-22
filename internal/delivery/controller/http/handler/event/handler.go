@@ -183,6 +183,7 @@ type (
 		SetTeamAdmission(ctx context.Context, eventID, teamID uuid.UUID, admittedManually bool) (eventUseCase.TeamView, error)
 		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (eventUseCase.TeamView, error)
 		journalUseCase
+		fairPlayUseCase
 		GetListColumns(ctx context.Context, eventID uuid.UUID, list string) ([]eventUseCase.ListColumnView, error)
 		PutListColumns(ctx context.Context, eventID uuid.UUID, list string, columns []eventUseCase.ListColumnView, by uuid.UUID) ([]eventUseCase.ListColumnView, error)
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
@@ -358,6 +359,11 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getPublicName)
 		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.requireJournalRead, h.listJournal)
+		manage.GET("fairplay/cases", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayCases)
+		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
+		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.fairPlayTimeline)
+		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.decideFairPlayCase)
+		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.reviseFairPlayCase)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)
@@ -466,7 +472,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// Exports take data out of the system: owners and write moderators only, never a viewer (observer).
 		manage.GET("solution-attempts/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.requireExport, h.exportSolutionAttempts)
 		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.liveSolutionAttempts)
-		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.annulSolve)
+		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.annulSolve)
 		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
 		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.listQuestionCorrections)
 		manage.POST("question-corrections/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.previewQuestionCorrection)

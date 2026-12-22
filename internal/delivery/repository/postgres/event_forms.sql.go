@@ -749,7 +749,7 @@ func (q *Queries) ListDueTimedEventFormAssignmentsForUpdate(ctx context.Context,
 }
 
 const listEventByAnswerAudiences = `-- name: ListEventByAnswerAudiences :many
-SELECT form.title AS form_title, (assignment.audience -> 'answer' ->> 'key')::text AS answer_key
+SELECT form.title AS form_title, COALESCE(assignment.audience -> 'answer' ->> 'key', '')::text AS answer_key
 FROM event_form_assignments assignment
          JOIN event_forms form ON form.id = assignment.form_id
 WHERE assignment.event_id = $1

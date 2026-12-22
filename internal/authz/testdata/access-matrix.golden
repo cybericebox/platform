@@ -129,6 +129,7 @@ super_admin (platform) | event.owner.transfer | event | -
 super_admin (platform) | event.preview.participant | event | -
 super_admin (platform) | event.access.audit.read | event | E
 super_admin (platform) | event.journal.read | event | P,E
+super_admin (platform) | event.verdicts.decide | event | E
 super_admin (platform) | event.exercises.request | event | -
 super_admin (platform) | event.archive | event | P
 super_admin (platform) | event.archived.read | event | P,E
@@ -469,6 +470,13 @@ event_task_author (event) | event.exercises.read | event | P
 event_task_author (event) | event.exercises.create | event | -
 event_task_author (event) | event.exercises.update | event | -
 event_task_author (event) | event.registry.images.read | event | P
+event_jury (event) | event.read | event | P,E
+event_jury (event) | event.attempts.read | event | P
+event_jury (event) | event.attempts.answers.read | event | P
+event_jury (event) | event.scoreboard.read | event | P,E
+event_jury (event) | event.stats.sensitive.read | event | P
+event_jury (event) | event.verdicts.decide | event | E
+event_jury (event) | event.archived.read | event | P,E
 event_analyst (event) | event.read | event | P,E
 event_analyst (event) | event.stats.read | event | P,E
 event_analyst (event) | event.archived.read | event | P,E

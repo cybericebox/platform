@@ -51,6 +51,7 @@ var intendedPlatformChanges = map[RoleName]map[Key]string{
 		CyberbrainSessionsRead:  "lost: Cyber Brain is explicit only, nobody but * at the switch (§7.2, Q1)",
 		CyberbrainRunsStart:     "lost: grader and opponent runs need cyberbrain.runs.* besides task write (§7.2, Q12)",
 		CyberbrainRunsRead:      "lost: grader and opponent runs need cyberbrain.runs.* besides task write (§7.2, Q12)",
+		EventVerdictsDecide:     "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
 	},
 	AdminViewer: {
 		ExercisesPublish: "lost: the proposal queue is read with exercises.publish (§7.2, round 3)",
@@ -133,9 +134,11 @@ var intendedEventChanges = map[RoleName]map[Key]string{
 		EventOwnerTransfer:    "gained: ownership transfer (Q5)",
 		EventAccessAuditRead:  "gained: the event's grant journal (Q15)",
 		EventExercisesRequest: "gained: access requests (Q18)",
+		EventVerdictsDecide:   "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
 	},
 	EventModerator: {
 		EventStaffRead:          "gained: the staff list (Q4)",
+		EventVerdictsDecide:     "lost: the jury alone decides cases of fair play and annuls answers (owner decision, event.verdicts.decide)",
 		EventRequirementsReview: "lost: checking answers of the requirements is for the owner, the manager and the people role (agreed 2026-12-22)",
 	},
 	EventObserver: {

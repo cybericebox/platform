@@ -10784,6 +10784,326 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/fairplay/cases": {
+            "get": {
+                "description": "A case is a short list of facts about one or two teams that a rule found or a person opened; nobody is accused and nothing is applied until the jury decides. The open and the stronger first. Facts are derived statements, never an address.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The cases of fair play of an event",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "open, decided or withdrawn; without it the withdrawn ones are left out",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "foreign_flag, rare_wrong, report or manual",
+                        "name": "rule",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "cases that concern this team",
+                        "name": "teamId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1-200, default 200",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.fairPlayCaseResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/cases/{caseId}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The page of a case of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "case ID",
+                        "name": "caseId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/cases/{caseId}/decision": {
+            "post": {
+                "description": "The jury decides: nothing (the team hears nothing), a warning, or an annulled answer (needs the team and the task). The decision and its reason are written to the event journal in the same transaction. Suspending and excluding are refused until the platform applies them. A decided case is not decided again.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Decide a case of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "case ID",
+                        "name": "caseId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the decision",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.fairPlayDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/cases/{caseId}/revision": {
+            "post": {
+                "description": "The jury puts a new decision over the old one of a decided case; a reason is required. The old decision stays in the history, an answer it annulled comes back, the team gets a neutral message that the decision changed. The same key as deciding.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Revise the decision of a case of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "case ID",
+                        "name": "caseId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the new decision",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.fairPlayDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayCaseDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/fairplay/timeline": {
+            "get": {
+                "description": "For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Two teams side by side, task by task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamA",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "team ID",
+                        "name": "teamB",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.fairPlayTimelineResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/forms": {
             "get": {
                 "produces": [
@@ -33854,6 +34174,7 @@ const docTemplate = `{
                 "event.preview.participant",
                 "event.access.audit.read",
                 "event.journal.read",
+                "event.verdicts.decide",
                 "event.exercises.request",
                 "event.archive",
                 "event.archived.read"
@@ -33989,6 +34310,7 @@ const docTemplate = `{
                 "EventPreviewParticipant",
                 "EventAccessAuditRead",
                 "EventJournalRead",
+                "EventVerdictsDecide",
                 "EventExercisesRequest",
                 "EventArchive",
                 "EventArchivedRead"
@@ -34851,6 +35173,33 @@ const docTemplate = `{
                 },
                 "MemoryBytes": {
                     "type": "string"
+                }
+            }
+        },
+        "event.FairPlayTimelineRow": {
+            "type": "object",
+            "properties": {
+                "challenge_id": {
+                    "type": "string"
+                },
+                "challenge_name": {
+                    "type": "string"
+                },
+                "difference_seconds": {
+                    "description": "DifferenceSeconds is B minus A when both solved the task, else null.",
+                    "type": "integer"
+                },
+                "solved_a": {
+                    "type": "string"
+                },
+                "solved_b": {
+                    "type": "string"
+                },
+                "wrong_a": {
+                    "type": "integer"
+                },
+                "wrong_b": {
+                    "type": "integer"
                 }
             }
         },
@@ -36989,6 +37338,206 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "integer",
                         "format": "int64"
+                    }
+                }
+            }
+        },
+        "event.fairPlayCaseDetailResponse": {
+            "type": "object",
+            "properties": {
+                "DecidedAt": {
+                    "type": "string"
+                },
+                "DecidedBy": {
+                    "type": "string"
+                },
+                "Decisions": {
+                    "description": "Decisions is the history: the first decision and every revision, oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayDecisionResponse"
+                    }
+                },
+                "FactCount": {
+                    "type": "integer"
+                },
+                "Facts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayFactResponse"
+                    }
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Level": {
+                    "type": "string"
+                },
+                "OpenedAt": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "type": "integer"
+                },
+                "PreviousID": {
+                    "type": "string"
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Rule": {
+                    "type": "string"
+                },
+                "Sequence": {
+                    "description": "Sequence counts the cases of one key; PreviousID is the one before (a new fact after a decision opens the next).",
+                    "type": "integer"
+                },
+                "Status": {
+                    "type": "string"
+                },
+                "TeamMessage": {
+                    "type": "string"
+                },
+                "TeamNotifiedAt": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayTeamResponse"
+                    }
+                },
+                "UpdatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayCaseResponse": {
+            "type": "object",
+            "properties": {
+                "DecidedAt": {
+                    "type": "string"
+                },
+                "FactCount": {
+                    "type": "integer"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Level": {
+                    "type": "string"
+                },
+                "OpenedAt": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "type": "integer"
+                },
+                "PreviousID": {
+                    "type": "string"
+                },
+                "Rule": {
+                    "type": "string"
+                },
+                "Sequence": {
+                    "description": "Sequence counts the cases of one key; PreviousID is the one before (a new fact after a decision opens the next).",
+                    "type": "integer"
+                },
+                "Status": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.fairPlayTeamResponse"
+                    }
+                },
+                "UpdatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayDecisionRequest": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "description": "Outcome: 0 nothing, 1 warning, 2 answer annulled. 3-5 (suspended, excluded) are refused until they are applied.",
+                    "type": "integer"
+                },
+                "Reason": {
+                    "description": "Reason is required for every outcome but 0; at most 1000 characters.",
+                    "type": "string",
+                    "maxLength": 2000
+                },
+                "TeamID": {
+                    "description": "TeamID and ChallengeID name the solve to annul (outcome 2): a team of the case and one of its tasks.",
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayDecisionResponse": {
+            "type": "object",
+            "properties": {
+                "DecidedAt": {
+                    "type": "string"
+                },
+                "DecidedBy": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Outcome": {
+                    "type": "integer"
+                },
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayFactResponse": {
+            "type": "object",
+            "properties": {
+                "At": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "Payload": {
+                    "description": "Payload is a derived statement of fixed shape per kind; never an address.",
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
+        "event.fairPlayTeamResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayTimelineResponse": {
+            "type": "object",
+            "properties": {
+                "Rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.FairPlayTimelineRow"
                     }
                 }
             }
