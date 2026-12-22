@@ -8,7 +8,7 @@ export function offeredRoles(list: StaffList): string[] {
     return STAFF_ROLES.filter(role => open.has(role));
 }
 
-export const roleLabel = (role: string) => (STAFF_ROLES as readonly string[]).includes(role) || role === "event_owner" ? t(`manage.staff.role.${role}`) : role;
+export const roleLabel = (role: string) => (STAFF_ROLES as readonly string[]).includes(role) || role === "event_owner" ? t(`manage.staff.roles.${role}`) : role;
 export const hasEnd = (role: string) => !ROLES_WITHOUT_END.includes(role);
 
 // The name of a row: the person's name, else the address, else the group.
