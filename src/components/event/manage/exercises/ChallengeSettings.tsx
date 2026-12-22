@@ -108,7 +108,7 @@ export function ChallengeSettings() {
         finally {setSaving(false);}
     }
 
-    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintsDisabled" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "LabPolicy">>) {
+    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintsDisabled" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "MaxChoiceAttempts" | "LabPolicy">>) {
         if (!config.data || !canManage) return;
         const key = ["event-management-config", eventID];
         // Capture each complete desired config before queuing; failures cannot lose a newer choice.
@@ -198,6 +198,8 @@ export function ChallengeSettings() {
             <div className="event-manage-section__head"><h2 id="attempts-title">{t("manage.challenges.attempts.title")}</h2><p>{t("manage.challenges.attempts.subtitle")}</p></div>
             <AttemptLimitField id="max-flag-attempts" title={t("manage.challenges.attempts.label")} help={t("manage.challenges.attempts.help")} value={config.data.MaxFlagAttempts}
                 placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxFlagAttempts: limit})} />
+            <AttemptLimitField id="max-choice-attempts" title={t("manage.challenges.attempts.choiceLabel")} help={t("manage.challenges.attempts.choiceHelp")} value={config.data.MaxChoiceAttempts}
+                placeholder={t("manage.challenges.attempts.placeholder")} disabled={!canManage} onCommit={limit => saveConfig({MaxChoiceAttempts: limit})} />
         </section>
         <section className="event-manage-section" aria-labelledby="reveal-title">
             <div className="event-manage-section__head"><h2 id="reveal-title">{t("manage.challenges.reveal.title")}</h2><p>{t("manage.challenges.reveal.subtitle")}</p></div>

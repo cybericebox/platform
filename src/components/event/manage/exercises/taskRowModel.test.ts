@@ -5,6 +5,7 @@ import {hintIndicator, setOpenByDefault, setStatus, setSummary, standReadiness, 
 
 const labs = (entries: Array<{ChallengeID: string; Status: "pending" | "ready" | "failed" | "removed"}>) =>
     ({Items: [{Labs: entries.map(entry => ({...entry, ChallengeName: "", Reason: ""}))}]}) as unknown as ManageLabs;
+const Snapshot = {name: "Task", placeholders: []} as unknown as EventBoardChallenge["Snapshot"];
 const hint = {ID: "h", Text: "", Level: "nudge", Cost: 0, Overridden: false} as EventBoardChallenge["Hints"][number];
 
 describe("task row", () => {
@@ -16,13 +17,21 @@ describe("task row", () => {
     });
 
     it("lists status badges (visibility is per set)", () => {
-        expect(taskBadges({ScoringOverride: null, Points: 100, EffectivePoints: 100}, null)).toEqual([]);
-        const badges = taskBadges({ScoringOverride: {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0}, Points: 100, EffectivePoints: 100}, "notReady");
+        expect(taskBadges({ScoringOverride: null, Points: 100, EffectivePoints: 100, Snapshot}, null)).toEqual([]);
+        const badges = taskBadges({ScoringOverride: {Mode: 0, MinPoints: 0, MaxPoints: 0, FloorAtPercent: 0}, Points: 100, EffectivePoints: 100, Snapshot}, "notReady");
         expect(badges.map(badge => [badge.label, badge.tone])).toEqual([["Власне оцінювання", undefined], ["Стенд не готовий", "warn"]]);
     });
 
     it("shows the value teams get when the event sets it", () => {
-        expect(taskBadges({ScoringOverride: null, Points: 250, EffectivePoints: 100}, null).map(badge => badge.label)).toEqual(["100 балів"]);
+        expect(taskBadges({ScoringOverride: null, Points: 250, EffectivePoints: 100, Snapshot}, null).map(badge => badge.label)).toEqual(["100 балів"]);
+    });
+
+    it("names the kind of a task that is not a flag, and gives theory no points", () => {
+        const badges = (patch: object) => taskBadges({ScoringOverride: null, Points: 250, EffectivePoints: 100, Snapshot: {...Snapshot, ...patch}}, null).map(badge => badge.label);
+        expect(badges({answer: {type: "flag"}})).toEqual(["100 балів"]);
+        expect(badges({answer: {type: "match"}})).toEqual(["Відповідності", "100 балів"]);
+        expect(badges({answer: {type: "text", reviewed: true}})).toEqual(["Перевірка вручну", "100 балів"]);
+        expect(badges({kind: "theory"})).toEqual(["Теорія"]);
     });
 
     it("derives a set's status: broken wins, else shown when its tasks are shown", () => {

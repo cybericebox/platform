@@ -10,7 +10,7 @@ vi.mock("@/api/manage", async original => ({
     getManageConfig: async () => ({
         LabPolicy: server.policy, EventID: "3f1c2d4e-0000-4000-8000-000000000001", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
         PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: true,
-        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, TaskRevealMode: server.mode,
+        AllowPseudonyms: false, ShowDifficulty: true, HintsDisabled: false, HintChargeMode: "reward", MaxFlagAttempts: server.attempts, MaxChoiceAttempts: 1, TaskRevealMode: server.mode,
     }),
     getManageLifecycle: async () => ({Configured: true, Status: server.status, JoinPolicy: 0}),
     getManageScoring: async () => ({Mode: server.scoringMode, MinPoints: server.scoringMode ? 100 : 0, MaxPoints: server.scoringMode ? 500 : 0, FloorAtPercent: server.scoringMode ? 50 : 0, StaticPoints: server.staticPoints, ForceEventScoring: false, FirstSolveBonus: server.bonus}),
@@ -86,6 +86,16 @@ describe("Attempts", () => {
         expect(input.disabled).toBe(false);
         expect((await screen.findByLabelText(/Для кожної команди окремо/) as HTMLInputElement).matches(":disabled")).toBe(false);
         expect((await field()).value).toBe("5");
+    });
+
+    it("saves the limit for choice and matching tasks on its own", async () => {
+        server.put.mockImplementation(() => new Promise(() => undefined));
+        renderPage();
+        const choice = await screen.findByRole("spinbutton", {name: "Максимум спроб для вибору варіантів і відповідностей"}) as HTMLInputElement;
+        expect(choice.value).toBe("1");
+        fireEvent.change(choice, {target: {value: "3"}});
+        fireEvent.blur(choice);
+        await waitFor(() => expect(server.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({MaxChoiceAttempts: 3, MaxFlagAttempts: null})));
     });
 
     it("clears the limit with an empty field and refuses a value out of range", async () => {

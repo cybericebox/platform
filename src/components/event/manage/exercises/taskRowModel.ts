@@ -13,9 +13,27 @@ export function standReadiness(challengeID: string, labs: ManageLabs | undefined
     return entries.every(lab => lab.Status === "ready") ? "ready" : "notReady";
 }
 
+export type TaskKind = "theory" | "flag" | "text" | "reviewed" | "one" | "many" | "match";
+
+export function taskKind(challenge: Pick<EventBoardChallenge, "Snapshot">): TaskKind {
+    const {kind, answer} = challenge.Snapshot;
+    if (kind === "theory") return "theory";
+    if (answer?.reviewed) return "reviewed";
+    const type = answer?.type;
+    return type === "text" || type === "one" || type === "many" || type === "match" ? type : "flag";
+}
+
+// Choice and matching tasks have their own limit of attempts.
+export const isChoiceKind = (kind: TaskKind) => kind === "one" || kind === "many" || kind === "match";
+
 // Status badges of a collapsed task row (visibility is per set).
-export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "EffectivePoints">, stand: StandReadiness | null): TaskBadge[] {
+export function taskBadges(challenge: Pick<EventBoardChallenge, "ScoringOverride" | "Points" | "EffectivePoints" | "Snapshot">, stand: StandReadiness | null): TaskBadge[] {
     const badges: TaskBadge[] = [];
+    const kind = taskKind(challenge);
+    // A flag is the usual answer and is not named.
+    if (kind !== "flag") badges.push({key: "kind", label: t(`manage.challenges.task.kind.${kind}`)});
+    // Theory has no points and nothing to score.
+    if (kind === "theory") return badges;
     // The event sets the value teams get: the task's own number is not what they see.
     if (challenge.EffectivePoints !== challenge.Points) badges.push({key: "points", label: t("manage.challenges.task.effectivePoints", {points: challenge.EffectivePoints})});
     if (challenge.ScoringOverride) badges.push({key: "scoring", label: t("manage.challenges.task.ownScoring")});

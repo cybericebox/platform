@@ -24,7 +24,7 @@ import {t} from "@/i18n/t";
 import {attachmentActionError, hintCostChanges, hintCostDraftValid} from "./attachmentModel";
 import {descriptionFirstLine} from "./challengeOrder";
 import {MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
-import {hintIndicator, taskBadges, type HintIndicator, type StandReadiness} from "./taskRowModel";
+import {hintIndicator, isChoiceKind, taskBadges, taskKind, type HintIndicator, type StandReadiness} from "./taskRowModel";
 
 type ScoringKind = "event" | "static" | "dynamic";
 type ScoringDraft = {kind: ScoringKind; points: string; profile: DynamicProfile};
@@ -198,9 +198,9 @@ export function HintMark({hints}: {hints: HintIndicator}) {
 // One task of a set: a thin row (name, first description line, badges) that
 // expands into “Scoring”, “Hints” and “Attempts”. A task has no actions of its own:
 // a set is edited, shown and removed as a whole.
-export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hintsDisabled, stand, canManage, eventAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
+export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hintsDisabled, stand, canManage, eventAttempts, eventChoiceAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
     eventID: string; attachment: EventExerciseAttachment; challenge: EventBoardChallenge; scoring: ManageScoring; lifecycle: ManageLifecycle;
-    hintsDisabled: boolean; stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; onSaved: () => Promise<unknown>;
+    hintsDisabled: boolean; stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; eventChoiceAttempts: number | null; onSaved: () => Promise<unknown>;
     onHintsEnabled: (challengeID: string, enabled: boolean) => void; onMaxAttempts: (challengeID: string, limit: number | null) => void;
 }) {
     const [open, setOpen] = useSessionDraftState(`task-open-${attachment.ID}-${challenge.ID}`, false, {dirty: () => false});
@@ -209,27 +209,30 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hin
     const line = descriptionFirstLine(challenge.Snapshot.description, challenge.Snapshot.placeholders);
     const panelID = `task-panel-${challenge.ID}`;
     const [correcting, setCorrecting] = useState(false);
+    // A theory task is only read: nothing to score, hint, retry or correct.
+    const kind = taskKind(challenge);
+    const practice = kind !== "theory";
     return <li className={`event-task${open ? " is-open" : ""}`}>
         {/* The row toggles the task; its buttons and links keep their own action. */}
-        <div className="event-task__row" onClick={clickEvent => { if (!(clickEvent.target as HTMLElement).closest("button, a")) toggle(); }}>
-            <EventTooltip content={t(open ? "manage.challenges.task.collapse" : "manage.challenges.task.expand", {name: challenge.Snapshot.name})} silent>{() => <button type="button" className="event-task__toggle" aria-expanded={open} aria-controls={panelID}
+        <div className="event-task__row" onClick={clickEvent => { if (practice && !(clickEvent.target as HTMLElement).closest("button, a")) toggle(); }}>
+            {practice && <EventTooltip content={t(open ? "manage.challenges.task.collapse" : "manage.challenges.task.expand", {name: challenge.Snapshot.name})} silent>{() => <button type="button" className="event-task__toggle" aria-expanded={open} aria-controls={panelID}
                 aria-label={t(open ? "manage.challenges.task.collapse" : "manage.challenges.task.expand", {name: challenge.Snapshot.name})} onClick={toggle}>
                 <ChevronRight className="event-task__chevron" size={16} aria-hidden="true" />
-            </button>}</EventTooltip>
+            </button>}</EventTooltip>}
             <span className="event-task__text"><strong>{challenge.Snapshot.name}</strong>{line && <span>{line}</span>}</span>
             <span className="event-task__badges">
                 {hints && <HintMark hints={hints} />}
                 {taskBadges(challenge, stand).map(badge => <span key={badge.key} className={`ib-tag ib-tag--sm${badge.tone ? ` ib-tag--${badge.tone}` : ""}`}>{badge.label}</span>)}
             </span>
-            {canManage && <EventTooltip content={t("manage.corrections.open")} silent>{() => <button type="button" className="ib-icon-btn ib-icon-btn--sm event-task__correct" aria-label={t("manage.corrections.openFor", {name: challenge.Snapshot.name})} onClick={() => setCorrecting(true)}>
+            {canManage && practice && <EventTooltip content={t("manage.corrections.open")} silent>{() => <button type="button" className="ib-icon-btn ib-icon-btn--sm event-task__correct" aria-label={t("manage.corrections.openFor", {name: challenge.Snapshot.name})} onClick={() => setCorrecting(true)}>
                 <FilePenLine size={16} aria-hidden="true" />
             </button>}</EventTooltip>}
         </div>
         {correcting && <QuestionCorrectionDialog eventID={eventID} challengeID={challenge.ID} challengeName={challenge.Snapshot.name} open onClose={() => setCorrecting(false)} />}
-        {open && <div className="event-task__panel" id={panelID}>
+        {practice && open && <div className="event-task__panel" id={panelID}>
             <TaskScoring eventID={eventID} attachmentID={attachment.ID} challenge={challenge} scoring={scoring} lifecycle={lifecycle} disabled={!canManage} onSaved={onSaved} />
             <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} hintsDisabled={hintsDisabled} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />
-            <TaskAttempts challenge={challenge} eventAttempts={eventAttempts} disabled={!canManage} onMaxAttempts={limit => onMaxAttempts(challenge.ID, limit)} />
+            <TaskAttempts challenge={challenge} eventAttempts={isChoiceKind(kind) ? eventChoiceAttempts : eventAttempts} disabled={!canManage} onMaxAttempts={limit => onMaxAttempts(challenge.ID, limit)} />
         </div>}
     </li>;
 }
