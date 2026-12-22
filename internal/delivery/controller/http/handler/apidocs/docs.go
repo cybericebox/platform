@@ -7392,6 +7392,66 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/analytics/tasks/{challengeID}/choices": {
+            "get": {
+                "description": "Over all attempts of the period, a team once per option or pair, per variant. It marks what is right, so it has the access of the wrong answer texts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "event-analytics"
+                ],
+                "summary": "How many teams chose each option or pair of a choice or a matching question (restricted)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "period start (RFC 3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "period end, exclusive (RFC 3339)",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventAnalytics.taskChoicesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/analytics/tasks/{challengeID}/wrong-answers": {
             "get": {
                 "description": "§7: answer texts are for the event owner, write moderators and platform admins only; read-only moderators get 403 (code 62202).",
@@ -43196,6 +43256,69 @@ const docTemplate = `{
                 }
             }
         },
+        "eventAnalytics.choiceOptionResponse": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.choicePairResponse": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "LeftID": {
+                    "type": "string"
+                },
+                "LeftText": {
+                    "type": "string"
+                },
+                "RightID": {
+                    "type": "string"
+                },
+                "RightText": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
+                }
+            }
+        },
+        "eventAnalytics.choiceVariantResponse": {
+            "type": "object",
+            "properties": {
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choiceOptionResponse"
+                    }
+                },
+                "Pairs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choicePairResponse"
+                    }
+                },
+                "Teams": {
+                    "type": "integer"
+                },
+                "VariantIndex": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventAnalytics.clientMinuteResponse": {
             "type": "object",
             "properties": {
@@ -44948,6 +45071,29 @@ const docTemplate = `{
                 "PeopleHidden": {
                     "description": "PeopleHidden: the caller may not see people (a read-only moderator): the participant names and ids are\nempty and the addresses masked.",
                     "type": "boolean"
+                }
+            }
+        },
+        "eventAnalytics.taskChoicesResponse": {
+            "type": "object",
+            "properties": {
+                "Period": {
+                    "$ref": "#/definitions/eventAnalytics.periodResponse"
+                },
+                "Type": {
+                    "description": "Type is empty (and Variants empty) for a question answered by typing.",
+                    "type": "string",
+                    "enum": [
+                        "one",
+                        "many",
+                        "match"
+                    ]
+                },
+                "Variants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventAnalytics.choiceVariantResponse"
+                    }
                 }
             }
         },

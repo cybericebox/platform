@@ -40,6 +40,10 @@ func (f *taskUseCase) RequireEventAnalytics(_ context.Context, _ uuid.UUID, _ rb
 func (f *taskUseCase) GetEventAnalyticsTasks(context.Context, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TasksView, error) {
 	return f.tasks, nil
 }
+func (f *taskUseCase) GetEventAnalyticsTaskChoices(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error) {
+	return eventAnalyticsUseCase.TaskChoicesView{}, nil
+}
+
 func (f *taskUseCase) GetEventAnalyticsTaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error) {
 	f.wrongHit = true
 	return eventAnalyticsUseCase.WrongAnswersView{Answers: []eventAnalyticsUseCase.WrongAnswerView{{Answer: "ICE{x}", Attempts: 4, Teams: 2}}}, nil
@@ -197,6 +201,10 @@ func (f *fakeUseCase) GetEventAnalyticsTasks(context.Context, uuid.UUID, *time.T
 func (f *fakeUseCase) GetEventAnalyticsTaskDetail(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskDetailView, error) {
 	return eventAnalyticsUseCase.TaskDetailView{}, nil
 }
+func (f *fakeUseCase) GetEventAnalyticsTaskChoices(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error) {
+	return eventAnalyticsUseCase.TaskChoicesView{}, nil
+}
+
 func (f *fakeUseCase) GetEventAnalyticsTaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, *time.Time, *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error) {
 	return eventAnalyticsUseCase.WrongAnswersView{}, nil
 }

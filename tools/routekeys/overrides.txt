@@ -93,3 +93,4 @@ GET /api/events/:id/manage/stages/:stageID/teams/preview | keys: allOf(event.tea
 +POST /api/events/:id/teams/challenges/:challengeID/read | keys: (participant) @ event(:id) | theory: a participant marks a theory task as read, the access of an answer to it
 +GET /api/exercises/files/:fileID/inline | keys: anyOf(exercises.read,event.exercises.read,(owner)) @ object(file) | theory media: the same access as GET /api/exercises/files/:fileID, shown inside the page
 +GET /api/events/:id/manage/question-corrections/choices | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | the items and right answers of a choice question, to accept another answer; the access of the list of corrections, and the answers need the answers key
++GET /api/events/:id/manage/analytics/tasks/:challengeID/choices | keys: event.stats.sensitive.read @ event(:id) | teams per option or pair of a choice question, marking what is right, so the access of the wrong answer texts

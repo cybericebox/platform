@@ -169,6 +169,7 @@ GET    /api/events/:id/manage/analytics/submissions | keys: event.stats.read @ e
 GET    /api/events/:id/manage/analytics/submissions/export.csv | keys: event.export @ event(:id) | data: event.stats.people.read | A.3 #151
 GET    /api/events/:id/manage/analytics/tasks | keys: event.stats.read @ event(:id) | data: - | A.3 #152
 GET    /api/events/:id/manage/analytics/tasks/:challengeID | keys: event.stats.read @ event(:id) | data: - | A.3 #153
+GET    /api/events/:id/manage/analytics/tasks/:challengeID/choices | keys: event.stats.sensitive.read @ event(:id) | data: - | not in A.3; override: teams per option or pair of a choice question, marking what is right, so the access of the wrong answer texts
 GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #154
 GET    /api/events/:id/manage/analytics/tasks/export.csv | keys: event.export @ event(:id) | data: event.stats.people.read | A.3 #155
 GET    /api/events/:id/manage/analytics/usage | keys: event.stats.read @ event(:id) | data: event.stats.people.read | A.3 #156

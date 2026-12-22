@@ -54,6 +54,14 @@ func (s *taskStore) TaskSeries(context.Context, uuid.UUID, uuid.UUID, eventAnaly
 func (s *taskStore) TaskFailedTeams(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.FailedTeam, error) {
 	return s.failed, nil
 }
+func (s *taskStore) TaskChoices(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.ChoiceAnswer, error) {
+	return nil, nil
+}
+
+func (s *taskStore) TaskVariants(context.Context, uuid.UUID) ([]eventAnalyticsRepo.TaskVariant, error) {
+	return nil, nil
+}
+
 func (s *taskStore) TaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period, int32) ([]eventAnalyticsRepo.WrongAnswer, error) {
 	return s.wrong, nil
 }
@@ -357,6 +365,12 @@ func (s *fakeStore) TaskSeries(context.Context, uuid.UUID, uuid.UUID, eventAnaly
 	return nil, nil
 }
 func (s *fakeStore) TaskFailedTeams(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.FailedTeam, error) {
+	return nil, nil
+}
+func (s *fakeStore) TaskChoices(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.ChoiceAnswer, error) {
+	return nil, nil
+}
+func (s *fakeStore) TaskVariants(context.Context, uuid.UUID) ([]eventAnalyticsRepo.TaskVariant, error) {
 	return nil, nil
 }
 func (s *fakeStore) TaskWrongAnswers(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period, int32) ([]eventAnalyticsRepo.WrongAnswer, error) {

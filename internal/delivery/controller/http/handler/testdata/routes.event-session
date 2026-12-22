@@ -160,6 +160,7 @@ GET /api/events/:id/manage/analytics/submissions | refused
 GET /api/events/:id/manage/analytics/submissions/export.csv | refused
 GET /api/events/:id/manage/analytics/tasks | refused
 GET /api/events/:id/manage/analytics/tasks/:challengeID | refused
+GET /api/events/:id/manage/analytics/tasks/:challengeID/choices | refused
 GET /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | refused
 GET /api/events/:id/manage/analytics/tasks/export.csv | refused
 GET /api/events/:id/manage/analytics/usage | refused

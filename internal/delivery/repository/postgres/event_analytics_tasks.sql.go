@@ -244,6 +244,58 @@ func (q *Queries) ListEventAnalyticsScoreEvents(ctx context.Context, arg ListEve
 	return items, nil
 }
 
+const listEventAnalyticsTaskChoices = `-- name: ListEventAnalyticsTaskChoices :many
+SELECT DISTINCT a.event_team_id, tc.variant_index, a.answer
+FROM effective_challenge_attempts a
+JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+JOIN team_challenges tc ON tc.id = a.team_challenge_id
+JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.task_type IN (3, 4, 5)
+WHERE a.event_id = $1
+  AND tc.event_challenge_id = $2
+  AND a.received_at >= $3::timestamptz
+  AND a.received_at < $4::timestamptz
+`
+
+type ListEventAnalyticsTaskChoicesParams struct {
+	EventID     uuid.UUID `json:"event_id"`
+	ChallengeID uuid.UUID `json:"challenge_id"`
+	FromAt      time.Time `json:"from_at"`
+	ToAt        time.Time `json:"to_at"`
+}
+
+type ListEventAnalyticsTaskChoicesRow struct {
+	EventTeamID  uuid.UUID `json:"event_team_id"`
+	VariantIndex int32     `json:"variant_index"`
+	Answer       string    `json:"answer"`
+}
+
+// What the teams chose in a choice or a matching question, over all their attempts in the period: each different
+// answer of a team once (the stored form of the choice), with the variant the team holds.
+func (q *Queries) ListEventAnalyticsTaskChoices(ctx context.Context, arg ListEventAnalyticsTaskChoicesParams) ([]ListEventAnalyticsTaskChoicesRow, error) {
+	rows, err := q.db.Query(ctx, listEventAnalyticsTaskChoices,
+		arg.EventID,
+		arg.ChallengeID,
+		arg.FromAt,
+		arg.ToAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventAnalyticsTaskChoicesRow{}
+	for rows.Next() {
+		var i ListEventAnalyticsTaskChoicesRow
+		if err := rows.Scan(&i.EventTeamID, &i.VariantIndex, &i.Answer); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventAnalyticsTaskFailedTeams = `-- name: ListEventAnalyticsTaskFailedTeams :many
 WITH teams AS (
     SELECT t.id, event_team_public_name(t.individual, t.event_id, t.captain_id, t.name)::text AS name

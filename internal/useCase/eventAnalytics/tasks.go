@@ -25,6 +25,8 @@ type TaskStore interface {
 	TaskStats(ctx context.Context, eventID uuid.UUID, period eventAnalyticsModel.Period) ([]eventAnalyticsRepo.TaskStats, error)
 	TaskSeries(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period) ([]eventAnalyticsRepo.SeriesPoint, error)
 	TaskFailedTeams(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period) ([]eventAnalyticsRepo.FailedTeam, error)
+	TaskChoices(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period) ([]eventAnalyticsRepo.ChoiceAnswer, error)
+	TaskVariants(ctx context.Context, challengeID uuid.UUID) ([]eventAnalyticsRepo.TaskVariant, error)
 	TaskWrongAnswers(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period, limit int32) ([]eventAnalyticsRepo.WrongAnswer, error)
 	TaskHintEffect(ctx context.Context, eventID, challengeID uuid.UUID, period eventAnalyticsModel.Period) ([]eventAnalyticsRepo.HintEffectRow, error)
 	RankedTeams(ctx context.Context, eventID uuid.UUID) ([]eventAnalyticsRepo.RankedTeam, error)

@@ -179,6 +179,19 @@ GROUP BY left(a.answer, 200)
 ORDER BY count(*) DESC, max(a.received_at) DESC, left(a.answer, 200)
 LIMIT sqlc.arg(row_limit);
 
+-- name: ListEventAnalyticsTaskChoices :many
+-- What the teams chose in a choice or a matching question, over all their attempts in the period: each different
+-- answer of a team once (the stored form of the choice), with the variant the team holds.
+SELECT DISTINCT a.event_team_id, tc.variant_index, a.answer
+FROM effective_challenge_attempts a
+JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
+JOIN team_challenges tc ON tc.id = a.team_challenge_id
+JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.task_type IN (3, 4, 5)
+WHERE a.event_id = sqlc.arg(event_id)
+  AND tc.event_challenge_id = sqlc.arg(challenge_id)
+  AND a.received_at >= sqlc.arg(from_at)::timestamptz
+  AND a.received_at < sqlc.arg(to_at)::timestamptz;
+
 -- name: ListEventAnalyticsTaskHintEffect :many
 -- One row per team that tried the challenge in the period. hinted: a hint was
 -- unlocked before the solve (or the team never solved). since_hint_secs is

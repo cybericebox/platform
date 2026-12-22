@@ -159,6 +159,7 @@ GET    /api/events/:id/manage/analytics/submissions | gate: self | layers: event
 GET    /api/events/:id/manage/analytics/submissions/export.csv | gate: self | layers: eventAnalytics.requireExport | keys: event.export @ event(:id) data(event.stats.people.read)
 GET    /api/events/:id/manage/analytics/tasks | gate: self | layers: eventAnalytics.requireSections | keys: event.stats.read @ event(:id)
 GET    /api/events/:id/manage/analytics/tasks/:challengeID | gate: self | layers: eventAnalytics.requireSections | keys: event.stats.read @ event(:id)
+GET    /api/events/:id/manage/analytics/tasks/:challengeID/choices | gate: self | layers: eventAnalytics.requireSensitive | keys: event.stats.sensitive.read @ event(:id)
 GET    /api/events/:id/manage/analytics/tasks/:challengeID/wrong-answers | gate: self | layers: eventAnalytics.requireSensitive | keys: event.stats.sensitive.read @ event(:id)
 GET    /api/events/:id/manage/analytics/tasks/export.csv | gate: self | layers: eventAnalytics.requireExport | keys: event.export @ event(:id) data(event.stats.people.read)
 GET    /api/events/:id/manage/analytics/usage | gate: self | layers: eventAnalytics.requireSections | keys: event.stats.read @ event(:id) data(event.stats.people.read)

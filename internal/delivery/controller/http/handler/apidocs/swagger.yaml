@@ -6121,6 +6121,47 @@ definitions:
       Verdict:
         type: string
     type: object
+  eventAnalytics.choiceOptionResponse:
+    properties:
+      Correct:
+        type: boolean
+      ID:
+        type: string
+      Teams:
+        type: integer
+      Text:
+        type: string
+    type: object
+  eventAnalytics.choicePairResponse:
+    properties:
+      Correct:
+        type: boolean
+      LeftID:
+        type: string
+      LeftText:
+        type: string
+      RightID:
+        type: string
+      RightText:
+        type: string
+      Teams:
+        type: integer
+    type: object
+  eventAnalytics.choiceVariantResponse:
+    properties:
+      Options:
+        items:
+          $ref: '#/definitions/eventAnalytics.choiceOptionResponse'
+        type: array
+      Pairs:
+        items:
+          $ref: '#/definitions/eventAnalytics.choicePairResponse'
+        type: array
+      Teams:
+        type: integer
+      VariantIndex:
+        type: integer
+    type: object
   eventAnalytics.clientMinuteResponse:
     properties:
       At:
@@ -7297,6 +7338,23 @@ definitions:
           PeopleHidden: the caller may not see people (a read-only moderator): the participant names and ids are
           empty and the addresses masked.
         type: boolean
+    type: object
+  eventAnalytics.taskChoicesResponse:
+    properties:
+      Period:
+        $ref: '#/definitions/eventAnalytics.periodResponse'
+      Type:
+        description: Type is empty (and Variants empty) for a question answered by
+          typing.
+        enum:
+        - one
+        - many
+        - match
+        type: string
+      Variants:
+        items:
+          $ref: '#/definitions/eventAnalytics.choiceVariantResponse'
+        type: array
     type: object
   eventAnalytics.taskDetailResponse:
     properties:
@@ -21839,6 +21897,46 @@ paths:
                   $ref: '#/definitions/eventAnalytics.taskDetailResponse'
               type: object
       summary: A task's analytics drawer
+      tags:
+      - event-analytics
+  /events/{id}/manage/analytics/tasks/{challengeID}/choices:
+    get:
+      description: Over all attempts of the period, a team once per option or pair,
+        per variant. It marks what is right, so it has the access of the wrong answer
+        texts.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      - description: period start (RFC 3339)
+        in: query
+        name: from
+        type: string
+      - description: period end, exclusive (RFC 3339)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventAnalytics.taskChoicesResponse'
+              type: object
+      summary: How many teams chose each option or pair of a choice or a matching
+        question (restricted)
       tags:
       - event-analytics
   /events/{id}/manage/analytics/tasks/{challengeID}/wrong-answers:

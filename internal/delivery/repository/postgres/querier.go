@@ -1278,6 +1278,9 @@ type Querier interface {
 	// Every score change (solves and hint penalties) of the given teams, oldest
 	// first: the running total is the sum of Points, as on the scoreboard.
 	ListEventAnalyticsScoreEvents(ctx context.Context, arg ListEventAnalyticsScoreEventsParams) ([]ListEventAnalyticsScoreEventsRow, error)
+	// What the teams chose in a choice or a matching question, over all their attempts in the period: each different
+	// answer of a team once (the stored form of the choice), with the variant the team holds.
+	ListEventAnalyticsTaskChoices(ctx context.Context, arg ListEventAnalyticsTaskChoicesParams) ([]ListEventAnalyticsTaskChoicesRow, error)
 	// Teams with attempts on the challenge in the period and no solve of it at
 	// all, the most persistent first.
 	ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg ListEventAnalyticsTaskFailedTeamsParams) ([]ListEventAnalyticsTaskFailedTeamsRow, error)

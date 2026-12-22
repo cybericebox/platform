@@ -10304,6 +10304,21 @@ func (mr *MockQuerierMockRecorder) ListEventAnalyticsScoreEvents(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAnalyticsScoreEvents", reflect.TypeOf((*MockQuerier)(nil).ListEventAnalyticsScoreEvents), ctx, arg)
 }
 
+// ListEventAnalyticsTaskChoices mocks base method.
+func (m *MockQuerier) ListEventAnalyticsTaskChoices(ctx context.Context, arg postgres.ListEventAnalyticsTaskChoicesParams) ([]postgres.ListEventAnalyticsTaskChoicesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventAnalyticsTaskChoices", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventAnalyticsTaskChoicesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventAnalyticsTaskChoices indicates an expected call of ListEventAnalyticsTaskChoices.
+func (mr *MockQuerierMockRecorder) ListEventAnalyticsTaskChoices(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAnalyticsTaskChoices", reflect.TypeOf((*MockQuerier)(nil).ListEventAnalyticsTaskChoices), ctx, arg)
+}
+
 // ListEventAnalyticsTaskFailedTeams mocks base method.
 func (m *MockQuerier) ListEventAnalyticsTaskFailedTeams(ctx context.Context, arg postgres.ListEventAnalyticsTaskFailedTeamsParams) ([]postgres.ListEventAnalyticsTaskFailedTeamsRow, error) {
 	m.ctrl.T.Helper()

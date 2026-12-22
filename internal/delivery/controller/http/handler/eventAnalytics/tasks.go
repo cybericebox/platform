@@ -24,17 +24,19 @@ import (
 type TasksUseCase interface {
 	GetEventAnalyticsTasks(ctx context.Context, eventID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TasksView, error)
 	GetEventAnalyticsTaskDetail(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TaskDetailView, error)
+	GetEventAnalyticsTaskChoices(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.TaskChoicesView, error)
 	GetEventAnalyticsTaskWrongAnswers(ctx context.Context, eventID, challengeID uuid.UUID, from, to *time.Time) (eventAnalyticsUseCase.WrongAnswersView, error)
 }
 
 // initTasks registers the Tasks routes on the analytics group. The wrong
-// answer texts are behind requireSensitive; nothing else is.
+// answer texts and the choices (they mark what is right) are behind requireSensitive; nothing else is.
 func (h *Handler) initTasks(router *gin.RouterGroup) {
 	analytics := router.Group("events/:id/manage/analytics", h.prot.RequirePermission(rbac.PermSelf))
 	analytics.GET("tasks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.requireSections, h.tasks)
 	analytics.GET("tasks/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventStatsPeopleRead), nil), h.requireExport, h.exportTasks)
 	analytics.GET("tasks/:challengeID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsRead), nil), h.requireSections, h.taskDetail)
 	analytics.GET("tasks/:challengeID/wrong-answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireSensitive, h.taskWrongAnswers)
+	analytics.GET("tasks/:challengeID/choices", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireSensitive, h.taskChoices)
 }
 
 type (
@@ -117,6 +119,36 @@ type (
 		Solved        int64   `json:"Solved"`
 		SolveRate     float64 `json:"SolveRate"`
 		MedianSeconds *int64  `json:"MedianSeconds"`
+	}
+
+	taskChoicesResponse struct {
+		// Type is empty (and Variants empty) for a question answered by typing.
+		Type     string                  `json:"Type" enums:"one,many,match"`
+		Variants []choiceVariantResponse `json:"Variants"`
+		Period   periodResponse          `json:"Period"`
+	}
+
+	choiceVariantResponse struct {
+		VariantIndex int32                  `json:"VariantIndex"`
+		Teams        int64                  `json:"Teams"`
+		Options      []choiceOptionResponse `json:"Options"`
+		Pairs        []choicePairResponse   `json:"Pairs"`
+	}
+
+	choiceOptionResponse struct {
+		ID      uuid.UUID `json:"ID"`
+		Text    string    `json:"Text"`
+		Teams   int64     `json:"Teams"`
+		Correct bool      `json:"Correct"`
+	}
+
+	choicePairResponse struct {
+		LeftID    uuid.UUID `json:"LeftID"`
+		RightID   uuid.UUID `json:"RightID"`
+		LeftText  string    `json:"LeftText"`
+		RightText string    `json:"RightText"`
+		Teams     int64     `json:"Teams"`
+		Correct   bool      `json:"Correct"`
 	}
 
 	wrongAnswersResponse struct {
@@ -229,6 +261,42 @@ func (h *Handler) taskDetail(ctx *gin.Context) {
 		HintEffect: hintEffectResponse{With: toHintGroupResponse(v.HintEffect.With), Without: toHintGroupResponse(v.HintEffect.Without)},
 		Period:     periodResponse{From: v.Period.From, To: v.Period.To}, RefreshedAt: v.RefreshedAt, Final: v.Final,
 	})
+}
+
+// taskChoices godoc
+// @Summary How many teams chose each option or pair of a choice or a matching question (restricted)
+// @Description Over all attempts of the period, a team once per option or pair, per variant. It marks what is right, so it has the access of the wrong answer texts.
+// @Tags event-analytics
+// @Produce json
+// @Param id path string true "event ID"
+// @Param challengeID path string true "event challenge ID"
+// @Param from query string false "period start (RFC 3339)"
+// @Param to query string false "period end, exclusive (RFC 3339)"
+// @Success 200 {object} response.Response{data=taskChoicesResponse}
+// @Router /events/{id}/manage/analytics/tasks/{challengeID}/choices [get]
+func (h *Handler) taskChoices(ctx *gin.Context) {
+	eventID, challengeID, from, to, ok := parseTaskRequest(ctx)
+	if !ok {
+		return
+	}
+	v, err := h.useCase.GetEventAnalyticsTaskChoices(ctx, eventID, challengeID, from, to)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out := taskChoicesResponse{Type: string(v.Type), Variants: make([]choiceVariantResponse, 0, len(v.Variants)), Period: periodResponse{From: v.Period.From, To: v.Period.To}}
+	for _, variant := range v.Variants {
+		item := choiceVariantResponse{VariantIndex: variant.Variant, Teams: variant.Teams,
+			Options: make([]choiceOptionResponse, 0, len(variant.Options)), Pairs: make([]choicePairResponse, 0, len(variant.Pairs))}
+		for _, o := range variant.Options {
+			item.Options = append(item.Options, choiceOptionResponse{ID: o.ID, Text: o.Text, Teams: o.Teams, Correct: o.Correct})
+		}
+		for _, p := range variant.Pairs {
+			item.Pairs = append(item.Pairs, choicePairResponse{LeftID: p.LeftID, RightID: p.RightID, LeftText: p.LeftText, RightText: p.RightText, Teams: p.Teams, Correct: p.Correct})
+		}
+		out.Variants = append(out.Variants, item)
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // taskWrongAnswers godoc
