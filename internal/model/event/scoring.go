@@ -18,13 +18,21 @@ const (
 // the scoring of historical records loaded from the repository.
 const MaxTaskPoints int32 = 999
 
-// ScoringProfile describes one complete dynamic scoring configuration.
-// FloorAtPercent is the share of the fixed population at which the score
-// reaches MinPoints.
+// DefaultMinPercent is the share of a task's maximum a dynamic mode does not go below, unless told otherwise.
+const DefaultMinPercent int32 = 20
+
+// ScoringProfile is how the value of a task moves. The maximum is always the task's own points (the points table's or
+// the value set by hand); MinPercent is the lowest share of it a dynamic mode awards. FloorAtPercent is the share of
+// the fixed population (of the event's duration for a ladder) at which that lowest value is reached.
 type ScoringProfile struct {
-	Mode                 ScoringMode
-	MinPoints, MaxPoints int32
-	FloorAtPercent       int32
+	Mode           ScoringMode
+	MinPercent     int32
+	FloorAtPercent int32
+}
+
+// MinPoints is the lowest value of a task worth max points under the profile, rounded.
+func (p ScoringProfile) MinPoints(max int32) int32 {
+	return int32(math.Round(float64(max) * float64(p.MinPercent) / 100))
 }
 
 // ResolveScoringProfile applies the non-destructive precedence rule: an event
@@ -36,22 +44,19 @@ func ResolveScoringProfile(eventProfile ScoringProfile, localProfile *ScoringPro
 	return *localProfile
 }
 
-// EffectiveStaticPoints is the static value teams see and score for a task
-// with the given own points and local override: the event's one when the event
-// scores statically and the task follows it (no override, or forced event
-// scoring), else the task's own. It mirrors the SQL of the team board and of
-// the scoring context.
-func (e Event) EffectiveStaticPoints(own int32, local *ScoringProfile) int32 {
-	if e.StaticPoints != nil && e.ScoringProfile.Mode == ScoringStatic && (e.ForceEventScoring || local == nil) {
-		return *e.StaticPoints
+// TaskScoringProfile is the profile one task scores by. Only a task answered by a flag scores dynamically: every other
+// one is worth its own points.
+func TaskScoringProfile(eventProfile ScoringProfile, localProfile *ScoringProfile, forceEvent, flag bool) ScoringProfile {
+	if !flag {
+		return ScoringProfile{Mode: ScoringStatic}
 	}
-	return own
+	return ResolveScoringProfile(eventProfile, localProfile, forceEvent)
 }
 
-// Normalized drops parameters a mode does not use: time decay ignores
+// Normalized drops parameters a mode does not use: static scoring and time decay ignore
 // FloorAtPercent (stored as 100), so a client may omit it (E7).
 func (p ScoringProfile) Normalized() ScoringProfile {
-	if p.Mode == ScoringTimeDecay && (p.FloorAtPercent < 1 || p.FloorAtPercent > 100) {
+	if (p.Mode == ScoringStatic || p.Mode == ScoringTimeDecay) && (p.FloorAtPercent < 1 || p.FloorAtPercent > 100) {
 		p.FloorAtPercent = 100
 	}
 	return p
@@ -60,67 +65,69 @@ func (p ScoringProfile) Normalized() ScoringProfile {
 // ValidateFor verifies both the profile's own parameters and whether its
 // algorithm can be applied to the configured event lifecycle.
 func (p ScoringProfile) ValidateFor(lifecycle Lifecycle) error {
+	invalid := ErrEventScoringProfileInvalid.Err()
+	if p.Mode < ScoringStatic || p.Mode > ScoringTimeDecay || p.MinPercent < 0 || p.MinPercent > 100 {
+		return invalid
+	}
 	if p.Mode == ScoringStatic {
 		return nil
 	}
-	if p.Mode < ScoringPopularityCurve || p.Mode > ScoringTimeDecay || p.MinPoints < 0 ||
-		p.MaxPoints <= p.MinPoints || p.MaxPoints > MaxTaskPoints || p.FloorAtPercent < 1 || p.FloorAtPercent > 100 {
-		return ErrEventScoringProfileInvalid.Err()
+	if p.FloorAtPercent < 1 || p.FloorAtPercent > 100 {
+		return invalid
 	}
 	if (p.Mode == ScoringPopularityCurve || p.Mode == ScoringFirstSolvesLadder) && lifecycle.JoinPolicy != JoinPolicyLockedAtStart {
-		return ErrEventScoringProfileInvalid.Err()
+		return invalid
 	}
 	if p.Mode == ScoringTimeDecay && lifecycle.FinishAt == nil {
-		return ErrEventScoringProfileInvalid.Err()
+		return invalid
 	}
 	return nil
 }
 
-// AwardPoints centralizes the three dynamic algorithms. Static scoring keeps
-// the event-challenge value supplied by the caller.
-func AwardPoints(profile ScoringProfile, staticPoints, population, solveRank, solveCount int32, elapsed, duration time.Duration) int32 {
+// AwardPoints centralizes the three dynamic algorithms for a task worth points. Static scoring keeps them.
+func AwardPoints(profile ScoringProfile, points, population, solveRank, solveCount int32, elapsed, duration time.Duration) int32 {
 	switch profile.Mode {
 	case ScoringPopularityCurve:
-		return profile.AwardPopularity(solveCount, population)
+		return profile.AwardPopularity(points, solveCount, population)
 	case ScoringFirstSolvesLadder:
-		return profile.AwardFirstSolve(solveRank, population)
+		return profile.AwardFirstSolve(points, solveRank, population)
 	case ScoringTimeDecay:
-		return profile.AwardTime(elapsed, duration)
+		return profile.AwardTime(points, elapsed, duration)
 	default:
-		return staticPoints
+		return points
 	}
 }
 
-func (p ScoringProfile) AwardPopularity(solves, population int32) int32 {
-	return p.interpolate(progress(solves, population, p.FloorAtPercent))
+func (p ScoringProfile) AwardPopularity(max, solves, population int32) int32 {
+	return p.interpolate(max, progress(solves, population, p.FloorAtPercent))
 }
 
-func (p ScoringProfile) AwardFirstSolve(rank, population int32) int32 {
+func (p ScoringProfile) AwardFirstSolve(max, rank, population int32) int32 {
 	if rank < 1 {
 		rank = 1
 	}
 	if population <= 0 || p.FloorAtPercent <= 0 {
-		return p.MinPoints
+		return p.MinPoints(max)
 	}
 	floorUnits := int32(math.Ceil(float64(population) * float64(p.FloorAtPercent) / 100))
 	if floorUnits <= 1 {
-		return p.MinPoints
+		return p.MinPoints(max)
 	}
-	return p.interpolate(float64(rank-1) / float64(floorUnits-1))
+	return p.interpolate(max, float64(rank-1)/float64(floorUnits-1))
 }
 
-func (p ScoringProfile) AwardTime(elapsed, duration time.Duration) int32 {
+func (p ScoringProfile) AwardTime(max int32, elapsed, duration time.Duration) int32 {
 	if duration <= 0 {
-		return p.MinPoints
+		return p.MinPoints(max)
 	}
-	return p.interpolate(float64(elapsed) / float64(duration))
+	return p.interpolate(max, float64(elapsed)/float64(duration))
 }
 
-func (p ScoringProfile) interpolate(value float64) int32 {
+func (p ScoringProfile) interpolate(max int32, value float64) int32 {
 	value = math.Max(0, math.Min(1, value))
 	// Smoothstep avoids an abrupt first and final-point change.
 	value = value * value * (3 - 2*value)
-	return int32(math.Round(float64(p.MaxPoints) - float64(p.MaxPoints-p.MinPoints)*value))
+	return int32(math.Round(float64(max) - float64(max-p.MinPoints(max))*value))
 }
 
 func progress(numerator, population, floorPercent int32) float64 {

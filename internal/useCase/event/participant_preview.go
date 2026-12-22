@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	"io"
 	"strings"
 	"time"
@@ -170,10 +171,6 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 	}
 	if version.Status != exerciseModel.VersionStatusPublished || version.PublishedAt == nil || entry.ArchivedAt != nil {
 		return version, entry, exerciseModel.Variant{}, previewUnavailable()
-	}
-	// The preview shows what an event shows: what a board cannot yet show is not offered.
-	if err = version.RequireEventKinds(); err != nil {
-		return version, entry, exerciseModel.Variant{}, err
 	}
 	if event == uuid.Nil {
 		if entry.Scope != exerciseModel.ScopeCatalog || entry.AccessLevel != exerciseModel.AccessAllEvents {
@@ -656,7 +653,8 @@ func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selectio
 		run = preview.NewRun(event, user, selection, now)
 		for _, task := range variant.Tasks {
 			// A lab pins the value of every answer task itself (the test lab checks them); a state task has none.
-			if (dynamic && task.Check.Answer != nil) || task.Check.Answer == nil {
+			// An answer judged by what the task lists has no value either.
+			if task.Check.Answer == nil || !task.Check.Answer.Pinned() || dynamic {
 				continue
 			}
 			flag, e := task.Check.Answer.Resolve(u.flagRandomBytes, rand.Reader)
@@ -722,14 +720,25 @@ func (u *EventUseCase) withPreviewRun(ctx context.Context, event, user, selectio
 func (u *EventUseCase) StartPreviewRun(ctx context.Context, event, user, selection uuid.UUID, length time.Duration) (PreviewRunView, error) {
 	return u.withPreviewRun(ctx, event, user, selection, true, length, nil)
 }
-func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string) (SubmitChallengeResult, error) {
+func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selection, taskID uuid.UUID, flag string, choice eventChallengeModel.Choice) (SubmitChallengeResult, error) {
+	if choice.TooLong() {
+		return SubmitChallengeResult{}, challengeAttempt.ErrAnswerInvalid.Err()
+	}
 	var result SubmitChallengeResult
 	_, err := u.withPreviewRun(ctx, event, user, selection, false, 0, func(ctx context.Context, run *preview.Run, variant exerciseModel.Variant) error {
 		task, e := previewTask(variant, taskID)
 		if e != nil {
 			return e
 		}
-		if answer := eventChallengeModel.SnapshotAnswerFor(task); answer.Reviewed {
+		answer := eventChallengeModel.SnapshotAnswerFor(task)
+		if task.IsTheory() || !choice.Empty() && !eventChallengeModel.IsChoice(answer.Type) {
+			return challengeAttempt.ErrAnswerInvalid.Err()
+		}
+		key, e := eventChallengeModel.AnswerKeyFor(task)
+		if e != nil {
+			return previewFailure(e)
+		}
+		if answer.Reviewed {
 			// A reviewed question has no expected value, so neither the run nor the test lab knows one: the answer is
 			// accepted at once or it waits for a person (nobody decides in a preview, so it stays waiting).
 			now := time.Now()
@@ -737,6 +746,22 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				result.Correct, result.FirstSolve = true, run.MarkSolved(taskID, now)
 			}
 			result.Pending = !answer.AcceptAutomatically
+		} else if key != nil {
+			// Judged by what the task lists, with or without a test lab: the lab knows only pinned values.
+			typed, raw := strings.TrimSpace(flag), flag
+			if eventChallengeModel.IsChoice(answer.Type) {
+				if typed, e = answer.CanonicalChoice(choice); e != nil {
+					return e
+				}
+				raw = typed
+			}
+			correct, _, judgeErr := answer.Judge(key, "", typed, raw)
+			if judgeErr != nil {
+				return previewFailure(judgeErr)
+			}
+			if result.Correct = correct && run.ExpiresAt.After(time.Now()); result.Correct {
+				result.FirstSolve = run.MarkSolved(taskID, time.Now())
+			}
 		} else if run.DeployID.Valid {
 			result.Correct, e = u.previewLabs.CheckTestFlag(ctx, user, run.DeployID.UUID, taskID, flag)
 			if e != nil {
@@ -746,7 +771,6 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 				result.FirstSolve = run.MarkSolved(taskID, time.Now())
 			}
 		} else {
-			answer := eventChallengeModel.SnapshotAnswerFor(task)
 			result.Correct, result.FirstSolve = run.CheckWith(taskID, time.Now(), func(expected string) bool {
 				return answer.Matches(expected, strings.TrimSpace(flag), flag)
 			})
@@ -842,8 +866,8 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		for _, task := range variant.Tasks {
 			// Explicit projection: never serialize the catalog Task, variant topology, flags or hint texts.
 			var answerShape *eventChallengeModel.SnapshotAnswer
-			if task.Check.Reviewed != nil {
-				// How the question is answered (never a value): the board shows a text box with its hint.
+			if task.Check.Reviewed != nil || task.Check.Answer != nil && !task.Check.Answer.Pinned() {
+				// How the question is answered (never a value): a text box with its hint, or the items to choose from.
 				shape := eventChallengeModel.SnapshotAnswerFor(task)
 				answerShape = &shape
 			}
@@ -853,10 +877,13 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 				Difficulty   exerciseModel.Difficulty            `json:"difficulty"`
 				Placeholders []exerciseModel.Placeholder         `json:"placeholders,omitempty"`
 				Answer       *eventChallengeModel.SnapshotAnswer `json:"answer,omitempty"`
-			}{task.Name, task.Description, task.Difficulty, task.Placeholders, answerShape})
+				Kind         exerciseModel.TaskKind              `json:"kind,omitempty"`
+				Content      []exerciseModel.ContentBlock        `json:"content,omitempty"`
+			}{task.Name, task.Description, task.Difficulty, task.Placeholders, answerShape, task.Kind, task.Content})
 			if e != nil {
 				return PreviewBoard{}, previewFailure(e)
 			}
+			snapshot = eventChallengeModel.OrderedFor(snapshot, selectionIdentity(selection, task.ID))
 			canStart := !variant.Topology.HasLab()
 			if !canStart && u.previewLabs != nil {
 				canStart, _ = u.previewLabs.CanStartEventPreview(ctx, event, item.ExerciseVersionID, item.VariantID)
@@ -864,6 +891,9 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			challenge := PreviewChallenge{OwnChallengeView: OwnChallengeView{ID: task.ID, EventChallengeID: task.ID, EventExerciseID: selection, Snapshot: snapshot, Readiness: teamChallengeModel.ReadinessPublished, Points: 100, Order: int32(len(out.Challenges)), Infrastructure: variant.Topology.HasLab(), HintsEnabled: true, Files: []ChallengeFileView{}, Hints: previewHints(task, active), Prerequisites: []ChallengePrerequisiteView{}, BoardPublished: true, GroupName: settings.GroupName, GroupID: &groupID}, PreviewSelectionID: selection, PreviewDynamic: variant.Topology.HasLab(), PreviewCanStart: canStart}
 			for _, file := range task.Attachments {
 				challenge.Files = append(challenge.Files, ChallengeFileView{FileID: file.FileID, Name: file.Name})
+			}
+			if task.IsTheory() {
+				challenge.Points = 0
 			}
 			if active != nil {
 				challenge.PreviewAttempts = active.Attempts[task.ID.String()]
@@ -997,6 +1027,11 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 	found := false
 	for _, file := range task.Attachments {
 		if file.FileID == fileID {
+			found = true
+		}
+	}
+	for _, block := range task.Content {
+		if task.IsTheory() && block.Type == exerciseModel.ContentFile && block.FileID == fileID {
 			found = true
 		}
 	}

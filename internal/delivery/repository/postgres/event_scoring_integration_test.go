@@ -28,8 +28,7 @@ func TestEventScoringProfileRejectsInvalidPercent(t *testing.T) {
 	_, err := db.Pool.Exec(context.Background(), `
 		UPDATE events
 		SET scoring_mode = 1,
-		    dynamic_min_points = 100,
-		    dynamic_max_points = 500,
+		    dynamic_min_percent = 20,
 		    dynamic_floor_at_percent = 101
 		WHERE id = $1`, event.ID)
 	var pgErr *pgconn.PgError
@@ -147,8 +146,7 @@ func TestGetEventContentStatisticsCountsChallengesAndAcceptedSolves(t *testing.T
 	}
 }
 
-// The live screen's MaxPoints: every published task adds its top value, the
-// effective static points or the resolved dynamic max, under the same
+// The live screen's MaxPoints: every published task adds its own points, the maximum under any
 // precedence as the scoring context (forced event > local override > event).
 func TestGetEventContentStatisticsSumsPublishedMaxPoints(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
@@ -175,21 +173,18 @@ func TestGetEventContentStatisticsSumsPublishedMaxPoints(t *testing.T) {
 	}
 	// follows: 100 points, no override; a local dynamic override up to 300; a
 	// local static override of 70; an unpublished task never counts.
-	add(200, true, `, scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_points = 50, dynamic_max_points = 300, dynamic_floor_at_percent = 50`)
+	add(200, true, `, scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_percent = 50, dynamic_floor_at_percent = 50`)
 	add(70, true, `, scoring_mode = 0`)
-	add(900, false, `, scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_points = 50, dynamic_max_points = 800, dynamic_floor_at_percent = 50`)
+	add(900, false, `, scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_percent = 50, dynamic_floor_at_percent = 50`)
 
 	cases := []struct {
 		name  string
 		event string
 		want  int64
 	}{
-		// A static event always has its points (events_static_points_required_check).
-		{"static event points for followers only", `scoring_mode = 0, static_points = 50, force_event_scoring = false`, 50 + 300 + 70},
-		{"dynamic event max for followers only", `scoring_mode = 1, dynamic_min_points = 10, dynamic_max_points = 500, force_event_scoring = false`, 500 + 300 + 70},
-		{"dynamic event without static points", `scoring_mode = 1, static_points = NULL, force_event_scoring = false`, 500 + 300 + 70},
-		{"forced dynamic event", `scoring_mode = 1, force_event_scoring = true`, 3 * 500},
-		{"forced static event points", `scoring_mode = 0, static_points = 40, force_event_scoring = true`, 3 * 40},
+		{"static", `scoring_mode = 0, force_event_scoring = false`, 100 + 200 + 70},
+		{"dynamic, followers only", `scoring_mode = 1, dynamic_min_percent = 10, force_event_scoring = false`, 100 + 200 + 70},
+		{"forced dynamic", `scoring_mode = 1, force_event_scoring = true`, 100 + 200 + 70},
 	}
 	for _, tc := range cases {
 		if _, err := db.Pool.Exec(ctx, `UPDATE events SET `+tc.event+` WHERE id = $1`, event.ID); err != nil {
@@ -210,10 +205,11 @@ func TestHiddenTeamSolvesDoNotAffectVisibleScoring(t *testing.T) {
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, "hiddenscoring")
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 1, dynamic_min_points = 100,
-		dynamic_max_points = 500, dynamic_floor_at_percent = 100 WHERE id = $1`, event.ID); err != nil {
+	if _, err := db.Pool.Exec(ctx, `UPDATE events SET scoring_mode = 1, dynamic_min_percent = 20, dynamic_floor_at_percent = 100 WHERE id = $1`, event.ID); err != nil {
 		t.Fatal(err)
 	}
+	// The maximum of a task under the event profile is its own value.
+	rtExec(t, db, `UPDATE event_challenges SET points = 500 WHERE id = $1`, challenge.ID)
 	if _, err := db.Queries.InsertEventScoringPopulation(ctx, postgres.InsertEventScoringPopulationParams{
 		EventID: event.ID, UnitsCount: 3, CapturedAt: itNow,
 	}); err != nil {
@@ -264,7 +260,7 @@ func TestHiddenTeamSolvesDoNotAffectVisibleScoring(t *testing.T) {
 		t.Fatalf("hidden team must be absent from score population: rows=%+v err=%v", visible, err)
 	}
 	hidden, err := db.Queries.ListTeamScoreTimeline(ctx, hiddenID)
-	if err != nil || len(hidden) != 1 || hidden[0].Points != 100 {
+	if err != nil || len(hidden) != 1 || hidden[0].Points != 500 {
 		t.Fatalf("hidden team must receive fixed challenge points: rows=%+v err=%v", hidden, err)
 	}
 	public, err := db.Queries.ListEventScoreboard(ctx, postgres.ListEventScoreboardParams{EventID: event.ID})

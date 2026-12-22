@@ -21458,6 +21458,36 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/challenges/{challengeID}/read": {
+            "post": {
+                "description": "The caller's own mark, kept once however often it is sent. Only a theory task that is open for the caller now takes it.",
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Mark a theory task as read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/challenges/{challengeID}/run-checks": {
             "post": {
                 "description": "Only for a task checked by the state of the lab that allows a manual check. A task that waits for other tasks answers 409 with the names of what it waits for (public context waits_for). At most 3 asks a minute per team and task (429 with Retry-After). The answer only says the request was recorded.",
@@ -37579,6 +37609,10 @@ const docTemplate = `{
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyResponse"
                 },
+                "MaxChoiceAttempts": {
+                    "description": "MaxChoiceAttempts: the same limit for choice and matching tasks; null = unlimited.",
+                    "type": "integer"
+                },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.",
                     "type": "integer"
@@ -37961,10 +37995,6 @@ const docTemplate = `{
                 "BoardOrder": {
                     "type": "integer"
                 },
-                "EffectivePoints": {
-                    "description": "EffectivePoints is what teams see and score: the event's static value when the task follows a static event, else Points.",
-                    "type": "integer"
-                },
                 "GroupID": {
                     "type": "string"
                 },
@@ -37989,6 +38019,10 @@ const docTemplate = `{
                 },
                 "Points": {
                     "type": "integer"
+                },
+                "PointsManual": {
+                    "description": "PointsManual: Points was set by hand and the event's points table leaves it.",
+                    "type": "boolean"
                 },
                 "PrerequisiteIDs": {
                     "type": "array",
@@ -39713,6 +39747,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.matchRequest": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "event.moderatorsBoardItemResponse": {
             "type": "object",
             "properties": {
@@ -39924,6 +39969,19 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.matchRequest"
+                    }
+                },
+                "Options": {
+                    "description": "Options and Matches answer a choice or a matching task, as on the participant board.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -40479,6 +40537,18 @@ const docTemplate = `{
             "properties": {
                 "Flag": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.matchRequest"
+                    }
+                },
+                "Options": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -41634,7 +41704,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "FirstSolveBonus": {
-                    "description": "FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
+                    "description": "FirstSolveBonus is the percent of the points of a task for the first, second and third solve; all zero is off.\nIt counts in static scoring and in scoring by the number of solves.",
                     "type": "array",
                     "items": {
                         "type": "integer"
@@ -41646,18 +41716,20 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is the lowest share of a task's points a dynamic mode awards, 0..100.",
                     "type": "integer"
                 },
                 "Mode": {
                     "type": "integer"
                 },
-                "StaticPoints": {
-                    "description": "static scoring's one value; null = each task's own points",
-                    "type": "integer"
+                "PointsByDifficulty": {
+                    "description": "PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventModel.PointsTable"
+                        }
+                    ]
                 },
                 "UpdatedAt": {
                     "type": "string"
@@ -42544,6 +42616,10 @@ const docTemplate = `{
                 "LabPolicy": {
                     "$ref": "#/definitions/event.labPolicyRequest"
                 },
+                "MaxChoiceAttempts": {
+                    "description": "MaxChoiceAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
+                    "type": "integer"
+                },
                 "MaxFlagAttempts": {
                     "description": "MaxFlagAttempts omitted keeps the current value; null clears it (unlimited); otherwise 1..1000.",
                     "type": "integer"
@@ -42618,6 +42694,10 @@ const docTemplate = `{
                 },
                 "Points": {
                     "type": "integer"
+                },
+                "PointsFromTable": {
+                    "description": "PointsFromTable gives the task back to the event's points table; Points is then not read.",
+                    "type": "boolean"
                 }
             }
         },
@@ -42667,17 +42747,20 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is 0..100; absent: 20 for a task's own profile, the saved value for the event.",
                     "type": "integer"
                 },
                 "Mode": {
                     "type": "integer"
                 },
-                "StaticPoints": {
-                    "type": "integer"
+                "PointsByDifficulty": {
+                    "description": "Absent: the saved table stays. All six difficulties, 1..999 each.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventModel.PointsTable"
+                        }
+                    ]
                 }
             }
         },
@@ -42805,10 +42888,8 @@ const docTemplate = `{
                 "ForceEventScoring": {
                     "type": "boolean"
                 },
-                "MaxPoints": {
-                    "type": "integer"
-                },
-                "MinPoints": {
+                "MinPercent": {
+                    "description": "MinPercent is 0..100; absent: 20 for a task's own profile, the saved value for the event.",
                     "type": "integer"
                 },
                 "Mode": {
@@ -45625,6 +45706,29 @@ const docTemplate = `{
                 }
             }
         },
+        "eventModel.PointsTable": {
+            "type": "object",
+            "properties": {
+                "easy": {
+                    "type": "integer"
+                },
+                "elementary": {
+                    "type": "integer"
+                },
+                "hard": {
+                    "type": "integer"
+                },
+                "insane": {
+                    "type": "integer"
+                },
+                "medium": {
+                    "type": "integer"
+                },
+                "trivial": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventStaff.grantRequest": {
             "type": "object",
             "required": [
@@ -46477,6 +46581,17 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.matchRequest": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                }
+            }
+        },
         "eventself.ownBoardResponse": {
             "type": "object",
             "properties": {
@@ -46636,6 +46751,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/eventself.challengePrerequisiteResponse"
                     }
+                },
+                "Read": {
+                    "description": "Read: the caller marked this theory task as read.",
+                    "type": "boolean"
                 },
                 "Readiness": {
                     "type": "integer"
@@ -47575,6 +47694,19 @@ const docTemplate = `{
             "properties": {
                 "Answer": {
                     "type": "string"
+                },
+                "Matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.matchRequest"
+                    }
+                },
+                "Options": {
+                    "description": "Options answers a one- or several-option task, Matches a matching table (every left item with one right item);\neither stands instead of Answer. The ids are those of the task's snapshot.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

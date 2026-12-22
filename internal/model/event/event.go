@@ -75,12 +75,11 @@ type Event struct {
 	Lifecycle         Lifecycle
 	ScoringProfile    ScoringProfile
 	ForceEventScoring bool
-	// StaticPoints is the one value of static event scoring (required for
-	// static scoring; tasks "As in the event" and forced scoring use it).
-	StaticPoints *int32
 	// FirstSolveBonus is the percent of the maximum of a task the first, second and third team that solves it get on
 	// top of its points (static scoring and scoring by the number of solves); all zero is off.
 	FirstSolveBonus [3]int32
+	// PointsByDifficulty is what a task attached to the event is worth.
+	PointsByDifficulty PointsTable
 	// InfrastructureAllowed is the platform administrator's decision, made
 	// whether the event may use challenges with team stands. It is set at
 	// creation and may be changed only before publication (SetInfrastructureAllowed).
@@ -99,9 +98,11 @@ type Event struct {
 // timestamps from the caller's clock). A zero availableFrom defaults to now.
 func NewEvent(tag, name string, availableFrom, archiveAt time.Time, createdBy uuid.UUID, now time.Time) (Event, error) {
 	e := Event{
-		ID:        uuid.Must(uuid.NewV7()),
-		CreatedAt: now,
-		CreatedBy: uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
+		PointsByDifficulty: DefaultPointsTable(),
+		ScoringProfile:     ScoringProfile{MinPercent: DefaultMinPercent, FloorAtPercent: 100},
+		ID:                 uuid.Must(uuid.NewV7()),
+		CreatedAt:          now,
+		CreatedBy:          uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
 	}
 	if availableFrom.IsZero() {
 		availableFrom = now
@@ -236,23 +237,23 @@ func (e *Event) UpdateLifecycle(lifecycle Lifecycle, updatedBy uuid.UUID, now ti
 	e.UpdatedBy = uuid.NullUUID{UUID: updatedBy, Valid: updatedBy != uuid.Nil}
 }
 
-func (e *Event) UpdateScoringProfile(profile ScoringProfile, force bool, staticPoints *int32, updatedBy uuid.UUID, now time.Time) error {
+func (e *Event) UpdateScoringProfile(profile ScoringProfile, force bool, updatedBy uuid.UUID, now time.Time) error {
 	if err := profile.ValidateFor(e.Lifecycle); err != nil {
 		return err
 	}
-	// A dynamic profile may retain an unchanged dormant historical value. New
-	// values and active static scoring must fit the current per-task bounds.
-	unchangedDormantStatic := profile.Mode != ScoringStatic && staticPoints != nil &&
-		e.StaticPoints != nil && *staticPoints == *e.StaticPoints
-	if (profile.Mode == ScoringStatic && staticPoints == nil) ||
-		(staticPoints != nil && (*staticPoints <= 0 || (*staticPoints > MaxTaskPoints && !unchangedDormantStatic))) {
-		return ErrEventStaticPointsInvalid.Err()
-	}
 	e.ScoringProfile = profile
 	e.ForceEventScoring = force
-	e.StaticPoints = staticPoints
 	e.UpdatedAt = now
 	e.UpdatedBy = uuid.NullUUID{UUID: updatedBy, Valid: updatedBy != uuid.Nil}
+	return nil
+}
+
+// UpdatePointsTable replaces the points of a task by its difficulty.
+func (e *Event) UpdatePointsTable(table PointsTable) error {
+	if err := table.Validate(); err != nil {
+		return err
+	}
+	e.PointsByDifficulty = table
 	return nil
 }
 

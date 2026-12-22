@@ -2,15 +2,16 @@ package challengeAttemptRepo
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/pkg/pagination"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 type Queries interface {
@@ -123,13 +124,15 @@ func (r *Repository) Stamp(ctx context.Context, eventID uuid.UUID) (Stamp, error
 
 type ScoringContext struct {
 	EventID, EventChallengeID uuid.UUID
-	StaticPoints              int32
-	EventProfile              eventModel.ScoringProfile
-	LocalProfile              *eventModel.ScoringProfile
-	ForceEventScoring         bool
-	Population                int32
-	StartAt                   time.Time
-	FinishAt                  *time.Time
+	// TaskPoints is the task's own value (its maximum under the event's dynamic profile); Flag: it is answered by a flag.
+	TaskPoints        int32
+	Flag              bool
+	EventProfile      eventModel.ScoringProfile
+	LocalProfile      *eventModel.ScoringProfile
+	ForceEventScoring bool
+	Population        int32
+	StartAt           time.Time
+	FinishAt          *time.Time
 }
 
 func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid.UUID) (ScoringContext, error) {
@@ -137,11 +140,13 @@ func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid
 	if err != nil {
 		return ScoringContext{}, err
 	}
-	value := ScoringContext{EventID: row.EventID, EventChallengeID: row.EventChallengeID, StaticPoints: row.StaticPoints,
-		EventProfile:      eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.EventScoringMode), MinPoints: row.EventMinPoints, MaxPoints: row.EventMaxPoints, FloorAtPercent: row.EventFloorAtPercent},
+	value := ScoringContext{EventID: row.EventID, EventChallengeID: row.EventChallengeID,
+		TaskPoints:        row.TaskPoints,
+		Flag:              row.FlagAnswer,
+		EventProfile:      eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.EventScoringMode), MinPercent: row.EventMinPercent, FloorAtPercent: row.EventFloorAtPercent},
 		ForceEventScoring: row.ForceEventScoring, StartAt: row.StartAt}
 	if row.LocalScoringMode.Valid {
-		value.LocalProfile = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.LocalScoringMode.Int16), MinPoints: row.LocalMinPoints.Int32, MaxPoints: row.LocalMaxPoints.Int32, FloorAtPercent: row.LocalFloorAtPercent.Int32}
+		value.LocalProfile = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.LocalScoringMode.Int16), MinPercent: row.LocalMinPercent.Int32, FloorAtPercent: row.LocalFloorAtPercent.Int32}
 	}
 	if row.UnitsCount.Valid {
 		value.Population = row.UnitsCount.Int32
@@ -249,7 +254,7 @@ type Repository struct{ q Queries }
 func New(q Queries) *Repository { return &Repository{q: q} }
 
 func (r *Repository) Create(ctx context.Context, value challengeAttempt.Attempt) (challengeAttempt.Attempt, error) {
-	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}, Reviewed: value.Reviewed})
+	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}, Reviewed: value.Reviewed, Credit: value.Credit})
 	if err != nil {
 		return challengeAttempt.Attempt{}, err
 	}
@@ -322,6 +327,8 @@ type SolutionAttempt struct {
 	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document, empty for other
 	// answers) and BigTaskName the name of its big task.
 	QuestionText, BigTaskName string
+	// Snapshot and AnswerKey of the team's copy: they put an answer and what is right into words for the organizers.
+	Snapshot, AnswerKey json.RawMessage
 }
 
 func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt, error) {
@@ -335,7 +342,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	}
 	out := make([]SolutionAttempt, 0, len(rows))
 	for _, row := range rows {
-		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
+		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName, Snapshot: row.TeamSnapshot, AnswerKey: row.AnswerKey}
 		item.AttemptsAllowed, item.AttemptsUsed = limitState(row.AttemptsAllowed, row.AttemptsUsed, false).Max, row.AttemptsUsed
 		if row.Scored {
 			points := row.Points

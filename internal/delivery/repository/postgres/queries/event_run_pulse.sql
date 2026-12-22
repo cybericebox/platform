@@ -32,7 +32,7 @@ WITH ev AS (
                             AND event_part_phase(s.opens_at, s.closes_at, s.start_mode, s.started_at, sqlc.arg(as_of)::timestamptz) = 1)
                END AS opens_at
     ) base
-    WHERE ec.published AND base.opens_at IS NOT NULL
+    WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
       AND (ee.close_at IS NULL OR ee.close_at > sqlc.arg(as_of)::timestamptz)
 ), teams AS (
     SELECT t.id,
@@ -115,7 +115,7 @@ FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id AND NOT t.moderators
     AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
-JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published
+JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.published AND ec.task_type NOT IN (3, 4, 5)
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = sqlc.arg(event_id) AND ee.status <> 2
 WHERE a.event_id = sqlc.arg(event_id)
   AND a.judged_wrong AND NOT a.automatic_correct
@@ -155,7 +155,7 @@ WITH ev AS (
                             AND event_part_phase(s.opens_at, s.closes_at, s.start_mode, s.started_at, sqlc.arg(as_of)::timestamptz) = 1)
                END AS opens_at
     ) base
-    WHERE ec.published AND base.opens_at IS NOT NULL
+    WHERE ec.published AND ec.task_type <> 6 AND base.opens_at IS NOT NULL
       AND (ee.close_at IS NULL OR ee.close_at > sqlc.arg(as_of)::timestamptz)
 ), teams AS (
     SELECT t.id

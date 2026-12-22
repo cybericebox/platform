@@ -89,6 +89,22 @@ type boardFileResponse struct {
 
 type moderatorsSubmitRequest struct {
 	Answer string `json:"Answer"`
+	// Options and Matches answer a choice or a matching task, as on the participant board.
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
+}
+
+type matchRequest struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+func toChoice(options []uuid.UUID, matches []matchRequest) eventChallengeModel.Choice {
+	choice := eventChallengeModel.Choice{Options: options}
+	for _, match := range matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: match.Left, Right: match.Right})
+	}
+	return choice
 }
 
 type moderatorsSubmitResponse struct {
@@ -196,7 +212,7 @@ func (h *Handler) moderatorsSubmit(ctx *gin.Context) {
 		idempotencyKey = uuid.Must(uuid.NewV7())
 	}
 	v, err := h.useCase.SubmitModeratorsChallenge(ctx, eventID, claims.UserID, challengeID, eventUseCase.SubmitChallengeInput{
-		Answer: req.Answer, IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context()),
+		Answer: req.Answer, Choice: toChoice(req.Options, req.Matches), IdempotencyKey: idempotencyKey, ReceivedAt: middleware.RequestReceivedAt(ctx.Request.Context()),
 		ClientIP: clientip.Public(clientaddr.FromRequest(ctx.Request))})
 	if err != nil {
 		response.AbortWithError(ctx, err)

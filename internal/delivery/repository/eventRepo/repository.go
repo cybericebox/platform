@@ -8,6 +8,7 @@ package eventRepo
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -409,12 +410,13 @@ func (r *Repository) DatabaseNow(ctx context.Context) (time.Time, error) {
 func (r *Repository) UpdateScoringProfile(ctx context.Context, e eventModel.Event, expectedUpdatedAt time.Time) (int64, error) {
 	p := e.ScoringProfile
 	return r.q.UpdateEventScoringProfile(ctx, postgres.UpdateEventScoringProfileParams{
-		ScoringMode: int16(p.Mode), DynamicAlgorithm: dynamicAlgorithm(p.Mode), DynamicMinPoints: p.MinPoints,
-		DynamicMaxPoints: p.MaxPoints, DynamicFloorAtPercent: p.FloorAtPercent,
-		ForceEventScoring: e.ForceEventScoring, StaticPoints: staticPoints(e.StaticPoints),
-		FirstSolveBonus1: int16(e.FirstSolveBonus[0]), FirstSolveBonus2: int16(e.FirstSolveBonus[1]), FirstSolveBonus3: int16(e.FirstSolveBonus[2]),
-		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
-		UpdatedBy: e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+		ScoringMode: int16(p.Mode), DynamicAlgorithm: dynamicAlgorithm(p.Mode), DynamicMinPercent: p.MinPercent,
+		DynamicFloorAtPercent: p.FloorAtPercent,
+		ForceEventScoring:     e.ForceEventScoring,
+		FirstSolveBonus1:      int16(e.FirstSolveBonus[0]), FirstSolveBonus2: int16(e.FirstSolveBonus[1]), FirstSolveBonus3: int16(e.FirstSolveBonus[2]),
+		PointsByDifficulty: pointsTableToDB(e.PointsByDifficulty),
+		UpdatedAt:          pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
+		UpdatedBy:          e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
 }
 
@@ -441,19 +443,27 @@ func (r *Repository) TagExists(ctx context.Context, tag string) (bool, error) {
 // the column level (pgtype.Timestamptz) but the domain field is a plain
 // time.Time — every row this repository ever reads was written by Create/
 // Update above, which always set it valid.
-func staticPoints(value *int32) pgtype.Int4 {
-	if value == nil {
-		return pgtype.Int4{}
+// pointsTableToDB stores a table; an event without one keeps the default.
+func pointsTableToDB(table eventModel.PointsTable) []byte {
+	if table == (eventModel.PointsTable{}) {
+		table = eventModel.DefaultPointsTable()
 	}
-	return pgtype.Int4{Int32: *value, Valid: true}
+	raw, err := json.Marshal(table)
+	if err != nil {
+		return []byte("{}")
+	}
+	return raw
+}
+
+func pointsTableFromDB(raw []byte) eventModel.PointsTable {
+	table := eventModel.PointsTable{}
+	if json.Unmarshal(raw, &table) != nil {
+		return eventModel.DefaultPointsTable()
+	}
+	return table
 }
 
 func ToDomain(row postgres.Event) eventModel.Event {
-	var static *int32
-	if row.StaticPoints.Valid {
-		value := row.StaticPoints.Int32
-		static = &value
-	}
 	archiveAt := time.Time{}
 	if row.ArchiveAt.Valid {
 		archiveAt = row.ArchiveAt.Time
@@ -491,10 +501,10 @@ func ToDomain(row postgres.Event) eventModel.Event {
 		Name:                  row.Name,
 		InternalName:          row.InternalName,
 		Lifecycle:             lifecycle,
-		ScoringProfile:        eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode), MinPoints: row.DynamicMinPoints, MaxPoints: row.DynamicMaxPoints, FloorAtPercent: row.DynamicFloorAtPercent},
+		ScoringProfile:        eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode), MinPercent: row.DynamicMinPercent, FloorAtPercent: row.DynamicFloorAtPercent},
 		ForceEventScoring:     row.ForceEventScoring,
-		StaticPoints:          static,
 		FirstSolveBonus:       [3]int32{int32(row.FirstSolveBonus1), int32(row.FirstSolveBonus2), int32(row.FirstSolveBonus3)},
+		PointsByDifficulty:    pointsTableFromDB(row.PointsByDifficulty),
 		InfrastructureAllowed: row.InfrastructureAllowed,
 		AvailableFrom:         row.AvailableFrom,
 		ArchiveAt:             archiveAt,

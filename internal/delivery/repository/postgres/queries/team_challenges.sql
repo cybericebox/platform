@@ -1,14 +1,14 @@
 -- name: CreateTeamChallenge :one
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at,
-                             hints)
+                             hints, answer_key)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(event_challenge_id), sqlc.arg(variant_index),
         sqlc.arg(snapshot), sqlc.arg(expected_flag), sqlc.arg(readiness), sqlc.arg(created_at),
-        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb))
+        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), sqlc.narg(answer_key))
 RETURNING *;
 
 -- name: GetTeamChallenge :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
-       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at
+       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at, tc.answer_key
 FROM team_challenges tc
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
@@ -28,17 +28,14 @@ ORDER BY tc.created_at ASC, tc.id ASC;
 -- published_only keeps the participant board to board-published challenges;
 -- the moderators board passes false to also see unpublished ones.
 -- infrastructure: the assignment has a Lab binding (a stand challenge).
--- points: the static value (the event's one when the challenge follows a
--- static event); board_position: the place inside the group, the order the
+-- points: the task's own value; board_position: the place inside the group, the order the
 -- manage page sets (board_order), then by set attach time and set order.
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
        event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS points,
+       ec.points,
        ec.order_index, ec.group_id, ec.hints_enabled, ec.published,
        ec.hints AS board_hints, ec.hint_costs,
        COALESCE(ecg.name, sqlc.arg(other_group_name)::text)::text AS group_name,
@@ -52,7 +49,6 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
-JOIN events e ON e.id = tc.event_id
 LEFT JOIN event_challenge_groups ecg ON ecg.id = ec.group_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
@@ -234,7 +230,7 @@ WHERE tc.event_team_id = sqlc.arg(event_team_id)
 -- name: ListTeamChallengesForRefresh :many
 -- Team assignments of board challenges whose source content is switched.
 SELECT tc.id, tc.event_team_id, tc.event_challenge_id, tc.variant_index, tc.snapshot, tc.hints,
-       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators
+       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators, tc.answer_key
 FROM team_challenges tc
 JOIN event_teams team ON team.id = tc.event_team_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
@@ -249,6 +245,7 @@ SET variant_index      = sqlc.arg(variant_index),
     snapshot           = sqlc.arg(snapshot),
     hints              = sqlc.arg(hints),
     expected_flag      = sqlc.arg(expected_flag),
+    answer_key         = sqlc.narg(answer_key),
     content_updated_at = CASE WHEN sqlc.arg(content_changed)::boolean THEN sqlc.arg(now)::timestamptz
                               ELSE content_updated_at END
 WHERE id = sqlc.arg(id);
@@ -444,12 +441,12 @@ SELECT ee.id,
        (SELECT count(*)
         FROM event_challenges ec
                  JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
-        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS total,
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS total,
        (SELECT count(*)
         FROM event_challenges ec
                  JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
                  JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
-        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS solved
+        WHERE ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6)::integer AS solved
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
          LEFT JOIN event_stages stage ON stage.id = ee.stage_id

@@ -40,10 +40,6 @@ func (u *EventUseCase) ListEventChallenges(ctx context.Context, eventID, eventEx
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenge prerequisites").Err()
 	}
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
 	items := make([]EventChallengeView, 0, len(rows))
 	for _, row := range rows {
 		prerequisiteIDs := prerequisites[row.ID]
@@ -51,7 +47,6 @@ func (u *EventUseCase) ListEventChallenges(ctx context.Context, eventID, eventEx
 			prerequisiteIDs = []uuid.UUID{}
 		}
 		view := toEventChallengeView(row, prerequisiteIDs)
-		view.EffectivePoints = e.EffectiveStaticPoints(row.Points, row.ScoringOverride)
 		if status, found := availability[row.ID]; found {
 			view.Availability = ChallengeAvailability{Preparing: status.Preparing, Ready: status.Ready, Available: status.Available, Failed: status.Failed, Total: status.Total}
 		}
@@ -150,8 +145,14 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event challenge").Err()
 	}
 	previous := challenge
-	if err = challenge.SetPoints(in.Points); err != nil {
-		return EventChallengeView{}, err
+	if in.PointsFromTable {
+		challenge.PointsManual = false
+	} else {
+		if err = challenge.SetPoints(in.Points); err != nil {
+			return EventChallengeView{}, err
+		}
+		// The editor sends the value with every save: only a changed one is set by hand.
+		challenge.PointsManual = challenge.PointsManual || challenge.Points != previous.Points
 	}
 	challenge.SetHintsEnabled(in.HintsEnabled)
 	if err = challenge.SetMaxFlagAttempts(in.MaxFlagAttempts.Or(challenge.MaxFlagAttempts)); err != nil {
@@ -167,19 +168,21 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 			}
 			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event challenge").Err()
 		}
+		if in.PointsFromTable {
+			if _, updateErr = tx.eventChallenges.ApplyPointsTable(txCtx, eventID, challengeID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
+			}
+			if updated, updateErr = tx.eventChallenges.GetByID(txCtx, eventExerciseID, challengeID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to get event challenge").Err()
+			}
+		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
 			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
 			Before: challengeFacts(previous), After: challengeFacts(updated)})
 	}); err != nil {
 		return EventChallengeView{}, err
 	}
-	view := toEventChallengeView(updated)
-	e, err := u.events.GetByID(ctx, eventID)
-	if err != nil {
-		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event").Err()
-	}
-	view.EffectivePoints = e.EffectiveStaticPoints(updated.Points, updated.ScoringOverride)
-	return view, nil
+	return toEventChallengeView(updated), nil
 }
 
 // publishReadyBoardChallenge makes a manager's board-publish action effective
@@ -374,9 +377,9 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
 	}
-	known := make(map[uuid.UUID]struct{}, len(current))
+	known := make(map[uuid.UUID]eventChallengeModel.TaskType, len(current))
 	for _, challenge := range current {
-		known[challenge.ID] = struct{}{}
+		known[challenge.ID] = challenge.TaskType
 	}
 	if _, ok := known[challengeID]; !ok {
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
@@ -386,7 +389,8 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 		if id == challengeID {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
-		if _, ok := known[id]; !ok {
+		// A theory task is never "done", so nothing can wait for it.
+		if taskType, ok := known[id]; !ok || taskType == eventChallengeModel.TaskTypeTheory {
 			return eventChallengeModel.ErrEventChallengePrerequisitesInvalid.Err()
 		}
 		if _, duplicate := seen[id]; duplicate {
@@ -475,7 +479,7 @@ func prerequisiteReachesTarget(edges map[uuid.UUID][]uuid.UUID, current, target 
 }
 
 func toEventChallengeView(value eventChallengeModel.EventChallenge, prerequisiteIDs ...[]uuid.UUID) EventChallengeView {
-	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
+	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, PointsManual: value.PointsManual, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
 		Hints: make([]ChallengeHintView, 0, len(value.Hints))}
 	for _, hint := range value.Hints {
 		cost, _ := value.HintCost(hint.ID)

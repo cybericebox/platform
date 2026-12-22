@@ -13,6 +13,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
@@ -109,6 +110,12 @@ func (u *EventUseCase) listSortedSolutionAttempts(ctx context.Context, f ListSol
 }
 
 func solutionAttemptView(row challengeAttemptRepo.SolutionAttempt) SolutionAttemptView {
+	// A choice is stored by item ids; the organizers read the words, and what is right where no value is pinned.
+	answer := eventChallengeModel.AnswerOfSnapshot(row.Snapshot)
+	row.Answer = answer.Describe(row.Answer)
+	if key := answer.DescribeKey(row.AnswerKey); key != "" {
+		row.ExpectedFlag = key
+	}
 	return SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
 }
 

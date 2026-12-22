@@ -131,6 +131,8 @@ type IRepository interface {
 	eventStandRepo.Queries
 	eventStageRepo.Queries
 	teamChallengeRepo.Queries
+	MarkTheoryRead(ctx context.Context, arg postgres.MarkTheoryReadParams) error
+	ListTheoryReads(ctx context.Context, arg postgres.ListTheoryReadsParams) ([]uuid.UUID, error)
 	flagFilterRepo.Queries
 	exerciseRepo.Queries
 	signalOutboxRepo.CreateQueries

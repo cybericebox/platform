@@ -114,20 +114,3 @@ func TestWithoutSolutionCarriesNoKey(t *testing.T) {
 		assert.NotEmpty(t, answer.Key(), "the answer itself is not changed")
 	}
 }
-
-func TestAnEventRefusesWhatItCannotShow(t *testing.T) {
-	version := func(task Task) *ExerciseVersion {
-		return &ExerciseVersion{Variants: []Variant{{Tasks: []Task{task}}}}
-	}
-	require.NoError(t, version(Task{Check: FlagCheck()}).RequireEventKinds())
-	require.NoError(t, version(Task{Check: TextCheck("a")}).RequireEventKinds())
-	require.NoError(t, version(Task{Check: Check{Reviewed: &ReviewedCheck{}}}).RequireEventKinds())
-	for _, task := range []Task{
-		{Kind: TaskKindTheory},
-		{Check: Check{Answer: &AnswerCheck{Type: AnswerTypeOne}}},
-		{Check: Check{Answer: &AnswerCheck{Type: AnswerTypeText, Accept: []string{"a"}}}},
-		{Check: Check{Answer: &AnswerCheck{Type: AnswerTypeText, Pattern: "a"}}},
-	} {
-		require.ErrorIs(t, version(task).RequireEventKinds(), ErrTaskKindNotForEvent.Err())
-	}
-}

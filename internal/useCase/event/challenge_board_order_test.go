@@ -131,6 +131,7 @@ func TestUpdateEventExercise_NewTaskFollowsSetVisibility(t *testing.T) {
 	})
 	q.EXPECT().LockEventExerciseVariantPick(gomock.Any(), gomock.Any()).Return(nil).AnyTimes() // taken before the refresh row locks
 	q.EXPECT().ListTeamChallengesForRefresh(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(startedEvent(eventID, now), nil)
 	q.EXPECT().UpdateEventExerciseSource(gomock.Any(), gomock.Any()).Return(link, nil)
 
 	if _, err := uc.UpdateEventExercise(context.Background(), eventID, attachmentID, &nextVersionID, uuid.Must(uuid.NewV7()), false); err != nil {

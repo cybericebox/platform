@@ -59,11 +59,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, reviewed)
+                                ip, reviewed, credit)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
-        $11::boolean)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed
+        $11::boolean, $12)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed, credit
 `
 
 type CreateChallengeAttemptParams struct {
@@ -78,6 +78,7 @@ type CreateChallengeAttemptParams struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
+	Credit          int16       `json:"credit"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -93,6 +94,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.CreatedAt,
 		arg.Ip,
 		arg.Reviewed,
+		arg.Credit,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -107,6 +109,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.CreatedAt,
 		&i.Ip,
 		&i.Reviewed,
+		&i.Credit,
 	)
 	return i, err
 }
@@ -373,7 +376,7 @@ func (q *Queries) GetTeamAttemptWindow(ctx context.Context, arg GetTeamAttemptWi
 }
 
 const getTeamChallengeAttemptLimit = `-- name: GetTeamChallengeAttemptLimit :one
-SELECT COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -442,16 +445,13 @@ func (q *Queries) GetTeamChallengeAttemptWindow(ctx context.Context, arg GetTeam
 const getTeamChallengeScoringContext = `-- name: GetTeamChallengeScoringContext :one
 SELECT tc.event_id,
        tc.event_challenge_id,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS static_points,
+       ec.points AS task_points,
+       (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
-       ec.dynamic_min_points AS local_min_points,
-       ec.dynamic_max_points AS local_max_points,
+       ec.dynamic_min_percent AS local_min_percent,
        ec.dynamic_floor_at_percent AS local_floor_at_percent,
        e.scoring_mode AS event_scoring_mode,
-       e.dynamic_min_points AS event_min_points,
-       e.dynamic_max_points AS event_max_points,
+       e.dynamic_min_percent AS event_min_percent,
        e.dynamic_floor_at_percent AS event_floor_at_percent,
        e.force_event_scoring,
        e.start_at,
@@ -471,14 +471,13 @@ WHERE tc.id = $1
 type GetTeamChallengeScoringContextRow struct {
 	EventID             uuid.UUID          `json:"event_id"`
 	EventChallengeID    uuid.UUID          `json:"event_challenge_id"`
-	StaticPoints        int32              `json:"static_points"`
+	TaskPoints          int32              `json:"task_points"`
+	FlagAnswer          bool               `json:"flag_answer"`
 	LocalScoringMode    pgtype.Int2        `json:"local_scoring_mode"`
-	LocalMinPoints      pgtype.Int4        `json:"local_min_points"`
-	LocalMaxPoints      pgtype.Int4        `json:"local_max_points"`
+	LocalMinPercent     pgtype.Int4        `json:"local_min_percent"`
 	LocalFloorAtPercent pgtype.Int4        `json:"local_floor_at_percent"`
 	EventScoringMode    int16              `json:"event_scoring_mode"`
-	EventMinPoints      int32              `json:"event_min_points"`
-	EventMaxPoints      int32              `json:"event_max_points"`
+	EventMinPercent     int32              `json:"event_min_percent"`
 	EventFloorAtPercent int32              `json:"event_floor_at_percent"`
 	ForceEventScoring   bool               `json:"force_event_scoring"`
 	StartAt             time.Time          `json:"start_at"`
@@ -494,14 +493,13 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 	err := row.Scan(
 		&i.EventID,
 		&i.EventChallengeID,
-		&i.StaticPoints,
+		&i.TaskPoints,
+		&i.FlagAnswer,
 		&i.LocalScoringMode,
-		&i.LocalMinPoints,
-		&i.LocalMaxPoints,
+		&i.LocalMinPercent,
 		&i.LocalFloorAtPercent,
 		&i.EventScoringMode,
-		&i.EventMinPoints,
-		&i.EventMaxPoints,
+		&i.EventMinPercent,
 		&i.EventFloorAtPercent,
 		&i.ForceEventScoring,
 		&i.StartAt,
@@ -656,6 +654,8 @@ SELECT ca.id,
        concat_ws(' ', u.first_name, u.last_name)::text AS participant_name,
        ca.answer,
        tc.expected_flag,
+       tc.snapshot                                                               AS team_snapshot,
+       tc.answer_key,
        ca.automatic_correct,
        ca.decision,
        ca.effective_correct AS correct,
@@ -673,7 +673,7 @@ SELECT ca.id,
        COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
@@ -737,6 +737,8 @@ type ListEventSolutionAttemptsRow struct {
 	ParticipantName  string      `json:"participant_name"`
 	Answer           string      `json:"answer"`
 	ExpectedFlag     string      `json:"expected_flag"`
+	TeamSnapshot     []byte      `json:"team_snapshot"`
+	AnswerKey        []byte      `json:"answer_key"`
 	AutomaticCorrect bool        `json:"automatic_correct"`
 	Decision         int16       `json:"decision"`
 	Correct          bool        `json:"correct"`
@@ -790,6 +792,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.ParticipantName,
 			&i.Answer,
 			&i.ExpectedFlag,
+			&i.TeamSnapshot,
+			&i.AnswerKey,
 			&i.AutomaticCorrect,
 			&i.Decision,
 			&i.Correct,
@@ -819,7 +823,7 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 
 const listTeamChallengeAttemptLimits = `-- name: ListTeamChallengeAttemptLimits :many
 SELECT tc.id AS team_challenge_id,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -835,7 +839,7 @@ CROSS JOIN LATERAL (
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = $1
-  AND COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) IS NOT NULL
+  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) IS NOT NULL
 `
 
 type ListTeamChallengeAttemptLimitsRow struct {

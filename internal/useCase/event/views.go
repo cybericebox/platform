@@ -87,9 +87,10 @@ type EventLifecycleView struct {
 type EventScoringProfileView struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
-	StaticPoints      *int32
 	FirstSolveBonus   [3]int32
-	UpdatedAt         time.Time
+	// PointsByDifficulty is what an attached task is worth.
+	PointsByDifficulty eventModel.PointsTable
+	UpdatedAt          time.Time
 }
 
 func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure EventInfrastructurePlan) EventLifecycleView {
@@ -176,12 +177,14 @@ type EventConfigView struct {
 	HintsDisabled   bool
 	HintChargeMode  eventConfigModel.HintChargeMode
 	MaxFlagAttempts *int32
-	Countdown       eventConfigModel.CountdownSettings
-	TaskRevealMode  eventConfigModel.TaskRevealMode
-	LabPolicy       eventLabModel.Policy
-	Theme           eventConfigModel.Theme
-	StandTiming     eventStandModel.Timing
-	UpdatedAt       time.Time
+	// MaxChoiceAttempts limits the wrong answers to a choice or a matching task.
+	MaxChoiceAttempts *int32
+	Countdown         eventConfigModel.CountdownSettings
+	TaskRevealMode    eventConfigModel.TaskRevealMode
+	LabPolicy         eventLabModel.Policy
+	Theme             eventConfigModel.Theme
+	StandTiming       eventStandModel.Timing
+	UpdatedAt         time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -366,6 +369,7 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
+		MaxChoiceAttempts:      c.MaxChoiceAttempts,
 		Countdown:              c.Countdown,
 		TaskRevealMode:         c.TaskRevealMode,
 		LabPolicy:              c.EffectiveLabPolicy(),
@@ -729,10 +733,10 @@ type EventChallengeView struct {
 	PrerequisiteIDs []uuid.UUID
 	Order           int32
 	BoardOrder      *int32
-	// Points is the task's own value; EffectivePoints is what teams see and
-	// score: the event's static value when the task follows a static event.
-	Points          int32
-	EffectivePoints int32
+	// Points is what the task is worth: the maximum of a task that scores dynamically.
+	Points int32
+	// PointsManual: Points was set by hand and the event's table leaves it.
+	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile
 	HintsEnabled    bool
 	// MaxFlagAttempts is the task's own limit; nil uses the event's.
@@ -791,6 +795,11 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
+	// ContentFiles are the files of the file blocks of a theory task: downloadable like attachments, but the page
+	// draws them inside the content, so they are not listed in Files.
+	ContentFiles []ChallengeFileView
+	// Read: the participant marked this theory task as read.
+	Read bool
 	// Media are the pictures and films a theory task shows inside the page; empty while Locked.
 	Media []uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).

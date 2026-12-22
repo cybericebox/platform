@@ -16,6 +16,8 @@ type Attempt struct {
 	// Reviewed marks an answer to a question a person reviews (the verdict is a manual decision, or the answer was accepted
 	// at once); the queue of the reviewer lists these.
 	Reviewed bool
+	// Credit is the share of the task's value the answer earned when it was judged, in thousandths.
+	Credit int16
 	// IP is the client's public address (clientip.Public), or "". Never shown to event staff.
 	IP string
 }
@@ -54,5 +56,9 @@ func New(eventID, teamID, teamChallengeID, userID uuid.UUID, answer string, corr
 	if eventID == uuid.Nil || teamID == uuid.Nil || teamChallengeID == uuid.Nil || userID == uuid.Nil || answer == "" || receivedAt.IsZero() {
 		return Attempt{}, ErrAttemptInvalid.Err()
 	}
-	return Attempt{ID: uuid.Must(uuid.NewV7()), EventID: eventID, EventTeamID: teamID, TeamChallengeID: teamChallengeID, UserID: userID, Answer: answer, Correct: correct, ReceivedAt: receivedAt, CreatedAt: time.Now()}, nil
+	credit := int16(0)
+	if correct {
+		credit = 1000
+	}
+	return Attempt{Credit: credit, ID: uuid.Must(uuid.NewV7()), EventID: eventID, EventTeamID: teamID, TeamChallengeID: teamChallengeID, UserID: userID, Answer: answer, Correct: correct, ReceivedAt: receivedAt, CreatedAt: time.Now()}, nil
 }

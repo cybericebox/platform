@@ -102,10 +102,6 @@ var (
 	ErrTheoryContentInvalid = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("The content of the theory task is invalid").
 				WithDetailCode(42)
-	// ErrTaskKindNotForEvent: theory and the answer kinds an event cannot judge yet.
-	ErrTaskKindNotForEvent = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
-				WithMessage("Theory, choices, matching tables and accepted spellings cannot be used in an event yet").
-				WithDetailCode(43)
 	// ErrTheoryMediaTooLarge: a picture of a theory task is over 5 MB or a film over 50 MB; field and limit (bytes) say which.
 	ErrTheoryMediaTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseDocumentObjectCode).
 				WithMessage("A picture of the theory is over 5 MB or a video over 50 MB (show a longer video as an embed)").

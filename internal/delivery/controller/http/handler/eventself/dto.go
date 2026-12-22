@@ -46,6 +46,8 @@ type ownChallengeResponse struct {
 	Files         []challengeFileResponse         `json:"Files"`
 	// ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).
 	ReviewPending bool `json:"ReviewPending"`
+	// Read: the caller marked this theory task as read.
+	Read bool `json:"Read"`
 	// Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.
 	Withdrawn bool `json:"Withdrawn"`
 	// ReviewReturnReason: the newest answer was returned by the reviewer, with these words; null otherwise. A new
@@ -548,7 +550,7 @@ type labAccessResponse struct {
 
 func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, AnswerMaxBytes: eventChallengeModel.AnswerMaxBytes(v.Snapshot), Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason, Withdrawn: v.Withdrawn,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, Read: v.Read, ReviewReturnReason: v.ReviewReturnReason, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty, FirstSolveBonus: v.FirstSolveBonus}
 	if v.SolvedBy != nil {
@@ -905,7 +907,25 @@ type transferCaptainRequest struct {
 
 type submitChallengeRequest struct {
 	Answer string `json:"Answer"`
+	// Options answers a one- or several-option task, Matches a matching table (every left item with one right item);
+	// either stands instead of Answer. The ids are those of the task's snapshot.
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
 }
+
+type matchRequest struct {
+	Left  uuid.UUID `json:"Left"`
+	Right uuid.UUID `json:"Right"`
+}
+
+func toChoice(options []uuid.UUID, matches []matchRequest) eventChallengeModel.Choice {
+	choice := eventChallengeModel.Choice{Options: options}
+	for _, match := range matches {
+		choice.Matches = append(choice.Matches, eventChallengeModel.Match{Left: match.Left, Right: match.Right})
+	}
+	return choice
+}
+
 type submitChallengeResponse struct {
 	Lab     *labview.ParticipantLabResponse `json:"Lab" extensions:"x-nullable"`
 	Correct bool                            `json:"Correct"`

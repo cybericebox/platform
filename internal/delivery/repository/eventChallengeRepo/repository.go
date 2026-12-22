@@ -24,6 +24,7 @@ type Queries interface {
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
+	ApplyEventPointsTable(ctx context.Context, arg postgres.ApplyEventPointsTableParams) (int64, error)
 	GetEventChallengeAccess(ctx context.Context, arg postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error)
 	UpdateEventChallenge(ctx context.Context, arg postgres.UpdateEventChallengeParams) (postgres.EventChallenge, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg postgres.UpdateEventChallengeScoringParams) (postgres.EventChallenge, error)
@@ -58,8 +59,7 @@ func (r *Repository) UpdateScoring(ctx context.Context, value eventChallengeMode
 		arg.ScoringMode = pgtype.Int2{Int16: int16(p.Mode), Valid: true}
 		if p.Mode != eventModel.ScoringStatic {
 			arg.DynamicAlgorithm = pgtype.Int2{Int16: int16(p.Mode - 1), Valid: true}
-			arg.DynamicMinPoints = pgtype.Int4{Int32: p.MinPoints, Valid: true}
-			arg.DynamicMaxPoints = pgtype.Int4{Int32: p.MaxPoints, Valid: true}
+			arg.DynamicMinPercent = pgtype.Int4{Int32: p.MinPercent, Valid: true}
 			arg.DynamicFloorAtPercent = pgtype.Int4{Int32: p.FloorAtPercent, Valid: true}
 		}
 	}
@@ -79,7 +79,7 @@ func (r *Repository) Create(ctx context.Context, value eventChallengeModel.Event
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
-	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs})
+	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs, TaskType: int16(value.TaskType)})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
@@ -191,12 +191,18 @@ func (r *Repository) Access(ctx context.Context, id uuid.UUID, at time.Time) (Ac
 	return Access{Published: row.Published, Phase: eventModel.StagePhase(row.Phase)}, nil
 }
 
+// ApplyPointsTable gives the tasks of the event whose value was not set by hand the value of their difficulty:
+// every one of them, or only the named ones.
+func (r *Repository) ApplyPointsTable(ctx context.Context, eventID uuid.UUID, ids ...uuid.UUID) (int64, error) {
+	return r.q.ApplyEventPointsTable(ctx, postgres.ApplyEventPointsTableParams{EventID: eventID, Ids: ids})
+}
+
 func (r *Repository) Published(ctx context.Context, id uuid.UUID) (bool, error) {
 	return r.q.IsEventChallengePublished(ctx, id)
 }
 
 func (r *Repository) Update(ctx context.Context, value eventChallengeModel.EventChallenge) (eventChallengeModel.EventChallenge, error) {
-	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts)})
+	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts), PointsManual: value.PointsManual})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
@@ -257,7 +263,7 @@ func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
 	}
 	var override *eventModel.ScoringProfile
 	if row.ScoringMode.Valid {
-		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPoints: row.DynamicMinPoints.Int32, MaxPoints: row.DynamicMaxPoints.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
+		override = &eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.ScoringMode.Int16), MinPercent: row.DynamicMinPercent.Int32, FloorAtPercent: row.DynamicFloorAtPercent.Int32}
 	}
 	var boardOrder *int32
 	if row.BoardOrder.Valid {
@@ -265,7 +271,7 @@ func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
 		boardOrder = &value
 	}
 	hints, costs := UnmarshalHints(row.Hints, row.HintCosts)
-	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
+	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, PointsManual: row.PointsManual, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
 }
 
 func marshalHints(value eventChallengeModel.EventChallenge) ([]byte, []byte, error) {
@@ -315,7 +321,7 @@ func (r *Repository) UpdateContent(ctx context.Context, value eventChallengeMode
 	if err != nil {
 		return 0, err
 	}
-	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints})
+	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints, TaskType: int16(value.TaskType)})
 	if err != nil || affected == 0 {
 		return affected, err
 	}

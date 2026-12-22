@@ -1,9 +1,9 @@
 -- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, reviewed)
+                                ip, reviewed, credit)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(team_challenge_id), sqlc.arg(user_id),
         sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.narg(ip),
-        sqlc.arg(reviewed)::boolean)
+        sqlc.arg(reviewed)::boolean, sqlc.arg(credit))
 RETURNING *;
 
 -- name: GetEventSolutionAttemptCursor :one
@@ -54,6 +54,8 @@ SELECT ca.id,
        concat_ws(' ', u.first_name, u.last_name)::text AS participant_name,
        ca.answer,
        tc.expected_flag,
+       tc.snapshot                                                               AS team_snapshot,
+       tc.answer_key,
        ca.automatic_correct,
        ca.decision,
        ca.effective_correct AS correct,
@@ -71,7 +73,7 @@ SELECT ca.id,
        COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS attempts_allowed,
        used.wrong::bigint AS attempts_used
 FROM effective_challenge_attempts ca
 JOIN challenge_attempts raw ON raw.id = ca.id
@@ -255,16 +257,13 @@ SELECT EXISTS(
 -- name: GetTeamChallengeScoringContext :one
 SELECT tc.event_id,
        tc.event_challenge_id,
-       (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
-                  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
-             THEN e.static_points ELSE ec.points END)::integer AS static_points,
+       ec.points AS task_points,
+       (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
-       ec.dynamic_min_points AS local_min_points,
-       ec.dynamic_max_points AS local_max_points,
+       ec.dynamic_min_percent AS local_min_percent,
        ec.dynamic_floor_at_percent AS local_floor_at_percent,
        e.scoring_mode AS event_scoring_mode,
-       e.dynamic_min_points AS event_min_points,
-       e.dynamic_max_points AS event_max_points,
+       e.dynamic_min_percent AS event_min_percent,
        e.dynamic_floor_at_percent AS event_floor_at_percent,
        e.force_event_scoring,
        e.start_at,
@@ -348,7 +347,7 @@ FROM (SELECT ca.received_at
 -- The flag attempt limit of one team challenge (the task's own value, else the event's; NULL = unlimited) and the
 -- wrong submissions counted against it. Only wrong attempts received before the first effective correct one count:
 -- once a task is solved nothing more is counted, and after an annulment those later attempts stay uncounted.
-SELECT COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+SELECT COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -368,7 +367,7 @@ WHERE tc.id = sqlc.arg(team_challenge_id);
 -- name: ListTeamChallengeAttemptLimits :many
 -- GetTeamChallengeAttemptLimit for every limited team challenge of one team (the participant board).
 SELECT tc.id AS team_challenge_id,
-       COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS max_attempts,
+       COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) AS max_attempts,
        s.wrong::bigint AS wrong,
        s.solved::bool AS solved
 FROM team_challenges tc
@@ -384,7 +383,7 @@ CROSS JOIN LATERAL (
           WHERE a.team_challenge_id = tc.id) x
 ) s
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
-  AND COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) IS NOT NULL;
+  AND COALESCE(ec.max_flag_attempts, CASE WHEN ec.task_type IN (3, 4, 5) THEN cfg.max_choice_attempts ELSE cfg.max_flag_attempts END) IS NOT NULL;
 
 -- name: GetEventSolutionAttemptIdentity :one
 SELECT ca.event_team_id,tc.event_challenge_id

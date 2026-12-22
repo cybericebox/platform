@@ -12,6 +12,8 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
+func (fakeUseCase) MarkTheoryRead(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error { return nil }
+
 func (fakeUseCase) OpenOwnChallenge(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
 	return nil
 }

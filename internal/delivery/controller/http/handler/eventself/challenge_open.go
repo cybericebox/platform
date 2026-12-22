@@ -7,6 +7,35 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 )
 
+// markTheoryRead godoc
+// @Summary Mark a theory task as read
+// @Description The caller's own mark, kept once however often it is sent. Only a theory task that is open for the caller now takes it.
+// @Tags events-self
+// @Param id path string true "event ID"
+// @Param challengeID path string true "event challenge ID"
+// @Success 204
+// @Router /events/{id}/teams/challenges/{challengeID}/read [post]
+func (h *Handler) markTheoryRead(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	challengeID, err := uuid.FromString(ctx.Param("challengeID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	if err = h.useCase.MarkTheoryRead(ctx, eventID, claims.UserID, challengeID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithNoContent(ctx)
+}
+
 // openChallenge godoc
 // @Summary Record that the caller opened a task of the team's board
 // @Description Analytics beacon for time on task. At most one record per user and task per minute; repeats are accepted and ignored.

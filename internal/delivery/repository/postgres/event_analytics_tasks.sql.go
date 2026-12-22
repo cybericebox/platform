@@ -25,6 +25,7 @@ FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = $1 AND ee.status <> 2
 LEFT JOIN event_challenge_groups g ON g.id = ec.group_id
 WHERE ec.published
+  AND ec.task_type <> 6
   AND ($2::uuid IS NULL OR ec.id = $2::uuid)
 ORDER BY (g.id IS NULL), g.order_index, COALESCE(ec.board_order, ec.order_index), ec.order_index, ec.id
 `
@@ -631,6 +632,7 @@ SELECT left(a.answer, 200)::text                AS answer,
 FROM effective_challenge_attempts a
 JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.moderators, t.event_id, t.individual, t.admitted_manually, t.admission_locked, t.member_count)
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
+JOIN event_challenges ec ON ec.id = tc.event_challenge_id AND ec.task_type NOT IN (3, 4, 5)
 WHERE a.event_id = $1
   AND tc.event_challenge_id = $2
   AND a.judged_wrong

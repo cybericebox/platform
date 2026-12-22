@@ -75,7 +75,7 @@ WITH eligible AS (
            count(ec.id) AS subtasks
     FROM event_exercises ee
              JOIN eligible el ON el.id = ee.event_id
-             JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published
+             JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND ec.task_type <> 6
     WHERE ee.status <> 2
       AND (cardinality(sqlc.arg(exercise_ids)::uuid[]) = 0 OR ee.exercise_id = ANY (sqlc.arg(exercise_ids)::uuid[]))
     GROUP BY ee.id, ee.event_id, ee.exercise_id, ee.exercise_version_id

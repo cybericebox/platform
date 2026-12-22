@@ -9,7 +9,7 @@ import (
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
-func TestLockedSnapshotKeepsOnlyNameAndDifficulty(t *testing.T) {
+func TestLockedSnapshotKeepsOnlyNameDifficultyAndKind(t *testing.T) {
 	fileID := uuid.Must(uuid.NewV7())
 	full := json.RawMessage(`{"name":"Web 1","description":{"blocks":[]},"difficulty":2,"attachments":[{"file_id":"` + fileID.String() + `","name":"a.zip"}]}`)
 	got, err := teamChallengeModel.LockedSnapshot(full)
@@ -20,8 +20,12 @@ func TestLockedSnapshotKeepsOnlyNameAndDifficulty(t *testing.T) {
 	if err = json.Unmarshal(got, &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 2 || string(fields["name"]) != `"Web 1"` || string(fields["difficulty"]) != `2` {
+	if len(fields) != 3 || string(fields["name"]) != `"Web 1"` || string(fields["difficulty"]) != `2` || string(fields["kind"]) != `"practice"` {
 		t.Fatalf("locked snapshot = %s", got)
+	}
+	theory, err := teamChallengeModel.LockedSnapshot(json.RawMessage(`{"name":"Read","kind":"theory","content":[{"type":"text"}]}`))
+	if err != nil || string(theory) != `{"kind":"theory","name":"Read"}` {
+		t.Fatalf("locked theory = %s, %v", theory, err)
 	}
 }
 

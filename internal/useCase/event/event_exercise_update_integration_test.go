@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -149,7 +150,7 @@ func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_challenge_groups(id,event_id,name,order_index,created_at) VALUES($1,$2,'Web',0,now())`, groupID, f.eventID)
 	require.NoError(t, err)
 	for i, challenge := range set.challenges {
-		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
+		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, points_manual=true, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
 		require.NoError(t, err)
 	}
 	copiesBefore := f.count(t, `SELECT count(*) FROM team_challenges WHERE event_challenge_id=ANY($1)`, set.challenges)
@@ -224,4 +225,42 @@ func TestPreviewEventExerciseUpdate(t *testing.T) {
 	_, gensAfter, _ := f.bindings(t, f.blueID, set.challenges)
 	require.Equal(t, gensBefore, gensAfter, "a preview changes nothing")
 	require.Empty(t, f.agent.deleted)
+}
+
+// Before the start a new version moves the values with the difficulty; after it only an added task takes the table's,
+// so a task teams may have solved keeps its value.
+func TestUpdateEventExercise_PointsFollowTheTableOnlyBeforeTheStart(t *testing.T) {
+	for _, started := range []bool{false, true} {
+		t.Run(fmt.Sprintf("started=%t", started), func(t *testing.T) {
+			f, set := readySetFixture(t)
+			ctx := context.Background()
+			if started {
+				f.shiftLifecycle(t, -time.Minute, time.Hour)
+			} else {
+				f.shiftLifecycle(t, time.Hour, 2*time.Hour)
+			}
+			_, err := f.db.Pool.Exec(ctx, `UPDATE event_challenges SET points = 7, points_manual = false WHERE id = ANY($1)`, set.challenges)
+			require.NoError(t, err)
+			added := uuid.Must(uuid.NewV7())
+			next := publishSetVersion(t, f, set, func(v *exerciseModel.ExerciseVersion) {
+				for i := range v.Variants {
+					tasks := v.Variants[i].Tasks
+					for j := range tasks {
+						tasks[j].Difficulty = exerciseModel.DifficultyHard
+					}
+					extra := tasks[0]
+					extra.ID, extra.Name, extra.Key, extra.Difficulty, extra.Requires = added, "Extra", "extra", exerciseModel.DifficultyEasy, nil
+					v.Variants[i].Tasks = append(tasks, extra)
+				}
+			})
+			_, err = f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, true)
+			require.NoError(t, err)
+			want := 500
+			if started {
+				want = 7
+			}
+			require.Equal(t, len(set.challenges), f.count(t, `SELECT count(*) FROM event_challenges WHERE id = ANY($1) AND points = $2`, set.challenges, want))
+			require.Equal(t, 1, f.count(t, `SELECT count(*) FROM event_challenges WHERE task_id = $1 AND points = 200`, added))
+		})
+	}
 }

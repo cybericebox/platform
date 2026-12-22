@@ -26,7 +26,7 @@ func fsSeed(t *testing.T) fsFixture {
 	db := testhelpers.SetupTestDB(t)
 	f := anSeed(t, db, "firstsolves")
 	rtExec(t, db, `UPDATE event_challenges SET points = 200, published = true WHERE id = $1`, f.challenge)
-	rtExec(t, db, `UPDATE events SET scoring_mode = 0, static_points = 200, first_solve_bonus_1 = 10, first_solve_bonus_2 = 5, first_solve_bonus_3 = 3 WHERE id = $1`, f.event)
+	rtExec(t, db, `UPDATE events SET scoring_mode = 0, first_solve_bonus_1 = 10, first_solve_bonus_2 = 5, first_solve_bonus_3 = 3 WHERE id = $1`, f.event)
 	x := fsFixture{db: db, f: f}
 	for _, name := range []string{"Alpha", "Bravo", "Charlie", "Delta"} {
 		x.teams = append(x.teams, ctNewTeam(t, db, f, name, false, true))
@@ -173,7 +173,9 @@ func TestFirstSolveBonusModes(t *testing.T) {
 	x.solve(t, x.teams[0].board, anStart.Add(10*time.Minute))
 	got := func() fsRow { return x.rows(t, nil, nil)[x.teams[0].id] }
 	dynamic := func(mode int) {
-		rtExec(t, x.db, `UPDATE events SET scoring_mode = $2, dynamic_min_points = 100, dynamic_max_points = 500, dynamic_floor_at_percent = 100 WHERE id = $1`, x.f.event, mode)
+		// The maximum of a task under the event profile is its own value.
+		rtExec(t, x.db, `UPDATE event_challenges SET points = 500 WHERE id = $1`, x.f.challenge)
+		rtExec(t, x.db, `UPDATE events SET scoring_mode = $2, dynamic_min_percent = 20, dynamic_floor_at_percent = 100 WHERE id = $1`, x.f.event, mode)
 	}
 
 	dynamic(1)
@@ -194,17 +196,17 @@ func TestFirstSolveBonusModes(t *testing.T) {
 	}
 	// A task with its own scoring in a static event follows the event bonus by its own maximum.
 	rtExec(t, x.db, `UPDATE events SET scoring_mode = 0 WHERE id = $1`, x.f.event)
-	rtExec(t, x.db, `UPDATE event_challenges SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_points = 100, dynamic_max_points = 400, dynamic_floor_at_percent = 100 WHERE id = $1`, x.f.challenge)
-	if row := got(); row.bonus != 40 {
+	rtExec(t, x.db, `UPDATE event_challenges SET scoring_mode = 1, dynamic_algorithm = 0, dynamic_min_percent = 25, dynamic_floor_at_percent = 100 WHERE id = $1`, x.f.challenge)
+	if row := got(); row.bonus != 50 {
 		t.Errorf("own scoring by the number of solves: %+v", row)
 	}
-	for _, snapshot := range []string{`{"answer":{"type":"text"}}`, `{"answer":{"type":"text","reviewed":true}}`} {
-		rtExec(t, x.db, `UPDATE team_challenges SET snapshot = $2 WHERE id = $1`, x.teams[0].board, snapshot)
+	for _, taskType := range []int{1, 2, 3, 4, 5} {
+		rtExec(t, x.db, `UPDATE event_challenges SET task_type = $2 WHERE id = $1`, x.f.challenge, taskType)
 		if row := got(); row.bonus != 0 {
-			t.Errorf("%s is not a flag: %+v", snapshot, row)
+			t.Errorf("task type %d is not a flag: %+v", taskType, row)
 		}
 	}
-	rtExec(t, x.db, `UPDATE team_challenges SET snapshot = '{"answer":{"type":"flag"}}' WHERE id = $1`, x.teams[0].board)
+	rtExec(t, x.db, `UPDATE event_challenges SET task_type = 0 WHERE id = $1`, x.f.challenge)
 	rtExec(t, x.db, `UPDATE events SET first_solve_bonus_1 = 0, first_solve_bonus_2 = 0, first_solve_bonus_3 = 0 WHERE id = $1`, x.f.event)
 	if row := got(); row.bonus != 0 {
 		t.Errorf("all zero is off: %+v", row)

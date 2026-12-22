@@ -9,6 +9,7 @@ import (
 
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
@@ -101,9 +102,12 @@ type SubmitEventFormResponseInput struct {
 type UpdateEventScoringProfileInput struct {
 	Profile           eventModel.ScoringProfile
 	ForceEventScoring bool
-	StaticPoints      *int32
 	// FirstSolveBonus is nil when the client keeps the saved percents.
 	FirstSolveBonus *[3]int32
+	// PointsByDifficulty is nil when the client keeps the saved table.
+	PointsByDifficulty *eventModel.PointsTable
+	// KeepMinPercent leaves the saved minimum (the client sent none).
+	KeepMinPercent bool
 }
 
 type BulkUpdateChallengeScoringInput struct {
@@ -152,6 +156,8 @@ type UpdateConfigInput struct {
 	HintChargeMode *eventConfigModel.HintChargeMode
 	// MaxFlagAttempts left unset keeps the current value; set to null clears it (unlimited).
 	MaxFlagAttempts OptionalLimit
+	// MaxChoiceAttempts is the same for choice and matching tasks.
+	MaxChoiceAttempts OptionalLimit
 	// TaskRevealMode nil keeps the current value; a change is accepted until the event starts.
 	TaskRevealMode *eventConfigModel.TaskRevealMode
 	LabPolicy      *UpdateLabPolicyInput
@@ -207,6 +213,7 @@ func (in UpdateConfigInput) toConfigInput(current eventConfigModel.EventConfig) 
 		HintsDisabled:          hintsDisabled,
 		HintChargeMode:         hintChargeMode,
 		MaxFlagAttempts:        maxFlagAttempts,
+		MaxChoiceAttempts:      in.MaxChoiceAttempts.Or(current.MaxChoiceAttempts),
 		Countdown:              countdown,
 	}
 }
@@ -293,8 +300,10 @@ type ReplaceEventExerciseInput struct {
 
 // UpdateEventChallengeInput: visibility is per set, not per task.
 type UpdateEventChallengeInput struct {
-	Points       int32
-	HintsEnabled bool
+	Points int32
+	// PointsFromTable gives the task back to the event's points table; Points is then not read.
+	PointsFromTable bool
+	HintsEnabled    bool
 	// MaxFlagAttempts left unset keeps the current override; set to null clears it (the event value applies).
 	MaxFlagAttempts OptionalLimit
 }
@@ -376,7 +385,9 @@ type UpdateEventChallengeRelationsInput struct {
 // SubmitChallengeInput keeps the transport-captured arrival timestamp separate
 // from processing time so rank tie-breaks remain reproducible.
 type SubmitChallengeInput struct {
-	Answer         string
+	Answer string
+	// Choice answers a choice or a matching task, instead of Answer.
+	Choice         eventChallengeModel.Choice
 	IdempotencyKey uuid.UUID
 	ReceivedAt     time.Time
 	// ClientIP is the client's public address (clientip.Public) or ""; kept on the attempt, never shown to staff.

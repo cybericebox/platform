@@ -14,12 +14,13 @@ INSERT INTO event_configs (event_id, participation, registration, scoreboard_vis
                            show_start_countdown, show_finish_countdown, finish_countdown_minutes,
                            task_reveal_mode, max_flag_attempts, finish_countdown_mode, lab_policy, footer_signature,
                            results_freeze_end_mode, results_freeze_banner_text, results_freeze_banner_level,
-                           solves_visibility, show_own_points, results_detail, team_detail)
+                           solves_visibility, show_own_points, results_detail, team_detail,
+                           max_choice_attempts)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
         $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, sqlc.narg(lab_policy), sqlc.narg(footer_signature),
         sqlc.arg(results_freeze_end_mode), sqlc.arg(results_freeze_banner_text), sqlc.arg(results_freeze_banner_level),
-        sqlc.arg(solves_visibility), sqlc.arg(show_own_points), sqlc.arg(results_detail), sqlc.arg(team_detail)) RETURNING *;
+        sqlc.arg(solves_visibility), sqlc.arg(show_own_points), sqlc.arg(results_detail), sqlc.arg(team_detail), sqlc.narg(max_choice_attempts)) RETURNING *;
 
 -- name: GetEventConfig :one
 SELECT *
@@ -66,6 +67,7 @@ SET participation            = $2,
     task_reveal_mode             = $34,
     max_flag_attempts            = $35,
     finish_countdown_mode        = $36,
+    max_choice_attempts          = sqlc.narg(max_choice_attempts),
     lab_policy                  = sqlc.narg(lab_policy),
     footer_signature            = sqlc.narg(footer_signature),
     results_freeze_end_mode      = sqlc.arg(results_freeze_end_mode),

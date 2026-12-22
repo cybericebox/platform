@@ -18,14 +18,8 @@ import (
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
-var pointsByDifficulty = map[exerciseModel.Difficulty]int32{
-	exerciseModel.DifficultyElementary: 50,
-	exerciseModel.DifficultyTrivial:    100,
-	exerciseModel.DifficultyEasy:       200,
-	exerciseModel.DifficultyMedium:     300,
-	exerciseModel.DifficultyHard:       500,
-	exerciseModel.DifficultyInsane:     800,
-}
+// pointsByDifficulty is the table a new event starts with.
+var pointsByDifficulty = eventModel.DefaultPointsTable()
 
 var hintCostByLevel = map[exerciseModel.HintLevel]int32{
 	exerciseModel.HintLevelNudge:        5,
@@ -238,7 +232,7 @@ func (s *Seeder) configureChallenges(ctx context.Context, eventID, linkID uuid.U
 		if !known {
 			continue
 		}
-		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: pointsByDifficulty[task.Difficulty], HintsEnabled: true}); err != nil {
+		if _, err = s.eventUC.UpdateEventChallenge(ctx, eventID, linkID, challenge.ID, eventUseCase.UpdateEventChallengeInput{Points: pointsByDifficulty.Points(string(task.Difficulty)), HintsEnabled: true}); err != nil {
 			return fmt.Errorf("set points of %q: %w", task.Name, err)
 		}
 		costs := make([]eventUseCase.HintCostInput, 0, len(challenge.Hints))

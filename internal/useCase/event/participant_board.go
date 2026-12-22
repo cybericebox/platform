@@ -64,6 +64,9 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 	if err = u.fillWithdrawn(ctx, eventID, views); err != nil {
 		return nil, err
 	}
+	if err = u.fillTheoryReads(ctx, eventID, userID, views); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	policy, err := u.loadResultsPolicy(ctx, eventID, ResultsAccess{UserID: &userID})
 	if err != nil {
@@ -689,6 +692,16 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 				}
 			}
 			view.Media, _ = teamChallengeModel.SnapshotMedia(challenge.Snapshot)
+			if files, err := teamChallengeModel.SnapshotContentFiles(challenge.Snapshot); err == nil {
+				for _, file := range files {
+					view.ContentFiles = append(view.ContentFiles, ChallengeFileView{FileID: file.FileID, Name: file.Name})
+				}
+			}
+			view.Snapshot = eventChallengeModel.OrderedFor(challenge.Snapshot, challenge.ID)
+			// A theory task is read, not credited: it is worth nothing.
+			if eventChallengeModel.IsTheorySnapshot(challenge.Snapshot) {
+				view.Points = 0
+			}
 		}
 		out = append(out, view)
 	}
@@ -733,7 +746,7 @@ func (u *EventUseCase) streamBoardFile(ctx context.Context, views []OwnChallenge
 	if !found {
 		return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
 	}
-	for _, file := range view.Files {
+	for _, file := range slices.Concat(view.Files, view.ContentFiles) {
 		if file.FileID != fileID {
 			continue
 		}

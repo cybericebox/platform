@@ -87,6 +87,7 @@ type ChallengeAttempt struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
+	Credit          int16       `json:"credit"`
 }
 
 type ChallengeAttemptDecision struct {
@@ -231,8 +232,7 @@ type Event struct {
 	ManualFinishedAt      pgtype.Timestamptz `json:"manual_finished_at"`
 	ScoringMode           int16              `json:"scoring_mode"`
 	DynamicAlgorithm      int16              `json:"dynamic_algorithm"`
-	DynamicMinPoints      int32              `json:"dynamic_min_points"`
-	DynamicMaxPoints      int32              `json:"dynamic_max_points"`
+	DynamicMinPercent     int32              `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent int32              `json:"dynamic_floor_at_percent"`
 	ForceEventScoring     bool               `json:"force_event_scoring"`
 	LandingDocument       []byte             `json:"landing_document"`
@@ -240,7 +240,6 @@ type Event struct {
 	LifecycleConfigured   bool               `json:"lifecycle_configured"`
 	InfrastructureAllowed bool               `json:"infrastructure_allowed"`
 	LandingDraft          []byte             `json:"landing_draft"`
-	StaticPoints          pgtype.Int4        `json:"static_points"`
 	StartMode             int16              `json:"start_mode"`
 	StartedAt             pgtype.Timestamptz `json:"started_at"`
 	PlannedStartAt        pgtype.Timestamptz `json:"planned_start_at"`
@@ -250,6 +249,7 @@ type Event struct {
 	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
 	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
 	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
+	PointsByDifficulty    []byte             `json:"points_by_difficulty"`
 }
 
 type EventAnswerFile struct {
@@ -294,13 +294,14 @@ type EventChallenge struct {
 	GroupID               uuid.NullUUID `json:"group_id"`
 	ScoringMode           pgtype.Int2   `json:"scoring_mode"`
 	DynamicAlgorithm      pgtype.Int2   `json:"dynamic_algorithm"`
-	DynamicMinPoints      pgtype.Int4   `json:"dynamic_min_points"`
-	DynamicMaxPoints      pgtype.Int4   `json:"dynamic_max_points"`
+	DynamicMinPercent     pgtype.Int4   `json:"dynamic_min_percent"`
 	DynamicFloorAtPercent pgtype.Int4   `json:"dynamic_floor_at_percent"`
 	Hints                 []byte        `json:"hints"`
 	HintCosts             []byte        `json:"hint_costs"`
 	BoardOrder            pgtype.Int4   `json:"board_order"`
 	MaxFlagAttempts       pgtype.Int4   `json:"max_flag_attempts"`
+	TaskType              int16         `json:"task_type"`
+	PointsManual          bool          `json:"points_manual"`
 }
 
 type EventChallengeGroup struct {
@@ -370,6 +371,7 @@ type EventConfig struct {
 	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
+	MaxChoiceAttempts            pgtype.Int4        `json:"max_choice_attempts"`
 }
 
 type EventExercise struct {
@@ -1462,6 +1464,7 @@ type TeamChallenge struct {
 	CreatedAt        time.Time          `json:"created_at"`
 	ContentUpdatedAt pgtype.Timestamptz `json:"content_updated_at"`
 	Hints            []byte             `json:"hints"`
+	AnswerKey        []byte             `json:"answer_key"`
 }
 
 type TemporalCode struct {

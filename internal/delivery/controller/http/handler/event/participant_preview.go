@@ -14,6 +14,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/download"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/model/rbac"
@@ -22,7 +23,9 @@ import (
 )
 
 type previewFlagRequest struct {
-	Flag string `json:"Flag"`
+	Flag    string         `json:"Flag"`
+	Options []uuid.UUID    `json:"Options"`
+	Matches []matchRequest `json:"Matches"`
 }
 type previewProxyRequest struct {
 	Device string `json:"Device"`
@@ -39,7 +42,7 @@ type previewUseCase interface {
 	ListPreviewCatalog(context.Context, uuid.UUID, uuid.UUID, string) ([]eventUseCase.PreviewCatalogItem, error)
 	PreviewBoard(context.Context, uuid.UUID, uuid.UUID) (eventUseCase.PreviewBoard, error)
 	StartPreviewRun(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Duration) (eventUseCase.PreviewRunView, error)
-	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string) (eventUseCase.SubmitChallengeResult, error)
+	SubmitPreviewFlag(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, string, eventChallengeModel.Choice) (eventUseCase.SubmitChallengeResult, error)
 	UnlockPreviewHint(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.OwnHintView, error)
 	PreviewSolves(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (eventUseCase.ChallengeSolvesPage, error)
 	StreamPreviewFile(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (io.ReadCloser, mediaModel.File, error)
@@ -335,7 +338,7 @@ func (h *Handler) submitPreview(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, e := h.useCase.SubmitPreviewFlag(ctx.Request.Context(), event, user, selection, task, in.Flag)
+	v, e := h.useCase.SubmitPreviewFlag(ctx.Request.Context(), event, user, selection, task, in.Flag, toChoice(in.Options, in.Matches))
 	previewReply(ctx, v, e)
 }
 

@@ -235,7 +235,9 @@ type (
 		Reviewed bool
 		// AutomaticCorrect: the check took it for the right value, even if a person annulled the solve after. Not a wrong answer.
 		AutomaticCorrect bool
-		At               time.Time
+		// Choice: the answer is chosen from listed items; teams giving the same wrong one says nothing.
+		Choice bool
+		At     time.Time
 	}
 
 	// IntegrityRejection is a submission the platform refused.
@@ -608,7 +610,7 @@ func newIntegrityIndex(facts IntegrityFacts, sharedMinLength int) *integrityInde
 		sort.SliceStable(list, func(i, j int) bool { return list[i].At.Before(list[j].At) })
 		for _, a := range list {
 			norm := normalizeAnswer(a.Answer)
-			if a.Correct || a.Reviewed || a.AutomaticCorrect || utf8.RuneCountInString(norm) < sharedMinLength {
+			if a.Correct || a.Reviewed || a.Choice || a.AutomaticCorrect || utf8.RuneCountInString(norm) < sharedMinLength {
 				continue
 			}
 			key := wrongKey{a.ChallengeID, norm}
@@ -671,7 +673,7 @@ func (x *integrityIndex) sharedWrong(s IntegritySolve, th IntegrityThresholds) (
 	others := map[uuid.UUID]string{}
 	seen := map[string]bool{}
 	for _, a := range x.byTeamChallenge[s.TeamChallengeID] {
-		if a.Correct || a.Reviewed || a.AutomaticCorrect || a.At.After(s.SolvedAt) {
+		if a.Correct || a.Reviewed || a.Choice || a.AutomaticCorrect || a.At.After(s.SolvedAt) {
 			continue
 		}
 		norm := normalizeAnswer(a.Answer)
