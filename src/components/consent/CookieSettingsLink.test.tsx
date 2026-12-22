@@ -47,12 +47,17 @@ describe("cookie settings entry", () => {
         window.removeEventListener(CONSENT_OPEN_EVENT, opened);
     });
 
-    it("without GA the consent panel is mounted but no gtag script", () => {
+    it("without GA the consent panel is mounted but no gtag script; GA loads only after analytics consent", () => {
         const {container} = render(<Analytics />);
         expect(container.querySelector("[data-script]")).toBeNull();
         cleanup();
-        const withGa = render(<Analytics gaId="G-TEST" />);
-        expect(withGa.container.querySelector('[data-src*="googletagmanager"]')).not.toBeNull();
+        const before = render(<Analytics gaId="G-TEST" />);
+        expect(before.container.querySelector("[data-script]")).toBeNull();
+        cleanup();
+        document.cookie = "cib_consent=analytics:granted,functional:denied; path=/";
+        const after = render(<Analytics gaId="G-TEST" />);
+        expect(after.container.querySelector('[data-src*="googletagmanager"]')).not.toBeNull();
+        document.cookie = "cib_consent=; path=/; max-age=0";
     });
 
     it("the shared event footer renders it unconditionally, and the guest frame uses it (the participant frame keeps cookies and feedback in the person menu)", async () => {

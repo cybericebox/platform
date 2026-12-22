@@ -4,6 +4,9 @@ import {cleanup, render} from "@testing-library/react";
 import {EventBrandLogo, EventBrandProvider} from "./EventBrandLogo";
 import {EventLoading} from "./EventLoading";
 
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
+
 const LOGO = "https://api.example.test/api/events/e1/logo/f1";
 const KEY = `cib:event-logo:${window.location.host}`;
 

@@ -1,5 +1,8 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it, vi} from "vitest";
 import {readAdminReturn, validAdminReturn, withManageOrigin} from "./returnOrigin";
+
+// Storage of the functional category is allowed here: these tests are about what is kept.
+vi.mock("@/utils/consent", async importOriginal => ({...await importOriginal<typeof import("@/utils/consent")>(), functionalAllowed: () => true}))
 
 const ADMIN = "https://admin.example.org";
 const store = (initial?: string) => {

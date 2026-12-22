@@ -21,6 +21,7 @@ import type {ParticipantContextValue} from "./ParticipantShell";
 import {resultsHref} from "./results/resultsEntry";
 import {eventStarted} from "./useLiveSchedule";
 import {useStaffAccess} from "./useStaffAccess";
+import {functionalAllowed} from "@/utils/consent";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -45,13 +46,18 @@ function TowerClock({event}: {event: PublicEventInfo}) {
 }
 
 const collapsedListeners = new Set<() => void>();
+// Without functional consent the choice is not stored: it lives for the visit.
+let visitCollapsed: boolean | null = null;
 function readCollapsed() {
+    if (visitCollapsed !== null) return visitCollapsed;
     try { return window.localStorage.getItem(STORAGE_TOWER_COLLAPSED) === "1"; } catch { return false; }
 }
 function useCollapsed(): [boolean, (next: boolean) => void] {
     const value = useSyncExternalStore(listener => { collapsedListeners.add(listener); return () => { collapsedListeners.delete(listener); }; }, readCollapsed, () => false);
     const set = useCallback((next: boolean) => {
-        try { window.localStorage.setItem(STORAGE_TOWER_COLLAPSED, next ? "1" : "0"); } catch { /* The rail still collapses for this visit when storage is blocked. */ }
+        const keep = functionalAllowed();
+        visitCollapsed = keep ? null : next;
+        try { if (keep) window.localStorage.setItem(STORAGE_TOWER_COLLAPSED, next ? "1" : "0"); } catch { visitCollapsed = next; }
         collapsedListeners.forEach(listener => listener());
     }, []);
     return [value, set];

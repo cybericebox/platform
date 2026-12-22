@@ -26,6 +26,7 @@ import {
 import { keepBrand } from "@/i18n/brand"
 import {STORAGE_INBOX_READ} from "@/utils/storageKeys";
 import {useDraftNavigation} from "./manage/manualDraft";
+import {functionalAllowed} from "@/utils/consent";
 
 // A link here with ?inbox opens the dropdown on arrival (the event site's “N more in other events”).
 const OPEN_PARAM = "inbox";
@@ -270,6 +271,8 @@ export function InboxButton({defaultTab = "all", event, tower = false}: InboxBut
 
     function announceRead() {
         try {
+            // The signal to other tabs is a functional entry: without consent they learn on the next pulse.
+            if (!functionalAllowed()) return;
             const previous = window.localStorage.getItem(STORAGE_INBOX_READ);
             window.localStorage.setItem(STORAGE_INBOX_READ, previous === "1" ? "0" : "1");
         } catch { /* Polling still synchronizes read state. */ }
