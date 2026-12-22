@@ -12,3 +12,19 @@ WHERE e.event_id = $1
     OR EXISTS (SELECT 1 FROM fair_play_reports r WHERE r.event_id = e.event_id AND r.challenge_id = c.id AND (r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)))
 ORDER BY e.id, c.order_index
 LIMIT 2000;
+
+-- name: FairPlayTeamsStandTogether :one
+-- Whether two teams of the event are named together by a case, or by a report a juror may read (an appeal, or a report a case is tied
+-- to) together with a team of that case: the only pairs whose timeline a juror who is no organiser reads.
+SELECT (EXISTS (SELECT 1
+                FROM fair_play_cases c
+                         JOIN fair_play_case_teams x ON x.case_id = c.id AND x.team_id = sqlc.arg(team_a)::uuid
+                         JOIN fair_play_case_teams y ON y.case_id = c.id AND y.team_id = sqlc.arg(team_b)::uuid
+                WHERE c.event_id = sqlc.arg(event_id)::uuid)
+    OR EXISTS (SELECT 1
+               FROM fair_play_reports r
+                        JOIN fair_play_cases c ON c.id = COALESCE(r.case_id, r.opened_case_id) AND c.event_id = r.event_id
+                        JOIN fair_play_case_teams y ON y.case_id = c.id
+               WHERE r.event_id = sqlc.arg(event_id)::uuid
+                 AND ((r.team_id = sqlc.arg(team_a)::uuid AND y.team_id = sqlc.arg(team_b)::uuid)
+                   OR (r.team_id = sqlc.arg(team_b)::uuid AND y.team_id = sqlc.arg(team_a)::uuid))))::boolean AS together;

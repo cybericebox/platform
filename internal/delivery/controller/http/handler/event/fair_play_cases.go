@@ -24,7 +24,7 @@ type fairPlayUseCase interface {
 	GetFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	DecideFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
 	ReviseFairPlayCase(ctx context.Context, eventID, caseID uuid.UUID, in eventUseCase.DecideFairPlayCaseInput, by uuid.UUID) (eventUseCase.FairPlayCaseDetailView, error)
-	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error)
+	FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error)
 	FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.FairPlayTaskView, error)
 }
 
@@ -313,7 +313,7 @@ func (h *Handler) fairPlayTimeline(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx)
 		return
 	}
-	rows, err := h.useCase.FairPlayTimeline(ctx, eventID, a, b)
+	rows, err := h.useCase.FairPlayTimeline(ctx, eventID, a, b, h.juryView(ctx, eventID))
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -337,6 +337,35 @@ func (h *Handler) holdsJuryRole(ctx *gin.Context, eventID uuid.UUID) bool {
 	}
 	_, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
 	return err == nil && holds
+}
+
+// juryView: the caller is a juror who is no organiser, so the cases and reports they may read are the page of the jury's and no
+// more: in the gate and compare modes the gate does not let them in as an organiser (they came through the jury role), in the keys mode
+// they hold the jury key and not the settings of the event, which every organiser role holds.
+func (h *Handler) juryView(ctx *gin.Context, eventID uuid.UUID) bool {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		return false
+	}
+	jury, err := authz.Decide(ctx.Request.Context(), "event.fairplay.jury-view",
+		func() (bool, error) {
+			manages, err := h.gateManages(ctx, eventID, claims)
+			if err != nil || manages {
+				return false, err
+			}
+			if h.useCase.RequireReadEvent(ctx.Request.Context(), eventID, claims.UserID) == nil {
+				return false, nil
+			}
+			return h.holdsJuryRole(ctx, eventID), nil
+		},
+		func(k authz.Holds) (bool, error) {
+			settings, err := k.Event(authz.EventSettingsRead, eventID)
+			if err != nil || settings {
+				return false, err
+			}
+			return k.Event(authz.EventVerdictsDecide, eventID)
+		})
+	return err == nil && jury
 }
 
 // requireEventKeyOrJury is requireEventKey that also admits a holder of the jury role (holdsJuryRole).

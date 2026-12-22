@@ -662,7 +662,19 @@ type FairPlayTimelineRow struct {
 
 // FairPlayTimeline puts two teams of the event side by side, task by task. Computed when the page opens, nothing is kept: it
 // is for the page of a case and for any two teams a person chose.
-func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID) ([]FairPlayTimelineRow, error) {
+//
+// juryView is a juror who is no organiser: they read the pair only when a case or a report they may read names both teams.
+// The answer is the one of a team that does not exist, so it does not tell which pairs have a case.
+func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, teamB uuid.UUID, juryView bool) ([]FairPlayTimelineRow, error) {
+	if juryView {
+		together, err := u.repo.FairPlayTeamsStandTogether(ctx, postgres.FairPlayTeamsStandTogetherParams{EventID: eventID, TeamA: teamA, TeamB: teamB})
+		if err != nil {
+			return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to check the teams of the timeline").Err()
+		}
+		if !together {
+			return nil, fairPlayCaseModel.ErrFairPlayCaseNotFound.Err()
+		}
+	}
 	for _, id := range []uuid.UUID{teamA, teamB} {
 		if _, err := eventTeamRepo.New(u.repo).GetByID(ctx, eventID, id); err != nil {
 			if repositoryTools.IsObjectNotFoundError(err) {

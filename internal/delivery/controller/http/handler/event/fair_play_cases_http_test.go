@@ -28,6 +28,7 @@ type fairPlayHTTPUC struct {
 	opened                uuid.UUID
 	decider               uuid.UUID
 	timeline              [2]uuid.UUID
+	juryView              bool
 	err                   error
 }
 
@@ -87,8 +88,8 @@ func (u *fairPlayHTTPUC) OpenFairPlayCaseFromReport(_ context.Context, _, id, by
 	return eventUseCase.FairPlayCaseDetailView{FairPlayCaseView: eventUseCase.FairPlayCaseView{ID: uuid.Must(uuid.NewV7()), Rule: "report"}}, nil
 }
 
-func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID) ([]eventUseCase.FairPlayTimelineRow, error) {
-	u.timeline = [2]uuid.UUID{a, b}
+func (u *fairPlayHTTPUC) FairPlayTimeline(_ context.Context, _, a, b uuid.UUID, juryView bool) ([]eventUseCase.FairPlayTimelineRow, error) {
+	u.timeline, u.juryView = [2]uuid.UUID{a, b}, juryView
 	return []eventUseCase.FairPlayTimelineRow{}, nil
 }
 

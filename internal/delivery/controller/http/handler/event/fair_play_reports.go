@@ -96,6 +96,7 @@ func (h *Handler) listFairPlayReports(ctx *gin.Context) {
 			return
 		}
 	}
+	f.JuryView = h.juryView(ctx, eventID)
 	items, err := h.useCase.ListFairPlayReports(ctx, eventID, f, limit)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -130,6 +131,11 @@ func (h *Handler) getFairPlayReport(ctx *gin.Context) {
 	v, err := h.useCase.GetFairPlayReport(ctx, eventID, reportID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
+		return
+	}
+	// A problem that no case is tied to is the organisers': to a juror it is a report that is not there.
+	if v.Kind == fairPlayCaseModel.ReportProblem && v.CaseID == nil && v.OpenedCaseID == nil && h.juryView(ctx, eventID) {
+		response.AbortWithError(ctx, fairPlayCaseModel.ErrFairPlayReportNotFound.Err())
 		return
 	}
 	response.AbortWithData(ctx, toFairPlayReportResponse(v))

@@ -190,6 +190,8 @@ func (u *EventUseCase) ListOwnFairPlayReports(ctx context.Context, eventID, user
 type FairPlayReportFilter struct {
 	Kind, Status string
 	TeamID       uuid.UUID
+	// JuryView: a juror who is no organiser reads the appeals and the reports a case is tied to, and no other problem.
+	JuryView bool
 }
 
 // ListFairPlayReports lists the reports of an event, the open and the newest first.
@@ -197,7 +199,7 @@ func (u *EventUseCase) ListFairPlayReports(ctx context.Context, eventID uuid.UUI
 	if limit <= 0 || limit > MaxFairPlayCasePage {
 		limit = MaxFairPlayCasePage
 	}
-	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, RowLimit: int32(limit)})
+	rows, err := u.repo.ListFairPlayReports(ctx, postgres.ListFairPlayReportsParams{EventID: eventID, Kind: f.Kind, Status: f.Status, TeamID: f.TeamID, TiedOnly: f.JuryView, RowLimit: int32(limit)})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the reports").Err()
 	}

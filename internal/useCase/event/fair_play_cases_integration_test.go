@@ -196,10 +196,10 @@ func TestFairPlayRareWrongNeedsThreeTasks(t *testing.T) {
 	require.Empty(t, f.cases(t, event.FairPlayCaseFilter{TeamID: f.smallID}))
 
 	// the page puts the two teams side by side
-	rows, err := f.uc.FairPlayTimeline(context.Background(), f.eventID, f.blueID, f.redID)
+	rows, err := f.uc.FairPlayTimeline(context.Background(), f.eventID, f.blueID, f.redID, false)
 	require.NoError(t, err)
 	require.NotNil(t, rows)
-	_, err = f.uc.FairPlayTimeline(context.Background(), f.eventID, f.blueID, uuid.Must(uuid.NewV7()))
+	_, err = f.uc.FairPlayTimeline(context.Background(), f.eventID, f.blueID, uuid.Must(uuid.NewV7()), false)
 	require.Error(t, err, "a team of another event or none is refused")
 	require.False(t, errors.Is(err, nil))
 }

@@ -5089,6 +5089,21 @@ func (mr *MockQuerierMockRecorder) FailAssistantSave(ctx, arg any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FailAssistantSave", reflect.TypeOf((*MockQuerier)(nil).FailAssistantSave), ctx, arg)
 }
 
+// FairPlayTeamsStandTogether mocks base method.
+func (m *MockQuerier) FairPlayTeamsStandTogether(ctx context.Context, arg postgres.FairPlayTeamsStandTogetherParams) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FairPlayTeamsStandTogether", ctx, arg)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FairPlayTeamsStandTogether indicates an expected call of FairPlayTeamsStandTogether.
+func (mr *MockQuerierMockRecorder) FairPlayTeamsStandTogether(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FairPlayTeamsStandTogether", reflect.TypeOf((*MockQuerier)(nil).FairPlayTeamsStandTogether), ctx, arg)
+}
+
 // FairplayFindingExists mocks base method.
 func (m *MockQuerier) FairplayFindingExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	m.ctrl.T.Helper()

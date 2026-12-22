@@ -11,6 +11,36 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const fairPlayTeamsStandTogether = `-- name: FairPlayTeamsStandTogether :one
+SELECT (EXISTS (SELECT 1
+                FROM fair_play_cases c
+                         JOIN fair_play_case_teams x ON x.case_id = c.id AND x.team_id = $1::uuid
+                         JOIN fair_play_case_teams y ON y.case_id = c.id AND y.team_id = $2::uuid
+                WHERE c.event_id = $3::uuid)
+    OR EXISTS (SELECT 1
+               FROM fair_play_reports r
+                        JOIN fair_play_cases c ON c.id = COALESCE(r.case_id, r.opened_case_id) AND c.event_id = r.event_id
+                        JOIN fair_play_case_teams y ON y.case_id = c.id
+               WHERE r.event_id = $3::uuid
+                 AND ((r.team_id = $1::uuid AND y.team_id = $2::uuid)
+                   OR (r.team_id = $2::uuid AND y.team_id = $1::uuid))))::boolean AS together
+`
+
+type FairPlayTeamsStandTogetherParams struct {
+	TeamA   uuid.UUID `json:"team_a"`
+	TeamB   uuid.UUID `json:"team_b"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// Whether two teams of the event are named together by a case, or by a report a juror may read (an appeal, or a report a case is tied
+// to) together with a team of that case: the only pairs whose timeline a juror who is no organiser reads.
+func (q *Queries) FairPlayTeamsStandTogether(ctx context.Context, arg FairPlayTeamsStandTogetherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, fairPlayTeamsStandTogether, arg.TeamA, arg.TeamB, arg.EventID)
+	var together bool
+	err := row.Scan(&together)
+	return together, err
+}
+
 const listFairPlayTasks = `-- name: ListFairPlayTasks :many
 SELECT c.id, COALESCE(c.snapshot ->> 'name', '')::text AS name
 FROM event_challenges c

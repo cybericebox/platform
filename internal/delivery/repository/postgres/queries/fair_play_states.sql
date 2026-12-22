@@ -73,6 +73,8 @@ WHERE r.event_id = sqlc.arg(event_id)
   AND (sqlc.arg(kind)::text = '' OR r.kind = sqlc.arg(kind)::text)
   AND (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = sqlc.arg(team_id)::uuid)
+  -- What a juror who is no organiser may read: an appeal, or a report that a case is tied to. A problem is the organisers'.
+  AND (NOT sqlc.arg(tied_only)::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
 ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id
 LIMIT sqlc.arg(row_limit);
 

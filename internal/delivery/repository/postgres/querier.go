@@ -601,6 +601,9 @@ type Querier interface {
 	FacetPlatformTestLabs(ctx context.Context, arg FacetPlatformTestLabsParams) ([]FacetPlatformTestLabsRow, error)
 	// The import failed with this error code: the next save claims the row again, the leader tells the brain.
 	FailAssistantSave(ctx context.Context, arg FailAssistantSaveParams) (int64, error)
+	// Whether two teams of the event are named together by a case, or by a report a juror may read (an appeal, or a report a case is tied
+	// to) together with a team of that case: the only pairs whose timeline a juror who is no organiser reads.
+	FairPlayTeamsStandTogether(ctx context.Context, arg FairPlayTeamsStandTogetherParams) (bool, error)
 	FairplayFindingExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// Final disposal follows a persisted exact tombstone and retired children,
 	// never a names-only command result or an absent monitoring frame.
