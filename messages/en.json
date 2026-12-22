@@ -1471,6 +1471,7 @@
   "admin.notif.broadcast.col.message": "Message",
   "admin.notif.broadcast.col.recipients": "Recipients",
   "admin.notif.broadcast.col.delivery": "Sent / failed",
+  "admin.notif.broadcast.skipped": "Skipped: {count}",
   "admin.notif.broadcast.col.author": "Author",
   "admin.notif.broadcast.finished": "Finished",
   "admin.notif.broadcast.deliveries": "Delivery per recipient",
