@@ -14,6 +14,7 @@ import {EventButton} from "@/components/ui/EventButton";
 import {EventCheckbox} from "@/components/ui/EventCheckbox";
 import {t, tPlural} from "@/i18n/t";
 import {AnswersList} from "../FieldColumns";
+import {hasStaffFields, StaffFieldsPanel} from "../StaffFieldsPanel";
 import {formFields} from "../listColumns";
 import {isFormField} from "../participantFormEditor";
 import type {Person, Team} from "./peopleModel";
@@ -25,6 +26,20 @@ export function PersonAnswers({eventID, person}: {eventID: string; person: Perso
     const fields = formFields(form.data?.Document.blocks);
     if (fields.filter(field => !field.staffOnly).length === 0) return null;
     return <div className="people-panel__block"><h3>{t("manage.people.panel.answers")}</h3><AnswersList fields={fields} answers={person.answers} /></div>;
+}
+
+// The staff-only fields of one person: filled by the organisers, never shown to the participant.
+export function PersonStaffFields({eventID, person, canManage, onSaved}: {eventID: string; person: Person; canManage: boolean; onSaved: () => Promise<void>}) {
+    const form = useQuery({queryKey: ["event-management-participant-form", eventID], queryFn: () => getManageParticipantForm(eventID), refetchOnWindowFocus: false});
+    if (!form.data || !hasStaffFields(form.data)) return null;
+    return <div className="people-panel__block"><StaffFieldsPanel key={person.id} eventID={eventID} scope="participant" subjectID={person.id} form={form.data} answers={person.answers} canManage={canManage} onSaved={onSaved} /></div>;
+}
+
+// The staff-only fields of one team.
+export function TeamStaffFields({eventID, team, canManage, onSaved}: {eventID: string; team: Team; canManage: boolean; onSaved: () => Promise<void>}) {
+    const form = useQuery({queryKey: ["event-management-team-fields", eventID], queryFn: () => getManageTeamFields(eventID), refetchOnWindowFocus: false});
+    if (!form.data || !hasStaffFields(form.data)) return null;
+    return <div className="people-panel__block"><StaffFieldsPanel key={team.id} eventID={eventID} scope="team" subjectID={team.id} form={form.data} answers={team.fields} canManage={canManage} onSaved={onSaved} /></div>;
 }
 
 // The result of the team in one line with the link to the results.
