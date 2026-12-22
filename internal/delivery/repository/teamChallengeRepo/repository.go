@@ -30,7 +30,6 @@ type Queries interface {
 	ListTeamSolveAwards(context.Context, uuid.UUID) ([]postgres.ListTeamSolveAwardsRow, error)
 	ListEventChallengeSolves(context.Context, postgres.ListEventChallengeSolvesParams) ([]postgres.ListEventChallengeSolvesRow, error)
 	ListFileSizes(context.Context, []uuid.UUID) ([]postgres.ListFileSizesRow, error)
-	ListEventExerciseCovers(context.Context, []uuid.UUID) ([]postgres.ListEventExerciseCoversRow, error)
 	ListEventChallengeAvailability(context.Context, uuid.UUID) ([]postgres.ListEventChallengeAvailabilityRow, error)
 	UpdateTeamChallengeReadiness(context.Context, postgres.UpdateTeamChallengeReadinessParams) (int64, error)
 	PublishAvailableTeamChallenges(context.Context, postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error)
@@ -120,6 +119,7 @@ type AccessFacts struct {
 	TeamPublished       bool
 	Published           bool
 	Detached            bool
+	Withdrawn           bool
 	Stage               eventModel.StagePhase
 	PrerequisitesSolved bool
 	EventExerciseID     uuid.UUID
@@ -133,7 +133,7 @@ func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.U
 		return AccessFacts{}, err
 	}
 	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
-		Published: row.Published, Detached: row.Detached, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
+		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
 		EventExerciseID: row.EventExerciseID,
 		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
@@ -356,23 +356,6 @@ func (r *Repository) FileSizes(ctx context.Context, ids []uuid.UUID) (map[uuid.U
 	}
 	for _, row := range rows {
 		out[row.ID] = row.SizeBytes
-	}
-	return out, nil
-}
-
-// EventExerciseCovers maps each given big task of an event to the cover of its pinned version; a task without one is
-// absent.
-func (r *Repository) EventExerciseCovers(ctx context.Context, eventExerciseIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := make(map[uuid.UUID]uuid.UUID, len(eventExerciseIDs))
-	if len(eventExerciseIDs) == 0 {
-		return out, nil
-	}
-	rows, err := r.q.ListEventExerciseCovers(ctx, eventExerciseIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		out[row.EventExerciseID] = row.CoverFileID
 	}
 	return out, nil
 }

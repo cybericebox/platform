@@ -7,6 +7,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
@@ -32,6 +33,11 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 		return OwnHintView{}, err
 	}
 	defer unit.Restore()
+	// The question first, shared with answers and other hints: a correction that is being made is waited for, and the rows
+	// below are taken after it in the order a correction takes them (see submitChallenge).
+	if err = eventCorrectionRepo.New(txRepo).LockShared(txCtx, challengeID); err != nil {
+		return OwnHintView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the question").Err()
+	}
 	access, err := u.loadTeamAccess(txCtx, accessReposOn(txRepo), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
 		return OwnHintView{}, err

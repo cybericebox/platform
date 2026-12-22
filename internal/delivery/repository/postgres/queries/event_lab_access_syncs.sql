@@ -158,6 +158,7 @@ SELECT lb.lab_group_name,
                         AND NOT EXISTS (SELECT 1
                                         FROM event_challenge_prerequisites prerequisite
                                         WHERE prerequisite.challenge_id = tc.event_challenge_id
+                                          AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)
                                           AND NOT EXISTS (SELECT 1
                                                           FROM team_challenges own
                                                           JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id

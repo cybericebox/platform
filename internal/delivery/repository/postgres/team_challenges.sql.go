@@ -350,6 +350,8 @@ SELECT tc.id,
        tc.readiness,
        ec.published,
        (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
        ee.open_at,
@@ -366,7 +368,8 @@ SELECT tc.id,
                        AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
                             LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
                    WHERE prerequisite.challenge_id = tc.event_challenge_id
-                     AND solved.team_challenge_id IS NULL), true)::boolean AS prerequisites_solved
+                     AND solved.team_challenge_id IS NULL
+                     AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)), true)::boolean AS prerequisites_solved
 FROM team_challenges tc
          JOIN event_challenges ec ON ec.id = tc.event_challenge_id
          JOIN event_exercises ee ON ee.id = ec.event_exercise_id
@@ -387,6 +390,7 @@ type GetTeamTaskAccessFactsRow struct {
 	Readiness           int16              `json:"readiness"`
 	Published           bool               `json:"published"`
 	Detached            bool               `json:"detached"`
+	Withdrawn           bool               `json:"withdrawn"`
 	EventExerciseID     uuid.UUID          `json:"event_exercise_id"`
 	OpenMode            int16              `json:"open_mode"`
 	OpenAt              pgtype.Timestamptz `json:"open_at"`
@@ -409,6 +413,7 @@ func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAcc
 		&i.Readiness,
 		&i.Published,
 		&i.Detached,
+		&i.Withdrawn,
 		&i.EventExerciseID,
 		&i.OpenMode,
 		&i.OpenAt,
@@ -558,40 +563,6 @@ func (q *Queries) ListEventChallengeSolves(ctx context.Context, arg ListEventCha
 			&i.TeamChallengeID,
 			&i.FirstBlood,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listEventExerciseCovers = `-- name: ListEventExerciseCovers :many
-SELECT ee.id AS event_exercise_id, (ev.narrative ->> 'cover')::uuid AS cover_file_id
-FROM event_exercises ee
-JOIN exercise_versions ev ON ev.id = ee.exercise_version_id
-WHERE ee.id = ANY ($1::uuid[])
-  AND ev.narrative ->> 'cover' IS NOT NULL
-`
-
-type ListEventExerciseCoversRow struct {
-	EventExerciseID uuid.UUID `json:"event_exercise_id"`
-	CoverFileID     uuid.UUID `json:"cover_file_id"`
-}
-
-// The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
-func (q *Queries) ListEventExerciseCovers(ctx context.Context, ids []uuid.UUID) ([]ListEventExerciseCoversRow, error) {
-	rows, err := q.db.Query(ctx, listEventExerciseCovers, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListEventExerciseCoversRow{}
-	for rows.Next() {
-		var i ListEventExerciseCoversRow
-		if err := rows.Scan(&i.EventExerciseID, &i.CoverFileID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1028,7 +999,8 @@ const listTeamChallengePrerequisites = `-- name: ListTeamChallengePrerequisites 
 SELECT prerequisite.challenge_id,
        prerequisite.prerequisite_challenge_id,
        COALESCE(own.snapshot->>'name', board.snapshot->>'name', '')::text AS name,
-       (solved.solved_at IS NOT NULL)::boolean AS solved
+       -- a withdrawn question counts as passed for what waits for it
+       (solved.solved_at IS NOT NULL OR event_question_withdrawn(prerequisite.prerequisite_challenge_id))::boolean AS solved
 FROM team_challenges tc
 JOIN event_challenge_prerequisites prerequisite ON prerequisite.challenge_id = tc.event_challenge_id
 JOIN event_challenges board ON board.id = prerequisite.prerequisite_challenge_id

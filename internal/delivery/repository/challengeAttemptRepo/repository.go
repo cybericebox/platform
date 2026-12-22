@@ -365,6 +365,12 @@ func (r *Repository) GetForDecision(ctx context.Context, eventID, attemptID uuid
 	return DecisionTarget{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, AutomaticCorrect: row.Correct, ReceivedAt: row.ReceivedAt}, nil
 }
 
+// RecordCorrectionDecision records a verdict that a correction of a question gave (or took back).
+func (r *Repository) RecordCorrectionDecision(ctx context.Context, value challengeAttempt.ManualDecision, correctionID uuid.UUID) error {
+	_, err := r.q.CreateChallengeAttemptDecision(ctx, postgres.CreateChallengeAttemptDecisionParams{ID: value.ID, ChallengeAttemptID: value.AttemptID, Decision: int16(value.Decision), Reason: value.Reason, DecidedBy: value.DecidedBy, DecidedAt: value.DecidedAt, CorrectionID: uuid.NullUUID{UUID: correctionID, Valid: true}})
+	return err
+}
+
 func (r *Repository) RecordDecision(ctx context.Context, value challengeAttempt.ManualDecision) error {
 	_, err := r.q.CreateChallengeAttemptDecision(ctx, postgres.CreateChallengeAttemptDecisionParams{ID: value.ID, ChallengeAttemptID: value.AttemptID, Decision: int16(value.Decision), Reason: value.Reason, DecidedBy: value.DecidedBy, DecidedAt: value.DecidedAt})
 	return err

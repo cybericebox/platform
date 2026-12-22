@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -56,10 +57,10 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
 		return nil, err
 	}
-	if err = u.fillCovers(ctx, views); err != nil {
+	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
 		return nil, err
 	}
-	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
+	if err = u.fillWithdrawn(ctx, eventID, views); err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -219,25 +220,6 @@ func (u *EventUseCase) fillAttemptsLeft(ctx context.Context, teamID uuid.UUID, v
 	return nil
 }
 
-// fillCovers sets the cover of the big task on each task of the board (one query for all).
-func (u *EventUseCase) fillCovers(ctx context.Context, views []OwnChallengeView) error {
-	ids := make([]uuid.UUID, 0, len(views))
-	for _, view := range views {
-		ids = append(ids, view.EventExerciseID)
-	}
-	covers, err := u.teamChallenges.EventExerciseCovers(ctx, ids)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get task covers").Err()
-	}
-	for i := range views {
-		if cover, found := covers[views[i].EventExerciseID]; found {
-			value := cover
-			views[i].CoverFileID = &value
-		}
-	}
-	return nil
-}
-
 // fillReviewPending marks the tasks on which the own team has an answer waiting for a person or returned to it with a
 // reason. The state of the own answer and the words of the reviewer are for the team itself, so they are shown at
 // every detail level.
@@ -254,6 +236,18 @@ func (u *EventUseCase) fillReviewPending(ctx context.Context, eventID, teamID uu
 				views[i].ReviewReturnReason = &reason
 			}
 		}
+	}
+	return nil
+}
+
+// fillWithdrawn marks the questions the organizers withdrew.
+func (u *EventUseCase) fillWithdrawn(ctx context.Context, eventID uuid.UUID, views []OwnChallengeView) error {
+	withdrawn, err := eventCorrectionRepo.New(u.repo).Withdrawn(ctx, eventID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to get the withdrawn questions").Err()
+	}
+	for i := range views {
+		views[i].Withdrawn = withdrawn[views[i].EventChallengeID]
 	}
 	return nil
 }
@@ -428,9 +422,6 @@ func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUI
 		return nil, err
 	}
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
-		return nil, err
-	}
-	if err = u.fillCovers(ctx, views); err != nil {
 		return nil, err
 	}
 	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
@@ -704,18 +695,6 @@ func (u *EventUseCase) streamBoardFile(ctx context.Context, views []OwnChallenge
 		if file.FileID != fileID {
 			continue
 		}
-		if u.brandMedia == nil {
-			return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
-		}
-		return u.brandMedia.StreamFile(ctx, fileID)
-	}
-	// The cover of the big task: served for every task of the board, a locked or closed one too, because its name is
-	// shown there as well (a task whose name is hidden is not on the board and so has no cover).
-	covers, err := u.teamChallenges.EventExerciseCovers(ctx, []uuid.UUID{view.EventExerciseID})
-	if err != nil {
-		return nil, mediaModel.File{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get task cover").Err()
-	}
-	if cover, hasCover := covers[view.EventExerciseID]; hasCover && cover == fileID {
 		if u.brandMedia == nil {
 			return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
 		}

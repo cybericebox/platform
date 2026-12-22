@@ -26,6 +26,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventConfigRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventContentRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventJournalRepo"
@@ -114,6 +115,7 @@ type IRepository interface {
 	challengeAttemptRepo.Queries
 	requestIdempotencyRepo.Queries
 	eventResultRepo.Queries
+	eventCorrectionRepo.Queries
 	scoreboardRepo.Queries
 	labBindingRepo.Queries
 	eventLabRepo.Queries

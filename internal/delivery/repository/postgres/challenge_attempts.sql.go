@@ -112,18 +112,19 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 }
 
 const createChallengeAttemptDecision = `-- name: CreateChallengeAttemptDecision :one
-INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at
+INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id
 `
 
 type CreateChallengeAttemptDecisionParams struct {
-	ID                 uuid.UUID `json:"id"`
-	ChallengeAttemptID uuid.UUID `json:"challenge_attempt_id"`
-	Decision           int16     `json:"decision"`
-	Reason             string    `json:"reason"`
-	DecidedBy          uuid.UUID `json:"decided_by"`
-	DecidedAt          time.Time `json:"decided_at"`
+	ID                 uuid.UUID     `json:"id"`
+	ChallengeAttemptID uuid.UUID     `json:"challenge_attempt_id"`
+	Decision           int16         `json:"decision"`
+	Reason             string        `json:"reason"`
+	DecidedBy          uuid.UUID     `json:"decided_by"`
+	DecidedAt          time.Time     `json:"decided_at"`
+	CorrectionID       uuid.NullUUID `json:"correction_id"`
 }
 
 func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error) {
@@ -134,6 +135,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		arg.Reason,
 		arg.DecidedBy,
 		arg.DecidedAt,
+		arg.CorrectionID,
 	)
 	var i ChallengeAttemptDecision
 	err := row.Scan(
@@ -143,6 +145,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		&i.Reason,
 		&i.DecidedBy,
 		&i.DecidedAt,
+		&i.CorrectionID,
 	)
 	return i, err
 }
