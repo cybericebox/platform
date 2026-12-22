@@ -102,5 +102,26 @@ WHERE c.event_id = sqlc.arg(event_id) AND ct.team_id = sqlc.arg(team_id) AND c.s
 ORDER BY c.decided_at DESC, c.id DESC
 LIMIT 1;
 
--- name: ListEventWriteManagerIDsForFairPlay :many
-SELECT user_id FROM event_managers WHERE event_id = sqlc.arg(event_id);
+-- name: ListEventJuryCandidates :many
+-- The people who may hold a key at one event: every user with a grant at the event or at the platform, their own and through a group
+-- (an archived group grants nothing). Which of them hold the key is decided by the authz evaluator, not here.
+SELECT DISTINCT user_id
+FROM (SELECT g.subject_id AS user_id
+      FROM event_access_grants g
+      WHERE g.event_id = @target_event::uuid AND g.subject_type = 'user'
+      UNION ALL
+      SELECT m.user_id
+      FROM event_access_grants g
+               JOIN access_group_members m ON m.group_id = g.subject_id
+               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
+      WHERE g.event_id = @target_event::uuid AND g.subject_type = 'group'
+      UNION ALL
+      SELECT g.subject_id
+      FROM access_grants g
+      WHERE g.subject_type = 'user'
+      UNION ALL
+      SELECT m.user_id
+      FROM access_grants g
+               JOIN access_group_members m ON m.group_id = g.subject_id
+               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
+      WHERE g.subject_type = 'group') c;

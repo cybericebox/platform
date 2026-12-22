@@ -274,12 +274,33 @@ func (q *Queries) LinkFairPlayReportCase(ctx context.Context, arg LinkFairPlayRe
 	return result.RowsAffected(), nil
 }
 
-const listEventWriteManagerIDsForFairPlay = `-- name: ListEventWriteManagerIDsForFairPlay :many
-SELECT user_id FROM event_managers WHERE event_id = $1
+const listEventJuryCandidates = `-- name: ListEventJuryCandidates :many
+SELECT DISTINCT user_id
+FROM (SELECT g.subject_id AS user_id
+      FROM event_access_grants g
+      WHERE g.event_id = $1::uuid AND g.subject_type = 'user'
+      UNION ALL
+      SELECT m.user_id
+      FROM event_access_grants g
+               JOIN access_group_members m ON m.group_id = g.subject_id
+               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
+      WHERE g.event_id = $1::uuid AND g.subject_type = 'group'
+      UNION ALL
+      SELECT g.subject_id
+      FROM access_grants g
+      WHERE g.subject_type = 'user'
+      UNION ALL
+      SELECT m.user_id
+      FROM access_grants g
+               JOIN access_group_members m ON m.group_id = g.subject_id
+               JOIN access_groups ag ON ag.id = g.subject_id AND ag.archived_at IS NULL
+      WHERE g.subject_type = 'group') c
 `
 
-func (q *Queries) ListEventWriteManagerIDsForFairPlay(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventWriteManagerIDsForFairPlay, eventID)
+// The people who may hold a key at one event: every user with a grant at the event or at the platform, their own and through a group
+// (an archived group grants nothing). Which of them hold the key is decided by the authz evaluator, not here.
+func (q *Queries) ListEventJuryCandidates(ctx context.Context, targetEvent uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventJuryCandidates, targetEvent)
 	if err != nil {
 		return nil, err
 	}

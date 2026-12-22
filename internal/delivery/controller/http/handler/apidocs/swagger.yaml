@@ -4331,6 +4331,13 @@ definitions:
         description: 'Ready: nothing to warn about (every task is published and every
           stand is ready).'
         type: boolean
+      ShortFlags:
+        description: 'ShortFlags are the sets with a flag drawn from fewer than 2^40
+          values: the fair play rule of the foreign flag does not judge them. A note,
+          not a blocker.'
+        items:
+          $ref: '#/definitions/event.readinessShortFlagResponse'
+        type: array
       Stands:
         description: Stands are the stands that are not ready, with their labs (Status,
           Reason, WaitReason, WaitSince).
@@ -4355,6 +4362,19 @@ definitions:
         items:
           $ref: '#/definitions/event.readinessTaskResponse'
         type: array
+    type: object
+  event.readinessShortFlagResponse:
+    properties:
+      Bits:
+        description: Bits is the bit length of the smallest flag space of the set
+          (below 41 means fewer than 2^40 values).
+        type: integer
+      EventExerciseID:
+        type: string
+      ExerciseID:
+        type: string
+      Name:
+        type: string
     type: object
   event.readinessTaskResponse:
     properties:

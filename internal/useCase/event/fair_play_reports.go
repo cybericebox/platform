@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -254,14 +256,13 @@ func (u *EventUseCase) AnswerFairPlayReport(ctx context.Context, eventID, report
 			if decider, derr := tx.deciderOf(txCtx, txRepo, eventID, r.CaseID.UUID); derr != nil {
 				return FairPlayReportView{}, derr
 			} else if decider == by {
-				others, listErr := txRepo.ListEventWriteManagerIDsForFairPlay(txCtx, eventID)
+				// Another person with the jury key (their own grant or a group's) must answer when one exists.
+				other, listErr := anotherJuror(txCtx, txRepo, eventID, by, now)
 				if listErr != nil {
-					return FairPlayReportView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the staff").Err()
+					return FairPlayReportView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to find the other members of the jury").Err()
 				}
-				for _, id := range others {
-					if id != by {
-						return FairPlayReportView{}, fairPlayCaseModel.ErrFairPlayAnswerBySameDecider.Err()
-					}
+				if other {
+					return FairPlayReportView{}, fairPlayCaseModel.ErrFairPlayAnswerBySameDecider.Err()
 				}
 			}
 		}
@@ -350,4 +351,27 @@ func (u *EventUseCase) OpenFairPlayCaseFromReport(ctx context.Context, eventID, 
 		return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to open the case").Err()
 	}
 	return u.GetFairPlayCase(ctx, eventID, latest.ID)
+}
+
+// anotherJuror reports whether a person other than by holds the jury key at the event: by their own grant, through a group, or by a
+// platform grant. The evaluator reads the grants without a cache, so a grant given a moment ago counts.
+func anotherJuror(ctx context.Context, repo IRepository, eventID, by uuid.UUID, now time.Time) (bool, error) {
+	candidates, err := repo.ListEventJuryCandidates(ctx, eventID)
+	if err != nil {
+		return false, err
+	}
+	evaluator := authz.NewEvaluator(accessGrantRepo.New(repo), func() time.Time { return now })
+	for _, id := range candidates {
+		if id == by {
+			continue
+		}
+		held, checkErr := evaluator.Check(ctx, authz.Subject{UserID: id, SignedIn: true}, authz.EventVerdictsDecide, authz.EventScope(eventID))
+		if checkErr != nil {
+			return false, checkErr
+		}
+		if held {
+			return true, nil
+		}
+	}
+	return false, nil
 }

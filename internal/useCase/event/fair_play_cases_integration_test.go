@@ -79,10 +79,16 @@ func TestFairPlayForeignFlagNeedsAFlagNoOneCanGuess(t *testing.T) {
 
 	f.scan(t)
 	require.Empty(t, f.cases(t, event.FairPlayCaseFilter{}), "the flag is one fixed value of the task: a guess, not a proof")
+	readiness, err := f.uc.GetEventReadiness(ctx, f.eventID)
+	require.NoError(t, err)
+	require.NotEmpty(t, readiness.ShortFlags, "the organiser is told which sets the rule cannot judge")
 
 	// the task now draws its flag at random (no values): the same submission is a case
 	_, err = f.db.Pool.Exec(ctx, "UPDATE exercise_versions SET variants = jsonb_set(variants, '{0,tasks,0,check,answer,values}', '[]'::jsonb)")
 	require.NoError(t, err)
+	readiness, err = f.uc.GetEventReadiness(ctx, f.eventID)
+	require.NoError(t, err)
+	require.Empty(t, readiness.ShortFlags, "a random flag is judged")
 	f.scan(t)
 	items := f.cases(t, event.FairPlayCaseFilter{})
 	require.Len(t, items, 1)
@@ -538,7 +544,17 @@ func TestFairPlayAppealIsAnsweredByAnother(t *testing.T) {
 	require.Error(t, err, "an appeal is the jury's")
 	var other uuid.UUID
 	require.NoError(t, f.db.Pool.QueryRow(ctx, "INSERT INTO users SELECT (jsonb_populate_record(NULL::users, to_jsonb(u) || jsonb_build_object('id', gen_random_uuid(), 'email', 'jury@fair.test'))).* FROM users u WHERE u.id = $1 RETURNING id", f.ownerID).Scan(&other))
-	_, err = f.db.Pool.Exec(ctx, "INSERT INTO event_managers (event_id, user_id, role, created_at) VALUES ($1, $2, 1, now())", f.eventID, other)
+	// nobody else holds the jury key yet: the one who decided may answer
+	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.ownerID, false, true)
+	require.NoError(t, err)
+	appeal, err = f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "once more"})
+	require.NoError(t, err)
+	// the second juror holds the key through a group
+	var group uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "INSERT INTO access_groups (name) VALUES ('Jury') RETURNING id").Scan(&group))
+	_, err = f.db.Pool.Exec(ctx, "INSERT INTO access_group_members (group_id, user_id) VALUES ($1, $2)", group, other)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, "INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'group', $2, 'event_jury')", f.eventID, group)
 	require.NoError(t, err)
 	_, err = f.uc.AnswerFairPlayReport(ctx, f.eventID, appeal.ID, "looked again", f.ownerID, false, true)
 	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayAnswerBySameDecider.Err(), "another person can answer, so the one who decided does not")
