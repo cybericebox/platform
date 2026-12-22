@@ -1,0 +1,40 @@
+/* Theory blocks and the chosen (not typed) answers inside a task. */
+.event-theory{display:grid;gap:var(--ib-4)}
+.event-theory__block{display:grid;gap:var(--ib-2);min-width:0;justify-items:start}
+.event-theory__block>*{max-width:100%}
+.event-theory__block>.ib-cmodal__desc{justify-self:stretch}
+.event-theory__image{height:auto;border-radius:var(--ib-r)}
+.event-theory__video,.event-theory__frame,.event-theory__facade{width:100%;aspect-ratio:16/9;border:0;border-radius:var(--ib-r)}
+.event-theory__video{background:#000}
+.event-theory__facade{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ib-2);box-sizing:border-box;padding:var(--ib-4);border:1px solid var(--ib-line);background:var(--ib-soft);text-align:center}
+.event-theory__facade small{color:var(--ib-dim);font-size:var(--ib-fs-12)}
+.event-theory__mark{display:block;width:1px;height:1px;margin-top:calc(var(--ib-2) * -1)}
+.event-theory__done{display:flex;align-items:center;gap:var(--ib-2);margin:var(--ib-4) 0 0;color:var(--ib-ok);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium)}
+.event-theory__done svg{width:16px;height:16px}
+
+/* One of many: a filled dot; several: a checkbox. The mark keeps its own column on the first line of the text. */
+.event-choices{display:flex;flex-direction:column;gap:var(--ib-1);margin:0;padding:0;border:0;min-width:0}
+.event-choice{display:flex;align-items:flex-start;gap:var(--ib-3);min-height:var(--ib-control-h);padding:var(--ib-2) var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r);color:var(--ib-body);font-size:var(--ib-fs-14);line-height:20px;overflow-wrap:anywhere;cursor:pointer}
+.event-choice:hover{background:var(--ib-hover)}
+.event-choice:has(input:disabled){cursor:default;color:var(--ib-dim)}
+.event-choice--one{position:relative}
+.event-choice--one>input{position:absolute;opacity:0;width:16px;height:16px;margin:2px 0 0;cursor:inherit}
+.event-choice__dot{flex:none;box-sizing:border-box;width:16px;height:16px;margin-top:2px;border:1px solid var(--ib-control);border-radius:50%;background:var(--ib-surface)}
+.event-choice--one>input:checked+.event-choice__dot{border:4px solid var(--ib-action)}
+.event-choice--one>input:focus-visible+.event-choice__dot{outline:2px solid var(--ib-action);outline-offset:2px}
+
+.event-match table{width:100%;border-collapse:collapse;table-layout:fixed}
+.event-match thead th{padding:0 0 var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium);text-align:left}
+.event-match tbody th{padding:var(--ib-2) var(--ib-3) var(--ib-2) 0;color:var(--ib-ink);font-size:var(--ib-fs-14);font-weight:var(--ib-w-medium);text-align:left;overflow-wrap:anywhere;vertical-align:middle}
+.event-match td{padding:var(--ib-2) 0;vertical-align:middle}
+.event-match tbody tr{border-top:1px solid var(--ib-line)}
+.event-match__select{width:100%;justify-content:space-between}
+/* On a phone each row is a card: the item, its choice under it. The table keeps its roles for a screen reader. */
+@media(max-width:560px){
+  .event-match table,.event-match tbody,.event-match tr,.event-match tbody th,.event-match td{display:block;width:auto}
+  .event-match thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .event-match tbody th{padding:var(--ib-3) 0 0}
+  .event-match td{padding:var(--ib-2) 0 var(--ib-3)}
+}
+
+.event-task__book,.ib-tile__book{width:16px;height:16px;flex:none}

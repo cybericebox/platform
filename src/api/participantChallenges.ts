@@ -43,15 +43,34 @@ export const placeholderSchema = z.object({
 export type SnapshotPlaceholder = z.infer<typeof placeholderSchema>;
 // How the answer is typed: a flag is one line (ICE{...}); a text is several lines. A reviewed text waits for a person (unless the
 // question credits it at once); InputHint is the author's words for the empty field.
+const answerItemSchema = z.object({id: z.string(), text: z.string()});
+export type AnswerItem = z.infer<typeof answerItemSchema>;
 export const answerOptionsSchema = z.object({
-    type: z.enum(["flag", "text"]).catch("flag"),
+    // one: one option of several; many: any number of them; match: each left item with one of the right ones.
+    type: z.enum(["flag", "text", "one", "many", "match"]).catch("flag"),
+    // Ids and texts in the order of this team; nothing says what is right.
+    options: z.array(answerItemSchema).optional(),
+    left: z.array(answerItemSchema).optional(),
+    right: z.array(answerItemSchema).optional(),
     input_hint: z.string().nullish().transform(value => value ?? ""),
     reviewed: z.boolean().nullish().transform(value => value ?? false),
     accept_automatically: z.boolean().nullish().transform(value => value ?? false),
 });
 export type AnswerOptions = z.infer<typeof answerOptionsSchema>;
+// One block of a theory task. A video of a provider is named by provider and id, never by an address.
+const contentBlockSchema = z.discriminatedUnion("type", [
+    z.object({type: z.literal("text"), doc: z.unknown()}),
+    z.object({type: z.literal("image"), file_id: id, alt: z.string().nullish().transform(value => value ?? "")}),
+    z.object({type: z.literal("video"), file_id: id, title: z.string().nullish().transform(value => value ?? "")}),
+    z.object({type: z.literal("embed"), provider: z.enum(["youtube", "vimeo"]), video_id: z.string(), title: z.string().nullish().transform(value => value ?? "")}),
+    z.object({type: z.literal("file"), file_id: id, name: z.string().nullish().transform(value => value ?? "")}),
+]);
+export type ContentBlock = z.infer<typeof contentBlockSchema>;
 const snapshotSchema = z.object({
     name: z.string(),
+    // theory: only read, no answer and no points.
+    kind: z.enum(["practice", "theory"]).optional().catch(undefined),
+    content: z.array(contentBlockSchema).optional(),
     answer: answerOptionsSchema.nullish().catch(null).transform(value => value ?? {type: "flag" as const, input_hint: "", reviewed: false, accept_automatically: false}),
     description: z.unknown().optional(),
     difficulty: z.enum(["elementary", "trivial", "easy", "medium", "hard", "insane"]).catch("medium"),
@@ -78,6 +97,8 @@ export const challengeSchema = z.object({
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
     Snapshot: snapshotSchema,
     Readiness: z.number().int(),
+    // The theory task was read to the end by this person.
+    Read: z.boolean().optional(),
     SolvedAt: z.string().nullable(),
     // Null while unsolved. AwardedPoints is what the solve earned after the hint penalty (0 for practice), SolvedBy who sent the answer.
     AwardedPoints: z.number().nullish().transform(value => value ?? null),
@@ -244,13 +265,17 @@ export async function getChallengeSolves(eventID: string, challengeID: string, c
     return z.object({Data: solvesPageSchema}).parse(await response.json()).Data;
 }
 
+// What is sent: the typed text, the chosen options, or the pairs of a matching table (by the ids of the snapshot).
+export type AnswerInput = string | {Options: string[]} | {Matches: {Left: string; Right: string}[]};
+export const answerBody = (answer: AnswerInput) => typeof answer === "string" ? {Answer: answer} : answer;
+
 // The server replays a completed answer with the same key instead of counting a new attempt, so an
 // overloaded or still-running answer is sent again with that key (the caller keeps it for a manual retry).
-export async function submitChallenge(eventID: string, challengeID: string, answer: string, idempotencyKey: string): Promise<ChallengeSubmission> {
+export async function submitChallenge(eventID: string, challengeID: string, answer: AnswerInput, idempotencyKey: string): Promise<ChallengeSubmission> {
     const response = await fetchIdempotentWithRetry(() => fetch(`${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/submit`, {
         method: "POST", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json", "Idempotency-Key": idempotencyKey},
-        body: JSON.stringify({Answer: answer}),
+        body: JSON.stringify(answerBody(answer)),
     }), {inProgressCode: ApiErrorCode.AnswerInProgress});
     if (!response.ok) throw await failure(response);
     return z.object({Data: submissionSchema}).parse(await response.json()).Data;
@@ -293,6 +318,15 @@ export async function unlockChallengeHint(eventID: string, challengeID: string, 
     if (!response.ok) throw await failure(response);
     return z.object({Data: hintSchema}).parse(await response.json()).Data;
 }
+
+// A theory task was read to the end. A repeat keeps the first time.
+export async function markTheoryRead(eventID: string, challengeID: string): Promise<void> {
+    const response = await fetch(`${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/read`, {method: "POST", credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+    if (!response.ok) throw await failure(response);
+}
+
+// A picture or film of a theory task, shown inside the page.
+export const challengeMediaUrl = (eventID: string, challengeID: string, fileID: string) => `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/media/${encodeURIComponent(fileID)}`;
 
 export function challengeAttachmentUrl(eventID: string, challengeID: string, fileID: string): string {
     return `${baseUrl(eventID)}/${encodeURIComponent(challengeID)}/files/${encodeURIComponent(fileID)}`;

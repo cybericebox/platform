@@ -1,0 +1,72 @@
+"use client";
+
+import {useCallback, useEffect, useRef, useState} from "react";
+import {Play} from "lucide-react";
+import type {ContentBlock} from "@/api/participantChallenges";
+import {EventRichTextView} from "@/components/event/content/EventRichTextView";
+import {t} from "@/i18n/t";
+import {AttachmentDownload} from "./AttachmentDownload";
+import {embedProvider, embedSrc} from "./embed";
+import {playedShare, VIDEO_SEEN_SHARE} from "./theoryRead";
+
+// The blocks of a theory task in order. `onSeen` is called once, when all of them were seen.
+export function TheoryContent({blocks, mediaUrl, fileUrl, onSeen}: {
+    blocks: ContentBlock[];
+    mediaUrl: (fileID: string) => string;
+    fileUrl: (fileID: string) => string;
+    onSeen?: () => void;
+}) {
+    const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
+    const see = useCallback((index: number) => setSeen(current => current.has(index) ? current : new Set(current).add(index)), []);
+    const told = useRef(false);
+    useEffect(() => {
+        if (told.current || !onSeen || !blocks.length || seen.size < blocks.length) return;
+        told.current = true;
+        onSeen();
+    }, [seen, blocks.length, onSeen]);
+
+    return <div className="event-theory">{blocks.map((block, index) => <div key={index} className="event-theory__block">
+        {block.type === "text" && <div className="ib-cmodal__desc"><EventRichTextView value={block.doc} /></div>}
+        {/* The picture is served by the API to this participant only: the image optimizer cannot read it. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {block.type === "image" && <img className="event-theory__image" src={mediaUrl(block.file_id)} alt={block.alt} />}
+        {block.type === "video" && <video className="event-theory__video" controls preload="metadata" src={mediaUrl(block.file_id)} aria-label={block.title || t("challenges.theory.video")}
+            onTimeUpdate={event => {if (playedShare(event.currentTarget.played, event.currentTarget.duration) >= VIDEO_SEEN_SHARE) see(index);}} />}
+        {block.type === "embed" && <Embed block={block} />}
+        {block.type === "file" && <AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} />}
+        {block.type !== "video" && <SeenMark onSeen={() => see(index)} />}
+    </div>)}</div>;
+}
+
+// Stands at the lower edge of a block; its coming into view says the block was read.
+function SeenMark({onSeen}: {onSeen: () => void}) {
+    const ref = useRef<HTMLSpanElement>(null);
+    const call = useRef(onSeen);
+    useEffect(() => {call.current = onSeen;});
+    useEffect(() => {
+        const node = ref.current;
+        if (!node || typeof IntersectionObserver === "undefined") return;
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {call.current(); observer.disconnect();}
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+    return <span ref={ref} className="event-theory__mark" aria-hidden="true" />;
+}
+
+// A video of a provider: nothing is asked from the provider until the person asks for the video.
+function Embed({block}: {block: Extract<ContentBlock, {type: "embed"}>}) {
+    const [loaded, setLoaded] = useState(false);
+    const src = embedSrc(block);
+    const provider = embedProvider(block);
+    const title = block.title || t("challenges.theory.video");
+    if (!src) return <p className="ib-cmodal__hint">{t("challenges.theory.videoUnavailable")}</p>;
+    if (loaded) return <iframe className="event-theory__frame" src={src} title={title} allow="fullscreen; picture-in-picture" allowFullScreen
+        sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />;
+    return <div className="event-theory__facade">
+        <button type="button" className="ib-btn ib-btn--primary" onClick={() => setLoaded(true)}><Play aria-hidden="true" />{t("challenges.theory.play")}</button>
+        <strong>{title}</strong>
+        <small>{t("challenges.theory.consent", {provider})}</small>
+    </div>;
+}

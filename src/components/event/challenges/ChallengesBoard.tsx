@@ -40,7 +40,7 @@ import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
 import {
     applyBoardFilters, boardStatus, boardFilterSearch, buildGroups, DEFAULT_BOARD_FILTERS, groupKeyOf, formatClock, missingMembers,
-    parseBoardFilters, type BoardFilters,
+    parseBoardFilters, type BoardFilters, isTheory,
 } from "./challengeBoardModel";
 
 function useClock(event: PublicEventInfo | null) {
@@ -131,7 +131,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
     const stageGroups = useMemo(() => buildGroups(applyBoardFilters(challenges, {...filters, status: ""}, stages)), [challenges, filters, stages]);
     const visible = useMemo(() => applyBoardFilters(challenges, filters, stages), [challenges, filters, stages]);
     const shownGroups = stageGroups.map(group => ({...group, visible: visible.filter(task => groupKeyOf(task) === group.key)}))
-        .filter(group => group.visible.length > 0 || filters.status === "open" && group.challenges.every(task => boardStatus(task, stages) === "solved"));
+        .filter(group => group.visible.length > 0 || filters.status === "open" && group.challenges.every(task => isTheory(task) || boardStatus(task, stages) === "solved"));
     const selected = challenges.find(item => item.EventChallengeID === selectedID) ?? null;
     const toolbar = <BoardFilterBar filters={filters} stages={stages} groups={groups} hasClosed={challenges.some(item => boardStatus(item, stages) === "closed")} hasUnstaged={challenges.some(item => !item.StageID)} onChange={setFilters} />;
     const emptyMessage = nextOpensAt && (filters.status === "" || filters.status === "open") && !filters.stage
