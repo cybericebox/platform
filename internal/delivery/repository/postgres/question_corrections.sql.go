@@ -451,6 +451,40 @@ func (q *Queries) ListStandingAnswerCorrections(ctx context.Context, eventChalle
 	return items, nil
 }
 
+const listTeamsMemberUserIDs = `-- name: ListTeamsMemberUserIDs :many
+SELECT DISTINCT user_id
+FROM event_participants
+WHERE event_id = $1
+  AND status = 2
+  AND team_id = ANY ($2::uuid[])
+`
+
+type ListTeamsMemberUserIDsParams struct {
+	EventID uuid.UUID   `json:"event_id"`
+	TeamIds []uuid.UUID `json:"team_ids"`
+}
+
+// The approved people of the given teams of an event: who a correction is told to.
+func (q *Queries) ListTeamsMemberUserIDs(ctx context.Context, arg ListTeamsMemberUserIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTeamsMemberUserIDs, arg.EventID, arg.TeamIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWithdrawnQuestions = `-- name: ListWithdrawnQuestions :many
 SELECT event_challenge_id
 FROM event_question_standing_corrections

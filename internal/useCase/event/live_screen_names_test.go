@@ -38,6 +38,7 @@ func liveBoardNames(t *testing.T, visibility eventConfigModel.Visibility, access
 	}
 	if liveScreen {
 		q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, nil)
+		q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	}
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, access, liveScreen)
 	if err != nil {

@@ -1207,6 +1207,10 @@ type Querier interface {
 	// means the team has done nothing yet.
 	ListEventAnalyticsTeamActivity(ctx context.Context, arg ListEventAnalyticsTeamActivityParams) ([]ListEventAnalyticsTeamActivityRow, error)
 	ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID) ([]EventAnswerFile, error)
+	// The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
+	// is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
+	// (model/taskAccess) says which of them a public screen may name.
+	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error)
 	// kind: all_participants (approved and pending) | approved | pending |
 	// captains | teams | participants | staff.
 	ListEventBroadcastAudience(ctx context.Context, arg ListEventBroadcastAudienceParams) ([]ListEventBroadcastAudienceRow, error)
@@ -2053,6 +2057,8 @@ type Querier interface {
 	// Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
 	// balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 	ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamSolveAwardsRow, error)
+	// The approved people of the given teams of an event: who a correction is told to.
+	ListTeamsMemberUserIDs(ctx context.Context, arg ListTeamsMemberUserIDsParams) ([]uuid.UUID, error)
 	// The teams that sent at least one answer to a task of the part (the moderators' own team left out).
 	ListTeamsThatTookPartInStage(ctx context.Context, arg ListTeamsThatTookPartInStageParams) ([]ListTeamsThatTookPartInStageRow, error)
 	// Which of the given LabGroup names still hold at least one test deploy row, expired or not

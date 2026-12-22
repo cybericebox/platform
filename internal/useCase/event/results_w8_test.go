@@ -111,6 +111,7 @@ func TestGetResultsSnapshotLiveScreenFollowsLiveFreeze(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return(teams, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 12, PublishedMaxPoints: 1450}, nil)
+	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
 	if err != nil || got.Freeze.Applied || len(got.Scoreboard) != 2 {
@@ -141,6 +142,7 @@ func TestGetResultsSnapshotLiveScreenFreezesForModerator(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), postgres.GetEventContentStatisticsParams{EventID: eventID}).Return(postgres.GetEventContentStatisticsRow{PublishedChallengeCount: 12}, nil)
+	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
 	if err != nil || !got.Freeze.Applied {
@@ -385,6 +387,7 @@ func TestGetResultsSnapshotLiveScreenSurvivesTaskCountFailure(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return([]postgres.ListEventScoreboardRow{{TeamID: uuid.Must(uuid.NewV7())}}, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().GetEventContentStatistics(gomock.Any(), gomock.Any()).Return(postgres.GetEventContentStatisticsRow{}, errors.New("db down"))
+	q.EXPECT().ListEventBigTaskQuestions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{Role: rbac.RoleSuperAdmin}, true)
 	if err != nil || got.Tasks != nil || got.MaxPoints != nil || len(got.Scoreboard) != 1 {

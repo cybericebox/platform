@@ -15374,6 +15374,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/participant-preview/selections/{selectionID}/cover": {
+            "get": {
+                "tags": [
+                    "participant-preview"
+                ],
+                "summary": "Download the cover of the big task of a preview selection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "selectionID",
+                        "name": "selectionID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/participant-preview/selections/{selectionID}/lab": {
             "get": {
                 "tags": [
@@ -39023,6 +39055,10 @@ const docTemplate = `{
                         "void"
                     ]
                 },
+                "Notify": {
+                    "description": "Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had\nopened a withdrawn question and the teams whose own result changed. false sends nothing.",
+                    "type": "boolean"
+                },
                 "Reason": {
                     "type": "string"
                 }
@@ -43862,6 +43898,24 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.bigTaskResultResponse": {
+            "type": "object",
+            "properties": {
+                "FirstTeamID": {
+                    "description": "FirstTeamID: the team that finished the task first; absent while none did.",
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventself.blockingItemResponse": {
             "type": "object",
             "properties": {
@@ -45203,6 +45257,13 @@ const docTemplate = `{
         "eventself.resultsSnapshotResponse": {
             "type": "object",
             "properties": {
+                "BigTasks": {
+                    "description": "BigTasks: the big tasks of the progress columns, only when a table shows them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.bigTaskResultResponse"
+                    }
+                },
                 "Display": {
                     "$ref": "#/definitions/eventself.resultsDisplayResponse"
                 },
@@ -45273,6 +45334,13 @@ const docTemplate = `{
                 },
                 "Solved": {
                     "type": "integer"
+                },
+                "TaskDone": {
+                    "description": "TaskDone: the questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 },
                 "TeamID": {
                     "type": "string"

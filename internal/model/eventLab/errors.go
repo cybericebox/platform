@@ -26,7 +26,7 @@ var (
 var (
 	ErrManualMode          = err.ErrForbidden.WithObjectCode(model.EventLabObjectCode).WithMessage("Manual laboratory controls require progressive reveal mode").WithDetailCode(14)
 	ErrManualRevision      = err.ErrConflict.WithObjectCode(model.EventLabObjectCode).WithMessage("The laboratory revision changed").WithDetailCode(15)
-	ErrManualStage         = err.ErrForbidden.WithObjectCode(model.EventLabObjectCode).WithMessage("The laboratory is outside its available stage").WithDetailCode(16)
+	ErrManualStage         = err.ErrForbidden.WithObjectCode(model.EventLabObjectCode).WithMessage("The laboratory is outside its available part").WithDetailCode(16)
 	ErrManualOwnership     = err.ErrObjectNotFound.WithObjectCode(model.EventLabObjectCode).WithMessage("Laboratory not found").WithDetailCode(17) // category A: foreign and absent identity are indistinguishable
 	ErrManualInput         = err.ErrInvalidData.WithObjectCode(model.EventLabObjectCode).WithMessage("Laboratory command data is invalid").WithDetailCode(18)
 	ErrManualKeyConflict   = err.ErrConflict.WithObjectCode(model.EventLabObjectCode).WithMessage("The idempotency key belongs to another laboratory command").WithDetailCode(19)

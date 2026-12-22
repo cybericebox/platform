@@ -935,6 +935,19 @@ type ScoreboardEntryView struct {
 	Points      int64
 	Solved      int64
 	LastSolveAt *time.Time
+	// TaskDone: the questions this team solved in every big task of ResultsSnapshotView.BigTasks, in the same order; nil
+	// unless a table shows the progress columns.
+	TaskDone []int32
+}
+
+// BigTaskResultView is a big task of the progress columns: how many questions it has and the team that finished it first.
+type BigTaskResultView struct {
+	ID    uuid.UUID
+	Name  string
+	Total int32
+	// FirstTeamID is the team that solved the last of its questions first; nil while no team did, or when that team is
+	// not among the rows shown.
+	FirstTeamID *uuid.UUID
 }
 
 type OwnScoreTimelineEntryView struct {
@@ -974,6 +987,8 @@ type ResultsSnapshotView struct {
 	// Facts are ready numbers about the solves for a reader who gets no
 	// solve list (a screen or a results block whose facts show them).
 	Facts *ResultsFactsView
+	// BigTasks are the big tasks of the progress columns of a table (rows carry TaskDone); nil otherwise.
+	BigTasks []BigTaskResultView
 	// Scene is the event state the cut was made for (a screen shows its own
 	// screen per state); empty for a reader who is not cut.
 	Scene   string
