@@ -16643,6 +16643,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/run/pulse": {
+            "get": {
+                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "What is happening in the running event, in one read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runPulseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/run/start": {
             "post": {
                 "description": "T0 is the database clock plus the countdown; it overwrites the planned start, which is kept. The end keeps the duration unless KeepEnd. A second press while T0 is set returns the same T0. Machines or tasks that are not ready refuse the press with the list (run_not_ready) unless StartAnyway.",
@@ -38665,6 +38706,154 @@ const docTemplate = `{
                 "T0": {
                     "description": "T0 is when everything would open if the button were pressed now.",
                     "type": "string"
+                }
+            }
+        },
+        "event.runPulseFailedStandResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "ChallengeName": {
+                    "type": "string"
+                },
+                "Device": {
+                    "description": "Device is what the reason names (the image of image_unavailable); empty otherwise.",
+                    "type": "string"
+                },
+                "ReasonCode": {
+                    "description": "ReasonCode: image_unavailable | status_unavailable | topology_unavailable | bootstrap_failed | deploy_failed | lab_failed.",
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.runPulseResponse": {
+            "type": "object",
+            "properties": {
+                "AnswersAllowed": {
+                    "description": "AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.",
+                    "type": "boolean"
+                },
+                "AsOf": {
+                    "type": "string"
+                },
+                "FailedStands": {
+                    "description": "FailedStands are the first rows (at most 20); FailedStandsTotal counts all of them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseFailedStandResponse"
+                    }
+                },
+                "FailedStandsTotal": {
+                    "type": "integer"
+                },
+                "LastSolveAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "SameWrongAnswers": {
+                    "description": "SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseWrongAnswerResponse"
+                    }
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "Stuck": {
+                    "description": "Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseStuckResponse"
+                    }
+                },
+                "StuckTotal": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "$ref": "#/definitions/event.runPulseTeamsResponse"
+                },
+                "Unopened": {
+                    "description": "Unopened: published tasks open for 30 minutes or more that no team has opened.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseUnopenedResponse"
+                    }
+                }
+            }
+        },
+        "event.runPulseStuckResponse": {
+            "type": "object",
+            "properties": {
+                "LastActivityAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "MinutesWithoutSolve": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "WrongAttempts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseTeamsResponse": {
+            "type": "object",
+            "properties": {
+                "Active": {
+                    "description": "Active are the counted teams with a sign of life in the last 30 minutes.",
+                    "type": "integer"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseUnopenedResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpenedForMinutes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseWrongAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "Attempts": {
+                    "type": "integer"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
                 }
             }
         },

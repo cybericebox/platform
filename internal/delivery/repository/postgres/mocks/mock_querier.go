@@ -7538,6 +7538,21 @@ func (mr *MockQuerierMockRecorder) GetResourceReservation(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceReservation", reflect.TypeOf((*MockQuerier)(nil).GetResourceReservation), ctx, id)
 }
 
+// GetRunPulseSolves mocks base method.
+func (m *MockQuerier) GetRunPulseSolves(ctx context.Context, arg postgres.GetRunPulseSolvesParams) (postgres.GetRunPulseSolvesRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRunPulseSolves", ctx, arg)
+	ret0, _ := ret[0].(postgres.GetRunPulseSolvesRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRunPulseSolves indicates an expected call of GetRunPulseSolves.
+func (mr *MockQuerierMockRecorder) GetRunPulseSolves(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRunPulseSolves", reflect.TypeOf((*MockQuerier)(nil).GetRunPulseSolves), ctx, arg)
+}
+
 // GetSecondFactorPending mocks base method.
 func (m *MockQuerier) GetSecondFactorPending(ctx context.Context, userID uuid.UUID) (postgres.SecondFactorPending, error) {
 	m.ctrl.T.Helper()
@@ -13180,6 +13195,66 @@ func (m *MockQuerier) ListRevealSetLabs(ctx context.Context, arg postgres.ListRe
 func (mr *MockQuerierMockRecorder) ListRevealSetLabs(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRevealSetLabs", reflect.TypeOf((*MockQuerier)(nil).ListRevealSetLabs), ctx, arg)
+}
+
+// ListRunPulseFailedStands mocks base method.
+func (m *MockQuerier) ListRunPulseFailedStands(ctx context.Context, arg postgres.ListRunPulseFailedStandsParams) ([]postgres.ListRunPulseFailedStandsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRunPulseFailedStands", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListRunPulseFailedStandsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRunPulseFailedStands indicates an expected call of ListRunPulseFailedStands.
+func (mr *MockQuerierMockRecorder) ListRunPulseFailedStands(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRunPulseFailedStands", reflect.TypeOf((*MockQuerier)(nil).ListRunPulseFailedStands), ctx, arg)
+}
+
+// ListRunPulseSameWrongAnswers mocks base method.
+func (m *MockQuerier) ListRunPulseSameWrongAnswers(ctx context.Context, arg postgres.ListRunPulseSameWrongAnswersParams) ([]postgres.ListRunPulseSameWrongAnswersRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRunPulseSameWrongAnswers", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListRunPulseSameWrongAnswersRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRunPulseSameWrongAnswers indicates an expected call of ListRunPulseSameWrongAnswers.
+func (mr *MockQuerierMockRecorder) ListRunPulseSameWrongAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRunPulseSameWrongAnswers", reflect.TypeOf((*MockQuerier)(nil).ListRunPulseSameWrongAnswers), ctx, arg)
+}
+
+// ListRunPulseTeams mocks base method.
+func (m *MockQuerier) ListRunPulseTeams(ctx context.Context, arg postgres.ListRunPulseTeamsParams) ([]postgres.ListRunPulseTeamsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRunPulseTeams", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListRunPulseTeamsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRunPulseTeams indicates an expected call of ListRunPulseTeams.
+func (mr *MockQuerierMockRecorder) ListRunPulseTeams(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRunPulseTeams", reflect.TypeOf((*MockQuerier)(nil).ListRunPulseTeams), ctx, arg)
+}
+
+// ListRunPulseUnopened mocks base method.
+func (m *MockQuerier) ListRunPulseUnopened(ctx context.Context, arg postgres.ListRunPulseUnopenedParams) ([]postgres.ListRunPulseUnopenedRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRunPulseUnopened", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListRunPulseUnopenedRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRunPulseUnopened indicates an expected call of ListRunPulseUnopened.
+func (mr *MockQuerierMockRecorder) ListRunPulseUnopened(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRunPulseUnopened", reflect.TypeOf((*MockQuerier)(nil).ListRunPulseUnopened), ctx, arg)
 }
 
 // ListRunningEventTeamLabsInGroups mocks base method.
