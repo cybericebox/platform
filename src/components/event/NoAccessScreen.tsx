@@ -18,7 +18,8 @@ import {clearManualDrafts} from "./manage/manualDraft";
 // account (sign out, then sign in back to this page) or home. `homeHref` defaults to the
 // main site, for pages where the event home is the page itself; without the main site setting that "home" is hidden (`/` would be this page).
 // The three callers today (live, live bootstrap, manager shell) pass `homeHref="/"`, which stays; the default is for a caller with no event home of its own.
-export function NoAccessScreen({title = t("auth.noAccess.title"), homeHref}: {title?: string; homeHref?: string}) {
+// `homeLabel` names the way out when it is not "home"; `noSwitch` drops the other-account button for a person who does have the panel (a juror on a page that is not theirs).
+export function NoAccessScreen({title = t("auth.noAccess.title"), homeHref, homeLabel, noSwitch}: {title?: string; homeHref?: string; homeLabel?: string; noSwitch?: boolean}) {
     const user = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, retry: false});
     const [working, setWorking] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -44,9 +45,9 @@ export function NoAccessScreen({title = t("auth.noAccess.title"), homeHref}: {ti
             {t("auth.noAccess.body", {email: user.data?.Email ?? ""})}
             {failed && <><br />{t("account.signOutFailed")}</>}
         </>}>
-        <EventButton className="ib-btn ib-btn--primary" type="button" disabled={working} busy={working} busyLabel={t("common.busy.switching")} onClick={() => void switchAccount()}>{t("auth.noAccess.switch")}</EventButton>
+        {!noSwitch && <EventButton className="ib-btn ib-btn--primary" type="button" disabled={working} busy={working} busyLabel={t("common.busy.switching")} onClick={() => void switchAccount()}>{t("auth.noAccess.switch")}</EventButton>}
         {homeHref === undefined
-            ? <MainSiteLink className="ib-link">{t("auth.noAccess.home")}</MainSiteLink>
-            : <a className="ib-link" href={homeHref}>{t("auth.noAccess.home")}</a>}
+            ? <MainSiteLink className="ib-link">{homeLabel ?? t("auth.noAccess.home")}</MainSiteLink>
+            : <a className="ib-link" href={homeHref}>{homeLabel ?? t("auth.noAccess.home")}</a>}
     </ErrorPage>;
 }

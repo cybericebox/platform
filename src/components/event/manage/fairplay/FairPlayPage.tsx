@@ -2,10 +2,9 @@
 
 import {useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
-import {CASE_RULES, CASE_STATUSES, getCases, getReports, type CaseItem, type CaseStatus, type Report} from "@/api/manageFairplay";
+import {CASE_RULES, CASE_STATUSES, getCases, getReports, getTasks, type CaseItem, type CaseStatus, type Report} from "@/api/manageFairplay";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable} from "@/components/event/manage/ManageTable";
-import {useJournalOptions} from "@/components/event/manage/journalShared";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {t} from "@/i18n/t";
 import {CaseDialog} from "./CaseDialog";
@@ -27,8 +26,9 @@ export function FairPlayPage() {
     const [tab, setTab] = useState<Tab>("cases");
     const [openCase, setOpenCase] = useState<string | null>(null);
     const [openReport, setOpenReport] = useState<Report | null>(null);
-    const options = useJournalOptions();
-    const taskNames = useMemo(() => Object.fromEntries(options.challenges.filter(item => item.value !== all).map(item => [item.value, item.label])), [options.challenges]);
+    // The names of the tasks come from the page's own route, so the jury needs no other part of the panel to read a case.
+    const tasks = useQuery({queryKey: ["event-fairplay-tasks", eventID], queryFn: () => getTasks(eventID), refetchOnWindowFocus: false});
+    const taskNames = useMemo(() => Object.fromEntries((tasks.data ?? []).map(item => [item.ID, item.Name])), [tasks.data]);
     return <div className="event-manage-settings event-fairplay-page">
         <header className="event-manage-heading"><div><h1>{t("manage.fairplay.title")}</h1></div></header>
         <div className="ib-seg event-fairplay-page__tabs" role="group" aria-label={t("manage.fairplay.title")}>

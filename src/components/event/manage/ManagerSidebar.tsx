@@ -51,7 +51,9 @@ import {
   MessagesSquare,
   MailCheck,
   KeyRound,
+  ShieldUser,
 } from "lucide-react";
+import {isJuryView} from "./managerContext";
 import type {ManagePage} from "@/api/manage";
 import type {AnalyticsAccess} from "@/api/manageAnalytics";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
@@ -63,7 +65,8 @@ import {readAdminReturn} from "@/utils/returnOrigin";
 import {adminOrigin} from "@/utils/origins";
 import {showIntegrity} from "@/utils/origins";
 
-type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean};
+// requires: the event key the page is declared with; without a list of keys (an older backend) whoever may manage sees it.
+type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; requires?: string};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // Pause: return it to the navigation once an event pause mechanism exists.
@@ -74,6 +77,7 @@ const groups: Group[] = [
         {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
         {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
         {href: "/manage/schedule", label: t("manage.nav.schedule"), icon: CalendarDays},
+        {href: "/manage/staff", label: t("manage.nav.staff"), icon: ShieldUser, requires: "event.staff.read"},
         {href: "/manage/journal", label: t("manage.nav.eventJournal"), icon: History},
     ]},
     {id: "participation", label: t("manage.nav.group.participation"), icon: Handshake, items: [
@@ -137,7 +141,7 @@ function SideLabel({text, hint = text}: {text: string; hint?: string}) {
     return <EventTooltip content={hint} className="event-manage-sidebar__tip" truncated>{() => <span className="ib-admin-side__label">{text}</span>}</EventTooltip>;
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, reviewCount = 0, onRetryPages, onNavigate}: {
+export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, keys, platformStaff = false, infrastructureAllowed, analytics, reviewCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
@@ -146,6 +150,8 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     pages?: ManagePage[];
     pagesError: boolean;
     canManage: boolean;
+    // The event keys of the caller (GET /manage/access); absent from an older backend.
+    keys?: string[];
     // Platform staff see the way back to the platform panel even without a `?from=`.
     platformStaff?: boolean;
     infrastructureAllowed: boolean;
@@ -158,7 +164,9 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
 }) {
     // The group holding the current page starts open; the reader can open others.
     const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
-    const showItem = (item: Item) => (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive);
+    // A juror who is no organiser sees the page of fair play only.
+    const jury = isJuryView(keys);
+    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
@@ -177,9 +185,9 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
             <EventTooltip content={t("manage.shell.closeMenu")} silent>{() => <button className="ib-admin-side__close" type="button" aria-label={t("manage.shell.closeMenu")} onClick={onNavigate}><X size={18} /></button>}</EventTooltip>
         </div>
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
-            <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>
-            {groups.filter(group => group.id !== "analytics" || analytics?.Sections).map(group => {
-                const isOpen = openGroupID === group.id;
+            {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
+            {groups.filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
+                const isOpen = jury || openGroupID === group.id;
                 const items = group.items.filter(showItem);
                 return <section className="ib-admin-side__section" key={group.id}>
                     <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} onClick={() => setOpenGroupID(current => current === group.id ? null : group.id)}>
