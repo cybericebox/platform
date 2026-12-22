@@ -75,6 +75,7 @@ func TestExample2ImportsAndSatisfiesTheSchema(t *testing.T) {
 	parsed, err := importDocument(t, document)
 	require.NoError(t, err)
 	require.Len(t, parsed.Versions[0].Variants, 2)
+	require.NoError(t, parsed.Versions[0].ValidateForPublish(), "the example can be published as it is")
 }
 
 // What breaks a rule both the schema and the import hold is refused by both.
@@ -149,6 +150,8 @@ func TestSchema2AcceptsWhatTheImportAccepts(t *testing.T) {
 		"a text with accept and pattern": answer(`{"type":"text","values":[],"accept":["a"],"pattern":"b"}`),
 		"a linked variant":               tasks(`{"name":"task","check":{"answer":{"type":"flag"}}}`) + `,{"linked_to":1,"tasks":[{}]}`,
 		"a linked variant without tasks": tasks(`{"name":"task"}`) + `,{"linked_to":1}`,
+		"a linked variant with lists of its own": tasks(`{"name":"task","check":{"answer":{"type":"text","accept":["a"]}}}`) +
+			`,{"linked_to":1,"tasks":[{"check":{"answer":{"accept":["b"],"pattern":"c","options":[]}}}]}`,
 		"linked_to null":                 `{"linked_to":null,"tasks":[{"name":"task"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -156,6 +159,25 @@ func TestSchema2AcceptsWhatTheImportAccepts(t *testing.T) {
 			_, err := importDocument(t, raw)
 			require.NoError(t, err, "the import")
 			require.NoError(t, validateDocument(t, schema, raw), "the schema")
+		})
+	}
+}
+
+// The own lists of a linked variant are held to the limits of any answer, by both.
+func TestSchema2AndImportRefuseTheSameLinkedAnswers(t *testing.T) {
+	schema := compileSchemaFile(t, archiveSchema2File)
+	for name, pair := range map[string][2]string{
+		"one option":           {`{"type":"one","options":[{"text":"a","correct":true},{"text":"b"}]}`, `{"options":[{"text":"c","correct":true}]}`},
+		"a blank spelling":     {`{"type":"text","accept":["a"]}`, `{"accept":[" "]}`},
+		"values beside accept": {`{"type":"text","accept":["a"]}`, `{"values":["b"],"accept":["c"]}`},
+		"a type of its own":    {`{"type":"text","accept":["a"]}`, `{"type":"text","accept":["b"]}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := []byte(`{"schema":"cib-exercise/2.0","exercise":{"name":"Refused"},"versions":[{"variants":[{"tasks":[{"name":"task","check":{"answer":` +
+				pair[0] + `}}]},{"linked_to":1,"tasks":[{"check":{"answer":` + pair[1] + `}}]}]}]}`)
+			require.Error(t, validateDocument(t, schema, raw), "the schema")
+			_, err := importDocument(t, raw)
+			require.Error(t, err, "the import")
 		})
 	}
 }

@@ -242,10 +242,10 @@ var (
 	// does not push images (archives naming image files import in the background); the context names the device.
 	ErrArchiveImageFileUnsupported = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
 					WithMessage("Device images inside the archive cannot be imported this way").WithDetailCode(88)
-	// ErrArchiveSchemaUnsupported: the document does not declare schema cib-exercise/1.0; the context `expected` names the
-	// schema read.
+	// ErrArchiveSchemaUnsupported: the document declares neither cib-exercise/1.0 nor cib-exercise/2.0; the context
+	// `expected` names the schemas read.
 	ErrArchiveSchemaUnsupported = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("Unsupported archive schema: expected schema: cib-exercise/1.0").WithDetailCode(90)
+					WithMessage("Unsupported archive schema: expected schema: cib-exercise/1.0 or cib-exercise/2.0").WithDetailCode(90)
 	// ErrArchiveTooLarge: an archive (imported or being exported) is over the archive limits: the zip, one file
 	// or all files unpacked, the number of entries, or how far a file expands; the context `reason` says which.
 	ErrArchiveTooLarge = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
@@ -268,7 +268,7 @@ var (
 	// ErrArchiveLinkedVariantField: a linked variant of the archive carries a key it does not own, or tasks that
 	// do not match its base (another count, another task id); the context `field` is the 1-based path.
 	ErrArchiveLinkedVariantField = err.ErrInvalidData.WithObjectCode(model.ExerciseObjectCode).
-					WithMessage("A linked variant may carry only its index, note, weight, device images and, per task, the answer values and attachments").
+					WithMessage("A linked variant may carry only its index, note, weight, device images and, per task, its own answer and attachments").
 					WithDetailCode(86)
 	// ErrArchiveLinkedToInvalid: linked_to names no variant of the version, the variant itself or a linked
 	// variant; the context `variant` is the 1-based path of the linked variant and `linked_to` the value.

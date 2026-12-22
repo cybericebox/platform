@@ -329,7 +329,24 @@
             },
             {},
             {},
-            {},
+            {
+              "check": {
+                "answer": {
+                  "options": [
+                    {
+                      "text": "Data link layer",
+                      "correct": true
+                    },
+                    {
+                      "text": "Network layer"
+                    },
+                    {
+                      "text": "Session layer"
+                    }
+                  ]
+                }
+              }
+            },
             {},
             {},
             {},

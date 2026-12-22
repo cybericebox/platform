@@ -51,6 +51,7 @@ func ArchiveDocumentSchema2() ([]byte, error) {
 	schemaTask2(g, limits)
 	schemaContent2(g, limits)
 	schemaAnswer2(g, limits)
+	schemaLinkedAnswer2(g, limits)
 	schemaState2(g, limits)
 
 	doc := object{
@@ -82,9 +83,7 @@ func schemaVariant2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	linkedTask := object{"type": "object", "additionalProperties": false, "properties": object{
 		"id": object{"type": "string"},
 		"check": object{"type": "object", "additionalProperties": false, "properties": object{
-			"answer": object{"type": "object", "additionalProperties": false, "properties": object{
-				"values": object{"type": "array", "items": object{"type": "string"}},
-			}},
+			"answer": object{"$ref": "#/$defs/linkedAnswer"},
 		}},
 		"attachments": object{"type": "array", "items": object{"$ref": "#/$defs/archiveAttachmentV2"}},
 	}}
@@ -291,6 +290,35 @@ func schemaAnswer2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 			"properties": object{"options": none, "pairs": choices, "distractors": object{"maxItems": limits.MatchRight - limits.ChoicesMin}},
 			"allOf":      matching,
 		}),
+	}
+}
+
+// schemaLinkedAnswer2 is what a task of a linked variant may answer on its own: the keys of an answer without its type
+// and settings, which are the base's. A list that is absent is inherited.
+func schemaLinkedAnswer2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
+	full := g.defs["archiveAnswerV2"].(object)["properties"].(object)
+	items := func(name string) object { return object{"$ref": "#/$defs/" + name} }
+	// An empty list means the same as an absent one.
+	list := func(name string) object {
+		return object{"type": "array", "items": items(name), "anyOf": []any{object{"maxItems": 0}, object{"minItems": limits.ChoicesMin, "maxItems": limits.ChoicesMax}}}
+	}
+	filled := func(key string, constraint object) object {
+		return object{"required": []string{key}, "properties": object{key: constraint}}
+	}
+	g.defs["linkedAnswer"] = object{"type": "object", "additionalProperties": false,
+		"description": "the variant's own values and lists; an absent list is the base's",
+		"properties": object{
+			"values":      object{"type": "array", "items": object{"type": "string"}},
+			"accept":      full["accept"],
+			"pattern":     full["pattern"],
+			"options":     list("archiveOptionV2"),
+			"pairs":       list("archivePairV2"),
+			"distractors": object{"type": "array", "items": items("archiveItemV2"), "maxItems": limits.MatchRight - limits.ChoicesMin},
+		},
+		"not": object{"allOf": []any{
+			filled("values", object{"minItems": 1}),
+			object{"anyOf": []any{filled("accept", object{"minItems": 1}), filled("pattern", object{"minLength": 1})}},
+		}},
 	}
 }
 

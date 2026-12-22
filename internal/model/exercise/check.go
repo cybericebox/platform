@@ -119,6 +119,9 @@ type (
 		Options     []AnswerOption `json:"options,omitempty"`
 		Pairs       []AnswerPair   `json:"pairs,omitempty"`
 		Distractors []AnswerItem   `json:"distractors,omitempty"`
+		// Inherited marks an answer of a linked variant whose lists are its base's (see takeKey): stored so that they
+		// follow the base, never written to the editor or an archive.
+		Inherited bool `json:"inherited,omitempty"`
 		// Left and Right are the two columns of a matching table without the pairing: what a reader who may not see the
 		// solution gets. Never stored.
 		Left  []AnswerItem `json:"-"`

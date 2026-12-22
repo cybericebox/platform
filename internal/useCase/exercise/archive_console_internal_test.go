@@ -89,7 +89,7 @@ func TestArchive_UnsupportedSchemaNames10(t *testing.T) {
 	for _, other := range []string{"cib-exercise/1", "cib-exercise/1.2", "cib-exercise/2.1"} {
 		err := probeArchiveSchema([]byte(`{"schema":"` + other + `"}`))
 		require.ErrorIs(t, err, exerciseModel.ErrArchiveSchemaUnsupported.Err(), other)
-		assert.Equal(t, archiveSchema, publicContext(t, err)["expected"])
+		assert.Equal(t, archiveSchema+" or "+archiveSchemaTheory, publicContext(t, err)["expected"])
 	}
 	require.NoError(t, probeArchiveSchema([]byte(`{"schema":"cib-exercise/1.0"}`)))
 }

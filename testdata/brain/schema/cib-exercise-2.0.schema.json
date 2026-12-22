@@ -2343,16 +2343,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "answer": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "values": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "type": "array"
-                        }
-                      },
-                      "type": "object"
+                      "$ref": "#/$defs/linkedAnswer"
                     }
                   },
                   "type": "object"
@@ -2407,6 +2398,124 @@
         "variants": {
           "items": {
             "$ref": "#/$defs/archiveVariantV2"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "linkedAnswer": {
+      "additionalProperties": false,
+      "description": "the variant's own values and lists; an absent list is the base's",
+      "not": {
+        "allOf": [
+          {
+            "properties": {
+              "values": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "values"
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "properties": {
+                  "accept": {
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "accept"
+                ]
+              },
+              {
+                "properties": {
+                  "pattern": {
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "pattern"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "accept": {
+          "items": {
+            "allOf": [
+              {
+                "pattern": "\\S"
+              },
+              {
+                "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]*$"
+              },
+              {
+                "not": {
+                  "pattern": "\\{\\{"
+                }
+              }
+            ],
+            "maxLength": 256,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "distractors": {
+          "items": {
+            "$ref": "#/$defs/archiveItemV2"
+          },
+          "maxItems": 10,
+          "type": "array"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "maxItems": 0
+            },
+            {
+              "maxItems": 10,
+              "minItems": 2
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/archiveOptionV2"
+          },
+          "type": "array"
+        },
+        "pairs": {
+          "anyOf": [
+            {
+              "maxItems": 0
+            },
+            {
+              "maxItems": 10,
+              "minItems": 2
+            }
+          ],
+          "items": {
+            "$ref": "#/$defs/archivePairV2"
+          },
+          "type": "array"
+        },
+        "pattern": {
+          "description": "RE2; it must match the whole answer and must not match the empty one",
+          "maxLength": 256,
+          "not": {
+            "pattern": "\\{\\{"
+          },
+          "type": "string"
+        },
+        "values": {
+          "items": {
+            "type": "string"
           },
           "type": "array"
         }

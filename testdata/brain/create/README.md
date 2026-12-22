@@ -112,7 +112,7 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 * `requires` names other tasks of the same variant, practice ones, without a cycle; task keys are unique in a variant.
 * A state condition looks at a node device of the variant; `interval` is 5s to 24h, a condition `timeout` 1s to 1m.
 * A linked variant names an unlinked variant; its tasks are as many as the base's (or absent), and its `check` holds
-  `answer.values` only.
+  only `answer`, without `type` and settings (see below).
 
 ### Only publication requires (an incomplete draft imports)
 
@@ -125,11 +125,16 @@ same bytes are stored once. A new task has one version, so `files/v1/...`.
 * A device graph that holds, placeholders that resolve, no secret variable without a value; a linked variant differs from
   its base, has files where the base has them and does not repeat its fixed values.
 
-### Known limit of linked variants
+### Linked variants
 
-A linked variant cannot carry its own `accept`, `pattern`, `options`, `pairs` or `distractors`, and it does not take the
-base's either: such a task has an empty answer in it, so the version imports but cannot be published. The example shows this:
-its second variant gives values for the flag and the text with `values` only.
+A task of a linked variant has no type and no settings of its own: they are the base's. In `check.answer` it may give
+`values` and, of its own, `accept`, `pattern`, `options`, `pairs` or `distractors`, under the limits of any answer.
+
+* A task that lists nothing of its own takes the base's spellings and pattern, options, or pairs and distractors, with the
+  same item ids, and follows the base when it changes. An export does not repeat them.
+* `values` are never inherited: give them for a flag (absent: a random flag) and for a text whose base uses `values`.
+* Own lists replace the base's as a whole: `accept` with `pattern`, `options`, or `pairs` with `distractors`.
+* A linked variant must still differ from its base (a value, a list, a file or an image), or it cannot be published.
 
 ### Events
 

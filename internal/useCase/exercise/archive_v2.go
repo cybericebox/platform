@@ -355,7 +355,7 @@ func archiveBothDocuments() error {
 
 // archiveUnsupportedSchema: the document does not declare a schema this import reads.
 func archiveUnsupportedSchema() error {
-	return exerciseModel.ErrArchiveSchemaUnsupported.WithPublicContext("expected", archiveSchema).Err()
+	return exerciseModel.ErrArchiveSchemaUnsupported.WithPublicContext("expected", archiveSchema+" or "+archiveSchemaTheory).Err()
 }
 
 // probeArchiveSchema reads only the schema key of a (comment-free) document and accepts nothing

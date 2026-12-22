@@ -134,9 +134,9 @@ func TestImportExerciseArchive_SchemaString(t *testing.T) {
 	for _, other := range []string{"cib-exercise/1", "cib-exercise/1.1", "cib-exercise/2", "cib-exercise/1.2"} {
 		_, err := importAsWritten(t, archiveWith(other))
 		require.ErrorIs(t, err, exerciseModel.ErrArchiveSchemaUnsupported.Err(), other)
-		require.Equal(t, "cib-exercise/1.0", publicContext(t, err)["expected"])
+		require.Equal(t, "cib-exercise/1.0 or cib-exercise/2.0", publicContext(t, err)["expected"])
 	}
-	require.Contains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "expected schema: cib-exercise/1.0")
+	require.Contains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "expected schema: cib-exercise/1.0 or cib-exercise/2.0")
 	require.NotContains(t, exerciseModel.ErrArchiveSchemaUnsupported.Err().Error(), "1.1")
 }
 

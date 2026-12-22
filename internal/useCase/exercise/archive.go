@@ -254,6 +254,9 @@ func (u *ExerciseUseCase) validateImportContent(
 		return err
 	}
 	for i := range parsed.Versions {
+		if err := parsed.Versions[i].ValidateLinkedAnswers(); err != nil {
+			return withImportedPath(err, i, parsed.Versions[i].Variants)
+		}
 		if err := exerciseModel.ValidateDeviceNames(parsed.Versions[i].Variants); err != nil {
 			return withImportedPath(err, i, parsed.Versions[i].Variants)
 		}
