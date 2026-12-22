@@ -22,6 +22,8 @@ export function FairPlayPage() {
     const eventID = event.EventID;
     // The decision is the jury's (event.verdicts.decide); an organiser with the sensitive level only reads the facts.
     const canDecide = keys ? keys.includes("event.verdicts.decide") : canManage;
+    // Answering a report and opening a case from it are open to whoever the server lets (attempts.update or decide).
+    const canAnswer = keys ? keys.includes("event.attempts.update") || canDecide : canManage;
     const [tab, setTab] = useState<Tab>("cases");
     const [openCase, setOpenCase] = useState<string | null>(null);
     const [openReport, setOpenReport] = useState<Report | null>(null);
@@ -34,7 +36,7 @@ export function FairPlayPage() {
         </div>
         {tab === "cases" ? <CasesTab eventID={eventID} onOpen={setOpenCase} /> : <ReportsTab eventID={eventID} onOpen={setOpenReport} />}
         {openCase && <CaseDialog key={openCase} caseID={openCase} taskNames={taskNames} canDecide={canDecide} onClose={() => setOpenCase(null)} />}
-        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canDecide={canDecide} canAnswer={canManage || canDecide} onCase={id => {setOpenReport(null); setTab("cases"); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
+        {openReport && <ReportDialog key={openReport.ID} report={openReport} taskNames={taskNames} canAnswer={canAnswer} onCase={id => {setOpenReport(null); setTab("cases"); setOpenCase(id);}} onClose={() => setOpenReport(null)} />}
     </div>;
 }
 
