@@ -9,6 +9,8 @@ export const genericFormSchema = z.object({
     ID: id, EventID: id, Title: z.string(), Enabled: z.boolean(), Required: z.boolean(),
     CurrentVersionID: id, Version: z.number().int(), Document: formDocumentSchema,
     CreatedAt: z.string(), UpdatedAt: z.string(),
+    // The days after the event the answers to its sensitive questions are kept (0: it asks none).
+    SensitiveRetentionDays: z.number().int().default(0),
 });
 const baseAnswerSchema = z.object({
     UserID: id, Name: z.string(), Email: z.string(), Answers: z.record(z.string(), z.unknown()),
