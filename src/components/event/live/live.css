@@ -47,8 +47,10 @@
 .live-table th,.live-table td{padding:0 .45em;border-bottom:1px solid var(--live-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 /* A name that needs two lines wraps (liveTableFit); past two lines it ends with «…». */
 .live-table td.live-table__name{padding-inline:calc(var(--live-row-font) * .45)}
+/* The clamp sits on the label: a table cell that is not a table cell loses its row's line, height and background. */
 .live-table td.is-wrap{white-space:normal;line-height:1.15}
-.live-table td.is-wrap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.live-table td.is-wrap .live-table__label{display:-webkit-inline-box;max-width:100%;overflow:hidden;vertical-align:middle;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere}
+.live-table td.is-wrap .live-table__avatar+.live-table__label{max-width:calc(100% - 2em)}
 .live-table th{color:var(--live-faint);font-size:var(--live-fs-caption);font-weight:500;text-align:left}
 .live-table td{font-weight:500;line-height:1.2}
 /* Rank and points columns are as wide as their digits (the <col> widths from
@@ -350,6 +352,9 @@
 /* A phone: the blocks one under another; the page scrolls, not the canvas. */
 .live-canvas--stack{container-type:inline-size;display:flex;flex-direction:column;gap:0;height:auto;overflow:visible}
 .live-canvas--stack .live-widget{flex:none;width:100%}
+/* A phone wraps a long caption (the freeze note) instead of cutting it. */
+.live-canvas--stack .live-widget h2{height:auto!important;min-height:calc(var(--live-fs-caption) * 1.8);white-space:normal}
+.live-canvas--stack .live-list h2>span:first-child{overflow:visible}
 .live-fullscreen--stack{overflow:hidden auto}
 .live-fullscreen--stack .live-area{position:static;min-height:100%}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

@@ -31,3 +31,4 @@
 .event-broadcast-template__loading{display:flex;align-items:center;min-height:40px}
 .event-broadcast-preview .event-manage-warning ul{margin:0;padding:0;list-style:none}
 .event-banner-table__text{min-width:220px;max-width:360px;white-space:normal;overflow-wrap:anywhere}
+.event-broadcast-skipped{display:block;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-regular,400)}

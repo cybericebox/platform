@@ -4,7 +4,7 @@ import {useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {ManageApiError} from "@/api/manage";
-import {decideCase, fairplayError, getCase, getTimeline, MAX_FAIRPLAY_REASON, OUTCOMES, reviseCase, type DecisionInput, type Outcome} from "@/api/manageFairplay";
+import {decideCase, fairplayError, getCase, getReports, getTimeline, MAX_FAIRPLAY_REASON, OUTCOMES, reviseCase, type DecisionInput, type Outcome} from "@/api/manageFairplay";
 import {getManageTeamProfile} from "@/api/manageTeams";
 import {DialogModal} from "@/components/event/DialogModal";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -42,6 +42,8 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
     const task = (id: string | null) => (id && taskNames[id]) || t("manage.fairplay.task");
     const timeline = useQuery({queryKey: ["event-fairplay-timeline", eventID, subject?.ID, related?.ID], queryFn: () => getTimeline(eventID, subject!.ID, related!.ID), enabled: !!subject && !!related, retry: false, refetchOnWindowFocus: false});
     const members = useQuery({queryKey: ["event-fairplay-members", eventID, subject?.ID], queryFn: async () => (await getManageTeamProfile(eventID, subject!.ID)).Team.Members, enabled: !!subject && outcome === 5 && (revising || data?.Status === "open"), retry: false, refetchOnWindowFocus: false});
+    // A case opened from a report starts with its words.
+    const reports = useQuery({queryKey: ["event-fairplay-reports", eventID, "of-case", caseID], queryFn: async () => (await getReports(eventID)).filter(report => report.OpenedCaseID === caseID), enabled: data?.Rule === "report", retry: false, refetchOnWindowFocus: false});
     const factTasks = [...new Set((data?.Facts ?? []).map(fact => fact.ChallengeID).filter((value): value is string => !!value))];
     const deciding = canDecide && !!data && (data.Status === "open" || revising);
 
@@ -95,6 +97,11 @@ export function CaseDialog({caseID, taskNames, canDecide, onClose}: {caseID: str
             : <div className="event-fairplay">
                 {notice && <p className="ib-form__error" role="alert">{notice}</p>}
                 <p className="event-fairplay__meta"><span className="ib-tag ib-tag--sm">{levelLabel(data.Level)}</span> {t("manage.fairplay.opened", {time: when(data.OpenedAt)})}{data.Sequence > 1 ? ` · ${t("manage.fairplay.sequence", {number: data.Sequence})}` : ""}</p>
+                {data.Rule === "report" && <section aria-labelledby="fp-report"><h3 id="fp-report">{t("manage.fairplay.caseReport")}</h3>
+                    {reports.isPending ? <EventLoading event={event} /> : reports.isError ? <EventLoadError message={t("manage.fairplay.caseReportFailed")} error={reports.error} onRetry={() => void reports.refetch()} />
+                        : reports.data.length === 0 ? <div className="event-fairplay__empty"><EmptyState message={t("manage.fairplay.caseReportNone")} compact /></div>
+                        : reports.data.map(report => <p key={report.ID} className="event-fairplay__body">{report.Body || t("fairplay.textErased")}</p>)}
+                </section>}
                 <section aria-labelledby="fp-facts"><h3 id="fp-facts">{t("manage.fairplay.facts")}</h3>
                     <ul className="event-fairplay__facts">{data.Facts.map((fact, index) => <li key={index}><time dateTime={fact.At}>{when(fact.At)}</time> {factText(fact, {team: teamName, task, subject: subject?.Name ?? ""}, data.TextsErased)}</li>)}</ul>
                 </section>

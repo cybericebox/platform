@@ -135,7 +135,8 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
                         <path d={item.path} fill="none" stroke={item.color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
                     </g>)}
                 </svg>
-                {cutX !== null && <span className="live-chart__freeze-label" style={{left: cutX, top: box.top}}><Snowflake aria-hidden="true" />{t("live.chart.frozen")}</span>}
+                {/* Near the right edge the word ends at the line instead of centring on it, so it is not cut. */}
+                {cutX !== null && <span className="live-chart__freeze-label" style={{left: cutX, top: box.top, ...(cutX > box.left + box.width * 0.75 ? {transform: "translate(-100%,-110%)"} : {})}}><Snowflake aria-hidden="true" />{t("live.chart.frozen")}</span>}
                 {[0, 0.5, 1].map(step => <span key={step} className="live-chart__axis" style={{top: box.top + box.height * (1 - step) - line / 2, width: axis - line * 0.5}}>{livePoints(shown.max * step)}</span>)}
                 {timeSteps.map(step => <span key={step} className="live-chart__time" style={{left: box.left + box.width * step, top: box.top + box.height + line * 0.3, transform: `translateX(-${step * 100}%)`}}>{clockLabel(start + (end - start) * step)}</span>)}
                 {named && !below && series.map((item, index) => <span key={item.teamID} className="live-chart__label" style={{top: labelYs[index] - nameLine / 2, left: box.left + box.width + line * 0.5, maxWidth: labels - line * 0.5, opacity: item.opacity < 1 ? item.opacity : undefined}}><i style={{background: item.color}} aria-hidden="true" /><span>{item.name}</span></span>)}
@@ -301,6 +302,9 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
     const strip = Math.max(0, cellWidth - 2 * pad);
     const valueChars = 2 * pointsChars + 1;
     const pointsFont = Math.min(cellFont, Math.max(0, strip - cellFont * 1.6) / (valueChars * 0.62));
+    // The points column is never narrower than its own heading (the heading is larger than the digits of a short row).
+    const pointsHead = t(rating ? "live.table.rating" : "live.table.points");
+    const pointsColumn = Math.max(fit.pointsWidth, measureName(pointsHead, metrics.caption) + metrics.caption * 1.1);
     const flagsMode = liveFlagsMode(strip, progress.flagsTasks, fit.font);
     const square = liveFlagsSquare(strip, progress.flagsTasks, fit.font);
     const head = event.Participation === 1 ? t("live.table.team") : t("live.table.participant");
@@ -308,8 +312,8 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
     const body = useRef<HTMLTableSectionElement>(null);
     useRowMotion(body, `${rowHeight}:${width}`);
     return <table className={`live-table${medals ? " live-table--medals" : highlight === "none" ? " live-table--plain" : ""}`} style={{"--live-row-font": `${fit.font}px`} as CSSProperties}>
-        <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: fit.pointsWidth}} />}{flags && <col style={{width: cellWidth}} />}{tasks.map(task => <col key={task.ID} style={{width: taskCell}} />)}</colgroup>
-        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{t(rating ? "live.table.rating" : "live.table.points")}</th>{flags && <th>{t("live.table.flags")}</th>}{tasks.map(task => <th key={task.ID} className="live-table__task" title={task.Name}>{task.Name}</th>)}</tr></thead>
+        <colgroup><col style={{width: fit.rankWidth}} /><col />{pointsCell ? <col style={{width: cellWidth}} /> : <col style={{width: pointsColumn}} />}{flags && <col style={{width: cellWidth}} />}{tasks.map(task => <col key={task.ID} style={{width: taskCell}} />)}</colgroup>
+        <thead><tr style={{height: metrics.caption * liveHeaderRow}}><th>{t("live.table.rank")}</th><th>{head}</th><th className="live-table__points">{pointsHead}</th>{flags && <th>{t("live.table.flags")}</th>}{tasks.map(task => <th key={task.ID} className="live-table__task" title={task.Name}>{task.Name}</th>)}</tr></thead>
         <tbody ref={body} style={{fontSize: fit.font}}>{(own.below ? [...rows, own.below] : rows).map((team, index) => {
             const mine = own.id !== null && team.TeamID === own.id;
             const hiddenPoints = mine && own.masked;
@@ -319,7 +323,7 @@ function TableColumn({rows, pinned, own, rating, width, rowHeight, metrics, rank
             <td className={fit.names[index].lines === 2 ? "live-table__name is-wrap" : "live-table__name"} style={{fontSize: fit.names[index].font}} title={team.TeamName}>
                 {legend?.has(team.TeamID) && <i className="live-table__legend" style={{background: legend.get(team.TeamID)}} aria-hidden="true" />}
                 {progress.initials && <i className="live-table__avatar" style={{"--live-avatar": paint.get(team.TeamID) ?? "var(--ib-live-other)"} as CSSProperties} aria-hidden="true">{liveInitials(team.TeamName)}</i>}
-                {rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}
+                <span className="live-table__label">{rating?.pick ? <button type="button" className="live-table__pick" aria-expanded={rating.picked === team.TeamID} onClick={() => rating.pick?.(team.TeamID)}>{team.TeamName}</button> : team.TeamName}</span>
                 {barMax !== null && !pointsCell && <span className="live-table__bar" aria-hidden="true"><i style={{"--live-bar": Math.max(0, Math.min(1, team.Points / barMax))} as CSSProperties} /></span>}
             </td>
             {pointsCell ? <td className="live-table__progress" style={{paddingInline: pad}}>
@@ -678,10 +682,13 @@ export function LiveCanvas({layout, event, stack = false, reader, stages = noSta
     // A reader's phone shows the whole table (within its limit): the block grows with its rows, each as tall as on a page of the table.
     const stackHeightOf = (widget: LiveWidget): number => {
         const base = liveStackHeight(widget, layout.grid.rows);
-        if (!reader || widget.type !== "table") return base;
+        if (widget.type !== "table") return base;
+        // The freeze note wraps the caption of a phone's table onto a second line.
+        const note = suffix ? 1.5 : 0;
+        if (!reader) return base + note;
         const pageSize = Math.max(1, Number(widget.props.rowsPerPage) || 10);
         const rows = liveTableSource(results?.Scoreboard ?? [], widget.props).rows.length + (extraRows[widget.id] ?? 0);
-        return rows > pageSize ? Math.round(base * (rows + 1.5) / (pageSize + 1.5) * 2) / 2 : base;
+        return (rows > pageSize ? Math.round(base * (rows + 1.5) / (pageSize + 1.5) * 2) / 2 : base) + note;
     };
     // A block with its own text size scales the screen unit inside it.
     const blockStyle = (widget: LiveWidget): CSSProperties => {
