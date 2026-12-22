@@ -378,6 +378,8 @@ SELECT tc.id,
        tc.readiness,
        ec.published,
        (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
        ee.open_at,

@@ -36,6 +36,7 @@ func TestDecide(t *testing.T) {
 		{"waits and part closed: over, still locked text", func(f *Facts) {
 			f.PrerequisitesSolved, f.Stage = false, eventModel.StagePhaseClosed
 		}, StateOver, ReasonTime, CauseStageClosed, false, false, false, false},
+		{"question withdrawn: the text stays, nothing is accepted", func(f *Facts) { f.Withdrawn = true }, StateOver, ReasonWithdrawn, CauseQuestionWithdrawn, true, false, false, false},
 		{"view gate", func(f *Facts) { f.Gates.View = true }, StateClosed, ReasonConfirmation, CauseConfirmation, false, false, false, false},
 		{"submit gate keeps reading", func(f *Facts) { f.Gates.Submit = true }, StateOpen, ReasonNone, CauseNone, true, false, false, true},
 		{"lab gate keeps the rest", func(f *Facts) { f.Gates.Lab = true }, StateOpen, ReasonNone, CauseNone, true, true, true, false},

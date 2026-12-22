@@ -292,6 +292,11 @@ func TestCorrection_AWithdrawnQuestionKeepsOrVoidsThePointsAndTakesNoAnswers(t *
 		if boardErr != nil || !withdrawn {
 			t.Fatalf("mode %d: the board must say the question is withdrawn: %v", mode, boardErr)
 		}
+		// A big task counts as finished without the withdrawn question: what opens after it opens for a team that had not solved it.
+		var finished bool
+		if scanErr := f.db.Pool.QueryRow(ctx, `SELECT event_exercise_finished($1, ec.event_exercise_id) FROM event_challenges ec WHERE ec.id = $2`, f.blueID, f.question).Scan(&finished); scanErr != nil || !finished {
+			t.Fatalf("mode %d: the big task of a withdrawn question is finished: %v, %v", mode, finished, scanErr)
+		}
 		if _, err = f.submit(t, f.blue, "ICE{one}"); !errors.Is(err, eventChallengeModel.ErrQuestionWithdrawn.Err()) {
 			t.Fatalf("mode %d: an answer to a withdrawn question = %v", mode, err)
 		}

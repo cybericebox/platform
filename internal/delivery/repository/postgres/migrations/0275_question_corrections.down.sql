@@ -1,3 +1,23 @@
+CREATE OR REPLACE FUNCTION event_exercise_finished(p_team uuid, p_exercise uuid) RETURNS boolean
+    LANGUAGE sql
+    STABLE
+AS
+$$
+SELECT NOT EXISTS (SELECT 1 FROM event_challenges ec WHERE ec.event_exercise_id = p_exercise AND ec.published)
+       OR (EXISTS (SELECT 1
+                   FROM event_challenges ec
+                            JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team AND tc.readiness = 2
+                   WHERE ec.event_exercise_id = p_exercise
+                     AND ec.published)
+           AND NOT EXISTS (SELECT 1
+                           FROM event_challenges ec
+                                    JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = p_team AND tc.readiness = 2
+                                    LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+                           WHERE ec.event_exercise_id = p_exercise
+                             AND ec.published
+                             AND solved.team_challenge_id IS NULL))
+$$;
+
 CREATE OR REPLACE FUNCTION event_solved_scores_at(p_event_id uuid, p_cutoff timestamptz, p_include_team uuid)
     RETURNS SETOF event_solved_score
     LANGUAGE sql

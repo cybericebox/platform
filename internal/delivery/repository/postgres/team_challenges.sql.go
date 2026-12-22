@@ -350,6 +350,8 @@ SELECT tc.id,
        tc.readiness,
        ec.published,
        (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
        ee.open_at,
@@ -387,6 +389,7 @@ type GetTeamTaskAccessFactsRow struct {
 	Readiness           int16              `json:"readiness"`
 	Published           bool               `json:"published"`
 	Detached            bool               `json:"detached"`
+	Withdrawn           bool               `json:"withdrawn"`
 	EventExerciseID     uuid.UUID          `json:"event_exercise_id"`
 	OpenMode            int16              `json:"open_mode"`
 	OpenAt              pgtype.Timestamptz `json:"open_at"`
@@ -409,6 +412,7 @@ func (q *Queries) GetTeamTaskAccessFacts(ctx context.Context, arg GetTeamTaskAcc
 		&i.Readiness,
 		&i.Published,
 		&i.Detached,
+		&i.Withdrawn,
 		&i.EventExerciseID,
 		&i.OpenMode,
 		&i.OpenAt,

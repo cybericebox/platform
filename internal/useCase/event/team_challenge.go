@@ -11,6 +11,7 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventCorrectionRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
@@ -172,6 +173,21 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	// A new answer to a reviewed question replaces the one still waiting for a person (a wrong upload is mended by
 	// sending the right one): both stay in the history, only the newest waits for a verdict.
 	correct := answerKind.Matches(tc.ExpectedFlag, canonicalAnswer, in.Answer)
+	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
+	// points at the correction accepts it, so undoing the correction takes it back.
+	var acceptedBy *eventCorrectionRepo.StandingAnswer
+	if !correct && !answerKind.Reviewed && !practice {
+		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
+		if acceptedErr != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()
+		}
+		for i := range accepted {
+			if answerKind.Matches(accepted[i].Value, canonicalAnswer, in.Answer) {
+				acceptedBy, correct = &accepted[i], true
+				break
+			}
+		}
+	}
 	pending := answerKind.Reviewed && !correct
 	var before *time.Time
 	wasSolved := false
@@ -186,7 +202,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			before = &beforeAt
 		}
 	}
-	a, err := challengeAttempt.New(eventID, teamID, tc.ID, userID, in.Answer, correct, in.ReceivedAt)
+	a, err := challengeAttempt.New(eventID, teamID, tc.ID, userID, in.Answer, correct && acceptedBy == nil, in.ReceivedAt)
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
@@ -194,6 +210,15 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	a.IP = clientip.Public(in.ClientIP)
 	if _, err = challengeAttemptRepo.New(txRepo).Create(txCtx, a); err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()
+	}
+	if acceptedBy != nil {
+		verdict, verdictErr := challengeAttempt.NewManualDecision(a.ID, challengeAttempt.DecisionAccepted, "Accepted by a correction of the question", acceptedBy.By, in.ReceivedAt)
+		if verdictErr != nil {
+			return SubmitChallengeResult{}, verdictErr
+		}
+		if err = challengeAttemptRepo.New(txRepo).RecordCorrectionDecision(txCtx, verdict, acceptedBy.CorrectionID); err != nil {
+			return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record challenge attempt decision").Err()
+		}
 	}
 	first := false
 	if correct {

@@ -35,6 +35,8 @@ const (
 	ReasonButton       Reason = "button"
 	ReasonDependency   Reason = "dependency"
 	ReasonConfirmation Reason = "confirmation"
+	// ReasonWithdrawn: the organizers withdrew the question; its text stays readable.
+	ReasonWithdrawn Reason = "withdrawn"
 )
 
 // Cause is the exact fact behind the state. Paths map it to the error they always gave.
@@ -63,6 +65,8 @@ const (
 	// CauseTaskClosed: the big task has its own closing time and it has passed.
 	CauseTaskClosed    Cause = "task_closed"
 	CauseEventFinished Cause = "event_finished"
+	// CauseQuestionWithdrawn: the question was withdrawn; the text and the team's own work stay readable, nothing is accepted.
+	CauseQuestionWithdrawn Cause = "question_withdrawn"
 )
 
 // Capability is a thing a page or a form may block until it is confirmed.
@@ -118,8 +122,10 @@ type Facts struct {
 	Stage eventModel.StagePhase
 	// PrerequisitesSolved: the team solved every task this one waits for.
 	PrerequisitesSolved bool
-	Placement           Placement
-	Gates               Gates
+	// Withdrawn: the organizers withdrew the question (a standing correction).
+	Withdrawn bool
+	Placement Placement
+	Gates     Gates
 }
 
 // Decision is the answer. Its methods say what the team may do; the fields say why not.
@@ -152,6 +158,10 @@ func Decide(f Facts) Decision {
 	// is nothing the team ever had to read.
 	if f.Placement.NotOpen && (f.Stage == eventModel.StagePhaseClosed || f.Placement.Closed || f.Event == eventModel.LifecycleFinished) {
 		return d.with(StateHidden, ReasonNone, CauseNeverOpened)
+	}
+	// A withdrawn question takes no answers and no hints; its text stays readable.
+	if f.Withdrawn {
+		return d.with(StateOver, ReasonWithdrawn, CauseQuestionWithdrawn)
 	}
 	if f.Stage == eventModel.StagePhaseClosed {
 		return d.with(StateOver, ReasonTime, CauseStageClosed)

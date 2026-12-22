@@ -120,6 +120,7 @@ type AccessFacts struct {
 	TeamPublished       bool
 	Published           bool
 	Detached            bool
+	Withdrawn           bool
 	Stage               eventModel.StagePhase
 	PrerequisitesSolved bool
 	EventExerciseID     uuid.UUID
@@ -133,7 +134,7 @@ func (r *Repository) AccessFacts(ctx context.Context, teamID, challengeID uuid.U
 		return AccessFacts{}, err
 	}
 	return AccessFacts{TeamChallengeID: row.ID, EventID: row.EventID, TeamPublished: teamChallengeModel.Readiness(row.Readiness) == teamChallengeModel.ReadinessPublished,
-		Published: row.Published, Detached: row.Detached, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
+		Published: row.Published, Detached: row.Detached, Withdrawn: row.Withdrawn, Stage: eventModel.StagePhase(row.StagePhase), PrerequisitesSolved: row.PrerequisitesSolved,
 		EventExerciseID: row.EventExerciseID,
 		Place:           Place{OpenMode: eventExerciseModel.OpenMode(row.OpenMode), OpenAt: timePtr(row.OpenAt), CloseAt: timePtr(row.CloseAt), OpenedAt: timePtr(row.OpenedAt), AfterDone: row.AfterDone}}, nil
 }
