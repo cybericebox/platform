@@ -4,7 +4,7 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 import Link from "next/link";
 import {usePathname} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
-import {ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, UsersRound, X} from "lucide-react";
+import {ChevronLeft, ChevronRight, ClipboardList, FileText, Flag, Menu, Trophy, UsersRound, X} from "lucide-react";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
 import {getPendingEventForms} from "@/api/participantEventForms";
@@ -18,6 +18,9 @@ import {VpnTowerItem} from "./vpn/EventVpn";
 import {comparePageOrder} from "./content/pageNavigationOrder";
 import {useDrawerContract} from "./manage/useDrawerContract";
 import type {ParticipantContextValue} from "./ParticipantShell";
+import {resultsHref} from "./results/resultsEntry";
+import {eventStarted} from "./useLiveSchedule";
+import {useStaffAccess} from "./useStaffAccess";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -97,6 +100,10 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
     const formsWaiting = forms.data?.filter(item => item.State !== "submitted").length ?? 0;
     const organizerPages = useMemo(() => [...(pages.data ?? [])].sort(comparePageOrder), [pages.data]);
     const teamMode = participant.participantInfo.Participation === 1;
+    const {staff} = useStaffAccess(event.EventID);
+    const results = resultsHref(participant.participantInfo, {staff, started: eventStarted(event)});
+    // An own results page that is already listed below keeps its own title and place.
+    const resultsItem = results && !organizerPages.some(page => `/${page.Slug}` === results) ? results : null;
     const link = (href: string, label: string, icon: ReactNode, count = 0) => <Link className="ib-tower__item" href={href} aria-current={path === href || path.startsWith(`${href}/`) ? "page" : undefined} onClick={close}>{icon}<span className="ib-tower__label">{label}</span>{count > 0 && <span className="ib-tower__meta">{count}</span>}</Link>;
     return <div className={`ib-event-shell event-participant-shell${collapsed ? " is-collapsed" : ""}${open ? " is-drawer-open" : ""}`}>
         <div className="ib-event-shell__layout">
@@ -114,6 +121,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                 <TowerClock event={event} />
                 <nav className="ib-tower__nav" aria-label={t("nav.sections")}>
                     {link("/challenges", t("nav.challenges"), <Flag className="ib-icon" aria-hidden="true" />)}
+                    {resultsItem && link(resultsItem, t("nav.results"), <Trophy className="ib-icon" aria-hidden="true" />)}
                     <hr className="ib-tower__sep" />
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
                     {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}

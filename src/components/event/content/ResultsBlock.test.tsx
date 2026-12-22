@@ -8,8 +8,8 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {t} from "@/i18n/t";
 import {liveSampleResults} from "@/components/event/live/liveSample";
 
-const api = vi.hoisted(() => ({screen: vi.fn(), useResults: vi.fn()}));
-vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), getResultsBlockScreen: api.screen}));
+const api = vi.hoisted(() => ({screen: vi.fn(), builtin: vi.fn(), useResults: vi.fn()}));
+vi.mock("@/api/manageLive", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLive")>(), getResultsBlockScreen: api.screen, getResultsPageScreen: api.builtin}));
 vi.mock("@/components/event/live/useLiveResults", () => ({useLiveResults: api.useResults}));
 vi.mock("@/components/event/live/LiveCanvas", () => ({LiveCanvas: ({layout, stack, results}: {layout: {brand?: {background?: string}}; stack?: boolean; results?: unknown}) => <div data-testid="canvas" data-stack={String(!!stack)} data-results={String(!!results)} data-bg={layout.brand?.background ?? ""} />}));
 import {ResultsBlock} from "./ResultsBlock";
@@ -35,7 +35,7 @@ describe("ResultsBlock", () => {
         const canvas = await screen.findByTestId("canvas");
         expect(canvas.dataset.bg).toBe("#102030");
         expect(api.screen).toHaveBeenCalledWith("e", {page: "results", block: "res"});
-        expect(api.useResults).toHaveBeenLastCalledWith("e", true, expect.objectContaining({block: {page: "results", block: "res"}}));
+        expect(api.useResults).toHaveBeenLastCalledWith("e", true, expect.objectContaining({block: {page: "results", block: "res"}, reader: true}));
         expect(JSON.stringify(answer)).not.toContain("Token");
     });
 
@@ -65,6 +65,16 @@ describe("ResultsBlock", () => {
         mount();
         await waitFor(() => expect(screen.getByText(t("content.results.closed"))).toBeTruthy());
         expect(screen.queryByRole("button", {name: /ще раз|Retry/i})).toBeNull();
+    });
+
+    it("draws the built-in page without a page or a block", async () => {
+        api.builtin.mockResolvedValue({Event: event, Layout: defaultLiveLayout, Stages: []});
+        api.useResults.mockReturnValue({results: {data: liveSampleResults(Date.now()), isError: false}, stream: "open"});
+        render(<QueryClientProvider client={new QueryClient()}><ResultsBlock eventID="e" builtin /></QueryClientProvider>);
+        expect(await screen.findByTestId("canvas")).toBeTruthy();
+        expect(api.builtin).toHaveBeenCalledWith("e");
+        expect(api.screen).not.toHaveBeenCalled();
+        expect(api.useResults).toHaveBeenLastCalledWith("e", true, expect.objectContaining({block: undefined, reader: true}));
     });
 
     it("does not fetch in the editor preview", () => {

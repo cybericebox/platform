@@ -65,6 +65,19 @@ describe("ParticipantFrame", () => {
         expect(screen.getByRole("link", {name: /Форми/}).getAttribute("href")).toBe("/forms");
         expect(screen.getByRole("link", {name: /Форми/}).textContent).toBe("Форми2");
     });
+    it("has the results item after the tasks only when the participant may see the results", () => {
+        const info = (extra: object) => ({...participant, participantInfo: {Participation: 1, CanViewResults: true, ResultsAvailability: "available", ResultsPage: "", ResultsPageOwn: false, ...extra} as never});
+        frame(info({}));
+        const hrefs = screen.getAllByRole("link").map(link => link.getAttribute("href"));
+        expect(hrefs.indexOf("/scoreboard")).toBe(hrefs.indexOf("/challenges") + 1);
+        cleanup();
+        frame(info({ResultsAvailability: "hidden"}));
+        expect(screen.queryByRole("link", {name: "Результати"})).toBeNull();
+        cleanup();
+        frame(info({ResultsPage: "about", ResultsPageOwn: true}));
+        expect(screen.queryByRole("link", {name: "Результати"})).toBeNull();
+        expect(screen.getAllByRole("link", {name: "About"})).toHaveLength(1);
+    });
     it("orders the organizer pages by their navigation order", () => {
         frame();
         const hrefs = screen.getAllByRole("link").map(link => link.getAttribute("href"));

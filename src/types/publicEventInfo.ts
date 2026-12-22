@@ -15,6 +15,10 @@ export const PublicEventInfoSchema = z.object({
     CanViewResults: z.boolean(),
     ResultsAvailability: ResultsAvailabilitySchema.optional(),
     CanViewParticipants: z.boolean(),
+    // The organizers' own page with the results block: its slug only when this viewer may open it. Own says the
+    // built-in results page is off.
+    ResultsPage: z.string().optional(),
+    ResultsPageOwn: z.boolean().optional(),
     PreviewDescription: z.string(),
     PreviewPicture: z.string(),
     FooterSignature: ContentRichTextSchema.nullish(),

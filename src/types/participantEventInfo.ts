@@ -8,6 +8,8 @@ export const ParticipantEventInfoSchema = z.object({
     CanViewResults: z.boolean(),
     ResultsAvailability: ResultsAvailabilitySchema.optional(),
     CanViewParticipants: z.boolean(),
+    ResultsPage: z.string().optional(),
+    ResultsPageOwn: z.boolean().optional(),
     Participation: z.union([z.literal(0), z.literal(1)]).nullish(),
     RealName: z.string().optional(),
     Pseudonym: z.string().nullish(),

@@ -30,6 +30,9 @@ import {COOKIE_POLICY_HREF} from "@/components/consent/CookieSettingsLink";
 import {t} from "@/i18n/t";
 import {useParticipantPreview} from "./ParticipantPreview";
 import {initials} from "@/utils/initials";
+import {resultsHref} from "./results/resultsEntry";
+import {useViewerAvailability} from "./results/useViewerAvailability";
+import {eventStarted} from "./useLiveSchedule";
 import {SignInWindow} from "./signin/SignInWindow";
 import {useCodeSignIn} from "./signin/useCodeSignIn";
 import {useEventOnly} from "./signin/useEventOnly";
@@ -167,6 +170,13 @@ export function EventHeaderActions({onSignIn, event, authenticated, approved = f
     </>;
 }
 
+// «Results» sits between the pages placed before it and the rest. An own results page already in the menu keeps its
+// own title and place.
+function withResults(before: {href: string; label: string}[], after: {href: string; label: string}[], results: string | null) {
+    const listed = results === null || [...before, ...after].some(link => link.href === results);
+    return [...before, ...(listed ? [] : [{href: results, label: t("nav.results")}]), ...after];
+}
+
 export function EventNavbar({event, authenticated, approved = false, pending = false}: Props) {
     const path = usePathname();
     const preview = useParticipantPreview(event.EventID);
@@ -194,13 +204,14 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
     const navigationPages = useMemo(() => managedPages.data
         ? [...managedPages.data].filter(page => page.PublishedAt && page.Navigation !== 0 && (!preview.active || page.Visibility === 0 || approved && page.Visibility === 1)).sort(comparePageOrder)
         : preview.active ? [] : pages.data ?? [], [managedPages.data, pages.data, preview.active, approved]);
-    const links = useMemo(() => pending ? [] : [
+    const {availability} = useViewerAvailability(event.EventID, event);
+    const results = resultsHref(event, {staff: !preview.active && !!managementAccess.data, started: eventStarted(event), availability});
+    const links = useMemo(() => pending ? [] : withResults([
         ...navigationPages.filter(page => beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
         // Managers check tasks on the same board as the hidden moderators team.
         ...(approved || !preview.active && managementAccess.data?.CanManage ? [{href: "/challenges", label: t("nav.challenges")}] : []),
         ...navigationPages.filter(page => page.NavigationOrder < 0 && !beforeChallenges(page.NavigationOrder)).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-        ...navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})),
-    ], [pending, approved, navigationPages, managementAccess.data, preview.active]);
+    ], navigationPages.filter(page => page.NavigationOrder >= 0).map(page => ({href: `/${page.Slug}`, label: page.Title})), results), [pending, approved, navigationPages, managementAccess.data, preview.active, results]);
 
     useLayoutEffect(() => {
         const nav = navRef.current;
