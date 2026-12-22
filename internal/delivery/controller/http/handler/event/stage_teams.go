@@ -76,6 +76,8 @@ type ratingPreviewResponse struct {
 	TiedAtBoundary []ratingPreviewTeamResponse `json:"TiedAtBoundary"`
 	// Total is how many counted teams the source ranks.
 	Total int `json:"Total"`
+	// ResultsFrozen: the results the participants see are frozen; this list is as of now, not as of the freeze.
+	ResultsFrozen bool `json:"ResultsFrozen"`
 }
 
 func toRatingPreviewTeams(items []eventUseCase.RatingPreviewTeamView) []ratingPreviewTeamResponse {
@@ -133,7 +135,7 @@ func (h *Handler) previewStageTeams(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, ratingPreviewResponse{FromPartID: v.FromPartID, Teams: toRatingPreviewTeams(v.Teams), TiedAtBoundary: toRatingPreviewTeams(v.TiedAtBoundary), Total: v.Total})
+	response.AbortWithData(ctx, ratingPreviewResponse{FromPartID: v.FromPartID, Teams: toRatingPreviewTeams(v.Teams), TiedAtBoundary: toRatingPreviewTeams(v.TiedAtBoundary), Total: v.Total, ResultsFrozen: v.ResultsFrozen})
 }
 
 // getStageTeams godoc

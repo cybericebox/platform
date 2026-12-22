@@ -39153,6 +39153,10 @@
                     "type": "string",
                     "x-nullable": true
                 },
+                "ResultsFrozen": {
+                    "description": "ResultsFrozen: the results the participants see are frozen; this list is as of now, not as of the freeze.",
+                    "type": "boolean"
+                },
                 "Teams": {
                     "description": "Teams are the first places asked for (or every team from the minimal rating).",
                     "type": "array",

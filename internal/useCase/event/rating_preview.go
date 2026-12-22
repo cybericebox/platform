@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/gofrs/uuid"
 
@@ -38,6 +39,8 @@ type RatingPreviewView struct {
 	TiedAtBoundary []RatingPreviewTeamView
 	// Total is how many counted teams the source ranks.
 	Total int
+	// ResultsFrozen: the results the participants and the screen see are frozen; this list is as of now, not as of the freeze.
+	ResultsFrozen bool
 }
 
 // PreviewStageTeamsFromRating reads the live rating (the organizer reads the table without the freeze) and cuts it. It writes nothing:
@@ -72,7 +75,11 @@ func (u *EventUseCase) PreviewStageTeamsFromRating(ctx context.Context, eventID,
 	for _, row := range board {
 		names[row.TeamID] = row.TeamName
 	}
-	return cutRatingPreview(ratingEntries(cells), names, in), nil
+	view := cutRatingPreview(ratingEntries(cells), names, in)
+	if shared, sharedErr := u.sharedResults(ctx, eventID); sharedErr == nil {
+		view.ResultsFrozen = shared.policy(resultsViewer{manager: true}).freeze(time.Now(), false).Active
+	}
+	return view, nil
 }
 
 // cutRatingPreview is the pure part of the preview.

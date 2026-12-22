@@ -267,6 +267,28 @@ SELECT tc.id FROM team_challenges tc JOIN event_challenges ec ON ec.id = tc.even
 			t.Fatalf("part %s must not count", r.stage)
 		}
 	}
+	// a question withdrawn so that nobody has points for it (0275, mode 2) gives no points in the part
+	var voided uuid.UUID
+	if err := db.Pool.QueryRow(context.Background(), `
+SELECT s.event_challenge_id FROM event_solved_scores_at($1, $2, NULL) s
+JOIN event_challenges ec ON ec.id = s.event_challenge_id JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+WHERE ee.stage_id = $3 AND s.solve ORDER BY s.event_challenge_id LIMIT 1`, f.event, cutoff, one).Scan(&voided); err != nil {
+		t.Fatal(err)
+	}
+	sumOne := func() (sum int64) {
+		for _, r := range ratingRead(t, db, f.event, cutoff) {
+			if r.stage == one {
+				sum += r.points
+			}
+		}
+		return sum
+	}
+	before := sumOne()
+	rtExec(t, db, `INSERT INTO event_question_corrections (id, event_id, event_challenge_id, kind, withdraw_mode, reason, created_by, created_at)
+VALUES ($1, $2, $3, 2, 2, 'the answer leaked', $4, $5)`, uuid.Must(uuid.NewV7()), f.event, voided, f.user, anStart)
+	if after := sumOne(); after >= before {
+		t.Fatalf("a question withdrawn for everybody must take its points out of the part: before=%d after=%d", before, after)
+	}
 	// a weight is a whole number 0..100
 	if _, err := db.Pool.Exec(context.Background(), `UPDATE event_stages SET rating_weight = 101 WHERE id = $1`, one); stPgCode(err) != "23514" {
 		t.Fatalf("weight above 100 must be refused: %v", err)
