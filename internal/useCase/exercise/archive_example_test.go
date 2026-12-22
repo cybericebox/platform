@@ -192,7 +192,7 @@ func TestExampleArchive_ContainsOnlyYAMLAndFiles(t *testing.T) {
 func TestExampleArchive_StartsWithSchema(t *testing.T) {
 	root := exampleRoot(t, exampleEntries(t)["exercise.yaml"]).Content[0]
 	require.Equal(t, "schema", root.Content[0].Value)
-	require.Equal(t, "cib-exercise/1.0", root.Content[1].Value)
+	require.Equal(t, "cib-exercise/2.0", root.Content[1].Value)
 }
 
 func TestExampleArchive_ImportsCleanly(t *testing.T) {
@@ -209,7 +209,7 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 	media := newFakeMedia()
 	q.EXPECT().CreateExercise(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, arg postgres.CreateExerciseParams) (postgres.Exercise, error) {
-			require.Equal(t, "Приклад завдання", arg.Name)
+			require.Equal(t, "Приклад модуля", arg.Name)
 			return postgres.Exercise{ID: arg.ID, Name: arg.Name, CreatedAt: arg.CreatedAt, UpdatedAt: arg.UpdatedAt}, nil
 		})
 	var variants []exerciseModel.Variant
@@ -225,13 +225,16 @@ func TestExampleArchive_ImportsCleanly(t *testing.T) {
 		Archive: imports[0].Archive, CreatedBy: uuid.FromStringOrNil("0192f0a0-0000-7000-8000-0000000000aa"),
 	})
 	require.NoError(t, err)
-	require.Equal(t, "Приклад завдання", imported.Name)
+	require.Equal(t, "Приклад модуля", imported.Name)
 
 	require.Len(t, variants, 2)
 	base, linked := variants[0], variants[1]
 	require.Equal(t, 2, base.Weight, "the example's base variant is given out twice as often")
 	require.Equal(t, 1, linked.EffectiveWeight(), "a variant without weight counts as 1")
-	require.Len(t, base.Tasks, 4)
+	require.Len(t, base.Tasks, 7)
+	require.True(t, base.Tasks[4].IsTheory())
+	require.Equal(t, exerciseModel.AnswerTypeMatch, base.Tasks[5].Check.Answer.Type)
+	require.Equal(t, []string{"ARP", "Address Resolution Protocol"}, base.Tasks[6].Check.Answer.Accept)
 	require.Contains(t, string(base.Tasks[0].Description), `"type":"variable"`)
 	require.Contains(t, string(base.Tasks[0].Description), `"varName":"server"`)
 	require.Len(t, base.Topology.Devices, 6)
@@ -372,9 +375,35 @@ func TestExampleArchive_EveryKeyHasEndOfLineComment(t *testing.T) {
 // the key, its path or the object it belongs to. versions and variants carry the attachments, so without them
 // the first error is the file nothing links to any more.
 var requiredKeyErrors = map[string]string{
-	"versions[1].variants[1].opponents[1].role": "opponent of the variant is invalid",
-	"versions[1].variants[1].opponents[1].band": "opponent of the variant is invalid",
-	"versions[1].variants[1].opponents[1].goal": "opponent of the variant is invalid",
+	"versions[1].variants[1].tasks[5].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[5].kind":                             "carries something its kind does not take",
+	"versions[1].variants[1].tasks[5].content":                          "content of the theory task is invalid",
+	"versions[1].variants[1].tasks[5].content[1].type":                  "content[1].doc",
+	"versions[1].variants[1].tasks[5].content[1].doc":                   "content[1].doc",
+	"versions[1].variants[1].tasks[5].content[2].type":                  "content[2].title",
+	"versions[1].variants[1].tasks[5].content[2].provider":              "content[2].provider",
+	"versions[1].variants[1].tasks[5].content[2].video_id":              "content[2].video_id",
+	"versions[1].variants[1].tasks[6].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[6].description":                      "task description is required before publication",
+	"versions[1].variants[1].tasks[6].difficulty":                       "task difficulty is invalid",
+	"versions[1].variants[1].tasks[6].check":                            "a task needs exactly one check",
+	"versions[1].variants[1].tasks[6].check.answer":                     "a task needs exactly one check",
+	"versions[1].variants[1].tasks[6].check.answer.type":                "check.answer.type: required",
+	"versions[1].variants[1].tasks[6].check.answer.pairs":               "check.answer.pairs",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[1].left":       "check.answer.pairs[1]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[1].right":      "check.answer.pairs[1]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[2].left":       "check.answer.pairs[2]",
+	"versions[1].variants[1].tasks[6].check.answer.pairs[2].right":      "check.answer.pairs[2]",
+	"versions[1].variants[1].tasks[6].check.answer.distractors[1].text": "check.answer.distractors[1]",
+	"versions[1].variants[1].tasks[7].name":                             "task name must be 3-50 characters",
+	"versions[1].variants[1].tasks[7].description":                      "task description is required before publication",
+	"versions[1].variants[1].tasks[7].difficulty":                       "task difficulty is invalid",
+	"versions[1].variants[1].tasks[7].check":                            "a task needs exactly one check",
+	"versions[1].variants[1].tasks[7].check.answer":                     "a task needs exactly one check",
+	"versions[1].variants[1].tasks[7].check.answer.type":                "check.answer.type: required",
+	"versions[1].variants[1].opponents[1].role":                         "opponent of the variant is invalid",
+	"versions[1].variants[1].opponents[1].band":                         "opponent of the variant is invalid",
+	"versions[1].variants[1].opponents[1].goal":                         "opponent of the variant is invalid",
 	"schema":                                "schema",
 	"exercise":                              "module name",
 	"exercise.name":                         "module name",
@@ -591,7 +620,9 @@ func TestExampleArchive_ListsAllEnumValues(t *testing.T) {
 			"steps",
 			"near_solution",
 		},
-		"versions.variants.tasks.check.answer.type":                       {"flag", "text"},
+		"versions.variants.tasks.check.answer.type":                       {"flag", "text", "one", "many", "match"},
+		"versions.variants.tasks.kind":                                    {"practice", "theory"},
+		"versions.variants.tasks.content.type":                            {"text", "image", "video", "embed", "file"},
 		"versions.variants.topology.devices.access.kind":                  {"http", "terminal", "vnc", "rdp"},
 		"versions.variants.topology.devices.access.protocol":              {"http", "https"},
 		"versions.variants.tasks.check.state.conditions.file.type":        {"file", "directory", "symlink"},
@@ -673,7 +704,8 @@ func TestExampleArchive_ImageCommentMentionsComingFileForm(t *testing.T) {
 
 func TestExampleArchive_NoIDs(t *testing.T) {
 	for _, key := range exampleKeys(exampleRoot(t, exampleEntries(t)["exercise.yaml"])) {
-		require.False(t, key.Name == "id" || strings.HasSuffix(key.Name, "_id"), "%s is an id", key.Path)
+		// video_id names a video at its provider, not an object of the platform
+		require.False(t, key.Name == "id" || strings.HasSuffix(key.Name, "_id") && key.Name != "video_id", "%s is an id", key.Path)
 	}
 }
 
@@ -693,7 +725,7 @@ func TestExampleArchive_LinkedVariantMinimal(t *testing.T) {
 	}
 	tasks, ok := linked["tasks"].([]any)
 	require.True(t, ok)
-	require.Len(t, tasks, 4)
+	require.Len(t, tasks, 7)
 	for _, item := range tasks {
 		task, isMap := item.(map[string]any)
 		require.True(t, isMap)
