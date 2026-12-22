@@ -9543,6 +9543,21 @@ func (mr *MockQuerierMockRecorder) ListEventJournal(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventJournal", reflect.TypeOf((*MockQuerier)(nil).ListEventJournal), ctx, arg)
 }
 
+// ListEventJournalLabels mocks base method.
+func (m *MockQuerier) ListEventJournalLabels(ctx context.Context, arg postgres.ListEventJournalLabelsParams) ([]postgres.ListEventJournalLabelsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventJournalLabels", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventJournalLabelsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventJournalLabels indicates an expected call of ListEventJournalLabels.
+func (mr *MockQuerierMockRecorder) ListEventJournalLabels(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventJournalLabels", reflect.TypeOf((*MockQuerier)(nil).ListEventJournalLabels), ctx, arg)
+}
+
 // ListEventLabAccessClients mocks base method.
 func (m *MockQuerier) ListEventLabAccessClients(ctx context.Context, eventTeamID uuid.UUID) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()

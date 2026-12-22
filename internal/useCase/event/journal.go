@@ -186,6 +186,8 @@ type JournalFilter struct {
 	ObjectType string
 	ObjectID   uuid.UUID
 	ActorID    uuid.UUID
+	// WithPeople: name the people of the page (a person's name is shown only to who may see participants).
+	WithPeople bool
 }
 
 // JournalEntryView is one row of the log.
@@ -208,6 +210,9 @@ type JournalEntryView struct {
 type JournalPage struct {
 	Items      []JournalEntryView
 	NextCursor uuid.UUID
+	// Labels name the ids the page shows (teams, tasks, pages, stages, forms and, with WithPeople, people): the log keeps ids only.
+	// An object that is gone, or a person the reader may not see, has none.
+	Labels map[uuid.UUID]string
 }
 
 // ListEventJournal reads the log of one event.
@@ -241,6 +246,11 @@ func (u *EventUseCase) ListEventJournal(ctx context.Context, eventID uuid.UUID, 
 			ObjectID: row.ObjectID, ObjectLabel: row.ObjectLabel, Before: row.Before, After: row.After, Reason: row.Reason,
 		})
 	}
+	labels, err := u.journal.Labels(ctx, eventID, journalLabelIDs(page.Items), f.WithPeople)
+	if err != nil {
+		return JournalPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to name the objects of the event journal").Err()
+	}
+	page.Labels = labels
 	return page, nil
 }
 
