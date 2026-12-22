@@ -66,6 +66,8 @@ value, not shown":
 |---|---|---|
 | `NEXT_PUBLIC_MAIN_SITE_URL` | no | `https://` URL of the main site. Set: the logo leads there. Empty: the logo leads to `/` of this site. |
 | `NEXT_PUBLIC_COOKIES_URL` | no | `https://` URL of the Cookie Policy. Empty: no link in the cookie banner. |
+| `NEXT_PUBLIC_TERMS_URL` | no | `https://` URL of the Terms of Use. Empty: the document is named without a link where a sign-in with a code asks to accept it. |
+| `NEXT_PUBLIC_PRIVACY_URL` | no | `https://` URL of the Privacy Policy, the same way. |
 | `NEXT_PUBLIC_SHOW_ICE_DEPARTMENT_SUPPORT` | no | `true` shows the department support line. Default `false`. |
 | `NEXT_PUBLIC_LAB_DOMAINS` | no | Comma list of extra lab base domains (agents with another lab domain), for example `labs.other.example`. The page posts the lab grant form to `<device>-<code>.<lab domain>`, so the CSP `form-action` allows `https://*.labs.<DOMAIN>` and `https://*.<each entry>`. Entries that are not plain domain names are ignored. |
 

@@ -9,7 +9,7 @@ export const EVENT_ID = env("CONTRACT_EVENT_ID");
 export const TAG = env("CONTRACT_TAG");
 const API = new URL(env("CONTRACT_API"));
 const accounts = JSON.parse(fs.readFileSync(env("CONTRACT_ACCOUNTS"), "utf8"));
-const COOKIE_NAME: string = accounts.cookieName;
+export const COOKIE_NAME: string = accounts.cookieName;
 
 export const names = ["org", "jury", "p1", "p2", "p3"] as const;
 export type Actor = (typeof names)[number] | "anon";

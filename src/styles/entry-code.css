@@ -1,0 +1,12 @@
+/* Sign-in with an organizer's code: the window, the step after it and the code the organizer reads out. */
+.event-signin__code{font-family:var(--ib-mono,ui-monospace,monospace);font-size:24px;letter-spacing:.12em;text-align:center;text-transform:uppercase;height:56px}
+.event-signin__code::placeholder{color:var(--ib-faint,var(--ib-dim));opacity:.6}
+.event-signin__account,.event-signin__leave{justify-self:center;align-self:center}
+.event-signin__leave{display:flex;margin:var(--ib-4) auto 0}
+.event-signin__account{text-align:center}
+.event-signin__documents{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13);line-height:1.5}
+.event-signin-issued{display:grid;place-items:center;align-content:center;gap:var(--ib-2);min-height:152px}
+.event-signin-issued__code{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ib-4);margin:0;color:var(--ib-ink);font-family:var(--ib-mono,ui-monospace,monospace);font-size:clamp(32px,10vw,44px);font-weight:700;line-height:1.1;letter-spacing:.08em}
+.event-signin-issued__code span{white-space:nowrap}
+.event-signin-issued__until{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-manage-signin-code .event-manage-field small{display:block;margin-top:var(--ib-2);color:var(--ib-dim)}
