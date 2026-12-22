@@ -234,13 +234,6 @@ func TestSharedWrong(t *testing.T) {
 		same.Attempts = []m.IntegrityAttempt{igAttempt(a, "ICE{flag}", true, 3*time.Hour), igAttempt(b, "ICE{flag}", true, 4*time.Hour)}
 		require.Empty(t, igDetect(same))
 	})
-	t.Run("a reviewed answer is never a wrong answer: waiting, credited or returned, it is not shared", func(t *testing.T) {
-		reviewed := facts
-		first, second := igAttempt(a, "A text two teams both wrote", false, 2*time.Hour), igAttempt(b, "A text two teams both wrote", false, 3*time.Hour)
-		first.Reviewed, second.Reviewed = true, true
-		reviewed.Attempts = []m.IntegrityAttempt{first, igAttempt(a, "ICE{done}", true, 3*time.Hour), second, igAttempt(b, "ICE{done2}", true, 4*time.Hour)}
-		require.Empty(t, igDetect(reviewed))
-	})
 	t.Run("the right value annulled by a person is no wrong value to compare", func(t *testing.T) {
 		annulled := facts
 		first, second := igAttempt(a, "ICE{static-flag}", false, 2*time.Hour), igAttempt(b, "ICE{static-flag}", false, 3*time.Hour)

@@ -837,9 +837,9 @@ func deliveredIntoLab(
 }
 
 // newTeamCopy is the team's copy of a task with what its answer is judged against: the value issued to the team, the
-// key of the task, or nothing (a person reviews the answer, or the task is only read).
+// key of the task, or nothing (the task is only read).
 func newTeamCopy(eventID, teamID, challengeID uuid.UUID, variantIndex int32, task exerciseModel.Task, snapshot json.RawMessage, expected string, now time.Time) (teamChallengeModel.TeamChallenge, error) {
-	if task.IsTheory() || task.Check.Reviewed != nil {
+	if task.IsTheory() {
 		return teamChallengeModel.NewUnjudged(eventID, teamID, challengeID, variantIndex, snapshot, now)
 	}
 	key, err := eventChallengeModel.AnswerKeyFor(task)

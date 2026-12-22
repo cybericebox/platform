@@ -114,15 +114,8 @@ type (
 	}
 
 	archiveCheckV2 struct {
-		Answer   *archiveAnswerV2   `json:"answer,omitempty"`
-		State    *archiveStateV2    `json:"state,omitempty"`
-		Reviewed *archiveReviewedV2 `json:"reviewed,omitempty"`
-	}
-
-	// archiveReviewedV2: an answer a person reviews (see exerciseModel.ReviewedCheck).
-	archiveReviewedV2 struct {
-		AcceptAutomatically bool   `json:"accept_automatically,omitempty"`
-		InputHint           string `json:"input_hint,omitempty"`
+		Answer *archiveAnswerV2 `json:"answer,omitempty"`
+		State  *archiveStateV2  `json:"state,omitempty"`
 	}
 
 	// archiveAnswerV2: ignore_case and trim are pointers so that naming them on a flag is seen and refused.
@@ -864,22 +857,13 @@ func (c *archiveCheckV2) toDomain(
 	path string,
 	deviceIDs map[string]uuid.UUID,
 ) (exerciseModel.Check, error) {
-	if c == nil || (c.Answer == nil && c.State == nil && c.Reviewed == nil) {
+	if c == nil || (c.Answer == nil && c.State == nil) {
 		return exerciseModel.Check{}, nil // a draft may be incomplete; the publish check asks for exactly one
 	}
-	named := 0
-	for _, set := range []bool{c.Answer != nil, c.State != nil, c.Reviewed != nil} {
-		if set {
-			named++
-		}
-	}
-	if named > 1 {
+	if c.Answer != nil && c.State != nil {
 		return exerciseModel.Check{}, archiveInvalid(
-			path + " must hold exactly one of answer, state and reviewed",
+			path + " must hold exactly one of answer and state",
 		)
-	}
-	if c.Reviewed != nil {
-		return exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{AcceptAutomatically: c.Reviewed.AcceptAutomatically, InputHint: c.Reviewed.InputHint}}, nil
 	}
 	if c.Answer != nil {
 		answer, err := c.Answer.toDomain(path + ".answer")
@@ -1375,9 +1359,6 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 // exportCheckV2 writes the check of a task; a task with no check at all (an unfinished draft) writes none.
 func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 	out := &archiveCheckV2{}
-	if r := check.Reviewed; r != nil {
-		out.Reviewed = &archiveReviewedV2{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
-	}
 	if a := check.Answer; a != nil {
 		answer := &archiveAnswerV2{
 			Type:      a.Type,
@@ -1428,7 +1409,7 @@ func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 		}
 		out.State = state
 	}
-	if out.Answer == nil && out.State == nil && out.Reviewed == nil {
+	if out.Answer == nil && out.State == nil {
 		return nil
 	}
 	return out

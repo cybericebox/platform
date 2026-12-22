@@ -129,15 +129,8 @@ func schemaTask2(g *schemaGenerator, limits exerciseModel.DocumentLimits) {
 	task["else"] = object{"properties": object{"content": object{"maxItems": 0}}}
 
 	check := g.defs["archiveCheckV2"].(object)
-	check["description"] = "at most one of answer, state and reviewed; publication requires exactly one in every practice task"
-	var pairs []any
-	for _, pair := range [][]string{{"answer", "state"}, {"answer", "reviewed"}, {"state", "reviewed"}} {
-		pairs = append(pairs, object{"not": object{"required": pair}})
-	}
-	check["allOf"] = pairs
-
-	g.defs["archiveReviewedV2"].(object)["properties"].(object)["input_hint"] =
-		object{"type": "string", "maxLength": limits.InputHint, "pattern": schemaOneLine}
+	check["description"] = "at most one of answer and state; publication requires exactly one in every practice task"
+	check["allOf"] = []any{object{"not": object{"required": []string{"answer", "state"}}}}
 }
 
 // schemaContent2 is one block of a theory task: the keys and the requirements of each type.
