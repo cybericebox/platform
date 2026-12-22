@@ -18,23 +18,24 @@ type FunnelCard = {
     median: number | null;
 };
 
-// The three cards of “Communications”: stage counts, the conversion and the
+// The three funnel cards of «Підсумки»: stage counts, the conversion and the
 // median time. A missing rate or median is «—», never a zero.
-export function funnelCards(funnels: Funnels): FunnelCard[] {
+export function funnelCards(funnels: Funnels, teamMode = true): FunnelCard[] {
+    const hint = (card: string) => t(teamMode ? `manage.analytics.funnels.${card}.hint` : `manage.analytics.funnels.${card}.hintSolo`);
     const {Invitations: invitations, Registration: registration, Applications: applications} = funnels;
     return [
         {
-            key: "invitations", title: t("manage.analytics.funnels.invitations.title"), hint: t("manage.analytics.funnels.invitations.hint"),
+            key: "invitations", title: t("manage.analytics.funnels.invitations.title"), hint: hint("invitations"),
             stages: [{label: t("manage.analytics.funnels.invitations.sent"), value: invitations.Sent}, {label: t("manage.analytics.funnels.invitations.accepted"), value: invitations.Accepted}],
             rate: invitations.AcceptRate, median: invitations.MedianAcceptSeconds,
         },
         {
-            key: "registration", title: t("manage.analytics.funnels.registration.title"), hint: t("manage.analytics.funnels.registration.hint"),
+            key: "registration", title: t("manage.analytics.funnels.registration.title"), hint: hint("registration"),
             stages: [{label: t("manage.analytics.funnels.registration.started"), value: registration.Started}, {label: t("manage.analytics.funnels.registration.completed"), value: registration.Completed}],
             rate: registration.CompletionRate, median: null,
         },
         {
-            key: "applications", title: t("manage.analytics.funnels.applications.title"), hint: t("manage.analytics.funnels.applications.hint"),
+            key: "applications", title: t("manage.analytics.funnels.applications.title"), hint: hint("applications"),
             stages: [{label: t("manage.analytics.funnels.applications.submitted"), value: applications.Submitted}, {label: t("manage.analytics.funnels.applications.decided"), value: applications.Decided}],
             rate: applications.DecidedRate,
             extra: [t("manage.analytics.funnels.applications.approved", {rate: formatRate(applications.ApprovedRate)}), t("manage.analytics.funnels.applications.rejected", {rate: formatRate(applications.RejectedRate)})],
@@ -43,9 +44,9 @@ export function funnelCards(funnels: Funnels): FunnelCard[] {
     ];
 }
 
-export function AnalyticsFunnels({funnels}: {funnels: Funnels}) {
+export function AnalyticsFunnels({funnels, teamMode = true}: {funnels: Funnels; teamMode?: boolean}) {
     return <section className="event-analytics-stats" aria-label={t("manage.analytics.funnels.label")}>
-        {funnelCards(funnels).map(card => <div key={card.key} className="event-analytics-stat event-analytics-funnel" data-testid={`funnel-${card.key}`}>
+        {funnelCards(funnels, teamMode).map(card => <div key={card.key} className="event-analytics-stat event-analytics-funnel" data-testid={`funnel-${card.key}`}>
             <div className="event-analytics-stat__label">
                 <span>{card.title}</span>
                 <EventTooltip help content={card.hint}>{id => <button className="event-brand-help" type="button" aria-label={t("manage.fields.aboutField", {title: card.title})} aria-describedby={id}><CircleHelp size={14} /></button>}</EventTooltip>

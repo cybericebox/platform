@@ -8,11 +8,10 @@ vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({ev
 vi.mock("echarts-for-react", () => ({default: ({option}: {option: {series: {data: unknown[]}[]}}) => <div data-testid="chart" data-points={option.series[0].data.length} />}));
 vi.mock("@/utils/origins", async original => ({...(await original() as object), apiOrigin: "https://api.test", requireApiOrigin: () => "https://api.test"}));
 
-import {AnalyticsCommunications} from "./AnalyticsCommunications";
-import {AnalyticsParticipants, filterDropOff} from "./AnalyticsParticipants";
-import {funnelRows, notificationTypeLabel} from "./peopleModel";
+import {filterDropOff, ParticipantsSections} from "./AnalyticsParticipants";
+import {funnelRows} from "./peopleModel";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); event.Participation = 1; });
 
 function participants(extra: Record<string, unknown> = {}) {
     return {
@@ -56,7 +55,7 @@ function renderWith(node: React.ReactNode) {
 describe("Participants", () => {
     it("shows the funnel, registrations, team fill, answers and the drop-off list", async () => {
         const calls = mockApi(participants());
-        renderWith(<AnalyticsParticipants />);
+        renderWith(<ParticipantsSections tiles />);
         await screen.findByRole("region", {name: "Ключові числа"});
         const funnel = screen.getByRole("region", {name: "Воронка участі"});
         expect(within(funnel).getByTestId("chart").getAttribute("data-points")).toBe("6");
@@ -78,7 +77,7 @@ describe("Participants", () => {
 
     it("searches the drop-off list and says so when nobody matches", async () => {
         mockApi(participants());
-        renderWith(<AnalyticsParticipants />);
+        renderWith(<ParticipantsSections tiles />);
         await screen.findByRole("region", {name: "Ключові числа"});
         const dropoff = screen.getByRole("region", {name: "Затверджені без жодної спроби"});
         fireEvent.change(within(dropoff).getByRole("searchbox"), {target: {value: "zzz"}});
@@ -89,62 +88,25 @@ describe("Participants", () => {
     });
 
     it("leaves out team fill for an individual event and shows empty states in place", async () => {
+        event.Participation = 0;
         mockApi(participants({
-            TeamMode: false, Funnel: [{Stage: "registered", Count: 0}], Registrations: {Days: [], Total: 0},
+            TeamMode: false, Funnel: [{Stage: "registered", Count: 0}, {Stage: "in_team", Count: 0}], Registrations: {Days: [], Total: 0},
             Answers: {Respondents: 0, Questions: []}, DropOff: {Total: 0, Rows: []},
         }));
-        renderWith(<AnalyticsParticipants />);
+        renderWith(<ParticipantsSections tiles />);
         await screen.findByRole("region", {name: "Ключові числа"});
         const funnel = screen.getByRole("region", {name: "Воронка участі"});
         expect(within(funnel).getByText("Ще немає учасників")).toBeTruthy();
         expect(screen.queryByRole("region", {name: "Заповнення команд"})).toBeNull();
+        expect(within(screen.getByRole("region", {name: "Затверджені без жодної спроби"})).queryByRole("columnheader", {name: "Команда"})).toBeNull();
         expect(within(screen.getByRole("region", {name: "Відповіді на форму реєстрації"})).getByText("Форма реєстрації порожня або на неї ще ніхто не відповів")).toBeTruthy();
         expect(within(screen.getByRole("region", {name: "Затверджені без жодної спроби"})).getByText("Усі затверджені учасники вже пробували завдання")).toBeTruthy();
     });
 
     it("shows a load error with a retry", async () => {
         mockApi(null, 500);
-        renderWith(<AnalyticsParticipants />);
+        renderWith(<ParticipantsSections tiles />);
         expect((await screen.findAllByRole("button", {name: "Спробувати ще раз"})).length).toBeGreaterThan(0);
-    });
-});
-
-describe("Communications", () => {
-    const body = {
-        Totals: {Type: "", EmailSent: 10, EmailErrors: 2, InAppSent: 8, InAppErrors: 0, InAppCreated: 8, InAppRead: 6, ReadRate: 0.75},
-        Types: [
-            {Type: "participant.event.finished", EmailSent: 10, EmailErrors: 2, InAppSent: 8, InAppErrors: 0, InAppCreated: 8, InAppRead: 6, ReadRate: 0.75},
-            {Type: "custom.thing", EmailSent: 0, EmailErrors: 0, InAppSent: 0, InAppErrors: 0, InAppCreated: 0, InAppRead: 0, ReadRate: null},
-        ],
-        Forms: [
-            {ID: "f1", Title: "Реєстрація", Registration: true, Enabled: true, Assigned: 0, Completed: 0, Answers: 40, CompletionRate: null},
-            {ID: "f2", Title: "Відгук", Registration: false, Enabled: true, Assigned: 20, Completed: 5, Answers: 5, CompletionRate: 0.25},
-        ],
-        Period: {From: null, To: null},
-    };
-
-    it("shows the totals, the types table and the form completion", async () => {
-        const calls = mockApi(body);
-        renderWith(<AnalyticsCommunications />);
-        const stats = await screen.findByRole("region", {name: "Ключові числа"});
-        expect(within(stats).getByText("Прочитано 6 із 8")).toBeTruthy();
-        expect(within(stats).getByText("75%")).toBeTruthy();
-        const types = screen.getByRole("region", {name: "Листи й сповіщення"});
-        expect(within(types).getByText("Захід завершено")).toBeTruthy();
-        expect(within(types).getByText("custom.thing", {selector: "strong"})).toBeTruthy();
-        expect(within(types).getByText("6 / 8 (75%)")).toBeTruthy();
-        const forms = screen.getByRole("region", {name: "Опитування й форми"});
-        expect(within(forms).getByText("Форма реєстрації")).toBeTruthy();
-        expect(within(forms).getByText("25%")).toBeTruthy();
-        expect(calls.some(url => url.endsWith("/manage/analytics/communications"))).toBe(true);
-    });
-
-    it("says so, inside the blocks, when nothing was sent", async () => {
-        mockApi({...body, Totals: {...body.Totals, EmailSent: 0, EmailErrors: 0, InAppSent: 0, InAppCreated: 0, InAppRead: 0, ReadRate: null}, Types: [], Forms: []});
-        renderWith(<AnalyticsCommunications />);
-        await screen.findByRole("region", {name: "Ключові числа"});
-        expect(within(screen.getByRole("img", {name: "Розсилки за типами"})).getByText("У цей період нічого не надсилали")).toBeTruthy();
-        expect(within(screen.getByRole("region", {name: "Опитування й форми"})).getByText("У заході ще немає форм")).toBeTruthy();
     });
 });
 
@@ -163,9 +125,4 @@ describe("people model", () => {
         expect(filterDropOff(rows, "")).toHaveLength(2);
     });
 
-    it("labels a notification type with its settings title, else the code", () => {
-        expect(notificationTypeLabel("participant.event.finished")).toBe("Захід завершено");
-        expect(notificationTypeLabel("x.y")).toBe("x.y");
-        expect(notificationTypeLabel("")).toBe("Без типу");
-    });
 });

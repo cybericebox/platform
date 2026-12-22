@@ -1,7 +1,6 @@
-"use client";
+import {redirect} from "next/navigation";
 
-import {AnalyticsCommunications} from "@/components/event/manage/analytics/AnalyticsCommunications";
-
-export default function AnalyticsCommunicationsPage() {
-    return <AnalyticsCommunications />;
+// “Communications” moved; an old link keeps working.
+export default function AnalyticsOldPage() {
+    redirect("/manage/mail-journal");
 }

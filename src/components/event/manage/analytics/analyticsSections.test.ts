@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 import {describe, expect, it} from "vitest";
 import {clampThresholds, defaultIntegrityFilters, integrityExportPath, integrityJournalHref, integrityKinds, integrityPageHref, integrityQuery, thresholdsEqual, type IntegritySignal, type IntegrityThresholds} from "@/api/manageAnalyticsIntegrity";
-import type {AnalyticsReport} from "@/api/manageAnalyticsReport";
 import {journalFiltersFromParams} from "../journalViews";
 import {formatBytes, formatCpu, formatDuration, noValue} from "./analyticsFormat";
 import {emptyFlagIndex, attemptMarker, flagOf, indexFlags, kindLabel, kindReason, levelLabel, markerTooltip, signalEvidence} from "./integrityModel";
 import {loadThresholds, saveThresholds} from "./integrityThresholds";
-import {bucketedActivity} from "./reportCharts";
 
 const defaults: IntegrityThresholds = {FloorSeconds: {elementary: 0, trivial: 5, easy: 20, medium: 60, hard: 120, insane: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
 const challenge = "01a0d498-32b3-7a38-8355-30cc209f56ab";
@@ -174,21 +172,3 @@ describe("journal flags", () => {
         for (const kind of integrityKinds) expect(kindReason(kind)).not.toContain("manage.analytics.integrity.reason");
     });
 });
-
-describe("report activity", () => {
-    const report = (points: {At: string; Attempts: number; Solves: number}[]) => ({Series: points.map(point => ({...point, Correct: 0, Opens: 0}))}) as unknown as AnalyticsReport;
-
-    it("keeps 5-minute points for a short event", () => {
-        const buckets = bucketedActivity(report([{At: "2026-09-29T10:00:00.000Z", Attempts: 1, Solves: 0}, {At: "2026-09-29T10:05:00.000Z", Attempts: 2, Solves: 1}]));
-        expect(buckets.map(bucket => bucket.attempts)).toEqual([1, 2]);
-    });
-
-    it("folds a long event into hours", () => {
-        const buckets = bucketedActivity(report([
-            {At: "2026-09-29T00:00:00.000Z", Attempts: 1, Solves: 0}, {At: "2026-09-29T00:35:00.000Z", Attempts: 2, Solves: 1}, {At: "2026-09-29T18:00:00.000Z", Attempts: 4, Solves: 0},
-        ]));
-        expect(buckets).toHaveLength(2);
-        expect(buckets[0]).toMatchObject({attempts: 3, solves: 1});
-    });
-});
-

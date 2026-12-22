@@ -13,7 +13,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 vi.mock("@/api/csvDownload", async original => ({...(await original() as object), downloadManageFile: download}));
 
 import {AnalyticsIntegrity} from "./AnalyticsIntegrity";
-import {AnalyticsReport} from "./AnalyticsReport";
+import {AnalyticsSummary} from "./AnalyticsSummary";
 
 // jsdom has no modal dialogs.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -384,23 +384,24 @@ function report(extra: Record<string, unknown> = {}) {
     };
 }
 
-describe("Event report", () => {
+describe("Summary", () => {
     it("waits for the finish and offers nothing to print or download", async () => {
         mockApi({report: {Available: false, EventName: "Cyber Cup", StartAt: past, FinishAt: null, GeneratedAt: past, Participants: {Registered: 0, Approved: 0, Pending: 0, Invited: 0, Active: 0}, Teams: {Total: 0, Admitted: 0, Incomplete: 0},
             Tasks: 0, Attempts: 0, Correct: 0, Solves: 0, HintsOpened: 0, HintPoints: 0}});
-        renderWith(<AnalyticsReport />);
-        expect(await screen.findByText("Звіт буде доступний після завершення заходу")).toBeTruthy();
+        renderWith(<AnalyticsSummary />);
+        expect(await screen.findByRole("region", {name: "Воронка участі"})).toBeTruthy();
+        expect(screen.queryByRole("region", {name: "Підсумковий рейтинг"})).toBeNull();
         expect((screen.getByRole("button", {name: /Друк/}) as HTMLButtonElement).disabled).toBe(true);
         expect((screen.getByRole("button", {name: /Таблиці/}) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it("shows the numbers, funnels, ranking and tasks of a finished event", async () => {
         mockApi({report: report()});
-        renderWith(<AnalyticsReport />);
+        renderWith(<AnalyticsSummary />);
         expect(await screen.findByRole("heading", {name: "Cyber Cup"})).toBeTruthy();
         const numbers = screen.getByRole("region", {name: "Ключові числа заходу"});
         expect(within(numbers).getByText("Правильних: 10 (25%)")).toBeTruthy();
-        expect(screen.getAllByTestId("chart").length).toBeGreaterThanOrEqual(4);
+        expect(screen.getAllByTestId("chart").length).toBeGreaterThanOrEqual(3);
         const ranking = screen.getByRole("region", {name: "Підсумковий рейтинг"});
         expect(within(ranking).getByText("Blue")).toBeTruthy();
         expect(within(ranking).getByText("Учасників: 3")).toBeTruthy();
@@ -411,7 +412,7 @@ describe("Event report", () => {
     it("prints and downloads the ZIP of tables", async () => {
         mockApi({report: report()});
         const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
-        renderWith(<AnalyticsReport />);
+        renderWith(<AnalyticsSummary />);
         await screen.findByRole("heading", {name: "Cyber Cup"});
         fireEvent.click(screen.getByRole("button", {name: /Друк/}));
         expect(print).toHaveBeenCalledTimes(1);

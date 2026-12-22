@@ -13,10 +13,9 @@ import {t} from "@/i18n/t";
 import type {ChartState} from "./analyticsModel";
 import {AnalyticsBlock, AnalyticsTableExport} from "./AnalyticsBlock";
 import {AnalyticsChart} from "./AnalyticsChart";
-import {AnalyticsPage} from "./AnalyticsPage";
-import {AnalyticsPeriodFilter} from "./AnalyticsPeriodFilter";
 import {AnalyticsStat, AnalyticsStatGrid} from "./AnalyticsStat";
-import {useAnalyticsPeriod} from "./useAnalyticsPeriod";
+import {wholeEvent, type AnalyticsPeriod} from "@/api/manageAnalytics";
+import {useModeText} from "./modeText";
 import {
     bucketLabel, fillChartOption, fillHasData, funnelChartOption, funnelHasData, questionChartOption, questionHasData,
     questionShape, registrationsChartOption, registrationsHaveData,
@@ -59,8 +58,9 @@ function QuestionCard({question, event, respondents}: {question: AnalyticsQuesti
     </article>;
 }
 
-function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: unknown; data?: Participants["DropOff"]; state: "loading" | "error" | "ready"; onRetry: () => void; period: ReturnType<typeof useAnalyticsPeriod>["period"]; eventID: string}) {
+function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: unknown; data?: Participants["DropOff"]; state: "loading" | "error" | "ready"; onRetry: () => void; period: AnalyticsPeriod; eventID: string}) {
     const {event} = useManager();
+    const {teamMode, tm} = useModeText();
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(MANAGE_PAGE_SIZES[0]);
@@ -77,12 +77,12 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
             <ManageTable event={event} state={tableState} loadingLabel={t("manage.analytics.people.dropoff.loading")} errorMessage={t("manage.analytics.people.dropoff.loadFailed")} onRetry={onRetry} error={error}
                 emptyMessage={search ? t("manage.analytics.people.dropoff.emptyFiltered") : t("manage.analytics.people.dropoff.empty")}
                 toolbar={<>
-                    <ManageTableSearch value={search} label={t("manage.analytics.people.dropoff.search")} onChange={value => {setSearch(value); setPage(1);}} />
+                    <ManageTableSearch value={search} label={tm("manage.analytics.people.dropoff.search")} onChange={value => {setSearch(value); setPage(1);}} />
                     {cut && <span className="event-analytics-people__note">{t("manage.analytics.people.dropoff.cut", {shown: data.Rows.length, total: data.Total})}</span>}
                 </>}
                 head={<tr>
                     <th scope="col">{t("manage.analytics.people.dropoff.col.participant")}</th>
-                    <th scope="col">{t("manage.analytics.people.dropoff.col.team")}</th>
+                    {teamMode && <th scope="col">{t("manage.analytics.people.dropoff.col.team")}</th>}
                     <th scope="col">{t("manage.analytics.people.dropoff.col.registered", {offset})}</th>
                     <th scope="col">{t("manage.analytics.people.dropoff.col.approved", {offset})}</th>
                     <th scope="col" className="ib-num">{t("manage.analytics.people.dropoff.col.opened")}</th>
@@ -90,7 +90,7 @@ function DropOffTable({data, state, onRetry, error, period, eventID}: {error?: u
                 footer={<ManageTablePagination event={event} page={current} pageSize={pageSize} total={matching.length} hasNext={current < pages} onPrevious={() => setPage(current - 1)} onNext={() => setPage(current + 1)} onPageSize={size => {setPageSize(size); setPage(1);}} />}>
                 <tbody>{rows.map(row => <tr key={row.UserID}>
                     <td><div className="event-manage-table__person"><strong>{row.Name || row.Email}</strong>{row.Name && <small>{row.Email}</small>}</div></td>
-                    <td>{row.TeamName || <span className="event-manage-table__dim">{t("manage.analytics.people.dropoff.noTeam")}</span>}</td>
+                    {teamMode && <td>{row.TeamName || <span className="event-manage-table__dim">{t("manage.analytics.people.dropoff.noTeam")}</span>}</td>}
                     <td className="event-manage-table__nowrap"><time dateTime={row.RegisteredAt}>{dateTime.format(new Date(row.RegisteredAt))}</time></td>
                     <td className="event-manage-table__nowrap">{row.ApprovedAt ? <time dateTime={row.ApprovedAt}>{dateTime.format(new Date(row.ApprovedAt))}</time> : <span className="event-manage-table__dim">—</span>}</td>
                     <td className="ib-num">{number.format(row.OpenedTasks)}</td>
@@ -121,16 +121,16 @@ function IncompleteTeamsTable({data, state, onRetry, error}: {error?: unknown; d
     </div>;
 }
 
-// “Participants and registration” (§6.2): the participation funnel, registrations per
-// day and channel, team fill, the registration form answers and the list of
-// approved participants who never attempted a task.
-export function AnalyticsParticipants() {
+// Who came and where they stopped: the participation funnel, registrations per day and channel, team fill, the
+// registration form answers and the approved participants who never attempted a task. `tiles`: the counters on top
+// (after the finish the report has its own).
+export function ParticipantsSections({tiles}: {tiles: boolean}) {
     const {event} = useManager();
     const eventID = event.EventID;
-    const filter = useAnalyticsPeriod();
+    const period = wholeEvent;
     const query = useQuery({
-        queryKey: ["event-analytics-participants", eventID, filter.period.from, filter.period.to],
-        queryFn: () => getAnalyticsParticipants(eventID, filter.period),
+        queryKey: ["event-analytics-participants", eventID, period.from, period.to],
+        queryFn: () => getAnalyticsParticipants(eventID, period),
         refetchInterval: PARTICIPANTS_POLL_SECONDS * 1000,
         refetchOnWindowFocus: false,
         placeholderData: keepPreviousData,
@@ -144,9 +144,11 @@ export function AnalyticsParticipants() {
     const registered = data?.Funnel.find(stage => stage.Stage === "registered")?.Count ?? 0;
     const approved = data?.Funnel.find(stage => stage.Stage === "approved")?.Count ?? 0;
 
-    return <AnalyticsPage title={t("manage.analytics.section.participants.title")} description={t("manage.analytics.section.participants.description")}
-        filter={<AnalyticsPeriodFilter period={filter} open />}>
-        {data && <AnalyticsStatGrid label={t("manage.analytics.stats.label")}>
+    // An individual event has no step of joining a team.
+    const funnel = (data?.Funnel ?? []).filter(stage => teamMode || stage.Stage !== "in_team");
+
+    return <>
+        {tiles && data && <AnalyticsStatGrid label={t("manage.analytics.stats.label")}>
             <AnalyticsStat label={t("manage.analytics.stat.registered")} value={number.format(registered)} hint={t("manage.analytics.stat.registeredHint")} />
             <AnalyticsStat label={t("manage.analytics.stat.approved")} value={number.format(approved)} hint={t("manage.analytics.stat.approvedHint")} />
             {teamMode && <AnalyticsStat label={t("manage.analytics.people.stat.teams")} value={number.format(data.Teams.Total)} note={t("manage.analytics.people.stat.teamsNote", {incomplete: data.Teams.Incomplete.length})} hint={t("manage.analytics.stat.teamsHint")} />}
@@ -155,19 +157,19 @@ export function AnalyticsParticipants() {
 
         <div className="event-analytics__columns">
             <AnalyticsBlock title={t("manage.analytics.people.funnel.title")} subtitle={t("manage.analytics.people.funnel.subtitle")} hint={t("manage.analytics.people.funnel.hint")}
-                actions={<AnalyticsTableExport eventID={eventID} section="participants" table="funnel" period={filter.period} disabled={!data} />}>
-                <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && funnelHasData(data.Funnel))} option={data && funnelHasData(data.Funnel) ? funnelChartOption(data.Funnel) : undefined}
+                actions={<AnalyticsTableExport eventID={eventID} section="participants" table="funnel" period={period} disabled={!data} />}>
+                <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && funnelHasData(funnel))} option={data && funnelHasData(funnel) ? funnelChartOption(funnel) : undefined}
                     height={340} ariaLabel={t("manage.analytics.people.funnel.title")} emptyMessage={t("manage.analytics.people.funnel.empty")} {...chartLabels} />
             </AnalyticsBlock>
             <AnalyticsBlock title={t("manage.analytics.people.registrations.title")} subtitle={t("manage.analytics.people.registrations.subtitle")} hint={t("manage.analytics.people.registrations.hint")}
-                actions={<AnalyticsTableExport eventID={eventID} section="participants" table="registrations" period={filter.period} disabled={!data} />}>
+                actions={<AnalyticsTableExport eventID={eventID} section="participants" table="registrations" period={period} disabled={!data} />}>
                 <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && registrationsHaveData(data.Registrations))} option={data && registrationsHaveData(data.Registrations) ? registrationsChartOption(data.Registrations) : undefined}
                     height={340} ariaLabel={t("manage.analytics.people.registrations.title")} emptyMessage={t("manage.analytics.people.registrations.empty")} {...chartLabels} />
             </AnalyticsBlock>
         </div>
 
         {teamMode && <AnalyticsBlock title={t("manage.analytics.people.fill.title")} subtitle={data ? t("manage.analytics.people.fill.subtitle", {min: data.Teams.MinSize, max: data.Teams.MaxSize}) : undefined} hint={t("manage.analytics.people.fill.hint")}
-            actions={<AnalyticsTableExport eventID={eventID} section="participants" table="teams" period={filter.period} disabled={!data || data.Teams.Incomplete.length === 0} />}>
+            actions={<AnalyticsTableExport eventID={eventID} section="participants" table="teams" period={period} disabled={!data || data.Teams.Incomplete.length === 0} />}>
             <div className="event-analytics-fill">
                 <AnalyticsChart event={event} state={chartState(query.isPending, data, !!data && fillHasData(data.Teams))} option={data && fillHasData(data.Teams) ? fillChartOption(data.Teams) : undefined}
                     height={320} ariaLabel={t("manage.analytics.people.fill.title")} emptyMessage={t("manage.analytics.people.fill.empty")} {...chartLabels} />
@@ -177,7 +179,7 @@ export function AnalyticsParticipants() {
         </AnalyticsBlock>}
 
         <AnalyticsBlock title={t("manage.analytics.people.answers.title")} subtitle={data ? t("manage.analytics.people.answers.subtitle", {count: data.Answers.Respondents}) : undefined} hint={t("manage.analytics.people.answers.hint")}
-            actions={<AnalyticsTableExport eventID={eventID} section="participants" table="answers" period={filter.period} disabled={!data || data.Answers.Questions.length === 0} />}>
+            actions={<AnalyticsTableExport eventID={eventID} section="participants" table="answers" period={period} disabled={!data || data.Answers.Questions.length === 0} />}>
             {query.isPending && <div className="event-analytics-people__body" style={{minHeight: 240}}><EventLoading event={event} label={t("manage.analytics.people.answers.loading")} /></div>}
             {!query.isPending && !data && <div className="event-analytics-people__body" style={{minHeight: 240}}><EventLoadError message={t("manage.analytics.people.answers.loadFailed")} error={query.error} onRetry={retry} /></div>}
             {data && data.Answers.Questions.length === 0 && <div className="event-analytics-people__body" style={{minHeight: 240}}><EmptyState message={t("manage.analytics.people.answers.empty")} /></div>}
@@ -186,6 +188,6 @@ export function AnalyticsParticipants() {
             </div>}
         </AnalyticsBlock>
 
-        <DropOffTable data={data?.DropOff} state={blockState} onRetry={retry} error={query.error} period={filter.period} eventID={eventID} />
-    </AnalyticsPage>;
+        <DropOffTable data={data?.DropOff} state={blockState} onRetry={retry} error={query.error} period={period} eventID={eventID} />
+    </>;
 }
