@@ -452,7 +452,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.liveSolutionAttempts)
 		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.annulSolve)
 		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
-		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead), nil), h.requireRead, h.listQuestionCorrections)
+		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.listQuestionCorrections)
 		manage.POST("question-corrections/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.previewQuestionCorrection)
 		manage.POST("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.applyQuestionCorrection)
 		manage.PATCH("solution-attempts/:attemptID/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.decideSolutionAttempt)

@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
@@ -357,5 +359,132 @@ func TestCorrection_AHintBoughtAfterTheCorrectedAnswerIsRefunded(t *testing.T) {
 	}
 	if got := f.scores(t)[f.blueID].Points; got != -30 {
 		t.Fatalf("points after the undo = %d, want the price charged again", got)
+	}
+}
+
+// holdQuestion opens a transaction that holds the question row with the given lock, as a transaction in flight would.
+func (f *correctionFixture) holdQuestion(t *testing.T, lock string) pgx.Tx {
+	t.Helper()
+	tx, err := f.db.Pool.Begin(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
+	if _, err = tx.Exec(context.Background(), `SELECT id FROM event_challenges WHERE id = $1 FOR `+lock, f.question); err != nil {
+		t.Fatal(err)
+	}
+	return tx
+}
+
+// settles reports whether a function returns within the time; it is how a wait on a lock is seen.
+func settles(done <-chan struct{}, within time.Duration) bool {
+	select {
+	case <-done:
+		return true
+	case <-time.After(within):
+		return false
+	}
+}
+
+func TestCorrection_AnAnswerStartedBeforeAWithdrawalWaitsForItAndIsRefused(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	// A withdrawal is being made: it holds the question.
+	withdrawal := f.holdQuestion(t, "NO KEY UPDATE")
+	done := make(chan struct{})
+	var submitErr error
+	go func() {
+		defer close(done)
+		_, submitErr = f.submit(t, f.blue, "ICE{one}")
+	}()
+	if settles(done, 400*time.Millisecond) {
+		t.Fatal("an answer must wait for the correction that is being made")
+	}
+	if _, err := withdrawal.Exec(ctx, `INSERT INTO event_question_corrections (id, event_id, event_challenge_id, kind, withdraw_mode, reason, created_by, created_at)
+		VALUES (gen_random_uuid(), $1, $2, 2, 2, 'leaked', $3, now())`, f.eventID, f.question, f.ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := withdrawal.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !settles(done, 5*time.Second) {
+		t.Fatal("the answer must go on once the correction is done")
+	}
+	if !errors.Is(submitErr, eventChallengeModel.ErrQuestionWithdrawn.Err()) {
+		t.Fatalf("the answer that waited = %v, want ErrQuestionWithdrawn", submitErr)
+	}
+	if f.count(t, `SELECT count(*) FROM challenge_attempts WHERE event_team_id = $1`, f.blueID) != 0 {
+		t.Fatal("an answer to a withdrawn question is not stored")
+	}
+}
+
+func TestCorrection_AnAnswerInFlightIsSeenByAnAcceptedAnswerNotLeftWrongForGood(t *testing.T) {
+	f := newCorrectionFixture(t)
+	ctx := context.Background()
+	preview, err := f.uc.PreviewAcceptAnswer(ctx, f.input("ICE{two}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An answer is in flight: it holds the question shared and writes after the preview.
+	inFlight := f.holdQuestion(t, "SHARE")
+	confirm := f.input("ICE{two}")
+	confirm.Fingerprint = preview.Fingerprint
+	done := make(chan struct{})
+	var confirmErr error
+	go func() {
+		defer close(done)
+		_, confirmErr = f.uc.AcceptAnswer(ctx, confirm)
+	}()
+	if settles(done, 400*time.Millisecond) {
+		t.Fatal("the correction must wait for the answers in flight")
+	}
+	if _, err = inFlight.Exec(ctx, `INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at)
+		SELECT gen_random_uuid(), event_id, event_team_id, id, $3, 'ICE{two}', false, now(), now() FROM team_challenges WHERE event_team_id = $1 AND event_challenge_id = $2`, f.blueID, f.question, f.blue); err != nil {
+		t.Fatal(err)
+	}
+	if err = inFlight.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !settles(done, 5*time.Second) {
+		t.Fatal("the correction must go on once the answer is stored")
+	}
+	if !errors.Is(confirmErr, eventChallengeModel.ErrCorrectionChanged.Err()) {
+		t.Fatalf("the correction = %v; it must see the answer that arrived and ask the organizer to look again", confirmErr)
+	}
+	again, err := f.uc.PreviewAcceptAnswer(ctx, f.input("ICE{two}"))
+	if err != nil || again.AttemptsJudged != 1 {
+		t.Fatalf("the next preview = %+v, %v; want the answer that was in flight", again, err)
+	}
+	confirm.Fingerprint = again.Fingerprint
+	if _, err = f.uc.AcceptAnswer(ctx, confirm); err != nil || f.scores(t)[f.blueID].Solved != 1 {
+		t.Fatalf("the answer that was in flight must count: %v, %+v", err, f.scores(t)[f.blueID])
+	}
+}
+
+func TestCorrection_AnswersDoNotWaitForOneAnotherOnTheQuestion(t *testing.T) {
+	f := newCorrectionFixture(t)
+	// One answer is in flight on the question (shared); others go on and finish.
+	f.holdQuestion(t, "SHARE")
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		var wg sync.WaitGroup
+		for i := 0; i < 20; i++ {
+			user := f.blue
+			if i%2 == 1 {
+				user = f.red
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := f.submit(t, user, "ICE{wrong}"); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		wg.Wait()
+	}()
+	if !settles(done, 20*time.Second) {
+		t.Fatal("answers must not wait for an answer in flight on the same question")
 	}
 }

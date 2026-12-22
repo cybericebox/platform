@@ -4,7 +4,7 @@
 # spec: f9690b57175cccafc612b57e33cccb290c06d5ba
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
-+GET /api/events/:id/manage/question-corrections | keys: event.attempts.read @ event(:id) | the log of corrections of broken questions of an event
++GET /api/events/:id/manage/question-corrections | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | the log of corrections of broken questions of an event
 +POST /api/events/:id/manage/question-corrections | keys: event.attempts.update @ event(:id) | correct a broken question: accept one more answer, withdraw it, or undo a correction (owner decision 2026-12-22)
 +POST /api/events/:id/manage/question-corrections/preview | keys: event.attempts.update @ event(:id) | how the places change under a correction of a broken question; changes nothing
 +PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)

@@ -84,6 +84,33 @@ func (q *Queries) CreateQuestionCorrection(ctx context.Context, arg CreateQuesti
 	return err
 }
 
+const getEventChallengeForPreview = `-- name: GetEventChallengeForPreview :one
+SELECT ec.id, ec.event_exercise_id, ec.snapshot
+FROM event_challenges ec
+JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+WHERE ec.id = $1
+  AND ee.event_id = $2
+`
+
+type GetEventChallengeForPreviewParams struct {
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+type GetEventChallengeForPreviewRow struct {
+	ID              uuid.UUID `json:"id"`
+	EventExerciseID uuid.UUID `json:"event_exercise_id"`
+	Snapshot        []byte    `json:"snapshot"`
+}
+
+// The question a preview reads: no lock, a preview never holds up an answer.
+func (q *Queries) GetEventChallengeForPreview(ctx context.Context, arg GetEventChallengeForPreviewParams) (GetEventChallengeForPreviewRow, error) {
+	row := q.db.QueryRow(ctx, getEventChallengeForPreview, arg.ID, arg.EventID)
+	var i GetEventChallengeForPreviewRow
+	err := row.Scan(&i.ID, &i.EventExerciseID, &i.Snapshot)
+	return i, err
+}
+
 const getQuestionCorrection = `-- name: GetQuestionCorrection :one
 SELECT c.id, c.event_id, c.event_challenge_id, c.kind, c.answer, c.withdraw_mode, c.undoes_id, c.reason, c.created_by, c.created_at, EXISTS (SELECT 1 FROM event_question_corrections undo WHERE undo.undoes_id = c.id)::boolean AS undone
 FROM event_question_corrections c
@@ -255,8 +282,15 @@ WHERE tc.event_challenge_id = $1
   AND NOT a.reviewed
   AND e.decision = 0
   AND NOT e.effective_correct
+  -- a superset of what the options of the question accept (case and edge spaces); the exact comparison is made in code
+  AND lower(btrim(e.answer)) = lower(btrim($2::text))
 ORDER BY e.team_challenge_id, e.received_at, e.id
 `
+
+type ListQuestionAttemptsToRejudgeParams struct {
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	Value            string    `json:"value"`
+}
 
 type ListQuestionAttemptsToRejudgeRow struct {
 	ID              uuid.UUID `json:"id"`
@@ -268,8 +302,8 @@ type ListQuestionAttemptsToRejudgeRow struct {
 
 // The answers to a question a person has not ruled on and that are not correct now: they are judged again when an answer is
 // accepted too. A reviewed question is not judged by value, and an answer after a verdict stays as the person decided.
-func (q *Queries) ListQuestionAttemptsToRejudge(ctx context.Context, eventChallengeID uuid.UUID) ([]ListQuestionAttemptsToRejudgeRow, error) {
-	rows, err := q.db.Query(ctx, listQuestionAttemptsToRejudge, eventChallengeID)
+func (q *Queries) ListQuestionAttemptsToRejudge(ctx context.Context, arg ListQuestionAttemptsToRejudgeParams) ([]ListQuestionAttemptsToRejudgeRow, error) {
+	rows, err := q.db.Query(ctx, listQuestionAttemptsToRejudge, arg.EventChallengeID, arg.Value)
 	if err != nil {
 		return nil, err
 	}
@@ -470,6 +504,23 @@ func (q *Queries) LockEventChallengeForCorrection(ctx context.Context, arg LockE
 	var i LockEventChallengeForCorrectionRow
 	err := row.Scan(&i.ID, &i.EventExerciseID, &i.Snapshot)
 	return i, err
+}
+
+const lockEventChallengeShared = `-- name: LockEventChallengeShared :one
+SELECT id
+FROM event_challenges
+WHERE id = $1
+FOR SHARE
+`
+
+// An answer or a hint takes this before it reads whether the question is withdrawn or which answers are accepted too, and
+// before any lab or team row: a correction (which holds the same row for an update) then waits for the ones in flight and
+// those after it see what it did. Answers do not wait for one another.
+func (q *Queries) LockEventChallengeShared(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockEventChallengeShared, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const setCorrectionPreviewSnapshot = `-- name: SetCorrectionPreviewSnapshot :exec

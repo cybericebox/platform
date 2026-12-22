@@ -1,13 +1,16 @@
 package event
 
 import (
+	"errors"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
+	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -56,15 +59,16 @@ type questionCorrectionResponse struct {
 }
 
 type correctionEntryResponse struct {
-	ID          uuid.UUID  `json:"ID"`
-	ChallengeID uuid.UUID  `json:"ChallengeID"`
-	Kind        string     `json:"Kind" enums:"answer,withdraw,undo"`
-	Answer      *string    `json:"Answer"`
-	Mode        *string    `json:"Mode" enums:"keep,void"`
-	UndoesID    *uuid.UUID `json:"UndoesID"`
-	Reason      string     `json:"Reason"`
-	CreatedBy   uuid.UUID  `json:"CreatedBy"`
-	CreatedAt   time.Time  `json:"CreatedAt"`
+	ID          uuid.UUID `json:"ID"`
+	ChallengeID uuid.UUID `json:"ChallengeID"`
+	Kind        string    `json:"Kind" enums:"answer,withdraw,undo"`
+	// Answer is null for a reader without the right to read answers.
+	Answer    *string    `json:"Answer"`
+	Mode      *string    `json:"Mode" enums:"keep,void"`
+	UndoesID  *uuid.UUID `json:"UndoesID"`
+	Reason    string     `json:"Reason"`
+	CreatedBy uuid.UUID  `json:"CreatedBy"`
+	CreatedAt time.Time  `json:"CreatedAt"`
 	// Standing: the correction has not been undone.
 	Standing bool `json:"Standing"`
 }
@@ -90,12 +94,15 @@ func toCorrectionPreviewResponse(p eventUseCase.CorrectionPreview) questionCorre
 	return out
 }
 
-func toCorrectionEntryResponse(c eventChallengeModel.Correction) correctionEntryResponse {
+// toCorrectionEntryResponse leaves the accepted answer null for a caller who may not read answers (an observer).
+func toCorrectionEntryResponse(c eventChallengeModel.Correction, withAnswers bool) correctionEntryResponse {
 	out := correctionEntryResponse{ID: c.ID, ChallengeID: c.EventChallengeID, Kind: correctionKindName(c.Kind), Reason: c.Reason, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, Standing: c.Standing}
 	switch c.Kind {
 	case eventChallengeModel.CorrectionAnswerAdded:
-		answer := c.Answer
-		out.Answer = &answer
+		if withAnswers {
+			answer := c.Answer
+			out.Answer = &answer
+		}
 	case eventChallengeModel.CorrectionWithdrawn:
 		mode := "keep"
 		if c.Mode == eventChallengeModel.WithdrawVoid {
@@ -231,6 +238,17 @@ func (h *Handler) listQuestionCorrections(ctx *gin.Context) {
 		}
 		challengeID = &parsed
 	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	// The accepted values are answers: only who may read answers sees them, the rest of the entry is for every reader.
+	denied := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead)
+	if denied != nil && !errors.Is(denied, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		response.AbortWithError(ctx, denied)
+		return
+	}
 	list, err := h.useCase.ListQuestionCorrections(ctx, eventID, challengeID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -238,7 +256,7 @@ func (h *Handler) listQuestionCorrections(ctx *gin.Context) {
 	}
 	out := make([]correctionEntryResponse, 0, len(list))
 	for _, c := range list {
-		out = append(out, toCorrectionEntryResponse(c))
+		out = append(out, toCorrectionEntryResponse(c, denied == nil))
 	}
 	response.AbortWithData(ctx, out)
 }

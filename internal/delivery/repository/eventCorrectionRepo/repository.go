@@ -20,8 +20,10 @@ type Queries interface {
 	ListStandingAnswerCorrections(context.Context, uuid.UUID) ([]postgres.ListStandingAnswerCorrectionsRow, error)
 	GetStandingWithdrawal(context.Context, uuid.UUID) (postgres.GetStandingWithdrawalRow, error)
 	ListWithdrawnQuestions(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	LockEventChallengeShared(context.Context, uuid.UUID) (uuid.UUID, error)
+	GetEventChallengeForPreview(context.Context, postgres.GetEventChallengeForPreviewParams) (postgres.GetEventChallengeForPreviewRow, error)
 	LockEventChallengeForCorrection(context.Context, postgres.LockEventChallengeForCorrectionParams) (postgres.LockEventChallengeForCorrectionRow, error)
-	ListQuestionAttemptsToRejudge(context.Context, uuid.UUID) ([]postgres.ListQuestionAttemptsToRejudgeRow, error)
+	ListQuestionAttemptsToRejudge(context.Context, postgres.ListQuestionAttemptsToRejudgeParams) ([]postgres.ListQuestionAttemptsToRejudgeRow, error)
 	GetQuestionExpectedValues(context.Context, uuid.UUID) (postgres.GetQuestionExpectedValuesRow, error)
 	SetCorrectionPreviewSnapshot(context.Context) error
 	SetCorrectionPreviewTimeout(context.Context, string) error
@@ -41,6 +43,24 @@ func New(q Queries) *Repository { return &Repository{q: q} }
 type Challenge struct {
 	ID, EventExerciseID uuid.UUID
 	Snapshot            []byte
+}
+
+// LockShared is what an answer or a hint takes first: it waits for a correction that is being made and does not wait for
+// other answers. A question that does not exist is not an error here (the caller reports it where it reads it).
+func (r *Repository) LockShared(ctx context.Context, eventChallengeID uuid.UUID) error {
+	if _, err := r.q.LockEventChallengeShared(ctx, eventChallengeID); err != nil && !repositoryTools.IsObjectNotFoundError(err) {
+		return err
+	}
+	return nil
+}
+
+// Read returns the question without a lock (the preview).
+func (r *Repository) Read(ctx context.Context, eventID, eventChallengeID uuid.UUID) (Challenge, error) {
+	row, err := r.q.GetEventChallengeForPreview(ctx, postgres.GetEventChallengeForPreviewParams{ID: eventChallengeID, EventID: eventID})
+	if err != nil {
+		return Challenge{}, err
+	}
+	return Challenge{ID: row.ID, EventExerciseID: row.EventExerciseID, Snapshot: row.Snapshot}, nil
 }
 
 // Lock locks the question for the length of the transaction: corrections of one question go one at a time.
@@ -166,8 +186,10 @@ type Attempt struct {
 	ReceivedAt                  time.Time
 }
 
-func (r *Repository) AttemptsToRejudge(ctx context.Context, eventChallengeID uuid.UUID) ([]Attempt, error) {
-	rows, err := r.q.ListQuestionAttemptsToRejudge(ctx, eventChallengeID)
+// AttemptsToRejudge lists the answers of a question that may be the value (the comparison under the options of the
+// question is made by the caller).
+func (r *Repository) AttemptsToRejudge(ctx context.Context, eventChallengeID uuid.UUID, value string) ([]Attempt, error) {
+	rows, err := r.q.ListQuestionAttemptsToRejudge(ctx, postgres.ListQuestionAttemptsToRejudgeParams{EventChallengeID: eventChallengeID, Value: value})
 	if err != nil {
 		return nil, err
 	}

@@ -93,6 +93,11 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, err
 	}
 	defer unit.Restore()
+	// The question first, shared with the other answers: a withdrawal or an accepted answer that is being made is waited for,
+	// and the lab and team rows below are taken after it, in the order a correction takes them.
+	if err = eventCorrectionRepo.New(txRepo).LockShared(txCtx, challengeID); err != nil {
+		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the question").Err()
+	}
 	idempotency := requestIdempotencyRepo.New(txRepo)
 	record, created, err := idempotency.Reserve(txCtx, requestIdempotencyRepo.Key{OwnerID: userID, Scope: challengeSubmissionIdempotencyScope, IdempotencyKey: in.IdempotencyKey}, requestHash[:], now, now.Add(24*time.Hour))
 	if err != nil {

@@ -190,11 +190,16 @@ func (u *EventUseCase) runCorrection(ctx context.Context, spec correctionSpec, c
 		challengeID = target.EventChallengeID
 		spec.in.EventChallengeID = challengeID
 	}
-	plan, err := u.planCorrection(txCtx, txRepo, corrections, spec, !commit)
+	// The first reading takes no lock, for the confirmation as for the preview: the question is held, and the teams are
+	// locked, only for the writing.
+	plan, err := u.planCorrection(txCtx, txRepo, corrections, spec, true)
 	if err != nil {
 		return CorrectionPreview{}, uuid.Nil, err
 	}
 	if commit {
+		if _, err = corrections.Lock(txCtx, spec.in.EventID, challengeID); err != nil {
+			return CorrectionPreview{}, uuid.Nil, model.ErrPlatform.WithError(err).WithMessage("Failed to lock the question").Err()
+		}
 		// Only the confirmation locks the teams, in one order (their lab, then the question), and then looks again: what
 		// it is about to change must be what the preview saw.
 		if err = lockCorrectionTargets(txCtx, txRepo, spec.in.EventID, challengeID, plan.targets); err != nil {
@@ -274,7 +279,13 @@ func truncateRunes(s string, n int) string {
 // planCorrection reads what the correction is about and refuses what it cannot be applied to.
 func (u *EventUseCase) planCorrection(ctx context.Context, repo IRepository, corrections *eventCorrectionRepo.Repository, spec correctionSpec, snapshot bool) (correctionPlan, error) {
 	var plan correctionPlan
-	challenge, err := corrections.Lock(ctx, spec.in.EventID, spec.in.EventChallengeID)
+	// The confirmation holds the question for an update (an answer or a hint in flight finishes first, later ones wait); a
+	// preview only reads it.
+	read := corrections.Lock
+	if snapshot {
+		read = corrections.Read
+	}
+	challenge, err := read(ctx, spec.in.EventID, spec.in.EventChallengeID)
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return plan, eventChallengeModel.ErrEventChallengeNotFound.Err()
@@ -356,7 +367,7 @@ func (u *EventUseCase) planAcceptAnswer(ctx context.Context, corrections *eventC
 			return plan, eventChallengeModel.ErrCorrectionNotApplicable.Err()
 		}
 	}
-	attempts, err := corrections.AttemptsToRejudge(ctx, plan.challenge.ID)
+	attempts, err := corrections.AttemptsToRejudge(ctx, plan.challenge.ID, value)
 	if err != nil {
 		return plan, model.ErrPlatform.WithError(err).WithMessage("Failed to list the answers to judge again").Err()
 	}

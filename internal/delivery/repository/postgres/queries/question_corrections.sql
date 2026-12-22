@@ -36,6 +36,23 @@ SELECT id, withdraw_mode, created_by, created_at
 FROM event_question_standing_corrections
 WHERE event_challenge_id = sqlc.arg(event_challenge_id) AND kind = 2;
 
+-- name: LockEventChallengeShared :one
+-- An answer or a hint takes this before it reads whether the question is withdrawn or which answers are accepted too, and
+-- before any lab or team row: a correction (which holds the same row for an update) then waits for the ones in flight and
+-- those after it see what it did. Answers do not wait for one another.
+SELECT id
+FROM event_challenges
+WHERE id = sqlc.arg(id)
+FOR SHARE;
+
+-- name: GetEventChallengeForPreview :one
+-- The question a preview reads: no lock, a preview never holds up an answer.
+SELECT ec.id, ec.event_exercise_id, ec.snapshot
+FROM event_challenges ec
+JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+WHERE ec.id = sqlc.arg(id)
+  AND ee.event_id = sqlc.arg(event_id);
+
 -- name: LockEventChallengeForCorrection :one
 -- Corrections of one question go one at a time; the answer options are read under the same lock.
 SELECT ec.id, ec.event_exercise_id, ec.snapshot
@@ -56,6 +73,8 @@ WHERE tc.event_challenge_id = sqlc.arg(event_challenge_id)
   AND NOT a.reviewed
   AND e.decision = 0
   AND NOT e.effective_correct
+  -- a superset of what the options of the question accept (case and edge spaces); the exact comparison is made in code
+  AND lower(btrim(e.answer)) = lower(btrim(sqlc.arg(value)::text))
 ORDER BY e.team_challenge_id, e.received_at, e.id;
 
 -- name: GetQuestionExpectedValues :one
