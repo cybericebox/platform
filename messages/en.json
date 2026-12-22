@@ -710,6 +710,7 @@
   "manage.attempts.col.answer": "Answer",
   "manage.attempts.col.challenge": "Task",
   "manage.attempts.col.participant": "Participant",
+  "manage.attempts.col.period": "Time",
   "manage.attempts.col.points": "Points",
   "manage.attempts.col.result": "Result",
   "manage.attempts.col.team": "Team · participant",
