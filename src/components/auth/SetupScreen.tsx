@@ -68,7 +68,7 @@ function readDraft(key: string): SetupDraft | null {
 function writeDraft(key: string, draft: SetupDraft) {
   if (!key || typeof window === "undefined") return
   try {
-    // functional storage: the draft is kept only with functional consent
+    // necessary storage: the person typed this text, so it does not depend on the cookie choice
     window.sessionStorage.setItem(key, JSON.stringify(draft))
   } catch {
     // storage full / disabled — non-fatal, drafting is best-effort

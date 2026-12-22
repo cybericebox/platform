@@ -92,7 +92,7 @@ export function ProfileTab({
     }
     const sub = form.watch((values) => {
       try {
-        // drafts are functional storage: written only with functional consent
+        // necessary storage: the person typed this text, so it does not depend on the cookie choice
         sessionStorage.setItem(draftKey, JSON.stringify(values))
       } catch {
         /* ignore */
