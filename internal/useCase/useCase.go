@@ -489,6 +489,8 @@ func NewUseCase(deps Dependencies) *UseCase {
 	eventUC.SetStandInbox(inboxRequests)
 	// A task set shown at the reveal timeout without every team tells the organizers which teams still wait.
 	eventUC.SetRevealTimeoutInbox(inboxRequests)
+	// The teams are told once when a broken question is corrected.
+	eventUC.SetCorrectionInbox(inboxRequests)
 	exerciseUC.SetProposalInbox(inboxRequests)
 	exerciseUC.SetElevationInbox(inboxRequests)
 	exerciseUC.SetImportInbox(inboxRequests)

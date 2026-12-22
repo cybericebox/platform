@@ -274,6 +274,7 @@ type EventUseCase struct {
 	standInbox StandInbox
 	// revealTimeoutInbox raises the organizers' alarm of a task set opened at the reveal timeout; nil sends none.
 	revealTimeoutInbox RevealTimeoutInbox
+	correctionInbox    CorrectionInbox
 	inAppTemplates     *inAppTemplateRepo.Repository
 	exercises          *exerciseRepo.Repository
 	uow                postgres.IUnitOfWorker[IRepository]
@@ -533,6 +534,16 @@ func (u *EventUseCase) SetStandInbox(inbox StandInbox) {
 // (satisfied by inbox.RequestRouter).
 type RevealTimeoutInbox interface {
 	RevealTimedOut(ctx context.Context, alarm inboxUseCase.RevealTimeout) error
+}
+
+// CorrectionInbox tells the teams that a question of theirs was corrected (satisfied by inbox.RequestRouter).
+type CorrectionInbox interface {
+	QuestionCorrected(ctx context.Context, c inboxUseCase.QuestionCorrection) error
+}
+
+// SetCorrectionInbox wires the message about a corrected question after the dispatcher exists; nil sends none.
+func (u *EventUseCase) SetCorrectionInbox(inbox CorrectionInbox) {
+	u.correctionInbox = inbox
 }
 
 // SetRevealTimeoutInbox wires the reveal timeout alarm after the dispatcher exists; nil sends none.

@@ -26,6 +26,9 @@ type questionCorrectionRequest struct {
 	CorrectionID uuid.UUID `json:"CorrectionID"`
 	Reason       string    `json:"Reason"`
 	Fingerprint  string    `json:"Fingerprint"`
+	// Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had
+	// opened a withdrawn question and the teams whose own result changed. false sends nothing.
+	Notify *bool `json:"Notify"`
 }
 
 type correctionTeamChangeResponse struct {
@@ -139,7 +142,7 @@ func (h *Handler) correctionRequest(ctx *gin.Context) (eventUseCase.QuestionCorr
 	case "void":
 		mode = eventChallengeModel.WithdrawVoid
 	}
-	return eventUseCase.QuestionCorrectionInput{EventID: eventID, EventChallengeID: req.ChallengeID, Answer: req.Answer, Mode: mode, Reason: req.Reason, By: claims.UserID, Fingerprint: req.Fingerprint}, req, true
+	return eventUseCase.QuestionCorrectionInput{EventID: eventID, EventChallengeID: req.ChallengeID, Answer: req.Answer, Mode: mode, Reason: req.Reason, By: claims.UserID, Fingerprint: req.Fingerprint, Notify: req.Notify == nil || *req.Notify}, req, true
 }
 
 // previewQuestionCorrection godoc

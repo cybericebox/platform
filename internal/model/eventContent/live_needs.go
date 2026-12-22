@@ -26,6 +26,9 @@ type LiveDataNeeds struct {
 	Tasks bool
 	// TotalTeams: the count of all the teams (a fact).
 	TotalTeams bool
+	// BigTasks: how many questions of every big task each shown team has solved
+	// (the progress columns of a table).
+	BigTasks bool
 	// Facts about the solves, as ready numbers: how many, how many tasks are
 	// solved, the first solve.
 	FactSolves, FactSolvedTasks, FactFirstSolve bool
@@ -93,6 +96,7 @@ func (l LiveLayout) DataNeeds(scene string) LiveDataNeeds {
 			switch widget.Type {
 			case "table":
 				needs.Scoreboard, needs.Tasks = true, true
+				needs.BigTasks = needs.BigTasks || widget.boolProp("showTasks")
 				offset, limit := 0, widget.intProp("limit", 0)
 				if widget.intProp("offset", 0) == 3 {
 					offset = 3
@@ -147,6 +151,13 @@ func (w LiveWidget) intProp(name string, fallback int) int {
 		return fallback
 	}
 	return int(value)
+}
+
+// boolProp reads a switch prop; a missing or malformed one is off.
+func (w LiveWidget) boolProp(name string) bool {
+	var value bool
+	raw, ok := w.Props[name]
+	return ok && json.Unmarshal(raw, &value) == nil && value
 }
 
 // addFactNeeds: the facts a block shows decide what it reads; no list means

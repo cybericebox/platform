@@ -9592,6 +9592,21 @@ func (mr *MockQuerierMockRecorder) ListEventAnswerFiles(ctx, fileIds any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventAnswerFiles", reflect.TypeOf((*MockQuerier)(nil).ListEventAnswerFiles), ctx, fileIds)
 }
 
+// ListEventBigTaskQuestions mocks base method.
+func (m *MockQuerier) ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventBigTaskQuestionsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventBigTaskQuestions", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListEventBigTaskQuestionsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventBigTaskQuestions indicates an expected call of ListEventBigTaskQuestions.
+func (mr *MockQuerierMockRecorder) ListEventBigTaskQuestions(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventBigTaskQuestions", reflect.TypeOf((*MockQuerier)(nil).ListEventBigTaskQuestions), ctx, eventID)
+}
+
 // ListEventBroadcastAudience mocks base method.
 func (m *MockQuerier) ListEventBroadcastAudience(ctx context.Context, arg postgres.ListEventBroadcastAudienceParams) ([]postgres.ListEventBroadcastAudienceRow, error) {
 	m.ctrl.T.Helper()
@@ -13895,6 +13910,21 @@ func (m *MockQuerier) ListTeamSolveAwards(ctx context.Context, eventTeamID uuid.
 func (mr *MockQuerierMockRecorder) ListTeamSolveAwards(ctx, eventTeamID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamSolveAwards", reflect.TypeOf((*MockQuerier)(nil).ListTeamSolveAwards), ctx, eventTeamID)
+}
+
+// ListTeamsMemberUserIDs mocks base method.
+func (m *MockQuerier) ListTeamsMemberUserIDs(ctx context.Context, arg postgres.ListTeamsMemberUserIDsParams) ([]uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTeamsMemberUserIDs", ctx, arg)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTeamsMemberUserIDs indicates an expected call of ListTeamsMemberUserIDs.
+func (mr *MockQuerierMockRecorder) ListTeamsMemberUserIDs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTeamsMemberUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListTeamsMemberUserIDs), ctx, arg)
 }
 
 // ListTeamsThatTookPartInStage mocks base method.

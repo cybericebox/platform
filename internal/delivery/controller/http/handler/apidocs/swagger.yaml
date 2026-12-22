@@ -4251,6 +4251,11 @@ definitions:
         - keep
         - void
         type: string
+      Notify:
+        description: |-
+          Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had
+          opened a withdrawn question and the teams whose own result changed. false sends nothing.
+        type: boolean
       Reason:
         type: string
     type: object
@@ -7578,6 +7583,19 @@ definitions:
       Total:
         type: integer
     type: object
+  eventself.bigTaskResultResponse:
+    properties:
+      FirstTeamID:
+        description: 'FirstTeamID: the team that finished the task first; absent while
+          none did.'
+        type: string
+      ID:
+        type: string
+      Name:
+        type: string
+      Total:
+        type: integer
+    type: object
   eventself.blockingItemResponse:
     properties:
       Blocks:
@@ -8523,6 +8541,12 @@ definitions:
     type: object
   eventself.resultsSnapshotResponse:
     properties:
+      BigTasks:
+        description: 'BigTasks: the big tasks of the progress columns, only when a
+          table shows them.'
+        items:
+          $ref: '#/definitions/eventself.bigTaskResultResponse'
+        type: array
       Display:
         $ref: '#/definitions/eventself.resultsDisplayResponse'
       Facts:
@@ -8578,6 +8602,12 @@ definitions:
         type: integer
       Solved:
         type: integer
+      TaskDone:
+        description: 'TaskDone: the questions solved in every big task of the snapshot''s
+          BigTasks, in the same order; only when a table shows them.'
+        items:
+          type: integer
+        type: array
       TeamID:
         type: string
       TeamName:
@@ -25914,6 +25944,27 @@ paths:
         "204":
           description: No Content
       summary: Reset all owned preview progress and laboratories
+      tags:
+      - participant-preview
+  /events/{id}/manage/participant-preview/selections/{selectionID}/cover:
+    get:
+      parameters:
+      - description: Event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: selectionID
+        in: path
+        name: selectionID
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Download the cover of the big task of a preview selection
       tags:
       - participant-preview
   /events/{id}/manage/participant-preview/selections/{selectionID}/lab:
