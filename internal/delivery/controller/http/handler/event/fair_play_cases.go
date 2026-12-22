@@ -210,7 +210,7 @@ func (h *Handler) getFairPlayCase(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	answers, keyErr := h.readsCaseAnswers(ctx, eventID)
 	if keyErr != nil {
 		response.AbortWithError(ctx, keyErr)
 		return
@@ -281,7 +281,7 @@ func (h *Handler) verdictFairPlayCase(ctx *gin.Context, revise bool) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	answers, keyErr := h.readsCaseAnswers(ctx, eventID)
 	if keyErr != nil {
 		response.AbortWithError(ctx, keyErr)
 		return
@@ -340,6 +340,17 @@ func (h *Handler) holdsJuryRole(ctx *gin.Context, eventID uuid.UUID) bool {
 	}
 	_, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
 	return err == nil && holds
+}
+
+// readsCaseAnswers says whether the card of a case shows the texts of the wrong answers: who holds
+// event.attempts.answers.read at the event. In the gate and compare modes today's gate knows organisers only, so the
+// jury role, which holds that key, is asked for too.
+func (h *Handler) readsCaseAnswers(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
+	allowed, err := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	if err != nil || allowed {
+		return allowed, err
+	}
+	return h.holdsJuryRole(ctx, eventID), nil
 }
 
 // juryView: the caller is a juror who is no organiser, so the cases and reports they may read are the page of the jury's and no

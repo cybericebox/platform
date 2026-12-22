@@ -245,7 +245,7 @@ func (h *Handler) openFairPlayCaseFromReport(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	answers, keyErr := h.holdsEventKey(ctx, eventID, "event.attempts.answers.read", authz.EventAttemptsAnswersRead)
+	answers, keyErr := h.readsCaseAnswers(ctx, eventID)
 	if keyErr != nil {
 		response.AbortWithError(ctx, keyErr)
 		return
