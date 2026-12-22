@@ -35,7 +35,7 @@ func TestCatalogueHasTheKeysOfAppendixA2(t *testing.T) {
 			counts["implicit"]++
 		}
 	}
-	want := map[string]int{"platform": 69, "event": 59, "public": 1, "implicit": 2}
+	want := map[string]int{"platform": 69, "event": 60, "public": 1, "implicit": 2}
 	for kind, n := range want {
 		if counts[kind] != n {
 			t.Errorf("%s keys: got %d, want %d (A.1)", kind, counts[kind], n)
