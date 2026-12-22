@@ -129,7 +129,7 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
 	}
 	// The overall rating of the event (the cumulative rating): one read per revision, cut to the same visibility.
-	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen); err != nil {
+	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen, liveScreen || !policy.manager); err != nil {
 		return ResultsSnapshotView{}, err
 	}
 	if !showRealNames {

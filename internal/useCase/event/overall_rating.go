@@ -3,6 +3,7 @@ package event
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -144,7 +145,7 @@ func movesScore(kind eventResultRepo.ChangeKind) bool {
 // of the scoreboard, cut to what the reader may see (the page rows limit, the own-points setting of the event and of each
 // part, the detail level). nil when no part counts.
 func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores, eventID uuid.UUID, cutoff *time.Time, board []ScoreboardEntryView,
-	settings eventConfigModel.ResultsSettings, vis participantVisibility, own *uuid.UUID, limited bool) (*ResultsRatingView, error) {
+	settings eventConfigModel.ResultsSettings, vis participantVisibility, own *uuid.UUID, limited, hideChosen bool) (*ResultsRatingView, error) {
 	stages, err := scores.stagesAt(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event stages").Err()
@@ -162,7 +163,34 @@ func (u *EventUseCase) ratingSnapshot(ctx context.Context, scores revisionScores
 	if err != nil {
 		return nil, err
 	}
+	if hideChosen {
+		entries = withoutSecretParts(entries, secretParts(stages, at))
+	}
 	return buildRating(entries, stages, board, settings, vis, own, limited), nil
+}
+
+// secretParts are the parts for chosen teams that are not over: a public reader is not told they exist, so neither their names
+// nor the standings in them reach a public table. The overall rating still counts them (it is the same number for everybody).
+func secretParts(stages []eventModel.Stage, at time.Time) map[uuid.UUID]bool {
+	out := map[uuid.UUID]bool{}
+	for _, stage := range stages {
+		if stage.ParticipantsMode == eventModel.ParticipantsChosen && eventModel.StagePhaseAt(&stage, at) != eventModel.StagePhaseClosed {
+			out[stage.ID] = true
+		}
+	}
+	return out
+}
+
+func withoutSecretParts(entries []RatingEntryView, secret map[uuid.UUID]bool) []RatingEntryView {
+	if len(secret) == 0 {
+		return entries
+	}
+	out := make([]RatingEntryView, len(entries))
+	for i, entry := range entries {
+		entry.Parts = slices.DeleteFunc(slices.Clone(entry.Parts), func(part RatingPartView) bool { return secret[part.PartID] })
+		out[i] = entry
+	}
+	return out
 }
 
 // buildRating is the pure part of ratingSnapshot.

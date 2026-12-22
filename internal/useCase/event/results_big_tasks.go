@@ -23,6 +23,10 @@ func bigTaskNamed(question eventChallengeRepo.BigTaskQuestion, status eventModel
 	if !taskAccessModel.ReadsBoard(status) {
 		return false
 	}
+	// A part for chosen teams is nobody's business until it is over: its tasks and their number are not told to everybody.
+	if question.StageChosen && question.Stage != eventModel.StagePhaseClosed {
+		return false
+	}
 	return taskAccessModel.DecideBigTask(taskAccessModel.Facts{Event: status, TeamPublished: true, Published: true, Stage: question.Stage,
 		Placement: taskPlacement(place, question.At)}).QuestionsListed()
 }

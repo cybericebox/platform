@@ -120,6 +120,8 @@ SELECT ee.id AS event_exercise_id,
        ee.close_at,
        ee.opened_at,
        event_team_part_phase(stage.id, NULL::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, now()) AS stage_phase,
+       -- a part for chosen teams only: its tasks are not told to everybody while it runs
+       (COALESCE(stage.participants_mode, 0) = 1)::boolean AS stage_chosen,
        now()::timestamptz AS at
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
