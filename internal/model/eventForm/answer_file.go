@@ -101,9 +101,9 @@ func (f AnswerFile) VisibleTo(userID uuid.UUID, teamID *uuid.UUID) bool {
 	}
 	switch f.Scope {
 	case AnswerScopeForm:
-		// a person's own answer, or the answer of their team to a requirement of a team
-		return f.FormID.Valid && (f.OwnerID.UUID == FormAnswerOwner(f.FormID.UUID, userID) ||
-			(teamID != nil && f.OwnerID.UUID == FormAnswerOwner(f.FormID.UUID, *teamID)))
+		// Files of delivered forms answer sensitive questions only (a passport, a consent): the one who uploaded it sees it, their
+		// team does not, although the answer stands for the team.
+		return f.FormID.Valid && f.UploadedBy == userID
 	case AnswerScopeParticipant:
 		return f.OwnerID.UUID == userID
 	case AnswerScopeTeam:

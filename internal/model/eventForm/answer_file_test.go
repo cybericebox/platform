@@ -58,6 +58,20 @@ func TestFileAnswerMustReferenceUpload(t *testing.T) {
 	}
 }
 
+// A file of a delivered form is a sensitive answer: a teammate never downloads it, though the answer stands for the team.
+func TestFormFileIsSeenByItsUploaderOnly(t *testing.T) {
+	uploader, mate, team, form := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	now := time.Now()
+	file := NewAnswerFile(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), AnswerScopeForm, "passport", "scan.pdf", 10, "application/pdf", uploader, now).ForForm(form)
+	if !file.VisibleTo(uploader, &team) || file.VisibleTo(mate, &team) {
+		t.Fatal("before it is attached only the uploader sees it")
+	}
+	file.OwnerID, file.AttachedAt = uuid.NullUUID{UUID: FormAnswerOwner(form, team), Valid: true}, &now
+	if !file.VisibleTo(uploader, &team) || file.VisibleTo(mate, &team) || file.VisibleTo(mate, nil) {
+		t.Fatal("attached to the answer of the team it still belongs to the eyes of its uploader")
+	}
+}
+
 func TestAnswerFileOwnership(t *testing.T) {
 	now := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
 	eventID, uploader, other, team := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
