@@ -7,6 +7,7 @@ import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {richTextHasContent} from "@/components/event/content/richTextState";
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 import {t} from "@/i18n/t";
+import {AutoCover} from "@/components/event/AutoCover";
 import {AttachmentDownload} from "./AttachmentDownload";
 import {labChallenge, type BigTask} from "./bigTaskModel";
 import {ChallengeModal} from "./ChallengeModal";
@@ -22,9 +23,11 @@ export function ModuleIntro({task, stages, modal, onStart}: {task: BigTask; stag
     const fileUrl = (fileID: string) => isPreview ? previewModuleFileUrl(modal.eventID, task.key, fileID) : moduleFileUrl(modal.eventID, task.key, fileID);
     return <section className="event-intro" aria-labelledby="event-intro-title">
         <h2 className="ib-cmodal__title" id="event-intro-title" tabIndex={-1}>{t("challenges.intro.title")}</h2>
-        {/* A picture of the organizer's: the box gives its size. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {task.coverURL && <img className="event-intro__cover" src={task.coverURL} alt="" referrerPolicy="no-referrer" />}
+        {task.coverURL
+            // A picture of the organizer's: the box gives its size.
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img className="event-intro__cover" src={task.coverURL} alt="" referrerPolicy="no-referrer" />
+            : <span className="event-intro__drawn"><AutoCover name={task.title} /></span>}
         {richTextHasContent(task.story) && <div className="ib-cmodal__desc"><EventRichTextView value={task.story} /></div>}
         {task.files.length > 0 && <section className="ib-cmodal__blk">
             <h3>{t("challenges.modal.files")}</h3>

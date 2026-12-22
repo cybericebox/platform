@@ -3,6 +3,7 @@
 import {Check, Lock} from "lucide-react";
 import {blockingOf, BLOCKS_VIEW, type BoardBlocking} from "@/api/participantChallenges";
 import {BlockedLines} from "./BlockedPage";
+import {AutoCover} from "@/components/event/AutoCover";
 import {t} from "@/i18n/t";
 import {closingLabel, lockLabel, storyLine, type BigTask} from "./bigTaskModel";
 
@@ -19,7 +20,7 @@ function BigTaskRow({task, eventFinish, onOpen, blocking}: {task: BigTask; event
         <span className="event-bigtask__cover" aria-hidden="true">{task.coverURL
             // The cover is a picture of the organizer's: its size is fixed by the box, not by the file.
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={task.coverURL} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}</span>
+            ? <img src={task.coverURL} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <AutoCover name={task.title} />}</span>
         <span className="event-bigtask__main">
             <span className="event-bigtask__head"><h2>{task.title}</h2></span>
             {story && <span className="event-bigtask__story">{story}</span>}
