@@ -53,6 +53,7 @@ func TransferRoutes() []string {
 		"/api/events/self/answer-files/:fileID",
 		"/api/events/:id/manage/answer-files/:fileID",
 		"/api/events/:id/teams/challenges/:challengeID/files/:fileID",
+		"/api/events/:id/teams/exercises/:exerciseID/cover",
 		"/api/events/:id/manage/participant-preview/selections/:selectionID/cover",
 		"/api/events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/files/:fileID",
 		"/api/events/:id/manage/labs/moderators/challenges/:challengeID/files/:fileID",

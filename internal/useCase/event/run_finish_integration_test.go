@@ -161,7 +161,31 @@ func TestRunFinish_AnAnswerDuringTheFinishIsRefused(t *testing.T) {
 		done <- submitErr
 	}()
 	stillRunning(t, done, "the answer")
+	// It holds no connection while it waits: no backend of the database stands in a queue for the lock.
+	var queued int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`).Scan(&queued))
+	require.Zero(t, queued)
 	require.NoError(t, finishing.Commit(ctx))
 	require.Error(t, <-done)
 	require.Zero(t, f.eventCount(t, countAttempts))
+}
+
+// Many people answer at the moment of the finish: the finish is not starved, every answer ends and none is left counted
+// after it.
+func TestRunFinish_ManyAnswersAtTheMoment(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = f.submit("ICE{wrong}")
+		}()
+	}
+	_, err := f.uc.FinishRun(ctx, f.eventID, f.ownerID)
+	require.NoError(t, err)
+	wg.Wait()
+	require.Zero(t, f.eventCount(t, `SELECT count(*) FROM challenge_attempts a JOIN events e ON e.id = a.event_id
+		WHERE a.event_id = $1 AND a.received_at > e.manual_finished_at + interval '1 second'`))
 }

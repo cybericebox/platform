@@ -410,6 +410,7 @@ func (u *EventUseCase) writeRun(ctx context.Context, t runTarget, w eventModel.R
 	})
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
+			_ = unit.Restore() // the read below takes a connection of its own
 			return u.lostRunRace(ctx, t.e.ID, &t.part.ID, expected, mode)
 		}
 		return classifyStageWriteError(err, "update")

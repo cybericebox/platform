@@ -69,6 +69,7 @@ import (
 	errorJournalUseCase "github.com/cybericebox/backend/internal/useCase/errorJournal"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+	eventStaffUseCase "github.com/cybericebox/backend/internal/useCase/eventStaff"
 	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	fairplayUseCase "github.com/cybericebox/backend/internal/useCase/fairplay"
 	imageRegistryUseCase "github.com/cybericebox/backend/internal/useCase/imageRegistry"
@@ -142,6 +143,8 @@ type (
 		// Fairplay: the address scan (a periodic job) and the readers of its findings.
 		*fairplayUseCase.Scanner
 		*fairplayUseCase.Findings
+		// EventStaff: the staff page of an event (roles, ends, invitations) and the rule of who decides fair play.
+		*eventStaffUseCase.Staff
 	}
 	Dependencies struct {
 		Repo            *repository.Repository
@@ -611,6 +614,13 @@ func NewUseCase(deps Dependencies) *UseCase {
 		Runs: assistantRunRepo.New(deps.Repo).WithUnitOfWork(postgres.NewUnitOfWorker[assistantRunRepo.Queries](deps.Repo.UoWFactory())), Users: userRepo.New(deps.Repo), Labs: exerciseUC, LabActivity: labActivityUC, Tasks: exerciseUC, RunGrace: deps.Brain.RunGrace, RunMaxDuration: deps.Brain.RunMaxDuration,
 		OpponentBudget: assistantModel.RunBudget{Actions: deps.Brain.OpponentActions, Tokens: deps.Brain.OpponentTokens, Time: deps.Brain.OpponentSeconds},
 	})
+	// The staff page of an event; the claim of its invitations runs when a person signs in.
+	authzMode, _ := authz.ParseMode(deps.AuthConfig.Authz.Mode)
+	eventStaffUC := eventStaffUseCase.New(eventStaffUseCase.Dependencies{
+		Repo: deps.Repo.Queries, UoW: postgres.NewUnitOfWorker[eventStaffUseCase.Repository](deps.Repo.UoWFactory()), Authz: authorizer,
+		Old: oldStaffRoles{events: eventUC}, Mail: mailUC, Mode: authzMode, EventDomain: deps.AuthConfig.Hosts.EventDomain,
+	})
+	authUC.SetStaffInvitations(eventStaffUC)
 	// A test lab's group policy keeps the clients of the active runs, or a run would lose its lab when the author deploys another.
 	exerciseUC.SetLabClientSource(assistantUC.LabClients)
 	exerciseUC.SetToolsImage(deps.Brain.ToolsImage)
@@ -669,5 +679,6 @@ func NewUseCase(deps Dependencies) *UseCase {
 		accessGroupUseCase.New(deps.Repo, postgres.NewUnitOfWorker[accessGroupUseCase.Repository](deps.Repo.UoWFactory()), authorizer, nil),
 		fairplayUseCase.NewScanner(deps.Repo, nil),
 		fairplayUseCase.NewFindings(deps.Repo),
+		eventStaffUC,
 	}
 }

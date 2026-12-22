@@ -11290,6 +11290,56 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/fairplay/tasks": {
+            "get": {
+                "description": "A case names a task by its id; the page of the jury shows the name and needs no other part of the panel for it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The names of the tasks of the event, for the page of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.fairPlayTaskResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/fairplay/timeline": {
             "get": {
                 "description": "For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.",
@@ -18267,6 +18317,217 @@ const docTemplate = `{
                         "description": "SSE attempts-changed events",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/staff": {
+            "get": {
+                "description": "Effect of a row is \"now\" when the role already acts and \"later\" when it is stored and acts when AUTHZ_MODE is keys; JuryDecides says that the event has a jury, so only its holders decide the cases of fair play.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The staff of an event: who holds which role, until when, personally or through a group, and the invitations that wait",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventStaff.listResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "The role is given at once when the address belongs to an account that can hold access, otherwise as an invitation that becomes the grant when this address signs in (valid 14 days). The answer is the same in both cases.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Give a role of the event to the person with an e-mail address",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the address, the role, the end",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventStaff.grantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/eventStaff.grantResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/staff/{staffID}": {
+            "delete": {
+                "tags": [
+                    "events"
+                ],
+                "summary": "Take a role away from a person, or withdraw an invitation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "grant or invitation",
+                        "name": "staffID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Change the end of a grant or of an invitation (null: no end)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "grant or invitation",
+                        "name": "staffID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the end",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/eventStaff.untilRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -38253,6 +38514,17 @@ const docTemplate = `{
                 }
             }
         },
+        "event.fairPlayTaskResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                }
+            }
+        },
         "event.fairPlayTeamResponse": {
             "type": "object",
             "properties": {
@@ -40504,6 +40776,10 @@ const docTemplate = `{
                 },
                 "Solves": {
                     "type": "integer"
+                },
+                "StandsAllowed": {
+                    "description": "StandsAllowed: the caller may read the stands; without it FailedStands is empty and only the count stays.",
+                    "type": "boolean"
                 },
                 "Stuck": {
                     "description": "Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.",
@@ -44670,6 +44946,154 @@ const docTemplate = `{
                 },
                 "value": {},
                 "variable": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.grantRequest": {
+            "type": "object",
+            "required": [
+                "Email",
+                "Role"
+            ],
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "Until": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.grantResponse": {
+            "type": "object",
+            "properties": {
+                "Email": {
+                    "type": "string"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "Until": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.itemResponse": {
+            "type": "object",
+            "properties": {
+                "ChangeUntil": {
+                    "type": "boolean"
+                },
+                "Effect": {
+                    "type": "string"
+                },
+                "Email": {
+                    "type": "string"
+                },
+                "Expired": {
+                    "type": "boolean"
+                },
+                "FirstName": {
+                    "type": "string"
+                },
+                "GrantedAt": {
+                    "type": "string"
+                },
+                "GrantedBy": {
+                    "type": "string"
+                },
+                "GroupID": {
+                    "type": "string"
+                },
+                "GroupName": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string"
+                },
+                "LastName": {
+                    "type": "string"
+                },
+                "Mailed": {
+                    "type": "boolean"
+                },
+                "Pending": {
+                    "type": "boolean"
+                },
+                "Removable": {
+                    "type": "boolean"
+                },
+                "Role": {
+                    "type": "string"
+                },
+                "Self": {
+                    "type": "boolean"
+                },
+                "Until": {
+                    "type": "string"
+                },
+                "UserID": {
+                    "type": "string"
+                },
+                "ValidUntil": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.listResponse": {
+            "type": "object",
+            "properties": {
+                "CanChange": {
+                    "description": "CanChange: the caller may give roles at this event.",
+                    "type": "boolean"
+                },
+                "Items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventStaff.itemResponse"
+                    }
+                },
+                "JuryDecides": {
+                    "description": "JuryDecides: the event has a live jury, so only its holders decide the cases of fair play.",
+                    "type": "boolean"
+                },
+                "Mode": {
+                    "description": "Mode is the AUTHZ_MODE of the platform: gate, compare or keys.",
+                    "type": "string"
+                },
+                "Roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventStaff.roleResponse"
+                    }
+                }
+            }
+        },
+        "eventStaff.roleResponse": {
+            "type": "object",
+            "properties": {
+                "Effect": {
+                    "type": "string"
+                },
+                "Grantable": {
+                    "type": "boolean"
+                },
+                "Role": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventStaff.untilRequest": {
+            "type": "object",
+            "properties": {
+                "Until": {
                     "type": "string"
                 }
             }

@@ -73,6 +73,8 @@ WHERE r.event_id = sqlc.arg(event_id)
   AND (sqlc.arg(kind)::text = '' OR r.kind = sqlc.arg(kind)::text)
   AND (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(team_id)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR r.team_id = sqlc.arg(team_id)::uuid)
+  -- What a juror who is no organiser may read: an appeal, or a report that a case is tied to. A problem is the organisers'.
+  AND (NOT sqlc.arg(tied_only)::boolean OR r.kind = 'appeal' OR r.case_id IS NOT NULL OR r.opened_case_id IS NOT NULL)
 ORDER BY (r.status = 'open') DESC, r.created_at DESC, r.id
 LIMIT sqlc.arg(row_limit);
 
@@ -82,6 +84,10 @@ SELECT r.id, r.team_id, event_team_public_name(t.individual, t.event_id, t.capta
 FROM fair_play_reports r
          JOIN event_teams t ON t.id = r.team_id
 WHERE r.id = sqlc.arg(id) AND r.event_id = sqlc.arg(event_id);
+
+-- name: LockFairPlayReport :one
+-- The report of an event, locked for the transaction: two people opening a case from it go one after the other.
+SELECT id FROM fair_play_reports WHERE id = sqlc.arg(id) AND event_id = sqlc.arg(event_id) FOR UPDATE;
 
 -- name: AnswerFairPlayReport :one
 -- One answer; no row when it is answered already.

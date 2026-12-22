@@ -112,7 +112,7 @@ func TestUnlockHint_RefusedWhileRequiredFormsAreBlocking(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	allowJournal(q)
 	q.EXPECT().LockEventChallengeShared(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()
-	q.EXPECT().LockEventAnswersShared(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().TryLockEventAnswersShared(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	stubParticipationModelReads(q)
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})

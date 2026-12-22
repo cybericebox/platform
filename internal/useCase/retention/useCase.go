@@ -68,6 +68,8 @@ type (
 		MarkInactivityWarned(ctx context.Context, userID uuid.UUID, warnedAt time.Time) (bool, error)
 		ListInactiveAccountsToDelete(ctx context.Context, warnedBefore time.Time, batchSize int32) ([]retentionModel.WarnedAccount, error)
 		PurgeExpiredEventInvitations(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error)
+		PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
 		PurgeUnconfirmedAccounts(ctx context.Context, createdBefore, now time.Time, batchSize int32) (int64, error)
 		PurgeExpiredTemporalCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
 		PurgeSecondFactorPending(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
@@ -222,6 +224,13 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	invitations := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeExpiredEventInvitations(ctx, cut.InvitationsExpiredBefore, batch)
 	})
+	// The addresses a staff invitation wrote to: the attempts after two days, the invitations 30 days after they closed or ran out.
+	staffAttempts := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeStaffLetterAttempts(ctx, cut.StaffLetterAttemptsBefore, batch)
+	})
+	staffInvitations := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeStaffInvitations(ctx, cut.StaffInvitationsEndedBefore, batch)
+	})
 	unconfirmedAccounts := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeUnconfirmedAccounts(ctx, cut.PendingAccountsCreatedBefore, started, batch)
 	})
@@ -270,6 +279,8 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("deleted_accounts_purged", deletedAccounts).
 		Int64("lab_archive_chunks_scrubbed", scrubbedChunks).
 		Int64("expired_invitations", invitations).
+		Int64("staff_letter_attempts", staffAttempts).
+		Int64("staff_invitations", staffInvitations).
 		Int64("unconfirmed_accounts", unconfirmedAccounts).
 		Int64("expired_temporal_codes", temporalCodes).
 		Int64("second_factor_pending", secondFactorPending).

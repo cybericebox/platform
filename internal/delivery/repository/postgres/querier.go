@@ -15,10 +15,16 @@ import (
 type Querier interface {
 	AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error)
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
+	// An account by its normalised address: its id, status and whether it is gone. Only the status and the id leave the use case.
+	AccessUserByEmail(ctx context.Context, email string) (AccessUserByEmailRow, error)
+	// An account by its id: its status. Only the status and the id leave the use case.
+	AccessUserByID(ctx context.Context, id uuid.UUID) (AccessUserByIDRow, error)
 	// The stored role of an active person (no row: not found or cannot hold access).
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The stored role of a person whatever their status (a blocked person still holds their role).
 	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
+	// The current access_version of a person: the caller of a request carries the version of the request's start.
+	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
 	AddErrorNotificationTarget(ctx context.Context, arg AddErrorNotificationTargetParams) (int64, error)
@@ -112,6 +118,7 @@ type Querier interface {
 	ClearUserStepUps(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Decides how the run ends; the teardown follows and then FinishAssistantRun. Only the first decision counts.
 	CloseAssistantRun(ctx context.Context, arg CloseAssistantRunParams) (int64, error)
+	CloseStaffInvitation(ctx context.Context, arg CloseStaffInvitationParams) (int64, error)
 	// When, in which lab group, the live telemetry (raw rows and current state) of the events gave which IP to the client
 	// (under its real name or its pseudonym): the first and the last observation.
 	CollectLabClientIPWindows(ctx context.Context, arg CollectLabClientIPWindowsParams) ([]CollectLabClientIPWindowsRow, error)
@@ -446,6 +453,7 @@ type Querier interface {
 	DeleteEventResultChangesBefore(ctx context.Context, before time.Time) (int64, error)
 	DeleteEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) error
 	DeleteEventSignalNotificationSubscription(ctx context.Context, arg DeleteEventSignalNotificationSubscriptionParams) (int64, error)
+	DeleteEventStaffGrant(ctx context.Context, arg DeleteEventStaffGrantParams) (DeleteEventStaffGrantRow, error)
 	DeleteEventStage(ctx context.Context, arg DeleteEventStageParams) (int64, error)
 	DeleteEventStageTeams(ctx context.Context, arg DeleteEventStageTeamsParams) error
 	// participant.team_id is ON DELETE SET NULL, so deleting a disbanded team
@@ -473,6 +481,7 @@ type Querier interface {
 	// count as unarchived again).
 	DeleteLabArchiveChunk(ctx context.Context, id uuid.UUID) error
 	DeleteLabBindingsForChallenges(ctx context.Context, ids []uuid.UUID) error
+	DeleteLabClientDrop(ctx context.Context, id int64) error
 	DeleteLabGroupPlacement(ctx context.Context, labGroupName string) error
 	// Closes the entries chosen as settled, by (user_id, queued_at): an entry queued again meanwhile (a new time) stays.
 	DeleteLabTelemetryErasures(ctx context.Context, entries []byte) error
@@ -550,6 +559,10 @@ type Querier interface {
 	// Whether an active attachment of the event already uses the exercise, a fork
 	// of it, or the source it was forked from.
 	EventHasActiveExerciseFamily(ctx context.Context, arg EventHasActiveExerciseFamilyParams) (bool, error)
+	// Whether the event has a jury that can decide: a live grant of the jury role to an active account, or to a group that is
+	// not archived and has at least one active member. An empty group or a blocked person leaves nobody to decide, so the
+	// organisers keep deciding until there is somebody.
+	EventHasLiveJury(ctx context.Context, eventID uuid.UUID) (bool, error)
 	// Whether any event (archived included) carries the tag. Deleted events are gone
 	// from the table, so this is "the tag belongs to an event that still exists".
 	EventTagExists(ctx context.Context, tag string) (bool, error)
@@ -591,6 +604,9 @@ type Querier interface {
 	FacetPlatformTestLabs(ctx context.Context, arg FacetPlatformTestLabsParams) ([]FacetPlatformTestLabsRow, error)
 	// The import failed with this error code: the next save claims the row again, the leader tells the brain.
 	FailAssistantSave(ctx context.Context, arg FailAssistantSaveParams) (int64, error)
+	// Whether two teams of the event are named together by a case, or by a report a juror may read (an appeal, or a report a case is tied
+	// to) together with a team of that case: the only pairs whose timeline a juror who is no organiser reads.
+	FairPlayTeamsStandTogether(ctx context.Context, arg FairPlayTeamsStandTogetherParams) (bool, error)
 	FairplayFindingExists(ctx context.Context, id uuid.UUID) (bool, error)
 	// Final disposal follows a persisted exact tombstone and retired children,
 	// never a names-only command result or an absent monitoring frame.
@@ -780,6 +796,7 @@ type Querier interface {
 	// scoring, so the derived solved_at remains a faithful projection.
 	GetEventSolutionAttemptForDecision(ctx context.Context, arg GetEventSolutionAttemptForDecisionParams) (GetEventSolutionAttemptForDecisionRow, error)
 	GetEventSolutionAttemptIdentity(ctx context.Context, arg GetEventSolutionAttemptIdentityParams) (GetEventSolutionAttemptIdentityRow, error)
+	GetEventStaffGrant(ctx context.Context, arg GetEventStaffGrantParams) (GetEventStaffGrantRow, error)
 	GetEventStage(ctx context.Context, arg GetEventStageParams) (EventStage, error)
 	GetEventStandRollout(ctx context.Context, eventID uuid.UUID) (EventStandRollout, error)
 	GetEventTeamAdmitted(ctx context.Context, arg GetEventTeamAdmittedParams) (bool, error)
@@ -971,6 +988,8 @@ type Querier interface {
 	GetSessionStepUp(ctx context.Context, id uuid.UUID) (GetSessionStepUpRow, error)
 	GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error)
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
+	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
+	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
 	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
@@ -1017,6 +1036,11 @@ type Querier interface {
 	// Whether a person holds any live staff grant at an event, their own or through a group that is not archived. An
 	// event grant is staff by definition: staff run the event and do not compete in it.
 	HasLiveEventAccessGrant(ctx context.Context, arg HasLiveEventAccessGrantParams) (bool, error)
+	// Whether a person holds a role at an event through a grant of their own that is live now.
+	HasLiveUserEventRole(ctx context.Context, arg HasLiveUserEventRoleParams) (bool, error)
+	// Whether the person was already told, within the window, that they hold this role at this event: a grant, a removal and a grant
+	// again gives one notice, not three.
+	HasRecentStaffNotice(ctx context.Context, arg HasRecentStaffNoticeParams) (bool, error)
 	// Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 	InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error)
 	InsertAccessGroupLog(ctx context.Context, arg InsertAccessGroupLogParams) error
@@ -1037,13 +1061,20 @@ type Querier interface {
 	InsertGroupEventGrant(ctx context.Context, arg InsertGroupEventGrantParams) (uuid.UUID, error)
 	InsertGroupPlatformGrant(ctx context.Context, arg InsertGroupPlatformGrantParams) (uuid.UUID, error)
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
+	// A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
+	InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
+	InsertStaffLetterAttempt(ctx context.Context, arg InsertStaffLetterAttemptParams) error
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
+	// The grant of a role to a person at an event; a grant that exists keeps its row and takes the new end.
+	InsertUserEventGrant(ctx context.Context, arg InsertUserEventGrantParams) (InsertUserEventGrantRow, error)
 	// Authorized edits invalidate a different preparation tuple atomically (and the declines made in the old one). They
 	// never insert/freeze a cohort before the assignment preparation boundary.
 	InvalidateEventLabRevealBarrier(ctx context.Context, arg InvalidateEventLabRevealBarrierParams) error
 	InviteEventParticipant(ctx context.Context, arg InviteEventParticipantParams) (EventParticipant, error)
 	IsAccessGroupMember(ctx context.Context, arg IsAccessGroupMemberParams) (bool, error)
+	// Whether the account is there, confirmed and not blocked or deleted: the only state in which a person's word still counts.
+	IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error)
 	IsApprovedParticipant(ctx context.Context, arg IsApprovedParticipantParams) (bool, error)
 	// The list query's predicate for one digest, asked again right before its tags are removed: nothing references it
 	// now, no row of it was uploaded at/after $2, and none of its tags is shared with another digest.
@@ -1132,6 +1163,10 @@ type Querier interface {
 	// '' (all), 'error', 'done' or 'waiting' (no attempt yet).
 	ListBroadcastDeliveries(ctx context.Context, arg ListBroadcastDeliveriesParams) ([]ListBroadcastDeliveriesRow, error)
 	ListBroadcastQueuedUserIDs(ctx context.Context, broadcastID uuid.NullUUID) ([]uuid.UUID, error)
+	// The open, unexpired invitations that name the address of a confirmed (active) account: they become grants when that
+	// person signs in. Read without a lock: the claim takes the lock of the event first and reads each row again under it (the
+	// order of every change of the staff), and the events are taken in one order, so two claims never wait for each other.
+	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]ListClaimableStaffInvitationsRow, error)
 	// Every agent that holds a part (for the periodic reconcile).
 	ListClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)
 	ListClusterReservationUnits(ctx context.Context, calendarReservationID uuid.UUID) ([]ClusterReservationUnit, error)
@@ -1457,6 +1492,9 @@ type Querier interface {
 	// table as of that moment (freeze), plus every solve of include_team.
 	ListEventScoreboard(ctx context.Context, arg ListEventScoreboardParams) ([]ListEventScoreboardRow, error)
 	ListEventSolutionAttempts(ctx context.Context, arg ListEventSolutionAttemptsParams) ([]ListEventSolutionAttemptsRow, error)
+	// Every grant at one event, a person's own and a group's, with who they are. Expired ones are included (flagged by the
+	// caller); a group that is archived grants nothing but stays visible.
+	ListEventStaffGrants(ctx context.Context, eventID uuid.UUID) ([]ListEventStaffGrantsRow, error)
 	ListEventStageRuntimeMemberships(ctx context.Context, eventID uuid.UUID) ([]ListEventStageRuntimeMembershipsRow, error)
 	// The chosen teams of a part, with their names, the moderators' own team left out.
 	// The name is the public one: in an individual event the pseudonym or the name of the person, never the technical name of the solo team.
@@ -1635,6 +1673,10 @@ type Querier interface {
 	// Wrong values (normalised: trimmed, lower case, 200 characters) that exactly two or three teams sent to one task. A value
 	// many teams sent is a common mistake and is not returned at all.
 	ListFairPlaySharedWrongAnswers(ctx context.Context, eventID uuid.UUID) ([]ListFairPlaySharedWrongAnswersRow, error)
+	// The names of the tasks the page of the jury may name: a case names a task by its id, and the page shows its name. Only a task that a
+	// team has been given (opened, or tried) or that a case or an appeal of the event names: the name of a task no team sees yet stays
+	// with the organisers.
+	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]ListFairPlayTasksRow, error)
 	// The solves and wrong-answer counts of two teams side by side, per task: what the page of a case (or any two teams a person
 	// chose) shows. Computed on the open of the page; nothing is kept.
 	ListFairPlayTimeline(ctx context.Context, arg ListFairPlayTimelineParams) ([]ListFairPlayTimelineRow, error)
@@ -1716,6 +1758,7 @@ type Querier interface {
 	ListLabBindingChallenges(ctx context.Context, arg ListLabBindingChallengesParams) ([]uuid.UUID, error)
 	// The platform admin's view of one person's lab client addresses (the same table as the person's export).
 	ListLabClientAddressesForAdmin(ctx context.Context, arg ListLabClientAddressesForAdminParams) ([]ListLabClientAddressesForAdminRow, error)
+	ListLabClientDrops(ctx context.Context, afterID int64) ([]EventLabClientDrop, error)
 	// Accounts erased from the lab telemetry that have not settled yet, a page at a time by (queued_at, user_id).
 	ListLabTelemetryErasures(ctx context.Context, arg ListLabTelemetryErasuresParams) ([]LabTelemetryErasure, error)
 	// Spans of a team that overlap [since, until].
@@ -1771,6 +1814,7 @@ type Querier interface {
 	// stale_before has stopped: the caller reads it as failed).
 	ListOpenExerciseImportJobs(ctx context.Context, createdBy uuid.UUID) ([]ExerciseImportJob, error)
 	ListOpenResourceAlarmsOfReservation(ctx context.Context, reservationID uuid.UUID) ([]ResourceAlarm, error)
+	ListOpenStaffInvitations(ctx context.Context, eventID uuid.UUID) ([]ListOpenStaffInvitationsRow, error)
 	// touched_at < touched_before (the same GC grace cutoff DeleteUnreferencedFiles
 	// uses) gives a concurrent dedup upload of this exact content a grace window
 	// to complete its CreateFile bump before GC ever considers the blob a
@@ -2189,10 +2233,6 @@ type Querier interface {
 	// the rest of the transaction, so the caps are checked against every earlier
 	// upload (CreateWithinCaps).
 	LockEventAnswerFileUploads(ctx context.Context, uploadedBy uuid.UUID) error
-	// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
-	// in flight, and those after it read the finish. An advisory lock, so a stream of answers cannot starve the finish and no
-	// autosave of the event waits for them.
-	LockEventAnswersShared(ctx context.Context, eventID uuid.UUID) error
 	// Corrections of one question go one at a time; the answer options are read under the same lock.
 	LockEventChallengeForCorrection(ctx context.Context, arg LockEventChallengeForCorrectionParams) (LockEventChallengeForCorrectionRow, error)
 	// An answer or a hint takes this before it reads whether the question is withdrawn or which answers are accepted too, and
@@ -2224,6 +2264,9 @@ type Querier interface {
 	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
 	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
 	LockEventPreviewOwner(ctx context.Context, lockKey string) error
+	// Serialises every change of the staff of one event (grant, change of the end, removal, claim of an invitation), so the
+	// rules read the staff as the previous change left it. Held to the end of the transaction.
+	LockEventStaff(ctx context.Context, eventID uuid.UUID) error
 	LockEventStageRuntimeSelection(ctx context.Context, arg LockEventStageRuntimeSelectionParams) (EventStageLabRuntimeMembership, error)
 	// Locks one team challenge so an annulment serializes with submission-time
 	// scoring and single decisions (they lock the same row).
@@ -2252,9 +2295,14 @@ type Querier interface {
 	LockExerciseImportUpload(ctx context.Context, id uuid.UUID) (MediaUpload, error)
 	// Serializes the "one active test lab per user" check and insert of one owner until the transaction ends.
 	LockExerciseTestDeploysOf(ctx context.Context, owner string) error
+	// The report of an event, locked for the transaction: two people opening a case from it go one after the other.
+	LockFairPlayReport(ctx context.Context, arg LockFairPlayReportParams) (uuid.UUID, error)
 	// Serializes everything that decides on the calendar (reservations, placement, test lab admission) until the
 	// transaction ends: no two admissions see the same free room.
 	LockResourceCalendar(ctx context.Context) error
+	// Serialises the attempts at one address over all events, so the count of a day is read as the previous attempt left it. Held to
+	// the end of the transaction; taken after the lock of the event staff.
+	LockStaffAddress(ctx context.Context, email string) error
 	// Serializes the factor changes of one person (the last-factor guard and its write are one decision).
 	LockUserForFactorChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Open requests become read but stay open: only their decision closes them.
@@ -2295,6 +2343,7 @@ type Querier interface {
 	MarkLabGroupBindingsDestroyed(ctx context.Context, arg MarkLabGroupBindingsDestroyedParams) (int64, error)
 	MarkLabGroupCleanupRequestDestroyed(ctx context.Context, arg MarkLabGroupCleanupRequestDestroyedParams) (int64, error)
 	MarkPlatformSMTPUsed(ctx context.Context, arg MarkPlatformSMTPUsedParams) error
+	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
 	// A ready Lab makes the preparing team challenges of every binding that shares
 	// it ready in the same statement. Returns the number of bindings changed
 	// (0 = stale generation or repeat).
@@ -2461,6 +2510,11 @@ type Querier interface {
 	// The same for the answers of the team fields.
 	PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensitiveTeamFieldsParams) (int64, error)
 	PurgeSignInAttempts(ctx context.Context, arg PurgeSignInAttemptsParams) (int64, error)
+	// The invitations that are closed (claimed, withdrawn, refused) or ran out unclaimed, a retention period after they did: the address of a
+	// person who never signed up is personal data.
+	PurgeStaffInvitations(ctx context.Context, arg PurgeStaffInvitationsParams) (int64, error)
+	// The addresses a staff invitation wrote to. The limits of the letters need one day of them, so two days are kept.
+	PurgeStaffLetterAttempts(ctx context.Context, arg PurgeStaffLetterAttemptsParams) (int64, error)
 	// Accounts whose registration was never finished (invited or self sign-up)
 	// whose creation and last (re)sent invitation are both before
 	// created_before; see purge_unconfirmed_accounts (migration 0100).
@@ -2782,6 +2836,11 @@ type Querier interface {
 	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
 	// (an answer goes to the newest delivery) and nothing else would ever let them go.
 	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
+	// What the limits of the letters look at: how many invitations wait in the event (open, not past their days), whether this very
+	// invitation (address and role) is one of them, when a letter was last tried for this address in this event, and how many
+	// attempts were made at this address over all events in a day and at all addresses of this event in an hour. Attempts, not
+	// invitations: a renewal or a withdrawn invitation does not take one away.
+	StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error)
 	StartErrorNotification(ctx context.Context, arg StartErrorNotificationParams) error
 	// Background imports of task archives with device images (the import job aggregate: one row per source).
 	// Records a new import of the source, or returns the row the source already has: one import per source.
@@ -2816,6 +2875,11 @@ type Querier interface {
 	TryAddEventTeamMember(ctx context.Context, arg TryAddEventTeamMemberParams) (int64, error)
 	// Timestamps come from the domain factory, not DB defaults.
 	TryCreateImportedExercise(ctx context.Context, arg TryCreateImportedExerciseParams) (Exercise, error)
+	// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+	// in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+	// that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+	// of answers cannot starve the finish.
+	TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error)
 	// The same lock for background jobs: false instead of waiting while a request or another job holds it.
 	TryLockExerciseTestDeploysOf(ctx context.Context, owner string) (bool, error)
 	TryRemoveEventTeamMember(ctx context.Context, arg TryRemoveEventTeamMemberParams) (int64, error)
@@ -2872,6 +2936,7 @@ type Querier interface {
 	// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
 	UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg UpdateEventScoringProfileParams) (int64, error)
+	UpdateEventStaffGrantExpiry(ctx context.Context, arg UpdateEventStaffGrantExpiryParams) (int64, error)
 	UpdateEventStage(ctx context.Context, arg UpdateEventStageParams) (EventStage, error)
 	UpdateEventTeam(ctx context.Context, arg UpdateEventTeamParams) (int64, error)
 	// fields_missing is written together with the answers when known (NULL keeps it).
@@ -2910,6 +2975,7 @@ type Querier interface {
 	UpdateResourceAlarm(ctx context.Context, arg UpdateResourceAlarmParams) (int64, error)
 	UpdateResourceReservation(ctx context.Context, arg UpdateResourceReservationParams) (int64, error)
 	UpdateSiteBanner(ctx context.Context, arg UpdateSiteBannerParams) (SiteBanner, error)
+	UpdateStaffInvitationExpiry(ctx context.Context, arg UpdateStaffInvitationExpiryParams) (int64, error)
 	// content_changed marks a participant-visible change ("Updated").
 	UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeamChallengeContentParams) (int64, error)
 	UpdateTeamChallengeReadiness(ctx context.Context, arg UpdateTeamChallengeReadinessParams) (int64, error)
@@ -2984,6 +3050,8 @@ type Querier interface {
 	UpsertPlatformSignalNotificationDefault(ctx context.Context, arg UpsertPlatformSignalNotificationDefaultParams) (PlatformSignalNotificationDefault, error)
 	// Only a team task of the event may be reviewed: no row when it is not.
 	UpsertSolveIntegrityReview(ctx context.Context, arg UpsertSolveIntegrityReviewParams) (uuid.UUID, error)
+	// A second invitation for the same address, event and role renews the open one.
+	UpsertStaffInvitation(ctx context.Context, arg UpsertStaffInvitationParams) (uuid.UUID, error)
 	UpsertTeamChallengeSolve(ctx context.Context, arg UpsertTeamChallengeSolveParams) error
 	UpsertUserSetting(ctx context.Context, arg UpsertUserSettingParams) error
 	// Refuses (no row) a new table key once the person holds max_tables of them; changing a known one always works.

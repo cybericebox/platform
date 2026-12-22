@@ -1005,18 +1005,6 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 	return items, nil
 }
 
-const lockEventAnswersShared = `-- name: LockEventAnswersShared :exec
-SELECT pg_advisory_xact_lock_shared(hashtextextended('event-finish:' || $1::uuid::text, 0))
-`
-
-// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
-// in flight, and those after it read the finish. An advisory lock, so a stream of answers cannot starve the finish and no
-// autosave of the event waits for them.
-func (q *Queries) LockEventAnswersShared(ctx context.Context, eventID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, lockEventAnswersShared, eventID)
-	return err
-}
-
 const lockEventFinish = `-- name: LockEventFinish :exec
 SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || $1::uuid::text, 0))
 `
@@ -1093,6 +1081,21 @@ func (q *Queries) RestoreEvent(ctx context.Context, arg RestoreEventParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const tryLockEventAnswersShared = `-- name: TryLockEventAnswersShared :one
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('event-finish:' || $1::uuid::text, 0))::boolean AS locked
+`
+
+// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+// in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+// that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+// of answers cannot starve the finish.
+func (q *Queries) TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockEventAnswersShared, eventID)
+	var locked bool
+	err := row.Scan(&locked)
+	return locked, err
 }
 
 const updateEvent = `-- name: UpdateEvent :execrows

@@ -1275,6 +1275,53 @@ func (q *Queries) PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensiti
 	return result.RowsAffected(), nil
 }
 
+const purgeStaffInvitations = `-- name: PurgeStaffInvitations :execrows
+DELETE FROM event_staff_invitations
+WHERE id IN (SELECT i.id
+             FROM event_staff_invitations i
+             WHERE COALESCE(i.closed_at, i.valid_until) < $1::timestamptz
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeStaffInvitationsParams struct {
+	EndedBefore time.Time `json:"ended_before"`
+	BatchSize   int32     `json:"batch_size"`
+}
+
+// The invitations that are closed (claimed, withdrawn, refused) or ran out unclaimed, a retention period after they did: the address of a
+// person who never signed up is personal data.
+func (q *Queries) PurgeStaffInvitations(ctx context.Context, arg PurgeStaffInvitationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeStaffInvitations, arg.EndedBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeStaffLetterAttempts = `-- name: PurgeStaffLetterAttempts :execrows
+DELETE FROM event_staff_letter_attempts
+WHERE id IN (SELECT a.id
+             FROM event_staff_letter_attempts a
+             WHERE a.attempted_at < $1
+             LIMIT $2
+             FOR UPDATE SKIP LOCKED)
+`
+
+type PurgeStaffLetterAttemptsParams struct {
+	AttemptedBefore time.Time `json:"attempted_before"`
+	BatchSize       int32     `json:"batch_size"`
+}
+
+// The addresses a staff invitation wrote to. The limits of the letters need one day of them, so two days are kept.
+func (q *Queries) PurgeStaffLetterAttempts(ctx context.Context, arg PurgeStaffLetterAttemptsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeStaffLetterAttempts, arg.AttemptedBefore, arg.BatchSize)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeUnconfirmedAccounts = `-- name: PurgeUnconfirmedAccounts :one
 SELECT purge_unconfirmed_accounts($1::timestamptz, $2::timestamptz, $3::integer)::bigint AS purged
 `

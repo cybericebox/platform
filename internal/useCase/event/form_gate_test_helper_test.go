@@ -29,6 +29,9 @@ func userClockMarksOf(q *postgresMocks.MockQuerier) []uuid.UUID {
 // newFormGateMock preserves unrelated use-case fixtures: those tests do not
 // describe a pending form, so their default is the non-blocking case. Gate
 // behavior itself is asserted by the focused internal-package tests.
+// pendingLabClientDrops is what the mock answers to the list of lab clients to drop; a test that needs some sets it and clears it.
+var pendingLabClientDrops []postgres.EventLabClientDrop
+
 func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := newFormGateMockWithoutJournal(ctrl)
 	allowJournal(q)
@@ -39,7 +42,22 @@ func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-	q.EXPECT().LockEventAnswersShared(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().TryLockEventAnswersShared(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
+	// No lab client waits to be dropped, unless a test says so.
+	q.EXPECT().InsertLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().ListLabClientDrops(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, after int64) ([]postgres.EventLabClientDrop, error) {
+		var page []postgres.EventLabClientDrop
+		for _, drop := range pendingLabClientDrops {
+			if drop.ID > after {
+				page = append(page, drop)
+			}
+		}
+		return page, nil
+	}).AnyTimes()
+	q.EXPECT().DeleteLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	q.EXPECT().DeleteUserVPNConfig(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
+	// Nobody was told of a role a moment ago, unless a test says so.
+	q.EXPECT().HasRecentStaffNotice(gomock.Any(), gomock.Any()).Return(false, nil).AnyTimes()
 	// The board reads the clock of the database (the start by the button counts by it).
 	q.EXPECT().GetEventClock(gomock.Any()).DoAndReturn(func(context.Context) (time.Time, error) { return time.Now(), nil }).AnyTimes()
 	// No question is withdrawn and no answer was accepted afterwards, unless a test says so.

@@ -132,6 +132,16 @@ type IRepository interface {
 	eventActivityRepo.Queries
 	eventJournalRepo.Queries
 	fairPlayCaseRepo.Queries
+	// ListFairPlayTasks names the tasks of an event for the page of the jury.
+	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayTasksRow, error)
+	InsertLabClientDrop(ctx context.Context, arg postgres.InsertLabClientDropParams) error
+	ListLabClientDrops(ctx context.Context, afterID int64) ([]postgres.EventLabClientDrop, error)
+	DeleteLabClientDrop(ctx context.Context, id int64) error
+	DeleteUserVPNConfig(ctx context.Context, arg postgres.DeleteUserVPNConfigParams) (int64, error)
+	// HasRecentStaffNotice says whether the person was told of this role at this event within the window.
+	HasRecentStaffNotice(ctx context.Context, arg postgres.HasRecentStaffNoticeParams) (bool, error)
+	// FairPlayTeamsStandTogether says whether a case or a report a juror may read names the two teams together.
+	FairPlayTeamsStandTogether(ctx context.Context, arg postgres.FairPlayTeamsStandTogetherParams) (bool, error)
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;

@@ -71,6 +71,8 @@ type Queries interface {
 	MarkInactivityWarned(context.Context, postgres.MarkInactivityWarnedParams) (int64, error)
 	ListInactiveAccountsToDelete(context.Context, postgres.ListInactiveAccountsToDeleteParams) ([]postgres.ListInactiveAccountsToDeleteRow, error)
 	PurgeExpiredEventInvitations(context.Context, postgres.PurgeExpiredEventInvitationsParams) (int64, error)
+	PurgeStaffLetterAttempts(context.Context, postgres.PurgeStaffLetterAttemptsParams) (int64, error)
+	PurgeStaffInvitations(context.Context, postgres.PurgeStaffInvitationsParams) (int64, error)
 	PurgeExpiredTemporalCodes(context.Context, postgres.PurgeExpiredTemporalCodesParams) (int64, error)
 	PurgeSecondFactorPending(context.Context, postgres.PurgeSecondFactorPendingParams) (int64, error)
 	PurgeSecondFactorStarts(context.Context, postgres.PurgeSecondFactorStartsParams) (int64, error)
@@ -292,6 +294,16 @@ func (r *Repository) ListInactiveAccountsToDelete(ctx context.Context, warnedBef
 		out = append(out, retentionModel.WarnedAccount{UserID: row.ID, WarnedAt: row.WarnedAt})
 	}
 	return out, nil
+}
+
+// PurgeStaffLetterAttempts removes the attempts to write to an address made before attemptedBefore.
+func (r *Repository) PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeStaffLetterAttempts(ctx, postgres.PurgeStaffLetterAttemptsParams{AttemptedBefore: attemptedBefore, BatchSize: batchSize})
+}
+
+// PurgeStaffInvitations removes the staff invitations closed, or run out unclaimed, before endedBefore.
+func (r *Repository) PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeStaffInvitations(ctx, postgres.PurgeStaffInvitationsParams{EndedBefore: endedBefore, BatchSize: batchSize})
 }
 
 // PurgeExpiredEventInvitations removes pending invitations that can no longer

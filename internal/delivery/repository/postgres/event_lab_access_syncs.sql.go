@@ -12,6 +12,15 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const deleteLabClientDrop = `-- name: DeleteLabClientDrop :exec
+DELETE FROM event_lab_client_drops WHERE id = $1
+`
+
+func (q *Queries) DeleteLabClientDrop(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteLabClientDrop, id)
+	return err
+}
+
 const getCurrentEventLabAccessMonitoring = `-- name: GetCurrentEventLabAccessMonitoring :one
 SELECT m.event_id, m.event_team_id, m.lab_group_name, m.agent_id, m.sequence, m.observed_at, m.updated_at, m.payload FROM lab_monitoring_current m JOIN event_teams t ON t.id=m.event_team_id AND t.event_id=m.event_id
 WHERE m.event_team_id=$1 ORDER BY m.observed_at DESC,m.lab_group_name LIMIT 1
@@ -54,6 +63,21 @@ func (q *Queries) GetEventLabAccessSync(ctx context.Context, eventTeamID uuid.UU
 		&i.AccessFenceVpnBootID,
 	)
 	return i, err
+}
+
+const insertLabClientDrop = `-- name: InsertLabClientDrop :exec
+INSERT INTO event_lab_client_drops (event_id, user_id) VALUES ($1, $2)
+`
+
+type InsertLabClientDropParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+// A person left the moderators: their VPN client is to be removed (done by the pass of the lab access).
+func (q *Queries) InsertLabClientDrop(ctx context.Context, arg InsertLabClientDropParams) error {
+	_, err := q.db.Exec(ctx, insertLabClientDrop, arg.EventID, arg.UserID)
+	return err
 }
 
 const listDirtyEventLabAccessSyncs = `-- name: ListDirtyEventLabAccessSyncs :many
@@ -256,6 +280,35 @@ func (q *Queries) ListEventLabAccessLabs(ctx context.Context, eventTeamID uuid.U
 	for rows.Next() {
 		var i ListEventLabAccessLabsRow
 		if err := rows.Scan(&i.LabGroupName, &i.LabName, &i.Available); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLabClientDrops = `-- name: ListLabClientDrops :many
+SELECT id, event_id, user_id, created_at FROM event_lab_client_drops WHERE id > $1 ORDER BY id LIMIT 100
+`
+
+func (q *Queries) ListLabClientDrops(ctx context.Context, afterID int64) ([]EventLabClientDrop, error) {
+	rows, err := q.db.Query(ctx, listLabClientDrops, afterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EventLabClientDrop{}
+	for rows.Next() {
+		var i EventLabClientDrop
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.UserID,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

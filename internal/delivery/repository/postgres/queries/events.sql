@@ -176,11 +176,12 @@ SELECT clock_timestamp()::timestamptz AS now,
 FROM events e
 WHERE e.id = sqlc.arg(id);
 
--- name: LockEventAnswersShared :exec
+-- name: TryLockEventAnswersShared :one
 -- Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
--- in flight, and those after it read the finish. An advisory lock, so a stream of answers cannot starve the finish and no
--- autosave of the event waits for them.
-SELECT pg_advisory_xact_lock_shared(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0));
+-- in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+-- that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+-- of answers cannot starve the finish.
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0))::boolean AS locked;
 
 -- name: LockEventFinish :exec
 SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0));
