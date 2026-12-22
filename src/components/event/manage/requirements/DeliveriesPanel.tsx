@@ -1,0 +1,140 @@
+"use client";
+
+import {useMemo, useState} from "react";
+import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import {toast} from "react-hot-toast";
+import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
+import {ManageApiError} from "@/api/manage";
+import {getManageGenericFormAnswers} from "@/api/manageFormResponses";
+import {acceptDelivery, getFormDeliveries, returnDelivery, waiveDelivery, type FormDelivery} from "@/api/manageRequirements";
+import {loadPeople} from "@/api/managePeople";
+import {requirementStates, type RequirementState} from "@/api/requirements";
+import {AnswersList} from "@/components/event/manage/FieldColumns";
+import {formFields} from "@/components/event/manage/listColumns";
+import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
+import {ManageTable} from "@/components/event/manage/ManageTable";
+import {EventButton} from "@/components/ui/EventButton";
+import {EventSelect} from "@/components/ui/EventSelect";
+import {toastFailure} from "@/components/ui/toastApiError";
+import {EventLoading} from "@/components/event/EventLoading";
+import {EventLoadError} from "@/components/event/EventLoadError";
+import type {PublicEventInfo} from "@/api/publicEventInfo";
+import {t} from "@/i18n/t";
+import {formatDateTime} from "@/utils/dateTime";
+import {countStates, decisionsFor, MAX_REASON, reasonValid, stateTone, type DecisionAction} from "./requirementsModel";
+
+export const deliveriesKey = (eventID: string, formID: string) => ["event-management-form-deliveries", eventID, formID];
+
+// The reason of a return or a waiver: required, with its error beside it (the server's 21333 lands here too).
+function ReasonDialog({action, name, onClose, onSend}: {action: "return" | "waive"; name: string; onClose: () => void; onSend: (reason: string) => Promise<void>}) {
+    const [reason, setReason] = useState("");
+    const [touched, setTouched] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [fieldError, setFieldError] = useState("");
+    const [error, setError] = useState("");
+    const invalid = !reasonValid(reason);
+    const shown = (touched && invalid ? t("manage.requirements.reason.invalid", {max: MAX_REASON}) : "") || fieldError;
+    async function submit(event: React.FormEvent) {
+        event.preventDefault();
+        setTouched(true);
+        if (invalid || saving) return;
+        setSaving(true); setFieldError(""); setError("");
+        try {await onSend(reason.trim());}
+        catch (failure) {
+            if (failure instanceof ManageApiError && failure.code === ApiErrorCode.RequirementReasonInvalid) setFieldError(t("manage.requirements.reason.invalid", {max: MAX_REASON}));
+            else setError(apiErrorText(failure, t("manage.requirements.decision.failed")));
+        } finally {setSaving(false);}
+    }
+    return <ManageDialog open onOpenChange={next => {if (!next && !saving) onClose();}} title={t(`manage.requirements.${action}.title`, {name})} onSubmit={event => void submit(event)}
+        footer={<><button type="button" className="ib-btn" onClick={onClose} disabled={saving}>{t("common.cancel")}</button>
+            <EventButton type="submit" className="ib-btn ib-btn--primary" busy={saving} busyLabel={t(`manage.requirements.${action}.busy`)}>{t(`manage.requirements.${action}.confirm`)}</EventButton></>}>
+        <div className="event-manage-field"><label htmlFor="requirement-reason">{t("manage.requirements.reason")}</label>
+            <textarea id="requirement-reason" className="event-manage-input requirements-reason" rows={4} maxLength={MAX_REASON + 200} value={reason} disabled={saving} autoFocus
+                aria-invalid={!!shown || undefined} aria-describedby={shown ? "requirement-reason-error" : undefined} onChange={event => {setReason(event.target.value); setFieldError("");}} />
+            {shown && <p id="requirement-reason-error" className="event-manage-validation" role="alert">{shown}</p>}</div>
+        {error && <p className="event-manage-validation" role="alert">{error}</p>}
+    </ManageDialog>;
+}
+
+// The answer of one person (or of the member who answered for a team), read-only.
+function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; formID: string; row: FormDelivery; name: string; onClose: () => void}) {
+    const answers = useQuery({queryKey: ["event-management-generic-form-answers", eventID, formID], queryFn: () => getManageGenericFormAnswers(eventID, formID), refetchOnWindowFocus: false});
+    const author = row.AnsweredBy ?? row.UserID;
+    const answer = answers.data?.find(item => item.UserID === author);
+    return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.requirements.answers.title", {name})} footer={<button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>}>
+        {answers.isPending ? <EventLoading compact />
+            : answers.isError ? <EventLoadError compact message={t("manage.requirements.answers.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} />
+            : answer ? <AnswersList fields={formFields(answer.Document.blocks)} answers={answer.Answers} /> : <p className="event-stage__lead">{t("manage.requirements.answers.none")}</p>}
+    </ManageDialog>;
+}
+
+// Who has answered and what the organiser decides. A requirement of a team has one row per team.
+export function DeliveriesPanel({event, formID, canDecide}: {event: PublicEventInfo; formID: string; canDecide: boolean}) {
+    const eventID = event.EventID;
+    const queryClient = useQueryClient();
+    const key = deliveriesKey(eventID, formID);
+    const rows = useQuery({queryKey: key, queryFn: () => getFormDeliveries(eventID, formID), refetchOnWindowFocus: false, refetchInterval: 30_000, placeholderData: keepPreviousData});
+    const people = useQuery({queryKey: ["event-requirement-people", eventID], queryFn: () => loadPeople(eventID, true), refetchOnWindowFocus: false});
+    const [state, setState] = useState<"all" | RequirementState>("all");
+    const [reasoning, setReasoning] = useState<{action: "return" | "waive"; row: FormDelivery} | null>(null);
+    const [viewing, setViewing] = useState<FormDelivery | null>(null);
+    const [busy, setBusy] = useState<string | null>(null);
+
+    const names = useMemo(() => {
+        const person = new Map((people.data?.participants ?? []).map(item => [item.UserID, item.DisplayName || item.Name || item.Email]));
+        const team = new Map((people.data?.teams ?? []).map(item => [item.ID, item.Name]));
+        return (row: FormDelivery) => row.TeamID ? `${team.get(row.TeamID) ?? "…"} · ${row.Members}` : person.get(row.UserID) ?? "…";
+    }, [people.data]);
+    const counts = useMemo(() => countStates(rows.data ?? []), [rows.data]);
+    const shown = (rows.data ?? []).filter(row => state === "all" || row.State === state);
+    const refresh = () => queryClient.invalidateQueries({queryKey: key, exact: true});
+
+    async function decide(action: DecisionAction, row: FormDelivery, reason = "") {
+        if (action === "accept") {
+            setBusy(row.UserID);
+            try {await acceptDelivery(eventID, formID, row.UserID); toast.success(t("manage.requirements.accept.done"));}
+            catch (failure) {toastFailure(failure, apiErrorText(failure, t("manage.requirements.decision.failed")));}
+            finally {setBusy(null); void refresh();}
+            return;
+        }
+        try {
+            await (action === "return" ? returnDelivery : waiveDelivery)(eventID, formID, row.UserID, reason);
+            toast.success(t(`manage.requirements.${action}.done`));
+            setReasoning(null);
+        } catch (failure) {
+            // The state moved while the dialog was open: show the new one and say why nothing happened.
+            if (failure instanceof ManageApiError && failure.code === ApiErrorCode.RequirementTransition) {setReasoning(null); toastFailure(failure, apiErrorText(failure, t("manage.requirements.decision.failed")));}
+            else throw failure;
+        } finally {void refresh();}
+    }
+
+    const hasAnswer = (row: FormDelivery) => row.State === "submitted" || row.State === "accepted" || row.State === "returned";
+    const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? "empty" : "ready";
+    return <>
+        <ManageTable event={event} fit state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} label={t("manage.requirements.deliveries")}
+            toolbar={<div className="requirements-toolbar">
+                <h2>{t("manage.requirements.deliveries")}</h2>
+                <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: `${t(`manage.requirements.state.${item}`)} · ${counts[item]}`}))]} onValueChange={next => setState(next as typeof state)} />
+                {counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
+            </div>}
+            head={<tr><th scope="col">{t("manage.requirements.col.who")}</th><th scope="col">{t("manage.requirements.col.state")}</th><th scope="col">{t("manage.requirements.col.deadline")}</th></tr>}>
+            {shown.map(row => {
+                const name = names(row);
+                const actions = canDecide ? decisionsFor(row.State) : [];
+                const reason = row.State === "returned" ? row.ReturnReason : row.State === "waived" ? row.WaiveReason : "";
+                return <tr key={row.TeamID ?? row.UserID}>
+                    <td>{hasAnswer(row) ? <button className="ib-link requirements-name" type="button" onClick={() => setViewing(row)} aria-label={t("manage.requirements.answers.open", {name})}>{name}</button> : name}{actions.length > 0 && <div className="requirements-actions">
+                        {actions.includes("accept") && <EventButton className="ib-btn ib-btn--sm ib-btn--primary" type="button" busy={busy === row.UserID} busyLabel={t("manage.requirements.accept.busy")} onClick={() => void decide("accept", row)}>{t("manage.requirements.accept")}</EventButton>}
+                        {actions.includes("return") && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setReasoning({action: "return", row})}>{t("manage.requirements.return")}</button>}
+                        {actions.includes("waive") && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setReasoning({action: "waive", row})}>{t("manage.requirements.waive")}</button>}
+                    </div>}</td>
+                    <td><span className={`ib-tag ib-tag--sm ib-tag--${stateTone[row.State]}`}>{t(`manage.requirements.state.${row.State}`)}</span>{reason && <small className="requirements-reason-text">{reason}</small>}</td>
+                    <td><div className="requirements-deadline">{row.DeadlineAt ? formatDateTime(row.DeadlineAt) : ""}{row.Overdue && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdueOne")}</span>}</div></td>
+                    
+                </tr>;
+            })}
+        </ManageTable>
+        {reasoning && <ReasonDialog action={reasoning.action} name={names(reasoning.row)} onClose={() => setReasoning(null)} onSend={reason => decide(reasoning.action, reasoning.row, reason)} />}
+        {viewing && <AnswerDialog eventID={eventID} formID={formID} row={viewing} name={names(viewing)} onClose={() => setViewing(null)} />}
+    </>;
+}

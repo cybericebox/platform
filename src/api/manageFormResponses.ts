@@ -53,15 +53,6 @@ export function updateManageGenericForm(eventID: string, formID: string, input: 
     return writeForm(eventID, `forms/${encodeURIComponent(formID)}`, "PUT", input);
 }
 
-export async function sendManageGenericForm(eventID: string, formID: string): Promise<void> {
-    const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/forms/${encodeURIComponent(formID)}/deliveries`, {
-        method: "POST", credentials: "include", cache: "no-store", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({Rule: {Trigger: "manual", Audience: {kind: "all_participants"}, Presentation: "task", Dismissible: true, Gates: []}, IncludeFuture: false, Enabled: true}),
-    });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
-}
-
 export async function getManageGenericFormAnswers(eventID: string, formID: string): Promise<ManageGenericFormAnswer[]> {
     return request(eventID, `forms/${encodeURIComponent(formID)}/answers`, z.array(genericAnswerSchema));
 }

@@ -1,0 +1,25 @@
+.requirements{display:grid;gap:var(--ib-4)}
+.requirements-head{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3)}
+.requirements-head .ib-btn{display:inline-flex;align-items:center;gap:var(--ib-2)}
+.requirements-fill{display:grid;place-items:center;min-height:120px}
+.requirements-list{display:grid;gap:var(--ib-2);margin:0;padding:0;list-style:none}
+.requirements-rule{display:flex;align-items:center;justify-content:space-between;gap:var(--ib-3);padding:var(--ib-3);border:1px solid var(--ib-line);border-radius:var(--ib-r-md)}
+.requirements-rule__main{display:grid;gap:var(--ib-2);min-width:0}
+.requirements-rule__tags{display:flex;flex-wrap:wrap;gap:var(--ib-2)}
+.requirements-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-3)}
+.requirements-toolbar h2{margin:0;margin-right:auto;font-size:var(--ib-fs-16)}
+.requirements-deadline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2)}
+.requirements-reason-text{display:block;margin-top:var(--ib-1);color:var(--ib-dim);max-width:36ch;overflow-wrap:anywhere}
+.requirements-reason{width:100%;min-height:96px;resize:vertical}
+.requirements-form{display:grid;gap:var(--ib-4)}
+.requirements-answer{display:grid;gap:var(--ib-3)}
+.requirements-gates{display:grid;gap:var(--ib-2)}
+.requirements-narrow{max-width:120px}
+.requirements-choice{display:flex;flex-wrap:wrap;gap:var(--ib-2) var(--ib-5);font-size:var(--ib-fs-13)}
+.requirements-choice label{display:flex;align-items:center;gap:var(--ib-2);cursor:pointer}
+.requirements-choice input{accent-color:var(--ib-action);margin:0}
+.requirements-note{margin:0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.requirements-name{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--ib-line);text-underline-offset:3px;cursor:pointer}
+.requirements-name:hover{text-decoration-color:currentColor}
+.requirements-actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-2)}
+@media(min-width:641px){.requirements .event-manage-table tbody td:first-child{min-width:380px}.requirements-actions{flex-wrap:nowrap}}
