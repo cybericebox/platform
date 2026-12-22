@@ -35,7 +35,6 @@ type Queries interface {
 	CountFairPlayDecisionsInForce(context.Context, postgres.CountFairPlayDecisionsInForceParams) (int32, error)
 	CountFairPlayAppealsOfCase(context.Context, postgres.CountFairPlayAppealsOfCaseParams) (int32, error)
 	LockFairPlayReport(context.Context, postgres.LockFairPlayReportParams) (uuid.UUID, error)
-	WasMemberOfTeams(context.Context, postgres.WasMemberOfTeamsParams) (bool, error)
 	ListEventJuryCandidates(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	ListPlatformAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListPlatformAccessGrantsRow, error)
 	ListEventAccessGrants(ctx context.Context, arg postgres.ListEventAccessGrantsParams) ([]postgres.ListEventAccessGrantsRow, error)

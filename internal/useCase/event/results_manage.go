@@ -254,11 +254,6 @@ func (u *EventUseCase) annulSolveIn(txCtx context.Context, txRepo IRepository, e
 		}
 		return AnnulSolveView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team").Err()
 	}
-	// Nobody annuls the solve of their own team, or of a team they were in: the rule of the decision of a case, for every route that
-	// annuls (a decision of a case has been through it already).
-	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, []uuid.UUID{teamID}); err != nil {
-		return AnnulSolveView{}, err
-	}
 	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
 		return AnnulSolveView{}, err
 	}

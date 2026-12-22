@@ -515,9 +515,6 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	for _, t := range current.Teams {
 		caseTeams = append(caseTeams, t.ID)
 	}
-	if err = refuseOwnTeam(txCtx, txRepo, eventID, by, caseTeams); err != nil {
-		return FairPlayCaseDetailView{}, err
-	}
 	// The teams of the case are locked, in one order, before anything counts the decisions in force: two decisions about one team
 	// (a new one and a revision of another) go one after the other and each sees the other's result.
 	sort.Slice(caseTeams, func(a, b int) bool { return caseTeams[a].String() < caseTeams[b].String() })
