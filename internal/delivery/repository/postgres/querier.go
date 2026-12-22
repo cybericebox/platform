@@ -992,6 +992,11 @@ type Querier interface {
 	// Creation and regeneration in one statement: any unrevoked link of the
 	// screen (active or expired) is revoked and the new one inserted.
 	IssueEventLiveScreenLink(ctx context.Context, arg IssueEventLiveScreenLinkParams) error
+	// Resource calendar: reservations, change requests, readiness alarms, settings and test lab holds. See
+	// migration 0151. Reservations are one aggregate: every change is a whole-row UPDATE.
+	// Bounds the wait for any lock of this transaction (the calendar lock first): a start that must not hang on another
+	// decision gives up with lock_not_available instead.
+	LimitLockWait(ctx context.Context, waitMs int32) error
 	// Every grant of a group, platform and event, newest first.
 	ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]ListAccessGroupGrantsRow, error)
 	ListAccessGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListAccessGroupMembersRow, error)

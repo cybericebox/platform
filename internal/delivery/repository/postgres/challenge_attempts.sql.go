@@ -159,7 +159,7 @@ func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID 
 
 const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
 SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
-FROM effective_challenge_attempts_all e
+FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 WHERE e.id = $1
 `

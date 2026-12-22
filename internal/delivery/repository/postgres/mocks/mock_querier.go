@@ -8341,6 +8341,20 @@ func (mr *MockQuerierMockRecorder) IssueEventLiveScreenLink(ctx, arg any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IssueEventLiveScreenLink", reflect.TypeOf((*MockQuerier)(nil).IssueEventLiveScreenLink), ctx, arg)
 }
 
+// LimitLockWait mocks base method.
+func (m *MockQuerier) LimitLockWait(ctx context.Context, waitMs int32) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LimitLockWait", ctx, waitMs)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LimitLockWait indicates an expected call of LimitLockWait.
+func (mr *MockQuerierMockRecorder) LimitLockWait(ctx, waitMs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LimitLockWait", reflect.TypeOf((*MockQuerier)(nil).LimitLockWait), ctx, waitMs)
+}
+
 // ListAccessGroupGrants mocks base method.
 func (m *MockQuerier) ListAccessGroupGrants(ctx context.Context, subjectID uuid.UUID) ([]postgres.ListAccessGroupGrantsRow, error) {
 	m.ctrl.T.Helper()

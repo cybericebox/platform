@@ -16,7 +16,7 @@ WHERE id = sqlc.arg(id)
 -- The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
 -- reviewed question.
 SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
-FROM effective_challenge_attempts_all e
+FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 WHERE e.id = sqlc.arg(id);
 
