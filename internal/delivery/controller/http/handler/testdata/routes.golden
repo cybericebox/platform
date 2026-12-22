@@ -415,6 +415,7 @@ PUT    /api/events/:id/manage/stages/:stageID | gate: self | layers: event.requi
 GET    /api/events/:id/manage/stages/:stageID/teams | gate: self | layers: event.requireRead | keys: event.teams.read @ event(:id)
 PUT    /api/events/:id/manage/stages/:stageID/teams | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
 POST   /api/events/:id/manage/stages/:stageID/teams/copy | gate: self | layers: event.requireManage | keys: event.teams.update @ event(:id)
+GET    /api/events/:id/manage/stages/:stageID/teams/preview | gate: self | layers: event.requireRead | keys: event.teams.read @ event(:id)
 GET    /api/events/:id/manage/team-fields | gate: self | layers: event.requireRead | keys: event.forms.read @ event(:id)
 PUT    /api/events/:id/manage/team-fields | gate: self | layers: event.requireManage | keys: event.forms.update @ event(:id)
 GET    /api/events/:id/manage/teams | gate: self | layers: event.requireRead | keys: event.teams.read @ event(:id)

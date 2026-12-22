@@ -36,11 +36,13 @@ type EventStageView struct {
 	PlannedClosesAt     *time.Time
 	CountdownSeconds    int
 	KeepReadable        bool
-	OpensWithEvent      bool
-	ClosesWithEvent     bool
-	State               eventModel.StageState
-	First               bool
-	Last                bool
+	// RatingWeight is the weight of the part in the overall rating (0 keeps it out).
+	RatingWeight    int
+	OpensWithEvent  bool
+	ClosesWithEvent bool
+	State           eventModel.StageState
+	First           bool
+	Last            bool
 	// DeployLeadMinutes is the lead before this stage's own opening. A stage that opens with the event shares
 	// its initial deployment workload. 0 when the workload cannot be read.
 	DeployLeadMinutes int
@@ -58,8 +60,10 @@ type CreateStageInput struct {
 	StartMode        eventModel.StartMode
 	CountdownSeconds *int
 	KeepReadable     *bool
-	OpensWithEvent   bool
-	ClosesWithEvent  bool
+	// RatingWeight is optional: left out it is 1.
+	RatingWeight    *int
+	OpensWithEvent  bool
+	ClosesWithEvent bool
 }
 
 // UpdateStageInput is a partial update; nil fields keep their value.
@@ -72,10 +76,13 @@ type UpdateStageInput struct {
 	StartMode           *eventModel.StartMode
 	CountdownSeconds    *int
 	KeepReadable        *bool
+	RatingWeight        *int
 	OpensWithEvent      *bool
 	ClosesWithEvent     *bool
 	// CloseNow is "close now": an open stage ends now.
 	CloseNow bool
+	// ConfirmRating accepts that a new weight changes the places of the teams of a part that has begun.
+	ConfirmRating bool
 }
 
 func toStageViews(stages []eventModel.Stage, now time.Time) []EventStageView {
@@ -83,7 +90,7 @@ func toStageViews(stages []eventModel.Stage, now time.Time) []EventStageView {
 	for i, stage := range stages {
 		out = append(out, EventStageView{LabRetentionMinutes: stage.LabRetentionMinutes, ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt,
 			Kind: stage.Kind, StartMode: stage.StartMode, StartedAt: stage.StartedAt, PlannedOpensAt: stage.PlannedOpensAt, PlannedClosesAt: stage.PlannedClosesAt,
-			CountdownSeconds: stage.CountdownSeconds, KeepReadable: stage.KeepReadable, OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
+			CountdownSeconds: stage.CountdownSeconds, KeepReadable: stage.KeepReadable, RatingWeight: stage.RatingWeight, OpensWithEvent: stage.OpensWithEvent, ClosesWithEvent: stage.ClosesWithEvent, State: stage.State(now), First: i == 0, Last: i == len(stages)-1})
 	}
 	return out
 }
@@ -216,6 +223,12 @@ func (u *EventUseCase) CreateEventStage(ctx context.Context, eventID uuid.UUID, 
 	if in.KeepReadable != nil {
 		candidate.KeepReadable = *in.KeepReadable
 	}
+	if in.RatingWeight != nil {
+		if *in.RatingWeight < 0 || *in.RatingWeight > eventModel.MaxRatingWeight {
+			return EventStageView{}, eventModel.ErrEventStageRatingWeight.Err()
+		}
+		candidate.RatingWeight = *in.RatingWeight
+	}
 
 	repo := eventStageRepo.New(txRepo)
 	existing, err := repo.List(txCtx, eventID)
@@ -306,10 +319,14 @@ func (u *EventUseCase) UpdateEventStage(ctx context.Context, eventID, stageID uu
 	if in.Kind != nil && *in.Kind == eventModel.StageKindAttackDefense {
 		return EventStageView{}, eventModel.ErrEventStageKindUnsupported.Err()
 	}
-	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Kind: in.Kind, StartMode: in.StartMode, CountdownSeconds: in.CountdownSeconds, KeepReadable: in.KeepReadable, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
+	edited, err := stages[index].Apply(eventModel.StageEdit{Name: in.Name, OpensAt: in.OpensAt, ClosesAt: in.ClosesAt, Kind: in.Kind, StartMode: in.StartMode, CountdownSeconds: in.CountdownSeconds, KeepReadable: in.KeepReadable, RatingWeight: in.RatingWeight, OpensWithEvent: in.OpensWithEvent, ClosesWithEvent: in.ClosesWithEvent, CloseNow: in.CloseNow},
 		now, e.Lifecycle.StartAt, e.Lifecycle.FinishAt)
 	if err != nil {
 		return EventStageView{}, err
+	}
+	// A weight moves the places of everybody in a part that has begun: the organizer confirms it. It is allowed at any time.
+	if edited.RatingWeight != stages[index].RatingWeight && stages[index].State(now) != eventModel.StageUpcoming && !in.ConfirmRating {
+		return EventStageView{}, eventModel.ErrEventStageRatingConfirm.Err()
 	}
 	next := append([]eventModel.Stage(nil), stages...)
 	next[index] = edited
@@ -552,6 +569,6 @@ func (u *EventUseCase) invalidateLeadPlan(eventID uuid.UUID) {
 
 // stageFacts is the short state of a stage as the event journal keeps it.
 func stageFacts(s eventModel.Stage) eventJournalModel.Facts {
-	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "kind": int(s.Kind), "start_mode": int(s.StartMode), "keep_readable": s.KeepReadable,
+	return eventJournalModel.Facts{"opens_at": s.OpensAt.UTC(), "closes_at": s.ClosesAt.UTC(), "kind": int(s.Kind), "start_mode": int(s.StartMode), "keep_readable": s.KeepReadable, "rating_weight": s.RatingWeight,
 		"opens_with_event": s.OpensWithEvent, "closes_with_event": s.ClosesWithEvent}
 }

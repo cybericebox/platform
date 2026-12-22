@@ -25,6 +25,9 @@ func TestLiveDataNeeds(t *testing.T) {
 		{"table with the progress columns", []LiveWidget{needsWidget("a", "table", map[string]json.RawMessage{"showTasks": json.RawMessage("true")})}, LiveDataNeeds{Scoreboard: true, Tasks: true, BigTasks: true}},
 		{"table with the progress columns off", []LiveWidget{needsWidget("a", "table", map[string]json.RawMessage{"showTasks": json.RawMessage("false")})}, LiveDataNeeds{Scoreboard: true, Tasks: true}},
 		{"the progress of a second table counts", []LiveWidget{needsWidget("a", "table", nil), needsWidget("b", "table", map[string]json.RawMessage{"showTasks": json.RawMessage("true")})}, LiveDataNeeds{Scoreboard: true, Tasks: true, BigTasks: true}},
+		{"table with the rating", []LiveWidget{needsWidget("a", "table", map[string]json.RawMessage{"rating": json.RawMessage("true")})}, LiveDataNeeds{Scoreboard: true, Tasks: true, Rating: true}},
+		{"table with the rating off", []LiveWidget{needsWidget("a", "table", map[string]json.RawMessage{"rating": json.RawMessage("false")})}, LiveDataNeeds{Scoreboard: true, Tasks: true}},
+		{"the rating of a second table counts", []LiveWidget{needsWidget("a", "table", nil), needsWidget("b", "table", map[string]json.RawMessage{"rating": json.RawMessage("true")})}, LiveDataNeeds{Scoreboard: true, Tasks: true, Rating: true}},
 		{"podium alone reads three rows", []LiveWidget{needsWidget("a", "podium", nil)}, LiveDataNeeds{Scoreboard: true, ScoreboardRows: 3, Tasks: true}},
 		{"podium and a full table read all rows", []LiveWidget{needsWidget("a", "podium", nil), needsWidget("b", "table", nil)}, LiveDataNeeds{Scoreboard: true, Tasks: true}},
 		{"a full table and a podium in the other order", []LiveWidget{needsWidget("b", "table", nil), needsWidget("a", "podium", nil)}, LiveDataNeeds{Scoreboard: true, Tasks: true}},
@@ -90,5 +93,33 @@ func TestEveryWidgetTypeHasADataRule(t *testing.T) {
 	}
 	if got := (LiveLayout{Widgets: []LiveWidget{needsWidget("w", "brand-new", nil)}}).DataNeeds(LiveSceneRunning); got != (LiveDataNeeds{}) {
 		t.Errorf("an unknown widget type must get no data, got %+v", got)
+	}
+}
+
+// A screen whose table shows the rating is accepted when a manager saves it, read back as stored, and asks for the rating.
+func TestLiveLayoutWithTheRatingIsAcceptedSavedAndAsksForIt(t *testing.T) {
+	layout := DefaultLiveLayout()
+	layout.Widgets = []LiveWidget{needsWidget("table", "table", map[string]json.RawMessage{"rating": json.RawMessage("true"), "showTasks": json.RawMessage("true")})}
+	if err := layout.Validate(); err != nil {
+		t.Fatalf("a manager cannot save the rating: %v", err)
+	}
+	stored, err := json.Marshal(layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read LiveLayout
+	if err = json.Unmarshal(stored, &read); err != nil {
+		t.Fatal(err)
+	}
+	if err = read.ValidateStored(); err != nil {
+		t.Fatalf("the stored screen is refused when it is read: %v", err)
+	}
+	if needs := read.DataNeeds(LiveSceneRunning); !needs.Rating || !needs.Scoreboard {
+		t.Fatalf("the saved screen does not ask for the rating: %+v", needs)
+	}
+	// only a switch is a rating
+	layout.Widgets[0].Props["rating"] = json.RawMessage(`"yes"`)
+	if err = layout.Validate(); err == nil {
+		t.Fatal("a rating that is not a boolean must be refused")
 	}
 }

@@ -18557,6 +18557,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/stages/{stageID}/teams/preview": {
+            "get": {
+                "description": "The first N places of the overall rating of the event (from empty or \"event\") or of one part (from = the part ID), or the teams from a minimal rating. Places are unambiguous (equal rating: the earlier last solve first); the teams just outside the cut with a rating equal to the last one inside are only named in TiedAtBoundary. Reads the live rating and writes nothing: apply the list through PUT with ReasonCode top_of_rating.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Preview who goes on from the rating",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "part ID (the part that will take the teams)",
+                        "name": "stageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event (default) or the ID of a part",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the first N places",
+                        "name": "top",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "every team with this rating or more (0..100)",
+                        "name": "min_rating",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.ratingPreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/team-fields": {
             "get": {
                 "produces": [
@@ -36822,6 +36888,9 @@ const docTemplate = `{
                 "OpensWithEvent": {
                     "type": "boolean"
                 },
+                "RatingWeight": {
+                    "type": "integer"
+                },
                 "StartMode": {
                     "type": "integer"
                 }
@@ -37841,6 +37910,10 @@ const docTemplate = `{
                 },
                 "PlannedOpensAt": {
                     "type": "string"
+                },
+                "RatingWeight": {
+                    "description": "RatingWeight is the weight of the part in the overall rating of the event (0..100, 0 keeps the part out).",
+                    "type": "integer"
                 },
                 "StartMode": {
                     "type": "integer"
@@ -39633,6 +39706,58 @@ const docTemplate = `{
                 }
             }
         },
+        "event.ratingPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "FromPartID": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "ResultsFrozen": {
+                    "description": "ResultsFrozen: the results the participants see are frozen; this list is as of now, not as of the freeze.",
+                    "type": "boolean"
+                },
+                "Teams": {
+                    "description": "Teams are the first places asked for (or every team from the minimal rating).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.ratingPreviewTeamResponse"
+                    }
+                },
+                "TiedAtBoundary": {
+                    "description": "TiedAtBoundary names the teams just outside the first places with a rating equal to the last team inside; nothing is decided for them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.ratingPreviewTeamResponse"
+                    }
+                },
+                "Total": {
+                    "description": "Total is how many counted teams the source ranks.",
+                    "type": "integer"
+                }
+            }
+        },
+        "event.ratingPreviewTeamResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "description": "Points are the points of the team in the source part (0 for the rating of the whole event).",
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
         "event.readinessResponse": {
             "type": "object",
             "properties": {
@@ -40622,6 +40747,10 @@ const docTemplate = `{
                 "Note": {
                     "type": "string"
                 },
+                "ReasonCode": {
+                    "description": "ReasonCode: manual (default) | top_of_rating (the teams come from the preview of the rating).",
+                    "type": "string"
+                },
                 "TeamIDs": {
                     "type": "array",
                     "items": {
@@ -40814,7 +40943,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "ReasonCode": {
-                    "description": "ReasonCode: manual | took_part | all_of_part (translated by the screen); Note is the organizer's own text.",
+                    "description": "ReasonCode: manual | took_part | all_of_part | top_of_rating (translated by the screen); Note is the organizer's own text.",
                     "type": "string"
                 },
                 "TeamID": {
@@ -41499,6 +41628,9 @@ const docTemplate = `{
                 "ClosesWithEvent": {
                     "type": "boolean"
                 },
+                "ConfirmRating": {
+                    "type": "boolean"
+                },
                 "CountdownSeconds": {
                     "type": "integer"
                 },
@@ -41519,6 +41651,10 @@ const docTemplate = `{
                 },
                 "OpensWithEvent": {
                     "type": "boolean"
+                },
+                "RatingWeight": {
+                    "description": "RatingWeight may change at any time; in a part that has begun it needs ConfirmRating (409 71195 without it).",
+                    "type": "integer"
                 },
                 "StartMode": {
                     "type": "integer"
@@ -45773,6 +45909,68 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.ratingPartResponse": {
+            "type": "object",
+            "properties": {
+                "PartID": {
+                    "type": "string"
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                }
+            }
+        },
+        "eventself.ratingRowResponse": {
+            "type": "object",
+            "properties": {
+                "NameHidden": {
+                    "description": "NameHidden: the participant's real name is withheld by the event's participants visibility (TeamName is empty).",
+                    "type": "boolean"
+                },
+                "Parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingPartResponse"
+                    }
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "eventself.ratingScopeResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "description": "Name is the organizer's own text.",
+                    "type": "string"
+                },
+                "PartID": {
+                    "type": "string"
+                },
+                "Weight": {
+                    "type": "integer"
+                }
+            }
+        },
         "eventself.regenerateJoinCodeRequest": {
             "type": "object",
             "properties": {
@@ -45887,6 +46085,23 @@ const docTemplate = `{
                 }
             }
         },
+        "eventself.resultsRatingResponse": {
+            "type": "object",
+            "properties": {
+                "Entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingRowResponse"
+                    }
+                },
+                "Scopes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/eventself.ratingScopeResponse"
+                    }
+                }
+            }
+        },
         "eventself.resultsSnapshotResponse": {
             "type": "object",
             "properties": {
@@ -45914,6 +46129,14 @@ const docTemplate = `{
                 "MaxPoints": {
                     "description": "MaxPoints: the points all published tasks can award at most (static\npoints or dynamic max), only on the live screen (view=live).",
                     "type": "integer"
+                },
+                "Rating": {
+                    "description": "Rating is the overall rating of the event (the cumulative rating over its parts); absent while no part counts.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventself.resultsRatingResponse"
+                        }
+                    ]
                 },
                 "Revision": {
                     "type": "integer"

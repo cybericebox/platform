@@ -663,6 +663,7 @@ type EventStage struct {
 	SolvesVisibility    pgtype.Text        `json:"solves_visibility"`
 	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
 	TeamDetail          pgtype.Text        `json:"team_detail"`
+	RatingWeight        int16              `json:"rating_weight"`
 }
 
 type EventStageLabRuntimeMembership struct {

@@ -41,8 +41,10 @@ type eventStageResponse struct {
 	PlannedClosesAt  *time.Time `json:"PlannedClosesAt"`
 	CountdownSeconds int        `json:"CountdownSeconds"`
 	KeepReadable     bool       `json:"KeepReadable"`
-	OpensWithEvent   bool       `json:"OpensWithEvent"`
-	ClosesWithEvent  bool       `json:"ClosesWithEvent"`
+	// RatingWeight is the weight of the part in the overall rating of the event (0..100, 0 keeps the part out).
+	RatingWeight    int  `json:"RatingWeight"`
+	OpensWithEvent  bool `json:"OpensWithEvent"`
+	ClosesWithEvent bool `json:"ClosesWithEvent"`
 	// State is computed from time: upcoming | open | closed.
 	State string `json:"State"`
 	// First and Last mark the stage’s place in time order. All stages have independent dates.
@@ -63,6 +65,7 @@ type createEventStageRequest struct {
 	StartMode        int16 `json:"StartMode"`
 	CountdownSeconds *int  `json:"CountdownSeconds"`
 	KeepReadable     *bool `json:"KeepReadable"`
+	RatingWeight     *int  `json:"RatingWeight"`
 	OpensWithEvent   bool  `json:"OpensWithEvent"`
 	ClosesWithEvent  bool  `json:"ClosesWithEvent"`
 }
@@ -76,8 +79,11 @@ type updateEventStageRequest struct {
 	StartMode           *int16                     `json:"StartMode"`
 	CountdownSeconds    *int                       `json:"CountdownSeconds"`
 	KeepReadable        *bool                      `json:"KeepReadable"`
-	OpensWithEvent      *bool                      `json:"OpensWithEvent"`
-	ClosesWithEvent     *bool                      `json:"ClosesWithEvent"`
+	// RatingWeight may change at any time; in a part that has begun it needs ConfirmRating (409 71195 without it).
+	RatingWeight    *int  `json:"RatingWeight"`
+	ConfirmRating   bool  `json:"ConfirmRating"`
+	OpensWithEvent  *bool `json:"OpensWithEvent"`
+	ClosesWithEvent *bool `json:"ClosesWithEvent"`
 	// CloseNow ends an open stage now (Close now).
 	CloseNow bool `json:"CloseNow"`
 }
@@ -88,7 +94,7 @@ type setEventExerciseStageRequest struct {
 }
 
 func toEventStageResponse(v eventUseCase.EventStageView) eventStageResponse {
-	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Kind: int16(v.Kind), StartMode: int16(v.StartMode), StartedAt: v.StartedAt, PlannedOpensAt: v.PlannedOpensAt, PlannedClosesAt: v.PlannedClosesAt, CountdownSeconds: v.CountdownSeconds, KeepReadable: v.KeepReadable, OpensWithEvent: v.OpensWithEvent, ClosesWithEvent: v.ClosesWithEvent, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
+	return eventStageResponse{LabRetentionMinutes: v.LabRetentionMinutes, ID: v.ID, Name: v.Name, OpensAt: v.OpensAt, ClosesAt: v.ClosesAt, Kind: int16(v.Kind), StartMode: int16(v.StartMode), StartedAt: v.StartedAt, PlannedOpensAt: v.PlannedOpensAt, PlannedClosesAt: v.PlannedClosesAt, CountdownSeconds: v.CountdownSeconds, KeepReadable: v.KeepReadable, RatingWeight: v.RatingWeight, OpensWithEvent: v.OpensWithEvent, ClosesWithEvent: v.ClosesWithEvent, State: string(v.State), First: v.First, Last: v.Last, DeployLeadMinutes: v.DeployLeadMinutes}
 }
 
 // listEventStages godoc
@@ -135,7 +141,7 @@ func (h *Handler) createEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: eventModel.StageKind(req.Kind), StartMode: eventModel.StartMode(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent})
+	view, err := h.useCase.CreateEventStage(ctx, eventID, eventUseCase.CreateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: eventModel.StageKind(req.Kind), StartMode: eventModel.StartMode(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -178,7 +184,7 @@ func (h *Handler) updateEventStage(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: stageKindPtr(req.Kind), StartMode: startModePtr(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent, CloseNow: req.CloseNow})
+	view, err := h.useCase.UpdateEventStage(ctx, eventID, stageID, eventUseCase.UpdateStageInput{LabRetentionMinutes: req.LabRetentionMinutes, Name: req.Name, OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, Kind: stageKindPtr(req.Kind), StartMode: startModePtr(req.StartMode), CountdownSeconds: req.CountdownSeconds, KeepReadable: req.KeepReadable, RatingWeight: req.RatingWeight, ConfirmRating: req.ConfirmRating, OpensWithEvent: req.OpensWithEvent, ClosesWithEvent: req.ClosesWithEvent, CloseNow: req.CloseNow})
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

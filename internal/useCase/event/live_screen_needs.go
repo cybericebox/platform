@@ -123,6 +123,14 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	view.Scoreboard = scoreboard
 	view.BigTasks = cutBigTasks(view.BigTasks, needs.BigTasks, listed)
 
+	// The overall rating only for a table that asks for it, to the rows the screen shows.
+	if !needs.Rating {
+		view.Rating = nil
+	} else if view.Rating != nil && needs.ScoreboardRows > 0 && len(view.Rating.Entries) > needs.ScoreboardRows {
+		cutRating := *view.Rating
+		cutRating.Entries = cutRating.Entries[:needs.ScoreboardRows]
+		view.Rating = &cutRating
+	}
 	if !needs.TotalTeams {
 		view.TotalTeams = 0
 	}

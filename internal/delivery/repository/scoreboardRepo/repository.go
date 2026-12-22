@@ -82,6 +82,7 @@ type EventTimelineEntry struct {
 type Queries interface {
 	ListEventScoreTimeline(context.Context, postgres.ListEventScoreTimelineParams) ([]postgres.ListEventScoreTimelineRow, error)
 	ListEventScoreboard(context.Context, postgres.ListEventScoreboardParams) ([]postgres.ListEventScoreboardRow, error)
+	ListEventRatingCells(context.Context, postgres.ListEventRatingCellsParams) ([]postgres.ListEventRatingCellsRow, error)
 	ListManageScoreboard(context.Context, uuid.UUID) ([]postgres.ListManageScoreboardRow, error)
 	ListManageScoreSolves(context.Context, uuid.UUID) ([]postgres.ListManageScoreSolvesRow, error)
 	ListManageHintTotals(context.Context, uuid.UUID) ([]postgres.ListManageHintTotalsRow, error)

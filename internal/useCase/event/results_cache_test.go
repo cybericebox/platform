@@ -152,6 +152,7 @@ func TestLiveResultsUnfreezeRequiresFreshSnapshot(t *testing.T) {
 		Return([]postgres.EventResultChange{solveChange(eventID, 5, team, now), solveChange(eventID, 6, team, now)}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Blue"}}, nil).Times(2)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return(nil, nil).Times(2)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	ctx := context.Background()
 	frozen, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {
@@ -187,6 +188,7 @@ func TestResultsSnapshotsShareOneRead(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).
 		Return([]postgres.ListEventScoreboardRow{{TeamID: team, TeamName: "Blue", Points: 100, Solved: 1}}, nil).Times(1)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil).Times(1)
+	q.EXPECT().ListEventStages(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 
 	// One page and one screen for every viewer: registered per viewer, a read could meet a page whose screen is not there yet.
 	access := resultsViaBlock(q, eventID, event.ResultsAccess{})

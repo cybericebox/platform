@@ -10926,6 +10926,21 @@ func (mr *MockQuerierMockRecorder) ListEventPreviewRuns(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventPreviewRuns", reflect.TypeOf((*MockQuerier)(nil).ListEventPreviewRuns), ctx, arg)
 }
 
+// ListEventRatingCells mocks base method.
+func (m *MockQuerier) ListEventRatingCells(ctx context.Context, arg postgres.ListEventRatingCellsParams) ([]postgres.ListEventRatingCellsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventRatingCells", ctx, arg)
+	ret0, _ := ret[0].([]postgres.ListEventRatingCellsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventRatingCells indicates an expected call of ListEventRatingCells.
+func (mr *MockQuerierMockRecorder) ListEventRatingCells(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventRatingCells", reflect.TypeOf((*MockQuerier)(nil).ListEventRatingCells), ctx, arg)
+}
+
 // ListEventRegistrationAnswers mocks base method.
 func (m *MockQuerier) ListEventRegistrationAnswers(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventRegistrationAnswersRow, error) {
 	m.ctrl.T.Helper()
