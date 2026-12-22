@@ -99,35 +99,35 @@ var (
 
 	// Event stages (docs/specs/event-stages.md). EventObjectCode detail codes 43-52.
 	ErrEventStageNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage not found").WithDetailCode(43)
+				WithMessage("Event part not found").WithDetailCode(43)
 	// ErrEventStageInvalid: the name or the times of a stage are not valid.
 	ErrEventStageInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage name or times are invalid").WithDetailCode(44)
+				WithMessage("Event part name or times are invalid").WithDetailCode(44)
 	// ErrEventStageOverlap: the stage would overlap another stage of the event.
 	ErrEventStageOverlap = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage overlaps another stage").WithDetailCode(45)
+				WithMessage("Event part overlaps another part").WithDetailCode(45)
 	ErrEventStageNameExists = err.ErrObjectExists.WithObjectCode(model.EventObjectCode).
-				WithMessage("Event stage with this name already exists").WithDetailCode(46)
+				WithMessage("Event part with this name already exists").WithDetailCode(46)
 	// ErrEventStageOutsideEvent: a stage must stay inside the configured event bounds.
 	ErrEventStageOutsideEvent = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
-					WithMessage("Stage times must stay within the event schedule and platform availability window").WithDetailCode(47)
+					WithMessage("Part times must stay within the event schedule and platform availability window").WithDetailCode(47)
 	// ErrEventStageClosedLocked: a closed stage accepts only a new name and nothing new in it.
 	ErrEventStageClosedLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("The stage is closed and cannot be changed").WithDetailCode(48)
+					WithMessage("The part is closed and cannot be changed").WithDetailCode(48)
 	// ErrEventStageOpenedLocked: once a stage has opened, its opening time stays and nothing is removed from it.
 	ErrEventStageOpenedLocked = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("The stage has opened: nothing can be removed from it or moved out of it").WithDetailCode(49)
+					WithMessage("The part has opened: nothing can be removed from it or moved out of it").WithDetailCode(49)
 	// ErrEventStageNotDeletable: only an upcoming stage without exercises can be deleted.
 	ErrEventStageNotDeletable = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Only an upcoming stage without exercises can be deleted").WithDetailCode(50)
+					WithMessage("Only an upcoming part without exercises can be deleted").WithDetailCode(50)
 	// ErrEventStageNeedsSchedule: stages need a configured event start.
 	ErrEventStageNeedsSchedule = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Stages need a configured event start").WithDetailCode(51)
+					WithMessage("Parts need a configured event start").WithDetailCode(51)
 	// ErrEventStageNotOpen: only an open stage can be closed now.
 	ErrEventStageNotOpen = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-				WithMessage("Only an open stage can be closed now").WithDetailCode(52)
+				WithMessage("Only an open part can be closed now").WithDetailCode(52)
 	ErrEventStageBoundFinishMissing = err.ErrConflict.WithObjectCode(model.EventObjectCode).
-					WithMessage("Schedule the event finish before binding a stage closing to it").WithDetailCode(54)
+					WithMessage("Schedule the event finish before binding a part closing to it").WithDetailCode(54)
 	// ErrEventDeleteWhilePublished: a published event that has not finished is finished or archived before deletion.
 	ErrEventDeleteWhilePublished = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("A published event that has not finished cannot be deleted: finish or archive it first").WithDetailCode(62)
