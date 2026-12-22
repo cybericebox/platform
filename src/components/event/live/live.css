@@ -316,7 +316,6 @@
 .live-canvas--stack .live-widget{flex:none;width:100%}
 .live-fullscreen--stack{overflow:hidden auto}
 .live-fullscreen--stack .live-area{position:static;min-height:100%}
-}
 .live-controls__wake{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .live-controls .live-controls__help{min-height:0;padding:2px;border:0;border-radius:999px;color:var(--ib-on-brand-3)}
 .live-controls .live-controls__help:hover{background:transparent;color:var(--ib-on-brand)}
