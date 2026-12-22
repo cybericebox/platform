@@ -1,9 +1,9 @@
-// Sync messages/errors.{en,uk}.json with the backend error catalog (daemon/error-catalog).
+// Sync messages/errors.{en,uk}.json with the backend error catalog (backend/error-catalog).
 // Run by hand after the backend adds error codes:
 //   npm run sync:errors                 add the codes the app does not have yet
 //   npm run sync:errors -- --check      list what is missing, exit 1 if anything is
 //   npm run sync:errors -- --overwrite  also replace the texts of codes the app already has
-//   npm run sync:errors -- --daemon <path to the daemon checkout>   (default ../daemon)
+//   npm run sync:errors -- --daemon <path to the daemon checkout>   (default ../backend)
 // Existing app texts are kept unless --overwrite is given, because the apps curate
 // their own wording. Keys: the full code (informCode*10000 + object*100 + detail), or
 // only the detail code (the last four digits) when the app's catalog already uses those.
@@ -12,7 +12,7 @@ import { resolve } from "node:path"
 
 const args = process.argv.slice(2)
 const flag = (name) => args.includes(name)
-const daemon = resolve(args.includes("--daemon") ? args[args.indexOf("--daemon") + 1] : "../daemon")
+const daemon = resolve(args.includes("--daemon") ? args[args.indexOf("--daemon") + 1] : "../backend")
 const read = (path) => JSON.parse(readFileSync(path, "utf8"))
 const apostrophe = (s) => s.replace(/(?<=\p{L})['’](?=\p{L})/gu, "ʼ")
 
