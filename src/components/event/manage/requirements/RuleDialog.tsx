@@ -6,7 +6,7 @@ import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
 import {createFormRule} from "@/api/manageRequirements";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
-import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
+import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {formFields} from "@/components/event/manage/listColumns";
 import {isoOf} from "@/components/event/manage/stagesModel";
@@ -20,6 +20,7 @@ import {audienceReady} from "./requirementsModel";
 // What the organiser can pick here; the audiences of named users and teams come with their pickers.
 const triggerOptions: Trigger[] = ["manual", "registration_open_completed", "registration_approval_submitted", "after_approval", "at_time", "event_finished"];
 const audienceOptions: AudienceKind[] = ["all_participants", "all_captains", "participants_without_team", "teams_below_size", "by_answer"];
+const presentationOptions: Presentation[] = ["task", "banner", "modal"];
 const opOptions: AnswerOp[] = ["equals", "not_equals", "present", "any"];
 
 // “New rule” of a requirement: when it appears, for whom, what it holds back, who checks it and until when.
@@ -33,6 +34,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const [value, setValue] = useState("");
     const [values, setValues] = useState("");
     const [held, setHeld] = useState<Gate[]>([]);
+    const [presentation, setPresentation] = useState<Presentation>("task");
     const [review, setReview] = useState<ReviewMode>("auto");
     const [subject, setSubject] = useState<Subject>("person");
     const [deadline, setDeadline] = useState("");
@@ -61,7 +63,8 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
             audience.answer = answer;
         }
         return {
-            Trigger: trigger, Audience: audience, Presentation: "task", Dismissible: false, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline,
+            Trigger: trigger, Audience: audience, // A window or a banner can be closed: what the form blocks stays blocked by the server.
+            Presentation: presentation, Dismissible: true, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline,
             ...(trigger === "at_time" ? {At: isoOf(at)} : {}), ...(deadline ? {Deadline: isoOf(deadline)} : {}),
         };
     }
@@ -120,6 +123,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
                     {touched && !audienceOk && <p className="event-manage-validation" role="alert">{t("manage.requirements.rule.valueRequired")}</p>}</div>}
             </div>}
             {teamEvent && radio("rule-subject", t("manage.requirements.rule.subject"), subject, ["person", "team"] as Subject[], setSubject, option => t(`manage.requirements.subject.${option}`))}
+            {select(t("manage.requirements.rule.show"), presentation, presentationOptions, setPresentation, option => t(`manage.requirements.presentation.${option}`))}
             <div className="event-manage-field"><span className="event-manage-field__label">{t("manage.requirements.rule.holds")}</span>
                 <div className="requirements-gates">{gates.map(gate => <EventCheckbox key={gate} checked={held.includes(gate)} label={t(`manage.requirements.gate.${gate}`)} onCheckedChange={on => setHeld(current => on ? [...current, gate] : current.filter(item => item !== gate))} />)}</div>
                 {held.length > 0 && running && <p className="requirements-note">{t("manage.requirements.rule.holdsRunning")}</p>}</div>
