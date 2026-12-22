@@ -217,7 +217,7 @@ export function PeopleManager() {
 
     function teamsTable(list: Team[]) {
         if (list.length === 0) return <div className="people-box"><div className="people-fill"><EmptyState message={t("manage.people.empty.teams")} compact /></div></div>;
-        return <div className="people-box"><table className="people-table">
+        return <div className="people-box"><table className={`people-table${panelOpen ? " is-compact" : ""}`}>
             <thead><tr>
                 <th scope="col">{t("manage.people.col.team")}</th>
                 <th scope="col">{t("manage.people.col.members")}</th>

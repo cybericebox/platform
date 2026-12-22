@@ -33,6 +33,7 @@
 .people-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:none;font:inherit;font-weight:var(--ib-w-medium);color:var(--ib-ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .people-name:hover{text-decoration:underline}
 .people-line{white-space:nowrap}
+.people-table .ib-tag,.people-strong .ib-tag{margin-left:var(--ib-2)}
 .people-st{display:inline-flex;align-items:center;gap:var(--ib-1);font-size:var(--ib-fs-13);color:var(--ib-dim)}
 .people-st--ok{color:var(--ib-ok)}.people-st--warn{color:var(--ib-warn)}.people-st--bad{color:var(--ib-danger)}
 .people-n{font-family:var(--ib-mono)}
