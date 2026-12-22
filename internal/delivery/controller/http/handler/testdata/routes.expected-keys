@@ -429,7 +429,7 @@ PUT    /api/events/:id/manage/stages/:stageID | keys: event.tasks.update @ event
 GET    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.read @ event(:id) | data: - | A.3 #N50
 PUT    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.update @ event(:id) | data: - | A.3 #N51
 POST   /api/events/:id/manage/stages/:stageID/teams/copy | keys: event.teams.update @ event(:id) | data: - | A.3 #N52
-GET    /api/events/:id/manage/stages/:stageID/teams/preview | keys: event.teams.read @ event(:id) | data: - | A.3 #N72
+GET    /api/events/:id/manage/stages/:stageID/teams/preview | keys: allOf(event.teams.read,event.scoreboard.read) @ event(:id) | data: - | A.3 #N72; override: the preview ranks every team by the rating of the results: it needs the right to read the teams and the right to read the results (hostile review, item 4)
 GET    /api/events/:id/manage/team-fields | keys: event.forms.read @ event(:id) | data: - | A.3 #373
 PUT    /api/events/:id/manage/team-fields | keys: event.forms.update @ event(:id) | data: - | A.3 #374
 GET    /api/events/:id/manage/teams | keys: event.teams.read @ event(:id) | data: - | A.3 #375
