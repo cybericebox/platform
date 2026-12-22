@@ -59,8 +59,7 @@ function StateStatus({person}: {person: Person}) {
     return <Status tone="dim" icon="clock">{t("manage.people.state.application")}</Status>;
 }
 
-const reasonText = (reason: AdmissionReason) => reason.kind === "size" ? tPlural("manage.people.admission.needMore", reason.count)
-    : reason.kind === "captain" ? t("manage.people.reason.captain") : reason.kind === "fields" ? t("manage.people.reason.fields") : t("manage.people.reason.invitees");
+const reasonText = (reason: AdmissionReason) => tPlural("manage.people.admission.needMore", reason.count);
 
 // An admitted team says nothing; one that is not says why, in one line, from what the server returned.
 function AdmissionStatus({team}: {team: Team}) {
@@ -202,14 +201,12 @@ export function PeopleManager() {
                 <th scope="col">{t("manage.people.col.person")}</th>
                 {teamMode && <th scope="col">{t("manage.people.col.team")}</th>}
                 <th scope="col">{t("manage.people.col.state")}</th>
-                <th scope="col" className="people-hide-narrow">{t("manage.people.col.mail")}</th>
-                <th scope="col"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
+                <th scope="col" className="people-end"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
             </tr></thead>
             <tbody>{list.map(p => <tr key={p.id} className={p.id === openedPerson ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({person: p.id, team: null});}}>
                 <td><button className="people-name" type="button" title={label(p)} onClick={() => go({person: p.id, team: null})}>{label(p)}</button>{p.name && <small title={p.email}>{p.email}</small>}</td>
                 {teamMode && <td>{p.teamName ? <>{p.teamName}{p.captain && <span className="ib-tag ib-tag--sm ib-tag--role">{t("manage.people.captain")}</span>}</> : <Status tone="dim">{t("manage.people.noTeam")}</Status>}</td>}
-                <td><StateStatus person={p} /></td>
-                <td className="people-hide-narrow"><MailStatus person={p} /></td>
+                <td><StateStatus person={p} /><MailStatus person={p} /></td>
                 <td className="people-end">{quickAction(p)}</td>
             </tr>)}</tbody>
         </table></div>;
@@ -222,7 +219,7 @@ export function PeopleManager() {
                 <th scope="col">{t("manage.people.col.team")}</th>
                 <th scope="col">{t("manage.people.col.members")}</th>
                 <th scope="col">{t("manage.people.col.admission")}</th>
-                <th scope="col"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
+                <th scope="col" className="people-end"><span className="ib-sr">{t("manage.people.col.action")}</span></th>
             </tr></thead>
             <tbody>{list.map(item => <tr key={item.id} className={item.id === openedTeam ? "is-selected" : ""} onClick={event => {if (!(event.target as HTMLElement).closest("button,a")) go({team: item.id, person: null});}}>
                 <td><button className="people-name" type="button" onClick={() => go({team: item.id, person: null})}>{item.name}</button><small>{tPlural("manage.people.seats", item.seats)}{item.min !== null ? ` · ${t("manage.people.min", {count: item.min})}` : ""}</small></td>
@@ -237,11 +234,10 @@ export function PeopleManager() {
         const p = item.personID ? personByID.get(item.personID) : undefined;
         const tm = item.teamID ? teamByID.get(item.teamID) : undefined;
         if (p) {
-            const failed = item.kind === "mailFailed";
             return <div className="people-att__row" key={item.key}>
                 <div className="people-att__text"><b>{label(p)}</b>{p.name && <span>, {p.email}</span>}<small>{t(`manage.people.att.${item.kind}`)}{p.teamName ? ` · ${p.teamName}` : ""}</small></div>
                 <div className="people-att__actions">
-                    {may.person && <><button className={`ib-btn${failed ? " ib-btn--primary" : ""}`} type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>
+                    {may.person && <><button className="ib-btn" type="button" onClick={() => setDialog({kind: "email", person: p})}>{t("manage.people.action.changeEmail")}</button>
                     <button className="ib-btn" type="button" disabled={busy.includes(p.id)} onClick={() => resend(p)}>{t("manage.people.action.resend")}</button></>}
                 </div>
             </div>;
@@ -249,7 +245,7 @@ export function PeopleManager() {
         if (tm) return <div className="people-att__row" key={item.key}>
             <div className="people-att__text"><b>{tm.name}</b><small>{t("manage.people.att.teamSmall", {have: tm.seats, min: tm.min ?? 0})}</small></div>
             <div className="people-att__actions">
-                {may.person && <button className="ib-btn ib-btn--primary" type="button" onClick={() => setDialog({kind: "add", team: tm})}>{t("manage.people.action.addToTeam")}</button>}
+                {may.person && <button className="ib-btn" type="button" onClick={() => setDialog({kind: "add", team: tm})}>{t("manage.people.action.addToTeam")}</button>}
                 {may.team && <button className="ib-btn" type="button" disabled={busy.includes(tm.id)} onClick={() => admit(tm, true)}>{t("manage.people.action.admit")}</button>}
             </div>
         </div>;

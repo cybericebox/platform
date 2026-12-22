@@ -94,15 +94,11 @@ describe("people of the event", () => {
         expect(sortAndFilter(people, teams, "attention").map(person => person.id)).toEqual(expect.arrayContaining([uid(3), uid(4)]));
     });
 
-    it("says why a team is not admitted from what the server returned", () => {
-        const [short, captain, fields, none, ok] = buildTeams([
-            team(1, {Admitted: false, MemberCount: 1}), team(2, {Admitted: false, CaptainPending: true}), team(3, {Admitted: false, FieldsMissing: 2}),
-            team(4, {Admitted: false}), team(5),
-        ], []);
+    it("gives the one reason the server has for a team that is not admitted: too few people", () => {
+        const [short, none, ok, manual] = buildTeams([team(1, {Admitted: false, MemberCount: 1}), team(2, {Admitted: false}), team(3), team(4, {Admitted: false, MemberCount: 1, AdmittedManually: true})], []);
         expect(admissionReasons(short)).toEqual([{kind: "size", count: 1}]);
-        expect(admissionReasons(captain)).toEqual([{kind: "captain"}]);
-        expect(admissionReasons(fields)).toEqual([{kind: "fields"}]);
         expect(admissionReasons(none)).toEqual([]);
         expect(admissionReasons(ok)).toEqual([]);
+        expect(admissionReasons(manual)).toEqual([]);
     });
 });

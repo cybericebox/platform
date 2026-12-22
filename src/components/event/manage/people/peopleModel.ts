@@ -16,9 +16,8 @@ export type Person = {
 export type Team = {
     id: string; name: string; captainID: string; members: Person[]; pending: Person[]; seats: number; min: number | null;
     admitted: boolean; admittedManually: boolean;
-    // What the server says about the team: the captain is an invitee who has not accepted, required team fields are unfilled,
-    // the roster is closed (formed).
-    captainPending: boolean; fieldsMissing: number; formed: boolean;
+    // The roster is closed (formed).
+    formed: boolean;
 };
 
 export type AttentionKind = "mailFailed" | "mailNone" | "stale" | "teamSmall";
@@ -58,7 +57,7 @@ export function buildTeams(teams: ManageTeam[], people: Person[], fallbackMin: n
         return {
             id: team.ID, name: team.Name, captainID: team.CaptainID, members, pending, seats: team.MemberCount,
             min: team.MinTeamSize ?? fallbackMin, admitted: team.Admitted, admittedManually: team.AdmittedManually,
-            captainPending: team.CaptainPending, fieldsMissing: team.FieldsMissing, formed: !!team.Formed,
+            formed: !!team.Formed,
         };
     });
 }
@@ -89,17 +88,13 @@ export function personHasAttention(person: Person, teams: Map<string, Team>): bo
     return !!team && missingPeople(team) > 0 && !team.admittedManually;
 }
 
-// Why a team is not admitted, from what the server returned, most important first; empty when none of it applies.
-export type AdmissionReason = {kind: "size"; count: number} | {kind: "captain"} | {kind: "fields"} | {kind: "invitees"; count: number};
+// Why a team is not admitted. The server admits a team when it is individual, admitted by hand, locked, or has at least the
+// minimum of members (event_team_admitted): so the only reason a team is not admitted is too few people.
+export type AdmissionReason = {kind: "size"; count: number};
 export function admissionReasons(team: Team): AdmissionReason[] {
     if (team.admitted || team.admittedManually) return [];
-    const out: AdmissionReason[] = [];
     const need = missingPeople(team);
-    if (need > 0) out.push({kind: "size", count: need});
-    if (team.captainPending) out.push({kind: "captain"});
-    if (team.fieldsMissing > 0) out.push({kind: "fields"});
-    if (team.pending.length > 0 && !team.captainPending) out.push({kind: "invitees", count: team.pending.length});
-    return out;
+    return need > 0 ? [{kind: "size", count: need}] : [];
 }
 
 export const teamAdmission = (team: Team): "admitted" | "manual" | "not" => team.admittedManually ? "manual" : team.admitted ? "admitted" : "not";
