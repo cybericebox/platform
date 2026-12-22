@@ -64,7 +64,6 @@ export function taskFieldPath(field: string): Segment[] | null {
   // `hints[N].text`, N from 1 on the wire
   if (head === "hints") return typeof rest[0] === "number" ? (rest[1] === "text" ? ["Hints", rest[0], "Text"] : ["Hints", rest[0]]) : ["Hints"]
   if (head !== "check") return null
-  if (rest[0] === "reviewed") return ["Check", "Answer"]
   if (rest[0] === "answer") return rest.length === 1 ? ["Check", "Answer"]
     : answerPath(String(rest[1]), rest[2], rest[3])
   if (rest[0] !== "state") return null

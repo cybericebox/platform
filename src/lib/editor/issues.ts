@@ -79,7 +79,7 @@ export function answerIssues(answer: DraftFormValues["Variants"][number]["Tasks"
     unique(answer.Pairs.map((pair, i) => ({ text: pair.Left, path: ["Pairs", i, "Left"] })))
     unique([...answer.Pairs.map((pair, i) => ({ text: pair.Right, path: ["Pairs", i, "Right"] })), ...answer.Distractors.map((item, i) => ({ text: item.Text, path: ["Distractors", i, "Text"] }))])
   }
-  if (answer.Type === "text" && !answer.Reviewed && answer.Mode === "accept" && !answer.Pattern && !answer.Accept.some((value) => value.trim())) at(["Accept"], t("ed.b.val.acceptRequired"))
+  if (answer.Type === "text" && answer.Mode === "accept" && !answer.Pattern && !answer.Accept.some((value) => value.trim())) at(["Accept"], t("ed.b.val.acceptRequired"))
   return out
 }
 

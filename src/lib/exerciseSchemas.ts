@@ -140,7 +140,7 @@ export const draftSchema = z
           })
         }
         // The kind of check and the answer type are the same in every variant.
-        if (canonical && (task.Check.Kind !== canonical.Check.Kind || (task.Check.Kind === "answer" && (task.Check.Answer.Type !== canonical.Check.Answer.Type || task.Check.Answer.Reviewed !== canonical.Check.Answer.Reviewed)))) {
+        if (canonical && (task.Check.Kind !== canonical.Check.Kind || (task.Check.Kind === "answer" && task.Check.Answer.Type !== canonical.Check.Answer.Type))) {
           ctx.addIssue({ code: "custom", path: ["Variants", i, "Tasks", taskIndex, "Check", "Kind"], message: t("ed.shell.val.checkKindMismatch") })
         }
       })

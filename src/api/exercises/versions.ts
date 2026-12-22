@@ -421,7 +421,6 @@ export function normalizeCheck(raw: CheckDTO | null | undefined): CheckDTO {
     return { Answer: { Type, Values: Values ?? [], InputHint: InputHint ?? "", IgnoreCase: IgnoreCase ?? false, Trim: Trim ?? null,
       ...(Accept?.length ? { Accept } : {}), ...(Pattern ? { Pattern } : {}), ...(Options?.length ? { Options } : {}), ...(Pairs?.length ? { Pairs } : {}), ...(Distractors?.length ? { Distractors } : {}) } }
   }
-  if (raw?.Reviewed) return { Reviewed: { AcceptAutomatically: raw.Reviewed.AcceptAutomatically ?? false, InputHint: raw.Reviewed.InputHint ?? "" } }
   if (raw?.State) {
     const state: StateCheckDTO = { Mode: raw.State.Mode ?? "once", Interval: raw.State.Interval ?? "", Manual: raw.State.Manual ?? false, Conditions: (raw.State.Conditions ?? []) as ConditionDTO[] }
     return { State: state }
