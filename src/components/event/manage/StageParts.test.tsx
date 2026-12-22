@@ -242,7 +242,7 @@ describe("teams of a stage", () => {
         const dialog = await screen.findByRole("dialog");
         fireEvent.click(within(dialog).getByRole("radio", {name: "Обрані команди"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Взяти з частини"}));
-        fireEvent.keyDown(within(dialog).getByRole("combobox", {name: "Взяти з частини"}), {key: "Enter"});
+        fireEvent.keyDown(within(dialog).getAllByRole("button", {name: "Взяти з частини"})[1], {key: "Enter"});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
         fireEvent.click(within(dialog).getByRole("checkbox", {name: "Лише ті, що надсилали відповіді"}));
         fireEvent.click(within(dialog).getByRole("button", {name: "Взяти"}));
