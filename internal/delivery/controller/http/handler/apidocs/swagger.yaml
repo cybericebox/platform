@@ -31183,6 +31183,7 @@ paths:
       produces:
       - image/png
       - image/jpeg
+      - image/gif
       - image/webp
       - video/mp4
       - video/webm
@@ -31196,7 +31197,7 @@ paths:
           schema:
             type: file
       summary: Show a picture or film of a theory task inside the page (byte ranges;
-        png, jpeg, webp, mp4, webm only)
+        png, jpeg, gif, webp, mp4, webm only)
       tags:
       - events-self
   /events/{id}/teams/challenges/{challengeID}/open:
@@ -34450,6 +34451,7 @@ paths:
       produces:
       - image/png
       - image/jpeg
+      - image/gif
       - image/webp
       - video/mp4
       - video/webm
@@ -34463,7 +34465,7 @@ paths:
           schema:
             type: file
       summary: Show a stored picture or film inside a page (byte ranges; png, jpeg,
-        webp, mp4, webm only)
+        gif, webp, mp4, webm only)
       tags:
       - exercises
   /exercises/files/{fileID}/meta:
