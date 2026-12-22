@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
-import {AnalyticsHeatmapSchema, AnalyticsMatrixSchema, AnalyticsScoresSchema} from "@/api/manageAnalyticsTasks";
-import {filterMatrixTeams, heatmapHasData, heatmapOption, inactiveMinutesLabel, matrixHasData, matrixIndex, pickableTeams, scoreChartOption, scoresHaveData} from "./progressModel";
+import {AnalyticsMatrixSchema, AnalyticsScoresSchema} from "@/api/manageAnalyticsTasks";
+import {filterMatrixTeams, inactiveMinutesLabel, matrixHasData, matrixIndex, pickableTeams, scoreChartOption, scoresHaveData} from "./progressModel";
 
 const period = {From: "2026-09-29T10:00:00Z", To: "2026-09-29T12:00:00Z"};
 
@@ -49,28 +49,6 @@ describe("matrix", () => {
         expect(matrixHasData(matrix)).toBe(true);
         expect(matrixHasData({...matrix, Tasks: []})).toBe(false);
     });
-});
-
-describe("heatmap", () => {
-    const heatmap = AnalyticsHeatmapSchema.parse({
-        Hours: ["2026-09-29T10:00:00Z", "2026-09-29T11:00:00Z"],
-        Teams: [{TeamID: "a", Name: "Blue", Points: 0, Solved: 0}, {TeamID: "b", Name: "Red", Points: 0, Solved: 0}],
-        Cells: [{TeamID: "a", HourAt: "2026-09-29T11:00:00Z", Attempts: 3, Opens: 1, Solves: 1, Activity: 5}, {TeamID: "x", HourAt: "2026-09-29T11:00:00Z", Attempts: 9, Opens: 0, Solves: 0, Activity: 9}],
-        MaxActivity: 9, Period: period, RefreshedAt: null, Final: false,
-    });
-    it("maps a cell to its hour and team and drops an unknown team", () => {
-        const option = heatmapOption(heatmap) as {series: {data: {value: number[]}[]}[]; dataZoom: unknown[]; visualMap: {max: number}};
-        expect(option.series[0].data.map(item => item.value)).toEqual([[1, 0, 5]]);
-        expect(option.visualMap.max).toBe(9);
-        expect(option.dataZoom).toEqual([]);
-        expect(heatmapHasData(heatmap)).toBe(true);
-    });
-    it("scrolls a long team list", () => {
-        const teams = Array.from({length: 30}, (_, i) => ({TeamID: `t${i}`, Name: `Team ${i}`, Points: 0, Solved: 0}));
-        const option = heatmapOption({...heatmap, Teams: teams}, 10) as {dataZoom: {startValue?: number; endValue?: number}[]};
-        expect(option.dataZoom[0]).toMatchObject({startValue: 0, endValue: 9});
-    });
-    it("is empty with no cells", () => expect(heatmapHasData({...heatmap, Cells: [], MaxActivity: 0})).toBe(false));
 });
 
 describe("idle threshold label", () => {

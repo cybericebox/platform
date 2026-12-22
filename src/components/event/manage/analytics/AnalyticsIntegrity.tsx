@@ -29,6 +29,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {t} from "@/i18n/t";
+import {useModeText} from "./modeText";
 import {formatCount, formatDateTime} from "./analyticsFormat";
 import {AnalyticsPage} from "./AnalyticsPage";
 import {AnalyticsPeriodFilter} from "./AnalyticsPeriodFilter";
@@ -48,6 +49,7 @@ const reviewedOptions: IntegrityReviewedFilter[] = ["no", "yes", "all"];
 export type IntegrityInitialFilters = {teamId?: string; challengeId?: string};
 
 function ThresholdsPanel({defaults, applied, onApply, onReset}: {defaults: IntegrityThresholds; applied: IntegrityThresholds; onApply: (value: IntegrityThresholds) => void; onReset: () => void}) {
+    const {tm} = useModeText();
     const id = useId();
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<IntegrityThresholds>(applied);
@@ -77,7 +79,7 @@ function ThresholdsPanel({defaults, applied, onApply, onReset}: {defaults: Integ
             <h3 className="event-integrity-thresholds__group">{t("manage.analytics.integrity.thresholds.othersTitle")}</h3>
             <div className="event-integrity-thresholds__grid">
                 {([["BruteForceAttempts", "count"], ["BruteForceWindowSeconds", "seconds"], ["FollowGapSeconds", "seconds"]] as const).map(([key, kind]) => <div className="event-manage-field" key={key}>
-                    <ManageFieldLabel htmlFor={`${id}-${key}`} title={t(`manage.analytics.integrity.thresholds.${key}`)} help={t(`manage.analytics.integrity.thresholds.${key}Help`, {default: defaults[key], min: thresholdLimits[key].min, max: thresholdLimits[key].max})} />
+                    <ManageFieldLabel htmlFor={`${id}-${key}`} title={t(`manage.analytics.integrity.thresholds.${key}`)} help={tm(`manage.analytics.integrity.thresholds.${key}Help`, {default: defaults[key], min: thresholdLimits[key].min, max: thresholdLimits[key].max})} />
                     <div className="event-integrity-thresholds__input">
                         <input id={`${id}-${key}`} className="ib-input" type="number" inputMode="numeric" min={thresholdLimits[key].min} max={thresholdLimits[key].max} value={draft[key]}
                             onChange={event => setDraft(current => ({...current, [key]: number(event.target.value)}))} />
@@ -127,18 +129,20 @@ function ReviewDialog({draft, onChange, onClose, onConfirm}: {draft: ReviewDraft
 }
 
 function SignalChip({signal}: {signal: IntegritySignal}) {
+    const {teamMode} = useModeText();
     const tone = signal.Kind === "cross_flag" ? "ib-tag--danger" : signal.Info ? "" : "ib-tag--warn";
-    const label = signal.Info ? t("manage.analytics.integrity.infoKind", {kind: kindLabel(signal.Kind)}) : kindLabel(signal.Kind);
-    return <span className={`ib-tag ib-tag--sm ${tone}${signal.Info ? " event-integrity__chip--muted" : ""}`} title={kindReason(signal.Kind)}>{label}</span>;
+    const label = signal.Info ? t("manage.analytics.integrity.infoKind", {kind: kindLabel(signal.Kind, teamMode)}) : kindLabel(signal.Kind, teamMode);
+    return <span className={`ib-tag ib-tag--sm ${tone}${signal.Info ? " event-integrity__chip--muted" : ""}`} title={kindReason(signal.Kind, teamMode)}>{label}</span>;
 }
 
 function Evidence({item, canManage, onDismiss}: {item: IntegrityItem; canManage: boolean; onDismiss: (item: IntegrityItem, kind: IntegrityKind, key: string) => void}) {
+    const {teamMode} = useModeText();
     const review = item.Review;
     return <div className="event-integrity__evidence">
         <ul>{item.Signals.map((signal, index) => <li key={`${signal.Kind}-${index}`}>
             <div className="event-integrity__signal">
                 <SignalChip signal={signal} />
-                <span>{signalEvidence(signal, item.Level)}</span>
+                <span>{signalEvidence(signal, item.Level, teamMode)}</span>
                 {canManage && isDismissible(signal.Kind) && signal.Kind !== "shared_wrong" && <button className="ib-btn ib-btn--sm" type="button" onClick={() => onDismiss(item, signal.Kind, "")}>{t("manage.analytics.integrity.dismiss.action")}</button>}
             </div>
             {signal.Answers.length > 0 && <ul className="event-integrity__answers">{signal.Answers.map(answer => <li key={answer.Value}>
@@ -160,6 +164,7 @@ function Evidence({item, canManage, onDismiss}: {item: IntegrityItem; canManage:
 // for a person to review, never a verdict. Only for viewers with the sensitive
 // level; no IP or device data is used.
 export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: IntegrityInitialFilters}) {
+    const {teamMode, tm} = useModeText();
     const {event, canManage} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -234,9 +239,9 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         {view === "dismissals" ? <DismissalsPanel /> : <>
         <p className="event-integrity__notice">{t("manage.analytics.integrity.notice")}</p>
         <div className="event-integrity__chips" role="group" aria-label={t("manage.analytics.integrity.signalFilter")}>
-            {integrityKinds.map((kind: IntegrityKind) => <button key={kind} type="button" className="event-integrity__chip" aria-pressed={filters.signal === kind} title={kindReason(kind)} data-kind={kind}
+            {integrityKinds.map((kind: IntegrityKind) => <button key={kind} type="button" className="event-integrity__chip" aria-pressed={filters.signal === kind} title={kindReason(kind, teamMode)} data-kind={kind}
                 onClick={() => patchFilters({signal: filters.signal === kind ? null : kind})}>
-                {kindLabel(kind)} <span className="event-integrity__chip-count">{formatCount(data.Counts[kind])}</span>
+                {kindLabel(kind, teamMode)} <span className="event-integrity__chip-count">{formatCount(data.Counts[kind])}</span>
             </button>)}
         </div>
         <ThresholdsPanel key={JSON.stringify(applied)} defaults={data.Defaults} applied={applied}
@@ -246,7 +251,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
         <ManageTable cards event={event} state={state} loadingLabel={t("manage.analytics.integrity.loading")} errorMessage={t("manage.analytics.integrity.loadFailed")}
             emptyMessage={t(narrowed ? "manage.analytics.integrity.emptyFiltered" : "manage.analytics.integrity.empty")} onRetry={() => void query.refetch()} busy={query.isFetching}
             toolbar={<>
-                <EventSelect ariaLabel={t("manage.analytics.integrity.teamFilter")} value={filters.teamID ?? all} options={options.teams} onValueChange={value => patchFilters({teamID: value === all ? null : value})} />
+                <EventSelect ariaLabel={tm("manage.analytics.integrity.teamFilter")} value={filters.teamID ?? all} options={options.teams} onValueChange={value => patchFilters({teamID: value === all ? null : value})} />
                 <EventSelect ariaLabel={t("manage.analytics.integrity.taskFilter")} value={filters.challengeID ?? all} options={options.challenges} onValueChange={value => patchFilters({challengeID: value === all ? null : value})} />
                 <div className="ib-seg" role="group" aria-label={t("manage.analytics.integrity.reviewedFilter")}>
                     {reviewedOptions.map(value => <button key={value} type="button" aria-pressed={filters.reviewed === value} onClick={() => patchFilters({reviewed: value})}>{t(`manage.analytics.integrity.reviewedOption.${value}`)}</button>)}
@@ -254,7 +259,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
             </>}
             head={<tr>
                 <th scope="col" className="event-integrity__toggle-col"><span className="sr-only">{t("manage.analytics.integrity.col.evidence")}</span></th>
-                <th scope="col">{t("manage.analytics.integrity.col.team")}</th>
+                <th scope="col">{tm("manage.analytics.integrity.col.team")}</th>
                 <th scope="col">{t("manage.analytics.integrity.col.task")}</th>
                 <th scope="col">{t("manage.analytics.integrity.col.time", {zone: zoneOffset()})}</th>
                 <th scope="col">{t("manage.analytics.integrity.col.signals")}</th>

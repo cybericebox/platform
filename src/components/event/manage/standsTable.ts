@@ -1,6 +1,5 @@
 import type {LabStatus, ManageStand, StandStatus} from "@/api/manageLabs";
-import {standReasonText} from "@/components/event/labLive";
-import {standStatusLabel, standTeamName} from "./standStatus";
+import {standReasonLabel, standStatusLabel, standTeamName} from "./standStatus";
 import {sortRows, type FilterSpec, type TableFilter, type TableSort} from "./tableFilterModel";
 import {t} from "@/i18n/t";
 
@@ -32,6 +31,6 @@ export function selectStands(stands: ManageStand[], search: string, filters: Tab
     return sortRows(rows, sort, (stand, key) => key === "team" ? standTeamName(stand)
         : key === "status" ? statusOrder.indexOf(stand.Status)
             : key === "updated" ? stand.UpdatedAt ? Date.parse(stand.UpdatedAt) : null
-                : key === "reason" ? stand.Reason ? standReasonText(stand.Reason) : null
+                : key === "reason" ? stand.Reason ? standReasonLabel(stand.Reason) : null
                     : null);
 }

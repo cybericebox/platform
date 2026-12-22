@@ -12,17 +12,19 @@ import {nextFreezeBoundary} from "@/utils/resultsFreeze";
 // snapshot, and polling only while the stream keeps failing. A screen link
 // (`token`) reads the same board through the link endpoints, without a
 // session. A results block of a page (`block`) reads the same board as its
-// reader, for the screen of the block. `refreshSeconds` (the layout setting, 2–30 s) is the stream's
+// reader, for the screen of the block. A `reader` (a results block, the built-in results page) is not the projector:
+// it reads the reader's board, as view=live is for the staff only. `refreshSeconds` (the layout setting, 2–30 s) is the stream's
 // server poll and the fallback poll.
-export function useLiveResults(eventID: string, enabled = true, {token, block, refreshSeconds = 10}: {token?: string; block?: ResultsBlockRef; refreshSeconds?: number} = {}) {
+export function useLiveResults(eventID: string, enabled = true, {token, block, reader = false, refreshSeconds = 10}: {token?: string; block?: ResultsBlockRef; reader?: boolean; refreshSeconds?: number} = {}) {
     const queryClient = useQueryClient();
-    const queryKey = ["event-live-results", eventID, token ? "link" : block ? `block:${block.page}:${block.block}` : "staff"];
+    const view = reader ? "page" : "live";
+    const queryKey = ["event-live-results", eventID, token ? "link" : block ? `block:${block.page}:${block.block}` : reader ? "builtin" : "staff"];
     const revision = queryClient.getQueryData<ManageResultsSnapshot>(queryKey)?.Revision;
     const stream = useEventStream({
         url: () => {
             if (revision === undefined) return null;
             if (token) return liveScreenResultsStreamURL(token, revision, refreshSeconds);
-            const url = resultsLiveURL(eventID, revision, "live", block);
+            const url = resultsLiveURL(eventID, revision, view, block);
             return url && `${url}&pollInterval=${refreshSeconds}`;
         },
         events: ["result-change"], resetEvents: ["snapshot-required"],
@@ -30,7 +32,7 @@ export function useLiveResults(eventID: string, enabled = true, {token, block, r
         enabled: enabled && revision !== undefined,
     });
     const results = useQuery({
-        queryKey, queryFn: () => token ? getLiveScreenResultsByLink(token) : getManageResults(eventID, "live", block), enabled, retry: false,
+        queryKey, queryFn: () => token ? getLiveScreenResultsByLink(token) : getManageResults(eventID, view, block), enabled, retry: false,
         refetchInterval: stream === "fallback" ? refreshSeconds * 1000 : false,
     });
     // The freeze starts and ends by the clock: reload right after each boundary.

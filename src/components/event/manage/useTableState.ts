@@ -47,7 +47,7 @@ function ownParams(state: State, search: string, specs: FilterSpec[], defaultSor
     return params.toString();
 }
 
-export function useTableState(specs: FilterSpec[], defaultSort: TableSort, {prefix = ""}: {prefix?: string} = {}) {
+export function useTableState(specs: FilterSpec[], defaultSort: TableSort, {prefix = "", filtersOnly = false}: {prefix?: string; filtersOnly?: boolean} = {}) {
     const address = useSearchParams()?.toString() ?? null;
     const [state, setState] = useState<State>(() => readState(address ?? "", prefix, defaultSort));
     const [debounced, setDebounced] = useState(() => state.search.trim());
@@ -56,7 +56,8 @@ export function useTableState(specs: FilterSpec[], defaultSort: TableSort, {pref
     const filtersKey = JSON.stringify(filters);
     const [applied, setApplied] = useState(filtersKey);
     const own = ownParams(state, debounced, specs, defaultSort, prefix);
-    const names = [`${prefix}q`, `${prefix}sort`, `${prefix}dir`, `${prefix}page`, `${prefix}size`, ...specs.flatMap(spec => filterParams(spec, prefix))];
+    // Filters shared by several tables leave the search, sort and page of the address to the tables themselves.
+    const names = [...(filtersOnly ? [] : [`${prefix}q`, `${prefix}sort`, `${prefix}dir`, `${prefix}page`, `${prefix}size`]), ...specs.flatMap(spec => filterParams(spec, prefix))];
     const written = useRef(own);
     const latest = useRef({names, specs});
     useEffect(() => {latest.current = {names, specs};});

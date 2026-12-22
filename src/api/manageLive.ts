@@ -220,6 +220,14 @@ export async function getResultsBlockScreen(eventID: string, ref: ResultsBlockRe
     if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
     return z.object({Data: liveScreenByLinkSchema}).parse(await response.json()).Data;
 }
+// The screen of the built-in results page; 404 while the event has its own page with the results block.
+export async function getResultsPageScreen(eventID: string): Promise<LiveScreenByLink> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/results/screen`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+    return z.object({Data: liveScreenByLinkSchema}).parse(await response.json()).Data;
+}
 export const getLiveScreenResultsByLink = (token: string) => screenRequest("/results", token, resultsSnapshotSchema);
 export function liveScreenResultsStreamURL(token: string, revision: number, refreshSeconds: number): string {
     // EventSource cannot send headers: the stream alone takes the token in the query.

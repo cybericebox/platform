@@ -1,7 +1,6 @@
-"use client";
+import {redirect} from "next/navigation";
 
-import {AnalyticsStands} from "@/components/event/manage/analytics/AnalyticsStands";
-
-export default function AnalyticsStandsPage() {
-    return <AnalyticsStands />;
+// “Stands” moved into «Команди»; an old link keeps working.
+export default function AnalyticsOldPage() {
+    redirect("/manage/analytics/teams");
 }

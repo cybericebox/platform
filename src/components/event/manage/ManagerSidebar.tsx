@@ -3,7 +3,6 @@
 import {Fragment, useEffect, useState, type RefObject} from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowLeft,
   Bell,
   BellRing,
@@ -25,7 +24,6 @@ import {
   ClipboardList,
   Gauge,
   ShieldCheck,
-  TrendingUp,
   ChevronDown,
   FilePenLine,
   FileText,
@@ -48,7 +46,6 @@ import {
   type LucideIcon,
   Puzzle,
   Cpu,
-  MessagesSquare,
   MailCheck,
   KeyRound,
   ShieldUser,
@@ -66,7 +63,7 @@ import {adminOrigin} from "@/utils/origins";
 import {showIntegrity} from "@/utils/origins";
 
 // requires: the event key the page is declared with; without a list of keys (an older backend) whoever may manage sees it.
-type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; requires?: string};
+type Item = {dividerBefore?: boolean; href: string; label: string; icon: LucideIcon; infrastructureOnly?: boolean; sensitiveOnly?: boolean; analyticsOnly?: boolean; soloLabel?: string; soloIcon?: LucideIcon; requires?: string};
 type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 
 // Pause: return it to the navigation once an event pause mechanism exists.
@@ -95,6 +92,8 @@ const groups: Group[] = [
         {href: "/manage/answer-review", label: t("manage.nav.answerReview"), icon: ClipboardCheck},
         {href: "/manage/submissions", label: t("manage.nav.submissions"), icon: ListChecks},
         {href: "/manage/fairplay", label: t("manage.nav.fairplay"), icon: Scale, sensitiveOnly: true},
+        // Beside fair play, with the access it had among the analytics pages.
+        ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true, analyticsOnly: true}] : []),
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
         {href: "/manage/content/landing", label: t("manage.nav.landing"), icon: FileText},
@@ -104,17 +103,12 @@ const groups: Group[] = [
         {href: "/manage/live", label: t("manage.nav.live"), icon: MonitorPlay},
         {href: "/manage/results-settings", label: t("manage.nav.resultsSettings"), icon: Cog},
     ]},
-    // Shown only to the viewers with analytics access (§7); “Stands” needs infrastructure, “Integrity” the sensitive level.
+    // Shown only to the viewers with analytics access (§7). In an individual event «Команди» is «Учасники».
     {id: "analytics", label: t("manage.nav.group.analytics"), icon: ChartNoAxesCombined, items: [
-        {href: "/manage/analytics", label: t("manage.nav.analyticsOverview"), icon: Gauge},
-        {href: "/manage/analytics/participants", label: t("manage.nav.analytics.participants"), icon: UserSearch},
+        {href: "/manage/analytics", label: t("manage.nav.analytics.run"), icon: Gauge},
         {href: "/manage/analytics/tasks", label: t("manage.nav.analytics.tasks"), icon: ClipboardList},
-        {href: "/manage/analytics/progress", label: t("manage.nav.analytics.progress"), icon: TrendingUp},
-        {href: "/manage/analytics/stands", label: t("manage.nav.analytics.stands"), icon: Server, infrastructureOnly: true},
-        {href: "/manage/analytics/usage", label: t("manage.nav.analytics.usage"), icon: Activity, infrastructureOnly: true},
-        ...(showIntegrity ? [{href: "/manage/analytics/integrity", label: t("manage.nav.analytics.integrity"), icon: ShieldCheck, sensitiveOnly: true}] : []),
-        {href: "/manage/analytics/communications", label: t("manage.nav.analytics.communications"), icon: MessagesSquare},
-        {href: "/manage/analytics/report", label: t("manage.nav.analytics.report"), icon: FileDown},
+        {href: "/manage/analytics/teams", label: t("manage.nav.analytics.teams"), soloLabel: t("manage.nav.analytics.teamsSolo"), soloIcon: UserSearch, icon: UsersRound},
+        {href: "/manage/analytics/summary", label: t("manage.nav.analytics.summary"), icon: FileDown},
     ]},
     // Three blocks split by thin dividers: actions, settings (templates + notification settings), log.
     {id: "notifications", label: t("manage.nav.group.notifications"), icon: Bell, items: [
@@ -168,7 +162,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
     // A juror who is no organiser sees the page of fair play only.
     const jury = isJuryView(keys);
-    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
+    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.analyticsOnly || !!analytics?.Sections) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
@@ -190,7 +184,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
             {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
             {groups.filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
                 const isOpen = jury || openGroupID === group.id;
-                const items = group.items.filter(showItem);
+                const items = group.items.filter(showItem).map(item => event.Participation === 1 || !item.soloLabel ? item : {...item, label: item.soloLabel, icon: item.soloIcon ?? item.icon});
                 return <section className="ib-admin-side__section" key={group.id}>
                     <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} onClick={() => setOpenGroupID(current => current === group.id ? null : group.id)}>
                         <group.icon size={16} aria-hidden="true" /><span className="ib-admin-side__label">{group.label}</span><ChevronDown size={15} aria-hidden="true" />

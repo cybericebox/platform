@@ -2,12 +2,12 @@
 
 import {useEffect, useState} from "react";
 import Link from "next/link";
-import {Clock, Megaphone, TriangleAlert} from "lucide-react";
+import {Clock, Flag, Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {getManageParticipants} from "@/api/manageParticipants";
 import {ApiErrorCode} from "@/api/apiErrors";
-import {cancelRun, getRunState, pressRun, type RunPart, type RunReadiness, type RunState} from "@/api/manageRun";
+import {cancelRun, finishRun, getRunState, pressRun, type RunPart, type RunReadiness, type RunState} from "@/api/manageRun";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -15,6 +15,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {toastFailure} from "@/components/ui/toastApiError";
+import {apiErrorText} from "@/api/apiErrors";
 import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
 import {bannersKey, NowNotices} from "./NowNotices";
@@ -59,6 +60,8 @@ export function NowPage() {
     const [startError, setStartError] = useState("");
     const [extending, setExtending] = useState(false);
     const [announcing, setAnnouncing] = useState<string | null>(null);
+    const [finishing, setFinishing] = useState<"closed" | "asked" | "busy">("closed");
+    const [finishError, setFinishError] = useState("");
     const offset = state.data ? Date.parse(state.data.Now) - state.dataUpdatedAt : 0;
     const part: RunPart | null = state.data ? nowParts(state.data).current : null;
     const phase = part ? effectivePhase(part, now + offset) : null;
@@ -111,7 +114,24 @@ export function NowPage() {
         finally { setBusy(""); }
     }
 
+    async function finish() {
+        setFinishing("busy"); setFinishError("");
+        try {
+            setState(await finishRun(eventID));
+            // The top bar and the schedule read that the event is over.
+            void queryClient.invalidateQueries({queryKey: ["event-management-lifecycle", eventID]});
+            setFinishing("closed");
+            toast.success(t("manage.now.finished"));
+        } catch (failure) {
+            setFinishError(apiErrorText(failure, t("manage.now.finishFailed")));
+            setFinishing("asked");
+            void state.refetch();
+        }
+    }
+
     const before = phase === "waiting" || phase === "upcoming";
+    // The whole event runs, so it can be finished, whatever part is shown.
+    const eventOpen = effectivePhase(run.Event, serverNow) === "open";
     const endChoices = part.Press && part.Press.EndKeepEnd ? [false, true] : [false];
     const endShown = part.Press ? (keepEnd && part.Press.EndKeepEnd ? part.Press.EndKeepEnd : part.Press.EndKeepDuration) : part.EndAt;
 
@@ -129,6 +149,7 @@ export function NowPage() {
             <div className="event-now__bar">
                 <EventButton className="ib-btn" disabled={!canManage || !running.EndAt} onClick={() => setExtending(true)}><Clock aria-hidden="true" />{t("manage.now.extend")}</EventButton>
                 <EventButton className="ib-btn" disabled={!canManage} onClick={() => setAnnouncing("")}><Megaphone aria-hidden="true" />{t("manage.now.announce")}</EventButton>
+                {eventOpen && <EventButton className="ib-btn ib-btn--danger" disabled={!canManage} onClick={() => { setFinishError(""); setFinishing("asked"); }}><Flag aria-hidden="true" />{t("manage.now.finish")}</EventButton>}
             </div>
         </>}
         {before && <div className={`event-now__grid${issues ? "" : " is-single"}`}>
@@ -165,6 +186,8 @@ export function NowPage() {
         <ConfirmDialog open={asking} onCancel={() => setAsking(false)} title={t("manage.now.confirmTitle")} confirmLabel={t("manage.now.begin")} busyLabel={t("common.busy.starting")} busy={busy === "start"} error={startError || undefined} onConfirm={() => void press(true)}
             description={t("manage.now.confirmBody")}><Problems readiness={run.Readiness} /></ConfirmDialog>
         {extending && running?.EndAt && <ExtendDialog eventID={eventID} partID={running.PartID} end={running.EndAt} now={serverNow} onClose={() => setExtending(false)} onDone={next => { setState(next); setExtending(false); toast.success(t("manage.now.extended")); }} />}
+        <ConfirmDialog tone="danger" open={finishing !== "closed"} onCancel={() => setFinishing("closed")} title={t("manage.now.finishTitle")} description={t("manage.now.finishBody")}
+            confirmLabel={t("manage.now.finish")} busyLabel={t("common.busy.finishing")} busy={finishing === "busy"} error={finishError || undefined} onConfirm={() => void finish()} />
         {announcing !== null && <AnnounceDialog eventID={eventID} initialText={announcing} onClose={() => setAnnouncing(null)} onDone={() => { setAnnouncing(null); toast.success(t("manage.now.announced")); void queryClient.invalidateQueries({queryKey: bannersKey(eventID)}); }} />}
     </div>;
 }

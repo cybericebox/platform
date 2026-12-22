@@ -30,18 +30,10 @@
   .event-analytics-tasks__table--matrix thead th:first-child{z-index:2}
   .event-analytics-tasks__table--matrix td.event-manage-table__state{position:static;max-width:none;border-right:0}
 }
-/* On a phone card rows scroll with the page, not inside a small block. */
-@media(max-width:640px){.event-analytics-tasks__table .event-manage-table.event-manage-table--cards{height:auto}}
 .event-analytics-tasks__chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);padding:var(--ib-3) var(--ib-5) 0}
 .event-analytics-tasks__chip{display:inline-flex;align-items:center;gap:var(--ib-1);height:24px;padding:0 var(--ib-1) 0 var(--ib-2);border:1px solid var(--ib-line);border-radius:var(--ib-r-sm);background:var(--ib-soft);color:var(--ib-ink);font-size:var(--ib-fs-12)}
 .event-analytics-tasks__chip button{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:var(--ib-r-sm);background:none;color:var(--ib-dim);cursor:pointer}
 .event-analytics-tasks__chip button:hover{color:var(--ib-ink)}
-.event-analytics-tasks__two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ib-3)}
-.event-analytics-tasks__compare{display:grid;gap:var(--ib-2);padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-lg)}
-.event-analytics-tasks__compare h3{font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
-.event-analytics-tasks__compare dl{display:grid;grid-template-columns:1fr auto;gap:var(--ib-1) var(--ib-3);margin:0;font-size:var(--ib-fs-13)}
-.event-analytics-tasks__compare dt{color:var(--ib-dim)}
-.event-analytics-tasks__compare dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .event-analytics-tasks__note{color:var(--ib-dim);font-size:var(--ib-fs-12)}
 .event-analytics-tasks__inactive-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);color:var(--ib-dim);font-size:var(--ib-fs-13)}
 
@@ -54,4 +46,3 @@
 .event-analytics-drawer__section{display:grid;gap:var(--ib-2)}
 .event-analytics-drawer__section>h3{display:flex;align-items:center;gap:var(--ib-2);font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
 .event-analytics-drawer__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-2);margin-top:var(--ib-1)}
-@media(max-width:640px){.event-analytics-tasks__two{grid-template-columns:minmax(0,1fr)}}

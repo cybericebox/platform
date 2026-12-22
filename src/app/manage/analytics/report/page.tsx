@@ -1,7 +1,6 @@
-"use client";
+import {redirect} from "next/navigation";
 
-import {AnalyticsReport} from "@/components/event/manage/analytics/AnalyticsReport";
-
-export default function AnalyticsReportPage() {
-    return <AnalyticsReport />;
+// “Report” moved; an old link keeps working.
+export default function AnalyticsOldPage() {
+    redirect("/manage/analytics/summary");
 }

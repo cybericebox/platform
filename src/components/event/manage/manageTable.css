@@ -110,9 +110,12 @@ tr.is-locked{background:var(--ib-soft)}
   .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th{display:none;position:static;padding:0;border:0}
   .event-manage-table .event-manage-table__scroll>table:not(.is-state):has(th[aria-sort])>thead th[aria-sort]{display:flex;align-items:center;gap:var(--ib-1);min-height:32px}
 }
-/* On a phone card rows scroll with the page: a fixed-height block under a tall toolbar would show one card. */
+/* On a phone rows scroll with the page: in a fixed-height block a tall toolbar leaves the rows no height at all.
+   A table without cards still scrolls sideways. */
 @media(max-width:640px){
-  .event-manage-table.event-manage-table--cards{height:auto}
+  /* Stronger than a page's own fixed table height. */
+  html .event-manage-table.event-manage-table{height:auto}
+  .event-manage-table__scroll{flex:0 0 auto;overflow-x:auto;overflow-y:visible}
   .event-manage-table--cards .event-manage-table__scroll{overflow:visible}
 }
 

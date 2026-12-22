@@ -7,7 +7,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {liveRefreshOptions, type LiveLayout} from "@/api/manageLive";
 import type {ManageResultsSnapshot, ResultsSettings} from "@/api/manageResults";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput} from "@/api/manageResults";
-import {forgetVersion} from "@/api/versioned";
+import {isVersionConflict} from "@/api/versionConflict";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {t} from "@/i18n/t";
@@ -35,7 +35,6 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
             try {
                 const wanted = queryClient.getQueryData<ResultsSettings>(queryKey) ?? current;
                 const saved = await putResultsSettings(eventID, {...resultsSettingsInput(wanted), LiveFreeze: wanted.LiveFreeze});
-                forgetVersion(eventID, "config");
                 waiting.current -= 1;
                 const shown = queryClient.getQueryData<ResultsSettings>(queryKey);
                 // Apply the answer only when no newer change waits and it differs from what is shown.
@@ -45,7 +44,7 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
             } catch (failure) {
                 waiting.current -= 1;
                 if (waiting.current === 0) await queryClient.invalidateQueries({queryKey});
-                toastFailure(failure, t("manage.live.freeze.error"));
+                toastFailure(failure, t(isVersionConflict(failure) ? "manage.settingsConflict" : "manage.live.freeze.error"));
             }
         });
     }
