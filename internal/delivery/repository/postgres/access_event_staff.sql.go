@@ -302,6 +302,18 @@ func (q *Queries) InsertUserEventGrant(ctx context.Context, arg InsertUserEventG
 	return i, err
 }
 
+const isActiveAccount = `-- name: IsActiveAccount :one
+SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL)::boolean AS active
+`
+
+// Whether the account is there, confirmed and not blocked or deleted: the only state in which a person's word still counts.
+func (q *Queries) IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isActiveAccount, id)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
 const listClaimableStaffInvitations = `-- name: ListClaimableStaffInvitations :many
 SELECT i.id, i.event_id, i.email, i.role_key, i.expires_at, i.invited_by
 FROM event_staff_invitations i

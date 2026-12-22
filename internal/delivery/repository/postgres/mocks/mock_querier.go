@@ -8902,6 +8902,21 @@ func (mr *MockQuerierMockRecorder) IsAccessGroupMember(ctx, arg any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsAccessGroupMember", reflect.TypeOf((*MockQuerier)(nil).IsAccessGroupMember), ctx, arg)
 }
 
+// IsActiveAccount mocks base method.
+func (m *MockQuerier) IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsActiveAccount", ctx, id)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsActiveAccount indicates an expected call of IsActiveAccount.
+func (mr *MockQuerierMockRecorder) IsActiveAccount(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsActiveAccount", reflect.TypeOf((*MockQuerier)(nil).IsActiveAccount), ctx, id)
+}
+
 // IsApprovedParticipant mocks base method.
 func (m *MockQuerier) IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error) {
 	m.ctrl.T.Helper()

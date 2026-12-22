@@ -71,6 +71,10 @@ SELECT pg_advisory_xact_lock(hashtextextended('event-staff:' || sqlc.arg(event_i
 -- The current access_version of a person: the caller of a request carries the version of the request's start.
 SELECT access_version FROM users WHERE id = $1;
 
+-- name: IsActiveAccount :one
+-- Whether the account is there, confirmed and not blocked or deleted: the only state in which a person's word still counts.
+SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND status = 'active' AND deleted_at IS NULL)::boolean AS active;
+
 -- name: GetStaffEvent :one
 SELECT id, tag, name FROM events WHERE id = $1;
 

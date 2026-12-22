@@ -1058,6 +1058,8 @@ type Querier interface {
 	InvalidateEventLabRevealBarrier(ctx context.Context, arg InvalidateEventLabRevealBarrierParams) error
 	InviteEventParticipant(ctx context.Context, arg InviteEventParticipantParams) (EventParticipant, error)
 	IsAccessGroupMember(ctx context.Context, arg IsAccessGroupMemberParams) (bool, error)
+	// Whether the account is there, confirmed and not blocked or deleted: the only state in which a person's word still counts.
+	IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error)
 	IsApprovedParticipant(ctx context.Context, arg IsApprovedParticipantParams) (bool, error)
 	// The list query's predicate for one digest, asked again right before its tags are removed: nothing references it
 	// now, no row of it was uploaded at/after $2, and none of its tags is shared with another digest.

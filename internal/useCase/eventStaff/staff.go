@@ -74,6 +74,7 @@ type Repository interface {
 	LockEventStaff(ctx context.Context, eventID uuid.UUID) error
 	LockEventUserAccess(ctx context.Context, arg postgres.LockEventUserAccessParams) error
 	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
+	IsActiveAccount(ctx context.Context, id uuid.UUID) (bool, error)
 	GetStaffEvent(ctx context.Context, id uuid.UUID) (postgres.GetStaffEventRow, error)
 	AccessUserByEmail(ctx context.Context, email string) (postgres.AccessUserByEmailRow, error)
 	IsApprovedParticipant(ctx context.Context, arg postgres.IsApprovedParticipantParams) (bool, error)
@@ -1175,7 +1176,7 @@ func (u *Staff) refuse(ctx context.Context, repo Repository, inv postgres.ListCl
 }
 
 // authorStillMayGive is the check of the grant again, for the author of an invitation, when the address signs in: they exist,
-// hold the staff key at the event and hold the role (with the one exception of the jury role). A person who invited their own
+// are an active account, hold the staff key at the event and hold the role (with the one exception of the jury role). A person who invited their own
 // address is held to the rule of their own roles. A failure of the check itself is an error; a missing right is false.
 func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv postgres.ListClaimableStaffInvitationsRow, claimer uuid.UUID) (bool, error) {
 	if !inv.InvitedBy.Valid {
@@ -1183,6 +1184,12 @@ func (u *Staff) authorStillMayGive(ctx context.Context, repo Repository, inv pos
 	}
 	role, ok := authz.BuiltinRole(authz.RoleName(inv.RoleKey))
 	if !ok || role.Scope != authz.ScopeEvent || role.Name == authz.EventOwner {
+		return false, nil
+	}
+	// A blocked or deleted author keeps their grants (the tombstone and the rows stay), but their word no longer counts.
+	if active, err := repo.IsActiveAccount(ctx, inv.InvitedBy.UUID); err != nil {
+		return false, platformErr(err, "Failed to read the author of the invitation")
+	} else if !active {
 		return false, nil
 	}
 	author := authz.Subject{UserID: inv.InvitedBy.UUID, SignedIn: true}
