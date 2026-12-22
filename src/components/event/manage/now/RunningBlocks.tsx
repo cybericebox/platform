@@ -15,7 +15,7 @@ import {pulseKey, useRunPulse} from "./useRunPulse";
 const SHOWN = 5;
 export const STUCK_MINUTES = 30;
 
-function Block({title, count, action, children}: {title: string; count: number; action?: ReactNode; children: ReactNode}) {
+function Block({title, count, action, children}: {title: string; count: number; action?: ReactNode; children?: ReactNode}) {
     return <section className="event-manage-section event-now__block"><div className="event-manage-section__head event-now__blockhead"><h2>{title}</h2><span className="ib-counter ib-counter--quiet">{count}</span>{action && <span className="event-now__blockaction">{action}</span>}</div>{children}</section>;
 }
 const Row = ({title, detail, action}: {title: string; detail?: string; action?: ReactNode}) => <div className="event-now__row"><div><b>{title}</b>{detail && <small>{detail}</small>}</div>{action}</div>;
@@ -48,6 +48,9 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
     const same = pulse?.AnswersAllowed ? pulse.SameWrongAnswers : [];
     const stuck = pulse?.Stuck ?? [];
     const unopened = pulse?.Unopened ?? [];
+    // Answers that wait for a decision: only when somebody waits (never a zero); each row leads to its own form.
+    const checks = pulse?.WaitingChecks && pulse.WaitingChecks.Count > 0 ? pulse.WaitingChecks : null;
+    const checkForms = checks?.Forms ?? [];
 
     async function rebuild(teamID: string) {
         if (rebuilding) return;
@@ -70,12 +73,16 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
             if (code === 71818) void queryClient.invalidateQueries({queryKey: attachmentsKey});
         } finally { setPressBusy(false); }
     }
-    if (!failed.length && !unopened.length && !stuck.length && !same.length && !waiting.length) return null;
+    if (!failed.length && !unopened.length && !stuck.length && !same.length && !waiting.length && !checks) return null;
     return <div className="event-now__blocks">
         {waiting.length > 0 && <Block title={t("manage.now.block.button")} count={waiting.length}>
             {waiting.map(item => <Row key={item.ID} title={item.ExerciseName} action={<EventButton className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => {setPressError(""); setPressing(item);}}>{t("manage.now.button.open")}</EventButton>} />)}
         </Block>}
         <ConfirmDialog open={!!pressing} onCancel={() => setPressing(null)} title={t("manage.now.button.title", {name: pressing?.ExerciseName ?? ""})} description={t("manage.now.button.body")} confirmLabel={t("manage.now.button.open")} busyLabel={t("common.busy.opening")} busy={pressBusy} error={pressError || undefined} onConfirm={() => pressing && void press(pressing)} />
+        {checks && <Block title={t("manage.now.block.checks")} count={checks.Count}>
+            {checkForms.slice(0, SHOWN).map(form => <Row key={form.FormID} title={form.Title} action={<span className="event-now__rowaction"><span className="ib-counter ib-counter--quiet">{form.Count}</span><Link className="ib-btn ib-btn--sm" href={`/manage/surveys?form=${form.FormID}&tab=answers&state=submitted`}>{t("manage.now.check")}</Link></span>} />)}
+            {checkForms.length > SHOWN && <p className="event-now__more"><Link href="/manage/surveys">{t("manage.now.more", {count: checkForms.length - SHOWN})}</Link></p>}
+        </Block>}
         {failed.length > 0 && <Block title={t("manage.now.block.stands")} count={failedCount}>
             {failed.slice(0, SHOWN).map(([teamID, stand]) => <Row key={teamID} title={stand.team} detail={[...stand.tasks, ...stand.reasons].join(" · ")} action={<EventButton className="ib-btn ib-btn--sm" disabled={!!rebuilding} busy={rebuilding === teamID} busyLabel={t("common.busy.creating")} onClick={() => void rebuild(teamID)}>{t("manage.now.rebuild")}</EventButton>} />)}
         </Block>}

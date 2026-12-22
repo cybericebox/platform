@@ -2373,6 +2373,8 @@
   "manage.now.announceFailed": "Не вдалося оголосити",
   "manage.now.block.stands": "Стенди, що впали",
   "manage.now.block.same": "Однакові хибні відповіді",
+  "manage.now.block.checks": "Форми на перевірці",
+  "manage.now.more": "ще {count}",
   "manage.now.block.stuck": "Без розвʼязків понад {minutes} хв",
   "manage.now.block.unopened": "Завдання, які ніхто не відкривав",
   "manage.now.rebuild": "Перебудувати",
