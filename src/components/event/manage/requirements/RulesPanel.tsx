@@ -2,10 +2,12 @@
 
 import {useState} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Plus} from "lucide-react";
+import {MoreHorizontal, Plus} from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {toast} from "react-hot-toast";
 import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
-import {getAssignmentImpact, getFormAssignments, setAssignmentBlocks, type FormAssignment, type RequirementImpact} from "@/api/manageRequirements";
+import {deleteAssignment, getAssignmentImpact, getFormAssignments, getFormDeliveries, remindAssignment, setAssignmentBlocks, setAssignmentRemind, type FormAssignment, type RequirementImpact} from "@/api/manageRequirements";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -15,6 +17,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 const shortDate = (value: string) => new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "short"}).format(new Date(value));
 import {RuleDialog} from "./RuleDialog";
+import {deliveriesKey} from "./DeliveriesPanel";
 
 export const assignmentsKey = (eventID: string, formID: string) => ["event-management-form-assignments", eventID, formID];
 
@@ -31,6 +34,12 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
     const queryClient = useQueryClient();
     const key = assignmentsKey(eventID, formID);
     const rules = useQuery({queryKey: key, queryFn: () => getFormAssignments(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
+    // Who has not answered, by rule: the menu offers «remind» only where somebody is left.
+    const deliveries = useQuery({queryKey: deliveriesKey(eventID, formID), queryFn: () => getFormDeliveries(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
+    const unanswered = (assignmentID: string) => (deliveries.data ?? []).some(row => row.AssignmentID === assignmentID && (row.State === "pending" || row.State === "returned"));
+    const [deleting, setDeleting] = useState<FormAssignment | null>(null);
+    const [deleteBusy, setDeleteBusy] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
     const [adding, setAdding] = useState(false);
     const [checking, setChecking] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<Confirm>(null);
@@ -38,6 +47,37 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
     const [error, setError] = useState("");
 
     const replace = (saved: FormAssignment) => queryClient.setQueryData<FormAssignment[]>(key, current => current?.map(item => item.ID === saved.ID ? saved : item));
+
+    async function remindNow(assignment: FormAssignment) {
+        try {
+            const count = await remindAssignment(eventID, formID, assignment.ID);
+            toast.success(count > 0 ? t("manage.requirements.remind.done", {count}) : t("manage.requirements.remind.none"));
+        } catch (failure) {toastFailure(failure, apiErrorText(failure, t("manage.requirements.remind.failed")));}
+    }
+
+    // The automatic reminders: optimistic, put back when the server refuses.
+    async function switchRemind(assignment: FormAssignment, enabled: boolean) {
+        replace({...assignment, Rule: {...assignment.Rule, Remind: enabled}});
+        try {replace(await setAssignmentRemind(eventID, formID, assignment.ID, enabled));}
+        catch (failure) {
+            replace(assignment);
+            toastFailure(failure, apiErrorText(failure, t("manage.requirements.remind.switchFailed")));
+        }
+    }
+
+    async function confirmDelete() {
+        if (!deleting || deleteBusy) return;
+        setDeleteBusy(true); setDeleteError("");
+        try {
+            await deleteAssignment(eventID, formID, deleting.ID);
+            queryClient.setQueryData<FormAssignment[]>(key, current => current?.filter(item => item.ID !== deleting.ID));
+            setDeleting(null);
+            toast.success(t("manage.requirements.rule.deleted"));
+            await queryClient.invalidateQueries({queryKey: deliveriesKey(eventID, formID), exact: true});
+            onChanged();
+        } catch (failure) {setDeleteError(apiErrorText(failure, t("manage.requirements.rule.deleteFailed")));}
+        finally {setDeleteBusy(false);}
+    }
 
     async function switchOn(assignment: FormAssignment) {
         if (checking) return;
@@ -98,13 +138,25 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
                             {rule.Deadline && <span className="ib-tag ib-tag--sm">{t(rule.AfterDeadline === "block" ? "manage.requirements.deadline.block" : "manage.requirements.deadline.mark", {date: shortDate(rule.Deadline)})}</span>}
                         </div>
                     </div>
-                    {rule.Gates.length > 0 && <EventSwitch className="event-manage-form__switch" checked={assignment.BlocksEnabled} disabled={!canManage || checking === assignment.ID} label={t("manage.requirements.blocks")}
-                        onCheckedChange={on => void (on ? switchOn(assignment) : switchOff(assignment))} />}
+                    <div className="requirements-rule__controls">
+                        {rule.Deadline && <EventSwitch className="event-manage-form__switch" checked={rule.Remind} disabled={!canManage} label={t("manage.requirements.remind")} onCheckedChange={on => void switchRemind(assignment, on)} />}
+                        {rule.Gates.length > 0 && <EventSwitch className="event-manage-form__switch" checked={assignment.BlocksEnabled} disabled={!canManage || checking === assignment.ID} label={t("manage.requirements.blocks")}
+                            onCheckedChange={on => void (on ? switchOn(assignment) : switchOff(assignment))} />}
+                        {canManage && <DropdownMenu.Root>
+                            <DropdownMenu.Trigger className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.requirements.rule.menu", {name: ruleTitle(assignment)})}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
+                            <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox" sideOffset={6} align="end" collisionPadding={16}>
+                                {unanswered(assignment.ID) && <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => void remindNow(assignment)}>{t("manage.requirements.remind.now")}</DropdownMenu.Item>}
+                                <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => {setDeleteError(""); setDeleting(assignment);}}>{t("manage.requirements.rule.delete")}</DropdownMenu.Item>
+                            </DropdownMenu.Content></DropdownMenu.Portal>
+                        </DropdownMenu.Root>}
+                    </div>
                 </li>;
             })}</ul>}
         {adding && <RuleDialog eventID={eventID} formID={formID} running={running} teamEvent={teamEvent} onClose={() => setAdding(false)} onCreated={async () => {await queryClient.invalidateQueries({queryKey: key, exact: true}); onChanged();}} />}
         <ConfirmDialog open={confirm !== null} busy={busy} busyLabel={t("common.busy.saving")} error={error || undefined} onCancel={() => setConfirm(null)}
             title={t("manage.requirements.blocks.title")} description={confirm ? t(confirm.changed ? "manage.requirements.blocks.changed" : "manage.requirements.blocks.impact", {people: confirm.impact.People, teams: confirm.impact.Teams}) : ""}
             confirmLabel={t("manage.requirements.blocks.confirm")} onConfirm={() => void confirmOn()} />
+        <ConfirmDialog open={deleting !== null} tone="danger" busy={deleteBusy} busyLabel={t("common.busy.deleting")} error={deleteError || undefined} onCancel={() => setDeleting(null)}
+            title={t("manage.requirements.rule.deleteTitle")} description={t("manage.requirements.rule.deleteBody")} confirmLabel={t("manage.requirements.rule.delete")} onConfirm={() => void confirmDelete()} />
     </section>;
 }

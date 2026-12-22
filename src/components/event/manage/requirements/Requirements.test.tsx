@@ -4,7 +4,7 @@ import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-libr
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 
-const api = vi.hoisted(() => ({rules: vi.fn(), rows: vi.fn(), impact: vi.fn(), blocks: vi.fn(), create: vi.fn(), accept: vi.fn(), ret: vi.fn(), waive: vi.fn(), people: vi.fn(), toast: vi.fn()}));
+const api = vi.hoisted(() => ({rules: vi.fn(), rows: vi.fn(), impact: vi.fn(), blocks: vi.fn(), create: vi.fn(), accept: vi.fn(), ret: vi.fn(), waive: vi.fn(), people: vi.fn(), toast: vi.fn(), remindNow: vi.fn(), remindSwitch: vi.fn(), del: vi.fn()}));
 vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
 vi.mock("react-hot-toast", () => ({toast: {error: api.toast, success: api.toast}}));
 vi.mock("@/api/manageRequirements", async importOriginal => ({
@@ -12,6 +12,7 @@ vi.mock("@/api/manageRequirements", async importOriginal => ({
     getFormAssignments: (...args: unknown[]) => api.rules(...args), getFormDeliveries: (...args: unknown[]) => api.rows(...args),
     getAssignmentImpact: (...args: unknown[]) => api.impact(...args), setAssignmentBlocks: (...args: unknown[]) => api.blocks(...args),
     createFormRule: (...args: unknown[]) => api.create(...args), acceptDelivery: (...args: unknown[]) => api.accept(...args),
+    remindAssignment: (...args: unknown[]) => api.remindNow(...args), setAssignmentRemind: (...args: unknown[]) => api.remindSwitch(...args), deleteAssignment: (...args: unknown[]) => api.del(...args),
     returnDelivery: (...args: unknown[]) => api.ret(...args), waiveDelivery: (...args: unknown[]) => api.waive(...args),
 }));
 vi.mock("@/api/managePeople", () => ({loadPeople: (...args: unknown[]) => api.people(...args)}));
@@ -30,7 +31,7 @@ afterEach(() => {cleanup(); Object.values(api).forEach(mock => mock.mockReset())
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const FORM = id(900);
-const rule = (extra = {}) => ({Trigger: "manual", Audience: {kind: "all_participants"}, Presentation: "task", Dismissible: false, At: null, Gates: ["challenge.submit"], Review: "organiser", Deadline: null, AfterDeadline: "mark", Subject: "person", ...extra});
+const rule = (extra = {}) => ({Trigger: "manual", Audience: {kind: "all_participants"}, Presentation: "task", Dismissible: false, At: null, Gates: ["challenge.submit"], Review: "organiser", Deadline: null, AfterDeadline: "mark", Subject: "person", Remind: false, ...extra});
 const assignment = (n: number, extra = {}, ruleExtra = {}) => ({ID: id(n), FormID: FORM, Rule: rule(ruleExtra), BlocksEnabled: false, BlocksNow: false, CreatedAt: "2026-12-20T10:00:00Z", ...extra});
 const delivery = (n: number, State: string, extra = {}) => ({FormVersionID: id(800), UserID: id(n), AssignmentID: id(1), Presentation: "task", Dismissible: false, Gates: [], CompletedAt: null, CreatedAt: "2026-12-20T10:00:00Z", State,
     SubmittedAt: null, ReviewedAt: null, WaivedAt: null, ReviewedBy: null, WaivedBy: null, ReturnReason: "", WaiveReason: "", DeadlineAt: null, Overdue: false, AnsweredBy: null, TeamID: null, Members: 0, ...extra});
@@ -155,5 +156,57 @@ describe("a new rule", () => {
         fireEvent.click(within(dialog).getByRole("button", {name: "Додати"}));
         await waitFor(() => expect(api.create).toHaveBeenCalled());
         expect(api.create.mock.calls[0][2]).toMatchObject({IncludeFuture: true, Enabled: true, Rule: {Trigger: "manual", Gates: ["challenge.submit"], Review: "organiser", Subject: "person", Audience: {kind: "by_answer", answer: {key: "age", op: "equals", value: "17"}}}});
+    });
+});
+
+describe("reminders and deleting a rule", () => {
+    const withDeadline = {Deadline: "2026-12-30T10:00:00Z", AfterDeadline: "mark"};
+    it("offers «Нагадати» only where somebody has not answered, and says how many were reminded", async () => {
+        api.rules.mockResolvedValue([assignment(1)]);
+        api.rows.mockResolvedValue([delivery(11, "pending")]);
+        api.remindNow.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+        renderPanel(undefined, "rules");
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Нагадати"}));
+        await waitFor(() => expect(api.remindNow).toHaveBeenCalledWith(id(1), FORM, id(1)));
+        await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Нагадано: 3"));
+        fireEvent.keyDown(screen.getByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Нагадати"}));
+        await waitFor(() => expect(api.toast).toHaveBeenCalledWith("Усім уже нагадали"));
+        cleanup();
+        api.rows.mockResolvedValue([delivery(11, "accepted")]);
+        renderPanel(undefined, "rules");
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        await screen.findByRole("menuitem", {name: "Видалити"});
+        expect(screen.queryByRole("menuitem", {name: "Нагадати"})).toBeNull();
+    });
+
+    it("deletes a rule after a confirmation that says the answers stay", async () => {
+        api.rules.mockResolvedValue([assignment(1)]);
+        api.rows.mockResolvedValue([]);
+        api.del.mockResolvedValue(undefined);
+        renderPanel(undefined, "rules");
+        fireEvent.keyDown(await screen.findByRole("button", {name: /Дії з правилом/}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Видалити"}));
+        expect(await screen.findByText(/Відповіді залишаться/)).toBeTruthy();
+        expect(api.del).not.toHaveBeenCalled();
+        fireEvent.click(screen.getAllByRole("button", {name: "Видалити"}).at(-1)!);
+        await waitFor(() => expect(api.del).toHaveBeenCalledWith(id(1), FORM, id(1)));
+        await waitFor(() => expect(screen.queryByRole("button", {name: /Дії з правилом/})).toBeNull());
+    });
+
+    it("shows the switch of reminders only for a rule with a deadline, at once and put back on a refusal", async () => {
+        api.rules.mockResolvedValue([assignment(1), assignment(2, {}, withDeadline)]);
+        api.rows.mockResolvedValue([]);
+        let fail: (reason: unknown) => void = () => {};
+        api.remindSwitch.mockImplementation(() => new Promise((_, reject) => {fail = reject;}));
+        renderPanel(undefined, "rules");
+        const switches = await screen.findAllByRole("switch", {name: "Нагадувати"});
+        expect(switches).toHaveLength(1);
+        fireEvent.click(switches[0]);
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Нагадувати"}) as HTMLInputElement).checked).toBe(true));
+        expect(api.remindSwitch).toHaveBeenCalledWith(id(1), FORM, id(2), true);
+        fail(new ManageApiError(400, 1333));
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Нагадувати"}) as HTMLInputElement).checked).toBe(false));
     });
 });

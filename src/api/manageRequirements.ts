@@ -56,3 +56,13 @@ const decisionPath = (formID: string, userID: string, action: string) => `${form
 export const acceptDelivery = (eventID: string, formID: string, userID: string) => call(eventID, decisionPath(formID, userID, "accept"), deliverySchema.partial({FormVersionID: true, AssignmentID: true}), "POST");
 export const returnDelivery = (eventID: string, formID: string, userID: string, reason: string) => call(eventID, decisionPath(formID, userID, "return"), deliverySchema.partial({FormVersionID: true, AssignmentID: true}), "POST", {Reason: reason});
 export const waiveDelivery = (eventID: string, formID: string, userID: string, reason: string) => call(eventID, decisionPath(formID, userID, "waive"), deliverySchema.partial({FormVersionID: true, AssignmentID: true}), "POST", {Reason: reason});
+
+// The automatic reminders of a rule on or off (switching on needs a deadline: the server refuses it without one).
+export const setAssignmentRemind = (eventID: string, formID: string, assignmentID: string, enabled: boolean) =>
+    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, assignmentSchema, "PUT", {Enabled: enabled});
+// Reminds by hand the people who have not answered; 0 when nobody is left to remind (not an error).
+export const remindAssignment = (eventID: string, formID: string, assignmentID: string) =>
+    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.object({Reminded: z.number().int().default(0)}), "POST").then(result => result.Reminded);
+// Withdraws what was not answered; the answers stay.
+export const deleteAssignment = (eventID: string, formID: string, assignmentID: string) =>
+    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}`, z.unknown(), "DELETE").then(() => undefined);

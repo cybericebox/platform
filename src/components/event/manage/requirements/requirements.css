@@ -36,3 +36,4 @@
 }
 .requirements-state{display:grid;justify-items:start;gap:var(--ib-1)}
 .requirements-head{justify-content:flex-end}
+.requirements-rule__controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-3) var(--ib-4)}

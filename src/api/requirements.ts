@@ -59,10 +59,12 @@ export const ruleSchema = z.object({
     Deadline: z.string().nullish().transform(value => value ?? null),
     AfterDeadline: z.string().nullish().transform(value => (value || "mark") as AfterDeadline),
     Subject: z.string().nullish().transform(value => (value || "person") as Subject),
+    // The automatic reminders before and after the deadline (need a deadline).
+    Remind: z.boolean().nullish().transform(value => value ?? false),
 });
 export type Rule = z.infer<typeof ruleSchema>;
 // What is sent: the same keys, the audience in its own lower-case keys.
 export type RuleInput = {
     Trigger: Trigger; Audience: {kind: AudienceKind; user_ids?: string[]; team_ids?: string[]; below_size?: number; answer?: AnswerConditionInput};
-    Presentation: Presentation; Dismissible: boolean; At?: string | null; Gates: Gate[]; Review: ReviewMode; Deadline?: string | null; AfterDeadline: AfterDeadline; Subject: Subject;
+    Presentation: Presentation; Dismissible: boolean; At?: string | null; Gates: Gate[]; Review: ReviewMode; Deadline?: string | null; AfterDeadline: AfterDeadline; Subject: Subject; Remind?: boolean;
 };
