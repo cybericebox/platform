@@ -34,6 +34,10 @@ type fairPlayHTTPUC struct {
 func (u *fairPlayHTTPUC) RequireManageEvent(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (u *fairPlayHTTPUC) RequireReadEvent(context.Context, uuid.UUID, uuid.UUID) error   { return nil }
 
+func (u *fairPlayHTTPUC) FairPlayTasks(context.Context, uuid.UUID) ([]eventUseCase.FairPlayTaskView, error) {
+	return []eventUseCase.FairPlayTaskView{{ID: uuid.Must(uuid.NewV7()), Name: "Task"}}, nil
+}
+
 // No jury in this event: today's gate decides who decides.
 func (u *fairPlayHTTPUC) VerdictHolder(context.Context, uuid.UUID) (bool, bool, error) {
 	return false, false, nil

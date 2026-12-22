@@ -173,7 +173,7 @@ func TestList_TheEffectOfARoleInTheGateMode(t *testing.T) {
 	require.True(t, l.JuryDecides)
 	jury := f.itemFor(ctx, authz.EventJury, "j@x.test")
 	require.NotNil(t, jury)
-	require.Equal(t, eventStaff.EffectLater, jury.Effect)
+	require.Equal(t, eventStaff.EffectNow, jury.Effect, "the jury acts in the gate mode: the page of the jury and the decision")
 	require.NotNil(t, jury.Until)
 	require.Equal(t, eventStaff.KindPerson, jury.Kind)
 	byRole := map[authz.RoleName]eventStaff.OfferedRole{}
@@ -183,7 +183,8 @@ func TestList_TheEffectOfARoleInTheGateMode(t *testing.T) {
 	require.NotContains(t, byRole, authz.EventOwner)
 	require.True(t, byRole[authz.EventJury].Grantable)
 	require.Equal(t, eventStaff.EffectNow, byRole[authz.EventModerator].Effect)
-	require.Equal(t, eventStaff.EffectLater, byRole[authz.EventJury].Effect)
+	require.Equal(t, eventStaff.EffectNow, byRole[authz.EventJury].Effect)
+	require.Equal(t, eventStaff.EffectLater, byRole[authz.EventTaskAuthor].Effect)
 }
 
 func TestEffectOf(t *testing.T) {
@@ -196,10 +197,12 @@ func TestEffectOf(t *testing.T) {
 		{authz.ModeGate, authz.EventModerator, false, eventStaff.EffectNow},
 		{authz.ModeGate, authz.EventObserver, false, eventStaff.EffectNow},
 		{authz.ModeGate, authz.EventOwner, false, eventStaff.EffectNow},
-		{authz.ModeGate, authz.EventJury, false, eventStaff.EffectLater},
+		{authz.ModeGate, authz.EventJury, false, eventStaff.EffectNow},
+		{authz.ModeGate, authz.EventJury, true, eventStaff.EffectNow},
 		{authz.ModeGate, authz.EventManager, false, eventStaff.EffectLater},
 		{authz.ModeGate, authz.EventModerator, true, eventStaff.EffectLater},
-		{authz.ModeCompare, authz.EventJury, false, eventStaff.EffectLater},
+		{authz.ModeCompare, authz.EventJury, false, eventStaff.EffectNow},
+		{authz.ModeCompare, authz.EventTaskAuthor, false, eventStaff.EffectLater},
 		{authz.ModeKeys, authz.EventJury, false, eventStaff.EffectNow},
 		{authz.ModeKeys, authz.EventModerator, true, eventStaff.EffectNow},
 	} {

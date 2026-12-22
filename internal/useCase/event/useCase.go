@@ -132,6 +132,8 @@ type IRepository interface {
 	eventActivityRepo.Queries
 	eventJournalRepo.Queries
 	fairPlayCaseRepo.Queries
+	// ListFairPlayTasks names the tasks of an event for the page of the jury.
+	ListFairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListFairPlayTasksRow, error)
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;

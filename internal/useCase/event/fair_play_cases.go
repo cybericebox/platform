@@ -331,6 +331,25 @@ func intPtr(v pgtype.Int2) *int {
 }
 
 // ListFairPlayCases lists the cases of an event, the open and the stronger first.
+// FairPlayTaskView is a task of the event as the page of the jury names it: the id a case carries and the name.
+type FairPlayTaskView struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// FairPlayTasks names the tasks of the event, so the page of the jury needs no other part of the panel to show a case.
+func (u *EventUseCase) FairPlayTasks(ctx context.Context, eventID uuid.UUID) ([]FairPlayTaskView, error) {
+	rows, err := u.repo.ListFairPlayTasks(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the tasks for the fair play page").Err()
+	}
+	out := make([]FairPlayTaskView, len(rows))
+	for i, r := range rows {
+		out[i] = FairPlayTaskView{ID: r.ID, Name: r.Name}
+	}
+	return out, nil
+}
+
 func (u *EventUseCase) ListFairPlayCases(ctx context.Context, eventID uuid.UUID, f FairPlayCaseFilter, limit int) ([]FairPlayCaseView, error) {
 	if limit <= 0 || limit > MaxFairPlayCasePage {
 		limit = MaxFairPlayCasePage

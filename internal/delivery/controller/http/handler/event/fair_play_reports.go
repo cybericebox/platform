@@ -172,7 +172,7 @@ func (h *Handler) answerFairPlayReport(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	mayDecide, err := h.holdsEventKey(ctx, eventID, "event.verdicts.decide", authz.EventVerdictsDecide)
+	mayDecide, err := h.verdictAllowed(ctx, eventID, claims)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -251,7 +251,7 @@ func (h *Handler) requireReportAnswer(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if !allowed {
+	if !allowed && !h.holdsJuryRole(ctx, eventID) {
 		response.AbortWithError(ctx, eventManagerForbidden())
 	}
 }

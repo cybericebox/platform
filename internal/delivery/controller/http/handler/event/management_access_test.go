@@ -305,6 +305,15 @@ func TestWebsiteSignatureSaveRejectsReadOnlyViewer(t *testing.T) {
 	}
 }
 
+// No jury in these events.
+func (u *accessContractUC) VerdictHolder(context.Context, uuid.UUID) (bool, bool, error) {
+	return false, false, nil
+}
+
+func (u keysAccessUC) VerdictHolder(context.Context, uuid.UUID) (bool, bool, error) {
+	return false, false, nil
+}
+
 func (u *accessContractUC) RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, _ authz.Key) error {
 	return u.RequireManageEvent(ctx, eventID, userID)
 }

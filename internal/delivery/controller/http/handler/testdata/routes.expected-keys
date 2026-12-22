@@ -262,6 +262,7 @@ GET    /api/events/:id/manage/fairplay/reports | keys: event.stats.sensitive.rea
 GET    /api/events/:id/manage/fairplay/reports/:reportId | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N56
 POST   /api/events/:id/manage/fairplay/reports/:reportId/answer | keys: anyOf(event.attempts.update,event.verdicts.decide) @ event(:id) | data: - | A.3 #N57
 POST   /api/events/:id/manage/fairplay/reports/:reportId/case | keys: anyOf(event.attempts.update,event.verdicts.decide) @ event(:id) | data: - | A.3 #N58
+GET    /api/events/:id/manage/fairplay/tasks | keys: event.stats.sensitive.read @ event(:id) | data: - | not in A.3; override: the names of the tasks of the event for the page of fair play: a case names a task by its id, and the jury needs no other part of the panel to show it
 GET    /api/events/:id/manage/fairplay/timeline | keys: event.stats.sensitive.read @ event(:id) | data: - | A.3 #N43
 GET    /api/events/:id/manage/forms | keys: event.forms.read @ event(:id) | data: - | A.3 #234
 POST   /api/events/:id/manage/forms | keys: event.forms.update @ event(:id) | data: - | A.3 #235

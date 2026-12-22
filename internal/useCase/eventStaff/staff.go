@@ -246,11 +246,12 @@ func oldModel(role authz.RoleName) (observer, ok bool) {
 	return false, false
 }
 
-// EffectOf is the Effect of a role held in the mode: in the gate mode (and in compare, where the gate decides) only the
-// roles of the old model, held personally, act; with the key check deciding every role acts. A row through a group and an
-// invitation act later in the gate mode.
+// EffectOf is the Effect of a role held in the mode: in the gate mode (and in compare, where the gate decides) the roles of
+// the old model, held personally, act, and so does the jury role, personally or through a group (it gets the page of the
+// jury through the gate, and decides alone, see authz.VerdictAdmits); with the key check deciding every role acts. Any
+// other role, and a row of the old roles through a group, acts later in the gate mode.
 func EffectOf(mode authz.Mode, role authz.RoleName, throughGroup bool) string {
-	if mode == authz.ModeKeys {
+	if mode == authz.ModeKeys || role == authz.EventJury {
 		return EffectNow
 	}
 	if _, old := oldModel(role); old && !throughGroup {
