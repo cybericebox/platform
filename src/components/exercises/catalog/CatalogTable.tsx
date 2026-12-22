@@ -9,7 +9,7 @@ import { InfrastructureIcon } from "@/components/exercises/OwnershipBadges"
 import { HoverTooltip } from "@/components/ui/hover-tooltip"
 import { Table, TableState } from "@/components/ui/table"
 import { COLUMN_SORT, COLUMN_WIDTH, MAX_WIDTH, MIN_WIDTH, NAME_COLUMN, NAME_MAX_WIDTH, NAME_MIN_WIDTH, NAME_WIDTH, clampWidth, type CatalogColumn, type ColumnSetting } from "@/lib/catalogColumns"
-import { AccessCell, AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, UpdatedCell } from "./CatalogCells"
+import { AccessCell, AuthorCell, DifficultyCell, StatusCell, SubtaskCountCell, SuitabilityBadge, UpdatedCell } from "./CatalogCells"
 import { columnLabel } from "./ColumnsMenu"
 import { cn } from "@/utils/cn"
 
@@ -183,6 +183,7 @@ export function CatalogTable({ rows, columns, nameWidth, onWidth, selected, sele
           <td className="catalog-name"><div className="catalog-name-content">
             <HoverTooltip text={item.Name} truncated><Link className="catalog-task-link" href={`/detail?id=${item.ID}`}>{item.Name}</Link></HoverTooltip>
             <InfrastructureIcon show={item.Infrastructure} />
+            <SuitabilityBadge suitability={item.Suitability} />
           </div></td>
           {shown.map((key) => <td key={key}>{cell(key, item, eventName)}</td>)}
           <td aria-hidden="true" className="catalog-filler" />

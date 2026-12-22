@@ -27,7 +27,7 @@ describe("catalog resource-heavy badge", () => {
 describe("suitability mark", () => {
   it("marks what is for competitions or not for events, and nothing else", () => {
     for (const value of ["competition", "not_for_events"] as const) {
-      const { container, unmount } = render(<StatusCell item={{ ...item(false), Suitability: value }} />)
+      const { container, unmount } = render(<SuitabilityBadge suitability={value} />)
       expect(container.querySelector(`[data-badge='${value}']`)).toHaveTextContent(`exercises.suitability.${value}`)
       unmount()
     }
