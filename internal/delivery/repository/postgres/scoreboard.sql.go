@@ -26,7 +26,7 @@ SELECT ee.id AS event_exercise_id,
        now()::timestamptz AS at
 FROM event_exercises ee
          JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
-         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published
+         JOIN event_challenges ec ON ec.event_exercise_id = ee.id AND ec.published AND NOT event_question_withdrawn(ec.id)
          LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 WHERE ee.event_id = $1
   AND ee.status <> 2
@@ -46,7 +46,7 @@ type ListEventBigTaskQuestionsRow struct {
 	At               time.Time          `json:"at"`
 }
 
-// The published questions of every big task of the event with the facts of its place at the database clock: the part
+// The published questions (a withdrawn one is not counted) of every big task of the event with the facts of its place at the database clock: the part
 // is judged alone (no team), the opening and closing of the task as the board reads them. The one rule of task access
 // (model/taskAccess) says which of them a public screen may name.
 func (q *Queries) ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error) {
