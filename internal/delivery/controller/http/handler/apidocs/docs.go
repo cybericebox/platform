@@ -10913,7 +10913,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/fairplay/cases/{caseId}/decision": {
             "post": {
-                "description": "The jury decides: nothing (the team hears nothing), a warning, or an annulled answer (needs the team and the task). The decision and its reason are written to the event journal in the same transaction. Suspending and excluding are refused until the platform applies them. A decided case is not decided again.",
+                "description": "The jury decides: nothing (the team hears nothing), a warning, or an annulled answer (needs the team and the task). The decision and its reason are written to the event journal in the same transaction. Suspending a team, excluding it and excluding a person are applied with the decision and undone by a revision. A decided case is not decided again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -37501,7 +37501,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "Outcome": {
-                    "description": "Outcome: 0 nothing, 1 warning, 2 answer annulled. 3-5 (suspended, excluded) are refused until they are applied.",
+                    "description": "Outcome: 0 nothing, 1 warning, 2 answer annulled, 3 team suspended, 4 team excluded, 5 person excluded.",
                     "type": "integer"
                 },
                 "Reason": {
@@ -37511,6 +37511,10 @@ const docTemplate = `{
                 },
                 "TeamID": {
                     "description": "TeamID and ChallengeID name the solve to annul (outcome 2): a team of the case and one of its tasks.",
+                    "type": "string"
+                },
+                "UserID": {
+                    "description": "UserID is the person an exclusion (outcome 5) concerns; TeamID is their team. For outcomes 3 and 4 TeamID is the team.",
                     "type": "string"
                 }
             }
@@ -40716,6 +40720,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/event.teamInvitationResponse"
                     }
+                },
+                "Standing": {
+                    "description": "Standing: \"suspended\" or \"excluded\" when the jury decided so; empty otherwise. Organisers only.",
+                    "type": "string"
                 }
             }
         },
@@ -44785,6 +44793,10 @@ const docTemplate = `{
                     }
                 },
                 "Name": {
+                    "type": "string"
+                },
+                "Notice": {
+                    "description": "Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.",
                     "type": "string"
                 },
                 "Role": {

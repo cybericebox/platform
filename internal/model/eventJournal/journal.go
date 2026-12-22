@@ -84,6 +84,12 @@ const (
 	ActionStaffRemoved             = "staff.removed"
 	ActionCaseDecided              = "cases.decided"
 	ActionCaseRevised              = "cases.revised"
+	ActionTeamSuspended            = "team.suspended"
+	ActionTeamExcluded             = "team.excluded"
+	ActionTeamRestored             = "team.restored"
+	ActionParticipantExcluded      = "participant.excluded"
+	ActionParticipantRestored      = "participant.restored"
+	ActionReportAnswered           = "reports.answered"
 )
 
 // Object types of an entry.

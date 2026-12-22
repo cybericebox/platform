@@ -61,7 +61,7 @@ func (o Outcome) Valid() bool { return o >= OutcomeNothing && o <= OutcomePerson
 
 // Available reports whether the platform can apply the outcome today: suspending and excluding need the team states that
 // the next step adds, so they are refused instead of being recorded and not applied.
-func (o Outcome) Available() bool { return o >= OutcomeNothing && o <= OutcomeAnswerAnnulled }
+func (o Outcome) Available() bool { return o >= OutcomeNothing && o <= OutcomePersonExcluded }
 
 // TeamRole is the part of a team in a case.
 type TeamRole string

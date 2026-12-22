@@ -634,6 +634,8 @@ type teamResponse struct {
 	// Formed: the roster is closed for good (FormedAt says when).
 	Formed   bool       `json:"Formed"`
 	FormedAt *time.Time `json:"FormedAt"`
+	// Standing: "suspended" or "excluded" when the jury decided so; empty otherwise. Organisers only.
+	Standing string `json:"Standing"`
 }
 
 type teamProfileResponse struct {
@@ -1141,7 +1143,7 @@ func toTeamResponse(v eventUseCase.TeamView) teamResponse {
 	return teamResponse{
 		ID: v.ID, Name: v.Name, CaptainID: v.CaptainID, Hidden: v.Hidden, MemberCount: v.MemberCount, ExtraFields: extra, FieldsMissing: v.FieldsMissing, CreatedAt: v.CreatedAt,
 		Members: members, PendingInvitations: invitations, Admitted: v.Admitted, AdmittedManually: v.AdmittedManually, MinTeamSize: v.MinTeamSize,
-		CaptainPending: v.CaptainPending, Formed: v.Formed, FormedAt: v.FormedAt,
+		CaptainPending: v.CaptainPending, Formed: v.Formed, FormedAt: v.FormedAt, Standing: v.Standing,
 	}
 }
 

@@ -140,7 +140,7 @@ INSERT INTO event_teams (id, event_id, name, join_code, captain_id, hidden, memb
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
         $10, $11, $12, $13)
-RETURNING id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+RETURNING id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 `
 
 type CreateEventTeamParams struct {
@@ -195,6 +195,9 @@ func (q *Queries) CreateEventTeam(ctx context.Context, arg CreateEventTeamParams
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
@@ -323,7 +326,7 @@ func (q *Queries) GetEventTeamAdmitted(ctx context.Context, arg GetEventTeamAdmi
 }
 
 const getEventTeamByID = `-- name: GetEventTeamByID :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 FROM event_teams
 WHERE id = $1
   AND event_id = $2
@@ -359,12 +362,15 @@ func (q *Queries) GetEventTeamByID(ctx context.Context, arg GetEventTeamByIDPara
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
 
 const getEventTeamByJoinCode = `-- name: GetEventTeamByJoinCode :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 FROM event_teams
 WHERE event_id = $1
   AND join_code = $2
@@ -398,12 +404,15 @@ func (q *Queries) GetEventTeamByJoinCode(ctx context.Context, arg GetEventTeamBy
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
 
 const getEventTeamByName = `-- name: GetEventTeamByName :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 FROM event_teams
 WHERE event_id = $1
   AND name = $2
@@ -438,12 +447,15 @@ func (q *Queries) GetEventTeamByName(ctx context.Context, arg GetEventTeamByName
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
 
 const getEventTeamForParticipant = `-- name: GetEventTeamForParticipant :one
-SELECT t.id, t.event_id, t.name, t.join_code, t.captain_id, t.hidden, t.member_count, t.created_at, t.updated_at, t.extra_fields, t.individual, t.admitted_manually, t.admission_locked, t.moderators, t.join_code_expires_at, t.fields_missing, t.formed_at, t.formed_by
+SELECT t.id, t.event_id, t.name, t.join_code, t.captain_id, t.hidden, t.member_count, t.created_at, t.updated_at, t.extra_fields, t.individual, t.admitted_manually, t.admission_locked, t.moderators, t.join_code_expires_at, t.fields_missing, t.formed_at, t.formed_by, t.suspended_at, t.excluded_at, t.hidden_before_exclusion
 FROM event_teams t
 JOIN event_participants p ON p.team_id = t.id
 WHERE p.event_id = $1
@@ -477,6 +489,9 @@ func (q *Queries) GetEventTeamForParticipant(ctx context.Context, arg GetEventTe
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
@@ -522,7 +537,7 @@ func (q *Queries) GetEventTeamVisible(ctx context.Context, arg GetEventTeamVisib
 }
 
 const listEventTeams = `-- name: ListEventTeams :many
-SELECT event_teams.id, event_teams.event_id, event_teams.name, event_teams.join_code, event_teams.captain_id, event_teams.hidden, event_teams.member_count, event_teams.created_at, event_teams.updated_at, event_teams.extra_fields, event_teams.individual, event_teams.admitted_manually, event_teams.admission_locked, event_teams.moderators, event_teams.join_code_expires_at, event_teams.fields_missing, event_teams.formed_at, event_teams.formed_by,
+SELECT event_teams.id, event_teams.event_id, event_teams.name, event_teams.join_code, event_teams.captain_id, event_teams.hidden, event_teams.member_count, event_teams.created_at, event_teams.updated_at, event_teams.extra_fields, event_teams.individual, event_teams.admitted_manually, event_teams.admission_locked, event_teams.moderators, event_teams.join_code_expires_at, event_teams.fields_missing, event_teams.formed_at, event_teams.formed_by, event_teams.suspended_at, event_teams.excluded_at, event_teams.hidden_before_exclusion,
        event_team_admitted(event_id, individual, admitted_manually, admission_locked, member_count)::boolean AS admitted
 FROM event_teams
 WHERE event_id = $1
@@ -591,6 +606,9 @@ func (q *Queries) ListEventTeams(ctx context.Context, arg ListEventTeamsParams) 
 			&i.EventTeam.FieldsMissing,
 			&i.EventTeam.FormedAt,
 			&i.EventTeam.FormedBy,
+			&i.EventTeam.SuspendedAt,
+			&i.EventTeam.ExcludedAt,
+			&i.EventTeam.HiddenBeforeExclusion,
 			&i.Admitted,
 		); err != nil {
 			return nil, err
@@ -604,7 +622,7 @@ func (q *Queries) ListEventTeams(ctx context.Context, arg ListEventTeamsParams) 
 }
 
 const listEventTeamsTable = `-- name: ListEventTeamsTable :many
-SELECT event_teams.id, event_teams.event_id, event_teams.name, event_teams.join_code, event_teams.captain_id, event_teams.hidden, event_teams.member_count, event_teams.created_at, event_teams.updated_at, event_teams.extra_fields, event_teams.individual, event_teams.admitted_manually, event_teams.admission_locked, event_teams.moderators, event_teams.join_code_expires_at, event_teams.fields_missing, event_teams.formed_at, event_teams.formed_by,
+SELECT event_teams.id, event_teams.event_id, event_teams.name, event_teams.join_code, event_teams.captain_id, event_teams.hidden, event_teams.member_count, event_teams.created_at, event_teams.updated_at, event_teams.extra_fields, event_teams.individual, event_teams.admitted_manually, event_teams.admission_locked, event_teams.moderators, event_teams.join_code_expires_at, event_teams.fields_missing, event_teams.formed_at, event_teams.formed_by, event_teams.suspended_at, event_teams.excluded_at, event_teams.hidden_before_exclusion,
        event_team_admitted(event_teams.event_id, event_teams.individual, event_teams.admitted_manually,
                            event_teams.admission_locked, event_teams.member_count)::boolean AS admitted
 FROM event_teams
@@ -704,6 +722,9 @@ func (q *Queries) ListEventTeamsTable(ctx context.Context, arg ListEventTeamsTab
 			&i.EventTeam.FieldsMissing,
 			&i.EventTeam.FormedAt,
 			&i.EventTeam.FormedBy,
+			&i.EventTeam.SuspendedAt,
+			&i.EventTeam.ExcludedAt,
+			&i.EventTeam.HiddenBeforeExclusion,
 			&i.Admitted,
 		); err != nil {
 			return nil, err

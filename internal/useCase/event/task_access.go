@@ -19,6 +19,7 @@ import (
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
+	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
@@ -73,9 +74,11 @@ type teamAccess struct {
 	Event       eventModel.Event
 	Status      eventModel.LifecycleStatus
 	Gates       taskAccessModel.Gates
-	Blocking    []BlockingItem
-	repos       taskAccessRepos
-	at          time.Time
+	// Standing is what the jury decided about the team (suspended, excluded).
+	Standing taskAccessModel.Standing
+	Blocking []BlockingItem
+	repos    taskAccessRepos
+	at       time.Time
 }
 
 // loadTeamAccess checks the person is an approved member of an admitted and formed team and loads the gates.
@@ -105,7 +108,11 @@ func (u *EventUseCase) loadTeamAccess(ctx context.Context, r taskAccessRepos, ev
 		}
 		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event lifecycle").Err()
 	}
-	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), repos: r, at: at}
+	team, err := r.teams.GetByID(ctx, eventID, *p.TeamID)
+	if err != nil {
+		return teamAccess{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event team").Err()
+	}
+	access := teamAccess{EventID: eventID, Participant: p, TeamID: *p.TeamID, Event: event, Status: event.Lifecycle.Status(at), repos: r, at: at, Standing: standingOf(team)}
 	if access.Gates, access.Blocking, err = loadGates(ctx, r, eventID, userID, *p.TeamID); err != nil {
 		return teamAccess{}, err
 	}
@@ -183,7 +190,18 @@ func (a teamAccess) task(ctx context.Context, challengeID uuid.UUID) (taskAccess
 
 func (a teamAccess) decide(facts teamChallengeRepo.AccessFacts) taskAccessModel.Decision {
 	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached, Withdrawn: facts.Withdrawn,
-		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: taskPlacement(facts.Place, a.at), Gates: a.Gates})
+		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: taskPlacement(facts.Place, a.at), Gates: a.Gates, Standing: a.Standing})
+}
+
+// standingOf is what the jury decided about a team, as the rule of task access reads it.
+func standingOf(team eventTeamModel.EventTeam) taskAccessModel.Standing {
+	switch {
+	case team.ExcludedAt != nil:
+		return taskAccessModel.StandingExcluded
+	case team.SuspendedAt != nil:
+		return taskAccessModel.StandingSuspended
+	}
+	return ""
 }
 
 // taskPlacement reads the place of a big task at a moment: not open yet (at a time or by the button), after other big
@@ -220,6 +238,9 @@ func refusal(d taskAccessModel.Decision, action taskAction) error {
 	}
 	if allowed {
 		return nil
+	}
+	if d.Standing != "" && d.Cause == taskAccessModel.CauseNone && action != actionMachine {
+		return eventTeamModel.ErrEventTeamStanding.Err()
 	}
 	switch d.Cause {
 	case taskAccessModel.CauseNotReady, taskAccessModel.CauseNotPublished, taskAccessModel.CauseDetached, taskAccessModel.CauseNeverOpened:

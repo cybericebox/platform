@@ -19,7 +19,17 @@ type Queries interface {
 	RefreshFairPlayCase(context.Context, postgres.RefreshFairPlayCaseParams) error
 	WithdrawFairPlayCases(context.Context, postgres.WithdrawFairPlayCasesParams) (int64, error)
 	CreateFairPlayDecision(context.Context, postgres.CreateFairPlayDecisionParams) error
-	GetLastFairPlayDecision(context.Context, uuid.UUID) (postgres.GetLastFairPlayDecisionRow, error)
+	GetFairPlayDecisionTargets(context.Context, uuid.UUID) (postgres.GetFairPlayDecisionTargetsRow, error)
+	MarkFairPlayCaseNotified(context.Context, postgres.MarkFairPlayCaseNotifiedParams) (int64, error)
+	LockEventTeamForReport(context.Context, postgres.LockEventTeamForReportParams) (uuid.UUID, error)
+	CountOpenFairPlayReportsOfTeam(context.Context, uuid.UUID) (int32, error)
+	CreateFairPlayReport(context.Context, postgres.CreateFairPlayReportParams) error
+	ListFairPlayReports(context.Context, postgres.ListFairPlayReportsParams) ([]postgres.ListFairPlayReportsRow, error)
+	GetFairPlayReport(context.Context, postgres.GetFairPlayReportParams) (postgres.GetFairPlayReportRow, error)
+	AnswerFairPlayReport(context.Context, postgres.AnswerFairPlayReportParams) (uuid.UUID, error)
+	LinkFairPlayReportCase(context.Context, postgres.LinkFairPlayReportCaseParams) (int64, error)
+	ListOwnFairPlayReports(context.Context, postgres.ListOwnFairPlayReportsParams) ([]postgres.ListOwnFairPlayReportsRow, error)
+	MarkFairPlayReportNotified(context.Context, postgres.MarkFairPlayReportNotifiedParams) (int64, error)
 	ReviseFairPlayCase(context.Context, postgres.ReviseFairPlayCaseParams) (uuid.UUID, error)
 	DeleteFairPlayCaseFacts(context.Context, uuid.UUID) error
 	CreateFairPlayCaseFact(context.Context, postgres.CreateFairPlayCaseFactParams) error

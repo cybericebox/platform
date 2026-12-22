@@ -571,7 +571,7 @@ func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.
 	// The rows already carry the facts of the one rule; it decides here what is listed, locked and readable.
 	decide := func(row teamChallengeRepo.PublishedChallenge, prerequisitesSolved bool) taskAccessModel.Decision {
 		return taskAccessModel.Decide(taskAccessModel.Facts{Event: access.Status, TeamPublished: row.Challenge.Readiness == teamChallengeModel.ReadinessPublished,
-			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: taskPlacement(placeOf(places, row.EventExerciseID), now), Gates: access.Gates})
+			Published: row.Published, Stage: row.StagePhase, PrerequisitesSolved: prerequisitesSolved, Placement: taskPlacement(placeOf(places, row.EventExerciseID), now), Gates: access.Gates, Standing: access.Standing})
 	}
 	views := boardViews(rows, prerequisites, unlocks, onBoard, true, decide)
 	if err = u.fillBoardLabs(ctx, rows, views); err != nil {

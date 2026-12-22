@@ -118,6 +118,15 @@ func (p *Participant) RemoveFromEvent(now time.Time) {
 	p.LeaveTeam()
 }
 
+// Reinstate gives a removed or excluded participant their place in the event again (a revision of a decision of the jury). They
+// come back approved and without a team.
+func (p *Participant) Reinstate(now time.Time, by uuid.UUID) {
+	p.Status = StatusApproved
+	p.DecidedAt = &now
+	p.DecidedBy = uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}
+	p.LeaveTeam()
+}
+
 func (p *Participant) LeaveTeam() {
 	p.TeamID = nil
 	p.TeamRole = nil

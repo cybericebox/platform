@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	fairPlayCaseModel "github.com/cybericebox/backend/internal/model/fairPlayCase"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
@@ -101,8 +102,8 @@ func TestFairPlayForeignFlagNeedsAFlagNoOneCanGuess(t *testing.T) {
 	// the jury decides
 	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning}, f.ownerID)
 	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayReasonInvalid.Err(), "a warning needs a reason")
-	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamExcluded, Reason: "x"}, f.ownerID)
-	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOutcomeUnavailable.Err(), "not applied by the platform yet")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.Outcome(9), Reason: "x"}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayOutcomeUnavailable.Err(), "not one of the six")
 	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeAnswerAnnulled, Reason: "x"}, f.ownerID)
 	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err())
 	done, err := f.uc.DecideFairPlayCase(ctx, f.eventID, items[0].ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: " keep to the rules "}, f.ownerID)
@@ -309,4 +310,115 @@ func TestFairPlayWithdrawsACaseWhoseFactsAreGone(t *testing.T) {
 	require.Len(t, again, 1)
 	require.Equal(t, gone[0].ID, again[0].ID)
 	require.Equal(t, "open", again[0].Status)
+}
+
+func (f *fairPlayFixture) submit(who uuid.UUID, answer string) error {
+	_, err := f.uc.SubmitChallenge(context.Background(), f.eventID, who, f.staticChallenge, event.SubmitChallengeInput{Answer: answer, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
+	return err
+}
+
+func (f *fairPlayFixture) openCase(t *testing.T, value string) event.FairPlayCaseView {
+	t.Helper()
+	f.makeForeignFlag(t, value)
+	f.send(t, f.redCaptain, f.staticChallenge, value)
+	f.scan(t)
+	items := f.cases(t, event.FairPlayCaseFilter{})
+	require.Len(t, items, 1)
+	return items[0]
+}
+
+// A suspended team cannot answer or open hints; an excluded team is out of the rating too and hidden; a revision gives it all back.
+func TestFairPlayTeamStandings(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	c := f.openCase(t, "ICE{blue-own-flag-0007}")
+	hidden := func() bool {
+		var h bool
+		require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT hidden FROM event_teams WHERE id = $1", f.blueID).Scan(&h))
+		return h
+	}
+
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamSuspended, Reason: "x", TeamID: f.smallID}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err(), "a team outside the case")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamSuspended, Reason: "the flag of another team", TeamID: f.redID}, f.ownerID)
+	require.NoError(t, err)
+	require.ErrorIs(t, f.submit(f.redCaptain, "ICE{wrong}"), eventTeamModel.ErrEventTeamStanding.Err(), "a suspended team does not answer")
+	own, err := f.uc.GetOwnTeam(ctx, f.eventID, f.redCaptain)
+	require.NoError(t, err)
+	require.NotEmpty(t, own.Notice, "the team sees one neutral line")
+	board, err := f.uc.ListOwnChallenges(ctx, f.eventID, f.redCaptain)
+	require.NoError(t, err)
+	require.NotEmpty(t, board, "it still reads the tasks")
+	blue, err := f.uc.GetOwnTeam(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.Empty(t, blue.Notice, "another team sees nothing")
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeTeamExcluded, Reason: "worse than first thought", TeamID: f.redID}, f.ownerID)
+	require.NoError(t, err)
+	require.ErrorIs(t, f.submit(f.redCaptain, "ICE{wrong}"), eventTeamModel.ErrEventTeamStanding.Err())
+	var redHidden bool
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT hidden FROM event_teams WHERE id = $1", f.redID).Scan(&redHidden))
+	require.True(t, redHidden, "an excluded team is out of the results")
+	_, err = f.uc.SetTeamHidden(f.asOwner(), f.eventID, f.redID, false, "")
+	require.ErrorIs(t, err, eventTeamModel.ErrEventTeamExcluded.Err(), "only a revision brings it back")
+	require.False(t, hidden())
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "it was a mistake"}, f.ownerID)
+	require.NoError(t, err)
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT hidden FROM event_teams WHERE id = $1", f.redID).Scan(&redHidden))
+	require.False(t, redHidden, "the flag is as it was")
+	require.NoError(t, f.submit(f.redCaptain, "ICE{wrong}"))
+	own, err = f.uc.GetOwnTeam(ctx, f.eventID, f.redCaptain)
+	require.NoError(t, err)
+	require.Empty(t, own.Notice)
+	var actions []string
+	rows, qErr := f.db.Pool.Query(ctx, "SELECT action FROM event_journal WHERE event_id = $1 ORDER BY at, id", f.eventID)
+	require.NoError(t, qErr)
+	for rows.Next() {
+		var a string
+		require.NoError(t, rows.Scan(&a))
+		actions = append(actions, a)
+	}
+	rows.Close()
+	require.Contains(t, actions, "team.suspended")
+	require.Contains(t, actions, "team.excluded")
+	require.Contains(t, actions, "team.restored", "%v", actions)
+}
+
+// Excluding a person takes them out of the team and the event; a captain hands the captaincy on; a revision brings them back.
+func TestFairPlayPersonExcluded(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	var second uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "INSERT INTO users SELECT (jsonb_populate_record(NULL::users, to_jsonb(u) || jsonb_build_object('id', gen_random_uuid(), 'email', 'second@fair.test'))).* FROM users u WHERE u.id = $1 RETURNING id", f.redCaptain).Scan(&second))
+	_, err := f.db.Pool.Exec(ctx, "INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, $3, now(), $4, 1)", f.eventID, second, int16(participantModel.StatusApproved), f.redID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(ctx, "UPDATE event_teams SET member_count = 2 WHERE id = $1", f.redID)
+	require.NoError(t, err)
+	c := f.openCase(t, "ICE{blue-own-flag-0008}")
+
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomePersonExcluded, Reason: "x", TeamID: f.redID}, f.ownerID)
+	require.ErrorIs(t, err, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err(), "a person is named")
+	_, err = f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomePersonExcluded, Reason: "sent the flag", TeamID: f.redID, UserID: f.redCaptain}, f.ownerID)
+	require.NoError(t, err)
+	var status int16
+	var teamID *uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT status, team_id FROM event_participants WHERE event_id = $1 AND user_id = $2", f.eventID, f.redCaptain).Scan(&status, &teamID))
+	require.Equal(t, int16(participantModel.StatusRejected), status, "the access to the event is closed")
+	require.Nil(t, teamID)
+	var captain uuid.UUID
+	var members int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT captain_id, member_count FROM event_teams WHERE id = $1", f.redID).Scan(&captain, &members))
+	require.Equal(t, second, captain, "the captaincy goes on, the team stays")
+	require.Equal(t, 1, members)
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing, Reason: "not them"}, f.ownerID)
+	require.NoError(t, err)
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT status, team_id FROM event_participants WHERE event_id = $1 AND user_id = $2", f.eventID, f.redCaptain).Scan(&status, &teamID))
+	require.Equal(t, int16(participantModel.StatusApproved), status)
+	require.NotNil(t, teamID)
+	require.Equal(t, f.redID, *teamID)
+	require.NoError(t, f.db.Pool.QueryRow(ctx, "SELECT captain_id, member_count FROM event_teams WHERE id = $1", f.redID).Scan(&captain, &members))
+	require.Equal(t, second, captain, "the captaincy stays with whoever took it")
+	require.Equal(t, 2, members)
 }

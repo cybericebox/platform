@@ -32,6 +32,7 @@ type Queries interface {
 	FormEventTeam(ctx context.Context, arg postgres.FormEventTeamParams) (int64, error)
 	FormAllEventTeams(ctx context.Context, arg postgres.FormAllEventTeamsParams) ([]uuid.UUID, error)
 	GetEventTeamVisible(ctx context.Context, arg postgres.GetEventTeamVisibleParams) (bool, error)
+	SetEventTeamStanding(ctx context.Context, arg postgres.SetEventTeamStandingParams) (int64, error)
 	SetEventTeamHidden(ctx context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	DeleteEventTeam(ctx context.Context, arg postgres.DeleteEventTeamParams) (int64, error)
@@ -282,6 +283,26 @@ func toCreateParams(team eventTeamModel.EventTeam) postgres.CreateEventTeamParam
 	}
 }
 
+func boolPtr(v pgtype.Bool) *bool {
+	if !v.Valid {
+		return nil
+	}
+	b := v.Bool
+	return &b
+}
+
+// SetStanding writes the standing the jury gave a team (suspended, excluded) and the hidden flag that goes with it. It reports
+// whether the team exists and is not the moderators team.
+func (r *Repository) SetStanding(ctx context.Context, eventID, teamID uuid.UUID, suspendedAt, excludedAt *time.Time, hidden bool, hiddenBefore *bool, now time.Time) (bool, error) {
+	before := pgtype.Bool{}
+	if hiddenBefore != nil {
+		before = pgtype.Bool{Bool: *hiddenBefore, Valid: true}
+	}
+	affected, err := r.q.SetEventTeamStanding(ctx, postgres.SetEventTeamStandingParams{ID: teamID, EventID: eventID,
+		SuspendedAt: toTimestamptz(suspendedAt), ExcludedAt: toTimestamptz(excludedAt), Hidden: hidden, HiddenBeforeExclusion: before, UpdatedAt: now})
+	return affected > 0, err
+}
+
 func ToDomain(row postgres.EventTeam) eventTeamModel.EventTeam {
 	return eventTeamModel.EventTeam{
 		ID: row.ID, EventID: row.EventID, Name: row.Name, JoinCode: row.JoinCode, JoinCodeExpiresAt: fromTimestamptz(row.JoinCodeExpiresAt),
@@ -290,6 +311,7 @@ func ToDomain(row postgres.EventTeam) eventTeamModel.EventTeam {
 		Individual: row.Individual, AdmittedManually: row.AdmittedManually, AdmissionLocked: row.AdmissionLocked,
 		Moderators: row.Moderators,
 		FormedAt:   fromTimestamptz(row.FormedAt), FormedBy: fromNullUUID(row.FormedBy),
+		SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt), HiddenBeforeExclusion: boolPtr(row.HiddenBeforeExclusion),
 	}
 }
 

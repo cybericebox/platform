@@ -394,6 +394,8 @@ type DecideFairPlayCaseInput struct {
 	Reason      string
 	TeamID      uuid.UUID
 	ChallengeID uuid.UUID
+	// UserID is the person an exclusion concerns (outcome 5); TeamID is their team.
+	UserID uuid.UUID
 }
 
 // DecideFairPlayCase records the first decision of the jury, applies it (an annulment removes the solve) and writes it to the
@@ -462,6 +464,17 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
 		}
 	}
+	switch in.Outcome {
+	case fairPlayCaseModel.OutcomeTeamSuspended, fairPlayCaseModel.OutcomeTeamExcluded, fairPlayCaseModel.OutcomePersonExcluded:
+		inCase := false
+		for _, t := range current.Teams {
+			inCase = inCase || t.ID == in.TeamID
+		}
+		if !inCase || (in.Outcome == fairPlayCaseModel.OutcomePersonExcluded && in.UserID == uuid.Nil) {
+			return FairPlayCaseDetailView{}, fairPlayCaseModel.ErrFairPlayTargetInvalid.Err()
+		}
+		message = standingMessage(in.Outcome)
+	}
 	if revise {
 		message = usertext.FairPlayRevised
 	}
@@ -475,35 +488,34 @@ func (u *EventUseCase) decideFairPlayCase(ctx context.Context, eventID, caseID u
 	}
 	defer unit.Restore()
 	tx := u.withTx(txRepo)
+	var previous *postgres.GetFairPlayDecisionTargetsRow
 	restored := 0
 	if revise {
-		last, lastErr := txRepo.GetLastFairPlayDecision(txCtx, caseID)
+		last, lastErr := txRepo.GetFairPlayDecisionTargets(txCtx, caseID)
 		if lastErr != nil && !repositoryTools.IsObjectNotFoundError(lastErr) && !errors.Is(lastErr, pgx.ErrNoRows) {
 			return FairPlayCaseDetailView{}, model.ErrPlatform.WithError(lastErr).WithMessage("Failed to read the earlier decision").Err()
 		}
-		if lastErr == nil && len(last.AnnulledAttempts) > 0 && last.AnnulTeamID.Valid && last.AnnulChallengeID.Valid {
-			if err = tx.restoreSolveIn(txCtx, txRepo, eventID, last.AnnulTeamID.UUID, last.AnnulChallengeID.UUID, last.AnnulledAttempts, reason, by, now); err != nil {
+		if lastErr == nil {
+			previous = &last
+			if restored, err = tx.undoOutcome(txCtx, txRepo, eventID, last, reason, by, now); err != nil {
 				return FairPlayCaseDetailView{}, err
 			}
-			restored = len(last.AnnulledAttempts)
 		}
 	}
 	decision := postgres.CreateFairPlayDecisionParams{CaseID: caseID, Kind: "decision", Outcome: int16(in.Outcome), Reason: reason,
-		DecidedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, DecidedAt: now, TeamMessage: message, AnnulledAttempts: []uuid.UUID{}}
+		DecidedBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}, DecidedAt: now, TeamMessage: message, AnnulledAttempts: []uuid.UUID{},
+		Restore: []byte("{}"), NotifyTeamIds: []uuid.UUID{}}
 	if revise {
 		decision.Kind = "revision"
 	}
 	if decision.ID, err = uuid.NewV7(); err != nil {
 		return FairPlayCaseDetailView{}, err
 	}
-	if in.Outcome == fairPlayCaseModel.OutcomeAnswerAnnulled {
-		view, annulErr := tx.annulSolveIn(txCtx, txRepo, eventID, in.TeamID, in.ChallengeID, reason, by, now)
-		if annulErr != nil {
-			return FairPlayCaseDetailView{}, annulErr
-		}
-		decision.AnnulTeamID = uuid.NullUUID{UUID: in.TeamID, Valid: true}
-		decision.AnnulChallengeID = uuid.NullUUID{UUID: in.ChallengeID, Valid: true}
-		decision.AnnulledAttempts = view.AttemptIDs
+	if err = tx.applyOutcome(txCtx, txRepo, eventID, current, in, reason, by, now, &decision); err != nil {
+		return FairPlayCaseDetailView{}, err
+	}
+	if previous != nil {
+		decision.NotifyTeamIds = mergeIDs(decision.NotifyTeamIds, previous.NotifyTeamIds)
 	}
 	if revise {
 		_, err = txRepo.ReviseFairPlayCase(txCtx, postgres.ReviseFairPlayCaseParams{ID: caseID, EventID: eventID, Outcome: pgtype.Int2{Int16: int16(in.Outcome), Valid: true},
@@ -637,4 +649,17 @@ func (u *EventUseCase) FairPlayTimeline(ctx context.Context, eventID, teamA, tea
 		out = append(out, *row)
 	}
 	return out, nil
+}
+
+// standingMessage is the neutral text a team gets when the jury suspends or excludes it, or excludes one of its members.
+func standingMessage(o fairPlayCaseModel.Outcome) string {
+	switch o {
+	case fairPlayCaseModel.OutcomeTeamSuspended:
+		return usertext.FairPlayTeamSuspended
+	case fairPlayCaseModel.OutcomeTeamExcluded:
+		return usertext.FairPlayTeamExcluded
+	case fairPlayCaseModel.OutcomePersonExcluded:
+		return usertext.FairPlayPersonExcluded
+	}
+	return ""
 }
