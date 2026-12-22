@@ -8,7 +8,7 @@ import {toast} from "react-hot-toast";
 import {isVersionConflict} from "@/api/versionConflict";
 import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {
-    getManageConfig, getManageLifecycle, getManageScoring, manageConfigInput, putManageConfig, putManageScoring,
+    getManageConfig, getManageLifecycle, getManageScoring, manageConfigInput, putManageConfig, putManageScoring, POINTS_LEVELS,
     type LabPolicy, type ManageConfig, type ManageScoring, type ManageScoringInput, type PointsTable,
 } from "@/api/manage";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -93,7 +93,13 @@ export function ChallengeSettings() {
         if (!dirty || !valid || problem || disabled || saving) return;
         setSaving(true);
         try {
-            queryClient.setQueryData(["event-management-scoring", eventID], await putManageScoring(eventID, inputOf(value, saved)));
+            const stored = await putManageScoring(eventID, inputOf(value, saved));
+            queryClient.setQueryData(["event-management-scoring", eventID], stored);
+            // A new table rewrites the points of the tasks: re-read the boards that show them, also the ones not open now,
+            // so that the task list opened next has the new values.
+            if (POINTS_LEVELS.some(level => stored.PointsByDifficulty[level] !== saved.PointsByDifficulty[level])) {
+                for (const queryKey of [["event-exercise-boards", eventID], ["event-moderators-board", eventID]]) void queryClient.invalidateQueries({queryKey, refetchType: "all"});
+            }
             setEdit(current => current?.value === value ? null : current);
             toast.success(t("manage.challenges.scoring.saved"));
         } catch (failure) {

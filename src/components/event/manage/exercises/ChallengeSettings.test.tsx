@@ -173,6 +173,28 @@ describe("points table", () => {
         await waitFor(() => expect(server.putScoring).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({Mode: 0, MinPercent: 20, PointsByDifficulty: expect.objectContaining({easy: 150, insane: 500})})));
     });
 
+    it("re-reads the cached boards after a new table, so the task list opened next has the new points", async () => {
+        server.putScoring.mockImplementation(async (_eventID, input) => ({...input, UpdatedAt: ""}));
+        const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: 60_000}}});
+        const key = ["event-exercise-boards", "3f1c2d4e-0000-4000-8000-000000000001", "a:1"];
+        let points = 100;
+        const read = vi.fn(async () => points);
+        await client.prefetchQuery({queryKey: key, queryFn: read});
+        render(<QueryClientProvider client={client}><ChallengeSettings /></QueryClientProvider>);
+        await screen.findByRole("spinbutton", {name: "Легка"});
+        // Another setting leaves the points alone: nothing is read again.
+        fireEvent.click(screen.getByLabelText(/^Динамічне/));
+        fireEvent.submit(field("Легка").closest("form")!);
+        await waitFor(() => expect(server.putScoring).toHaveBeenCalledTimes(1));
+        expect(read).toHaveBeenCalledTimes(1);
+        points = 150;
+        await waitFor(() => expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", true));
+        fireEvent.change(field("Легка"), {target: {value: "150"}});
+        fireEvent.submit(field("Легка").closest("form")!);
+        await waitFor(() => expect(client.getQueryData(key)).toBe(150));
+        expect(read).toHaveBeenCalledTimes(2);
+    });
+
     it("is read-only once the event has started", async () => {
         server.status = "started";
         renderPage();
