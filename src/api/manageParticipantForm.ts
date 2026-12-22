@@ -24,6 +24,8 @@ export const formFieldSchema = z.object({
     editable: z.boolean().optional(),
     // Hidden from participants everywhere; organizers fill it in the tables. Never required.
     staffOnly: z.boolean().optional(),
+    // A sensitive question: staff see the answer only with the personal-data key; it is deleted some days after the event.
+    sensitive: z.boolean().optional(),
     condition: z.object({fieldKey: z.string(), operator: z.enum(["equals", "not_equals", "before", "after"]), value: z.union([z.string(), z.number(), z.boolean()])}).optional(),
 });
 export const formBlockSchema = z.union([formFieldSchema, ContentBlockSchema]);

@@ -38,6 +38,7 @@ import {overloadedMessage} from "@/i18n/apiError";
 import {richMessage} from "./richMessage";
 import {hintConfirmText, hintCostLabel, hintDocument, hintLevelLabel, hintModeNote, hintNeedsConfirm, hintUnlockError, pointsLabel, type HintChargeMode} from "./hintModel";
 import {EventButton} from "@/components/ui/EventButton";
+import {ReportDialog} from "@/components/event/fairplay/ReportDialog";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 
@@ -277,6 +278,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const challengeID = challenge?.EventChallengeID;
     const preview = useParticipantPreview(eventID);
     const isPreview = mode === "preview" || preview.active;
+    const [reporting, setReporting] = useState(false);
     const cacheMode = isPreview ? "preview" : mode;
     const [starting, setStarting] = useState(false);
     const [retryingRuntime, setRetryingRuntime] = useState(false);
@@ -564,7 +566,9 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
                     {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
                     {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
+                    {mode === "participant" && !isPreview && <button type="button" className="event-cmodal__report" onClick={() => setReporting(true)}>{t("fairplay.report.problemButton")}</button>}
                 </p>
+                {reporting && <ReportDialog eventID={eventID} kind="problem" challengeID={challenge.EventChallengeID} challengeName={challenge.Snapshot.name} onClose={() => setReporting(false)} />}
                 {!inline && <button type="button" className="ib-icon-btn ib-cmodal__close" aria-label={t("common.close")} onClick={() => ref.current?.close()}>{ICON.x}</button>}
             </header>
             {!showTask && <div className="ib-cmodal__body">

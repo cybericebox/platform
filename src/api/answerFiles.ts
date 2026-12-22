@@ -7,7 +7,7 @@ import {requireApiOrigin} from "@/utils/origins";
 // rewrites the rest from its own record.
 export const answerFileSchema = z.object({id: z.string(), name: z.string(), size: z.number(), contentType: z.string()});
 export type AnswerFile = z.infer<typeof answerFileSchema>;
-export type AnswerScope = "participant" | "team";
+export type AnswerScope = "participant" | "team" | "form";
 
 export function isFileAnswer(value: unknown): value is AnswerFile {
     return answerFileSchema.safeParse(value).success;
@@ -17,9 +17,10 @@ export class AnswerFileError extends Error {
     constructor(readonly status: number, readonly code?: number, readonly retryAfter?: number) { super(`Answer file request failed: ${status}`); }
 }
 
-async function upload(url: string, scope: AnswerScope, field: string, file: File): Promise<AnswerFile> {
+async function upload(url: string, scope: AnswerScope, field: string, file: File, formID?: string): Promise<AnswerFile> {
     const body = new FormData();
     body.set("scope", scope);
+    if (formID) body.set("form", formID);
     body.set("field", field);
     body.set("file", file);
     const response = await fetch(url, {method: "POST", credentials: "include", cache: "no-store", body});
@@ -30,6 +31,11 @@ async function upload(url: string, scope: AnswerScope, field: string, file: File
 // Participant or captain upload on the event site (the event comes from the origin).
 export function uploadSelfAnswerFile(scope: AnswerScope, field: string, file: File): Promise<AnswerFile> {
     return upload(`${requireApiOrigin()}/api/events/self/answer-files`, scope, field, file);
+}
+
+// A file question of a delivered form (a requirement): the file belongs to that form.
+export function uploadSelfFormAnswerFile(formID: string, field: string, file: File): Promise<AnswerFile> {
+    return upload(`${requireApiOrigin()}/api/events/self/answer-files`, "form", field, file, formID);
 }
 
 // Staff upload from /manage (e.g. filling team fields for a team).
