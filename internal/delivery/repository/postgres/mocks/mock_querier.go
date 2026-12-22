@@ -15432,6 +15432,20 @@ func (mr *MockQuerierMockRecorder) LockEventExercisesOfEvent(ctx, eventID any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventExercisesOfEvent", reflect.TypeOf((*MockQuerier)(nil).LockEventExercisesOfEvent), ctx, eventID)
 }
 
+// LockEventFinish mocks base method.
+func (m *MockQuerier) LockEventFinish(ctx context.Context, eventID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventFinish", ctx, eventID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventFinish indicates an expected call of LockEventFinish.
+func (mr *MockQuerierMockRecorder) LockEventFinish(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventFinish", reflect.TypeOf((*MockQuerier)(nil).LockEventFinish), ctx, eventID)
+}
+
 // LockEventForLabSourceChange mocks base method.
 func (m *MockQuerier) LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -19587,6 +19601,21 @@ func (m *MockQuerier) TryCreateImportedExercise(ctx context.Context, arg postgre
 func (mr *MockQuerierMockRecorder) TryCreateImportedExercise(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryCreateImportedExercise", reflect.TypeOf((*MockQuerier)(nil).TryCreateImportedExercise), ctx, arg)
+}
+
+// TryLockEventAnswersShared mocks base method.
+func (m *MockQuerier) TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TryLockEventAnswersShared", ctx, eventID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// TryLockEventAnswersShared indicates an expected call of TryLockEventAnswersShared.
+func (mr *MockQuerierMockRecorder) TryLockEventAnswersShared(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryLockEventAnswersShared", reflect.TypeOf((*MockQuerier)(nil).TryLockEventAnswersShared), ctx, eventID)
 }
 
 // TryLockExerciseTestDeploysOf mocks base method.

@@ -91,7 +91,8 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	}
 	requestHash := sha256.Sum256([]byte(eventID.String() + "\x00" + challengeID.String() + "\x00" + canonicalAnswer))
 	now := time.Now()
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	// A finish by hand that is being made is waited for, and this answer is judged against it.
+	txCtx, txRepo, unit, err := u.answerUnit(ctx, eventID)
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}

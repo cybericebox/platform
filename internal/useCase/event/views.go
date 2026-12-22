@@ -32,8 +32,8 @@ type EventView struct {
 	InfrastructureAllowed bool
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
-	// StartAt / FinishAt are the scheduled start and finish (nil while the schedule is not configured; FinishAt
-	// is nil without a finish).
+	// StartAt is the scheduled start, FinishAt the effective finish (a finish by hand included); nil while the schedule
+	// is not configured; FinishAt is nil without a finish.
 	StartAt, FinishAt *time.Time
 	// Counts are filled in the offset (page) list only.
 	Counts *EventCountsView
@@ -60,12 +60,14 @@ type EventsListResult struct {
 // EventLifecycleView is the manager-facing canonical runtime state. Status is
 // derived at read time and cannot be edited directly.
 type EventLifecycleView struct {
-	Configured     bool
-	JoinPolicy     eventModel.JoinPolicy
-	PublishAt      time.Time
-	StartAt        time.Time
-	FinishAt       *time.Time
-	WithdrawAt     *time.Time
+	Configured bool
+	JoinPolicy eventModel.JoinPolicy
+	PublishAt  time.Time
+	StartAt    time.Time
+	FinishAt   *time.Time
+	WithdrawAt *time.Time
+	// ManualFinishAt: finished by hand at this moment (the scheduled FinishAt stays); nil: not.
+	ManualFinishAt *time.Time
 	Status         eventModel.LifecycleStatus
 	UpdatedAt      time.Time
 	Infrastructure EventInfrastructurePlan
@@ -97,6 +99,7 @@ func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure Even
 		PublishAt:      lifecycle.PublishAt,
 		StartAt:        lifecycle.StartAt,
 		FinishAt:       lifecycle.FinishAt,
+		ManualFinishAt: lifecycle.ManualFinishAt,
 		WithdrawAt:     lifecycle.WithdrawAt,
 		Status:         lifecycle.Status(now),
 		UpdatedAt:      e.UpdatedAt,
@@ -134,10 +137,7 @@ func toEventView(e eventModel.Event, now time.Time) EventView {
 	if e.Lifecycle.Configured {
 		start := e.Lifecycle.StartAt
 		startAt = &start
-		if e.Lifecycle.FinishAt != nil {
-			finish := *e.Lifecycle.FinishAt
-			finishAt = &finish
-		}
+		finishAt = e.Lifecycle.EffectiveFinishAt()
 	}
 	return EventView{
 		StartAt: startAt, FinishAt: finishAt,

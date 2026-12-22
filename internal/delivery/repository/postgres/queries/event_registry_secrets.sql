@@ -47,7 +47,7 @@ SELECT s.id, s.event_id, s.host, s.repository_prefix, s.username, s.token_cipher
        s.credential_check, e.tag AS event_tag, e.name AS event_name
 FROM event_registry_secrets s
          JOIN events e ON e.id = s.event_id
-WHERE (e.finish_at IS NULL OR e.finish_at > sqlc.arg(now)::timestamptz)
+WHERE (LEAST(e.manual_finished_at, e.finish_at) IS NULL OR LEAST(e.manual_finished_at, e.finish_at) > sqlc.arg(now)::timestamptz)
   AND (e.archive_at IS NULL OR e.archive_at > sqlc.arg(now)::timestamptz)
 ORDER BY s.event_id, s.host, s.repository_prefix;
 
@@ -57,6 +57,6 @@ SELECT s.*
 FROM event_registry_secrets s
          JOIN events e ON e.id = s.event_id
 WHERE s.credential_check ->> 'state' = 'broken'
-  AND ((e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(now)::timestamptz)
+  AND ((LEAST(e.manual_finished_at, e.finish_at) IS NOT NULL AND LEAST(e.manual_finished_at, e.finish_at) <= sqlc.arg(now)::timestamptz)
     OR (e.archive_at IS NOT NULL AND e.archive_at <= sqlc.arg(now)::timestamptz))
 ORDER BY s.event_id, s.host, s.repository_prefix;

@@ -216,6 +216,33 @@ func (h *Handler) extendRun(ctx *gin.Context) {
 	response.AbortWithData(ctx, toRunStateResponse(v))
 }
 
+// finishRun godoc
+// @Summary Finish the running event now
+// @Description The finish is the clock of the server; answers in flight count, later ones are refused. Only while the event runs (409 otherwise). A second call after a finish by hand changes nothing. There is no way back.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
+// @Success 200 {object} response.Response{data=runStateResponse}
+// @Router /events/{id}/manage/run/finish [post]
+func (h *Handler) finishRun(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	v, err := h.useCase.FinishRun(ctx.Request.Context(), eventID, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, toRunStateResponse(v))
+}
+
 // liveRun godoc
 // @Summary Stream the changes of the run of the event
 // @Description A signal only: "run-changed" with a revision and the clock of the database, at once and then each time the run changes. Read the run state again when it comes. One poller per event reads the revision; a client never polls the database.

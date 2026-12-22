@@ -2257,6 +2257,7 @@ type Querier interface {
 	LockEventExerciseVariantPick(ctx context.Context, eventExerciseID uuid.UUID) error
 	// Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
 	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	LockEventFinish(ctx context.Context, eventID uuid.UUID) error
 	// Serialize roster creation/change without blocking the KEY SHARE locks of
 	// concurrent answer inserts while we wait for their team admission locks.
 	LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -2896,6 +2897,11 @@ type Querier interface {
 	TryAddEventTeamMember(ctx context.Context, arg TryAddEventTeamMemberParams) (int64, error)
 	// Timestamps come from the domain factory, not DB defaults.
 	TryCreateImportedExercise(ctx context.Context, arg TryCreateImportedExerciseParams) (Exercise, error)
+	// Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+	// in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+	// that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+	// of answers cannot starve the finish.
+	TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error)
 	// The same lock for background jobs: false instead of waiting while a request or another job holds it.
 	TryLockExerciseTestDeploysOf(ctx context.Context, owner string) (bool, error)
 	TryRemoveEventTeamMember(ctx context.Context, arg TryRemoveEventTeamMemberParams) (int64, error)

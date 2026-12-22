@@ -28,7 +28,8 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 		return OwnHintView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
 	}
 	now := time.Now()
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
+	// Like an answer: a finish by hand that is being made is waited for.
+	txCtx, txRepo, unit, err := u.answerUnit(ctx, eventID)
 	if err != nil {
 		return OwnHintView{}, err
 	}

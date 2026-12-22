@@ -45,6 +45,7 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 	// The results view says whether the notice was sent and counts who gets it.
 	q.EXPECT().GetResultsNotice(gomock.Any(), gomock.Any()).Return(postgres.GetResultsNoticeRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().ListEffectiveEnabledSignalNotificationSubscriptions(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	q.EXPECT().TryLockEventAnswersShared(gomock.Any(), gomock.Any()).Return(true, nil).AnyTimes()
 	// No lab client waits to be dropped, unless a test says so.
 	q.EXPECT().InsertLabClientDrop(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	q.EXPECT().ListLabClientDrops(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, after int64) ([]postgres.EventLabClientDrop, error) {

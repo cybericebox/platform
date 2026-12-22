@@ -414,6 +414,7 @@ POST   /api/events/:id/manage/results/notice | keys: event.scoreboard.update @ e
 PUT    /api/events/:id/manage/results/opened | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #361
 GET    /api/events/:id/manage/run | keys: event.read @ event(:id) | data: - | A.3 #N45
 POST   /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | data: - | A.3 #N49
+POST   /api/events/:id/manage/run/finish | keys: event.run.control @ event(:id) | data: - | A.3 #N49
 GET    /api/events/:id/manage/run/live | keys: event.read @ event(:id) | data: - | A.3 #N46
 GET    /api/events/:id/manage/run/pulse | keys: event.read @ event(:id) | data: event.attempts.answers.read,event.labs.read | A.3 #N71
 POST   /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) | data: - | A.3 #N47

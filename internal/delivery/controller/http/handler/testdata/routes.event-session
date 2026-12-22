@@ -401,6 +401,7 @@ POST /api/events/:id/manage/results/notice | refused
 PUT /api/events/:id/manage/results/opened | refused
 GET /api/events/:id/manage/run | refused
 POST /api/events/:id/manage/run/extend | refused
+POST /api/events/:id/manage/run/finish | refused
 GET /api/events/:id/manage/run/live | refused
 GET /api/events/:id/manage/run/pulse | refused
 POST /api/events/:id/manage/run/start | refused
