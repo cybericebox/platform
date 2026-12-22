@@ -52,7 +52,7 @@ function GroupSelect({groups, value, onChange}: {groups: BoardGroup[]; value: st
                 const next = event.key === "ArrowDown" ? (index + 1) % items.length : event.key === "ArrowUp" ? (index - 1 + items.length) % items.length : event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : -1;
                 if (next >= 0) {event.preventDefault(); items[next]?.focus();}
             }}>
-                <button type="button" className="ib-listbox__opt event-board__group" aria-pressed={!value.length} onClick={() => onChange([])}><span>{t("challenges.board.allGroups")}</span>{!value.length && <Check size={14} aria-hidden="true" />}</button>
+                <button type="button" className="ib-listbox__opt event-board__group" aria-pressed={!value.length} onClick={() => onChange([])}><span className="event-board__group-check event-board__group-dot" aria-hidden="true">{!value.length && <span />}</span><span>{t("challenges.board.allGroups")}</span></button>
                 {options.map(option => <button type="button" role="checkbox" aria-checked={value.includes(option.key)} className="ib-listbox__opt event-board__group" key={option.key} onClick={() => select(option.key)}><span className="event-board__group-check" aria-hidden="true">{value.includes(option.key) && <Check size={12} />}</span><span>{option.name}</span></button>)}
                 {!options.length && <EmptyState compact message={t("common.noOptions")} />}
             </div>

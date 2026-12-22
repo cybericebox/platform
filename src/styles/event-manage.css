@@ -538,13 +538,9 @@ button.event-content-editor__block-title{padding:0;border:0;background:none;colo
 .event-select__menu{z-index:80;width:var(--radix-dropdown-menu-trigger-width);min-width:0;max-width:calc(100vw - 24px);outline:0}
 .event-select__empty{padding:10px 12px;color:var(--ib-dim);font-size:var(--ib-fs-13);text-align:center}
 .event-select__group{padding:8px 8px 4px;color:var(--ib-dim);font-size:var(--ib-fs-12);font-weight:var(--ib-w-semibold)}
-.event-select__option{position:relative;height:auto;min-height:var(--ib-control-h);padding:7px 8px 7px 28px;line-height:1.35;white-space:normal}
-.event-select__indicator{position:absolute;left:9px;display:flex;width:10px;height:10px;align-items:center;justify-content:center}
-.event-select__indicator svg{display:block;stroke-width:2}
 .event-select__unavailable{display:flex;align-items:center;min-height:var(--ib-control-h);cursor:help;border-radius:var(--ib-r-sm)}
 .event-select__unavailable:hover{background:var(--ib-soft)}
 .event-select__unavailable .ib-listbox__opt{flex:none;min-width:0;height:auto;min-height:var(--ib-control-h);padding-right:2px;pointer-events:none}
-.event-select__unavailable .ib-listbox__opt>svg{display:none}
 .event-select__unavailable small{display:block;flex:1;min-width:0;padding:6px 8px;color:var(--ib-dim);font-size:var(--ib-fs-12);line-height:1.35;overflow-wrap:anywhere}
 @media(max-width:640px){.event-content-editor__item{grid-template-columns:minmax(0,1fr)}.event-content-editor__rule{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.event-content-editor__rule>.event-manage-input:first-child{grid-column:1/-1}}
 @media(max-width:640px){.event-content-editor__timeline-row,.event-content-editor__timeline-format{grid-template-columns:minmax(0,1fr)}}
@@ -1042,9 +1038,6 @@ dl.event-email-preview__meta dd{margin:0;min-width:0;color:var(--ib-ink);overflo
 .event-multi-select__menu{min-width:14rem;max-height:min(360px,var(--radix-dropdown-menu-content-available-height));overflow-y:auto}
 .event-multi-select__search{padding:6px 6px 4px}
 .event-multi-select__search .event-manage-input{width:100%}
-.event-multi-select__option{display:flex;align-items:center;gap:8px}
-.event-multi-select__check{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border:1px solid var(--ib-line);border-radius:4px}
-.event-multi-select__option[data-state="checked"] .event-multi-select__check{border-color:var(--ib-action);background:var(--ib-action);color:var(--ib-on-brand)}
 .event-multi-select__separator{height:1px;margin:4px 0;background:var(--ib-line)}
 .event-multi-select__clear{color:var(--ib-dim)}
 .event-multi-select__menu>.event-block-state{--event-block-state-h:120px}

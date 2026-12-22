@@ -212,9 +212,12 @@ dialog.ib-modal .ib-icon-btn svg{width:18px;height:18px}
 .event-board__group-options{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .event-board__group{display:flex;flex:none;width:100%;gap:8px;text-align:left;appearance:none;border:0;background:transparent;color:var(--ib-ink);font:inherit;font-size:13px}
 .event-board__group:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
-.event-board__group[aria-pressed="true"]>svg{visibility:visible}
 .event-board__group-check{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;border:1px solid var(--ib-control);border-radius:3px}
 .event-board__group-check svg{width:12px;height:12px;visibility:visible}
+/* "All groups" is one choice against the checkboxes below it: a filled dot in the same column */
+.event-board__group-dot{border-color:transparent;border-radius:50%}
+.event-board__group-dot>span{width:8px;height:8px;border-radius:50%;background:currentColor}
+.event-board__group-dot+span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .event-board__group[aria-checked="true"] .event-board__group-check{background:var(--ib-action);border-color:var(--ib-action);color:var(--ib-on-action)}
 .event-board__group[role="checkbox"]>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .event-board__group>span:first-child:not(.event-board__group-check){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}

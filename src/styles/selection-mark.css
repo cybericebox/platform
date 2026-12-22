@@ -1,0 +1,71 @@
+/* Selection mark — how a chosen item is marked in a menu, select or list. One rule, one geometry, every component.
+   (Platform rule: AGENTS.md «Menus and lists: how the chosen item is marked».)
+   - ONE of many (select listbox, variant switcher, radio group in a menu) = FILLED DOT.
+       listbox: li[role=option][aria-selected=true]      menu: button.ib-menu__item[role=menuitemradio][aria-checked=true]
+   - SEVERAL independent items (parameters menu, filters) = CHECKBOX: the same 16px square as components/checkbox (empty when off,
+     filled with a check when on), so it is visible that items toggle independently. No bare check mark.
+       listbox: ul.ib-listbox[aria-multiselectable=true] > li[role=option][aria-selected=true]
+       menu:    button.ib-menu__item[role=menuitemcheckbox][aria-checked=true]
+   - The mark is the ::before of the item: a 16px column that is ALWAYS reserved (marked or not), so labels start on one line.
+     It sits on the first text line (20px line, mark centred on it), so a wrapped label keeps the mark at the top.
+   - No other sign: no bold-only, no tinted row as the only sign (hover / keyboard highlight tint is not a selection sign),
+     no check mark for a single choice, no mark on the right.
+   - Radix / shadcn menus rendered with .ib-listbox__opt work the same: Radix sets role=menuitemradio|menuitemcheckbox + aria-checked,
+     so do NOT add an ItemIndicator child. Plain action items (no role option/radio/checkbox) get no column. Do not put the mark in markup (no svg): CSS draws it.
+   - Colour: --ib-action (indigo in light, near-white in dark); disabled item: --ib-faint. Geometry tokens below. */
+
+.ib-listbox__opt[role="option"],
+.ib-listbox__opt[role="menuitemradio"],
+.ib-listbox__opt[role="menuitemcheckbox"],
+.ib-menu__item[role="menuitemradio"],
+.ib-menu__item[role="menuitemcheckbox"]{
+  --ib-mark-size:16px;--ib-mark-dot:8px;--ib-mark-gap:10px;--ib-mark-line:20px;--ib-mark-pad-x:10px;--ib-mark-pad-y:6px;position:relative;
+  align-items:flex-start;gap:var(--ib-mark-gap);height:auto;min-height:var(--ib-control-h);padding:var(--ib-mark-pad-y) var(--ib-mark-pad-x);
+  line-height:var(--ib-mark-line);white-space:normal;overflow-wrap:anywhere}
+.ib-listbox__opt[role="option"]::before,
+.ib-listbox__opt[role="menuitemradio"]::before,
+.ib-listbox__opt[role="menuitemcheckbox"]::before,
+.ib-menu__item[role="menuitemradio"]::before,
+.ib-menu__item[role="menuitemcheckbox"]::before{
+  content:"";flex:none;box-sizing:border-box;width:var(--ib-mark-size);height:var(--ib-mark-size);
+  margin-top:calc((var(--ib-mark-line) - var(--ib-mark-size)) / 2);color:var(--ib-action)}
+.ib-listbox__opt[role="option"]>svg,.ib-listbox__opt[role="menuitemradio"]>svg,.ib-listbox__opt[role="menuitemcheckbox"]>svg,
+.ib-menu__item[role="menuitemradio"]>svg,.ib-menu__item[role="menuitemcheckbox"]>svg{
+  margin-top:calc((var(--ib-mark-line) - 16px) / 2)}
+
+/* single choice: filled dot (8px dot centred in the 16px column) */
+.ib-listbox:not([aria-multiselectable="true"]) .ib-listbox__opt[role="option"][aria-selected="true"]::before,
+.ib-listbox__opt[role="menuitemradio"][aria-checked="true"]::before,
+.ib-menu__item[role="menuitemradio"][aria-checked="true"]::before{
+  border:calc((var(--ib-mark-size) - var(--ib-mark-dot)) / 2) solid transparent;border-radius:50%;
+  background:currentColor;background-clip:padding-box}
+
+/* several independent items: checkbox, same drawing and tokens as components/checkbox (.ib-check__box) */
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"]::before,
+.ib-listbox__opt[role="menuitemcheckbox"]::before,
+.ib-menu__item[role="menuitemcheckbox"]::before{
+  border:1px solid var(--ib-control);border-radius:var(--ib-r-sm);background:var(--ib-field-bg,var(--ib-surface));
+  transition:background-color var(--ib-dur-fast) var(--ib-ease),border-color var(--ib-dur-fast) var(--ib-ease)}
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"]:hover::before,
+.ib-listbox__opt[role="menuitemcheckbox"]:hover::before,.ib-listbox__opt[role="menuitemcheckbox"][data-highlighted]::before,
+.ib-menu__item[role="menuitemcheckbox"]:is(:hover,:focus-visible)::before{border-color:var(--ib-dim)}
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"][aria-selected="true"]::before,
+.ib-listbox__opt[role="menuitemcheckbox"][aria-checked="true"]::before,
+.ib-menu__item[role="menuitemcheckbox"][aria-checked="true"]::before{background:var(--ib-action);border-color:var(--ib-action)}
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"][aria-selected="true"]::after,
+.ib-listbox__opt[role="menuitemcheckbox"][aria-checked="true"]::after,
+.ib-menu__item[role="menuitemcheckbox"][aria-checked="true"]::after{
+  content:"";position:absolute;box-sizing:content-box;
+  left:calc(var(--ib-mark-pad-x) + 4.5px);top:calc(var(--ib-mark-pad-y) + (var(--ib-mark-line) - var(--ib-mark-size)) / 2 + 1.5px);
+  width:5px;height:9px;border:solid var(--ib-on-action);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+
+/* disabled item: mark is faint, same as the text (checkbox: half opacity like .ib-check) */
+.ib-listbox__opt[role="option"][aria-disabled="true"]::before,
+.ib-listbox__opt[role="menuitemradio"]:is([aria-disabled="true"],[data-disabled])::before,
+.ib-menu__item[role="menuitemradio"]:is(:disabled,[aria-disabled="true"])::before{color:var(--ib-faint)}
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"][aria-disabled="true"]::before,
+.ib-listbox[aria-multiselectable="true"] .ib-listbox__opt[role="option"][aria-disabled="true"]::after,
+.ib-listbox__opt[role="menuitemcheckbox"]:is([aria-disabled="true"],[data-disabled])::before,
+.ib-listbox__opt[role="menuitemcheckbox"]:is([aria-disabled="true"],[data-disabled])::after,
+.ib-menu__item[role="menuitemcheckbox"]:is(:disabled,[aria-disabled="true"])::before,
+.ib-menu__item[role="menuitemcheckbox"]:is(:disabled,[aria-disabled="true"])::after{opacity:.5}

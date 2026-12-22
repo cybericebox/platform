@@ -2,7 +2,7 @@
 
 import {useRef, useState} from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import {ChevronDown, Circle} from "lucide-react";
+import {ChevronDown} from "lucide-react";
 import {t} from "@/i18n/t";
 
 // `group` names the block an option belongs to; consecutive options of one group share one heading.
@@ -34,11 +34,11 @@ export function EventSelect({value, options, onValueChange, disabled = false, ar
                     option.group && option.group !== options[index - 1]?.group ? <DropdownMenu.Label className="event-select__group" key={`group:${option.group}`}>{option.group}</DropdownMenu.Label> : null,
                     option.disabled && option.disabledReason
                     ? <div className="event-select__unavailable" key={option.value} aria-label={`${option.label}. ${option.disabledReason}`}>
-                        <DropdownMenu.RadioItem className="ib-listbox__opt event-select__option" value={option.value} disabled><DropdownMenu.ItemIndicator className="event-select__indicator"><Circle size={8} fill="currentColor" aria-hidden="true" /></DropdownMenu.ItemIndicator><span>{option.label}</span></DropdownMenu.RadioItem>
+                        <DropdownMenu.RadioItem className="ib-listbox__opt event-select__option" value={option.value} disabled><span>{option.label}</span></DropdownMenu.RadioItem>
                         <small>{option.disabledReason}</small>
                     </div>
                     : <DropdownMenu.RadioItem className="ib-listbox__opt event-select__option" key={option.value} value={option.value} disabled={option.disabled}>
-                        <DropdownMenu.ItemIndicator className="event-select__indicator"><Circle size={8} fill="currentColor" aria-hidden="true" /></DropdownMenu.ItemIndicator><span>{option.label}</span>
+                        <span>{option.label}</span>
                     </DropdownMenu.RadioItem>])}
             </DropdownMenu.RadioGroup>
         </DropdownMenu.Content></DropdownMenu.Portal>
