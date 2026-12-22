@@ -24,6 +24,7 @@ import {useManager} from "./ManagerShell";
 import {useCanExport} from "./managerContext";
 import {ManageTable, ManageTablePagination, useCursorPages} from "./ManageTable";
 import {HintUnlocksLog} from "./HintUnlocksLog";
+import {QuestionCorrectionDialog} from "./corrections/QuestionCorrectionDialog";
 import {LiveStatus, type DataFreshness} from "./LiveStatus";
 import {journalFiltersFromParams, journalViews, type JournalFilterParams, type JournalView} from "./journalViews";
 import {journalTime, PeriodFilters, useJournalOptions} from "./journalShared";
@@ -115,6 +116,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
     const [annul, setAnnul] = useSessionDraftState<{attempt: ManageAttempt; reason: string; error?: string} | null>("annul-attempt", null, {dirty: value => !!value?.reason.trim(), serialize: value => value && {attempt: value.attempt, reason: value.reason}});
     const [annulling, setAnnulling] = useState(false);
     const [exporting, setExporting] = useState(false);
+    const [correcting, setCorrecting] = useState(false);
     // Realtime: the stream says "changed", the page refetches; polling when SSE fails.
     const pageQuery = useQuery({queryKey: ["event-manage-attempts", eventID, filters, pages.cursor, pages.pageSize], queryFn: () => getManageAttempts(eventID, filters, pages.cursor, pages.pageSize), refetchOnWindowFocus: false, refetchInterval: stream === "fallback" ? ATTEMPTS_POLL_SECONDS * 1000 : false, placeholderData: previous => previous});
     const updatedAt = Math.max(pageQuery.dataUpdatedAt, aliveAt);
@@ -205,6 +207,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
         <PeriodFilters from={filters.from} to={filters.to} onChange={changeFilters} />
         {filtered && <button className="ib-btn ib-btn--sm" type="button" onClick={() => changeFilters(emptyAttemptFilters)}>{t("manage.attempts.filter.reset")}</button>}
         <div className="event-journal__actions">
+            {canManage && filters.challengeID && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setCorrecting(true)}>{t("manage.corrections.open")}</button>}
             {canExport && <EventButton className="ib-btn ib-btn--sm" type="button" disabled={exporting} onClick={() => void exportCSV()} busy={exporting} busyLabel={t("common.busy.downloading")}><Download size={16} aria-hidden="true" /> {t("manage.attempts.export")}</EventButton>}
         </div>
     </>;
@@ -232,6 +235,7 @@ function AttemptsLog({live: {stream, aliveAt}, onStatus, initialFilters}: {live:
                 {canManage && <td><EventTooltip content={attempt.Answer} className="event-manage-table__answer-tip" truncated>{() => <code className="event-manage-table__answer event-journal__answer">{attempt.Answer}</code>}</EventTooltip></td>}
             </tr>)}</tbody>
         </ManageTable>
+        {filters.challengeID && <QuestionCorrectionDialog eventID={eventID} challengeID={filters.challengeID} challengeName={options.challenges.find(item => item.value === filters.challengeID)?.label ?? ""} open={correcting} onClose={() => setCorrecting(false)} />}
         <DialogModal open={!!selected} onClose={close} size="md" title={selected ? selected.ChallengeName || t("manage.attempts.challenge") : t("manage.attempts.detail")}
             description={selected ? t("manage.attempts.detailMeta", {name: teamMode && selected.ParticipantName ? t("manage.attempts.teamWithRealName", {name: who(selected), realName: selected.ParticipantName}) : who(selected), time: journalTime.format(new Date(selected.ReceivedAt)), offset}) : undefined}>
             {selected && <div className="event-attempts-manager__detail">
