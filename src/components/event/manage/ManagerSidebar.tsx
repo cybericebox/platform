@@ -137,7 +137,7 @@ function SideLabel({text, hint = text}: {text: string; hint?: string}) {
     return <EventTooltip content={hint} className="event-manage-sidebar__tip" truncated>{() => <span className="ib-admin-side__label">{text}</span>}</EventTooltip>;
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, reviewCount = 0, onRetryPages, onNavigate}: {
+export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, reviewCount = 0, reportCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
@@ -153,6 +153,8 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     analytics?: AnalyticsAccess;
     // Answers waiting for a verdict: a number beside the item, none when there are none.
     reviewCount?: number;
+    // Appeals and problem reports without an answer: the same kind of number beside «Чесна гра».
+    reportCount?: number;
     onRetryPages: () => void;
     onNavigate: () => void;
 }) {
@@ -188,7 +190,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
                     <div id={`event-manage-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
                         {items.map(item => <Fragment key={item.href}>
                             {item.dividerBefore && <hr className="ib-admin-side__divider" />}
-                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} />{item.href === "/manage/answer-review" && reviewCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reviewCount}</span><span className="ib-sr">{t("manage.review.waiting", {count: reviewCount})}</span></span>}</Link>
+                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} />{item.href === "/manage/answer-review" && reviewCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reviewCount}</span><span className="ib-sr">{t("manage.review.waiting", {count: reviewCount})}</span></span>}{item.href === "/manage/fairplay" && reportCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reportCount}</span><span className="ib-sr">{t("manage.fairplay.waiting", {count: reportCount})}</span></span>}</Link>
                         </Fragment>)}
                         {group.id === "pages" && <>
                             {[...(pages ?? [])].sort(comparePageOrder).map(page => {

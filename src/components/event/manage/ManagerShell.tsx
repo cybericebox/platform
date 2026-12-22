@@ -20,6 +20,7 @@ import {useAnalyticsAccess} from "./analytics/useAnalyticsAccess";
 import {SetupChip} from "./setup/SetupChip";
 import {ManagerSidebar} from "./ManagerSidebar";
 import {useReviewCount} from "./review/useReviewCount";
+import {useWaitingReports} from "./review/useWaitingReports";
 import {useDrawerContract} from "./useDrawerContract";
 import {managerCrumbs} from "./managerNavigation";
 import {loadFailure} from "@/utils/loadFailure";
@@ -86,6 +87,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
 
     const analytics = useAnalyticsAccess(event.EventID, !!access.data);
     const reviewCount = useReviewCount(event.EventID, !!access.data).data ?? 0;
+    const reportCount = useWaitingReports(event.EventID, !!access.data).length;
     const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? []) : null;
     const section = crumbs ? crumbs[crumbs.length - 1].label : null;
     useEffect(() => {
@@ -113,7 +115,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
         <div className={`ib-admin-shell event-manage-shell${drawerOpen ? " is-drawer-open" : ""}`}>
         <SkipLink />
         <div className="ib-admin-shell__layout">
-            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reviewCount={reviewCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
+            <ManagerSidebar asideRef={sidebarRef} drawerOpen={drawerOpen} event={event} pathname={pathname} pages={pages.data} pagesError={pages.isError} canManage={access.data.CanManage} platformStaff={platformStaff} infrastructureAllowed={access.data.InfrastructureAllowed} analytics={analytics.data} reviewCount={reviewCount} reportCount={reportCount} onRetryPages={() => void pages.refetch()} onNavigate={closeDrawer} />
             <div className="ib-admin-shell__main">
                 <header className="ib-topbar">
                     <button ref={menuRef} className="ib-topbar__icon-btn ib-topbar__menu" type="button" aria-label={drawerOpen ? t("manage.shell.closeMenu") : t("manage.shell.openMenu")} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(open => !open)}>{drawerOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}</button>

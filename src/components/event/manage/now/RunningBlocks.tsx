@@ -11,6 +11,8 @@ import {EventButton} from "@/components/ui/EventButton";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {t, tPlural} from "@/i18n/t";
 import {pulseKey, useRunPulse} from "./useRunPulse";
+import {useWaitingReports} from "../review/useWaitingReports";
+import type {Report} from "@/api/manageFairplay";
 
 const SHOWN = 5;
 export const STUCK_MINUTES = 30;
@@ -20,12 +22,21 @@ function Block({title, count, action, children}: {title: string; count: number; 
 }
 const Row = ({title, detail, action}: {title: string; detail?: string; action?: ReactNode}) => <div className="event-now__row"><div><b>{title}</b>{detail && <small>{detail}</small>}</div>{action}</div>;
 
+// Appeals and problem reports of the teams that nobody answered yet: only when somebody waits.
+export function ReportsBlock({reports}: {reports: Report[]}) {
+    if (!reports.length) return null;
+    return <Block title={t("manage.now.block.reports")} count={reports.length} action={<Link className="ib-btn ib-btn--sm" href="/manage/fairplay">{t("manage.now.check")}</Link>}>
+        {reports.slice(0, SHOWN).map(report => <Row key={report.ID} title={report.TeamName} detail={t(`manage.fairplay.kind.${report.Kind}`)} />)}
+    </Block>;
+}
+
 // What the organizer acts on while the event runs, from the one pulse read. Every block shows only when it has something, with its one action.
 // `runs`: does the part of a task (null: the event) run now; the button works only then.
 export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID: string; onAnnounce: (text: string) => void; runs?: (stageID: string | null) => boolean}) {
     const queryClient = useQueryClient();
     const [rebuilding, setRebuilding] = useState<string | null>(null);
     const pulse = useRunPulse(eventID).data;
+    const reports = useWaitingReports(eventID);
     const attachmentsKey = ["event-now-button-tasks", eventID];
     const attachments = useQuery({queryKey: attachmentsKey, queryFn: () => getEventExerciseAttachments(eventID), retry: false, refetchInterval: 15000, refetchOnWindowFocus: false}).data;
     const [pressing, setPressing] = useState<EventExerciseAttachment | null>(null);
@@ -73,8 +84,9 @@ export function RunningBlocks({eventID, onAnnounce, runs = () => true}: {eventID
             if (code === 71818) void queryClient.invalidateQueries({queryKey: attachmentsKey});
         } finally { setPressBusy(false); }
     }
-    if (!failed.length && !unopened.length && !stuck.length && !same.length && !waiting.length && !checks) return null;
+    if (!failed.length && !unopened.length && !stuck.length && !same.length && !waiting.length && !checks && !reports.length) return null;
     return <div className="event-now__blocks">
+        <ReportsBlock reports={reports} />
         {waiting.length > 0 && <Block title={t("manage.now.block.button")} count={waiting.length}>
             {waiting.map(item => <Row key={item.ID} title={item.ExerciseName} action={<EventButton className="ib-btn ib-btn--sm ib-btn--primary" onClick={() => {setPressError(""); setPressing(item);}}>{t("manage.now.button.open")}</EventButton>} />)}
         </Block>}

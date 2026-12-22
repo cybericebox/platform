@@ -5,7 +5,9 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {RunPulseSchema} from "@/api/manageRun";
 import {EventExerciseAttachmentSchema} from "@/api/manageChallenges";
 
-const api = vi.hoisted(() => ({pulse: vi.fn(), recreate: vi.fn(), attachments: vi.fn(), open: vi.fn()}));
+const api = vi.hoisted(() => ({pulse: vi.fn(), recreate: vi.fn(), attachments: vi.fn(), open: vi.fn(), access: vi.fn(), reports: vi.fn()}));
+vi.mock("@/api/manageAnalytics", async importOriginal => ({...await importOriginal<typeof import("@/api/manageAnalytics")>(), getAnalyticsAccess: () => api.access()}));
+vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOriginal<typeof import("@/api/manageFairplay")>(), getReports: (...args: unknown[]) => api.reports(...args)}));
 vi.mock("@/api/manageChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: () => api.attachments(), openEventExercise: (...args: unknown[]) => api.open(...args)}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(), getRunPulse: () => api.pulse()}));
 vi.mock("@/api/manageLabs", async importOriginal => ({...await importOriginal<typeof import("@/api/manageLabs")>(), recreateStand: (...args: unknown[]) => api.recreate(...args)}));
@@ -13,6 +15,7 @@ vi.mock("@/api/manageLabs", async importOriginal => ({...await importOriginal<ty
 const {RunningBlocks} = await import("./RunningBlocks");
 
 beforeEach(() => {
+    api.access.mockResolvedValue({Sensitive: false});
     HTMLDialogElement.prototype.showModal = function () {this.open = true;};
     HTMLDialogElement.prototype.close = function () {this.open = false;};
 });
@@ -119,5 +122,33 @@ describe("the forms that wait for a check", () => {
         mount(pulse());
         await waitFor(() => expect(api.pulse).toHaveBeenCalled());
         expect(screen.queryByText("Форми на перевірці")).toBeNull();
+    });
+});
+
+describe("appeals and reports without an answer", () => {
+    const report = (n: number, Kind: "appeal" | "problem", TeamName: string) => ({ID: ID(n), TeamID: ID(n + 1), TeamName, Kind, Status: "open"});
+
+    it("shows them with a way to «Чесна гра», even when nothing else happens", async () => {
+        api.access.mockResolvedValue({Sensitive: true});
+        api.reports.mockResolvedValue([report(10, "appeal", "Root Cause"), report(20, "problem", "Night Shift")]);
+        mount(pulse());
+        expect(await screen.findByText("Звернення без відповіді")).toBeTruthy();
+        expect(screen.getByText("Незгода з рішенням")).toBeTruthy();
+        expect(screen.getByText("Проблема")).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Перевірити"}).getAttribute("href")).toBe("/manage/fairplay");
+        expect(api.reports).toHaveBeenCalledWith("e1", {status: "open"});
+    });
+    it("draws nothing when nobody waits", async () => {
+        api.access.mockResolvedValue({Sensitive: true});
+        api.reports.mockResolvedValue([]);
+        mount(pulse());
+        await waitFor(() => expect(api.reports).toHaveBeenCalled());
+        expect(screen.queryByText("Звернення без відповіді")).toBeNull();
+    });
+    it("asks for nothing without the right to read them", async () => {
+        mount(pulse());
+        await waitFor(() => expect(api.access).toHaveBeenCalled());
+        await waitFor(() => expect(api.pulse).toHaveBeenCalled());
+        expect(api.reports).not.toHaveBeenCalled();
     });
 });

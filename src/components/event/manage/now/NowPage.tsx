@@ -18,7 +18,8 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
 import {ExtendDialog} from "./ExtendDialog";
-import {RunningBlocks} from "./RunningBlocks";
+import {ReportsBlock, RunningBlocks} from "./RunningBlocks";
+import {useWaitingReports} from "../review/useWaitingReports";
 import {useRunPulse} from "./useRunPulse";
 import {clockText, effectivePhase, nowParts, secondsUntil, timeLabel} from "./nowModel";
 
@@ -45,6 +46,7 @@ export function NowPage() {
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;
+    const reports = useWaitingReports(eventID);
     const state = useQuery({
         queryKey: runKey(eventID), queryFn: () => getRunState(eventID), retry: false, refetchOnWindowFocus: true,
         refetchInterval: query => query.state.data && nowParts(query.state.data).current.Phase === "countdown" ? 1000 : 5000,
@@ -150,6 +152,7 @@ export function NowPage() {
         {next && <p className="event-now__next">{t("manage.now.next", {name: next.Name})} <span className="ib-num">{timeLabel(next.StartAt, serverNow)}</span></p>}
         <ConfirmDialog open={asking} onCancel={() => setAsking(false)} title={t("manage.now.confirmTitle")} confirmLabel={t("manage.now.begin")} busyLabel={t("common.busy.starting")} busy={busy === "start"} error={startError || undefined} onConfirm={() => void press(true)}
             description={t("manage.now.confirmBody")}><Problems readiness={run.Readiness} /></ConfirmDialog>
+        {phase !== "open" && reports.length > 0 && <div className="event-now__blocks"><ReportsBlock reports={reports} /></div>}
         {extending && part.EndAt && <ExtendDialog eventID={eventID} partID={partID} end={part.EndAt} now={serverNow} onClose={() => setExtending(false)} onDone={next => { setState(next); setExtending(false); toast.success(t("manage.now.extended")); }} />}
         {announcing !== null && <AnnounceDialog eventID={eventID} initialText={announcing} onClose={() => setAnnouncing(null)} onDone={() => { setAnnouncing(null); toast.success(t("manage.now.announced")); }} />}
     </div>;
