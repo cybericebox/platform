@@ -47,7 +47,7 @@ export function headerStatus(exercise: { ArchivedAt: string | null; PublishedVer
   return exercise.DraftVersionID ? "draft" : "none"
 }
 
-export type AccessKind = "event" | "all" | "selected" | "own" | "none" | "unknown"
+export type AccessKind = "event" | "selected" | "own" | "none" | "unknown"
 export type AccessInfo = { kind: AccessKind; eventName: string; eventIds: string[] }
 
 /** Who can use the exercise: its owner event, or the catalog access level. */
@@ -55,7 +55,6 @@ export function accessInfo(item: Pick<ExerciseListItem, "Scope" | "OwnerEventNam
   if (item.Scope === "event") return { kind: "event", eventName: item.OwnerEventName, eventIds: [] }
   if (item.AccessLevel === "selected") return { kind: "selected", eventName: "", eventIds: item.AccessEventIDs }
   if (item.AccessLevel === "own") return { kind: "own", eventName: "", eventIds: item.OriginEventID ? [item.OriginEventID] : [] }
-  if (item.AccessLevel === "all") return { kind: "all", eventName: "", eventIds: [] }
   if (item.AccessLevel === "none") return { kind: "none", eventName: "", eventIds: [] }
   return { kind: "unknown", eventName: "", eventIds: [] }
 }

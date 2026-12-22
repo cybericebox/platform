@@ -85,7 +85,7 @@ export function AccessLevelFields({ value, onChange, allowOwn, originEventName, 
   const candidates = useMemo(() => (query ? results?.query === query ? results.items : [] : nearest ?? [])
     .filter((event) => !value.eventIds.includes(event.ID)), [query, results, nearest, value.eventIds])
 
-  const levels: AccessChoice[] = allowOwn ? ["all", "selected", "own", "none"] : ["all", "selected", "none"]
+  const levels: AccessChoice[] = allowOwn ? ["none", "selected", "own"] : ["none", "selected"]
 
   function toggle(id: string) {
     const eventIds = value.eventIds.includes(id) ? value.eventIds.filter((item) => item !== id) : [...value.eventIds, id]

@@ -21,7 +21,7 @@ describe('normalizeOwnership', () => {
   })
 
   it('drops the access level of event-scoped exercises', () => {
-    expect(normalizeOwnership({ Scope: 'event', OwnerEventID: 'ev1', AccessLevel: 'all', AccessEventIDs: null }))
+    expect(normalizeOwnership({ Scope: 'event', OwnerEventID: 'ev1', AccessLevel: 'none', AccessEventIDs: null }))
       .toMatchObject({ Scope: 'event', OwnerEventID: 'ev1', AccessLevel: '', AccessEventIDs: [] })
   })
 })
@@ -55,9 +55,9 @@ describe('W4 catalog client', () => {
   })
 
   it('sends event IDs only for the selected access level', async () => {
-    mockApiPut.mockResolvedValue({ ...base, AccessLevel: 'all' })
-    await setExerciseAccess('e1', { AccessLevel: 'all', EventIDs: ['ev1'] })
-    expect(mockApiPut).toHaveBeenLastCalledWith('/api/exercises/e1/access', { AccessLevel: 'all', EventIDs: [] })
+    mockApiPut.mockResolvedValue({ ...base, AccessLevel: 'none' })
+    await setExerciseAccess('e1', { AccessLevel: 'none', EventIDs: ['ev1'] })
+    expect(mockApiPut).toHaveBeenLastCalledWith('/api/exercises/e1/access', { AccessLevel: 'none', EventIDs: [] })
     await setExerciseAccess('e1', { AccessLevel: 'selected', EventIDs: ['ev1', 'ev2'] })
     expect(mockApiPut).toHaveBeenLastCalledWith('/api/exercises/e1/access', { AccessLevel: 'selected', EventIDs: ['ev1', 'ev2'] })
   })

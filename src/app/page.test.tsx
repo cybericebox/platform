@@ -685,14 +685,14 @@ describe('exercises catalog — W4 scope, rights and badges', () => {
   it('shows the access column, one short status per row and the infrastructure icon', async () => {
     mockList.mockResolvedValue({ Items: [
       { ...item, ID: 'e1', Name: 'Event one', Scope: 'event', OwnerEventID: 'ev1', OwnerEventName: 'Winter CTF', AccessLevel: '', Infrastructure: true, HasPublished: true, HasDraft: true },
-      { ...item, ID: 'e2', Name: 'Catalog one', AccessLevel: 'all', HasPublished: true, HasDraft: false },
+      { ...item, ID: 'e2', Name: 'Catalog one', AccessLevel: 'selected', HasPublished: true, HasDraft: false },
       { ...item, ID: 'e3', Name: 'Archived one', AccessLevel: 'own', ArchivedAt: '2026-09-20T00:00:00Z' },
       { ...item, ID: 'e4', Name: 'Hidden one', AccessLevel: 'none' },
     ], Total: 4, Page: 1, PageSize: 50 })
     render(<Page />)
     await screen.findByText('Event one')
     expect(screen.getByText('exercises.accessCol.event')).toBeInTheDocument()
-    expect(screen.getByText('exercises.access.level.all')).toBeInTheDocument()
+    expect(screen.getByText('exercises.access.level.selected')).toBeInTheDocument()
     expect(screen.getByText('exercises.access.level.own')).toBeInTheDocument()
     expect(screen.getByText('exercises.access.level.none')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'exercises.infra.tooltip' })).toBeInTheDocument()

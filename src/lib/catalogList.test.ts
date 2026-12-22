@@ -52,7 +52,6 @@ describe("accessInfo", () => {
   })
 
   it("maps catalog access levels", () => {
-    expect(accessInfo({ ...OWNERSHIP, AccessLevel: "all" }).kind).toBe("all")
     expect(accessInfo({ ...OWNERSHIP, AccessLevel: "selected", AccessEventIDs: ["e1", "e2"] }))
       .toEqual({ kind: "selected", eventName: "", eventIds: ["e1", "e2"] })
     expect(accessInfo({ ...OWNERSHIP, AccessLevel: "own", OriginEventID: "e9" }))

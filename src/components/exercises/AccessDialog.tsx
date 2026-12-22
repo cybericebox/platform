@@ -12,7 +12,7 @@ import { AccessLevelFields, accessValueValid, type AccessValue } from "./AccessL
 
 function accessOf(exercise: Exercise): AccessValue {
   return {
-    level: exercise.AccessLevel === "own" && !exercise.OriginEventID ? "all" : exercise.AccessLevel || "all",
+    level: exercise.AccessLevel === "own" && !exercise.OriginEventID ? "none" : exercise.AccessLevel || "none",
     eventIds: exercise.AccessEventIDs,
   }
 }
@@ -127,11 +127,11 @@ function AccessDialogFrame({ value, onChange, error, allowOwn, originEventName, 
   )
 }
 
-/** The shared access of the selected tasks: the level they all have, else «all»; the events are picked anew. */
+/** The shared access of the selected tasks: the level they all have, else closed; the events are picked anew. */
 export function bulkInitialAccess(items: Pick<ExerciseOwnership, "AccessLevel" | "OriginEventID">[]): AccessValue {
-  const levels = new Set(items.map((item) => item.AccessLevel === "own" && !item.OriginEventID ? "all" : item.AccessLevel || "all"))
+  const levels = new Set(items.map((item) => item.AccessLevel === "own" && !item.OriginEventID ? "none" : item.AccessLevel || "none"))
   const [only] = levels
-  return { level: levels.size === 1 && only ? only : "all", eventIds: [] }
+  return { level: levels.size === 1 && only ? only : "none", eventIds: [] }
 }
 
 /**

@@ -58,12 +58,12 @@ describe("catalog access Save", () => {
     fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.none/ }))
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "exercises.access.save" })))
     expect(screen.getByRole("button", { name: /exercises\.access\.saving/ })).toHaveAttribute("aria-busy", "true")
-    expect(screen.getByRole("radio", { name: /exercises.access.level.all/ })).toBeEnabled()
-    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.all/ }))
+    expect(screen.getByRole("radio", { name: /exercises.access.level.selected/ })).toBeEnabled()
+    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.selected/ }))
     await act(async () => resolve({ ...exercise, AccessLevel: "none", AccessEventIDs: [], AccessEvents: [] }))
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole("radio", { name: /exercises.access.level.all/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /exercises.access.level.selected/ })).toBeChecked()
     expect(screen.getByRole("button", { name: "exercises.access.save" })).toBeEnabled()
   })
 
@@ -74,9 +74,9 @@ describe("catalog access Save", () => {
     rerender(<AccessDialog exercise={updated} onClose={vi.fn()} onSaved={vi.fn()} />)
     expect(screen.getByRole("radio", { name: /exercises.access.level.none/ })).toBeChecked()
     expect(screen.getByRole("button", { name: "exercises.access.save" })).toBeDisabled()
-    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.all/ }))
+    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.selected/ }))
     rerender(<AccessDialog exercise={exercise} onClose={vi.fn()} onSaved={vi.fn()} />)
-    expect(screen.getByRole("radio", { name: /exercises.access.level.all/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /exercises.access.level.selected/ })).toBeChecked()
   })
 
   it("puts a rejected access choice at its field group and clears it on correction", async () => {
@@ -89,7 +89,7 @@ describe("catalog access Save", () => {
     expect(error).toHaveTextContent("exercises.err.accessInvalid")
     expect(screen.getByRole("group", { name: "exercises.access.title" })).toHaveAttribute("aria-describedby", error.id)
     expect(toast.error).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.all/ }))
+    fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.selected/ }))
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 

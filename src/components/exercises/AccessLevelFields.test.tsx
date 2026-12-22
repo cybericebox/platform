@@ -25,18 +25,18 @@ describe("AccessLevelFields event picker", () => {
     byId.mockResolvedValue({ ID: "e9", Name: "Old Cup", Tag: "old" })
   })
 
-  it("offers «unavailable to everyone» as the last option", async () => {
-    render(<Harness initial={{ level: "all", eventIds: [] }} />)
+  it("offers «closed» first and no «every event» level", async () => {
+    render(<Harness initial={{ level: "selected", eventIds: [] }} />)
     await act(async () => {})
     const radios = screen.getAllByRole("radio")
-    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(["all", "selected", "none"])
+    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual(["none", "selected"])
     fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.none/ }))
     expect(screen.getByRole("radio", { name: /exercises.access.level.none/ })).toBeChecked()
     expect(screen.queryByTestId("access-events")).not.toBeInTheDocument()
   })
 
   it("prefetches the nearest events before «selected» is chosen", async () => {
-    render(<Harness initial={{ level: "all", eventIds: [] }} />)
+    render(<Harness initial={{ level: "selected", eventIds: [] }} />)
     expect(nearest).toHaveBeenCalledTimes(1)
     await act(async () => {})
     fireEvent.click(screen.getByRole("radio", { name: /exercises.access.level.selected/ }))
