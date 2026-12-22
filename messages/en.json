@@ -173,7 +173,7 @@
   "role.admin": "Administrator",
   "role.admin_viewer": "Administrator (view-only)",
   "role.user": "User",
-  "role.event.owner": "Owner",
+  "role.event.owner": "Head",
   "role.event.moderator": "Moderator",
   "role.event.observer": "Observer",
   "profile.tab.profile": "Personal",
