@@ -738,15 +738,7 @@ func (u *EventUseCase) SubmitPreviewFlag(ctx context.Context, event, user, selec
 		if e != nil {
 			return previewFailure(e)
 		}
-		if answer.Reviewed {
-			// A reviewed question has no expected value, so neither the run nor the test lab knows one: the answer is
-			// accepted at once or it waits for a person (nobody decides in a preview, so it stays waiting).
-			now := time.Now()
-			if answer.AcceptAutomatically && run.ExpiresAt.After(now) {
-				result.Correct, result.FirstSolve = true, run.MarkSolved(taskID, now)
-			}
-			result.Pending = !answer.AcceptAutomatically
-		} else if key != nil {
+		if key != nil {
 			// Judged by what the task lists, with or without a test lab: the lab knows only pinned values.
 			typed, raw := strings.TrimSpace(flag), flag
 			if eventChallengeModel.IsChoice(answer.Type) {
@@ -866,7 +858,7 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 		for _, task := range variant.Tasks {
 			// Explicit projection: never serialize the catalog Task, variant topology, flags or hint texts.
 			var answerShape *eventChallengeModel.SnapshotAnswer
-			if task.Check.Reviewed != nil || task.Check.Answer != nil && !task.Check.Answer.Pinned() {
+			if task.Check.Answer != nil && !task.Check.Answer.Pinned() {
 				// How the question is answered (never a value): a text box with its hint, or the items to choose from.
 				shape := eventChallengeModel.SnapshotAnswerFor(task)
 				answerShape = &shape

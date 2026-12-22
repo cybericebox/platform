@@ -36,7 +36,6 @@ type storedChallengeSubmissionResult struct {
 	Lab        *ParticipantLabView `json:"lab"`
 	Correct    bool                `json:"correct"`
 	FirstSolve bool                `json:"firstSolve"`
-	Pending    bool                `json:"pending,omitempty"`
 }
 
 // SubmitChallenge checks an answer; a refused submission (rate limit,
@@ -129,7 +128,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			view := participantLabView(lab)
 			stored.Lab = &view
 		}
-		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Pending: stored.Pending, Lab: stored.Lab}, nil
+		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Lab: stored.Lab}, nil
 	}
 	var teamID uuid.UUID
 	var submitAccess teamAccess
@@ -210,12 +209,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			return SubmitChallengeResult{}, err
 		}
 	}
-	// A reviewed question has no wrong answers to count: a person decides, so the attempt limit does not apply.
-	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators && !answerKind.Reviewed); err != nil {
+	if err = throttleSubmission(txCtx, challengeAttemptRepo.New(txRepo), eventID, teamID, tc.EventChallengeID, tc.ID, in.ReceivedAt, !moderators); err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	// A new answer to a reviewed question replaces the one still waiting for a person (a wrong upload is mended by
-	// sending the right one): both stay in the history, only the newest waits for a verdict.
 	correct, credit, err := answerKind.Judge(tc.AnswerKey, tc.ExpectedFlag, canonicalAnswer, in.Answer)
 	if err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to judge the answer").Err()
@@ -223,7 +219,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	// An answer the organizers accepted afterwards counts like the expected one: it is stored as sent and a verdict that
 	// points at the correction accepts it, so undoing the correction takes it back.
 	var acceptedBy *eventCorrectionRepo.StandingAnswer
-	if !correct && !answerKind.Reviewed {
+	if !correct {
 		accepted, acceptedErr := eventCorrectionRepo.New(txRepo).StandingAnswers(txCtx, tc.EventChallengeID)
 		if acceptedErr != nil {
 			return SubmitChallengeResult{}, model.ErrPlatform.WithError(acceptedErr).WithMessage("Failed to read the accepted answers").Err()
@@ -242,7 +238,6 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			}
 		}
 	}
-	pending := answerKind.Reviewed && !correct
 	var before *time.Time
 	wasSolved := false
 	if correct {
@@ -260,7 +255,6 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	a.Reviewed = answerKind.Reviewed
 	if acceptedBy == nil {
 		a.Credit = credit
 	}
@@ -341,7 +335,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Pending: pending, Lab: labView})
+	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Lab: labView})
 	if marshalErr != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(marshalErr).WithMessage("Failed to encode idempotent response").Err()
 	}
@@ -356,7 +350,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to submit challenge").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Pending: pending, Lab: labView}, nil
+	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Lab: labView}, nil
 }
 
 // throttleSubmission enforces the flag rate limits on the attempts already

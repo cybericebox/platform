@@ -58,9 +58,6 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
 		return nil, err
 	}
-	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
-		return nil, err
-	}
 	if err = u.fillWithdrawn(ctx, eventID, views); err != nil {
 		return nil, err
 	}
@@ -211,34 +208,10 @@ func (u *EventUseCase) fillAttemptsLeft(ctx context.Context, teamID uuid.UUID, v
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get flag attempt limits").Err()
 	}
 	for i := range views {
-		// A reviewed question has no wrong answers to count (a person decides), so no limit is shown for it.
-		if eventChallengeModel.AnswerOfSnapshot(views[i].Snapshot).Reviewed {
-			continue
-		}
 		if state, limited := limits[views[i].ID]; limited && !state.Solved {
 			views[i].MaxAttempts, views[i].AttemptsLeft = state.Max, challengeAttempt.AttemptsLeft(state.Max, state.Wrong)
 			used := int32(state.Wrong)
 			views[i].AttemptsUsed = &used
-		}
-	}
-	return nil
-}
-
-// fillReviewPending marks the tasks on which the own team has an answer waiting for a person or returned to it with a
-// reason. The state of the own answer and the words of the reviewer are for the team itself, so they are shown at
-// every detail level.
-func (u *EventUseCase) fillReviewPending(ctx context.Context, eventID, teamID uuid.UUID, views []OwnChallengeView) error {
-	states, err := u.attempts.ListTeamReviewState(ctx, eventID, teamID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get answers waiting for review").Err()
-	}
-	for i := range views {
-		if state, found := states[views[i].EventChallengeID]; found {
-			views[i].ReviewPending = state.Pending
-			if !state.Pending {
-				reason := state.Reason
-				views[i].ReviewReturnReason = &reason
-			}
 		}
 	}
 	return nil
@@ -459,9 +432,6 @@ func (u *EventUseCase) ListModeratorsBoard(ctx context.Context, eventID uuid.UUI
 		return nil, err
 	}
 	if err = u.fillSolveAwards(ctx, teamID, views); err != nil {
-		return nil, err
-	}
-	if err = u.fillReviewPending(ctx, eventID, teamID, views); err != nil {
 		return nil, err
 	}
 	config, err := u.configs.Get(ctx, eventID)

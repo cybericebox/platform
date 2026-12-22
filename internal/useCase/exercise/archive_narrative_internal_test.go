@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
+	"reflect"
 	"testing"
 
 	"github.com/gofrs/uuid"
@@ -21,28 +22,28 @@ func pngBytes(t *testing.T) []byte {
 	return buffer.Bytes()
 }
 
-const reviewedDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Incident day"},"versions":[{"status":"draft",
+const narrativeDocument = `{"schema":"cib-exercise/1.0","exercise":{"name":"Incident day"},"versions":[{"status":"draft",
  "narrative":{"cover":"cover.png","story":{"root":{"type":"root","children":[]}}},
  "variants":[{"tasks":[
-   {"name":"Report","difficulty":"easy","check":{"reviewed":{"accept_automatically":true,"input_hint":"the hash of the recording"}}},
-   {"name":"Findings","difficulty":"easy","check":{"reviewed":{}}},
+   {"name":"Report","difficulty":"easy","check":{"answer":{"type":"text","values":["0a1b"],"input_hint":"the hash of the recording"}}},
+   {"name":"Findings","difficulty":"easy","check":{"answer":{"type":"text","values":["done"]}}},
    {"name":"Flag","difficulty":"easy","check":{"answer":{"type":"flag","values":["ICE{x}"]}}}
  ]}]}]}`
 
-func TestImportReadsReviewedChecksAndTheNarrative(t *testing.T) {
+func TestImportReadsTextChecksAndTheNarrative(t *testing.T) {
 	cover := pngBytes(t)
-	doc := mustDecodeV2(t, reviewedDocument)
+	doc := mustDecodeV2(t, narrativeDocument)
 	parsed, err := doc.toParsed(map[string][]byte{"cover.png": cover})
 	if err != nil {
 		t.Fatalf("toParsed: %v", err)
 	}
 	version := parsed.Versions[0]
 	tasks := version.Variants[0].Tasks
-	if r := tasks[0].Check.Reviewed; r == nil || !r.AcceptAutomatically || r.InputHint != "the hash of the recording" {
+	if a := tasks[0].Check.Answer; a == nil || len(a.Values) != 1 || a.InputHint != "the hash of the recording" {
 		t.Fatalf("task 1 check = %+v", tasks[0].Check)
 	}
-	if r := tasks[1].Check.Reviewed; r == nil || r.AcceptAutomatically {
-		t.Fatalf("task 2 check = %+v, want reviewed by a person", tasks[1].Check)
+	if a := tasks[1].Check.Answer; a == nil || len(a.Values) != 1 {
+		t.Fatalf("task 2 check = %+v", tasks[1].Check)
 	}
 	if tasks[2].Check.Kind() != "answer" {
 		t.Fatalf("task 3 check = %+v", tasks[2].Check)
@@ -56,13 +57,13 @@ func TestImportReadsReviewedChecksAndTheNarrative(t *testing.T) {
 		t.Fatalf("cover file meta = %+v, want the type read from the bytes", meta)
 	}
 	if err = version.ValidateStructure(); err != nil {
-		t.Fatalf("a document with reviewed tasks is valid: %v", err)
+		t.Fatalf("the document is valid: %v", err)
 	}
 }
 
-func TestExportWritesWhatImportReadsOfReviewedAndTheNarrative(t *testing.T) {
+func TestExportWritesWhatImportReadsOfTextChecksAndTheNarrative(t *testing.T) {
 	cover := pngBytes(t)
-	parsed, err := mustDecodeV2(t, reviewedDocument).toParsed(map[string][]byte{"cover.png": cover})
+	parsed, err := mustDecodeV2(t, narrativeDocument).toParsed(map[string][]byte{"cover.png": cover})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestExportWritesWhatImportReadsOfReviewedAndTheNarrative(t *testing.T) {
 	}
 	for i := range version.Variants[0].Tasks {
 		want, have := version.Variants[0].Tasks[i].Check, got.Variants[0].Tasks[i].Check
-		if want.Kind() != have.Kind() || (want.Reviewed != nil && *want.Reviewed != *have.Reviewed) {
+		if !reflect.DeepEqual(want, have) {
 			t.Fatalf("task %d check changed: %+v vs %+v", i+1, have, want)
 		}
 	}
@@ -107,7 +108,7 @@ func TestImportRefusesABadNarrativeOrCheck(t *testing.T) {
 		{"substitution in the story", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":{"root":{"text":"{{task.a}}"}}},"variants":[]}]}`, nil},
 		{"story is a number", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":42},"variants":[]}]}`, nil},
 		{"story with an unknown placeholder", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"narrative":{"story":"look at {{nothing}}"},"variants":[]}]}`, nil},
-		{"two kinds of check", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","check":{"reviewed":{},"answer":{"type":"text"}}}]}]}]}`, nil},
+		{"two kinds of check", `{"schema":"cib-exercise/1.0","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","check":{"state":{"conditions":[]},"answer":{"type":"text"}}}]}]}]}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc, err := decodeArchiveV2([]byte(tc.doc))
@@ -166,5 +167,15 @@ func TestNarrativeChangedComparesTheStoryAndTheCoverBytes(t *testing.T) {
 	}
 	if !narrativeChanged(base, exerciseModel.Narrative{CoverFileID: &coverB, Story: story}, map[uuid.UUID]string{coverA: "h1"}, map[uuid.UUID]string{coverB: "h2"}) {
 		t.Error("another picture is a change")
+	}
+}
+
+// The platform checks every answer: the key of the answer a person reviewed is an unknown key in both formats.
+func TestImportRefusesTheReviewedKey(t *testing.T) {
+	for _, schema := range []string{"cib-exercise/1.0", "cib-exercise/2.0"} {
+		doc := `{"schema":"` + schema + `","exercise":{"name":"x"},"versions":[{"variants":[{"tasks":[{"name":"t","check":{"reviewed":{}}}]}]}]}`
+		if _, err := decodeArchiveV2([]byte(doc)); err == nil {
+			t.Fatalf("%s: a reviewed check must be refused", schema)
+		}
 	}
 }

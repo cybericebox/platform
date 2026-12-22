@@ -335,7 +335,7 @@ type taskDTO struct {
 	// Placeholders or Hints.
 	Kind    string       `json:"Kind,omitempty" enums:"practice,theory"`
 	Content []contentDTO `json:"Content,omitempty"`
-	// Check is what makes a practice task done: exactly one of Answer, State and Reviewed.
+	// Check is what makes a practice task done: exactly one of Answer and State.
 	Check        checkDTO         `json:"Check"`
 	Attachments  []attachmentDTO  `json:"Attachments,omitempty"`
 	Placeholders []placeholderDTO `json:"Placeholders,omitempty"`
@@ -347,13 +347,6 @@ type taskDTO struct {
 type checkDTO struct {
 	Answer *answerDTO `json:"Answer,omitempty"`
 	State  *stateDTO  `json:"State,omitempty"`
-	// Reviewed: the answer is a free text that a person accepts or rejects (AcceptAutomatically credits it at once).
-	Reviewed *reviewedDTO `json:"Reviewed,omitempty"`
-}
-
-type reviewedDTO struct {
-	AcceptAutomatically bool   `json:"AcceptAutomatically,omitempty"`
-	InputHint           string `json:"InputHint,omitempty"`
 }
 
 // contentDTO is one block of a theory task. text: Doc (rich text); image: FileID, Alt; video: FileID, Title; file:
@@ -1183,9 +1176,6 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 
 func (c checkDTO) toDomain() exerciseModel.Check {
 	var out exerciseModel.Check
-	if r := c.Reviewed; r != nil {
-		out.Reviewed = &exerciseModel.ReviewedCheck{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
-	}
 	if a := c.Answer; a != nil {
 		out.Answer = &exerciseModel.AnswerCheck{
 			Type:       exerciseModel.AnswerType(a.Type),
@@ -1240,9 +1230,6 @@ func (c checkDTO) toDomain() exerciseModel.Check {
 
 func checkToDTO(c exerciseModel.Check) checkDTO {
 	var out checkDTO
-	if r := c.Reviewed; r != nil {
-		out.Reviewed = &reviewedDTO{AcceptAutomatically: r.AcceptAutomatically, InputHint: r.InputHint}
-	}
 	if a := c.Answer; a != nil {
 		out.Answer = &answerDTO{
 			Type:       string(a.Type),

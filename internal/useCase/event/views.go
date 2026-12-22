@@ -777,8 +777,6 @@ type SubmitChallengeResult struct {
 	Lab        *ParticipantLabView
 	Correct    bool
 	FirstSolve bool
-	// Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.
-	Pending bool
 }
 
 type OwnChallengeView struct {
@@ -817,13 +815,8 @@ type OwnChallengeView struct {
 	Read bool
 	// Media are the pictures and films a theory task shows inside the page; empty while Locked.
 	Media []uuid.UUID
-	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
-	ReviewPending bool
 	// Withdrawn: the question was withdrawn by the organizers: its text stays readable and it takes no answers or hints.
 	Withdrawn bool
-	// ReviewReturnReason is set when the newest answer of the team to a reviewed question was returned: the words of the
-	// reviewer. Sending a new answer clears it.
-	ReviewReturnReason *string
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.
@@ -1266,11 +1259,6 @@ type SolutionAttemptView struct {
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
 	AttemptsUsed    int64
-	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
-	Reviewed, ReviewPending bool
-	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document; empty for other
-	// answers) and BigTaskName the name of its big task.
-	QuestionText, BigTaskName string
 }
 
 type SolutionAttemptsListResult struct {

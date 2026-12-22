@@ -14,7 +14,6 @@ SELECT a.id,
        a.user_id,
        left(a.answer, 200)::text                                                    AS answer,
        a.effective_correct                                                          AS correct,
-       a.reviewed                                                                   AS reviewed,
        a.automatic_correct                                                          AS automatic_correct,
        a.received_at,
        COALESCE(c.task_type IN (3, 4, 5), false)::boolean                           AS choice
