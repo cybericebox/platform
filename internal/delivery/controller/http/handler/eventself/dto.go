@@ -297,6 +297,8 @@ type scoreboardEntryResponse struct {
 	NameHidden bool  `json:"NameHidden"`
 	Points     int64 `json:"Points"`
 	Solved     int64 `json:"Solved"`
+	// TaskDone: the questions solved in every big task of the snapshot's BigTasks, in the same order; only when a table shows them.
+	TaskDone []int32 `json:"TaskDone,omitempty"`
 }
 type ownScoreTimelineEntryResponse struct {
 	EventChallengeID uuid.UUID `json:"EventChallengeID"`
@@ -332,6 +334,14 @@ type resultsFactsResponse struct {
 	FirstSolve  *eventScoreTimelineEntryResponse `json:"FirstSolve,omitempty"`
 }
 
+type bigTaskResultResponse struct {
+	ID    uuid.UUID `json:"ID"`
+	Name  string    `json:"Name"`
+	Total int32     `json:"Total"`
+	// FirstTeamID: the team that finished the task first; absent while none did.
+	FirstTeamID *uuid.UUID `json:"FirstTeamID,omitempty"`
+}
+
 type resultsSnapshotResponse struct {
 	Revision   int64                             `json:"Revision"`
 	Scoreboard []scoreboardEntryResponse         `json:"Scoreboard"`
@@ -345,6 +355,8 @@ type resultsSnapshotResponse struct {
 	// Facts: ready numbers about the solves, only for a reader who gets no
 	// solve list (a screen or a results block).
 	Facts *resultsFactsResponse `json:"Facts,omitempty"`
+	// BigTasks: the big tasks of the progress columns, only when a table shows them.
+	BigTasks []bigTaskResultResponse `json:"BigTasks,omitempty"`
 	// Scene: the event state the cut was made for (see the screen scenes); empty when not cut.
 	Scene   string                 `json:"Scene,omitempty"`
 	Freeze  resultsFreezeResponse  `json:"Freeze"`
@@ -488,7 +500,7 @@ func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeRespons
 	return out
 }
 func toScoreboardEntryResponse(v eventUseCase.ScoreboardEntryView) scoreboardEntryResponse {
-	return scoreboardEntryResponse{Rank: v.Rank, TeamID: v.TeamID, TeamName: v.TeamName, NameHidden: v.NameHidden, Points: v.Points, Solved: v.Solved}
+	return scoreboardEntryResponse{Rank: v.Rank, TeamID: v.TeamID, TeamName: v.TeamName, NameHidden: v.NameHidden, Points: v.Points, Solved: v.Solved, TaskDone: v.TaskDone}
 }
 func toOwnScoreTimelineEntryResponse(v eventUseCase.OwnScoreTimelineEntryView) ownScoreTimelineEntryResponse {
 	return ownScoreTimelineEntryResponse{EventChallengeID: v.EventChallengeID, Points: v.Points, SolvedAt: v.SolvedAt}
@@ -528,7 +540,11 @@ func toResultsSnapshotResponse(v eventUseCase.ResultsSnapshotView) resultsSnapsh
 			facts.FirstSolve = &eventScoreTimelineEntryResponse{EventTeamID: first.EventTeamID, EventChallengeID: first.EventChallengeID, ChallengeName: first.ChallengeName, Points: first.Points, SolvedAt: first.SolvedAt}
 		}
 	}
-	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
+	var bigTasks []bigTaskResultResponse
+	for _, task := range v.BigTasks {
+		bigTasks = append(bigTasks, bigTaskResultResponse{ID: task.ID, Name: task.Name, Total: task.Total, FirstTeamID: task.FirstTeamID})
+	}
+	return resultsSnapshotResponse{Revision: v.Revision, Scoreboard: entries, BigTasks: bigTasks, Timeline: timeline, TotalTeams: v.TotalTeams, Tasks: v.Tasks, MaxPoints: v.MaxPoints, Facts: facts, Scene: v.Scene,
 		Freeze: toResultsFreezeResponse(v.Freeze),
 		Display: resultsDisplayResponse{ChartEnabled: v.Display.ChartEnabled, ChartTeams: v.Display.ChartTeams, RowsLimit: v.Display.RowsLimit,
 			SolvesVisibility: string(v.Display.SolvesVisibility.OrDefault()), ResultsDetail: string(v.Display.ResultsDetail.OrDefault()), OwnPointsHidden: v.Display.OwnPointsHidden}}

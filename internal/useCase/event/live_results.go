@@ -126,7 +126,7 @@ func (s *LiveResultsStream) Replay(ctx context.Context, afterRevision int64) (Li
 		return LiveResultsReplay{SnapshotRequired: true}, nil
 	}
 	if freeze.Applied {
-		view, snapshotErr := s.u.resultsSnapshot(ctx, s.eventID, shared, policy, now, s.liveScreen)
+		view, snapshotErr := s.u.resultsSnapshot(ctx, s.eventID, shared, policy, now, s.liveScreen, false)
 		if snapshotErr != nil {
 			return LiveResultsReplay{}, snapshotErr
 		}

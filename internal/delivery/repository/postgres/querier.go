@@ -1187,6 +1187,9 @@ type Querier interface {
 	// means the team has done nothing yet.
 	ListEventAnalyticsTeamActivity(ctx context.Context, arg ListEventAnalyticsTeamActivityParams) ([]ListEventAnalyticsTeamActivityRow, error)
 	ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID) ([]EventAnswerFile, error)
+	// The published questions of every big task of the event, for the progress columns of a results table: which question
+	// belongs to which big task, with the task's name (the pinned version) and place in the event.
+	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]ListEventBigTaskQuestionsRow, error)
 	// kind: all_participants (approved and pending) | approved | pending |
 	// captains | teams | participants | staff.
 	ListEventBroadcastAudience(ctx context.Context, arg ListEventBroadcastAudienceParams) ([]ListEventBroadcastAudienceRow, error)

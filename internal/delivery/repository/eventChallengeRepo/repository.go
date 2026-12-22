@@ -19,6 +19,7 @@ type Queries interface {
 	CreateEventChallenge(ctx context.Context, arg postgres.CreateEventChallengeParams) (postgres.EventChallenge, error)
 	ListEventChallenges(ctx context.Context, eventExerciseID uuid.UUID) ([]postgres.EventChallenge, error)
 	GetEventContentStatistics(ctx context.Context, arg postgres.GetEventContentStatisticsParams) (postgres.GetEventContentStatisticsRow, error)
+	ListEventBigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventBigTaskQuestionsRow, error)
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
@@ -112,6 +113,27 @@ func (r *Repository) ContentStatistics(ctx context.Context, eventID uuid.UUID, c
 		SolvedChallengeCount: row.SolvedChallengeCount, SolveCount: row.SolveCount,
 		PublishedMaxPoints: row.PublishedMaxPoints,
 	}, nil
+}
+
+// BigTaskQuestion is a published question of a big task: which big task it belongs to, with the task's name and place.
+type BigTaskQuestion struct {
+	TaskID      uuid.UUID
+	TaskName    string
+	TaskOrder   int32
+	ChallengeID uuid.UUID
+}
+
+// BigTaskQuestions lists the published questions of every big task of the event, in the order of the tasks.
+func (r *Repository) BigTaskQuestions(ctx context.Context, eventID uuid.UUID) ([]BigTaskQuestion, error) {
+	rows, err := r.q.ListEventBigTaskQuestions(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BigTaskQuestion, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, BigTaskQuestion{TaskID: row.EventExerciseID, TaskName: row.Name, TaskOrder: row.SortOrder, ChallengeID: row.EventChallengeID})
+	}
+	return out, nil
 }
 
 func (r *Repository) GetByID(ctx context.Context, eventExerciseID, id uuid.UUID) (eventChallengeModel.EventChallenge, error) {
