@@ -628,3 +628,22 @@ WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
   AND form_id = sqlc.arg(form_id)
   AND deleted_at IS NULL;
+
+-- name: ListEventFormWaitingChecks :many
+-- The answers that wait for an organiser, per form: a person for a requirement of a person, a team once for a requirement of a
+-- team. The oldest says how long the longest has waited.
+SELECT version.form_id,
+       count(DISTINCT CASE
+                          WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
+                              THEN assignment.id::text || ':' || participant.team_id::text
+                          ELSE delivery.form_version_id::text || ':' || delivery.user_id::text
+           END)::int                       AS waiting,
+       min(delivery.submitted_at)::timestamptz AS oldest_since
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+         JOIN event_participants participant
+              ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+WHERE version.event_id = sqlc.arg(event_id)
+  AND delivery.state = 'submitted'
+GROUP BY version.form_id;

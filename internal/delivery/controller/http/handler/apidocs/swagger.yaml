@@ -4877,6 +4877,11 @@ definitions:
         items:
           $ref: '#/definitions/event.runPulseUnopenedResponse'
         type: array
+      WaitingChecks:
+        allOf:
+        - $ref: '#/definitions/event.runPulseWaitingChecksResponse'
+        description: 'WaitingChecks: the answers of forms that wait for a decision
+          of an organiser (accept, return, waive).'
     type: object
   event.runPulseStuckResponse:
     properties:
@@ -4909,6 +4914,16 @@ definitions:
         type: string
       OpenedForMinutes:
         type: integer
+    type: object
+  event.runPulseWaitingChecksResponse:
+    properties:
+      Count:
+        description: 'Count: the answers to forms that wait for an organiser (a team
+          counts once); OldestSince: since when the oldest waits.'
+        type: integer
+      OldestSince:
+        type: string
+        x-nullable: true
     type: object
   event.runPulseWrongAnswerResponse:
     properties:

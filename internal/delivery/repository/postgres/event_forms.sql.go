@@ -1332,6 +1332,52 @@ func (q *Queries) ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UU
 	return items, nil
 }
 
+const listEventFormWaitingChecks = `-- name: ListEventFormWaitingChecks :many
+SELECT version.form_id,
+       count(DISTINCT CASE
+                          WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
+                              THEN assignment.id::text || ':' || participant.team_id::text
+                          ELSE delivery.form_version_id::text || ':' || delivery.user_id::text
+           END)::int                       AS waiting,
+       min(delivery.submitted_at)::timestamptz AS oldest_since
+FROM event_form_deliveries delivery
+         JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+         JOIN event_participants participant
+              ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+WHERE version.event_id = $1
+  AND delivery.state = 'submitted'
+GROUP BY version.form_id
+`
+
+type ListEventFormWaitingChecksRow struct {
+	FormID      uuid.UUID `json:"form_id"`
+	Waiting     int32     `json:"waiting"`
+	OldestSince time.Time `json:"oldest_since"`
+}
+
+// The answers that wait for an organiser, per form: a person for a requirement of a person, a team once for a requirement of a
+// team. The oldest says how long the longest has waited.
+func (q *Queries) ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]ListEventFormWaitingChecksRow, error) {
+	rows, err := q.db.Query(ctx, listEventFormWaitingChecks, eventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventFormWaitingChecksRow{}
+	for rows.Next() {
+		var i ListEventFormWaitingChecksRow
+		if err := rows.Scan(&i.FormID, &i.Waiting, &i.OldestSince); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventForms = `-- name: ListEventForms :many
 SELECT form.id, form.event_id, form.title, form.enabled, form.required, form.created_at, form.updated_at, form.purpose, version.id AS current_version_id, version.version AS current_version,
        version.document AS current_document, version.created_at AS version_created_at

@@ -46,9 +46,18 @@ func (u *EventUseCase) ListEventForms(ctx context.Context, eventID uuid.UUID) ([
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event forms").Err()
 	}
+	waiting, err := u.forms.WaitingChecks(ctx, eventID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to count the answers that wait for a check").Err()
+	}
 	out := make([]EventFormView, 0, len(forms))
 	for _, form := range forms {
-		out = append(out, toEventFormView(form))
+		view := toEventFormView(form)
+		if w, ok := waiting[form.ID]; ok {
+			since := w.Since
+			view.WaitingChecks, view.WaitingSince = w.Count, &since
+		}
+		out = append(out, view)
 	}
 	return out, nil
 }

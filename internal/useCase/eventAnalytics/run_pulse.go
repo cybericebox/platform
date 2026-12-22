@@ -45,6 +45,7 @@ type RunPulseStore interface {
 	PulseSameWrongAnswers(ctx context.Context, eventID uuid.UUID, asOf time.Time, minTeams int64, limit int32) ([]eventAnalyticsRepo.PulseWrongAnswer, error)
 	PulseUnopened(ctx context.Context, eventID uuid.UUID, asOf time.Time, minMinutes int32) ([]eventAnalyticsRepo.PulseUnopened, error)
 	PulseFailedStands(ctx context.Context, eventID uuid.UUID, asOf time.Time) ([]eventAnalyticsRepo.PulseFailedStand, error)
+	PulseWaitingChecks(ctx context.Context, eventID uuid.UUID) (int, *time.Time, error)
 }
 
 type (
@@ -85,6 +86,13 @@ type (
 		OpenedForMinutes int64
 	}
 
+	// RunPulseWaitingChecks are the answers to the forms of the event that wait for an organiser (a team counts once) and since
+	// when the oldest does (nil when none waits).
+	RunPulseWaitingChecks struct {
+		Count       int
+		OldestSince *time.Time
+	}
+
 	// RunPulseView is the whole pulse. SameWrongAnswers holds answer texts: the caller drops it without the right.
 	RunPulseView struct {
 		AsOf              time.Time
@@ -97,6 +105,7 @@ type (
 		Stuck             []RunPulseStuck
 		StuckTotal        int
 		Unopened          []RunPulseUnopened
+		WaitingChecks     RunPulseWaitingChecks
 	}
 )
 
@@ -135,10 +144,15 @@ func (u *EventAnalyticsUseCase) loadRunPulse(ctx context.Context, eventID uuid.U
 	if err != nil {
 		return fail(err, "Failed to read the run pulse stands")
 	}
+	waiting, waitingSince, err := store.PulseWaitingChecks(ctx, eventID)
+	if err != nil {
+		return fail(err, "Failed to read the answers that wait for a check")
+	}
 
 	view := RunPulseView{
 		AsOf: asOf, Teams: RunPulseTeams{Total: len(teams)}, Solves: solves.Solves, LastSolveAt: solves.LastSolveAt,
 		FailedStands: []RunPulseFailedStand{}, SameWrongAnswers: []RunPulseWrongAnswer{}, Stuck: []RunPulseStuck{}, Unopened: []RunPulseUnopened{},
+		WaitingChecks: RunPulseWaitingChecks{Count: waiting, OldestSince: waitingSince},
 	}
 	quiet := time.Duration(pulseQuietMinutes) * time.Minute
 	var stuck []RunPulseStuck

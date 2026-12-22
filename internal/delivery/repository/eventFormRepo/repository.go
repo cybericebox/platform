@@ -49,6 +49,7 @@ type Queries interface {
 	ClaimOverdueRequirementReminders(context.Context, postgres.ClaimOverdueRequirementRemindersParams) ([]postgres.ClaimOverdueRequirementRemindersRow, error)
 	ClaimManualRequirementReminders(context.Context, postgres.ClaimManualRequirementRemindersParams) ([]postgres.ClaimManualRequirementRemindersRow, error)
 	SetEventFormAssignmentRemind(context.Context, postgres.SetEventFormAssignmentRemindParams) (int64, error)
+	ListEventFormWaitingChecks(context.Context, uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error)
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -586,6 +587,24 @@ func (r *Repository) ClaimManualReminders(ctx context.Context, assignmentID uuid
 	out := make([]ReminderTarget, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, ReminderTarget{UserID: row.UserID, EventID: row.EventID, FormTitle: row.FormTitle, Deadline: timestamptzPtr(row.DeadlineAt)})
+	}
+	return out, nil
+}
+
+// WaitingChecks says, per form, how many answers wait for an organiser and since when the oldest does.
+type WaitingChecks struct {
+	Count int
+	Since time.Time
+}
+
+func (r *Repository) WaitingChecks(ctx context.Context, eventID uuid.UUID) (map[uuid.UUID]WaitingChecks, error) {
+	rows, err := r.q.ListEventFormWaitingChecks(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]WaitingChecks, len(rows))
+	for _, row := range rows {
+		out[row.FormID] = WaitingChecks{Count: int(row.Waiting), Since: row.OldestSince}
 	}
 	return out, nil
 }

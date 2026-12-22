@@ -1302,6 +1302,9 @@ type Querier interface {
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
 	// The keys of the sensitive questions of every version of one form.
 	ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UUID) ([]string, error)
+	// The answers that wait for an organiser, per form: a person for a requirement of a person, a team once for a requirement of a
+	// team. The oldest says how long the longest has waited.
+	ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]ListEventFormWaitingChecksRow, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
 	// Every challenge of the event's active sets in one group (NULL = no group).
