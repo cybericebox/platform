@@ -166,7 +166,7 @@ export async function getResultsSettings(eventID: string): Promise<ResultsSettin
     return manageRequest(eventID, "results-settings", settingsSchema);
 }
 
-export async function putResultsSettings(eventID: string, input: ResultsSettingsInput): Promise<ResultsSettings> {
+export async function putResultsSettings(eventID: string, input: ResultsSettingsInput & Partial<ResultsVisibility>): Promise<ResultsSettings> {
     return manageRequest(eventID, "results-settings", settingsSchema, "PUT", input);
 }
 

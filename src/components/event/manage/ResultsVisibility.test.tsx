@@ -29,24 +29,28 @@ function Probe({client}: {client: QueryClient}) {
     return <ResultsVisibilityChoices eventID={EVENT} settings={data.data!} disabled={false} />;
 }
 
+const pressed = (name: string) => (screen.getByRole("button", {name}) as HTMLButtonElement).getAttribute("aria-pressed") === "true";
+
 describe("what participants see", () => {
-    it("asks four short questions and shows the saved choices", () => {
+    it("asks four short questions in a few words and shows the saved choices", () => {
         mount();
-        expect(screen.getAllByRole("radio").length).toBe(10);
-        expect((screen.getByRole("radio", {name: /Хто розв.язав і коли/}) as HTMLInputElement).checked).toBe(true);
-        expect((screen.getByRole("radio", {name: /Остання відповідь і спроби/}) as HTMLInputElement).checked).toBe(true);
+        expect(screen.getAllByRole("button").length).toBe(8);
+        expect(screen.getByRole("switch", {name: "Власні бали й місце"})).toBeTruthy();
+        expect(pressed("Хто і коли")).toBe(true);
+        expect(pressed("Остання відповідь")).toBe(true);
+        expect(pressed("Повна")).toBe(true);
     });
 
     it("shows the choice before the server answers, sends only that choice with the required fields, and never waits", async () => {
         let finish!: (value: unknown) => void;
         api.put.mockImplementation(() => new Promise(resolve => {finish = resolve;}));
         mount();
-        fireEvent.click(screen.getByRole("radio", {name: /Лише скільки команд/}));
-        await waitFor(() => expect((screen.getByRole("radio", {name: /Лише скільки команд/}) as HTMLInputElement).checked).toBe(true));
+        fireEvent.click(screen.getByRole("button", {name: "Лише кількість"}));
+        await waitFor(() => expect(pressed("Лише кількість")).toBe(true));
         // A save is pending, yet every control stays enabled, the same one too.
-        expect(screen.getAllByRole("radio").every(radio => !(radio as HTMLInputElement).disabled)).toBe(true);
-        fireEvent.click(screen.getByRole("radio", {name: /Лише місце, команда і сума/}));
-        await waitFor(() => expect((screen.getByRole("radio", {name: /Лише місце, команда і сума/}) as HTMLInputElement).checked).toBe(true));
+        expect(screen.getAllByRole("button").every(button => !(button as HTMLButtonElement).disabled)).toBe(true);
+        fireEvent.click(screen.getByRole("button", {name: "Лише місце і сума"}));
+        await waitFor(() => expect(pressed("Лише місце і сума")).toBe(true));
         await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
         const [, body] = api.put.mock.calls[0];
         expect(body.SolvesVisibility).toBe("count");
@@ -58,13 +62,21 @@ describe("what participants see", () => {
         expect(api.put.mock.calls[1][1].ResultsDetail).toBe("totals");
     });
 
+    it("the switch saves the own points apart from the rest", async () => {
+        api.put.mockImplementation(async (_event, body) => ({...settings, ...body}));
+        mount();
+        fireEvent.click(screen.getByRole("switch", {name: "Власні бали й місце"}));
+        await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+        expect(api.put.mock.calls[0][1].ShowOwnPoints).toBe(false);
+    });
+
     it("brings the saved state back when a save fails", async () => {
         api.put.mockRejectedValue(new Error("no"));
         const {client} = mount();
-        fireEvent.click(screen.getByRole("radio", {name: /Ані суми, ані місця/}));
+        fireEvent.click(screen.getByRole("switch", {name: "Власні бали й місце"}));
         await waitFor(() => expect(api.put).toHaveBeenCalled());
         // The failed save is followed by a read of the saved state: the choice is not left on the screen as if it were saved.
-        await waitFor(() => expect((screen.getByRole("radio", {name: /Власна сума й місце видно завжди/}) as HTMLInputElement).checked).toBe(true));
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Власні бали й місце"}) as HTMLInputElement).checked).toBe(true));
         expect(client.getQueryData<ResultsSettings>(["event-management-results-settings", EVENT])?.ShowOwnPoints).toBe(true);
     });
 });
