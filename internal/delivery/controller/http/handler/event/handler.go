@@ -318,6 +318,7 @@ type (
 		GetResultsSettings(ctx context.Context, eventID uuid.UUID) (eventUseCase.ResultsSettingsView, error)
 		UpdateResultsSettings(ctx context.Context, eventID uuid.UUID, visibility eventConfigModel.Visibility, in eventConfigModel.ResultsSettings, by uuid.UUID) (eventUseCase.ResultsSettingsView, error)
 		SetResultsOpened(ctx context.Context, eventID uuid.UUID, opened bool, by uuid.UUID) (eventUseCase.ResultsSettingsView, error)
+		SendResultsNotice(ctx context.Context, eventID, by uuid.UUID) (eventUseCase.ResultsSettingsView, error)
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
@@ -503,6 +504,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("results", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardRead), nil), h.requireRead, h.getManageResults)
 		manage.GET("results/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.requireExport, h.exportManageResults)
 		manage.PUT("results/opened", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardUpdate), nil), h.requireManage, h.setResultsOpened)
+		manage.POST("results/notice", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardUpdate), nil), h.requireManage, h.sendResultsNotice)
 		manage.GET("results-settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardRead), nil), h.requireRead, h.getResultsSettings)
 		manage.PUT("results-settings", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardUpdate), nil), h.requireManage, h.updateResultsSettings)
 		manage.GET("teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.listTeams)

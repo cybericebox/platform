@@ -260,3 +260,4 @@ SET invitation_expired_notified_at = $3
 WHERE event_id = $1
   AND user_id = $2
   AND invitation_expired_notified_at IS NULL;
+

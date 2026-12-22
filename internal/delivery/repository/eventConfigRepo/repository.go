@@ -26,6 +26,8 @@ type Queries interface {
 	UpdateEventConfig(ctx context.Context, arg postgres.UpdateEventConfigParams) (int64, error)
 	GetEventListColumns(ctx context.Context, arg postgres.GetEventListColumnsParams) (postgres.EventListColumn, error)
 	UpsertEventListColumns(ctx context.Context, arg postgres.UpsertEventListColumnsParams) (postgres.EventListColumn, error)
+	GetResultsNotice(ctx context.Context, eventID uuid.UUID) (postgres.GetResultsNoticeRow, error)
+	MarkResultsNoticeSent(ctx context.Context, arg postgres.MarkResultsNoticeSentParams) (int64, error)
 }
 
 // ListColumn is one extra-field column of a moderation list, in display order.
@@ -351,4 +353,11 @@ func decodeLabPolicy(data []byte, legacyRetention int32) eventLabModel.Policy {
 		_ = json.Unmarshal(data, &policy)
 	}
 	return policy
+}
+
+// MarkResultsNoticeSent records that the notice about the results goes out now; false: it was sent already.
+func (r *Repository) MarkResultsNoticeSent(ctx context.Context, eventID, by uuid.UUID, now time.Time) (bool, error) {
+	written, err := r.q.MarkResultsNoticeSent(ctx, postgres.MarkResultsNoticeSentParams{EventID: eventID,
+		SentAt: pgtype.Timestamptz{Time: now, Valid: true}, SentBy: uuid.NullUUID{UUID: by, Valid: by != uuid.Nil}})
+	return written > 0, err
 }

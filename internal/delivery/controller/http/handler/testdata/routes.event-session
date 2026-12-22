@@ -397,6 +397,7 @@ GET /api/events/:id/manage/results | refused
 GET /api/events/:id/manage/results-settings | refused
 PUT /api/events/:id/manage/results-settings | refused
 GET /api/events/:id/manage/results/export.csv | refused
+POST /api/events/:id/manage/results/notice | refused
 PUT /api/events/:id/manage/results/opened | refused
 GET /api/events/:id/manage/run | refused
 POST /api/events/:id/manage/run/extend | refused

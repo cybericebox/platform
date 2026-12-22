@@ -65,6 +65,14 @@ var (
 	ErrCountdownSettingsInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Finish countdown minutes must be between 1 and 1440").WithDetailCode(20)
 
+	// The notice "the results are published" is sent by hand, after the finish, while participants see the results.
+	ErrResultsNoticeNotFinished = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+					WithMessage("The results notice is sent after the event has finished").WithDetailCode(25)
+	ErrResultsNoticeHidden = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("Participants cannot see the results: they are hidden").WithDetailCode(26)
+	ErrResultsNoticeFrozen = err.ErrConflict.WithObjectCode(model.EventConfigObjectCode).
+				WithMessage("The results are still frozen: open them first").WithDetailCode(27)
+
 	// ErrTaskRevealModeInvalid: the task reveal mode is neither all_ready nor as_ready.
 	ErrTaskRevealModeInvalid = err.ErrInvalidData.WithObjectCode(model.EventConfigObjectCode).
 					WithMessage("Task reveal mode must be all_ready or as_ready").WithDetailCode(21)

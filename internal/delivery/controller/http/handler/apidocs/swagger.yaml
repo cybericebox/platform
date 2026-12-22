@@ -4735,6 +4735,13 @@ definitions:
         type: integer
       LiveFreeze:
         type: boolean
+      NoticeRecipients:
+        type: integer
+      NoticeSentAt:
+        description: |-
+          NoticeSentAt: when the notice "the results are published" was sent; null: not sent. NoticeRecipients: how many
+          people it reaches.
+        type: string
       OpenedAt:
         type: string
       ResultsDetail:
@@ -28092,6 +28099,37 @@ paths:
           schema:
             type: string
       summary: Export the moderators' live results as CSV (UTF-8 with BOM)
+      tags:
+      - events
+  /events/{id}/manage/results/notice:
+    post:
+      description: 'Once per event, after the finish and while participants see the
+        results: hidden or still frozen results answer 409. A second call changes
+        nothing.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'The version read: the ETag of the matching read. Another version
+          answers 409 (the event was modified); without it nothing is checked.'
+        in: header
+        name: If-Match
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.resultsSettingsResponse'
+              type: object
+      summary: Send the notice that the results are published
       tags:
       - events
   /events/{id}/manage/results/opened:
