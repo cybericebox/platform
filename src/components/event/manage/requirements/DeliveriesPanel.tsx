@@ -112,12 +112,12 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
         } finally {void refresh();}
     }
 
+    const done = (row: FormDelivery) => row.State === "accepted" || row.State === "waived" || row.State === "declined";
     const hasAnswer = (row: FormDelivery) => row.State === "submitted" || row.State === "accepted" || row.State === "returned";
     const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? "empty" : "ready";
     return <>
         <ManageTable event={event} fit cards state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} label={t("manage.requirements.deliveries")}
             toolbar={<div className="requirements-toolbar">
-                <h2>{t("manage.requirements.deliveries")}</h2>
                 <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: `${t(`manage.requirements.state.${item}`)} · ${counts[item]}`}))]} onValueChange={next => setState(next as typeof state)} />
                 {counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
             </div>}
@@ -128,8 +128,8 @@ export function DeliveriesPanel({event, formID, canDecide, initialState}: {event
                 const reason = row.State === "returned" ? row.ReturnReason : row.State === "waived" ? row.WaiveReason : "";
                 return <tr key={row.TeamID ?? row.UserID}>
                     <td data-label={t("manage.requirements.col.who")}>{hasAnswer(row) ? <button className="ib-link requirements-name" type="button" onClick={() => setViewing(row)} aria-label={t("manage.requirements.answers.open", {name})}>{name}</button> : name}</td>
-                    <td data-label={t("manage.requirements.col.state")}><span className={`ib-tag ib-tag--sm ib-tag--${stateTone[row.State]}`}>{t(`manage.requirements.state.${row.State}`)}</span>{showDeadline && row.DeadlineAt && <small className="requirements-reason-text requirements-deadline">{t("manage.requirements.until", {date: formatDateTime(row.DeadlineAt)})}{row.Overdue && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdueOne")}</span>}</small>}{reason && <small className="requirements-reason-text">{reason}</small>}</td>
-                    <td className="event-manage-table__actions-col"><div className="event-manage-table__actions">
+                    <td data-label={t("manage.requirements.col.state")}><div className="requirements-state"><span className={`ib-tag ib-tag--sm ib-tag--${stateTone[row.State]}`}>{t(`manage.requirements.state.${row.State}`)}</span>{showDeadline && row.DeadlineAt && !done(row) && <small className="requirements-reason-text requirements-deadline">{t("manage.requirements.until", {date: formatDateTime(row.DeadlineAt)})}{row.Overdue && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdueOne")}</span>}</small>}{reason && <small className="requirements-reason-text">{reason}</small>}</div></td>
+                    <td className={`event-manage-table__actions-col${actions.length > 0 && !actions.includes("accept") && !actions.includes("return") ? " requirements-menu-only" : ""}`}><div className="event-manage-table__actions">
                         {actions.includes("accept") && <EventButton className="ib-btn ib-btn--sm ib-btn--primary" type="button" busy={busy === row.UserID} busyLabel={t("manage.requirements.accept.busy")} onClick={() => void decide("accept", row)}>{t("manage.requirements.accept")}</EventButton>}
                         {actions.includes("return") && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setReasoning({action: "return", row})}>{t("manage.requirements.return")}</button>}
                         {actions.includes("waive") && <DropdownMenu.Root>

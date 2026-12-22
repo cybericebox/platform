@@ -80,8 +80,8 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
         } finally {setBusy(false);}
     }
 
-    return <section className="event-manage-section requirements-rules" aria-labelledby="requirements-rules-title">
-        <div className="event-manage-section__head requirements-head"><h2 id="requirements-rules-title">{t("manage.requirements.rules")}</h2>
+    return <section className="event-manage-section requirements-rules" aria-label={t("manage.requirements.rules")}>
+        <div className="requirements-head">
             {canManage && <button className="ib-btn" type="button" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />{t("manage.requirements.rule.new")}</button>}</div>
         {rules.isPending ? <div className="requirements-fill"><EventLoading compact /></div>
             : rules.isError && !rules.data ? <div className="requirements-fill"><EventLoadError compact message={t("manage.requirements.rules.loadFailed")} error={rules.error} onRetry={() => void rules.refetch()} /></div>
