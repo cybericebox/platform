@@ -166,7 +166,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     const [openGroupID, setOpenGroupID] = useState<string | null>(() => groups.find(group => group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`)))?.id ?? null);
     // A juror who is no organiser sees the page of fair play only.
     const jury = isJuryView(keys);
-    const showItem = (item: Item) => (!jury || item.href === "/manage/fairplay") && (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
+    const showItem = (item: Item) => jury ? item.href === "/manage/fairplay" : (!item.infrastructureOnly || infrastructureAllowed) && (!item.sensitiveOnly || !!analytics?.Sensitive) && (!item.requires || (keys ? keys.includes(item.requires) : canManage));
     const openGroup = (groupID: string) => setOpenGroupID(groupID);
     // Set when the user came from the platform admin (a validated `?from=`, kept for the session).
     const [adminReturn, setAdminReturn] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
         <nav className="ib-admin-side__nav" aria-label={t("manage.nav.sections")}>
             {!jury && <Link className="ib-admin-side__item" href="/manage" aria-current={pathname === "/manage" ? "page" : undefined} onClick={onNavigate}><LayoutDashboard size={16} aria-hidden="true" /><span className="ib-admin-side__label">{t("manage.nav.overview")}</span></Link>}
             {groups.filter(group => (group.id !== "analytics" || analytics?.Sections) && (!jury || group.items.some(showItem))).map(group => {
-                const isOpen = openGroupID === group.id;
+                const isOpen = jury || openGroupID === group.id;
                 const items = group.items.filter(showItem);
                 return <section className="ib-admin-side__section" key={group.id}>
                     <button className="ib-admin-side__item ib-admin-side__heading" type="button" aria-expanded={isOpen} aria-controls={`event-manage-group-${group.id}`} onClick={() => setOpenGroupID(current => current === group.id ? null : group.id)}>

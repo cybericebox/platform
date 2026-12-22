@@ -229,6 +229,10 @@ describe("the menu by keys", () => {
     it("is the page of fair play alone for a juror who is no organiser", () => {
         expect(render2(["event.read", "event.stats.sensitive.read", "event.verdicts.decide"], "/manage/fairplay")).toEqual(["Чесна гра"]);
     });
+    it("shows the page of fair play to a juror whose analytics are not loaded", () => {
+        render(<ManagerSidebar event={event} pathname="/manage" pages={[]} pagesError={false} canManage={false} keys={["event.read", "event.stats.sensitive.read", "event.verdicts.decide"]} infrastructureAllowed={false} onRetryPages={() => undefined} onNavigate={() => undefined} />);
+        expect(names()).toEqual(["Чесна гра"]);
+    });
     it("keeps the whole menu for a juror who is also an organiser", () => {
         expect(render2([...owner, "event.verdicts.decide"], "/manage/fairplay").length).toBeGreaterThan(5);
     });
