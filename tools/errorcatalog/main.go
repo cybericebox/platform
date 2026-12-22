@@ -79,6 +79,7 @@ var objectByName = map[string]int{
 	"SecondFactorObjectCode":       38,
 	"AccessGroupObjectCode":        39,
 	"FairPlayObjectCode":           40,
+	"EventStaffObjectCode":         41,
 }
 
 // declRe captures one builder chain: var name, base error, object constant, and

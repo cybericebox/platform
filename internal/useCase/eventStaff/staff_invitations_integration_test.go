@@ -1,0 +1,221 @@
+package eventStaff_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/gofrs/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/cybericebox/backend/internal/authz"
+	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
+	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
+	"github.com/cybericebox/backend/internal/useCase/eventStaff"
+)
+
+func (f *fixture) invitations() int {
+	return f.scalar(`SELECT count(*) FROM event_staff_invitations WHERE event_id = $1 AND closed_at IS NULL`, f.event.ID)
+}
+
+func (f *fixture) closedAs(reason string) int {
+	return f.scalar(`SELECT count(*) FROM event_staff_invitations WHERE event_id = $1 AND closed_reason = $2`, f.event.ID, reason)
+}
+
+// The answer is the same for an address with an account and for an address with none; the second is stored as an invitation
+// that waits 14 days and sends a letter that names the event, the role and the way in.
+func TestInvite_TheAnswerDoesNotTellWhetherTheAddressHasAnAccount(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	f.user("here@x.test", "active", "user")
+	until := future(72 * time.Hour)
+
+	known, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Here@X.test", Role: authz.EventJury, Until: until})
+	require.NoError(t, err)
+	unknown, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "Nobody@X.test", Role: authz.EventJury, Until: until})
+	require.NoError(t, err)
+	require.Equal(t, "here@x.test", known.Email)
+	require.Equal(t, "nobody@x.test", unknown.Email)
+	known.Email, unknown.Email = "", ""
+	require.Equal(t, known, unknown, "the answers differ only by what the caller typed")
+
+	require.Equal(t, 1, f.invitations())
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_access_grants WHERE role_key = 'event_jury'`))
+	require.Len(t, f.mail.sent, 1, "the person with an account is told by a notice, the address with none by a letter")
+	msg := f.mail.sent[0]
+	require.Equal(t, "nobody@x.test", msg.To)
+	require.Contains(t, msg.Subject+msg.Text, "Event cup")
+	require.Contains(t, msg.Text, "https://cup.events.test/")
+	require.Contains(t, msg.Text, "14")
+	require.Contains(t, msg.HTML, "https://cup.events.test/")
+
+	l, err := f.uc.ListStaff(ctx, f.event.ID)
+	require.NoError(t, err)
+	inv := f.itemFor(ctx, authz.EventJury, "nobody@x.test")
+	require.NotNil(t, inv)
+	require.Equal(t, eventStaff.KindInvitation, inv.Kind)
+	require.True(t, inv.Pending)
+	require.True(t, inv.Mailed)
+	require.Equal(t, eventStaff.EffectLater, inv.Effect)
+	require.WithinDuration(t, time.Now().Add(eventStaff.InvitationValidity), *inv.ValidUntil, time.Minute)
+	require.NotNil(t, inv.Until)
+	_ = l
+
+	// The address is in no journal of the event.
+	var withAddress int
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT count(*) FROM event_journal WHERE event_id = $1 AND (before::text LIKE '%@%' OR after::text LIKE '%@%' OR object_label LIKE '%@%')`, f.event.ID).Scan(&withAddress))
+	require.Zero(t, withAddress)
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM access_grant_log WHERE event_id = $1 AND action = 'invite' AND subject_type = 'invitation'`, f.event.ID))
+}
+
+// A person who has an account that cannot hold access yet (not confirmed, blocked) is invited the same way, and a failed
+// letter does not change the answer; the row says it was not mailed.
+func TestInvite_AccountsThatCannotHoldAccessAndAFailedLetter(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	f.user("new@x.test", "incomplete", "user")
+	f.user("blocked@x.test", "blocked", "user")
+	f.mail.fail = true
+	for _, a := range []string{"new@x.test", "blocked@x.test"} {
+		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		require.NoError(t, err)
+	}
+	require.Equal(t, 2, f.invitations())
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM event_access_grants WHERE role_key = 'event_jury'`))
+	inv := f.itemFor(ctx, authz.EventJury, "new@x.test")
+	require.False(t, inv.Mailed)
+	// Inviting again renews the open invitation and sends the letter.
+	f.mail.fail = false
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "new@x.test", Role: authz.EventJury})
+	require.NoError(t, err)
+	require.Equal(t, 2, f.invitations())
+	require.True(t, f.itemFor(ctx, authz.EventJury, "new@x.test").Mailed)
+	require.Len(t, f.mail.sent, 1)
+}
+
+// An invitation becomes the grant when that address signs in with a confirmed account; the grant is the inviter's.
+func TestClaim_AnInvitationBecomesTheGrantWhenTheAddressSignsIn(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	until := future(96 * time.Hour)
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury, Until: until})
+	require.NoError(t, err)
+	_, err = f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventTaskAuthor})
+	require.NoError(t, err)
+	require.Equal(t, 2, f.invitations())
+
+	// Another person signing in claims nothing; an account that is not confirmed claims nothing either.
+	other := f.user("other@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), other))
+	require.Equal(t, 2, f.invitations())
+	unconfirmed := f.user("late@x.test", "incomplete", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), unconfirmed))
+	require.Equal(t, 2, f.invitations())
+	f.exec(`UPDATE users SET status = 'active' WHERE id = $1`, unconfirmed)
+
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), unconfirmed))
+	require.Equal(t, 0, f.invitations())
+	require.Equal(t, 2, f.closedAs("claimed"))
+	require.Equal(t, map[string]bool{"event_jury": true, "event_task_author": true}, f.roles(unconfirmed))
+	require.True(t, f.holds(unconfirmed, authz.EventVerdictsDecide))
+	var granter uuid.UUID
+	var end *time.Time
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), `SELECT granted_by, expires_at FROM event_access_grants WHERE subject_id = $1 AND role_key = 'event_jury'`, unconfirmed).Scan(&granter, &end))
+	require.Equal(t, f.owner, granter)
+	require.NotNil(t, end)
+	require.WithinDuration(t, *until, *end, time.Second)
+	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM signal_outbox WHERE signal_type = 'event.manager.assigned'`))
+	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'staff.set' AND object_id = $2 AND (after->>'invited')::boolean`, f.event.ID, unconfirmed))
+	// Signing in again changes nothing.
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), unconfirmed))
+	require.Equal(t, 2, f.scalar(`SELECT count(*) FROM event_access_grants WHERE subject_id = $1`, unconfirmed))
+}
+
+func TestClaim_WhatIsNotClaimed(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	for _, a := range []string{"old@x.test", "withdrawn@x.test", "player@x.test"} {
+		_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: a, Role: authz.EventJury})
+		require.NoError(t, err)
+	}
+	// Past its 14 days.
+	f.exec(`UPDATE event_staff_invitations SET valid_until = now() - interval '1 minute' WHERE email = 'old@x.test'`)
+	oldUser := f.user("old@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), oldUser))
+	require.Empty(t, f.roles(oldUser))
+	l, err := f.uc.ListStaff(ctx, f.event.ID)
+	require.NoError(t, err)
+	require.True(t, f.itemFor(ctx, authz.EventJury, "old@x.test").Expired)
+	_ = l
+
+	// Withdrawn by the inviter.
+	inv := f.itemFor(ctx, authz.EventJury, "withdrawn@x.test")
+	require.NoError(t, f.uc.RemoveStaff(ctx, f.event.ID, inv.ID))
+	withdrawn := f.user("withdrawn@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), withdrawn))
+	require.Empty(t, f.roles(withdrawn))
+	require.Equal(t, 1, f.closedAs("withdrawn"))
+
+	// The address became an approved participant meanwhile: staff and participants exclude each other.
+	player := f.user("player@x.test", "active", "user")
+	f.exec(`INSERT INTO event_participants (event_id, user_id, status, created_at) VALUES ($1, $2, 2, now())`, f.event.ID, player)
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), player))
+	require.Empty(t, f.roles(player))
+	require.Equal(t, 1, f.closedAs("refused"))
+	require.Contains(t, f.journalActions(), "staff.invited")
+	require.Contains(t, f.journalActions(), "staff.invitation_withdrawn")
+}
+
+// The moderator and the observer are made by the old model when the address signs in, as the person who invited them.
+func TestClaim_ARoleOfTheOldModel(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "mod@x.test", Role: authz.EventModerator})
+	require.NoError(t, err)
+	mod := f.user("mod@x.test", "active", "user")
+	require.NoError(t, f.uc.ClaimInvitations(context.Background(), mod))
+	require.Equal(t, 1, f.scalar(`SELECT count(*) FROM event_managers WHERE event_id = $1 AND user_id = $2 AND role = 1`, f.event.ID, mod))
+	require.True(t, f.roles(mod)["event_moderator"])
+	require.Equal(t, 1, f.closedAs("claimed"))
+}
+
+// The end of an invitation is changed, and an invitation is withdrawn, by who may change the staff.
+func TestInvitation_ChangeEndAndWithdraw(t *testing.T) {
+	f := newFixture(t)
+	ctx := f.as(f.owner)
+	manager := f.user("manager@x.test", "active", "user")
+	f.grantRow(f.event.ID, manager, "event_manager", nil)
+	_, err := f.uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	require.NoError(t, err)
+	inv := f.itemFor(ctx, authz.EventJury, "late@x.test")
+	require.NoError(t, f.uc.ChangeUntil(f.as(manager), f.event.ID, inv.ID, future(time.Hour)))
+	require.NotNil(t, f.itemFor(ctx, authz.EventJury, "late@x.test").Until)
+	// An observer-level reader cannot withdraw.
+	obs := f.user("obs@x.test", "active", "user")
+	f.makeManager(2, obs)
+	requireErr(t, f.uc.RemoveStaff(f.as(obs), f.event.ID, inv.ID), accessGroupModel.ErrNotHeld)
+	require.NoError(t, f.uc.RemoveStaff(f.as(manager), f.event.ID, inv.ID))
+	require.Equal(t, 0, f.invitations())
+	// A row that is gone, and one that never was.
+	requireErr(t, f.uc.RemoveStaff(ctx, f.event.ID, inv.ID), eventStaffModel.ErrStaffNotFound)
+	requireErr(t, f.uc.RemoveStaff(ctx, f.event.ID, uuid.Must(uuid.NewV4())), eventStaffModel.ErrStaffNotFound)
+}
+
+// The migration goes down and up again over a database that holds invitations and their journal rows.
+func TestMigration0285RoundTrip(t *testing.T) {
+	f := newFixture(t)
+	_, err := f.uc.GrantStaff(f.as(f.owner), f.event.ID, eventStaff.GrantInput{Email: "late@x.test", Role: authz.EventJury})
+	require.NoError(t, err)
+	dir := "../../delivery/repository/postgres/migrations/"
+	down, err := os.ReadFile(dir + "0285_event_staff_invitations.down.sql")
+	require.NoError(t, err)
+	up, err := os.ReadFile(dir + "0285_event_staff_invitations.up.sql")
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(context.Background(), string(down))
+	require.NoError(t, err)
+	require.Equal(t, 0, f.scalar(`SELECT count(*) FROM access_grant_log WHERE action = 'invite'`))
+	_, err = f.db.Pool.Exec(context.Background(), string(up))
+	require.NoError(t, err)
+	require.Equal(t, 0, f.invitations())
+}

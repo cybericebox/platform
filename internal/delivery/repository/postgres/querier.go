@@ -15,10 +15,14 @@ import (
 type Querier interface {
 	AcceptEventFormDelivery(ctx context.Context, arg AcceptEventFormDeliveryParams) (int64, error)
 	AccessEventExists(ctx context.Context, id uuid.UUID) (bool, error)
+	// An account by its normalised address: its id, status and whether it is gone. Only the status and the id leave the use case.
+	AccessUserByEmail(ctx context.Context, email string) (AccessUserByEmailRow, error)
 	// The stored role of an active person (no row: not found or cannot hold access).
 	AccessUserRole(ctx context.Context, id uuid.UUID) (string, error)
 	// The stored role of a person whatever their status (a blocked person still holds their role).
 	AccessUserStoredRole(ctx context.Context, id uuid.UUID) (string, error)
+	// The current access_version of a person: the caller of a request carries the version of the request's start.
+	AccessUserVersion(ctx context.Context, id uuid.UUID) (int64, error)
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
 	AddErrorNotificationTarget(ctx context.Context, arg AddErrorNotificationTargetParams) (int64, error)
@@ -112,6 +116,7 @@ type Querier interface {
 	ClearUserStepUps(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Decides how the run ends; the teardown follows and then FinishAssistantRun. Only the first decision counts.
 	CloseAssistantRun(ctx context.Context, arg CloseAssistantRunParams) (int64, error)
+	CloseStaffInvitation(ctx context.Context, arg CloseStaffInvitationParams) (int64, error)
 	// When, in which lab group, the live telemetry (raw rows and current state) of the events gave which IP to the client
 	// (under its real name or its pseudonym): the first and the last observation.
 	CollectLabClientIPWindows(ctx context.Context, arg CollectLabClientIPWindowsParams) ([]CollectLabClientIPWindowsRow, error)
@@ -446,6 +451,7 @@ type Querier interface {
 	DeleteEventResultChangesBefore(ctx context.Context, before time.Time) (int64, error)
 	DeleteEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) error
 	DeleteEventSignalNotificationSubscription(ctx context.Context, arg DeleteEventSignalNotificationSubscriptionParams) (int64, error)
+	DeleteEventStaffGrant(ctx context.Context, arg DeleteEventStaffGrantParams) (DeleteEventStaffGrantRow, error)
 	DeleteEventStage(ctx context.Context, arg DeleteEventStageParams) (int64, error)
 	DeleteEventStageTeams(ctx context.Context, arg DeleteEventStageTeamsParams) error
 	// participant.team_id is ON DELETE SET NULL, so deleting a disbanded team
@@ -550,6 +556,8 @@ type Querier interface {
 	// Whether an active attachment of the event already uses the exercise, a fork
 	// of it, or the source it was forked from.
 	EventHasActiveExerciseFamily(ctx context.Context, arg EventHasActiveExerciseFamilyParams) (bool, error)
+	// Whether the event has a live grant of the jury role, to a person or to a group that is not archived.
+	EventHasLiveJury(ctx context.Context, eventID uuid.UUID) (bool, error)
 	// Whether any event (archived included) carries the tag. Deleted events are gone
 	// from the table, so this is "the tag belongs to an event that still exists".
 	EventTagExists(ctx context.Context, tag string) (bool, error)
@@ -776,6 +784,7 @@ type Querier interface {
 	// scoring, so the derived solved_at remains a faithful projection.
 	GetEventSolutionAttemptForDecision(ctx context.Context, arg GetEventSolutionAttemptForDecisionParams) (GetEventSolutionAttemptForDecisionRow, error)
 	GetEventSolutionAttemptIdentity(ctx context.Context, arg GetEventSolutionAttemptIdentityParams) (GetEventSolutionAttemptIdentityRow, error)
+	GetEventStaffGrant(ctx context.Context, arg GetEventStaffGrantParams) (GetEventStaffGrantRow, error)
 	GetEventStage(ctx context.Context, arg GetEventStageParams) (EventStage, error)
 	GetEventStandRollout(ctx context.Context, eventID uuid.UUID) (EventStandRollout, error)
 	GetEventTeamAdmitted(ctx context.Context, arg GetEventTeamAdmittedParams) (bool, error)
@@ -967,6 +976,8 @@ type Querier interface {
 	GetSessionStepUp(ctx context.Context, id uuid.UUID) (GetSessionStepUpRow, error)
 	GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error)
 	GetSiteBanner(ctx context.Context, id uuid.UUID) (SiteBanner, error)
+	GetStaffEvent(ctx context.Context, id uuid.UUID) (GetStaffEventRow, error)
+	GetStaffInvitation(ctx context.Context, arg GetStaffInvitationParams) (GetStaffInvitationRow, error)
 	// Any team of the event, including the moderators team.
 	GetStandTeam(ctx context.Context, arg GetStandTeamParams) (EventTeam, error)
 	GetStandingWithdrawal(ctx context.Context, eventChallengeID uuid.UUID) (GetStandingWithdrawalRow, error)
@@ -1013,6 +1024,8 @@ type Querier interface {
 	// Whether a person holds any live staff grant at an event, their own or through a group that is not archived. An
 	// event grant is staff by definition: staff run the event and do not compete in it.
 	HasLiveEventAccessGrant(ctx context.Context, arg HasLiveEventAccessGrantParams) (bool, error)
+	// Whether a person holds a role at an event through a grant of their own that is live now.
+	HasLiveUserEventRole(ctx context.Context, arg HasLiveUserEventRoleParams) (bool, error)
 	// Whether any notification (open or closed) was ever delivered for the subject: an alert raised once per subject.
 	InboxSubjectExists(ctx context.Context, subjectRef string) (bool, error)
 	InsertAccessGroupLog(ctx context.Context, arg InsertAccessGroupLogParams) error
@@ -1035,6 +1048,8 @@ type Querier interface {
 	InsertImportedExerciseVersion(ctx context.Context, arg InsertImportedExerciseVersionParams) (ExerciseVersion, error)
 	InsertPlatformSMTPProvider(ctx context.Context, arg InsertPlatformSMTPProviderParams) (MailSmtpConfig, error)
 	InsertUserDraftKey(ctx context.Context, arg InsertUserDraftKeyParams) error
+	// The grant of a role to a person at an event; a grant that exists keeps its row and takes the new end.
+	InsertUserEventGrant(ctx context.Context, arg InsertUserEventGrantParams) (InsertUserEventGrantRow, error)
 	// Authorized edits invalidate a different preparation tuple atomically (and the declines made in the old one). They
 	// never insert/freeze a cohort before the assignment preparation boundary.
 	InvalidateEventLabRevealBarrier(ctx context.Context, arg InvalidateEventLabRevealBarrierParams) error
@@ -1128,6 +1143,9 @@ type Querier interface {
 	// '' (all), 'error', 'done' or 'waiting' (no attempt yet).
 	ListBroadcastDeliveries(ctx context.Context, arg ListBroadcastDeliveriesParams) ([]ListBroadcastDeliveriesRow, error)
 	ListBroadcastQueuedUserIDs(ctx context.Context, broadcastID uuid.NullUUID) ([]uuid.UUID, error)
+	// The open, unexpired invitations that name the address of a confirmed (active) account: they become grants when that
+	// person signs in.
+	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]ListClaimableStaffInvitationsRow, error)
 	// Every agent that holds a part (for the periodic reconcile).
 	ListClusterReservationAgents(ctx context.Context) ([]uuid.UUID, error)
 	ListClusterReservationUnits(ctx context.Context, calendarReservationID uuid.UUID) ([]ClusterReservationUnit, error)
@@ -1449,6 +1467,9 @@ type Querier interface {
 	// table as of that moment (freeze), plus every solve of include_team.
 	ListEventScoreboard(ctx context.Context, arg ListEventScoreboardParams) ([]ListEventScoreboardRow, error)
 	ListEventSolutionAttempts(ctx context.Context, arg ListEventSolutionAttemptsParams) ([]ListEventSolutionAttemptsRow, error)
+	// Every grant at one event, a person's own and a group's, with who they are. Expired ones are included (flagged by the
+	// caller); a group that is archived grants nothing but stays visible.
+	ListEventStaffGrants(ctx context.Context, eventID uuid.UUID) ([]ListEventStaffGrantsRow, error)
 	ListEventStageRuntimeMemberships(ctx context.Context, eventID uuid.UUID) ([]ListEventStageRuntimeMembershipsRow, error)
 	// The chosen teams of a part, with their names, the moderators' own team left out.
 	ListEventStageTeams(ctx context.Context, arg ListEventStageTeamsParams) ([]ListEventStageTeamsRow, error)
@@ -1761,6 +1782,7 @@ type Querier interface {
 	// stale_before has stopped: the caller reads it as failed).
 	ListOpenExerciseImportJobs(ctx context.Context, createdBy uuid.UUID) ([]ExerciseImportJob, error)
 	ListOpenResourceAlarmsOfReservation(ctx context.Context, reservationID uuid.UUID) ([]ResourceAlarm, error)
+	ListOpenStaffInvitations(ctx context.Context, eventID uuid.UUID) ([]ListOpenStaffInvitationsRow, error)
 	// touched_at < touched_before (the same GC grace cutoff DeleteUnreferencedFiles
 	// uses) gives a concurrent dedup upload of this exact content a grace window
 	// to complete its CreateFile bump before GC ever considers the blob a
@@ -2209,6 +2231,9 @@ type Querier interface {
 	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
 	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
 	LockEventPreviewOwner(ctx context.Context, lockKey string) error
+	// Serialises every change of the staff of one event (grant, change of the end, removal, claim of an invitation), so the
+	// rules read the staff as the previous change left it. Held to the end of the transaction.
+	LockEventStaff(ctx context.Context, eventID uuid.UUID) error
 	LockEventStageRuntimeSelection(ctx context.Context, arg LockEventStageRuntimeSelectionParams) (EventStageLabRuntimeMembership, error)
 	// Locks one team challenge so an annulment serializes with submission-time
 	// scoring and single decisions (they lock the same row).
@@ -2280,6 +2305,7 @@ type Querier interface {
 	MarkLabGroupBindingsDestroyed(ctx context.Context, arg MarkLabGroupBindingsDestroyedParams) (int64, error)
 	MarkLabGroupCleanupRequestDestroyed(ctx context.Context, arg MarkLabGroupCleanupRequestDestroyedParams) (int64, error)
 	MarkPlatformSMTPUsed(ctx context.Context, arg MarkPlatformSMTPUsedParams) error
+	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
 	// A ready Lab makes the preparing team challenges of every binding that shares
 	// it ready in the same statement. Returns the number of bindings changed
 	// (0 = stale generation or repeat).
@@ -2857,6 +2883,7 @@ type Querier interface {
 	// database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
 	UpdateEventRun(ctx context.Context, arg UpdateEventRunParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg UpdateEventScoringProfileParams) (int64, error)
+	UpdateEventStaffGrantExpiry(ctx context.Context, arg UpdateEventStaffGrantExpiryParams) (int64, error)
 	UpdateEventStage(ctx context.Context, arg UpdateEventStageParams) (EventStage, error)
 	UpdateEventTeam(ctx context.Context, arg UpdateEventTeamParams) (int64, error)
 	// fields_missing is written together with the answers when known (NULL keeps it).
@@ -2895,6 +2922,7 @@ type Querier interface {
 	UpdateResourceAlarm(ctx context.Context, arg UpdateResourceAlarmParams) (int64, error)
 	UpdateResourceReservation(ctx context.Context, arg UpdateResourceReservationParams) (int64, error)
 	UpdateSiteBanner(ctx context.Context, arg UpdateSiteBannerParams) (SiteBanner, error)
+	UpdateStaffInvitationExpiry(ctx context.Context, arg UpdateStaffInvitationExpiryParams) (int64, error)
 	// content_changed marks a participant-visible change ("Updated").
 	UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeamChallengeContentParams) (int64, error)
 	UpdateTeamChallengeReadiness(ctx context.Context, arg UpdateTeamChallengeReadinessParams) (int64, error)
@@ -2969,6 +2997,8 @@ type Querier interface {
 	UpsertPlatformSignalNotificationDefault(ctx context.Context, arg UpsertPlatformSignalNotificationDefaultParams) (PlatformSignalNotificationDefault, error)
 	// Only a team task of the event may be reviewed: no row when it is not.
 	UpsertSolveIntegrityReview(ctx context.Context, arg UpsertSolveIntegrityReviewParams) (uuid.UUID, error)
+	// A second invitation for the same address, event and role renews the open one.
+	UpsertStaffInvitation(ctx context.Context, arg UpsertStaffInvitationParams) (uuid.UUID, error)
 	UpsertTeamChallengeSolve(ctx context.Context, arg UpsertTeamChallengeSolveParams) error
 	UpsertUserSetting(ctx context.Context, arg UpsertUserSettingParams) error
 	// Refuses (no row) a new table key once the person holds max_tables of them; changing a known one always works.

@@ -315,6 +315,8 @@ type (
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireManageEventFor(ctx context.Context, eventID, userID uuid.UUID, key authz.Key) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
+		// VerdictHolder: whether the event has a live jury and whether the caller holds event.verdicts.decide (requireVerdict).
+		VerdictHolder(ctx context.Context, eventID uuid.UUID) (juryExists, holds bool, err error)
 		EventKeys(ctx context.Context, eventID uuid.UUID, claims rbac.Claims) ([]authz.Key, error)
 	}
 )

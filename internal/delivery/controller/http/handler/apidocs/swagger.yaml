@@ -7702,6 +7702,105 @@ definitions:
       variable:
         type: string
     type: object
+  eventStaff.grantRequest:
+    properties:
+      Email:
+        type: string
+      Role:
+        type: string
+      Until:
+        type: string
+    required:
+    - Email
+    - Role
+    type: object
+  eventStaff.grantResponse:
+    properties:
+      Email:
+        type: string
+      Role:
+        type: string
+      Until:
+        type: string
+    type: object
+  eventStaff.itemResponse:
+    properties:
+      ChangeUntil:
+        type: boolean
+      Effect:
+        type: string
+      Email:
+        type: string
+      Expired:
+        type: boolean
+      FirstName:
+        type: string
+      GrantedAt:
+        type: string
+      GrantedBy:
+        type: string
+      GroupID:
+        type: string
+      GroupName:
+        type: string
+      ID:
+        type: string
+      Kind:
+        type: string
+      LastName:
+        type: string
+      Mailed:
+        type: boolean
+      Pending:
+        type: boolean
+      Removable:
+        type: boolean
+      Role:
+        type: string
+      Self:
+        type: boolean
+      Until:
+        type: string
+      UserID:
+        type: string
+      ValidUntil:
+        type: string
+    type: object
+  eventStaff.listResponse:
+    properties:
+      CanChange:
+        description: 'CanChange: the caller may give roles at this event.'
+        type: boolean
+      Items:
+        items:
+          $ref: '#/definitions/eventStaff.itemResponse'
+        type: array
+      JuryDecides:
+        description: 'JuryDecides: the event has a live jury, so only its holders
+          decide the cases of fair play.'
+        type: boolean
+      Mode:
+        description: 'Mode is the AUTHZ_MODE of the platform: gate, compare or keys.'
+        type: string
+      Roles:
+        items:
+          $ref: '#/definitions/eventStaff.roleResponse'
+        type: array
+    type: object
+  eventStaff.roleResponse:
+    properties:
+      Effect:
+        type: string
+      Grantable:
+        type: boolean
+      Role:
+        type: string
+    type: object
+  eventStaff.untilRequest:
+    properties:
+      Until:
+        type: string
+    type: object
   eventrender.Key:
     properties:
       KeyID:
@@ -28218,6 +28317,145 @@ paths:
           schema:
             type: string
       summary: Stream attempts journal changes (new attempts or decisions)
+      tags:
+      - events
+  /events/{id}/manage/staff:
+    get:
+      description: Effect of a row is "now" when the role already acts and "later"
+        when it is stored and acts when AUTHZ_MODE is keys; JuryDecides says that
+        the event has a jury, so only its holders decide the cases of fair play.
+      parameters:
+      - description: event
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventStaff.listResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'The staff of an event: who holds which role, until when, personally
+        or through a group, and the invitations that wait'
+      tags:
+      - events
+    post:
+      consumes:
+      - application/json
+      description: The role is given at once when the address belongs to an account
+        that can hold access, otherwise as an invitation that becomes the grant when
+        this address signs in (valid 14 days). The answer is the same in both cases.
+      parameters:
+      - description: event
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the address, the role, the end
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventStaff.grantRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/eventStaff.grantResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Give a role of the event to the person with an e-mail address
+      tags:
+      - events
+  /events/{id}/manage/staff/{staffID}:
+    delete:
+      parameters:
+      - description: event
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: grant or invitation
+        in: path
+        name: staffID
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Take a role away from a person, or withdraw an invitation
+      tags:
+      - events
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: event
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: grant or invitation
+        in: path
+        name: staffID
+        required: true
+        type: string
+      - description: the end
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/eventStaff.untilRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 'Change the end of a grant or of an invitation (null: no end)'
       tags:
       - events
   /events/{id}/manage/stages:

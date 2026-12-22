@@ -422,6 +422,10 @@ PATCH  /api/events/:id/manage/solution-attempts/:attemptID/decision | keys: even
 POST   /api/events/:id/manage/solution-attempts/annul | keys: event.verdicts.decide @ event(:id) | data: - | A.3 #366
 GET    /api/events/:id/manage/solution-attempts/export.csv | keys: event.export @ event(:id) | data: event.attempts.answers.read | A.3 #367
 GET    /api/events/:id/manage/solution-attempts/live | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | A.3 #368
+GET    /api/events/:id/manage/staff | keys: anyOf(event.staff.read,events.read) @ event(:id) | data: - | not in A.3; override: the staff page of an event (spec §7.4: /managers becomes /manage/staff; the platform key stays an alternative)
+POST   /api/events/:id/manage/staff | keys: anyOf(event.staff.update,events.staff.update) @ event(:id) | data: - | not in A.3; override: give a role of the event to an address (spec §6.4, §7.4); the use case checks the delegation rule, the owner, the person and the participant rule
+DELETE /api/events/:id/manage/staff/:staffID | keys: anyOf(event.staff.delete,events.staff.delete) @ event(:id) | data: - | not in A.3; override: take a role away or withdraw an invitation (spec §6.4, §7.4)
+PATCH  /api/events/:id/manage/staff/:staffID | keys: anyOf(event.staff.update,events.staff.update) @ event(:id) | data: - | not in A.3; override: change the end of a grant or an invitation (spec §6.5, §7.4); ending it earlier also needs the delete key, checked by the use case
 GET    /api/events/:id/manage/stages | keys: event.read @ event(:id) | data: - | A.3 #369
 POST   /api/events/:id/manage/stages | keys: event.tasks.update @ event(:id) | data: - | A.3 #370
 DELETE /api/events/:id/manage/stages/:stageID | keys: event.tasks.delete @ event(:id) | data: - | A.3 #371

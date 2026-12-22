@@ -26,6 +26,7 @@ var revocations = []struct{ method, suffix string }{
 	{http.MethodPost, "/participants/:userID/reject"},
 	{http.MethodDelete, "/manage/teams/:teamID/members/:userID"},
 	{http.MethodDelete, "/manage/teams/:teamID"},
+	{http.MethodDelete, "/manage/staff/:staffID"},
 }
 
 func isRevocation(method, route string) bool {

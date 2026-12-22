@@ -311,10 +311,41 @@ func (h *Handler) requireFairPlayRead(ctx *gin.Context) {
 	h.requireEventKey(ctx, "event.stats.sensitive.read", authz.EventStatsSensitiveRead)
 }
 
-// requireVerdict admits who decides: today the owner, write moderators and platform admins as for every manage write; under
-// AUTHZ_MODE keys only the holders of event.verdicts.decide (the jury; the owner does not hold it by default).
+// requireVerdict admits who decides (authz.VerdictAdmits): under AUTHZ_MODE keys only the holders of event.verdicts.decide
+// (the jury; the owner does not hold it by default); in the gate mode, while the event has no jury, today's gate (the owner,
+// write moderators and platform admins as for every manage write), and as soon as the event has a jury only its holders.
 func (h *Handler) requireVerdict(ctx *gin.Context) {
-	h.requireEventKey(ctx, "event.verdicts.decide", authz.EventVerdictsDecide)
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
+		return
+	}
+	jury, holds, err := h.useCase.VerdictHolder(ctx.Request.Context(), eventID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	mode := authz.ModeOf(ctx.Request.Context())
+	gateAllowed := false
+	allowed, err := authz.VerdictAdmits(mode, jury, holds, func() (bool, error) {
+		var gateErr error
+		gateAllowed, gateErr = h.gateManages(ctx, eventID, claims)
+		return gateAllowed, gateErr
+	})
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if mode == authz.ModeCompare && !jury && gateAllowed != holds {
+		authz.Disagree(ctx.Request.Context(), "event.requireVerdict", gateAllowed, holds)
+	}
+	if !allowed {
+		response.AbortWithError(ctx, eventManagerForbidden())
+	}
 }
 
 func (h *Handler) requireEventKey(ctx *gin.Context, name string, key authz.Key) {
