@@ -119,6 +119,9 @@ func expectOwnRows(repo *postgresMocks.MockQuerier, uid uuid.UUID) {
 	repo.EXPECT().ListUserSignInAttempts(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().ExportUserAdminAuditAddresses(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().ExportUserLabClientAddresses(gomock.Any(), uid).Return(nil, nil)
+	repo.EXPECT().ExportUserTheoryReads(gomock.Any(), uid).Return(nil, nil)
+	repo.EXPECT().ExportUserFairPlayReports(gomock.Any(), uuid.NullUUID{UUID: uid, Valid: true}).Return(nil, nil)
+	repo.EXPECT().ExportUserFairPlayDecisions(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().ExportUserFairplayFindings(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().ExportUserFairplayEvidence(gomock.Any(), uid).Return(nil, nil)
 	repo.EXPECT().
@@ -241,7 +244,7 @@ func TestExportQueries_AreKeyedOnTheCallerAndNameNoOnes(t *testing.T) {
 	if len(blocks) < 6 {
 		t.Fatalf("expected the six export queries, got %d", len(blocks))
 	}
-	owner := regexp.MustCompile(`(?i)WHERE\s+\w+\.user_id\s*=\s*\$1|WHERE\s+user_id\s*=\s*\$1`)
+	owner := regexp.MustCompile(`(?i)WHERE\s+\w+\.(user|author)_id\s*=\s*\$1|WHERE\s+user_id\s*=\s*\$1`)
 	people := regexp.MustCompile(
 		`(?i)\b(first_name|last_name|email|users)\b|captain_id\s+AS|invited_by|decided_by|resolved_by`,
 	)

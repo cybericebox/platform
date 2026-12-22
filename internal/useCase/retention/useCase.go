@@ -13,6 +13,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	eventAnalyticsModel "github.com/cybericebox/backend/internal/model/eventAnalytics"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -68,6 +69,9 @@ type (
 		MarkInactivityWarned(ctx context.Context, userID uuid.UUID, warnedAt time.Time) (bool, error)
 		ListInactiveAccountsToDelete(ctx context.Context, warnedBefore time.Time, batchSize int32) ([]retentionModel.WarnedAccount, error)
 		PurgeExpiredEventInvitations(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeExpiredEventSignInCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
+		PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
 		PurgeUnconfirmedAccounts(ctx context.Context, createdBefore, now time.Time, batchSize int32) (int64, error)
@@ -164,6 +168,17 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	})
 	fairplayAddresses := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeFairplayAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	// The bookkeeping of the scan goes once nothing it read is left.
+	fairplayScans := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeFairplayScanState(ctx, cut.ClientAddressesBefore, batch)
+	})
+	// Entry codes nobody used and wrong tries older than the window they are counted over.
+	entryCodes := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeExpiredEventSignInCodes(ctx, started, batch)
+	})
+	entryFailures := step(func(ctx context.Context) (int64, error) {
+		return u.store.PurgeEventSignInFailures(ctx, started.Add(-authModel.EntryCodeWindow), batch)
 	})
 	labObservations := step(func(ctx context.Context) (int64, error) {
 		// The raw rows hold clients and IPs: the participants period.
@@ -264,6 +279,9 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("audit_addresses_erased", auditAddresses).
 		Int64("lab_client_addresses", labAddresses).
 		Int64("fairplay_address_rows", fairplayAddresses).
+		Int64("fairplay_scan_states", fairplayScans).
+		Int64("event_sign_in_codes", entryCodes).
+		Int64("event_sign_in_failures", entryFailures).
 		Int64("lab_observations", labObservations).
 		Int64("lab_observations_rolled_up", rolledUpObservations).
 		Int64("lab_telemetry", labTelemetry).

@@ -59049,11 +59049,25 @@ const docTemplate = `{
                         "$ref": "#/definitions/userModel.ExportEventRole"
                     }
                 },
+                "fairPlayDecisions": {
+                    "description": "FairPlayDecisions are the decisions of the jury the person was told of: the outcome and the message, never the reason.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/userModel.ExportFairPlayDecision"
+                    }
+                },
                 "fairPlayFindings": {
                     "description": "FairPlayFindings are the fair play findings that name the person (addresses compared by the system to warn the\norganizers of shared or mismatched addresses), with the addresses behind them. Staff notes are not included.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/userModel.ExportFairPlayFinding"
+                    }
+                },
+                "fairPlayReports": {
+                    "description": "FairPlayReports are the problem reports and appeals the person wrote, with the answer their team page shows.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/userModel.ExportFairPlayReport"
                     }
                 },
                 "flagSubmissions": {
@@ -59121,6 +59135,13 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/userModel.ExportTableView"
                     }
+                },
+                "theoryReads": {
+                    "description": "TheoryReads are the theory tasks the person was marked as having read.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/userModel.ExportTheoryRead"
+                    }
                 }
             }
         },
@@ -59182,6 +59203,31 @@ const docTemplate = `{
                 }
             }
         },
+        "userModel.ExportFairPlayDecision": {
+            "type": "object",
+            "properties": {
+                "decidedAt": {
+                    "type": "string"
+                },
+                "eventID": {
+                    "type": "string"
+                },
+                "eventName": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is \"decision\" or \"revision\" (the jury changed an earlier one).",
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "description": "Outcome is \"nothing\", \"warning\", \"answer_annulled\", \"team_suspended\", \"team_excluded\" or \"person_excluded\".",
+                    "type": "string"
+                }
+            }
+        },
         "userModel.ExportFairPlayFinding": {
             "type": "object",
             "properties": {
@@ -59219,6 +59265,36 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "windowTo": {
+                    "type": "string"
+                }
+            }
+        },
+        "userModel.ExportFairPlayReport": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string"
+                },
+                "answeredAt": {
+                    "type": "string"
+                },
+                "body": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "eventID": {
+                    "type": "string"
+                },
+                "eventName": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is \"problem\" or \"appeal\".",
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }
@@ -59499,6 +59575,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "userModel.ExportTheoryRead": {
+            "type": "object",
+            "properties": {
+                "eventID": {
+                    "type": "string"
+                },
+                "eventName": {
+                    "type": "string"
+                },
+                "readAt": {
+                    "type": "string"
+                },
+                "taskName": {
                     "type": "string"
                 }
             }

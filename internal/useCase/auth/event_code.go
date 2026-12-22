@@ -14,9 +14,6 @@ import (
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 )
 
-// entryCodeWindow is the span the wrong tries are counted over.
-const entryCodeWindow = time.Minute
-
 // SetEntryCodeKeys gives the sign-in by event code its HMAC keys.
 func (u *AuthUseCase) SetEntryCodeKeys(keys authModel.EntryCodeKeys) { u.entryKeys = keys }
 
@@ -86,14 +83,14 @@ func (u *AuthUseCase) spendEventCode(ctx context.Context, in EventCodeSignIn) (u
 		}
 		now := time.Now()
 		browser, address := u.entryKeys.Mark("browser", in.Browser), u.entryKeys.Mark("address", in.Address)
-		failures, err := codes.CountFailures(txCtx, in.EventID, browser, address, now.Add(-entryCodeWindow))
+		failures, err := codes.CountFailures(txCtx, in.EventID, browser, address, now.Add(-authModel.EntryCodeWindow))
 		if err != nil {
 			return err
 		}
 		limit := limits.Get()
 		if failures.Browser >= int64(limit.EventCodePerBrowser) || failures.Address >= int64(limit.EventCodePerAddress) ||
 			failures.Event >= int64(limit.EventCodePerEvent) {
-			refusal = tooManyRequests(entryCodeWindow)
+			refusal = tooManyRequests(authModel.EntryCodeWindow)
 			return nil
 		}
 		if code, ok := authModel.NormalizeEntryCode(in.Code); ok {
