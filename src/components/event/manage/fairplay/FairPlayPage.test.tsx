@@ -103,7 +103,7 @@ describe("FairPlayPage", () => {
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
         await waitFor(() => expect(api.decide).toHaveBeenCalledWith("e1", ID(10), {Outcome: 3, Reason: "Повторно", TeamID: ID(1)}));
     });
-    it("an organiser with only attempts.update answers and opens a case, but decides nothing", async () => {
+    it("an organiser with only attempts.update opens a case of an appeal, but neither answers it nor decides", async () => {
         manager.keys = ["event.stats.sensitive.read", "event.attempts.update"];
         const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "appeal", Body: "Незгода", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {}});
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.reports.mockResolvedValue([report]);
@@ -117,7 +117,13 @@ describe("FairPlayPage", () => {
         fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
         fireEvent.click(await screen.findByText("Незгода"));
         expect(await screen.findByRole("button", {name: "Відкрити випадок"})).toBeTruthy();
-        expect(screen.getByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
+        expect(screen.queryByRole("button", {name: "Надіслати відповідь"})).toBeNull();
+        cleanup();
+        manager.keys = ["event.stats.sensitive.read", "event.verdicts.decide"];
+        mount();
+        fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
+        fireEvent.click(await screen.findByText("Незгода"));
+        expect(await screen.findByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
     });
     it("answers a report and offers a case", async () => {
         const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", ChallengeID: ID(30), Body: "Машина не стартує", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: 2, ready: 1}}});

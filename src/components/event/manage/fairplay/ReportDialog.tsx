@@ -23,8 +23,8 @@ export const machinesLine = (report: Report): string => {
 };
 
 // A report of a team: the words of the team, what the platform knows (the task, the state of the machines), one answer.
-// A problem is answered by any moderator, an appeal by the jury; «Відкрити випадок» makes a case of it.
-export function ReportDialog({report, taskNames, canAnswer, onCase, onClose}: {report: Report; taskNames: Record<string, string>; canAnswer: boolean; onCase: (caseID: string) => void; onClose: () => void}) {
+// A problem is answered by an organizer, an appeal by the jury; «Відкрити випадок» makes a case of it.
+export function ReportDialog({report, taskNames, canDecide, canProblem, onCase, onClose}: {report: Report; taskNames: Record<string, string>; canDecide: boolean; canProblem: boolean; onCase: (caseID: string) => void; onClose: () => void}) {
     const {event} = useManager();
     const eventID = event.EventID;
     const queryClient = useQueryClient();
@@ -33,7 +33,8 @@ export function ReportDialog({report, taskNames, canAnswer, onCase, onClose}: {r
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState<"" | "answer" | "case">("");
     const open = report.Status === "open";
-    const mayAnswer = canAnswer && open;
+    const mayAnswer = open && (report.Kind === "appeal" ? canDecide : canProblem);
+    const mayOpenCase = canDecide || canProblem;
     const line = machinesLine(report);
 
     async function send(formEvent: FormEvent) {
@@ -64,8 +65,8 @@ export function ReportDialog({report, taskNames, canAnswer, onCase, onClose}: {r
         finally { setBusy(""); }
     }
 
-    const footer = mayAnswer || canAnswer ? <>
-        {canAnswer && (report.OpenedCaseID
+    const footer = mayAnswer || mayOpenCase ? <>
+        {mayOpenCase && (report.OpenedCaseID
             ? <button type="button" className="ib-btn event-fairplay__foot-left" onClick={() => onCase(report.OpenedCaseID!)}>{t("manage.fairplay.goToCase")}</button>
             : <EventButton type="button" className="ib-btn event-fairplay__foot-left" busy={busy === "case"} busyLabel={t("manage.fairplay.opening")} onClick={() => void openCase()}>{t("manage.fairplay.openCase")}</EventButton>)}
         {mayAnswer && <EventButton type="submit" form="fp-answer-form" className="ib-btn ib-btn--primary" busy={busy === "answer"} busyLabel={t("common.busy.sending")}>{t("manage.fairplay.sendAnswer")}</EventButton>}
