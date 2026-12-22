@@ -16,7 +16,8 @@ import { z } from "zod"
 import { t } from "@/i18n/t"
 import { linkedFlagConflicts, ownImages } from "@/lib/linkedVariants"
 import { hintsAligned } from "@/lib/hintSync"
-import type { NormalizedVariant, OpponentDTO, SaveDraftInput, VariantDTO, Version } from "@/api/exercises/versions"
+import { MAX_STORY_BYTES, type LexicalDoc, type NormalizedVariant, type OpponentDTO, type SaveDraftInput, type VariantDTO, type Version } from "@/api/exercises/versions"
+import { richTextHasContent } from "@/lib/hintText"
 import { deliveriesOfTask } from "@/lib/editor/refs"
 import { danglingOpponentRefs } from "@/lib/editor/opponentRefs"
 import { defenderToDTO, defenderToForm, refineDefender, type DefenderForm } from "@/lib/editor/defender"
@@ -43,8 +44,12 @@ export type VariantFormValues = Omit<NormalizedVariant, "Topology" | "Tasks" | "
   Topology: TopologyFormValues
   Tasks: TaskFormValues[]
 }
+/** The module's own face: what a participant sees before its tasks. */
+export type NarrativeFormValues = { Cover: string; Story: Record<string, unknown> | null }
 export type DraftFormValues = {
   AdminNote: string
+  /** Absent only in a buffer written before the field existed: then nothing is sent and the server keeps its own. */
+  Narrative?: NarrativeFormValues
   Variants: VariantFormValues[]
 }
 
@@ -79,9 +84,17 @@ const variantSchema = z.object({
   Defender: z.custom<DefenderForm | null>().optional(),
 })
 
+const narrativeSchema = z.object({
+  Cover: z.string(),
+  Story: z.custom<Record<string, unknown> | null>().superRefine((story, ctx) => {
+    if (story && new TextEncoder().encode(JSON.stringify(story)).length > MAX_STORY_BYTES) ctx.addIssue({ code: "custom", message: t("ed.a.general.story.tooLong", { max: MAX_STORY_BYTES / 1024 }) })
+  }),
+})
+
 export const draftSchema = z
   .object({
     AdminNote: z.string(),
+    Narrative: narrativeSchema.optional(),
     Variants: z.array(variantSchema).min(1, t("admin.ex.val.variantRequired")),
   })
   .superRefine((draft, ctx) => {
@@ -162,7 +175,7 @@ export function emptyVariant(index: number): VariantFormValues {
 }
 
 export function emptyDraft(): DraftFormValues {
-  return { AdminNote: "", Variants: [emptyVariant(1)] }
+  return { AdminNote: "", Narrative: { Cover: "", Story: null }, Variants: [emptyVariant(1)] }
 }
 
 // ── Serialization: version → form → saveDraftRequest ────────────────────────────
@@ -172,6 +185,7 @@ export function toDraftFormValues(version: Version | null): DraftFormValues {
   if (!version) return emptyDraft()
   return withBaseModes({
     AdminNote: version.AdminNote,
+    Narrative: { Cover: version.Narrative?.CoverFileID ?? "", Story: (version.Narrative?.Story ?? null) as Record<string, unknown> | null },
     Variants: version.Variants.map((v, vi) => ({
       ID: v.ID,
       Index: v.Index,
@@ -226,6 +240,7 @@ export function toSaveDraftInput(values: DraftFormValues): SaveDraftInput {
   }))
   return {
     AdminNote: values.AdminNote,
+    ...(values.Narrative ? { Narrative: { CoverFileID: values.Narrative.Cover || null, Story: values.Narrative.Story && richTextHasContent(values.Narrative.Story) ? values.Narrative.Story as LexicalDoc : null } } : {}),
     Variants: variants,
   }
 }

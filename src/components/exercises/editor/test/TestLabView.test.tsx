@@ -136,6 +136,13 @@ describe("TestLabView", () => {
     expect(within(task).queryByText(/^admin\.ex\.difficulty|Легка/)).toBeNull()
   })
 
+  it("the module's story opens the first task, as the participant meets it", async () => {
+    vi.mocked(getVersion).mockResolvedValue({ Variants: [variant], Resources: null, Narrative: { CoverFileID: null, Story: { root: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", text: "Нічна зміна" }] }] } } } } as never)
+    vi.mocked(deployStatus).mockResolvedValue(ready())
+    open()
+    expect(await screen.findByText("Нічна зміна")).toBeTruthy()
+  })
+
   // The run says how a task that is not a typed value is answered; what is right is never in it.
   function openWith(type: "one" | "many" | "match", extra: Record<string, unknown>) {
     const items = (prefix: string, ...texts: string[]) => texts.map((Text, i) => ({ ID: `${prefix}${i + 1}`, Text }))
