@@ -9,6 +9,7 @@ import {MissingFieldsNotice} from "./MissingFieldsNotice";
 import {useParticipantPreview} from "./ParticipantPreview";
 import {EventNavbar} from "./EventNavigation";
 import {SiteBannerBar} from "./SiteBanners";
+import {RequirementPresentations} from "./forms/RequirementPresentations";
 import {EventFooter} from "./EventFooter";
 import {SkipLink} from "@/components/ui/SkipLink";
 import {ParticipantFrame} from "./ParticipantTower";
@@ -37,6 +38,7 @@ export function GuestShell({event, authenticated, pending = false, notice, child
     if (participant && !preview.active) return <GuestEventContext.Provider value={event}><ParticipantContext.Provider value={participant}><EventVpnProvider eventID={event.EventID} eventTag={event.Tag} enabled={vpnEnabled}><div className="event-participant-frame">
         <SkipLink />
         <SiteBannerBar eventID={event.EventID} />
+        <RequirementPresentations event={event} />
         <ParticipantFrame event={event} participant={participant}>
             {notice}<div className="event-page-content"><MissingFieldsNotice eventID={event.EventID} ownTeam={participant.ownTeam} />{children}</div>
         </ParticipantFrame>

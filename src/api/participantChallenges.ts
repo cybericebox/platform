@@ -130,7 +130,7 @@ export const blockingSchema = z.object({
     Blocks: z.array(z.string()).nullish().transform(value => value ?? []),
 });
 export type BoardBlocking = z.infer<typeof blockingSchema>;
-export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? "/forms" : `/${blocking.Slug}`;
+export const blockingHref = (blocking: BoardBlocking) => blocking.Kind === "form" ? `/forms${blocking.ID ? `?form=${encodeURIComponent(blocking.ID)}` : ""}` : `/${blocking.Slug}`;
 // The items that hold one capability back.
 export const blockingOf = (list: BoardBlocking[] | null | undefined, capability: string) => (list ?? []).filter(item => item.Blocks.includes(capability));
 // Only opened stages are sent; an upcoming one never is.

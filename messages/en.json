@@ -6403,5 +6403,10 @@
   "forms.sensitiveRetention.many": "Deleted {count} days after the event",
   "forms.backToList": "Back to the forms",
   "forms.deadlineToday": "Today until {time}",
-  "forms.deadlineTomorrow": "Tomorrow until {time}"
+  "forms.deadlineTomorrow": "Tomorrow until {time}",
+  "requirements.banner.one": "Fill in the form “{name}”",
+  "requirements.banner.many.one": "Forms to fill in: {count}",
+  "requirements.banner.many.few": "Forms to fill in: {count}",
+  "requirements.banner.many.many": "Forms to fill in: {count}",
+  "requirements.banner.open": "Fill in"
 }
