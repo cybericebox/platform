@@ -9486,21 +9486,81 @@ definitions:
     type: object
   exercise.answerDTO:
     properties:
+      Accept:
+        items:
+          type: string
+        type: array
+      Distractors:
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
       IgnoreCase:
         type: boolean
       InputHint:
         type: string
+      Left:
+        description: 'Left and Right: responses without the solution only; ignored
+          on save.'
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
+      Options:
+        description: An item without an ID gets one on save; send the ID back to keep
+          it.
+        items:
+          $ref: '#/definitions/exercise.answerOptionDTO'
+        type: array
+      Pairs:
+        items:
+          $ref: '#/definitions/exercise.answerPairDTO'
+        type: array
+      Pattern:
+        type: string
+      Right:
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
       Trim:
         type: boolean
       Type:
         enum:
         - flag
         - text
+        - one
+        - many
+        - match
         type: string
       Values:
         items:
           type: string
         type: array
+    type: object
+  exercise.answerItemDTO:
+    properties:
+      ID:
+        type: string
+      Text:
+        type: string
+    type: object
+  exercise.answerOptionDTO:
+    properties:
+      Correct:
+        type: boolean
+      ID:
+        type: string
+      Text:
+        type: string
+    type: object
+  exercise.answerPairDTO:
+    properties:
+      Left:
+        type: string
+      LeftID:
+        type: string
+      Right:
+        type: string
+      RightID:
+        type: string
     type: object
   exercise.approveProposalRequest:
     properties:
@@ -9744,6 +9804,34 @@ definitions:
       Native:
         $ref: '#/definitions/exercise.nativeSourceDTO'
       User:
+        type: string
+    type: object
+  exercise.contentDTO:
+    properties:
+      Alt:
+        type: string
+      Doc:
+        type: object
+      FileID:
+        type: string
+      Name:
+        type: string
+      Provider:
+        enum:
+        - youtube
+        - vimeo
+        type: string
+      Title:
+        type: string
+      Type:
+        enum:
+        - text
+        - image
+        - video
+        - embed
+        - file
+        type: string
+      VideoID:
         type: string
     type: object
   exercise.createExerciseRequest:
@@ -11639,8 +11727,12 @@ definitions:
       Check:
         allOf:
         - $ref: '#/definitions/exercise.checkDTO'
-        description: 'Check is what makes the task done: exactly one of Answer and
-          State.'
+        description: 'Check is what makes a practice task done: exactly one of Answer,
+          State and Reviewed.'
+      Content:
+        items:
+          $ref: '#/definitions/exercise.contentDTO'
+        type: array
       Description:
         type: object
       Difficulty:
@@ -11658,6 +11750,14 @@ definitions:
         description: |-
           Key names the task inside its variant (the task substitution of a bootstrap and Requires use it): lowercase a-z, 0-9 and _,
           starting with a letter, up to 32. Empty on save: the backend gives the task a stable one (task_<position>).
+        type: string
+      Kind:
+        description: |-
+          Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,
+          Placeholders or Hints.
+        enum:
+        - practice
+        - theory
         type: string
       Name:
         type: string

@@ -61,6 +61,10 @@ type Task struct {
 	Name        string          `json:"name"`
 	Description json.RawMessage `json:"description,omitempty"`
 	Difficulty  Difficulty      `json:"difficulty"`
+	// Kind is practice (also when absent) or theory; a theory task has Content and no difficulty, check, description,
+	// hints or placeholders.
+	Kind    TaskKind       `json:"kind,omitempty"`
+	Content []ContentBlock `json:"content,omitempty"`
 
 	// Key names the task inside its variant: {{task.<key>}} places its pinned value and Requires names tasks by it.
 	// An import and a save give a task without one a stable key (see NormalizeTaskKeys).

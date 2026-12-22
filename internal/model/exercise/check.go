@@ -51,9 +51,20 @@ const (
 	AnswerTypeFlag AnswerType = "flag"
 	// AnswerTypeText is free text.
 	AnswerTypeText AnswerType = "text"
+	// AnswerTypeOne and AnswerTypeMany are one or several of the offered options.
+	AnswerTypeOne  AnswerType = "one"
+	AnswerTypeMany AnswerType = "many"
+	// AnswerTypeMatch is a matching table: every item of the left column gets one of the right.
+	AnswerTypeMatch AnswerType = "match"
 )
 
-func (t AnswerType) Valid() bool { return t == AnswerTypeFlag || t == AnswerTypeText }
+func (t AnswerType) Valid() bool {
+	switch t {
+	case AnswerTypeFlag, AnswerTypeText, AnswerTypeOne, AnswerTypeMany, AnswerTypeMatch:
+		return true
+	}
+	return false
+}
 
 // StateMode says how long a state check runs.
 type StateMode string
@@ -99,6 +110,19 @@ type (
 		// set to false.
 		IgnoreCase bool  `json:"ignore_case,omitempty"`
 		Trim       *bool `json:"trim,omitempty"`
+
+		// Accept (text) lists every spelling that is right; Pattern (text) is a regular expression the whole answer must
+		// match. Either stands instead of Values, which keeps meaning «one is pinned per instance».
+		Accept  []string `json:"accept,omitempty"`
+		Pattern string   `json:"pattern,omitempty"`
+		// Options (one, many); Pairs and Distractors (match): extra items of the right column.
+		Options     []AnswerOption `json:"options,omitempty"`
+		Pairs       []AnswerPair   `json:"pairs,omitempty"`
+		Distractors []AnswerItem   `json:"distractors,omitempty"`
+		// Left and Right are the two columns of a matching table without the pairing: what a reader who may not see the
+		// solution gets. Never stored.
+		Left  []AnswerItem `json:"-"`
+		Right []AnswerItem `json:"-"`
 	}
 
 	// StateCheck is the check of a task by the lab: nothing is typed, the lab checks devices and the task is

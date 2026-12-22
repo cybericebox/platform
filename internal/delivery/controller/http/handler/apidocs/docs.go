@@ -47841,11 +47841,52 @@ const docTemplate = `{
         "exercise.answerDTO": {
             "type": "object",
             "properties": {
+                "Accept": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Distractors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
+                },
                 "IgnoreCase": {
                     "type": "boolean"
                 },
                 "InputHint": {
                     "type": "string"
+                },
+                "Left": {
+                    "description": "Left and Right: responses without the solution only; ignored on save.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
+                },
+                "Options": {
+                    "description": "An item without an ID gets one on save; send the ID back to keep it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerOptionDTO"
+                    }
+                },
+                "Pairs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerPairDTO"
+                    }
+                },
+                "Pattern": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
                 },
                 "Trim": {
                     "type": "boolean"
@@ -47854,7 +47895,10 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "flag",
-                        "text"
+                        "text",
+                        "one",
+                        "many",
+                        "match"
                     ]
                 },
                 "Values": {
@@ -47862,6 +47906,48 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "exercise.answerItemDTO": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerOptionDTO": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerPairDTO": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "LeftID": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                },
+                "RightID": {
+                    "type": "string"
                 }
             }
         },
@@ -48220,6 +48306,46 @@ const docTemplate = `{
                     "$ref": "#/definitions/exercise.nativeSourceDTO"
                 },
                 "User": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.contentDTO": {
+            "type": "object",
+            "properties": {
+                "Alt": {
+                    "type": "string"
+                },
+                "Doc": {
+                    "type": "object"
+                },
+                "FileID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Provider": {
+                    "type": "string",
+                    "enum": [
+                        "youtube",
+                        "vimeo"
+                    ]
+                },
+                "Title": {
+                    "type": "string"
+                },
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "image",
+                        "video",
+                        "embed",
+                        "file"
+                    ]
+                },
+                "VideoID": {
                     "type": "string"
                 }
             }
@@ -50852,12 +50978,18 @@ const docTemplate = `{
                     }
                 },
                 "Check": {
-                    "description": "Check is what makes the task done: exactly one of Answer and State.",
+                    "description": "Check is what makes a practice task done: exactly one of Answer, State and Reviewed.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.checkDTO"
                         }
                     ]
+                },
+                "Content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.contentDTO"
+                    }
                 },
                 "Description": {
                     "type": "object"
@@ -50878,6 +51010,14 @@ const docTemplate = `{
                 "Key": {
                     "description": "Key names the task inside its variant (the task substitution of a bootstrap and Requires use it): lowercase a-z, 0-9 and _,\nstarting with a letter, up to 32. Empty on save: the backend gives the task a stable one (task_\u003cposition\u003e).",
                     "type": "string"
+                },
+                "Kind": {
+                    "description": "Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,\nPlaceholders or Hints.",
+                    "type": "string",
+                    "enum": [
+                        "practice",
+                        "theory"
+                    ]
                 },
                 "Name": {
                     "type": "string"

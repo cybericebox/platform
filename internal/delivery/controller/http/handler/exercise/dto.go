@@ -327,7 +327,11 @@ type taskDTO struct {
 	Key string `json:"Key,omitempty"`
 	// Requires are the keys of the tasks of the same variant this one waits for.
 	Requires []string `json:"Requires,omitempty"`
-	// Check is what makes the task done: exactly one of Answer and State.
+	// Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,
+	// Placeholders or Hints.
+	Kind    string       `json:"Kind,omitempty" enums:"practice,theory"`
+	Content []contentDTO `json:"Content,omitempty"`
+	// Check is what makes a practice task done: exactly one of Answer, State and Reviewed.
 	Check        checkDTO         `json:"Check"`
 	Attachments  []attachmentDTO  `json:"Attachments,omitempty"`
 	Placeholders []placeholderDTO `json:"Placeholders,omitempty"`
@@ -348,16 +352,65 @@ type reviewedDTO struct {
 	InputHint           string `json:"InputHint,omitempty"`
 }
 
-// answerDTO: the participant types a value. Type is flag or text. Values: none (flag only) → a random flag per
-// instance; one → fixed; several → one is pinned per instance; "template:<pattern>" → generated. A flag value is
-// ICE{...}; a text value is free text (up to 256 characters, at most 100 values). IgnoreCase and Trim are for the
-// type text only (Trim is on when absent). Values are never sent to a reader who may not see the solution.
+// contentDTO is one block of a theory task. text: Doc (rich text); image: FileID, Alt; video: FileID, Title; file:
+// FileID, Name; embed: Provider, VideoID, Title.
+type contentDTO struct {
+	Type     string          `json:"Type" enums:"text,image,video,embed,file"`
+	Doc      json.RawMessage `json:"Doc,omitempty" swaggertype:"object"`
+	FileID   *uuid.UUID      `json:"FileID,omitempty"`
+	Name     string          `json:"Name,omitempty"`
+	Alt      string          `json:"Alt,omitempty"`
+	Title    string          `json:"Title,omitempty"`
+	Provider string          `json:"Provider,omitempty" enums:"youtube,vimeo"`
+	VideoID  string          `json:"VideoID,omitempty"`
+}
+
+// answerDTO: how a practice task is answered.
+//
+// flag: Values none → a random flag per instance; one → fixed; several → one is pinned per instance;
+// "template:<pattern>" → generated; a value is ICE{...}.
+// text: exactly one of Values (same meaning as for a flag) and Accept and/or Pattern. Accept lists every right
+// spelling; Pattern is a regular expression (RE2) the whole answer must match. IgnoreCase and Trim apply (Trim is on
+// when absent).
+// one, many: Options, with Correct on the right ones (one: exactly one; many: at least one, not all).
+// match: Pairs, and Distractors as extra items of the right column.
+//
+// A reader who may not see the solution gets no Values, Accept, Pattern, Pairs, Distractors or Correct: options come
+// without Correct, and a matching table comes as the two columns Left and Right in an order that says nothing.
 type answerDTO struct {
-	Type       string   `json:"Type"                 enums:"flag,text"`
+	Type       string   `json:"Type"                 enums:"flag,text,one,many,match"`
 	Values     []string `json:"Values,omitempty"`
 	InputHint  string   `json:"InputHint,omitempty"`
 	IgnoreCase bool     `json:"IgnoreCase,omitempty"`
 	Trim       *bool    `json:"Trim,omitempty"`
+
+	Accept  []string `json:"Accept,omitempty"`
+	Pattern string   `json:"Pattern,omitempty"`
+	// An item without an ID gets one on save; send the ID back to keep it.
+	Options     []answerOptionDTO `json:"Options,omitempty"`
+	Pairs       []answerPairDTO   `json:"Pairs,omitempty"`
+	Distractors []answerItemDTO   `json:"Distractors,omitempty"`
+	// Left and Right: responses without the solution only; ignored on save.
+	Left  []answerItemDTO `json:"Left,omitempty"`
+	Right []answerItemDTO `json:"Right,omitempty"`
+}
+
+type answerOptionDTO struct {
+	ID      *uuid.UUID `json:"ID,omitempty"`
+	Text    string     `json:"Text"`
+	Correct bool       `json:"Correct,omitempty"`
+}
+
+type answerPairDTO struct {
+	LeftID  *uuid.UUID `json:"LeftID,omitempty"`
+	Left    string     `json:"Left"`
+	RightID *uuid.UUID `json:"RightID,omitempty"`
+	Right   string     `json:"Right"`
+}
+
+type answerItemDTO struct {
+	ID   *uuid.UUID `json:"ID,omitempty"`
+	Text string     `json:"Text"`
 }
 
 // stateDTO: nothing is typed, the lab checks devices. Interval is a duration from 5s to 24h ("" = no schedule).
@@ -1095,6 +1148,8 @@ func (d taskDTO) toDomain() exerciseModel.Task {
 		Difficulty:  exerciseModel.Difficulty(d.Difficulty),
 		Key:         d.Key,
 		Requires:    d.Requires,
+		Kind:        exerciseModel.TaskKind(d.Kind),
+		Content:     contentToDomain(d.Content),
 		Check:       d.Check.toDomain(),
 	}
 	if d.ID != nil {
@@ -1135,6 +1190,7 @@ func (c checkDTO) toDomain() exerciseModel.Check {
 			IgnoreCase: a.IgnoreCase,
 			Trim:       a.Trim,
 		}
+		a.choicesToDomain(out.Answer)
 	}
 	if s := c.State; s != nil {
 		state := &exerciseModel.StateCheck{
@@ -1191,6 +1247,7 @@ func checkToDTO(c exerciseModel.Check) checkDTO {
 			IgnoreCase: a.IgnoreCase,
 			Trim:       a.Trim,
 		}
+		choicesToDTO(*a, out.Answer)
 	}
 	if s := c.State; s != nil {
 		state := &stateDTO{
@@ -1451,7 +1508,7 @@ func variantToDTO(v exerciseModel.Variant) variantDTO {
 
 func taskToDTO(t exerciseModel.Task) taskDTO {
 	out := taskDTO{
-		Name: t.Name, Description: t.Description, Difficulty: string(t.Difficulty),
+		Name: t.Name, Description: t.Description, Difficulty: string(t.Difficulty), Kind: string(t.Kind), Content: contentToDTO(t.Content),
 		Key:      t.Key,
 		Requires: t.Requires,
 		Check:    checkToDTO(t.Check),
