@@ -3,7 +3,7 @@
   "ed.d.answer.checkNamed": "Check the answer to “{name}”",
   "ed.d.answer.checking": "Checking…",
   "ed.d.answer.chooseMany": "Choose all that apply",
-  "ed.d.answer.chooseOne": "Choose one option",
+  "ed.d.answer.chooseOne": "Choose one answer",
   "ed.d.answer.choosePair": "Choose a match",
   "ed.d.answer.failed": "Could not check. Try again.",
   "ed.d.answer.foundFlag": "Flag found",
