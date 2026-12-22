@@ -260,6 +260,7 @@
   "1159": "The live screen order must list every screen of the event once",
   "1160": "Too many files of this question wait to be saved with an answer",
   "1161": "Your files for this event exceed the total size allowed",
+  "1165": "The live screen is shown by a results block of a page",
   "1201": "Participation type cannot be changed after publication",
   "1202": "Participation type is invalid",
   "1203": "Registration type is invalid",
