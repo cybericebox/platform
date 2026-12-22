@@ -560,10 +560,15 @@ func (u *Groups) requireHolds(ctx context.Context, s authz.Subject, role authz.R
 	return nil
 }
 
-// anyOf reports whether the caller holds one of the keys at the scope.
+// anyOf reports whether the caller holds one of the keys at the scope. A platform key (events.staff.update) is held at the
+// platform, whatever scope the change is made at, so it is asked there; an event key is asked at the event.
 func (u *Groups) anyOf(ctx context.Context, s authz.Subject, scope authz.Scope, keys ...authz.Key) (bool, error) {
 	for _, k := range keys {
-		held, err := u.authz.Check(ctx, s, k, scope)
+		at := scope
+		if spec, ok := authz.Lookup(k); ok && !spec.Allows(authz.ScopeEvent) {
+			at = authz.PlatformScope()
+		}
+		held, err := u.authz.Check(ctx, s, k, at)
 		if err != nil {
 			return false, platformErr(err, "Failed to check the access")
 		}
