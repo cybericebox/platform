@@ -45,6 +45,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStandRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/fairPlayCaseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/flagFilterRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/inAppTemplateRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/labAccessSyncRepo"
@@ -130,6 +131,7 @@ type IRepository interface {
 	mailRepo.Queries
 	eventActivityRepo.Queries
 	eventJournalRepo.Queries
+	fairPlayCaseRepo.Queries
 }
 
 // SignalPublisher is deliberately limited to emitting a prepared typed signal;

@@ -47,6 +47,9 @@ POST   /api/events/:id/manage/exercises/:exerciseID/team-copies/sync | event(:id
 POST   /api/events/:id/manage/exercises/:exerciseID/update | event(:id) | :exerciseID
 POST   /api/events/:id/manage/exercises/:exerciseID/update/preview | event(:id) | :exerciseID
 PUT    /api/events/:id/manage/exercises/:exerciseID/visibility | event(:id) | :exerciseID
+GET    /api/events/:id/manage/fairplay/cases/:caseId | event(:id) | :caseId
+POST   /api/events/:id/manage/fairplay/cases/:caseId/decision | event(:id) | :caseId
+POST   /api/events/:id/manage/fairplay/cases/:caseId/revision | event(:id) | :caseId
 GET    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 PUT    /api/events/:id/manage/forms/:formID | event(:id) | :formID
 GET    /api/events/:id/manage/forms/:formID/answers | event(:id) | :formID

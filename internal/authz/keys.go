@@ -175,6 +175,7 @@ const (
 	EventPreviewParticipant      Key = "event.preview.participant"
 	EventAccessAuditRead         Key = "event.access.audit.read"
 	EventJournalRead             Key = "event.journal.read"
+	EventVerdictsDecide          Key = "event.verdicts.decide"
 	EventExercisesRequest        Key = "event.exercises.request"
 	EventArchive                 Key = "event.archive"
 	EventArchivedRead            Key = "event.archived.read"
@@ -318,6 +319,7 @@ var catalogue = []KeySpec{
 	{EventPreviewParticipant, "Participant preview: open the event as a participant, test labs", event, false, false, false},
 	{EventAccessAuditRead, "Grant journal entries of this event", event, false, true, false},
 	{EventJournalRead, "The log of the organizers' actions in this event: who changed what, when, from what to what, and why", event, true, true, false},
+	{EventVerdictsDecide, "Decide the cases of fair play, annul an answer, answer an appeal: the jury only, the owner does not hold it by default", event, false, true, false},
 	{EventExercisesRequest, "See closed listable tasks at list level; request access for this event", event, false, false, false},
 	{EventArchive, "Archive this event from the event side", event, true, false, false},
 	{EventArchivedRead, "See and read this event after it is archived; event grants then count only with it, and only for E keys", event, true, true, false},

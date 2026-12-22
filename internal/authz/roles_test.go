@@ -376,6 +376,15 @@ var wantRoleKeys = map[RoleName][]Key{
 		"event.exercises.update",
 		"event.registry.images.read",
 	},
+	"event_jury": {
+		"event.read",
+		"event.scoreboard.read",
+		"event.attempts.read",
+		"event.attempts.answers.read",
+		"event.stats.sensitive.read",
+		"event.archived.read",
+		"event.verdicts.decide",
+	},
 	"event_analyst": {
 		"event.read",
 		"event.stats.read",
