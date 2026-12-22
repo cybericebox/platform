@@ -4,6 +4,8 @@ import {useEffect, useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {decideManageAttempt, getReviewQueue, type ManageAttempt} from "@/api/manageAttempts";
 import {getCurrentUser} from "@/api/clientAuth";
+import {EventRichTextView} from "@/components/event/content/EventRichTextView";
+import {useQuestionContext} from "./useQuestionContext";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
@@ -44,7 +46,7 @@ export function AnswerReview() {
     if (!queue.data) return <EventLoading event={event} />;
     return <div className="event-manage-settings event-review">
         <header className="event-manage-heading"><div className="event-review__title"><h1>{t("manage.review.title")}</h1>{queue.data.Total > 0 && <span className="ib-counter ib-counter--quiet" aria-label={t("manage.review.waiting", {count: queue.data.Total})}>{queue.data.Total}</span>}</div></header>
-        {conflict && <p className="ib-form__error event-review__conflict" role="alert">{conflict.by && conflict.by === me?.ID ? t("manage.review.decidedByYou", {time: decisionTime(conflict.at)}) : t("manage.review.decidedByOther", {time: decisionTime(conflict.at)})}</p>}
+        {conflict && <p className="ib-form__error event-review__conflict" role="alert">{conflict.by && conflict.by === me?.ID ? t("manage.review.decidedByYou", {time: decisionTime(conflict.at)}) : conflict.byName ? t("manage.review.decidedByName", {name: conflict.byName, time: decisionTime(conflict.at)}) : t("manage.review.decidedByOther", {time: decisionTime(conflict.at)})}</p>}
         {!current ? <section className="event-manage-section event-review__empty"><EmptyState message={t("manage.review.empty")} /></section>
             : <div className="event-review__grid">
                 <ReviewCard key={current.ID} attempt={current} eventID={eventID} canManage={canManage} onDecided={() => {setConflict(null); forget(current.ID);}} onConflict={info => conflicted(current.ID, info)} />
@@ -55,20 +57,42 @@ export function AnswerReview() {
     </div>;
 }
 
+// The question as it was asked, folded to four lines with «Показати все» when it is longer.
+function AskedQuestion({description, id}: {description: unknown; id: string}) {
+    const [open, setOpen] = useState(false);
+    const [long, setLong] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const element = box.current;
+        if (element) setLong(element.scrollHeight > element.clientHeight + 1);
+    }, [description, open]);
+    if (!description) return null;
+    return <div className="event-review__asked">
+        <div ref={box} id={`asked-${id}`} className={`event-review__question${open ? " is-open" : ""}`}><EventRichTextView value={description} /></div>
+        {(long || open) && <button type="button" className="event-review__more" aria-expanded={open} aria-controls={`asked-${id}`} onClick={() => setOpen(value => !value)}>{open ? t("manage.review.showLess") : t("manage.review.showAll")}</button>}
+    </div>;
+}
+
 function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attempt: ManageAttempt; eventID: string; canManage: boolean; onDecided: () => void; onConflict: (info: AlreadyDecided) => void}) {
     const [reason, setReason] = useState("");
+    // The reason field appears only when the answer is being returned: accepting needs none.
+    const [returning, setReturning] = useState(false);
     const [missing, setMissing] = useState(false);
     const [busy, setBusy] = useState<"" | "accepted" | "rejected">("");
     const heading = useRef<HTMLHeadingElement>(null);
+    const field = useRef<HTMLTextAreaElement>(null);
+    const asked = useQuestionContext(eventID, attempt.EventExerciseID, attempt.EventChallengeID);
+    const exerciseName = attempt.EventExerciseName || asked.exerciseName;
     // The next answer opens with the reading position at its start.
     useEffect(() => { heading.current?.focus({preventScroll: true}); }, []);
+    useEffect(() => { if (returning) field.current?.focus(); }, [returning]);
 
     async function decide(decision: "accepted" | "rejected") {
         if (busy) return;
-        if (decision === "rejected" && !reason.trim()) { setMissing(true); return; }
+        if (decision === "rejected" && !reason.trim()) { setMissing(true); field.current?.focus(); return; }
         setBusy(decision);
         try {
-            await decideManageAttempt(eventID, attempt.ID, decision, decision === "rejected" ? reason.trim() : t("manage.review.acceptedReason"), attempt.DecisionID);
+            await decideManageAttempt(eventID, attempt.ID, decision, decision === "rejected" ? reason.trim() : "", attempt.DecisionID);
             onDecided();
         } catch (failure) {
             const decided = alreadyDecided(failure);
@@ -79,19 +103,22 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
 
     return <section className="event-manage-section event-review__card" aria-labelledby={`review-${attempt.ID}`}>
         <h2 id={`review-${attempt.ID}`} ref={heading} tabIndex={-1}>{attempt.TeamName}</h2>
-        <p className="event-review__meta">{attempt.ChallengeName} · <span className="ib-num">{timeOf(attempt.ReceivedAt)}</span>{attempt.ParticipantName && attempt.ParticipantName !== attempt.TeamName ? ` · ${attempt.ParticipantName}` : ""}</p>
+        <p className="event-review__meta">{[exerciseName, attempt.ChallengeName].filter(Boolean).join(" · ")} · <span className="ib-num">{timeOf(attempt.ReceivedAt)}</span>{attempt.ParticipantName && attempt.ParticipantName !== attempt.TeamName ? ` · ${attempt.ParticipantName}` : ""}</p>
+        <AskedQuestion description={asked.description} id={attempt.ID} />
         {attempt.Answer === null ? <p className="event-review__answer is-hidden">{t("manage.review.noRight")}</p> : <div className="event-review__answer" tabIndex={0} role="group" aria-label={t("manage.review.answer")}>{attempt.Answer}</div>}
         <form className="event-review__form" onSubmit={submit} noValidate>
-            <div className={`ib-field${missing ? " is-invalid" : ""}`}>
+            {returning && <div className={`ib-field${missing ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor={`reason-${attempt.ID}`}>{t("manage.review.reason")}</label>
-                <textarea id={`reason-${attempt.ID}`} className="ib-input" rows={3} maxLength={REASON_MAX} value={reason} disabled={!canManage}
+                <textarea ref={field} id={`reason-${attempt.ID}`} className="ib-input" rows={3} maxLength={REASON_MAX} value={reason} disabled={!canManage}
                     aria-invalid={missing} aria-describedby={`reason-${attempt.ID}-hint${missing ? ` reason-${attempt.ID}-error` : ""}`}
                     onChange={event => {setReason(event.target.value); setMissing(false);}} />
                 <p className="ib-field__hint" id={`reason-${attempt.ID}-hint`}>{t("manage.review.reasonHint")}</p>
                 {missing && <p className="ib-field__error" id={`reason-${attempt.ID}-error`} role="alert">{t("manage.review.reasonRequired")}</p>}
-            </div>
+            </div>}
             <div className="event-review__actions">
-                <EventButton type="submit" className="ib-btn" disabled={!canManage || !!busy} busy={busy === "rejected"} busyLabel={t("common.busy.saving")}>{t("manage.review.return")}</EventButton>
+                {returning
+                    ? <EventButton type="submit" className="ib-btn" disabled={!canManage || !!busy} busy={busy === "rejected"} busyLabel={t("common.busy.saving")}>{t("manage.review.return")}</EventButton>
+                    : <button type="button" className="ib-btn" disabled={!canManage || !!busy} onClick={() => setReturning(true)}>{t("manage.review.return")}</button>}
                 <EventButton type="button" className="ib-btn ib-btn--primary" disabled={!canManage || !!busy} busy={busy === "accepted"} busyLabel={t("common.busy.saving")} onClick={() => void decide("accepted")}>{t("manage.review.accept")}</EventButton>
             </div>
         </form>

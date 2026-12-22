@@ -22,6 +22,9 @@ const attemptSchema = z.object({
     // The answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue).
     Reviewed: z.boolean().default(false),
     ReviewPending: z.boolean().default(false),
+    // Sent by the server when it knows them: the name of the big task, who gave the verdict.
+    EventExerciseName: z.string().optional(),
+    DecidedByName: z.string().optional(),
 });
 const pageSchema = z.object({Items: z.array(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
 const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
@@ -95,8 +98,9 @@ export function attemptsLiveURL(eventID: string): string | null {
 
 // seenDecisionID: the DecisionID of the answer as the person saw it; another verdict meanwhile is a 409 whose context
 // says who gave it (decided_by) and when (decided_at). Left out, a reviewed answer must still have no verdict.
+// The reason is left out when there is none (accepting an answer needs none).
 export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string, seenDecisionID?: string | null) {
-    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, Reason: reason, ...(seenDecisionID ? {SeenDecisionID: seenDecisionID} : {})});
+    return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, ...(reason ? {Reason: reason} : {}), ...(seenDecisionID ? {SeenDecisionID: seenDecisionID} : {})});
 }
 
 // The queue of the reviewer: answers to reviewed questions that have no verdict yet.
