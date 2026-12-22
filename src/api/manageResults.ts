@@ -17,7 +17,7 @@ export const freezeSchema = z.object({
     Active: z.boolean(), Applied: z.boolean().default(false),
     BannerText: z.string().default(""), BannerLevel: z.enum(bannerLevels).default("warning"),
 });
-const displaySchema = z.object({ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable()});
+const displaySchema = z.object({ChartEnabled: z.boolean(), ChartTeams: z.number().int(), RowsLimit: z.number().int().nullable(), OwnPointsHidden: z.boolean().optional()});
 const noFreeze = {Enabled: false, FrozenAt: null, FinishAt: null, OpenedAt: null, Active: false, Applied: false, BannerText: "", BannerLevel: "warning" as const};
 export const resultsSnapshotSchema = z.object({
     Revision: z.number().int(), Scoreboard: z.array(scoreboardEntrySchema), Timeline: z.array(timelineEntrySchema),
@@ -26,6 +26,10 @@ export const resultsSnapshotSchema = z.object({
     Tasks: z.number().int().optional(),
     // The full value of the published tasks, for the rings and bars of the live screen (view=live only).
     MaxPoints: z.number().int().optional(),
+    // Ready numbers about the solves for a reader who gets no solve list (a screen or a results block).
+    Facts: z.object({Solves: z.number().int(), SolvedTasks: z.number().int(), FirstSolve: timelineEntrySchema.nullish()}).nullish(),
+    // The event state the cut was made for (a screen shows its own screen per state); absent for staff.
+    Scene: z.enum(["before", "running", "frozen", "finished"]).optional(),
     Freeze: freezeSchema.default(noFreeze),
     Display: displaySchema.default({ChartEnabled: true, ChartTeams: 10, RowsLimit: null}),
 }).transform(value => ({...value, TotalTeams: value.TotalTeams ?? value.Scoreboard.length}));
@@ -33,6 +37,13 @@ export const resultsSnapshotSchema = z.object({
 export type ManageResultsSnapshot = z.output<typeof resultsSnapshotSchema>;
 export type ResultsFreeze = z.infer<typeof freezeSchema>;
 export type ResultsView = "page" | "live";
+// A reader who is not staff reads results through a results block of a
+// published page: the page decides who sees them, the block's screen what.
+export type ResultsBlockRef = {page: string; block: string};
+function blockParams(block: ResultsBlockRef | undefined, params: URLSearchParams): URLSearchParams {
+    if (block) {params.set("page", block.page); params.set("block", block.block);}
+    return params;
+}
 
 const deniedReasons: Record<number, ResultsAvailability> = {61213: "hidden", 61214: "participants_only", 61215: "not_started"};
 
@@ -50,8 +61,9 @@ function apiBase(): string {
 
 // The public snapshot. `view: "live"` is the projector screen (W9): nothing is
 // trimmed and the freeze follows the live setting.
-export async function getManageResults(eventID: string, view: ResultsView = "page"): Promise<ManageResultsSnapshot> {
-    const query = view === "live" ? "?view=live" : "";
+export async function getManageResults(eventID: string, view: ResultsView = "page", block?: ResultsBlockRef): Promise<ManageResultsSnapshot> {
+    const params = blockParams(block, new URLSearchParams(view === "live" ? {view: "live"} : {}));
+    const query = params.size ? `?${params}` : "";
     const response = await fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/results${query}`, {
         // The page polls: "no-cache" revalidates with the ETag, so an unchanged
         // snapshot is a 304 served from the browser cache.
@@ -66,27 +78,11 @@ export async function getManageResults(eventID: string, view: ResultsView = "pag
     return z.object({Data: resultsSnapshotSchema}).parse(await response.json()).Data;
 }
 
-const changesSchema = z.object({Revision: z.number().int(), Changes: z.array(z.object({Revision: z.number().int(), Kind: z.string()}).passthrough()), SnapshotRequired: z.boolean(), FreezeKey: z.string()});
-export type ResultsChanges = z.infer<typeof changesSchema>;
-
-// “Auto-refresh”: one poll of the result changes after `since` (the stream's
-// change window, without a held connection). "no-cache" revalidates with the
-// ETag, so an unchanged answer is a 304 from the browser cache.
-export async function getResultsChanges(eventID: string, since: number, freezeKey: string | null): Promise<ResultsChanges> {
-    const params = new URLSearchParams({since: String(since)});
-    if (freezeKey !== null) params.set("freeze", freezeKey);
-    const response = await fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/results/changes?${params}`, {
-        credentials: "include", cache: "no-cache", headers: {Accept: "application/json"},
-    });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
-    return z.object({Data: changesSchema}).parse(await response.json()).Data;
-}
-
 // SSE of result changes after the given snapshot revision. EventSource cannot
 // send Last-Event-ID on the first connect, so the cursor goes in the query.
-export function resultsLiveURL(eventID: string, revision: number, view: ResultsView = "page"): string | null {
+export function resultsLiveURL(eventID: string, revision: number, view: ResultsView = "page", block?: ResultsBlockRef): string | null {
     if (!apiOrigin) return null;
-    const params = new URLSearchParams({lastEventId: String(revision)});
+    const params = blockParams(block, new URLSearchParams({lastEventId: String(revision)}));
     if (view === "live") params.set("view", "live");
     return `${apiOrigin}/api/events/${encodeURIComponent(eventID)}/results/live?${params}`;
 }

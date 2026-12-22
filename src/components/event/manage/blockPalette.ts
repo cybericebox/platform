@@ -14,6 +14,7 @@ export const blockPalette: {type: PageBlockType; label: string}[] = [
     {type: "cta", label: t("manage.blocks.type.cta")},
     {type: "countdown", label: t("manage.blocks.type.countdown")},
     {type: "partners", label: t("manage.blocks.type.partners")},
+    {type: "results", label: t("manage.blocks.type.results")},
     {type: "divider", label: t("manage.blocks.type.divider")},
 ];
 
@@ -30,6 +31,7 @@ export function createPageBlock(type: PageBlockType, landing = false): ContentBl
         case "faq": return {id, type, title: "", items: [{label: "", richText: emptyRichText()}]};
         case "cta": return {id, type, title: "", text: "", action: {label: "", kind: "link", href: ""}, variant: "plain"};
         case "countdown": return {id, type, title: "", text: "", dateSource: "event", targetVariable: "", showFromSource: "none", hideAfterFinish: false, variant: "split", timerSize: "large", timerDisplay: "segments", surface: "plain"};
+        case "results": return {id, type, title: "", screenId: ""};
         case "divider": return {id, type, size: "md", line: false};
         case "partners": return {id, type, title: t("manage.blocks.default.partnersTitle"), groups: [{title: "", items: []}]};
     }

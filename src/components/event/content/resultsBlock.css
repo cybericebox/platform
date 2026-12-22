@@ -1,0 +1,6 @@
+.ib-block-results{width:100%;min-width:0}
+.ib-block-results__screen{position:relative;width:100%;overflow:hidden;border-radius:var(--ib-r-lg,12px)}
+.ib-block-results__screen>.live-canvas{position:absolute;inset:0;width:100%;height:100%}
+.ib-block-results__screen.is-stacked{aspect-ratio:auto}
+.ib-block-results__screen.is-stacked>.live-canvas{position:static;height:auto}
+.ib-block-results--loading{display:grid;place-items:center;min-height:240px}

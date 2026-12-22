@@ -47,7 +47,6 @@ export function useEventLinkOptions(eventID: string, values: Record<string, Cont
             {value: "/", label: t("manage.editor.links.home")},
             ...(landing ? documentAnchors(landing).map(item => ({value: `/#${item.anchor}`, label: t("manage.editor.links.homeAnchor", {label: item.label})})) : []),
             {value: "/challenges", label: t("manage.editor.links.challenges")},
-            {value: "/scoreboard", label: t("manage.editor.links.results")},
             {value: "/participation", label: t("manage.editor.links.participation")},
             ...(profileURL ? [{value: profileURL, label: t("manage.editor.links.profile")}] : []),
             ...(pages.data ?? []).flatMap(page => {

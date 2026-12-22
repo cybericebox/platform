@@ -161,7 +161,7 @@ describe("Overview: cards", () => {
         expect(within(leaders).getByText("Blue")).toBeTruthy();
         expect(within(leaders).getByText("Лідер")).toBeTruthy();
         expect(within(leaders).getByText("−50 б. до першого")).toBeTruthy();
-        expect(within(leaders).getByRole("link", {name: /Результати/}).getAttribute("href")).toBe("/scoreboard");
+        expect(within(leaders).getByRole("link", {name: /Результати/}).getAttribute("href")).toBe("/manage/results");
 
         const tasks = screen.getByRole("region", {name: "Завдання"});
         expect(within(tasks).getByText("3 із 8")).toBeTruthy();

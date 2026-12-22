@@ -4,6 +4,7 @@ import {useId, useRef, useState} from "react";
 import {GripVertical, Moon, X} from "lucide-react";
 import {imageUploadMessage} from "@/api/apiErrors";
 import {fitImage, fitImageMaxSide} from "@/utils/fitImage";
+import {imageIsOpaque} from "@/utils/imageOpacity";
 import {liveLogoAccept, liveLogoMaxBytes, uploadLiveLogo} from "@/api/manageLive";
 import {ManageFieldLabel} from "@/components/event/manage/ManageFieldLabel";
 import {t} from "@/i18n/t";
@@ -57,18 +58,22 @@ export function LiveLogosEditor({eventID, items, disabled, onChange}: {eventID: 
         return {...item, key: `${item.src}#${count}`};
     });
 
-    async function upload(file: File, target: string | null = null): Promise<string | null> {
+    // The file's own picture tells whether it has a background (see imageIsOpaque).
+    async function upload(file: File, target: string | null = null): Promise<{src: string; opaque: boolean} | null> {
         setBusy(true);
         setError(null);
         setErrorTarget(target);
-        try {return await uploadLiveLogo(eventID, await fitImage(file));}
+        try {
+            const fitted = await fitImage(file);
+            return {src: await uploadLiveLogo(eventID, fitted), opaque: await imageIsOpaque(fitted)};
+        }
         catch (failure) {const text = imageUploadMessage(failure, t("manage.live.logos.uploadError")); setError(text); return null;}
         finally {setBusy(false);}
     }
     async function add(file: File | null) {
         if (!file || items.length >= maxLogos) return;
-        const src = await upload(file);
-        if (src) onChange([...items, {src}]);
+        const uploaded = await upload(file);
+        if (uploaded) onChange([...items, {src: uploaded.src, ...(uploaded.opaque ? {opaque: true} : {})}]);
     }
     async function addDark(files: FileList | null) {
         const index = darkFor.current;
@@ -76,7 +81,7 @@ export function LiveLogosEditor({eventID, items, disabled, onChange}: {eventID: 
         if (darkInput.current) darkInput.current.value = "";
         if (index === null || !file) return;
         const dark = await upload(file, keyed[index]?.key ?? null);
-        if (dark) onChange(items.map((item, other) => other === index ? {...item, dark} : item));
+        if (dark) onChange(items.map((item, other) => other === index ? {...item, dark: dark.src} : item));
     }
     function move(from: number, to: number) {
         const next = [...items];
@@ -89,7 +94,7 @@ export function LiveLogosEditor({eventID, items, disabled, onChange}: {eventID: 
         {items.length ? <Sortable ids={keyed.map(item => item.key)} itemName={key => t("manage.live.logos.file", {number: keyed.findIndex(item => item.key === key) + 1})} onMove={move}>
             <ul className="event-live-logo-list">{keyed.map((item, index) => <LogoRow key={item.key} item={item} index={index} disabled={disabled} busy={busy} error={errorTarget === item.key ? error ?? undefined : undefined} errorID={`${pickerID}-dark-${index}-error`}
                 onDark={() => {darkFor.current = index; darkInput.current?.click();}}
-                onClearDark={() => onChange(items.map((other, position) => position === index ? {src: other.src} : other))}
+                onClearDark={() => onChange(items.map((other, position) => position === index ? {src: other.src, ...(other.opaque ? {opaque: true} : {})} : other))}
                 onRemove={() => onChange(items.filter((_, position) => position !== index))} />)}</ul>
         </Sortable> : <EmptyState compact message={t("manage.live.logos.empty")} />}
         <EventFilePicker id={pickerID} fileName={null} accept={liveLogoAccept} maxBytes={liveLogoMaxBytes} busy={busy} disabled={disabled || items.length >= maxLogos}

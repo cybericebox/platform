@@ -13,6 +13,7 @@ import {t} from "@/i18n/t";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSlider} from "@/components/ui/EventSlider";
 import {LiveMiniature} from "./LiveMiniature";
+import {LiveBrandSettings} from "./LiveBrandSettings";
 import {LiveField, LiveNumberInput, LiveSegmented, LiveSwitch} from "./LiveFields";
 import {liveSafeArea, liveSafeAreaOptions} from "../liveText";
 
@@ -58,11 +59,13 @@ const themes = ["dark", "light"] as const;
 const baseRatios = {"16:9": 16 / 9, "16:10": 16 / 10, "4:3": 4 / 3, "5:3": 5 / 3};
 
 // Settings of the whole screen, shown while no widget is selected.
-export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, onChange}: {
+export function LiveScreenSettings({eventID, event, layout, results, sample, nowOffset = 0, canManage, disabled, canApplyAll, onApplyAll, onChange}: {
     eventID: string; event: PublicEventInfo; layout: LiveLayout; results?: ManageResultsSnapshot; sample: boolean;
     // The theme thumbnails show the scene at the moment the canvas does.
     nowOffset?: number;
     canManage: boolean; disabled: boolean; onChange: (next: LiveLayout) => void;
+    // “Apply to all screens”: the brand of this screen goes into the drafts of the others.
+    canApplyAll: boolean; onApplyAll: () => Promise<void>;
 }) {
     const scale = Math.round(layout.screen.textScale * 100);
     const screenError = layout.screen.width < 320 || layout.screen.width > 7680 || layout.screen.height < 240 || layout.screen.height > 4320 || layout.screen.width <= layout.screen.height ? t("manage.live.validation.screen") : "";
@@ -114,5 +117,6 @@ export function LiveScreenSettings({eventID, event, layout, results, sample, now
             </LiveField>
         </div>}
         <LiveFreezeToggle eventID={eventID} canManage={canManage} />
+        <LiveBrandSettings eventID={eventID} event={event} layout={layout} disabled={disabled} canApplyAll={canApplyAll} onChange={onChange} onApplyAll={onApplyAll} />
     </div>;
 }

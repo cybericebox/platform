@@ -11,6 +11,7 @@ import {CountdownValue} from "./CountdownDisplay";
 import {ProportionalBannerImage} from "./ProportionalBannerImage";
 import {formatDateTime} from "./dateDisplay";
 import {ActionBlock, type PreviewViewer} from "./ActionBlock";
+import {ResultsBlock} from "./ResultsBlock";
 import {PartnersBlock} from "./PartnersBlock";
 import {CountdownWindow} from "./CountdownWindow";
 import {blockDataGap, countdownTarget} from "./blockDataGaps";
@@ -88,13 +89,15 @@ function bannerImageURL(source: string | undefined): string | undefined {
 }
 
 // `title` is never shown: it is a visually hidden h1 used only when no block has a heading.
-export function ContentBlocks({document, variables, title, selectedBlockId, coverImage, eventID, preview, previewViewer, imageDimensions, initialNow}: {
+export function ContentBlocks({document, variables, title, selectedBlockId, coverImage, eventID, page, preview, previewViewer, imageDimensions, initialNow}: {
     document: ContentDocument;
     variables: Record<string, Value>;
     title?: string;
     selectedBlockId?: string;
     coverImage?: string;
     eventID?: string;
+    // The slug of the page the blocks belong to (a results block reads through it); none on the landing.
+    page?: string;
     preview?: boolean;
     previewViewer?: PreviewViewer;
     imageDimensions?: ContentImageDimensions;
@@ -180,6 +183,12 @@ export function ContentBlocks({document, variables, title, selectedBlockId, cove
                 title: render(group.title, `group:${groupIndex}:title`),
                 items: group.items.map(logo => ({name: render(logo.name), imageURL: bannerImageURL(logo.imageURL) ?? "", href: logo.href})),
             }))} />;
+            if (block.type === "results") {
+                if (!eventID) return null;
+                return <section className="ib-block ib-block-results-wrap" key={block.id} id={blockElementID(block)} {...blockLayoutProps(block)} data-preview-selected={selectedBlockId === block.id || undefined}>
+                    <BlockContent constrained={block.maxWidth !== undefined}>{heading}<ResultsBlock eventID={eventID} page={page} blockID={block.id} preview={preview} /></BlockContent>
+                </section>;
+            }
             if (block.type === "divider") return <section className={`ib-block ib-block-divider${block.size === "sm" ? " ib-block-divider--sm" : block.size === "lg" ? " ib-block-divider--lg" : ""}${block.line ? " ib-block-divider--line" : ""}`} key={block.id} id={blockElementID(block)} {...blockLayoutProps(block)} data-preview-selected={selectedBlockId === block.id || undefined}><div className="ib-block__in" /></section>;
             return null;
         })}

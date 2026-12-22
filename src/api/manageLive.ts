@@ -2,7 +2,7 @@ import {z} from "zod";
 import {readRetryAfter} from "./apiErrors";
 import {ManageApiError, manageApiError} from "./manage";
 import {requireApiOrigin} from "@/utils/origins";
-import {resultsSnapshotSchema} from "./manageResults";
+import {resultsSnapshotSchema, type ResultsBlockRef} from "./manageResults";
 import {PublicEventInfoSchema} from "@/types/publicEventInfo";
 import {t} from "@/i18n/t";
 
@@ -23,6 +23,13 @@ const formatsSchema = z.record(z.string(), z.object({
 }));
 // A scene (liveScenes.ts): the canvas of one event state.
 const sceneSchema = z.object({grid: gridSchema, widgets: z.array(widgetSchema), formats: formatsSchema.optional()});
+// The look of one screen (liveBrand.ts): three colours, a picture with its
+// darkening and a logo; everything else on the screen is derived from them.
+const brandSchema = z.object({
+    background: z.string().optional(), text: z.string().optional(), accent: z.string().optional(),
+    image: z.string().optional(), shade: z.number().int().optional(), logo: z.string().optional(),
+});
+export type LiveBrand = z.output<typeof brandSchema>;
 const liveLayoutObject = z.object({
     version: z.number().int(), theme: z.enum(["dark", "light"]),
     aspect: z.enum(["16:9", "16:10", "4:3", "5:3", "custom"]),
@@ -34,6 +41,8 @@ const liveLayoutObject = z.object({
     // Results refresh on the open screen, 2–30 s; layouts stored before the
     // setting existed get the default.
     refreshSeconds: z.number().int().optional().transform(value => value || liveRefreshDefault),
+    // Absent = the screen looks as the event theme says.
+    brand: brandSchema.optional(),
     formats: formatsSchema.optional(),
     // “A separate screen for each state”: the other event states' screens; the
     // layout itself is «running». Absent = “One screen for all states”. A
@@ -201,6 +210,15 @@ export const liveScreenByLinkSchema = z.object({
 });
 export const getLiveScreenByLink = (token: string) => screenRequest("", token, liveScreenByLinkSchema);
 export type LiveScreenByLink = Awaited<ReturnType<typeof getLiveScreenByLink>>;
+// The screen of a results block of a published page, for any reader of the
+// page. The answer never carries a screen link.
+export async function getResultsBlockScreen(eventID: string, ref: ResultsBlockRef): Promise<LiveScreenByLink> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/content/pages/${encodeURIComponent(ref.page)}/results/${encodeURIComponent(ref.block)}`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+    return z.object({Data: liveScreenByLinkSchema}).parse(await response.json()).Data;
+}
 export const getLiveScreenResultsByLink = (token: string) => screenRequest("/results", token, resultsSnapshotSchema);
 export function liveScreenResultsStreamURL(token: string, revision: number, refreshSeconds: number): string {
     // EventSource cannot send headers: the stream alone takes the token in the query.
