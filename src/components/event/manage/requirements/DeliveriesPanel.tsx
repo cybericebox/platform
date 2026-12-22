@@ -3,6 +3,8 @@
 import {useMemo, useState} from "react";
 import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {MoreHorizontal} from "lucide-react";
 import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
 import {getManageGenericFormAnswers} from "@/api/manageFormResponses";
@@ -21,7 +23,7 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {t} from "@/i18n/t";
 import {formatDateTime} from "@/utils/dateTime";
-import {countStates, decisionsFor, MAX_REASON, reasonValid, stateTone, type DecisionAction} from "./requirementsModel";
+import {countStates, deadlineMatters, decisionsFor, MAX_REASON, reasonValid, stateTone, type DecisionAction} from "./requirementsModel";
 
 export const deliveriesKey = (eventID: string, formID: string) => ["event-management-form-deliveries", eventID, formID];
 
@@ -69,13 +71,13 @@ function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; f
 }
 
 // Who has answered and what the organiser decides. A requirement of a team has one row per team.
-export function DeliveriesPanel({event, formID, canDecide}: {event: PublicEventInfo; formID: string; canDecide: boolean}) {
+export function DeliveriesPanel({event, formID, canDecide, initialState}: {event: PublicEventInfo; formID: string; canDecide: boolean; initialState?: RequirementState}) {
     const eventID = event.EventID;
     const queryClient = useQueryClient();
     const key = deliveriesKey(eventID, formID);
     const rows = useQuery({queryKey: key, queryFn: () => getFormDeliveries(eventID, formID), refetchOnWindowFocus: false, refetchInterval: 30_000, placeholderData: keepPreviousData});
     const people = useQuery({queryKey: ["event-requirement-people", eventID], queryFn: () => loadPeople(eventID, true), refetchOnWindowFocus: false});
-    const [state, setState] = useState<"all" | RequirementState>("all");
+    const [state, setState] = useState<"all" | RequirementState>(initialState ?? "all");
     const [reasoning, setReasoning] = useState<{action: "return" | "waive"; row: FormDelivery} | null>(null);
     const [viewing, setViewing] = useState<FormDelivery | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
@@ -87,6 +89,8 @@ export function DeliveriesPanel({event, formID, canDecide}: {event: PublicEventI
     }, [people.data]);
     const counts = useMemo(() => countStates(rows.data ?? []), [rows.data]);
     const shown = (rows.data ?? []).filter(row => state === "all" || row.State === state);
+    const [now] = useState(() => Date.now());
+    const showDeadline = deadlineMatters(rows.data ?? [], now);
     const refresh = () => queryClient.invalidateQueries({queryKey: key, exact: true});
 
     async function decide(action: DecisionAction, row: FormDelivery, reason = "") {
@@ -111,28 +115,32 @@ export function DeliveriesPanel({event, formID, canDecide}: {event: PublicEventI
     const hasAnswer = (row: FormDelivery) => row.State === "submitted" || row.State === "accepted" || row.State === "returned";
     const tableState = rows.isPending ? "loading" : rows.isError && !rows.data ? "error" : shown.length === 0 ? "empty" : "ready";
     return <>
-        <ManageTable event={event} fit state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} label={t("manage.requirements.deliveries")}
+        <ManageTable event={event} fit cards state={tableState} loadingLabel={t("manage.requirements.deliveries.loading")} emptyMessage={t("manage.requirements.deliveries.empty")} errorMessage={t("manage.requirements.deliveries.loadFailed")} error={rows.error} onRetry={() => void rows.refetch()} label={t("manage.requirements.deliveries")}
             toolbar={<div className="requirements-toolbar">
                 <h2>{t("manage.requirements.deliveries")}</h2>
                 <EventSelect ariaLabel={t("manage.requirements.state")} value={state} options={[{value: "all", label: t("manage.requirements.state.all")}, ...requirementStates.filter(item => item !== "declined").map(item => ({value: item, label: `${t(`manage.requirements.state.${item}`)} · ${counts[item]}`}))]} onValueChange={next => setState(next as typeof state)} />
                 {counts.overdue > 0 && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdue", {count: counts.overdue})}</span>}
             </div>}
-            head={<tr><th scope="col">{t("manage.requirements.col.who")}</th><th scope="col">{t("manage.requirements.col.state")}</th><th scope="col">{t("manage.requirements.col.deadline")}</th></tr>}>
-            {shown.map(row => {
+            head={<tr><th scope="col">{t("manage.requirements.col.who")}</th><th scope="col">{t("manage.requirements.col.state")}</th><th scope="col" className="event-manage-table__actions-col"><span className="sr-only">{t("manage.requirements.col.actions")}</span></th></tr>}>
+            <tbody>{shown.map(row => {
                 const name = names(row);
                 const actions = canDecide ? decisionsFor(row.State) : [];
                 const reason = row.State === "returned" ? row.ReturnReason : row.State === "waived" ? row.WaiveReason : "";
                 return <tr key={row.TeamID ?? row.UserID}>
-                    <td>{hasAnswer(row) ? <button className="ib-link requirements-name" type="button" onClick={() => setViewing(row)} aria-label={t("manage.requirements.answers.open", {name})}>{name}</button> : name}{actions.length > 0 && <div className="requirements-actions">
+                    <td data-label={t("manage.requirements.col.who")}>{hasAnswer(row) ? <button className="ib-link requirements-name" type="button" onClick={() => setViewing(row)} aria-label={t("manage.requirements.answers.open", {name})}>{name}</button> : name}</td>
+                    <td data-label={t("manage.requirements.col.state")}><span className={`ib-tag ib-tag--sm ib-tag--${stateTone[row.State]}`}>{t(`manage.requirements.state.${row.State}`)}</span>{showDeadline && row.DeadlineAt && <small className="requirements-reason-text requirements-deadline">{t("manage.requirements.until", {date: formatDateTime(row.DeadlineAt)})}{row.Overdue && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdueOne")}</span>}</small>}{reason && <small className="requirements-reason-text">{reason}</small>}</td>
+                    <td className="event-manage-table__actions-col"><div className="event-manage-table__actions">
                         {actions.includes("accept") && <EventButton className="ib-btn ib-btn--sm ib-btn--primary" type="button" busy={busy === row.UserID} busyLabel={t("manage.requirements.accept.busy")} onClick={() => void decide("accept", row)}>{t("manage.requirements.accept")}</EventButton>}
                         {actions.includes("return") && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setReasoning({action: "return", row})}>{t("manage.requirements.return")}</button>}
-                        {actions.includes("waive") && <button className="ib-btn ib-btn--sm" type="button" onClick={() => setReasoning({action: "waive", row})}>{t("manage.requirements.waive")}</button>}
-                    </div>}</td>
-                    <td><span className={`ib-tag ib-tag--sm ib-tag--${stateTone[row.State]}`}>{t(`manage.requirements.state.${row.State}`)}</span>{reason && <small className="requirements-reason-text">{reason}</small>}</td>
-                    <td><div className="requirements-deadline">{row.DeadlineAt ? formatDateTime(row.DeadlineAt) : ""}{row.Overdue && <span className="ib-tag ib-tag--sm ib-tag--warn">{t("manage.requirements.overdueOne")}</span>}</div></td>
-                    
+                        {actions.includes("waive") && <DropdownMenu.Root>
+                            <DropdownMenu.Trigger className="ib-icon-btn ib-icon-btn--sm" type="button" aria-label={t("manage.requirements.menu", {name})}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenu.Trigger>
+                            <DropdownMenu.Portal><DropdownMenu.Content className="ib-listbox" sideOffset={6} align="end" collisionPadding={16}>
+                                <DropdownMenu.Item className="ib-listbox__opt" onSelect={() => setReasoning({action: "waive", row})}>{t("manage.requirements.waive")}</DropdownMenu.Item>
+                            </DropdownMenu.Content></DropdownMenu.Portal>
+                        </DropdownMenu.Root>}
+                    </div></td>
                 </tr>;
-            })}
+            })}</tbody>
         </ManageTable>
         {reasoning && <ReasonDialog action={reasoning.action} name={names(reasoning.row)} onClose={() => setReasoning(null)} onSend={reason => decide(reasoning.action, reasoning.row, reason)} />}
         {viewing && <AnswerDialog eventID={eventID} formID={formID} row={viewing} name={names(viewing)} onClose={() => setViewing(null)} />}

@@ -23,3 +23,7 @@
 .requirements-name:hover{text-decoration-color:currentColor}
 .requirements-actions{display:flex;flex-wrap:wrap;gap:var(--ib-2);margin-top:var(--ib-2)}
 @media(min-width:641px){.requirements .event-manage-table tbody td:first-child{min-width:380px}.requirements-actions{flex-wrap:nowrap}}
+.requirements-optional{color:var(--ib-dim);font-weight:var(--ib-w-regular)}
+.requirements .event-manage-table__actions .ib-btn{flex:none}
+.requirements .event-manage-table__actions{display:inline-flex}
+@media(min-width:641px){.requirements .event-manage-table__actions-col{text-align:right}}

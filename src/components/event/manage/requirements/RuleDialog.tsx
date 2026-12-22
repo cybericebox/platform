@@ -6,7 +6,7 @@ import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
 import {createFormRule} from "@/api/manageRequirements";
 import {getManageParticipantForm} from "@/api/manageParticipantForm";
-import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type Presentation, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
+import {gates, type AnswerConditionInput, type AnswerOp, type AudienceKind, type Gate, type ReviewMode, type RuleInput, type Subject, type Trigger} from "@/api/requirements";
 import {ManageDialog} from "@/components/event/manage/invites/ManageDialog";
 import {formFields} from "@/components/event/manage/listColumns";
 import {isoOf} from "@/components/event/manage/stagesModel";
@@ -20,11 +20,10 @@ import {audienceReady} from "./requirementsModel";
 // What the organiser can pick here; the audiences of named users and teams come with their pickers.
 const triggerOptions: Trigger[] = ["manual", "registration_open_completed", "registration_approval_submitted", "after_approval", "at_time", "event_finished"];
 const audienceOptions: AudienceKind[] = ["all_participants", "all_captains", "participants_without_team", "teams_below_size", "by_answer"];
-const presentationOptions: Presentation[] = ["task", "modal", "banner"];
 const opOptions: AnswerOp[] = ["equals", "not_equals", "present", "any"];
 
 // “New rule” of a requirement: when it appears, for whom, what it holds back, who checks it and until when.
-export function RuleDialog({eventID, formID, running, onClose, onCreated}: {eventID: string; formID: string; running: boolean; onClose: () => void; onCreated: () => Promise<void> | void}) {
+export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCreated}: {eventID: string; formID: string; running: boolean; teamEvent: boolean; onClose: () => void; onCreated: () => Promise<void> | void}) {
     const [trigger, setTrigger] = useState<Trigger>("manual");
     const [at, setAt] = useState("");
     const [kind, setKind] = useState<AudienceKind>("all_participants");
@@ -33,7 +32,6 @@ export function RuleDialog({eventID, formID, running, onClose, onCreated}: {even
     const [op, setOp] = useState<AnswerOp>("equals");
     const [value, setValue] = useState("");
     const [values, setValues] = useState("");
-    const [presentation, setPresentation] = useState<Presentation>("task");
     const [held, setHeld] = useState<Gate[]>([]);
     const [review, setReview] = useState<ReviewMode>("auto");
     const [subject, setSubject] = useState<Subject>("person");
@@ -63,7 +61,7 @@ export function RuleDialog({eventID, formID, running, onClose, onCreated}: {even
             audience.answer = answer;
         }
         return {
-            Trigger: trigger, Audience: audience, Presentation: presentation, Dismissible: false, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline,
+            Trigger: trigger, Audience: audience, Presentation: "task", Dismissible: false, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline,
             ...(trigger === "at_time" ? {At: isoOf(at)} : {}), ...(deadline ? {Deadline: isoOf(deadline)} : {}),
         };
     }
@@ -121,13 +119,12 @@ export function RuleDialog({eventID, formID, running, onClose, onCreated}: {even
                     <input id="rule-values" className="event-manage-input" value={values} onChange={event => setValues(event.target.value)} aria-invalid={(touched && !audienceOk) || undefined} />
                     {touched && !audienceOk && <p className="event-manage-validation" role="alert">{t("manage.requirements.rule.valueRequired")}</p>}</div>}
             </div>}
-            {select(t("manage.requirements.rule.show"), presentation, presentationOptions, setPresentation, option => t(`manage.requirements.presentation.${option}`))}
+            {teamEvent && radio("rule-subject", t("manage.requirements.rule.subject"), subject, ["person", "team"] as Subject[], setSubject, option => t(`manage.requirements.subject.${option}`))}
             <div className="event-manage-field"><span className="event-manage-field__label">{t("manage.requirements.rule.holds")}</span>
                 <div className="requirements-gates">{gates.map(gate => <EventCheckbox key={gate} checked={held.includes(gate)} label={t(`manage.requirements.gate.${gate}`)} onCheckedChange={on => setHeld(current => on ? [...current, gate] : current.filter(item => item !== gate))} />)}</div>
                 {held.length > 0 && running && <p className="requirements-note">{t("manage.requirements.rule.holdsRunning")}</p>}</div>
             {radio("rule-review", t("manage.requirements.rule.review"), review, ["auto", "organiser"] as ReviewMode[], setReview, option => t(`manage.requirements.review.${option}`))}
-            {radio("rule-subject", t("manage.requirements.rule.subject"), subject, ["person", "team"] as Subject[], setSubject, option => t(`manage.requirements.subject.${option}`))}
-            <div className="event-manage-field"><label htmlFor="rule-deadline">{t("manage.requirements.rule.deadline")}</label>
+            <div className="event-manage-field"><label htmlFor="rule-deadline">{t("manage.requirements.rule.deadline")} <small className="requirements-optional">({t("manage.requirements.rule.optional")})</small></label>
                 <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={setDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || undefined} aria-describedby={touched && deadlineMissing ? "rule-deadline-error" : undefined} />
                 {touched && deadlineMissing && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.deadlineRequired")}</p>}</div>
             {deadline && radio("rule-after", t("manage.requirements.rule.after"), afterDeadline, ["mark", "block"] as ("mark" | "block")[], setAfterDeadline, option => t(`manage.requirements.after.${option}`))}

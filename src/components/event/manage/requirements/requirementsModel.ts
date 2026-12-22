@@ -36,3 +36,12 @@ export function audienceReady(kind: string, belowSize: number, answerKey: string
     if (op === "any") return values.split(",").some(item => item.trim() !== "");
     return true;
 }
+
+// The deadline column is shown only when it says something: a deadline is near (two days) or past, or the rows differ.
+export function deadlineMatters(rows: FormDelivery[], now: number): boolean {
+    const dates = rows.map(row => row.DeadlineAt).filter((value): value is string => !!value);
+    if (dates.length === 0) return false;
+    if (rows.some(row => row.Overdue)) return true;
+    if (new Set(dates).size > 1 || dates.length !== rows.length) return true;
+    return dates.some(value => Date.parse(value) - now < 2 * 24 * 3600_000);
+}

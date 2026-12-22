@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 import type {FormDelivery} from "@/api/manageRequirements";
-import {audienceReady, countStates, decisionsFor, reasonValid} from "./requirementsModel";
+import {audienceReady, countStates, deadlineMatters, decisionsFor, reasonValid} from "./requirementsModel";
 
 const row = (State: FormDelivery["State"], Overdue = false) => ({State, Overdue}) as FormDelivery;
 
@@ -25,6 +25,19 @@ describe("reason", () => {
         expect(reasonValid(" ok ")).toBe(true);
         expect(reasonValid("я".repeat(1000))).toBe(true);
         expect(reasonValid("я".repeat(1001))).toBe(false);
+    });
+});
+
+describe("the deadline column", () => {
+    const at = (DeadlineAt: string | null, Overdue = false) => ({DeadlineAt, Overdue}) as FormDelivery;
+    const now = Date.parse("2026-12-20T10:00:00Z");
+    it("is shown only when a deadline is near, past or differs", () => {
+        expect(deadlineMatters([at(null), at(null)], now)).toBe(false);
+        expect(deadlineMatters([at("2026-12-30T10:00:00Z"), at("2026-12-30T10:00:00Z")], now)).toBe(false);
+        expect(deadlineMatters([at("2026-12-21T10:00:00Z"), at("2026-12-21T10:00:00Z")], now)).toBe(true);
+        expect(deadlineMatters([at("2026-12-30T10:00:00Z", true)], now)).toBe(true);
+        expect(deadlineMatters([at("2026-12-30T10:00:00Z"), at("2026-12-31T10:00:00Z")], now)).toBe(true);
+        expect(deadlineMatters([at("2026-12-30T10:00:00Z"), at(null)], now)).toBe(true);
     });
 });
 

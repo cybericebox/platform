@@ -13,7 +13,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
-import {formatDateTime} from "@/utils/dateTime";
+const shortDate = (value: string) => new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "short"}).format(new Date(value));
 import {RuleDialog} from "./RuleDialog";
 
 export const assignmentsKey = (eventID: string, formID: string) => ["event-management-form-assignments", eventID, formID];
@@ -27,7 +27,7 @@ function ruleTitle(assignment: FormAssignment): string {
 }
 
 // The rules of a requirement: when it appears, for whom, what it holds back. Switching the gates on shows what it would stop.
-export function RulesPanel({eventID, formID, canManage, running, onChanged}: {eventID: string; formID: string; canManage: boolean; running: boolean; onChanged: () => void}) {
+export function RulesPanel({eventID, formID, canManage, running, teamEvent, onChanged}: {eventID: string; formID: string; canManage: boolean; running: boolean; teamEvent: boolean; onChanged: () => void}) {
     const queryClient = useQueryClient();
     const key = assignmentsKey(eventID, formID);
     const rules = useQuery({queryKey: key, queryFn: () => getFormAssignments(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
@@ -95,15 +95,15 @@ export function RulesPanel({eventID, formID, canManage, running, onChanged}: {ev
                             {rule.Gates.map(gate => <span key={gate} className="ib-tag ib-tag--sm">{t(`manage.requirements.gate.${gate}`)}</span>)}
                             {rule.Review === "organiser" && <span className="ib-tag ib-tag--sm">{t("manage.requirements.review.organiser")}</span>}
                             {rule.Subject === "team" && <span className="ib-tag ib-tag--sm">{t("manage.requirements.subject.team")}</span>}
-                            {rule.Deadline && <span className="ib-tag ib-tag--sm">{t(rule.AfterDeadline === "block" ? "manage.requirements.deadline.block" : "manage.requirements.deadline.mark", {time: formatDateTime(rule.Deadline)})}</span>}
+                            {rule.Deadline && <span className="ib-tag ib-tag--sm">{t(rule.AfterDeadline === "block" ? "manage.requirements.deadline.block" : "manage.requirements.deadline.mark", {date: shortDate(rule.Deadline)})}</span>}
                         </div>
                     </div>
                     {rule.Gates.length > 0 && <EventSwitch className="event-manage-form__switch" checked={assignment.BlocksEnabled} disabled={!canManage || checking === assignment.ID} label={t("manage.requirements.blocks")}
                         onCheckedChange={on => void (on ? switchOn(assignment) : switchOff(assignment))} />}
                 </li>;
             })}</ul>}
-        {adding && <RuleDialog eventID={eventID} formID={formID} running={running} onClose={() => setAdding(false)} onCreated={async () => {await queryClient.invalidateQueries({queryKey: key, exact: true}); onChanged();}} />}
-        <ConfirmDialog open={confirm !== null} tone="danger" busy={busy} busyLabel={t("common.busy.saving")} error={error || undefined} onCancel={() => setConfirm(null)}
+        {adding && <RuleDialog eventID={eventID} formID={formID} running={running} teamEvent={teamEvent} onClose={() => setAdding(false)} onCreated={async () => {await queryClient.invalidateQueries({queryKey: key, exact: true}); onChanged();}} />}
+        <ConfirmDialog open={confirm !== null} busy={busy} busyLabel={t("common.busy.saving")} error={error || undefined} onCancel={() => setConfirm(null)}
             title={t("manage.requirements.blocks.title")} description={confirm ? t(confirm.changed ? "manage.requirements.blocks.changed" : "manage.requirements.blocks.impact", {people: confirm.impact.People, teams: confirm.impact.Teams}) : ""}
             confirmLabel={t("manage.requirements.blocks.confirm")} onConfirm={() => void confirmOn()} />
     </section>;

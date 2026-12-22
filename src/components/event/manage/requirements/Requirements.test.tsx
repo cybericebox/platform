@@ -36,10 +36,10 @@ const delivery = (n: number, State: string, extra = {}) => ({FormVersionID: id(8
     SubmittedAt: null, ReviewedAt: null, WaivedAt: null, ReviewedBy: null, WaivedBy: null, ReturnReason: "", WaiveReason: "", DeadlineAt: null, Overdue: false, AnsweredBy: null, TeamID: null, Members: 0, ...extra});
 const event = {EventID: id(1), StartTime: "2026-12-21T10:00:00Z"} as PublicEventInfo;
 
-function renderPanel(keys: string[] | undefined = ["event.forms.update", "event.requirements.review"]) {
+function renderPanel(keys: string[] | undefined = ["event.forms.update", "event.requirements.review"], tab: "rules" | "answers" = "answers") {
     api.people.mockResolvedValue({participants: [{UserID: id(11), Name: "Ірина", Email: "i@example.test", DisplayName: ""}, {UserID: id(12), Name: "Петро", Email: "p@example.test", DisplayName: ""}], teams: [{ID: id(50), Name: "Альфа"}]});
     render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><ManagerContext.Provider value={{event, canManage: true, canExport: false, keys}}>
-        <FormRequirements event={event} formID={FORM} canManage /></ManagerContext.Provider></QueryClientProvider>);
+        <FormRequirements event={event} formID={FORM} canManage tab={tab} /></ManagerContext.Provider></QueryClientProvider>);
 }
 
 describe("the decisions on the answers", () => {
@@ -53,9 +53,10 @@ describe("the decisions on the answers", () => {
         expect(within(of("Ірина")).getByRole("button", {name: "Прийняти"})).toBeTruthy();
         expect(within(of("Ірина")).getByRole("button", {name: "Повернути"})).toBeTruthy();
         expect(within(of("Петро")).queryByRole("button", {name: "Прийняти"})).toBeNull();
-        expect(within(of("Петро")).getByRole("button", {name: "Звільнити"})).toBeTruthy();
+        expect(within(of("Петро")).getByRole("button", {name: /Інші дії/})).toBeTruthy();
+        expect(within(of("Петро")).queryByRole("button", {name: "Прийняти"})).toBeNull();
         expect(within(of("Альфа · 3")).getByText("Нечитабельно")).toBeTruthy();
-        expect(within(of("Альфа · 3")).getByRole("button", {name: "Звільнити"})).toBeTruthy();
+        expect(within(of("Альфа · 3")).getByRole("button", {name: /Інші дії/})).toBeTruthy();
         cleanup();
         renderPanel(["event.forms.update"]);
         await screen.findByText("Ірина");
@@ -98,13 +99,13 @@ describe("switching the gates on", () => {
         api.rows.mockResolvedValue([]);
         api.impact.mockResolvedValue({People: 12, Teams: 4});
         api.blocks.mockResolvedValue(assignment(1, {BlocksEnabled: true, BlocksNow: true}));
-        renderPanel();
-        fireEvent.click(await screen.findByRole("switch", {name: "Утримує"}));
-        expect(await screen.findByText("Зупинить людей: 12, команд: 4.")).toBeTruthy();
+        renderPanel(undefined, "rules");
+        fireEvent.click(await screen.findByRole("switch", {name: "Блокує"}));
+        expect(await screen.findByText("Заблокує людей: 12, команд: 4.")).toBeTruthy();
         expect(api.blocks).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole("button", {name: "Увімкнути"}));
         await waitFor(() => expect(api.blocks).toHaveBeenCalledWith(id(1), FORM, id(1), true, 12));
-        await waitFor(() => expect((screen.getByRole("switch", {name: "Утримує"}) as HTMLInputElement).checked).toBe(true));
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Блокує"}) as HTMLInputElement).checked).toBe(true));
     });
 
     it("shows the new numbers when the count changed (71334) and asks again", async () => {
@@ -112,10 +113,10 @@ describe("switching the gates on", () => {
         api.rows.mockResolvedValue([]);
         api.impact.mockResolvedValue({People: 12, Teams: 4});
         api.blocks.mockRejectedValueOnce(new ManageApiError(409, 1334, undefined, {people: 15, teams: 5})).mockResolvedValueOnce(assignment(1, {BlocksEnabled: true}));
-        renderPanel();
-        fireEvent.click(await screen.findByRole("switch", {name: "Утримує"}));
+        renderPanel(undefined, "rules");
+        fireEvent.click(await screen.findByRole("switch", {name: "Блокує"}));
         fireEvent.click(await screen.findByRole("button", {name: "Увімкнути"}));
-        expect(await screen.findByText(/Кількість змінилася. Тепер зупинить людей: 15, команд: 5./)).toBeTruthy();
+        expect(await screen.findByText(/Кількість змінилася. Тепер заблокує людей: 15, команд: 5./)).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {name: "Увімкнути"}));
         await waitFor(() => expect(api.blocks).toHaveBeenLastCalledWith(id(1), FORM, id(1), true, 15));
     });
@@ -125,12 +126,12 @@ describe("switching the gates on", () => {
         api.rows.mockResolvedValue([]);
         let fail: (reason: unknown) => void = () => {};
         api.blocks.mockImplementation(() => new Promise((_, reject) => {fail = reject;}));
-        renderPanel();
-        fireEvent.click(await screen.findByRole("switch", {name: "Утримує"}));
-        await waitFor(() => expect((screen.getByRole("switch", {name: "Утримує"}) as HTMLInputElement).checked).toBe(false));
+        renderPanel(undefined, "rules");
+        fireEvent.click(await screen.findByRole("switch", {name: "Блокує"}));
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Блокує"}) as HTMLInputElement).checked).toBe(false));
         expect(api.blocks).toHaveBeenCalledWith(id(1), FORM, id(1), false, 0);
         fail(new ManageApiError(500));
-        await waitFor(() => expect((screen.getByRole("switch", {name: "Утримує"}) as HTMLInputElement).checked).toBe(true));
+        await waitFor(() => expect((screen.getByRole("switch", {name: "Блокує"}) as HTMLInputElement).checked).toBe(true));
     });
 });
 
@@ -139,7 +140,7 @@ describe("a new rule", () => {
         api.rules.mockResolvedValue([]);
         api.rows.mockResolvedValue([]);
         api.create.mockResolvedValue(undefined);
-        renderPanel();
+        renderPanel(undefined, "rules");
         fireEvent.click(await screen.findByRole("button", {name: "Нове правило"}));
         const dialog = await screen.findByRole("dialog");
         fireEvent.keyDown(within(dialog).getByRole("button", {name: "Кому"}), {key: "Enter"});
