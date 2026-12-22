@@ -883,7 +883,11 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 			return OwnTeamView{}, err
 		}
 	}
-	return OwnTeamView{Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, Role: *participant.TeamRole,
+	canAppeal, err := u.canAppeal(ctx, eventID, team.ID)
+	if err != nil {
+		return OwnTeamView{}, err
+	}
+	return OwnTeamView{CanAppeal: canAppeal, Formed: formedAt != nil, FormedAt: formedAt, ID: team.ID, Name: name, JoinCode: joinCode, JoinCodeExpiresAt: joinCodeExpiresAt, CaptainID: team.CaptainID, MemberCount: team.MemberCount, ExtraFields: fields, Role: *participant.TeamRole,
 		Admitted: admitted, MinTeamSize: minTeamSize, MaxTeamSize: config.MaxTeamSize,
 		MissingFields: missing, BlockingFields: blocksSubmissions(teamForm, missing), Notice: standingNotice(standingOf(team))}, nil
 }

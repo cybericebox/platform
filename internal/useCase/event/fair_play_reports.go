@@ -112,22 +112,17 @@ func (u *EventUseCase) SendFairPlayReport(ctx context.Context, eventID, userID u
 	}
 	reportContext := map[string]any{"team_id": teamID.String()}
 	if in.Kind == fairPlayCaseModel.ReportAppeal {
-		decided, decidedErr := txRepo.GetLatestDecidedFairPlayCaseOfTeam(txCtx, postgres.GetLatestDecidedFairPlayCaseOfTeamParams{EventID: eventID, TeamID: teamID})
-		if decidedErr != nil {
-			if repositoryTools.IsObjectNotFoundError(decidedErr) || errors.Is(decidedErr, pgx.ErrNoRows) {
-				return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayNoDecision.Err()
-			}
-			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(decidedErr).WithMessage("Failed to find the decision").Err()
+		decided, state, appealErr := appealOf(txCtx, txRepo, eventID, teamID)
+		if appealErr != nil {
+			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(appealErr).WithMessage("Failed to find the decision to appeal against").Err()
 		}
-		params.CaseID = uuid.NullUUID{UUID: decided.ID, Valid: true}
-		// One appeal per decision: a revision is a new decision, an answer is the end of that one.
-		sent, countErr := txRepo.CountFairPlayAppealsOfCase(txCtx, postgres.CountFairPlayAppealsOfCaseParams{InTeam: teamID, InCase: decided.ID, Since: decided.DecidedAt.Time})
-		if countErr != nil {
-			return OwnFairPlayReportView{}, model.ErrPlatform.WithError(countErr).WithMessage("Failed to count the appeals").Err()
-		}
-		if sent > 0 {
+		switch state {
+		case appealNoDecision:
+			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayNoDecision.Err()
+		case appealSent:
 			return OwnFairPlayReportView{}, fairPlayCaseModel.ErrFairPlayReportLimit.Err()
 		}
+		params.CaseID = uuid.NullUUID{UUID: decided.ID, Valid: true}
 	}
 	if in.ChallengeID != uuid.Nil {
 		// Only a task the team sees now: the answer must not tell a task that is hidden from them. "No such task" and "not for you" are one error.
@@ -389,4 +384,44 @@ func anotherJuror(ctx context.Context, repo IRepository, eventID, by uuid.UUID, 
 		}
 	}
 	return false, nil
+}
+
+// appealState is whether a team may appeal now.
+type appealState int
+
+const (
+	// appealNoDecision: no decision about the team that said anything to it ("nothing" says nothing and has nothing to appeal).
+	appealNoDecision appealState = iota
+	// appealSent: the latest decision has an appeal already (a revision is a new decision, an answer is the end of that one).
+	appealSent
+	// appealOpen: the latest decision can be appealed.
+	appealOpen
+)
+
+// appealOf is the one rule of the appeal: the sending of an appeal and the button on the page of the team both read it.
+func appealOf(ctx context.Context, repo IRepository, eventID, teamID uuid.UUID) (postgres.GetLatestDecidedFairPlayCaseOfTeamRow, appealState, error) {
+	decided, err := repo.GetLatestDecidedFairPlayCaseOfTeam(ctx, postgres.GetLatestDecidedFairPlayCaseOfTeamParams{EventID: eventID, TeamID: teamID})
+	if err != nil {
+		if repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
+			return decided, appealNoDecision, nil
+		}
+		return decided, appealNoDecision, err
+	}
+	sent, err := repo.CountFairPlayAppealsOfCase(ctx, postgres.CountFairPlayAppealsOfCaseParams{InTeam: teamID, InCase: decided.ID, Since: decided.DecidedAt.Time})
+	if err != nil {
+		return decided, appealNoDecision, err
+	}
+	if sent > 0 {
+		return decided, appealSent, nil
+	}
+	return decided, appealOpen, nil
+}
+
+// canAppeal tells the page of the team whether to show the button.
+func (u *EventUseCase) canAppeal(ctx context.Context, eventID, teamID uuid.UUID) (bool, error) {
+	_, state, err := appealOf(ctx, u.repo, eventID, teamID)
+	if err != nil {
+		return false, model.ErrPlatform.WithError(err).WithMessage("Failed to find the decision to appeal against").Err()
+	}
+	return state == appealOpen, nil
 }

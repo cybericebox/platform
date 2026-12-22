@@ -45220,6 +45220,10 @@ const docTemplate = `{
                 "BlockingFields": {
                     "type": "boolean"
                 },
+                "CanAppeal": {
+                    "description": "CanAppeal: the latest decision about the team can be appealed now; the page shows the appeal button only then.",
+                    "type": "boolean"
+                },
                 "ExtraFields": {
                     "type": "object",
                     "additionalProperties": {}

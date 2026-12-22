@@ -678,3 +678,40 @@ func TestFairPlayStatesMigrationGoesDownAndUpWithData(t *testing.T) {
 	require.False(t, dirty)
 	require.Equal(t, before, after)
 }
+
+// The button on the page of the team and the sending of an appeal read one rule.
+func TestFairPlayCanAppealAgreesWithSendingAnAppeal(t *testing.T) {
+	f := newFairPlayFixture(t)
+	ctx := context.Background()
+	canAppeal := func() bool {
+		own, err := f.uc.GetOwnTeam(ctx, f.eventID, f.redCaptain)
+		require.NoError(t, err)
+		return own.CanAppeal
+	}
+	send := func() error {
+		_, err := f.uc.SendFairPlayReport(ctx, f.eventID, f.redCaptain, event.SendFairPlayReportInput{Kind: "appeal", Body: "it was our own flag"})
+		return err
+	}
+	require.False(t, canAppeal(), "no decision yet")
+	require.ErrorIs(t, send(), fairPlayCaseModel.ErrFairPlayNoDecision.Err())
+
+	c := f.openCase(t, "ICE{blue-own-flag-0013}")
+	_, err := f.uc.DecideFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeNothing}, f.ownerID)
+	require.NoError(t, err)
+	require.False(t, canAppeal(), "\"nothing\" says nothing to the team: nothing to appeal")
+	require.ErrorIs(t, send(), fairPlayCaseModel.ErrFairPlayNoDecision.Err())
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "after all"}, f.ownerID)
+	require.NoError(t, err)
+	require.True(t, canAppeal())
+	require.NoError(t, send())
+	require.False(t, canAppeal(), "an appeal is sent against this decision")
+	require.ErrorIs(t, send(), fairPlayCaseModel.ErrFairPlayReportLimit.Err())
+
+	_, err = f.uc.ReviseFairPlayCase(ctx, f.eventID, c.ID, event.DecideFairPlayCaseInput{Outcome: fairPlayCaseModel.OutcomeWarning, Reason: "once more"}, f.ownerID)
+	require.NoError(t, err)
+	require.True(t, canAppeal(), "a revision is a new decision")
+	blue, err := f.uc.GetOwnTeam(ctx, f.eventID, f.captainID)
+	require.NoError(t, err)
+	require.False(t, blue.CanAppeal, "another team has nothing to appeal")
+}

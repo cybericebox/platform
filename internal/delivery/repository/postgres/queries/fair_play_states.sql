@@ -130,7 +130,7 @@ SELECT EXISTS (SELECT 1
 SELECT c.id, c.decided_by, c.decided_at
 FROM fair_play_cases c
          JOIN fair_play_case_teams ct ON ct.case_id = c.id
-WHERE c.event_id = sqlc.arg(event_id) AND ct.team_id = sqlc.arg(team_id) AND c.status = 'decided' AND c.team_message <> ''
+WHERE c.event_id = sqlc.arg(event_id) AND ct.team_id = sqlc.arg(team_id) AND ct.role = 'subject' AND c.status = 'decided' AND c.team_message <> ''
 ORDER BY c.decided_at DESC, c.id DESC
 LIMIT 1;
 

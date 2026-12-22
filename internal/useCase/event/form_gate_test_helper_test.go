@@ -58,6 +58,7 @@ func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQ
 	q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
 	q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil).AnyTimes()
 	q.EXPECT().GetEventTeamStanding(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingRow{}, nil).AnyTimes()
+	q.EXPECT().GetLatestDecidedFairPlayCaseOfTeam(gomock.Any(), gomock.Any()).Return(postgres.GetLatestDecidedFairPlayCaseOfTeamRow{}, pgx.ErrNoRows).AnyTimes()
 	q.EXPECT().GetEventTeamStandingForShare(gomock.Any(), gomock.Any()).Return(postgres.GetEventTeamStandingForShareRow{}, nil).AnyTimes()
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), gomock.Any()).
 		DoAndReturn(func(context.Context, postgres.HasIncompleteRequiredEventFormDeliveryParams) (bool, error) {

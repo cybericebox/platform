@@ -472,6 +472,8 @@ type OwnTeamView struct {
 	FormedAt *time.Time
 	// Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.
 	Notice string
+	// CanAppeal: the latest decision about the team can be appealed now (the rule of sending an appeal), so the page shows the button.
+	CanAppeal bool
 }
 
 type TeamView struct {

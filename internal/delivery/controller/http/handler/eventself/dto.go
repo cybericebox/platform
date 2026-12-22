@@ -868,12 +868,14 @@ type ownTeamResponse struct {
 	FormedAt *time.Time `json:"FormedAt"`
 	// Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.
 	Notice string `json:"Notice"`
+	// CanAppeal: the latest decision about the team can be appealed now; the page shows the appeal button only then.
+	CanAppeal bool `json:"CanAppeal"`
 }
 
 func toOwnTeamResponse(v eventUseCase.OwnTeamView) ownTeamResponse {
 	return ownTeamResponse{ID: v.ID, Name: v.Name, JoinCode: v.JoinCode, JoinCodeExpiresAt: v.JoinCodeExpiresAt, MemberCount: v.MemberCount, ExtraFields: v.ExtraFields, Role: int16(v.Role),
 		Admitted: v.Admitted, MinTeamSize: v.MinTeamSize, MaxTeamSize: v.MaxTeamSize,
-		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt, Notice: v.Notice}
+		MissingFields: nonNilKeys(v.MissingFields), BlockingFields: v.BlockingFields, Formed: v.Formed, FormedAt: v.FormedAt, Notice: v.Notice, CanAppeal: v.CanAppeal}
 }
 
 func hintChargeModeName(m eventConfigModel.HintChargeMode) string {
