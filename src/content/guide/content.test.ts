@@ -6,10 +6,10 @@ const textOf = (html: string) => html.replace(/<[^>]+>/g, " ")
 
 describe("LLM digest", () => {
   it("covers every section of the guide", () => {
-    for (const term of ["ТЕРМІНИ", "ЗАВДАННЯ", "ПРАПОРИ", "ПЕРЕВІРКА СТАНУ", "ПІДКАЗКИ", "ДОКУМЕНТ", "ОБРАЗИ", "АРХІВ", "ПУБЛІКАЦІЯ", "РЕКОМЕНДАЦІЇ", "НОТАТКИ", "ТОПОЛОГІЯ", "ПРАВИЛА ГЕНЕРАТОРА", "ПОМИЛКИ", "devices[]"]) {
+    for (const term of ["ТЕРМІНИ", "ЗАВДАННЯ", "ВІДПОВІДІ", "ПЕРЕВІРКА СТАНУ", "ПІДКАЗКИ", "ДОКУМЕНТ", "ОБРАЗИ", "АРХІВ", "ПУБЛІКАЦІЯ", "РЕКОМЕНДАЦІЇ", "НОТАТКИ", "ТОПОЛОГІЯ", "ПРАВИЛА ГЕНЕРАТОРА", "ПОМИЛКИ", "devices[]"]) {
       expect(llmDigest, term).toContain(term)
     }
-    for (const term of ["cib-exercise/1.0", "check", "answer", "state", "bootstrap", "access", "requires", "template", "hints", "admin_note", "image", "reverse_connections"]) expect(llmDigest, term).toContain(term)
+    for (const term of ["cib-exercise/2.0", "cib-exercise/1.0", "narrative", "theory", "content", "embed", "accept", "pattern", "options", "pairs", "distractors", "check", "answer", "state", "bootstrap", "access", "requires", "template", "hints", "admin_note", "image", "reverse_connections"]) expect(llmDigest, term).toContain(term)
     for (const kind of ["file", "directory", "process", "port", "kernel_param", "request", "permission", "custom"]) expect(llmDigest, kind).toContain(kind)
   })
 
@@ -71,6 +71,31 @@ describe("answer and state pages", () => {
     const { html } = await GUIDE_LOADERS.prapory()
     expect(html).toContain("ICE{...}")
     expect(html).toContain("Куди передається відповідь")
+  })
+})
+
+describe("the 2.0 model", () => {
+  it("names the module's levels, the cover and the story", async () => {
+    const { html } = await GUIDE_LOADERS.zavdannia()
+    for (const term of ["Обкладинка", "Легенда", "versions[].narrative.cover", "versions[].narrative.story", "cib-exercise/2.0"]) expect(html, term).toContain(term)
+  })
+
+  it("describes theory with every block and its limits", async () => {
+    const { html } = await GUIDE_LOADERS.pidzavdannia()
+    for (const term of ['id="theory"', "type: text", "type: image", "type: video", "type: embed", "type: file", "до 5 МБ", "до 50 МБ", "До 30 блоків"]) expect(html, term).toContain(term)
+  })
+
+  it("describes every kind of answer", async () => {
+    const { html } = await GUIDE_LOADERS.prapory()
+    for (const term of ["Прапор", "Короткий текст", "Одна відповідь", "Кілька відповідей", "Відповідність", "check.answer.accept", "check.answer.pattern", "check.answer.options", "check.answer.pairs", "check.answer.distractors"]) expect(html, term).toContain(term)
+  })
+
+  it("speaks of no solution texts and no human grading", async () => {
+    for (const slug of GUIDE_ORDER) {
+      const { html, lead } = await GUIDE_LOADERS[slug]()
+      expect(`${lead} ${textOf(html)}`, slug).not.toMatch(/пишуть розвʼязок|розвʼязок і коментарі|перевіряє людина|reviewed/i)
+    }
+    expect(llmDigest).not.toMatch(/розвʼязок для авторів|reviewed/)
   })
 })
 
