@@ -17,10 +17,10 @@ const all = "all";
 
 // The log of the organizers' actions: who, when, what, from what to what, and why. One component for the whole page and
 // for a slice of it (a person or a team): `fixed` pins the object, the filter bar then shows only the open filters.
-export function EventJournal({fixed = {}, bar = true}: {fixed?: Partial<Pick<JournalFilters, "objectType" | "objectID" | "actorID" | "group">>; bar?: boolean}) {
+export function EventJournal({fixed = {}, bar = true, initial = {}}: {fixed?: Partial<Pick<JournalFilters, "objectType" | "objectID" | "actorID" | "group">>; bar?: boolean; initial?: Partial<JournalFilters>}) {
     const {event} = useManager();
     const eventID = event.EventID;
-    const [chosen, setChosen] = useState<JournalFilters>(emptyJournalFilters);
+    const [chosen, setChosen] = useState<JournalFilters>(() => ({...emptyJournalFilters, ...initial}));
     const filters = useMemo<JournalFilters>(() => ({...chosen, ...Object.fromEntries(Object.entries(fixed).filter(([, value]) => value))}), [chosen, fixed]);
     const query = useInfiniteQuery({
         queryKey: ["event-journal", eventID, filters],
@@ -38,7 +38,7 @@ export function EventJournal({fixed = {}, bar = true}: {fixed?: Partial<Pick<Jou
         return next;
     }, [items, seen]);
     const {offset} = zoneLabel();
-    const filtered = !!(chosen.actorID || chosen.group || chosen.from || chosen.to);
+    const filtered = !!(chosen.actorID || chosen.group || chosen.objectType || chosen.objectID || chosen.from || chosen.to);
     const state = query.isPending ? "loading" : query.isError && !query.data ? "error" : items.length === 0 ? "empty" : "ready";
     const change = (patch: Partial<JournalFilters>) => {
         setSeen(people);

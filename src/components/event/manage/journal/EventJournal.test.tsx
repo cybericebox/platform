@@ -49,6 +49,12 @@ describe("EventJournal", () => {
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Команди"}));
         await waitFor(() => expect(api.journal).toHaveBeenLastCalledWith("e1", expect.objectContaining({group: "team"}), null));
     });
+    it("opens already narrowed by the address filters", async () => {
+        api.journal.mockResolvedValue({Items: [entry(1)], NextCursor: null});
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><EventJournal initial={{objectType: "participant", objectID: ID(5)}} /></QueryClientProvider>);
+        await screen.findByText("Марія");
+        expect(api.journal).toHaveBeenCalledWith("e1", expect.objectContaining({objectType: "participant", objectID: ID(5)}), null);
+    });
     it("says the log is empty, quietly", async () => {
         api.journal.mockResolvedValue({Items: [], NextCursor: null});
         mount();
