@@ -27,6 +27,9 @@ var eventScopedSignals = []signalModel.Type{
 	signalModel.TypeParticipantEventResultsPublished,
 	signalModel.TypeParticipantFairPlayDecision,
 	signalModel.TypeParticipantFairPlayAnswer,
+	signalModel.TypeParticipantRequirementReminder,
+	signalModel.TypeParticipantRequirementDeadlineNear,
+	signalModel.TypeParticipantRequirementOverdue,
 }
 
 // requiredEmailSignals are sent directly on every invitation (M3): their email

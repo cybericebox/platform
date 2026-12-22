@@ -1,7 +1,7 @@
 # Owner and review decisions the access spec does not show yet (tools/routekeys reads them over Appendix A.3).
 # METHOD /api/path | keys: <declaration> | data: <key,key> | reason; "+METHOD /api/path" adds a mounted route A.3 lacks.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
-# spec: cbb11fb38a74e7f1d2c226567c2596749cf39923
+# spec: 35f9d1ce82af9d89fb87fe9e82914bc2de581ad2
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
 +PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)

@@ -11573,6 +11573,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/forms/{formID}/assignments/{assignmentID}": {
+            "delete": {
+                "description": "The rule is gone: deliveries nobody answered are withdrawn, the answered ones stay readable and hold nobody.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Delete a delivery rule of a form",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "assignment ID",
+                        "name": "assignmentID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks": {
             "put": {
                 "description": "Switching on carries ExpectedPeople, the number the organizer saw in the impact; if it has changed the request is refused and the numbers now are in the error.",
@@ -11637,6 +11680,102 @@ const docTemplate = `{
                     "events"
                 ],
                 "summary": "How many people and teams a requirement would stop if it blocked now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "assignment ID",
+                        "name": "assignmentID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind": {
+            "put": {
+                "description": "One reminder before the deadline and one when it has passed, to those who have not answered; needs a deadline.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Switch the automatic reminders of a requirement",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "form ID",
+                        "name": "formID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "assignment ID",
+                        "name": "assignmentID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "remind",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.setFormAssignmentRemindRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Not those whose answer waits for a check, and not those reminded in the last hours. Answers how many were written to.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Remind the people who have not answered a requirement",
                 "parameters": [
                     {
                         "type": "string",
@@ -40568,6 +40707,14 @@ const docTemplate = `{
                 },
                 "ExpectedPeople": {
                     "type": "integer"
+                }
+            }
+        },
+        "event.setFormAssignmentRemindRequest": {
+            "type": "object",
+            "properties": {
+                "Enabled": {
+                    "type": "boolean"
                 }
             }
         },

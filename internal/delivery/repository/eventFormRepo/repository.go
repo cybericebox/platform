@@ -40,6 +40,15 @@ type Queries interface {
 	LockEventForm(context.Context, postgres.LockEventFormParams) error
 	ListEventByAnswerAudiences(context.Context, uuid.UUID) ([]postgres.ListEventByAnswerAudiencesRow, error)
 	LockEventFormDeliveryGroup(context.Context, postgres.LockEventFormDeliveryGroupParams) error
+	LockEventFormAssignmentDeliveries(context.Context, uuid.UUID) error
+	DeleteEventFormAssignment(context.Context, postgres.DeleteEventFormAssignmentParams) (int64, error)
+	WithdrawEventFormAssignmentDeliveries(context.Context, uuid.UUID) (int64, error)
+	IsEventFormAssignmentLive(context.Context, uuid.UUID) (bool, error)
+	SettleSupersededEventFormDeliveries(context.Context, postgres.SettleSupersededEventFormDeliveriesParams) (int64, error)
+	ClaimNearRequirementReminders(context.Context, postgres.ClaimNearRequirementRemindersParams) ([]postgres.ClaimNearRequirementRemindersRow, error)
+	ClaimOverdueRequirementReminders(context.Context, postgres.ClaimOverdueRequirementRemindersParams) ([]postgres.ClaimOverdueRequirementRemindersRow, error)
+	ClaimManualRequirementReminders(context.Context, postgres.ClaimManualRequirementRemindersParams) ([]postgres.ClaimManualRequirementRemindersRow, error)
+	SetEventFormAssignmentRemind(context.Context, postgres.SetEventFormAssignmentRemindParams) (int64, error)
 	AcceptEventFormDelivery(context.Context, postgres.AcceptEventFormDeliveryParams) (int64, error)
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
@@ -403,7 +412,7 @@ func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {
 	if err := json.Unmarshal(row.Gates, &gates); err != nil {
 		return Assignment{}, fmt.Errorf("decode form gates: %w", err)
 	}
-	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review), Subject: eventFormModel.Subject(row.Subject), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), Deadline: timestamptzPtr(row.DeadlineAt)}
+	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review), Subject: eventFormModel.Subject(row.Subject), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), Deadline: timestamptzPtr(row.DeadlineAt), Remind: row.Remind}
 	if row.At.Valid {
 		at := row.At.Time
 		rule.At = &at
@@ -447,7 +456,7 @@ func (r *Repository) CreateAssignment(ctx context.Context, value Assignment, inc
 	if value.Rule.At != nil {
 		scheduledAt = pgtype.Timestamptz{Time: *value.Rule.At, Valid: true}
 	}
-	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review)), DeadlineAt: timestamptzOf(value.Rule.Deadline), AfterDeadline: string(afterOrMark(value.Rule.AfterDeadline)), BlocksEnabled: value.BlocksEnabled, Subject: string(subjectOrPerson(value.Rule.Subject))})
+	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review)), DeadlineAt: timestamptzOf(value.Rule.Deadline), AfterDeadline: string(afterOrMark(value.Rule.AfterDeadline)), BlocksEnabled: value.BlocksEnabled, Subject: string(subjectOrPerson(value.Rule.Subject)), Remind: value.Rule.Remind})
 	if err != nil {
 		return Assignment{}, err
 	}
@@ -517,6 +526,85 @@ func (r *Repository) ByAnswerAudiences(ctx context.Context, eventID uuid.UUID) (
 		out = append(out, ByAnswerAudience{FormTitle: row.FormTitle, Key: row.AnswerKey})
 	}
 	return out, nil
+}
+
+// LockAssignmentDeliveries locks every delivery of a rule (in the order of user_id) until the end of the transaction.
+func (r *Repository) LockAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) error {
+	return r.q.LockEventFormAssignmentDeliveries(ctx, assignmentID)
+}
+
+// DeleteAssignment marks the rule deleted and switched off; false when it was not there or was deleted already.
+func (r *Repository) DeleteAssignment(ctx context.Context, eventID, formID, assignmentID uuid.UUID, at time.Time) (bool, error) {
+	n, err := r.q.DeleteEventFormAssignment(ctx, postgres.DeleteEventFormAssignmentParams{ID: assignmentID, EventID: eventID, FormID: formID, At: pgtype.Timestamptz{Time: at, Valid: true}})
+	return n == 1, err
+}
+
+// WithdrawAssignmentDeliveries removes the deliveries of a rule that nobody has answered and says how many went.
+func (r *Repository) WithdrawAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) (int64, error) {
+	return r.q.WithdrawEventFormAssignmentDeliveries(ctx, assignmentID)
+}
+
+// ReminderTarget is one person to remind of one requirement and what to say.
+type ReminderTarget struct {
+	UserID, EventID uuid.UUID
+	FormTitle       string
+	Deadline        *time.Time
+}
+
+// ClaimNearReminders marks and returns the deliveries whose deadline is within the window (once each).
+func (r *Repository) ClaimNearReminders(ctx context.Context, now time.Time, window time.Duration, limit int) ([]ReminderTarget, error) {
+	rows, err := r.q.ClaimNearRequirementReminders(ctx, postgres.ClaimNearRequirementRemindersParams{NowAt: pgtype.Timestamptz{Time: now, Valid: true}, WindowSeconds: int32(window / time.Second), LimitVal: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ReminderTarget, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ReminderTarget{UserID: row.UserID, EventID: row.EventID, FormTitle: row.FormTitle, Deadline: timestamptzPtr(row.DeadlineAt)})
+	}
+	return out, nil
+}
+
+// ClaimOverdueReminders marks and returns the deliveries whose deadline has passed (once each).
+func (r *Repository) ClaimOverdueReminders(ctx context.Context, now time.Time, limit int) ([]ReminderTarget, error) {
+	rows, err := r.q.ClaimOverdueRequirementReminders(ctx, postgres.ClaimOverdueRequirementRemindersParams{NowAt: pgtype.Timestamptz{Time: now, Valid: true}, LimitVal: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ReminderTarget, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ReminderTarget{UserID: row.UserID, EventID: row.EventID, FormTitle: row.FormTitle, Deadline: timestamptzPtr(row.DeadlineAt)})
+	}
+	return out, nil
+}
+
+// ClaimManualReminders marks and returns the people of a rule who have not answered and were not reminded within the interval.
+func (r *Repository) ClaimManualReminders(ctx context.Context, assignmentID uuid.UUID, now time.Time, interval time.Duration) ([]ReminderTarget, error) {
+	rows, err := r.q.ClaimManualRequirementReminders(ctx, postgres.ClaimManualRequirementRemindersParams{AssignmentID: assignmentID, NowAt: pgtype.Timestamptz{Time: now, Valid: true}, IntervalSeconds: int32(interval / time.Second)})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ReminderTarget, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, ReminderTarget{UserID: row.UserID, EventID: row.EventID, FormTitle: row.FormTitle, Deadline: timestamptzPtr(row.DeadlineAt)})
+	}
+	return out, nil
+}
+
+// SetRemind switches the automatic reminders of a rule.
+func (r *Repository) SetRemind(ctx context.Context, eventID, formID, assignmentID uuid.UUID, remind bool, at time.Time) (bool, error) {
+	n, err := r.q.SetEventFormAssignmentRemind(ctx, postgres.SetEventFormAssignmentRemindParams{ID: assignmentID, EventID: eventID, FormID: formID, Remind: remind, UpdatedAt: at})
+	return n == 1, err
+}
+
+// SettleSuperseded finishes the unfinished deliveries of older versions of the form for everybody who has finished the kept version.
+func (r *Repository) SettleSuperseded(ctx context.Context, keptVersionID uuid.UUID, at time.Time) error {
+	_, err := r.q.SettleSupersededEventFormDeliveries(ctx, postgres.SettleSupersededEventFormDeliveriesParams{KeptVersionID: keptVersionID, At: pgtype.Timestamptz{Time: at, Valid: true}})
+	return err
+}
+
+// AssignmentLive says the rule is not deleted.
+func (r *Repository) AssignmentLive(ctx context.Context, assignmentID uuid.UUID) (bool, error) {
+	return r.q.IsEventFormAssignmentLive(ctx, assignmentID)
 }
 
 // LockDeliveryGroup locks the delivery of a person and, for a requirement of a team, of every member of the team (in the

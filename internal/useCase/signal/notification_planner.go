@@ -241,6 +241,9 @@ func init() {
 		signalModel.TypeParticipantEventResultsPublished,
 		signalModel.TypeParticipantFairPlayDecision,
 		signalModel.TypeParticipantFairPlayAnswer,
+		signalModel.TypeParticipantRequirementReminder,
+		signalModel.TypeParticipantRequirementDeadlineNear,
+		signalModel.TypeParticipantRequirementOverdue,
 	} {
 		notificationTypes.RegisterSignalPayloadFiller(notificationTypes.NotificationType(typ), func(raw json.RawMessage, recipient userModel.NotificationProfile) (notificationTypes.NotificationPayload, error) {
 			vars := map[string]any{}

@@ -89,6 +89,13 @@ type Querier interface {
 	// Places a group on an agent unless it is placed already; returns the agent that holds it, so two
 	// racing callers agree on the winner.
 	ClaimLabGroupPlacement(ctx context.Context, arg ClaimLabGroupPlacementParams) (uuid.UUID, error)
+	// The reminder an organiser sends by hand: the people of one rule who have not answered, not reminded within the interval.
+	ClaimManualRequirementReminders(ctx context.Context, arg ClaimManualRequirementRemindersParams) ([]ClaimManualRequirementRemindersRow, error)
+	// The deliveries whose deadline is within the window, of requirements that ask for reminders, nobody has answered (an answer
+	// that waits for a check is not written to): each is marked at once, so a delivery is reminded once.
+	ClaimNearRequirementReminders(ctx context.Context, arg ClaimNearRequirementRemindersParams) ([]ClaimNearRequirementRemindersRow, error)
+	// The same for the deliveries whose deadline has passed, while the event still runs.
+	ClaimOverdueRequirementReminders(ctx context.Context, arg ClaimOverdueRequirementRemindersParams) ([]ClaimOverdueRequirementRemindersRow, error)
 	// Takes the pending factor for good (single use): only for the session and the token it was made for, and while it lives.
 	ClaimSecondFactorPending(ctx context.Context, arg ClaimSecondFactorPendingParams) (SecondFactorPending, error)
 	ClaimSignalHookExecution(ctx context.Context, arg ClaimSignalHookExecutionParams) (SignalHookExecution, error)
@@ -423,6 +430,8 @@ type Querier interface {
 	DeleteEventEmailTemplatesOfType(ctx context.Context, arg DeleteEventEmailTemplatesOfTypeParams) ([]uuid.UUID, error)
 	DeleteEventExercise(ctx context.Context, arg DeleteEventExerciseParams) (int64, error)
 	DeleteEventExerciseAfter(ctx context.Context, arg DeleteEventExerciseAfterParams) error
+	// The rule is gone: nothing new comes from it and nothing it delivered holds anybody.
+	DeleteEventFormAssignment(ctx context.Context, arg DeleteEventFormAssignmentParams) (int64, error)
 	// Resets an Event override: every Event row (any status) of the type goes, so
 	// the Event falls back to the platform template.
 	DeleteEventInAppTemplatesOfType(ctx context.Context, arg DeleteEventInAppTemplatesOfTypeParams) (int64, error)
@@ -1034,6 +1043,7 @@ type Querier interface {
 	// now, no row of it was uploaded at/after $2, and none of its tags is shared with another digest.
 	IsDigestCollectable(ctx context.Context, arg IsDigestCollectableParams) (pgtype.Bool, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
+	IsEventFormAssignmentLive(ctx context.Context, id uuid.UUID) (bool, error)
 	IsEventLabManualReachable(ctx context.Context, arg IsEventLabManualReachableParams) (bool, error)
 	IsEventTeamLabComplete(ctx context.Context, id uuid.UUID) (pgtype.Bool, error)
 	IsExerciseAvailableToEvent(ctx context.Context, arg IsExerciseAvailableToEventParams) (bool, error)
@@ -2187,6 +2197,9 @@ type Querier interface {
 	LockEventForTeamChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Publishing a version and giving a rule are decided on the same form: they take turns.
 	LockEventForm(ctx context.Context, arg LockEventFormParams) error
+	// Takes the row locks of every delivery of a rule, in the order of user_id (the order an answer takes them in), so a deletion
+	// and an answer take turns.
+	LockEventFormAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) error
 	// Takes the row locks of an answer or a decision: the delivery of the person and, for a requirement of a team, the
 	// deliveries of every member of the team, always in the order of user_id, so two writers never wait for each other in a circle.
 	LockEventFormDeliveryGroup(ctx context.Context, arg LockEventFormDeliveryGroupParams) error
@@ -2689,6 +2702,7 @@ type Querier interface {
 	SetEventExerciseChallengesPublished(ctx context.Context, arg SetEventExerciseChallengesPublishedParams) error
 	SetEventExerciseStage(ctx context.Context, arg SetEventExerciseStageParams) (EventExercise, error)
 	SetEventFormAssignmentBlocks(ctx context.Context, arg SetEventFormAssignmentBlocksParams) (int64, error)
+	SetEventFormAssignmentRemind(ctx context.Context, arg SetEventFormAssignmentRemindParams) (int64, error)
 	// Recompute of an event's lab telemetry rollups from the archive
 	// (docs/LAB-TRAFFIC-ACCOUNTING.md): a hold that keeps the jobs away, a reset
 	// of the derived tables and cursors, and a restore of archived raw rows.
@@ -2745,6 +2759,9 @@ type Querier interface {
 	SetPlatformSMTPProviderEnabled(ctx context.Context, arg SetPlatformSMTPProviderEnabledParams) (MailSmtpConfig, error)
 	SetResourceCalendarSettings(ctx context.Context, arg SetResourceCalendarSettingsParams) error
 	SetSessionStepUp(ctx context.Context, arg SetSessionStepUpParams) (int64, error)
+	// A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
+	// (an answer goes to the newest delivery) and nothing else would ever let them go.
+	SettleSupersededEventFormDeliveries(ctx context.Context, arg SettleSupersededEventFormDeliveriesParams) (int64, error)
 	StartErrorNotification(ctx context.Context, arg StartErrorNotificationParams) error
 	// Background imports of task archives with device images (the import job aggregate: one row per source).
 	// Records a new import of the source, or returns the row the source already has: one import per source.
@@ -2971,6 +2988,8 @@ type Querier interface {
 	WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error)
 	// An organiser waives the page for one person at the current version: who, when and why stay.
 	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)
+	// The deliveries of a deleted rule nobody has answered. Those with an answer stay.
+	WithdrawEventFormAssignmentDeliveries(ctx context.Context, assignmentID uuid.UUID) (int64, error)
 	// Closes the open cases of the engine (the rules in rules) whose key the pass no longer found: no decision, no message.
 	WithdrawFairPlayCases(ctx context.Context, arg WithdrawFairPlayCasesParams) (int64, error)
 }

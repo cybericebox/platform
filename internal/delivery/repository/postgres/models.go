@@ -432,26 +432,31 @@ type EventFormAssignment struct {
 	AfterDeadline             string             `json:"after_deadline"`
 	BlocksEnabled             bool               `json:"blocks_enabled"`
 	Subject                   string             `json:"subject"`
+	Remind                    bool               `json:"remind"`
+	DeletedAt                 pgtype.Timestamptz `json:"deleted_at"`
 }
 
 type EventFormDelivery struct {
-	FormVersionID uuid.UUID          `json:"form_version_id"`
-	UserID        uuid.UUID          `json:"user_id"`
-	AssignmentID  uuid.UUID          `json:"assignment_id"`
-	Presentation  string             `json:"presentation"`
-	Dismissible   bool               `json:"dismissible"`
-	Gates         []byte             `json:"gates"`
-	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
-	CreatedAt     time.Time          `json:"created_at"`
-	State         string             `json:"state"`
-	SubmittedAt   pgtype.Timestamptz `json:"submitted_at"`
-	ReviewedBy    uuid.NullUUID      `json:"reviewed_by"`
-	ReviewedAt    pgtype.Timestamptz `json:"reviewed_at"`
-	ReturnReason  pgtype.Text        `json:"return_reason"`
-	WaivedBy      uuid.NullUUID      `json:"waived_by"`
-	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
-	WaiveReason   pgtype.Text        `json:"waive_reason"`
-	AnsweredBy    uuid.NullUUID      `json:"answered_by"`
+	FormVersionID     uuid.UUID          `json:"form_version_id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	AssignmentID      uuid.UUID          `json:"assignment_id"`
+	Presentation      string             `json:"presentation"`
+	Dismissible       bool               `json:"dismissible"`
+	Gates             []byte             `json:"gates"`
+	CompletedAt       pgtype.Timestamptz `json:"completed_at"`
+	CreatedAt         time.Time          `json:"created_at"`
+	State             string             `json:"state"`
+	SubmittedAt       pgtype.Timestamptz `json:"submitted_at"`
+	ReviewedBy        uuid.NullUUID      `json:"reviewed_by"`
+	ReviewedAt        pgtype.Timestamptz `json:"reviewed_at"`
+	ReturnReason      pgtype.Text        `json:"return_reason"`
+	WaivedBy          uuid.NullUUID      `json:"waived_by"`
+	WaivedAt          pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason       pgtype.Text        `json:"waive_reason"`
+	AnsweredBy        uuid.NullUUID      `json:"answered_by"`
+	NearRemindedAt    pgtype.Timestamptz `json:"near_reminded_at"`
+	OverdueRemindedAt pgtype.Timestamptz `json:"overdue_reminded_at"`
+	RemindedAt        pgtype.Timestamptz `json:"reminded_at"`
 }
 
 type EventFormVersion struct {

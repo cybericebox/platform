@@ -129,13 +129,13 @@ ORDER BY answer.submitted_at DESC, answer.user_id ASC;
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
     presentation, dismissible, gates, at, enabled, created_at, updated_at, review,
-    deadline_at, after_deadline, blocks_enabled, subject
+    deadline_at, after_deadline, blocks_enabled, subject, remind
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(form_id), sqlc.arg(trigger), sqlc.arg(audience),
     sqlc.arg(include_future_participants), sqlc.arg(presentation), sqlc.arg(dismissible),
     sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review),
-    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled), sqlc.arg(subject)
+    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled), sqlc.arg(subject), sqlc.arg(remind)
 )
 RETURNING *;
 
@@ -164,7 +164,7 @@ SELECT delivery.*, form.id AS form_id, form.title, form.enabled AS form_enabled,
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 JOIN event_forms form ON form.id = version.form_id
-JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
+JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
@@ -198,6 +198,7 @@ FROM event_form_assignments assignment
          JOIN event_forms form ON form.id = assignment.form_id
 WHERE assignment.event_id = sqlc.arg(event_id)
   AND assignment.audience ->> 'kind' = 'by_answer'
+  AND assignment.deleted_at IS NULL
 ORDER BY form.title, assignment.created_at;
 
 -- name: LockEventFormDeliveryGroup :exec
@@ -337,7 +338,7 @@ SELECT EXISTS (
     FROM event_form_deliveries delivery
     JOIN event_form_versions version ON version.id = delivery.form_version_id
     JOIN event_forms form ON form.id = version.form_id
-    JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
+    JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
     WHERE version.event_id = sqlc.arg(event_id)
       AND delivery.user_id = sqlc.arg(user_id)
       AND delivery.completed_at IS NULL
@@ -367,7 +368,7 @@ SELECT form.id AS form_id, form.title, delivery.gates
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
          JOIN event_forms form ON form.id = version.form_id
-         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id
+         JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
 WHERE version.event_id = sqlc.arg(event_id)
   AND delivery.user_id = sqlc.arg(user_id)
   AND delivery.completed_at IS NULL
@@ -383,6 +384,7 @@ SELECT assignment.*
 FROM event_form_assignments assignment
 WHERE assignment.event_id = sqlc.arg(event_id)
   AND assignment.form_id = sqlc.arg(form_id)
+  AND assignment.deleted_at IS NULL
 ORDER BY assignment.created_at ASC, assignment.id ASC;
 
 -- name: GetEventFormAssignmentOfForm :one
@@ -390,7 +392,8 @@ SELECT assignment.*
 FROM event_form_assignments assignment
 WHERE assignment.id = sqlc.arg(id)
   AND assignment.event_id = sqlc.arg(event_id)
-  AND assignment.form_id = sqlc.arg(form_id);
+  AND assignment.form_id = sqlc.arg(form_id)
+  AND assignment.deleted_at IS NULL;
 
 -- name: CountEventFormAssignmentImpact :one
 -- Who the requirement would stop if it blocked now: the admitted people whose delivery still holds, and their teams.
@@ -409,7 +412,59 @@ SET blocks_enabled = sqlc.arg(blocks_enabled),
     updated_at     = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id)
-  AND form_id = sqlc.arg(form_id);
+  AND form_id = sqlc.arg(form_id)
+  AND deleted_at IS NULL;
+
+-- name: LockEventFormAssignmentDeliveries :exec
+-- Takes the row locks of every delivery of a rule, in the order of user_id (the order an answer takes them in), so a deletion
+-- and an answer take turns.
+SELECT d.user_id
+FROM event_form_deliveries d
+WHERE d.assignment_id = sqlc.arg(assignment_id)
+ORDER BY d.user_id
+FOR UPDATE OF d;
+
+-- name: DeleteEventFormAssignment :execrows
+-- The rule is gone: nothing new comes from it and nothing it delivered holds anybody.
+UPDATE event_form_assignments
+SET deleted_at = sqlc.arg(at),
+    enabled    = false,
+    updated_at = sqlc.arg(at)
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND form_id = sqlc.arg(form_id)
+  AND deleted_at IS NULL;
+
+-- name: WithdrawEventFormAssignmentDeliveries :execrows
+-- The deliveries of a deleted rule nobody has answered. Those with an answer stay.
+DELETE
+FROM event_form_deliveries
+WHERE assignment_id = sqlc.arg(assignment_id)
+  AND state = 'pending';
+
+-- name: SettleSupersededEventFormDeliveries :execrows
+-- A person who has finished a newer version of a form is finished with the older ones: they could not answer them any more
+-- (an answer goes to the newest delivery) and nothing else would ever let them go.
+UPDATE event_form_deliveries older
+SET state         = 'accepted',
+    completed_at  = sqlc.arg(at),
+    return_reason = NULL
+FROM event_form_versions older_version,
+     event_form_versions kept_version,
+     event_form_deliveries kept
+WHERE older_version.id = older.form_version_id
+  AND kept_version.id = sqlc.arg(kept_version_id)
+  AND kept.form_version_id = kept_version.id
+  AND kept.user_id = older.user_id
+  AND kept.completed_at IS NOT NULL
+  AND older_version.form_id = kept_version.form_id
+  AND older_version.version < kept_version.version
+  AND older.completed_at IS NULL;
+
+-- name: IsEventFormAssignmentLive :one
+SELECT (deleted_at IS NULL)::boolean AS live
+FROM event_form_assignments
+WHERE id = sqlc.arg(id);
 
 -- name: ListEventRegistrationSensitiveKeys :many
 -- The keys of the sensitive questions of every version of the registration form of the event.
@@ -487,3 +542,87 @@ WHERE d.form_version_id = sqlc.arg(form_version_id)
   AND s.user_id <> d.user_id
   AND s.state <> 'pending'
   AND d.state = 'pending';
+
+-- name: ClaimNearRequirementReminders :many
+-- The deliveries whose deadline is within the window, of requirements that ask for reminders, nobody has answered (an answer
+-- that waits for a check is not written to): each is marked at once, so a delivery is reminded once.
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN events event ON event.id = version.event_id
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.remind
+               AND assignment.deadline_at IS NOT NULL
+               AND assignment.deadline_at > sqlc.arg(now_at)
+               AND assignment.deadline_at <= sqlc.arg(now_at)::timestamptz + make_interval(secs => sqlc.arg(window_seconds)::int)
+               AND delivery.state IN ('pending', 'returned')
+               AND delivery.near_reminded_at IS NULL
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > sqlc.arg(now_at)
+             ORDER BY delivery.form_version_id, delivery.user_id
+             LIMIT sqlc.arg(limit_val)
+                 FOR UPDATE OF delivery SKIP LOCKED)
+UPDATE event_form_deliveries delivery
+SET near_reminded_at = sqlc.arg(now_at)
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at;
+
+-- name: ClaimOverdueRequirementReminders :many
+-- The same for the deliveries whose deadline has passed, while the event still runs.
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN events event ON event.id = version.event_id
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.remind
+               AND assignment.deadline_at IS NOT NULL
+               AND assignment.deadline_at <= sqlc.arg(now_at)
+               AND delivery.state IN ('pending', 'returned')
+               AND delivery.overdue_reminded_at IS NULL
+               AND COALESCE(event.manual_finished_at, event.finish_at, 'infinity'::timestamptz) > sqlc.arg(now_at)
+             ORDER BY delivery.form_version_id, delivery.user_id
+             LIMIT sqlc.arg(limit_val)
+                 FOR UPDATE OF delivery SKIP LOCKED)
+UPDATE event_form_deliveries delivery
+SET overdue_reminded_at = sqlc.arg(now_at)
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at;
+
+-- name: ClaimManualRequirementReminders :many
+-- The reminder an organiser sends by hand: the people of one rule who have not answered, not reminded within the interval.
+WITH due AS (SELECT delivery.form_version_id, delivery.user_id, version.event_id, form.title AS form_title, assignment.deadline_at
+             FROM event_form_deliveries delivery
+                      JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
+                      JOIN event_form_versions version ON version.id = delivery.form_version_id
+                      JOIN event_forms form ON form.id = version.form_id AND form.enabled
+                      JOIN event_participants participant
+                           ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
+             WHERE assignment.id = sqlc.arg(assignment_id)
+               AND delivery.state IN ('pending', 'returned')
+               AND (delivery.reminded_at IS NULL OR delivery.reminded_at <= sqlc.arg(now_at)::timestamptz - make_interval(secs => sqlc.arg(interval_seconds)::int))
+             ORDER BY delivery.form_version_id, delivery.user_id
+                 FOR UPDATE OF delivery)
+UPDATE event_form_deliveries delivery
+SET reminded_at = sqlc.arg(now_at)
+FROM due
+WHERE delivery.form_version_id = due.form_version_id
+  AND delivery.user_id = due.user_id
+RETURNING delivery.user_id, due.event_id, due.form_title, due.deadline_at;
+
+-- name: SetEventFormAssignmentRemind :execrows
+UPDATE event_form_assignments
+SET remind     = sqlc.arg(remind),
+    updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND form_id = sqlc.arg(form_id)
+  AND deleted_at IS NULL;

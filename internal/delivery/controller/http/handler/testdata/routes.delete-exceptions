@@ -43,3 +43,4 @@ DELETE /api/exercises/uploads/:uploadID | Q3 2026-11-28: aborts the caller's own
 DELETE /api/access/groups/:id | A.3.14 #N12: archives the group (access.groups.manage); there is no group delete key, the group stays in the journal
 DELETE /api/access/groups/:id/members/:userID | A.3.14 #N14: removes a member (access.groups.manage); a relation, not a deletion of data
 DELETE /api/access/groups/:id/grants/:grantID | access groups (P9): takes a grant away from a group (access.groups.manage, and the revoke key of the grant's scope in the use case)
+DELETE /api/events/:id/manage/forms/:formID/assignments/:assignmentID | requirements step 5: a delivery rule is part of the settings of the form (event.forms.update); the catalogue has no forms delete key and the spec row comes with the next edit
