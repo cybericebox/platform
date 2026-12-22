@@ -43,7 +43,7 @@ const answerSchema = z.object({
 });
 export type IntegrityAnswer = z.infer<typeof answerSchema>;
 
-const ownerSchema = z.object({TeamID: z.string(), TeamName: z.string(), ChallengeID: z.string(), ChallengeName: z.string(), SameTask: z.boolean().default(false)});
+const ownerSchema = z.object({TeamID: z.string(), TeamName: z.string(), ChallengeID: z.string(), ChallengeName: z.string(), SameTask: z.boolean().nullish().transform(value => value ?? false)});
 
 const signalSchema = z.object({
     Kind: IntegrityKindSchema,
@@ -62,7 +62,7 @@ const signalSchema = z.object({
 });
 export type IntegritySignal = z.infer<typeof signalSchema>;
 
-const reviewSchema = z.object({Note: z.string().default(""), ReviewedBy: z.string().default(""), ReviewedAt: z.string()});
+const reviewSchema = z.object({Note: z.string().nullish().transform(value => value ?? ""), ReviewedBy: z.string().nullish().transform(value => value ?? ""), ReviewedAt: z.string()});
 export type IntegrityReview = z.infer<typeof reviewSchema>;
 
 const itemSchema = z.object({
@@ -74,7 +74,7 @@ const itemSchema = z.object({
     Level: z.enum(integrityLevels).catch("medium"),
     // false: flagged before any solve (cross_flag); At is then the last
     // suspicious submission, otherwise the solve.
-    Solved: z.boolean().default(true),
+    Solved: z.boolean().nullish().transform(value => value ?? true),
     At: z.string(),
     Signals: z.array(signalSchema).nullish().transform(value => value ?? []),
     Review: reviewSchema.nullish().transform(value => value ?? null),
@@ -201,12 +201,12 @@ export const getIntegrityFlags = (eventID: string) =>
 export type DismissScope = "event" | "exercise";
 const dismissalSchema = z.object({
     ID: z.string(),
-    Scope: z.enum(["event", "exercise"]),
+    Scope: z.enum(["event", "exercise"]).catch("event"),
     Kind: z.string(),
-    Key: z.string().default(""),
-    Note: z.string().default(""),
-    ChallengeName: z.string().default(""),
-    CreatedBy: z.string().default(""),
+    Key: z.string().nullish().transform(value => value ?? ""),
+    Note: z.string().nullish().transform(value => value ?? ""),
+    ChallengeName: z.string().nullish().transform(value => value ?? ""),
+    CreatedBy: z.string().nullish().transform(value => value ?? ""),
     CreatedAt: z.string(),
 });
 export type IntegrityDismissal = z.infer<typeof dismissalSchema>;

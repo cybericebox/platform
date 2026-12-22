@@ -7,7 +7,7 @@ import {requireApiOrigin} from "@/utils/origins";
 const id = z.string().uuid();
 export const ownReportSchema = z.object({
     ID: id, Kind: z.enum(["problem", "appeal"]).catch("problem"), ChallengeID: id.nullish().transform(value => value ?? null),
-    Body: z.string().default(""), Status: z.enum(["open", "answered"]).catch("open"), Answer: z.string().default(""),
+    Body: z.string().nullish().transform(value => value ?? ""), Status: z.enum(["open", "answered"]).catch("open"), Answer: z.string().nullish().transform(value => value ?? ""),
     AnsweredAt: z.string().nullish().transform(value => value ?? null), CreatedAt: z.string(),
 });
 export type OwnReport = z.infer<typeof ownReportSchema>;

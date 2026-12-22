@@ -6,7 +6,7 @@ export const ownTeamSchema = z.object({
     JoinCode: z.string().nullish().transform(value => value ?? ""), JoinCodeExpiresAt: z.string().nullish().transform(value => value ?? null),
     CaptainID: z.string().uuid().optional(),
     // TeamRole: 0 = captain, 1 = member.
-    Role: z.number().int().default(1),
+    Role: z.number().int().nullish().transform(value => value ?? 1),
     ExtraFields: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
     Admitted: z.boolean().optional(), MinTeamSize: z.number().int().nullish(), MaxTeamSize: z.number().int().nullish(),
     // Required team fields the organizer asked every team for and this team has not filled.

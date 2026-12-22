@@ -1,8 +1,9 @@
 import {z} from "zod";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const pageSchema = z.object({Slug: z.string(), Title: z.string(), NavigationOrder: z.number().int()});
-const pagesSchema = z.array(pageSchema);
+const pagesSchema = list(pageSchema);
 export type NavigationPage = z.infer<typeof pageSchema>;
 
 export async function getNavigationPages(eventID: string): Promise<NavigationPage[]> {

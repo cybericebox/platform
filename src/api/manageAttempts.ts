@@ -3,32 +3,33 @@ import {ManageApiError, manageApiError} from "@/api/manage";
 import {csvFileName, downloadManageCSV} from "@/api/csvDownload";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {localToISO} from "@/components/ui/dateTimePicker";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const attemptSchema = z.object({
     ID: id, EventTeamID: id, TeamName: z.string(), TeamChallengeID: id, EventChallengeID: id, ChallengeName: z.string(),
     EventExerciseID: id, UserID: id, ParticipantName: z.string(),
     // null for event viewers: only managers see answers and expected flags.
-    Answer: z.string().nullable(), ExpectedFlag: z.string().nullable(), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]),
+    Answer: z.string().nullable(), ExpectedFlag: z.string().nullable(), AutomaticCorrect: z.boolean(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"),
     DecisionReason: z.string().nullable(), DecidedBy: id.nullable(), DecidedAt: z.string().nullable(),
     Correct: z.boolean(), ReceivedAt: z.string(),
     // Points the attempt brought: only the attempt that solved the task has them.
     Points: z.number().int().nullable().optional().transform(value => value ?? null),
     // The task's flag attempt limit for the team (null = unlimited) and the team's wrong submissions counted against it.
     AttemptsAllowed: z.number().int().nullish().transform(value => value ?? null),
-    AttemptsUsed: z.number().int().default(0),
+    AttemptsUsed: z.number().int().nullish().transform(value => value ?? 0),
     // The latest verdict (null while there is none): sent back as SeenDecisionID when deciding.
     DecisionID: id.nullish().transform(value => value ?? null),
     // The answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue).
-    Reviewed: z.boolean().default(false),
-    ReviewPending: z.boolean().default(false),
+    Reviewed: z.boolean().nullish().transform(value => value ?? false),
+    ReviewPending: z.boolean().nullish().transform(value => value ?? false),
     // What was asked and in which big task: QuestionText is the document of the editor (as the question is written).
     QuestionText: z.unknown().optional(),
-    BigTaskName: z.string().default(""),
+    BigTaskName: z.string().nullish().transform(value => value ?? ""),
     DecidedByName: z.string().optional(),
 });
-const pageSchema = z.object({Items: z.array(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
-const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
+const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: id.optional()});
+const decisionSchema = z.object({AttemptID: id, DecisionID: id.optional(), Decision: z.enum(["automatic", "accepted", "rejected"]).catch("automatic"), Reason: z.string(), DecidedBy: id, DecidedAt: z.string(), Correct: z.boolean()});
 
 export type ManageAttempt = z.infer<typeof attemptSchema>;
 export type ManageAttemptsPage = z.infer<typeof pageSchema>;

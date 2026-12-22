@@ -10,3 +10,4 @@
 .event-correction__table tr:last-child td{border-bottom:0}
 .event-correction textarea,.event-correction input.ib-input{width:100%}
 .event-correction textarea{padding:var(--ib-3);line-height:1.4}
+.event-correction__notify{display:flex;align-items:center;gap:var(--ib-2)}

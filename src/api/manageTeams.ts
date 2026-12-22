@@ -4,29 +4,32 @@ import {moderatorTeamSchema} from "@/api/manageResults";
 import type {ParticipantAnswers} from "@/api/participantForm";
 import type {TableFilter, TableSort} from "@/components/event/manage/tableFilterModel";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const optionalText = z.string().nullish().transform(value => value ?? "");
-const memberSchema = z.object({UserID: id, Name: optionalText, Email: optionalText, Pseudonym: optionalText, Role: z.number().int().default(0)});
+const memberSchema = z.object({UserID: id, Name: optionalText, Email: optionalText, Pseudonym: optionalText, Role: z.number().int().nullish().transform(value => value ?? 0)});
 const pendingInvitationSchema = z.object({UserID: id, Email: optionalText, Name: optionalText, CreatedAt: z.string(), InvitationSentAt: z.string().nullable().default(null)});
 const teamSchema = z.object({
     ID: id, Name: z.string(), CaptainID: id, Hidden: z.boolean(), MemberCount: z.number().int(),
     ExtraFields: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}), CreatedAt: z.string(),
     // How many required team fields are unfilled (0 = complete or not asked).
-    FieldsMissing: z.number().int().default(0),
+    FieldsMissing: z.number().int().nullish().transform(value => value ?? 0),
     Members: z.array(memberSchema).nullish().transform(value => value ?? []),
     PendingInvitations: z.array(pendingInvitationSchema).nullish().transform(value => value ?? []),
-    Admitted: z.boolean().default(true), AdmittedManually: z.boolean().default(false),
+    Admitted: z.boolean().nullish().transform(value => value ?? true), AdmittedManually: z.boolean().nullish().transform(value => value ?? false),
     MinTeamSize: z.number().int().nullish().transform(value => value ?? null),
     // The captain is an invitee who has not accepted yet.
-    CaptainPending: z.boolean().default(false),
+    CaptainPending: z.boolean().nullish().transform(value => value ?? false),
     // The roster is closed for good; FormedAt says when (the start for events without late join).
     Formed: z.boolean().optional(), FormedAt: z.string().nullish(),
+    // "suspended" or "excluded" when the jury decided so; empty otherwise (any other word reads as none).
+    Standing: z.enum(["suspended", "excluded"]).nullish().catch(null).transform(value => value ?? ""),
 });
 export type ManageTeamMember = z.infer<typeof memberSchema>;
 export type ManageTeamPendingInvitation = z.infer<typeof pendingInvitationSchema>;
 export type ManageTeamInput = {Name: string; Hidden: boolean; Fields?: ParticipantAnswers};
-const pageSchema = z.object({Items: z.array(teamSchema), Total: z.number().int(), NextCursor: id.optional()});
+const pageSchema = z.object({Items: list(teamSchema), Total: z.number().int(), NextCursor: id.optional()});
 export type ManageTeam = z.infer<typeof teamSchema>;
 export type ManageTeamsPage = z.infer<typeof pageSchema>;
 
@@ -88,7 +91,7 @@ export async function transferManageTeamCaptain(eventID: string, teamID: string,
     await request(eventID, `teams/${encodeURIComponent(teamID)}/captain/${encodeURIComponent(userID)}`, z.null(), "PUT");
 }
 
-const tablePageSchema = z.object({Items: z.array(teamSchema), Total: z.number().int(), Page: z.number().int(), PageSize: z.number().int()});
+const tablePageSchema = z.object({Items: list(teamSchema), Total: z.number().int(), Page: z.number().int(), PageSize: z.number().int()});
 export type ManageTeamsTablePage = z.infer<typeof tablePageSchema>;
 export type TeamsTableQuery = {search?: string; filters?: TableFilter[]; sort?: TableSort | null};
 

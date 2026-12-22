@@ -6,6 +6,7 @@ import {Clock, Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {getManageParticipants} from "@/api/manageParticipants";
+import {ApiErrorCode} from "@/api/apiErrors";
 import {cancelRun, getRunState, pressRun, type RunPart, type RunReadiness, type RunState} from "@/api/manageRun";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -89,7 +90,9 @@ export function NowPage() {
             setState(await pressRun(eventID, {PartID: partID, KeepEnd: keepEnd, StartAnyway: anyway}));
             setAsking(false);
         } catch (failure) {
-            if (asking) setStartError(t("manage.now.startFailed")); else toastFailure(failure, t("manage.now.startFailed"));
+            // Another part is still open at this time: the press would overlap it.
+            const text = (failure as {code?: number}).code === ApiErrorCode.StageOverlap ? t("manage.now.startOverlap") : t("manage.now.startFailed");
+            if (asking) setStartError(text); else toastFailure(failure, text);
         } finally { setBusy(""); }
     }
     async function stop() {

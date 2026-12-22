@@ -2,6 +2,7 @@ import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
 import {t} from "@/i18n/t";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 const signal = (type: string, group: string) => ({
@@ -54,23 +55,23 @@ export function signalGroups(signals: string[]): {group: string; signals: string
 
 const audienceSchema = z.object({kind: z.string()}).passthrough();
 const subscriptionSchema = z.object({
-    SignalType: z.string(), Channel: z.enum(["in_app", "email"]), Enabled: z.boolean(),
-    Audience: audienceSchema, Source: z.enum(["platform", "event"]), Required: z.boolean().default(false),
+    SignalType: z.string(), Channel: z.enum(["in_app", "email"]).catch("in_app"), Enabled: z.boolean(),
+    Audience: audienceSchema, Source: z.enum(["platform", "event"]).catch("platform"), Required: z.boolean().nullish().transform(value => value ?? false),
     // Per-signal options, e.g. days_before_start of the start reminder.
     Config: z.record(z.string(), z.unknown()).nullish().transform(config => config ?? {}),
 });
 const typeSchema = z.object({
-    Type: z.string(), Channels: z.array(z.string()),
-    Variables: z.array(z.object({Name: z.string(), Description: z.string(), Default: z.string()})),
+    Type: z.string(), Channels: list(z.string()),
+    Variables: list(z.object({Name: z.string(), Description: z.string(), Default: z.string()})),
 });
 const actionSchema = z.object({label: z.string(), href: z.string()});
 const inAppTemplateSchema = z.object({
-    ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(), Status: z.enum(["draft", "published", "unpublished"]),
+    ID: id, ScopeEventID: id.nullable(), NotificationType: z.string(), Status: z.enum(["draft", "published", "unpublished"]).catch("draft"),
     Title: z.string(), Body: z.string(), Link: z.string(), Icon: z.string(), Tone: z.string(),
     AccentColor: z.string(), Surface: z.string(), AutoDismissMs: z.number().int().nullable(),
     Actions: z.array(actionSchema).nullable().transform(actions => actions ?? []), Dismissible: z.boolean(),
     PublishedAt: z.string().nullable(), UpdatedByUserID: id.nullable(), CreatedAt: z.string(), UpdatedAt: z.string(),
-    Source: z.enum(["platform", "event"]),
+    Source: z.enum(["platform", "event"]).catch("platform"),
 });
 export type ManageNotificationSubscription = z.infer<typeof subscriptionSchema>;
 export type ManageNotificationType = z.infer<typeof typeSchema>;
@@ -105,7 +106,7 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>, m
 }
 
 export async function getManageNotificationSubscriptions(eventID: string): Promise<ManageNotificationSubscription[]> {
-    return request(eventID, "notification-subscriptions", z.array(subscriptionSchema));
+    return request(eventID, "notification-subscriptions", list(subscriptionSchema));
 }
 
 // Config is sent only when given: the server keeps the stored options otherwise.
@@ -115,7 +116,7 @@ export async function putManageNotificationSubscription(eventID: string, input: 
 }
 
 export async function getManageNotificationTypes(eventID: string): Promise<ManageNotificationType[]> {
-    return request(eventID, "notification-types", z.array(typeSchema));
+    return request(eventID, "notification-types", list(typeSchema));
 }
 
 export async function resetManageNotificationSubscription(eventID: string, signalType: string, channel: "in_app" | "email"): Promise<void> {
@@ -123,7 +124,7 @@ export async function resetManageNotificationSubscription(eventID: string, signa
 }
 
 export async function getManageInAppTemplates(eventID: string): Promise<ManageInAppTemplate[]> {
-    return request(eventID, "notification-templates/in-app", z.array(inAppTemplateSchema));
+    return request(eventID, "notification-templates/in-app", list(inAppTemplateSchema));
 }
 
 export async function createManageInAppTemplate(eventID: string, input: ManageInAppTemplateInput): Promise<ManageInAppTemplate> {

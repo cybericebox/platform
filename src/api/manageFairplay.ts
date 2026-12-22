@@ -13,19 +13,19 @@ export const CASE_RULES = ["foreign_flag", "rare_wrong", "report", "manual"] as 
 export const CASE_STATUSES = ["open", "decided", "withdrawn"] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
 
-const caseTeam = z.object({ID: id, Role: z.enum(["subject", "related"]).catch("related"), Name: z.string().default("")});
+const caseTeam = z.object({ID: id, Role: z.enum(["subject", "related"]).catch("related"), Name: z.string().nullish().transform(value => value ?? "")});
 export const caseItemSchema = z.object({
     ID: id, Rule: z.string(), Level: z.enum(["strong", "check"]).catch("check"), Status: z.enum(CASE_STATUSES).catch("open"),
-    Sequence: z.number().int().default(1), PreviousID: nullableID, OpenedAt: z.string(), UpdatedAt: z.string(),
+    Sequence: z.number().int().nullish().transform(value => value ?? 1), PreviousID: nullableID, OpenedAt: z.string(), UpdatedAt: z.string(),
     Outcome: z.number().int().nullish().transform(value => value ?? null), DecidedAt: nullableTime,
-    Teams: z.array(caseTeam).nullish().transform(value => value ?? []), FactCount: z.number().int().default(0),
+    Teams: z.array(caseTeam).nullish().transform(value => value ?? []), FactCount: z.number().int().nullish().transform(value => value ?? 0),
 });
 export type CaseItem = z.infer<typeof caseItemSchema>;
 
 const fact = z.object({Kind: z.string(), ChallengeID: nullableID, At: z.string(), Payload: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {})});
-const decision = z.object({Kind: z.enum(["decision", "revision"]).catch("decision"), Outcome: z.number().int(), Reason: z.string().default(""), DecidedBy: nullableID, DecidedAt: z.string()});
+const decision = z.object({Kind: z.enum(["decision", "revision"]).catch("decision"), Outcome: z.number().int(), Reason: z.string().nullish().transform(value => value ?? ""), DecidedBy: nullableID, DecidedAt: z.string()});
 export const caseDetailSchema = caseItemSchema.extend({
-    Reason: z.string().default(""), DecidedBy: nullableID, TeamMessage: z.string().default(""), TeamNotifiedAt: nullableTime,
+    Reason: z.string().nullish().transform(value => value ?? ""), DecidedBy: nullableID, TeamMessage: z.string().nullish().transform(value => value ?? ""), TeamNotifiedAt: nullableTime,
     Facts: z.array(fact).nullish().transform(value => value ?? []), Decisions: z.array(decision).nullish().transform(value => value ?? []),
 });
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
@@ -36,18 +36,18 @@ export const OUTCOMES = [0, 1, 2, 3, 4, 5] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
 const timelineRow = z.object({
-    challenge_id: id, challenge_name: z.string().default(""), solved_a: nullableTime, solved_b: nullableTime,
-    wrong_a: z.number().int().default(0), wrong_b: z.number().int().default(0), difference_seconds: z.number().nullish().transform(value => value ?? null),
+    challenge_id: id, challenge_name: z.string().nullish().transform(value => value ?? ""), solved_a: nullableTime, solved_b: nullableTime,
+    wrong_a: z.number().int().nullish().transform(value => value ?? 0), wrong_b: z.number().int().nullish().transform(value => value ?? 0), difference_seconds: z.number().nullish().transform(value => value ?? null),
 });
 export type TimelineRow = z.infer<typeof timelineRow>;
 
 export const REPORT_KINDS = ["problem", "appeal"] as const;
 export const reportSchema = z.object({
-    ID: id, TeamID: id, TeamName: z.string().default(""), Kind: z.enum(REPORT_KINDS).catch("problem"), ChallengeID: nullableID, CaseID: nullableID,
-    Body: z.string().default(""),
+    ID: id, TeamID: id, TeamName: z.string().nullish().transform(value => value ?? ""), Kind: z.enum(REPORT_KINDS).catch("problem"), ChallengeID: nullableID, CaseID: nullableID,
+    Body: z.string().nullish().transform(value => value ?? ""),
     // The platform's own facts: the team, the task and the state of the machines when the report was written.
-    Context: z.object({machines: z.object({desired: z.number().nullish(), actual: z.number().nullish(), ready: z.number().nullish(), failure: z.string().nullish()}).nullish()}).passthrough().nullish().transform(value => value ?? {}),
-    Status: z.enum(["open", "answered"]).catch("open"), Answer: z.string().default(""), AnsweredBy: nullableID, AnsweredAt: nullableTime, OpenedCaseID: nullableID, CreatedAt: z.string(),
+    Context: z.object({machines: z.object({desired: z.string().nullish(), actual: z.string().nullish(), ready: z.boolean().nullish(), failure: z.string().nullish()}).nullish()}).passthrough().nullish().transform(value => value ?? {}),
+    Status: z.enum(["open", "answered"]).catch("open"), Answer: z.string().nullish().transform(value => value ?? ""), AnsweredBy: nullableID, AnsweredAt: nullableTime, OpenedCaseID: nullableID, CreatedAt: z.string(),
 });
 export type Report = z.infer<typeof reportSchema>;
 

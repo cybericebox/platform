@@ -13,7 +13,7 @@ const count = z.number().int();
 const optionalTime = z.string().nullish().transform(value => value ?? null);
 
 // People: the per-person rows of “Usage” (owner, write moderators, platform staff).
-export const AnalyticsAccessSchema = z.object({Sections: z.boolean(), Sensitive: z.boolean().default(false), People: z.boolean().default(false)});
+export const AnalyticsAccessSchema = z.object({Sections: z.boolean(), Sensitive: z.boolean().nullish().transform(value => value ?? false), People: z.boolean().nullish().transform(value => value ?? false)});
 export type AnalyticsAccess = z.infer<typeof AnalyticsAccessSchema>;
 
 export const FeedKindSchema = z.enum(["first_blood", "stand_failed", "team_created", "freeze_started"]);
@@ -23,9 +23,9 @@ const feedItemSchema = z.object({
     Kind: FeedKindSchema,
     At: z.string(),
     TeamID: z.string().nullish().transform(value => value ?? null),
-    TeamName: z.string().default(""),
-    ChallengeName: z.string().default(""),
-    Detail: z.string().default(""),
+    TeamName: z.string().nullish().transform(value => value ?? ""),
+    ChallengeName: z.string().nullish().transform(value => value ?? ""),
+    Detail: z.string().nullish().transform(value => value ?? ""),
 });
 export type AnalyticsFeedItem = z.infer<typeof feedItemSchema>;
 
@@ -56,7 +56,7 @@ export const AnalyticsOverviewSchema = z.object({
     Markers: z.object({StartAt: z.string(), FreezeAt: optionalTime, FinishAt: optionalTime}),
     Period: z.object({From: z.string(), To: z.string()}),
     RefreshedAt: optionalTime,
-    Final: z.boolean().default(false),
+    Final: z.boolean().nullish().transform(value => value ?? false),
     Leaders: z.array(leaderSchema).nullish().transform(value => value ?? []),
     RankedTeams: count.default(0),
     Tasks: tasksSnapshotSchema.default({Total: 0, Unsolved: 0, FirstBloods: 0, MostSolved: null, LeastSolved: null}),

@@ -9,23 +9,23 @@ const nullableTime = z.string().nullish().transform(value => value ?? null);
 const nullableID = id.nullish().transform(value => value ?? null);
 
 export const assignmentSchema = z.object({
-    ID: id, FormID: id, Rule: ruleSchema, BlocksEnabled: z.boolean().default(false), BlocksNow: z.boolean().default(false), CreatedAt: z.string(),
+    ID: id, FormID: id, Rule: ruleSchema, BlocksEnabled: z.boolean().nullish().transform(value => value ?? false), BlocksNow: z.boolean().nullish().transform(value => value ?? false), CreatedAt: z.string(),
 });
 export type FormAssignment = z.infer<typeof assignmentSchema>;
 
-export const impactSchema = z.object({People: z.number().int().default(0), Teams: z.number().int().default(0)});
+export const impactSchema = z.object({People: z.number().int().nullish().transform(value => value ?? 0), Teams: z.number().int().nullish().transform(value => value ?? 0)});
 export type RequirementImpact = z.infer<typeof impactSchema>;
 
 // One row per person, or per team for a requirement of a team (then UserID is the delivery the row stands for).
 export const deliverySchema = z.object({
     FormVersionID: id, UserID: id, AssignmentID: id,
-    Presentation: z.string(), Dismissible: z.boolean().default(false), Gates: z.array(gateSchema).nullish().transform(value => value ?? []),
+    Presentation: z.string(), Dismissible: z.boolean().nullish().transform(value => value ?? false), Gates: z.array(gateSchema).nullish().transform(value => value ?? []),
     CompletedAt: nullableTime, CreatedAt: z.string(),
     State: requirementStateSchema,
     SubmittedAt: nullableTime, ReviewedAt: nullableTime, WaivedAt: nullableTime, ReviewedBy: nullableID, WaivedBy: nullableID,
-    ReturnReason: z.string().default(""), WaiveReason: z.string().default(""),
-    DeadlineAt: nullableTime, Overdue: z.boolean().default(false),
-    AnsweredBy: nullableID, TeamID: nullableID, Members: z.number().int().default(0),
+    ReturnReason: z.string().nullish().transform(value => value ?? ""), WaiveReason: z.string().nullish().transform(value => value ?? ""),
+    DeadlineAt: nullableTime, Overdue: z.boolean().nullish().transform(value => value ?? false),
+    AnsweredBy: nullableID, TeamID: nullableID, Members: z.number().int().nullish().transform(value => value ?? 0),
 });
 export type FormDelivery = z.infer<typeof deliverySchema>;
 
@@ -62,7 +62,7 @@ export const setAssignmentRemind = (eventID: string, formID: string, assignmentI
     call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.unknown(), "PUT", {Enabled: enabled}).then(() => undefined);
 // Reminds by hand the people who have not answered; 0 when nobody is left to remind (not an error).
 export const remindAssignment = (eventID: string, formID: string, assignmentID: string) =>
-    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.object({Reminded: z.number().int().default(0)}), "POST").then(result => result.Reminded);
+    call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/remind`, z.object({Reminded: z.number().int().nullish().transform(value => value ?? 0)}), "POST").then(result => result.Reminded);
 // Withdraws what was not answered; the answers stay.
 export const deleteAssignment = (eventID: string, formID: string, assignmentID: string) =>
     call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}`, z.unknown(), "DELETE").then(() => undefined);

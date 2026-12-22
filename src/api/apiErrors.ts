@@ -85,6 +85,8 @@ export const ApiErrorCode = {
     StageNotDeletable: 1150,
     StageNeedsFinish: 1151,
     StageClosed: 1940,
+    // The organizers withdrew the question: it takes no answers and no hints.
+    QuestionWithdrawn: 1966,
     // Requirements: an answer or a decision that does not fit the state, a reason that is empty or too long, and a count of people that changed since it was read.
     RequirementLocked: 1331,
     RequirementTransition: 1332,

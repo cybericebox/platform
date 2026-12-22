@@ -66,10 +66,11 @@ describe("FairPlayPage", () => {
         expect(screen.queryByLabelText("Попередити")).toBeNull();
     });
     it("names the machine failure in words and hides an unknown code", async () => {
-        const make = (failure: string) => reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", Body: "X", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: 2, ready: 1, failure}}});
+        const make = (failure: string) => reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", Body: "X", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: "Running", actual: "Running", ready: false, failure}}});
         const {machinesLine} = await import("./ReportDialog");
-        expect(machinesLine(make("ImagePull"))).toBe("Машини: 1 з 2 · не вдалося завантажити образ");
-        expect(machinesLine(make("weird_code"))).toBe("Машини: 1 з 2");
+        expect(machinesLine(make("ImagePull"))).toBe("Машини: запускаються · не вдалося завантажити образ");
+        expect(machinesLine(make("weird_code"))).toBe("Машини: запускаються");
+        expect(machinesLine(reportSchema.parse({ID: ID(51), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", Body: "X", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {actual: "none"}}}))).toBe("Машини: не запущені");
     });
     it("sends a warning with the reason", async () => {
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
@@ -126,12 +127,12 @@ describe("FairPlayPage", () => {
         expect(await screen.findByRole("button", {name: "Надіслати відповідь"})).toBeTruthy();
     });
     it("answers a report and offers a case", async () => {
-        const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", ChallengeID: ID(30), Body: "Машина не стартує", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: 2, ready: 1}}});
+        const report = reportSchema.parse({ID: ID(50), TeamID: ID(1), TeamName: "Альфа", Kind: "problem", ChallengeID: ID(30), Body: "Машина не стартує", Status: "open", CreatedAt: "2026-10-01T10:00:00Z", Context: {machines: {desired: "Running", actual: "Running", ready: true}}});
         api.cases.mockResolvedValue([]); api.reports.mockResolvedValue([report]); api.answer.mockResolvedValue({});
         mount();
         fireEvent.click(screen.getByRole("button", {name: "Звернення"}));
         fireEvent.click(await screen.findByText("Машина не стартує"));
-        expect((await screen.findAllByText("Машини: 1 з 2")).length).toBe(2);
+        expect((await screen.findAllByText("Машини: працюють")).length).toBe(2);
         expect(screen.getByRole("button", {name: "Відкрити випадок"})).toBeTruthy();
         fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "Перезапустили"}});
         fireEvent.click(screen.getByRole("button", {name: "Надіслати відповідь"}));

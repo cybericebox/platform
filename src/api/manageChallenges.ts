@@ -3,23 +3,24 @@ import {attemptLimit} from "@/api/attemptLimit";
 import {manageApiError} from "@/api/manage";
 import {hintLevelSchema, placeholderSchema} from "@/api/participantChallenges";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 // What a set of tasks reserves: the sum of its container devices in fixed blocks (the server's totals, never recomputed here); Min–Max over its variants (planning reserves the largest).
-const resourcesSchema = z.object({Blocks: z.number().int().default(0), CPUMillicores: z.number().default(0), MemoryBytes: z.number().default(0), Devices: z.number().int().default(0)});
+const resourcesSchema = z.object({Blocks: z.number().int().nullish().transform(value => value ?? 0), CPUMillicores: z.number().nullish().transform(value => value ?? 0), MemoryBytes: z.number().nullish().transform(value => value ?? 0), Devices: z.number().int().nullish().transform(value => value ?? 0)});
 const taskResourcesSchema = z.object({Min: resourcesSchema, Max: resourcesSchema});
-const amountSchema = z.object({Blocks: z.number().int().default(0), CPUMillicores: z.number().default(0), MemoryBytes: z.number().default(0)});
+const amountSchema = z.object({Blocks: z.number().int().nullish().transform(value => value ?? 0), CPUMillicores: z.number().nullish().transform(value => value ?? 0), MemoryBytes: z.number().nullish().transform(value => value ?? 0)});
 // What the event reserves: per team the tasks' devices plus the lab group's own pods (VPN, gateway) as a separate line.
 const resourcePlanSchema = z.object({
     Tasks: z.array(z.object({
         EventExerciseID: id, ExerciseID: id, ExerciseName: z.string(), Range: taskResourcesSchema, Reserved: resourcesSchema,
-        ResourceHeavy: z.boolean().default(false), InternetLab: z.boolean().default(false), NoAgentFits: z.boolean().default(false),
+        ResourceHeavy: z.boolean().nullish().transform(value => value ?? false), InternetLab: z.boolean().nullish().transform(value => value ?? false), NoAgentFits: z.boolean().nullish().transform(value => value ?? false),
     })).nullish().transform(value => value ?? []),
     TeamTasks: resourcesSchema,
     // Known is false while no laboratory has reported the pods' sizing; TooLarge: the team size or internet labs exceed what a laboratory sizes for.
-    Group: z.object({MaxUsers: z.number().int().default(0), InternetLabs: z.number().int().default(0), VPN: amountSchema, Gateway: amountSchema, Known: z.boolean().default(false), TooLarge: z.boolean().default(false)}),
-    PerTeam: resourcesSchema, Teams: z.number().int().default(1), TeamsBasis: z.enum(["max_teams", "current"]).catch("current"),
-    Total: resourcesSchema, NoAgentFits: z.boolean().default(false),
+    Group: z.object({MaxUsers: z.number().int().nullish().transform(value => value ?? 0), InternetLabs: z.number().int().nullish().transform(value => value ?? 0), VPN: amountSchema, Gateway: amountSchema, Known: z.boolean().nullish().transform(value => value ?? false), TooLarge: z.boolean().nullish().transform(value => value ?? false)}),
+    PerTeam: resourcesSchema, Teams: z.number().int().nullish().transform(value => value ?? 1), TeamsBasis: z.enum(["max_teams", "current"]).catch("current"),
+    Total: resourcesSchema, NoAgentFits: z.boolean().nullish().transform(value => value ?? false),
 });
 const scoringOverrideSchema = z.object({
     Mode: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
@@ -41,28 +42,28 @@ const attachmentSchema = z.object({
     // The stage the set belongs to; null lives for the whole event.
     StageID: id.nullish().transform(value => value ?? null),
     // The place of the big task: OpenMode 0 with its part, 1 at OpenAt, 2 by the button (OpenedAt: the press, null until then).
-    OpenMode: z.number().int().default(0),
+    OpenMode: z.number().int().nullish().transform(value => value ?? 0),
     OpenAt: z.string().nullish().transform(value => value ?? null),
     OpenedAt: z.string().nullish().transform(value => value ?? null),
     Scope: z.enum(["catalog", "event"]).catch("catalog"),
     // Catalog version ordinal: the “version N” label (Revision is the event's own counter).
-    VersionNumber: z.number().int().default(0),
+    VersionNumber: z.number().int().nullish().transform(value => value ?? 0),
     LatestVersionID: id.nullish().transform(value => value ?? null),
-    LatestVersionNumber: z.number().int().default(0),
-    UpdateAvailable: z.boolean().default(false),
+    LatestVersionNumber: z.number().int().nullish().transform(value => value ?? 0),
+    UpdateAvailable: z.boolean().nullish().transform(value => value ?? false),
     Fork: forkSchema.nullish().transform(value => value ?? null),
-    Infrastructure: z.boolean().default(false),
-    VariantCount: z.number().int().default(1),
-    ChallengeCount: z.number().int().default(0),
-    PublishedCount: z.number().int().default(0),
-    HasAttempts: z.boolean().default(false),
-    ResourceHeavy: z.boolean().default(false),
+    Infrastructure: z.boolean().nullish().transform(value => value ?? false),
+    VariantCount: z.number().int().nullish().transform(value => value ?? 1),
+    ChallengeCount: z.number().int().nullish().transform(value => value ?? 0),
+    PublishedCount: z.number().int().nullish().transform(value => value ?? 0),
+    HasAttempts: z.boolean().nullish().transform(value => value ?? false),
+    ResourceHeavy: z.boolean().nullish().transform(value => value ?? false),
     Resources: taskResourcesSchema.nullish().transform(value => value ?? null),
     // No laboratory that is used can run this set.
-    NoAgentFits: z.boolean().default(false),
+    NoAgentFits: z.boolean().nullish().transform(value => value ?? false),
     // Two teams may get the same flag: the smallest flag pool (Flags) against the teams that draw from it
     // (Teams: the team limit, or the teams that exist now with the moderators team) and why (Reason). null: they cannot.
-    FlagsRepeat: z.object({Flags: z.number().int(), Teams: z.number().int(), Reason: z.enum(["limit", "teams", "repeated"])}).nullable().default(null),
+    FlagsRepeat: z.object({Flags: z.number().int(), Teams: z.number().int(), Reason: z.enum(["limit", "teams", "repeated"]).catch("limit")}).nullable().default(null),
     // The PINNED version: mean difficulty (null: none), subtask count (null: no variant), subtask names.
     AvgDifficulty: z.number().nullish().transform(value => value ?? null),
     TaskCount: z.number().int().nullish().transform(value => value ?? null),
@@ -89,9 +90,9 @@ const catalogChoiceSchema = z.object({
     ID: id, Name: z.string(), Description: z.string(), PublishedVersionID: id,
     Tags: z.array(z.string()).nullish().transform(value => value ?? []),
     Scope: z.enum(["catalog", "event"]).catch("catalog"),
-    Infrastructure: z.boolean().default(false),
-    Attached: z.boolean().default(false),
-    ResourceHeavy: z.boolean().default(false),
+    Infrastructure: z.boolean().nullish().transform(value => value ?? false),
+    Attached: z.boolean().nullish().transform(value => value ?? false),
+    ResourceHeavy: z.boolean().nullish().transform(value => value ?? false),
     Resources: taskResourcesSchema.nullish().transform(value => value ?? null),
     // The published version's first variant: mean difficulty (null: none), subtask count (null: no variant), names.
     AvgDifficulty: z.number().nullish().transform(value => value ?? null),
@@ -103,8 +104,8 @@ const catalogChoiceSchema = z.object({
 });
 const catalogTagSchema = z.object({Tag: z.string(), ExerciseCount: z.number().int()});
 const catalogPreviewSchema = z.object({
-    ID: id, Name: z.string(), Description: z.string(), VersionID: id, VariantCount: z.number().int(), Variant: z.number().int().default(0),
-    Tasks: z.array(z.object({Name: z.string(), Difficulty: z.string(), HintCount: z.number().int().default(0)})),
+    ID: id, Name: z.string(), Description: z.string(), VersionID: id, VariantCount: z.number().int(), Variant: z.number().int().nullish().transform(value => value ?? 0),
+    Tasks: list(z.object({Name: z.string(), Difficulty: z.string(), HintCount: z.number().int().nullish().transform(value => value ?? 0)})),
 });
 const hintUnlockSchema = z.object({
     TeamID: id, TeamName: z.string(), EventChallengeID: id, ChallengeName: z.string(), HintID: id,
@@ -161,16 +162,16 @@ const catalogQuery = ({search = "", infrastructure = "all", tags = [], difficult
 
 // Group overhead of the event plan: the VPN and the gateway pods of one team's lab group.
 export const getEventResourcePlan = (eventID: string) => request(eventID, "resource-plan", resourcePlanSchema);
-export const getEventChallengeGroups = (eventID: string) => request(eventID, "challenge-groups", z.array(groupSchema));
+export const getEventChallengeGroups = (eventID: string) => request(eventID, "challenge-groups", list(groupSchema));
 export const createEventChallengeGroup = (eventID: string, Name: string, Order: number) => request(eventID, "challenge-groups", groupSchema, "POST", {Name, Order});
 export const updateEventChallengeGroup = (eventID: string, groupID: string, Name: string, Order: number) => request(eventID, `challenge-groups/${groupID}`, groupSchema, "PUT", {Name, Order});
 // Full ordered list of every group ID; the server reorders in one transaction.
 export const reorderEventChallengeGroups = (eventID: string, groupIDs: string[]) => request(eventID, "challenge-groups/order", z.null(), "PUT", {GroupIDs: groupIDs});
 export const deleteEventChallengeGroup = (eventID: string, groupID: string) => request(eventID, `challenge-groups/${groupID}`, z.null(), "DELETE");
-export const getEventExerciseAttachments = (eventID: string) => request(eventID, "exercises", z.array(attachmentSchema));
+export const getEventExerciseAttachments = (eventID: string) => request(eventID, "exercises", list(attachmentSchema));
 // The button of a big task: opens it for its teams once; nothing takes it back. A second press returns the same moment.
 export const openEventExercise = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/open`, z.object({OpenedAt: z.string().nullish().transform(value => value ?? null)}), "POST");
-export const getEventBoardChallenges = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/challenges`, z.array(challengeSchema));
+export const getEventBoardChallenges = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/challenges`, list(challengeSchema));
 export const setEventChallengeGroup = (eventID: string, attachmentID: string, challenge: EventBoardChallenge, groupID: string | null) => request(eventID, `exercises/${attachmentID}/challenges/${challenge.ID}/relations`, z.null(), "PUT", {GroupID: groupID, PrerequisiteIDs: challenge.PrerequisiteIDs});
 // Complete order of one group's challenges across the event's sets (null = “No group”).
 export const reorderGroupChallenges = (eventID: string, groupID: string | null, challengeIDs: string[]) => request(eventID, "challenge-order", z.null(), "PUT", {GroupID: groupID, ChallengeIDs: challengeIDs});
@@ -178,7 +179,7 @@ export const reorderGroupChallenges = (eventID: string, groupID: string | null, 
 export const setEventExerciseVisibility = (eventID: string, attachmentID: string, published: boolean) => request(eventID, `exercises/${attachmentID}/visibility`, z.unknown(), "PUT", {Published: published}).then(() => undefined);
 export const reorderEventBoardChallenges = (eventID: string, attachmentID: string, challengeIDs: string[]) => request(eventID, `exercises/${attachmentID}/challenges/order`, z.null(), "PUT", {ChallengeIDs: challengeIDs});
 // Own event exercises first, then the catalog ones available to the event; tags match any.
-export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, z.array(catalogChoiceSchema));
+export const getPublishedExerciseChoices = (eventID: string, filter: CatalogFilter = {}) => request(eventID, `exercise-catalog?${catalogQuery(filter)}`, list(catalogChoiceSchema));
 // Tags of the exercises this event may attach, most used first; an empty prefix returns the most used.
 export const getPublishedExerciseTags = (eventID: string, prefix: string, limit = 50) => request(eventID, `exercise-catalog/tags?${new URLSearchParams({prefix, limit: String(limit)})}`, z.array(catalogTagSchema).nullish().transform(value => value ?? []));
 export const getPublishedExercisePreview = (eventID: string, versionID: string, variant = 0) => request(eventID, `exercise-catalog/${encodeURIComponent(versionID)}?variant=${variant}`, catalogPreviewSchema);
@@ -195,7 +196,7 @@ export const revertEventExercise = (eventID: string, attachmentID: string, recre
 // others. Every set answers Changed, or the code and message a single action would have answered.
 const bulkResultSchema = z.object({
     Changed: z.number().int(), Skipped: z.number().int(),
-    Results: z.array(z.object({ID: id, Changed: z.boolean(), Code: z.number().int().optional(), Message: z.string().optional()})),
+    Results: list(z.object({ID: id, Changed: z.boolean(), Code: z.number().int().optional(), Message: z.string().optional()})),
 });
 export type BulkExerciseResult = z.infer<typeof bulkResultSchema>;
 export const bulkSetEventExerciseVisibility = (eventID: string, ids: string[], published: boolean) => request(eventID, "exercises/bulk/visibility", bulkResultSchema, "PUT", {ExerciseIDs: ids, Published: published});

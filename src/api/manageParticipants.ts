@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
 import {requireApiOrigin} from "@/utils/origins";
+import {list} from "@/api/wire";
 
 const id = z.string().uuid();
 export const participantSchema = z.object({
@@ -8,16 +9,16 @@ export const participantSchema = z.object({
     Pseudonym: z.string().nullish().transform(value => value ?? ""),
     DisplayName: z.string().nullish().transform(value => value ?? ""),
     TeamID: id.nullable(), TeamName: z.string().nullish().transform(value => value ?? ""),
-    Hidden: z.boolean(), Invited: z.boolean().default(false),
-    InvitedToTeam: z.boolean().default(false), InvitedTeamID: id.nullable().default(null),
+    Hidden: z.boolean(), Invited: z.boolean().nullish().transform(value => value ?? false),
+    InvitedToTeam: z.boolean().nullish().transform(value => value ?? false), InvitedTeamID: id.nullable().default(null),
     InvitedTeamName: z.string().nullish().transform(value => value ?? ""),
-    InvitationSentAt: z.string().nullable().default(null), InvitationExpired: z.boolean().default(false),
+    InvitationSentAt: z.string().nullable().default(null), InvitationExpired: z.boolean().nullish().transform(value => value ?? false),
     // The event is not published yet: the invitation starts working after publication (InvitationExpired is false then).
-    InvitationAwaitingPublication: z.boolean().default(false),
+    InvitationAwaitingPublication: z.boolean().nullish().transform(value => value ?? false),
     Status: z.union([z.literal(1), z.literal(2), z.literal(3)]), CreatedAt: z.string(), DecidedAt: z.string().nullable(),
     Answers: z.record(z.string(), z.unknown()).nullish().transform(value => value ?? {}),
     // How many required registration fields are unfilled (0 = complete or not asked).
-    FieldsMissing: z.number().int().default(0),
+    FieldsMissing: z.number().int().nullish().transform(value => value ?? 0),
     // What became of the mail of a pending invitation: none, waiting, accepted (our mail server took it; nothing says it was
     // read), deferred, failed; "" for any other row. An older backend sends none of it.
     InvitationMail: z.string().nullish().transform(value => value ?? ""),
@@ -26,8 +27,8 @@ export const participantSchema = z.object({
     LastLabAt: z.string().nullish().transform(value => value ?? null),
 });
 // NotRegistered: invited, the account is not created yet; MailFailed: the letter did not go out.
-const countsSchema = z.object({Participants: z.number().int(), Applications: z.number().int(), Invitations: z.number().int(), NotRegistered: z.number().int().default(0), MailFailed: z.number().int().default(0)});
-const pageSchema = z.object({Items: z.array(participantSchema), Total: z.number().int(), NextCursor: id.optional(), Counts: countsSchema.optional()});
+const countsSchema = z.object({Participants: z.number().int(), Applications: z.number().int(), Invitations: z.number().int(), NotRegistered: z.number().int().nullish().transform(value => value ?? 0), MailFailed: z.number().int().nullish().transform(value => value ?? 0)});
+const pageSchema = z.object({Items: list(participantSchema), Total: z.number().int(), NextCursor: id.optional(), Counts: countsSchema.optional()});
 export type ManageParticipant = z.infer<typeof participantSchema>;
 export type ManageParticipantsPage = z.infer<typeof pageSchema>;
 export type ManageParticipantCounts = z.infer<typeof countsSchema>;

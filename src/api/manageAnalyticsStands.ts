@@ -12,10 +12,10 @@ export const StandStatusSchema = z.enum(["not_deployed", "creating", "ready", "f
 export type StandStatus = z.infer<typeof StandStatusSchema>;
 
 const failureSchema = z.object({
-    Source: z.enum(["stand", "lab"]),
-    Task: z.string().default(""),
+    Source: z.enum(["stand", "lab"]).catch("stand"),
+    Task: z.string().nullish().transform(value => value ?? ""),
     At: z.string(),
-    Reason: z.string().default(""),
+    Reason: z.string().nullish().transform(value => value ?? ""),
     RecoveredAt: optionalTime,
     RecoverySeconds: seconds,
 });
@@ -25,7 +25,7 @@ const teamSchema = z.object({
     TeamID: z.string(),
     TeamName: z.string(),
     Status: StandStatusSchema,
-    Reason: z.string().default(""),
+    Reason: z.string().nullish().transform(value => value ?? ""),
     StatusChangedAt: optionalTime,
     DeploySeconds: seconds,
     Generations: count,

@@ -25,7 +25,7 @@ const broadcastSchema = z.object({
     Status: z.enum(["sending", "done", "failed"]).catch("sending"),
     CreatedAt: z.string(), FinishedAt: z.string().nullable(),
 });
-const pageSchema = z.object({Items: list(broadcastSchema), Total: z.number().int().default(0), NextCursor: id.nullish().transform(value => value ?? undefined)});
+const pageSchema = z.object({Items: list(broadcastSchema), Total: z.number().int().nullish().transform(value => value ?? 0), NextCursor: id.nullish().transform(value => value ?? undefined)});
 const deliverySchema = z.object({
     DispatchID: id, RecipientUserID: id, RecipientEmail: text, DispatchStatus: text, Channel: text, TargetStatus: text, Error: text,
 });

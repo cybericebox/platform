@@ -11,14 +11,14 @@ export const journalEntrySchema = z.object({
     ID: id, At: z.string(),
     // null: the platform changed it on its own.
     ActorID: id.nullish().transform(value => value ?? null),
-    ActorName: z.string().default(""),
+    ActorName: z.string().nullish().transform(value => value ?? ""),
     // "group.verb": the part before the dot is the group a filter may name.
     Action: z.string(),
-    ObjectType: z.string().default(""),
+    ObjectType: z.string().nullish().transform(value => value ?? ""),
     ObjectID: id.nullish().transform(value => value ?? null),
-    ObjectLabel: z.string().default(""),
+    ObjectLabel: z.string().nullish().transform(value => value ?? ""),
     Before: facts, After: facts,
-    Reason: z.string().default(""),
+    Reason: z.string().nullish().transform(value => value ?? ""),
 });
 export type JournalEntry = z.infer<typeof journalEntrySchema>;
 // Labels: the server's names for the ids the entries mention (a team, a task, a person); an id without one was deleted.

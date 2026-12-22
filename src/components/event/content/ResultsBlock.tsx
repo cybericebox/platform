@@ -42,13 +42,16 @@ export function ResultsBlock({eventID, page, blockID, preview}: {eventID: string
 
     function body(): ReactNode {
         if (preview || !ref) return <EmptyState compact message={t("content.results.preview")} />;
+        // Before the organizer opens the results the server answers 404 (403 when they are hidden from this reader): a calm line, not an error.
+        const closedFor = (error: unknown) => error instanceof ManageApiError && [403, 404].includes(error.status);
         if (screen.isError) {
-            const closed = screen.error instanceof ManageApiError && [403, 404].includes(screen.error.status);
+            const closed = closedFor(screen.error);
             return closed
                 ? <EmptyState compact message={t("content.results.closed")} />
                 : <EventLoadError compact message={t("content.results.loadFailed")} error={screen.error} onRetry={() => void screen.refetch()} />;
         }
         if (!screen.data || !event || !state) return <div className="ib-block-results--loading"><EventLoading event={event} compact label={t("live.loading")} /></div>;
+        if (results.isError && !results.data && closedFor(results.error)) return <EmptyState compact message={t("content.results.closed")} />;
         if (results.isError && !results.data) return <EventLoadError compact message={t("content.results.loadFailed")} error={results.error} onRetry={() => void results.refetch()} />;
         const layout = liveSceneLayout(screen.data.Layout, state);
         return <div className={`ib-block-results__screen${stack ? " is-stacked" : ""}`} data-theme-screen={layout.theme} style={stack ? undefined : {aspectRatio: `${layout.screen.width} / ${layout.screen.height}`}}>

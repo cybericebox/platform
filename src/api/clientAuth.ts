@@ -6,36 +6,36 @@ import {catalogAllowed} from "@/utils/accountMenu";
 
 const meSchema = z.object({
     ID: z.string().uuid(),
-    FirstName: z.string().default(""),
-    LastName: z.string().default(""),
-    Email: z.string().default(""),
-    Picture: z.string().default(""),
-    Role: z.string().default("user"),
+    FirstName: z.string().nullish().transform(value => value ?? ""),
+    LastName: z.string().nullish().transform(value => value ?? ""),
+    Email: z.string().nullish().transform(value => value ?? ""),
+    Picture: z.string().nullish().transform(value => value ?? ""),
+    Role: z.string().nullish().transform(value => value ?? "user"),
 });
 export type CurrentUser = z.infer<typeof meSchema>;
 // One participation action: allowed, or the reason code the server gives (see participationRules).
-const capabilitySchema = z.object({Allowed: z.boolean().default(false), Reason: z.string().default("")}).default({Allowed: false, Reason: ""});
+const capabilitySchema = z.object({Allowed: z.boolean().nullish().transform(value => value ?? false), Reason: z.string().nullish().transform(value => value ?? "")}).default({Allowed: false, Reason: ""});
 // What the caller can do right now, computed by the server from the event's
 // schedule, its settings and the caller's own state. The site renders it and
 // never derives these rules from dates.
 export const participationSchema = z.object({
-    Phase: z.enum(["not_published", "published", "started", "finished", "withdrawn"]).default("not_published"),
+    Phase: z.enum(["not_published", "published", "started", "finished", "withdrawn"]).catch("not_published"),
     RegistrationClosesAt: z.string().nullish().transform(value => value ?? null),
-    Staff: z.boolean().default(false),
-    RegistrationWindowOpen: z.boolean().default(false), RosterOpen: z.boolean().default(false),
-    RegistrationReason: z.string().default(""), RosterReason: z.string().default(""),
+    Staff: z.boolean().nullish().transform(value => value ?? false),
+    RegistrationWindowOpen: z.boolean().nullish().transform(value => value ?? false), RosterOpen: z.boolean().nullish().transform(value => value ?? false),
+    RegistrationReason: z.string().nullish().transform(value => value ?? ""), RosterReason: z.string().nullish().transform(value => value ?? ""),
     Register: capabilitySchema, CreateTeam: capabilitySchema, JoinTeam: capabilitySchema, LeaveTeam: capabilitySchema, ManageTeam: capabilitySchema, RemoveMember: capabilitySchema,
-    DisbandTeam: capabilitySchema, FormTeam: capabilitySchema, TeamFormed: z.boolean().default(false), TeamNeedsConfirmation: z.boolean().default(false),
+    DisbandTeam: capabilitySchema, FormTeam: capabilitySchema, TeamFormed: z.boolean().nullish().transform(value => value ?? false), TeamNeedsConfirmation: z.boolean().nullish().transform(value => value ?? false),
     EditAnswers: capabilitySchema, SeeTasks: capabilitySchema, Submit: capabilitySchema,
 });
 export type Participation = z.infer<typeof participationSchema>;
 export const joinInfoSchema = z.object({
-    Status: z.number().int(), Invited: z.boolean().default(false),
+    Status: z.number().int(), Invited: z.boolean().nullish().transform(value => value ?? false),
     InvitedTeamName: z.string().nullish().transform(value => value ?? ""),
     InvitedTeamID: z.string().uuid().nullish().transform(value => value ?? null),
-    TeamUnavailable: z.boolean().default(false), InvitationExpired: z.boolean().default(false),
+    TeamUnavailable: z.boolean().nullish().transform(value => value ?? false), InvitationExpired: z.boolean().nullish().transform(value => value ?? false),
     // The event is not published yet: the invitation starts working after publication.
-    InvitationAwaitingPublication: z.boolean().default(false),
+    InvitationAwaitingPublication: z.boolean().nullish().transform(value => value ?? false),
     Participation: participationSchema.nullish().transform(value => value ?? null),
 });
 const joinSchema = joinInfoSchema;
@@ -66,7 +66,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 }
 
 const exerciseAccessSchema = z.object({
-    IsAdmin: z.boolean().default(false),
+    IsAdmin: z.boolean().nullish().transform(value => value ?? false),
     Events: z.array(z.unknown()).nullish(),
 });
 

@@ -46,3 +46,4 @@
   .event-machine__name{grid-column:1/-1}
   .event-machine>:last-child:not(:empty){grid-column:1/-1;justify-self:stretch}
 }
+.event-task__last{overflow-wrap:anywhere}
