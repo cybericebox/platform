@@ -132,3 +132,12 @@ it("keeps the flag footer outside the bounded scrolling task body", () => {
     expect(css).toMatch(/\.ib-cmodal__body\{[^}]*overflow:auto/);
     expect(css).toMatch(/\.ib-cmodal__flag \.ib-cmodal__row\{flex-direction:column/);
 });
+
+describe("a solved task with a bonus for the first solves", () => {
+    it.each([[20, 1], [0, 0]])("explains a bonus of %s", (bonus, lines) => {
+        render(<QueryClientProvider client={readyClient()}>
+            <ChallengeModal challenge={{...fixtureChallenge, SolvedAt: "2026-10-01T10:00:00Z", AwardedPoints: 220, FirstSolveBonus: bonus}} eventID="e" mode="participant" teamMode finished={false} showDifficulty showHints hintChargeMode="reward" onClose={() => {}} onAccepted={() => {}} />
+        </QueryClientProvider>);
+        expect(screen.queryAllByText("З них бонус за перші розвʼязання: +20")).toHaveLength(lines);
+    });
+});

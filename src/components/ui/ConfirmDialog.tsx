@@ -1,7 +1,7 @@
 "use client";
 
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
-import {useEffect, useId, useRef, type ReactNode} from "react";
+import {useEffect, useId, useLayoutEffect, useRef, type ReactNode} from "react";
 import {t} from "@/i18n/t";
 import {EventButton} from "./EventButton";
 import "./confirmDialog.css";
@@ -40,7 +40,8 @@ export function ConfirmDialog({open, onCancel, title, description, subject, conf
     const descriptionID = useId();
     const cancel = () => {if (!busy) onCancel();};
 
-    useEffect(() => {
+    // A layout effect: the content is in the DOM only in an open dialog, never a moment before it.
+    useLayoutEffect(() => {
         const dialog = ref.current;
         if (!dialog) return;
         if (open && !dialog.open) {

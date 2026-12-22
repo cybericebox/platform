@@ -1,7 +1,7 @@
 "use client";
 
 import {useNativeDialogLayer} from "@/components/ui/useNativeDialogLayer";
-import {useEffect, useId, useMemo, useRef, useState, type FormEvent} from "react";
+import {useEffect, useId, useMemo, useRef, useState, type FormEvent, useLayoutEffect} from "react";
 import {ChallengeSolvesTab} from "./ChallengeSolvesTab";
 import {MachineList, TaskSolves} from "./TaskParts";
 import {labAccessScope} from "./labAccessScope";
@@ -137,6 +137,7 @@ function SolvedPanel({challenge, at}: {challenge: OwnChallenge; at: string}) {
         <span className="event-cmodal__solved-main">
             <b>{t("challenges.modal.solved")}</b>
             <span className="ib-num">{penalty > 0 ? t("challenges.modal.solvedPenalty", {awarded, total: awarded + penalty, penalty}) : `+${awarded}`}</span>
+            {(challenge.FirstSolveBonus ?? 0) > 0 && <small>{t("challenges.modal.solvedBonus", {bonus: challenge.FirstSolveBonus!})}</small>}
             {when && <small>{when}</small>}
         </span>
     </div>;
@@ -527,13 +528,15 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         if (showTask) admittedScope.current = contentScope;
         else if (!challengeID) admittedScope.current = null;
     }, [showTask, contentScope, challengeID]);
-    useEffect(() => {
+    // Layout effects, in this order: the opener is read before the dialog takes the focus, and the content is never
+    // in the DOM of a dialog that is not open yet.
+    useLayoutEffect(() => {
         if (challengeID) opener.current = document.activeElement;
     }, [challengeID]);
     useEffect(() => {
         if (challengeID) onOpeningChange?.(challengeID, opening === "preparing");
     }, [challengeID, opening, onOpeningChange]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         const dialog = ref.current;
         if (!dialog || inline) return;
         if (dialogOpen && !dialog.open) {

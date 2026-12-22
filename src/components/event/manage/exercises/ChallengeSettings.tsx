@@ -23,21 +23,22 @@ import {EventSelect} from "@/components/ui/EventSelect";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
 import {MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, staticPointsValid, type ScoringMode} from "./scoringModel";
+import {FirstSolveBonusFields, bonusDraftOf, bonusInputOf, bonusOffered, bonusValid, type BonusDraft} from "./FirstSolveBonusFields";
 import "./challengesManage.css";
 
-type ScoringDraft = {Mode: ScoringMode; StaticPoints: string; MinPoints: number; MaxPoints: number; FloorAtPercent: number; ForceEventScoring: boolean};
+type ScoringDraft = {Mode: ScoringMode; StaticPoints: string; MinPoints: number; MaxPoints: number; FloorAtPercent: number; ForceEventScoring: boolean; Bonus: BonusDraft};
 
 // An empty field stays empty (NaN) instead of showing NaN.
 const shown = (value: number) => Number.isNaN(value) ? "" : value;
 
 function draftOf(value: ManageScoring): ScoringDraft {
-    return {Mode: value.Mode, StaticPoints: value.StaticPoints === null ? "" : String(value.StaticPoints), MinPoints: value.MinPoints, MaxPoints: value.MaxPoints, FloorAtPercent: value.FloorAtPercent, ForceEventScoring: value.ForceEventScoring};
+    return {Bonus: bonusDraftOf(value), Mode: value.Mode, StaticPoints: value.StaticPoints === null ? "" : String(value.StaticPoints), MinPoints: value.MinPoints, MaxPoints: value.MaxPoints, FloorAtPercent: value.FloorAtPercent, ForceEventScoring: value.ForceEventScoring};
 }
 
 function inputOf(draft: ScoringDraft, persistedStaticPoints: number | null): ManageScoringInput {
     // Dynamic saves retain the stored dormant value; switching modes keeps the unsaved static draft local.
     const raw = draft.StaticPoints.trim();
-    return withTimeDecayFloor({Mode: draft.Mode, MinPoints: draft.MinPoints, MaxPoints: draft.MaxPoints, FloorAtPercent: draft.FloorAtPercent, ForceEventScoring: draft.ForceEventScoring, StaticPoints: draft.Mode !== 0 ? persistedStaticPoints : raw === "" ? null : Number(raw)});
+    return withTimeDecayFloor({...bonusInputOf(draft.Bonus, draft.Mode), Mode: draft.Mode, MinPoints: draft.MinPoints, MaxPoints: draft.MaxPoints, FloorAtPercent: draft.FloorAtPercent, ForceEventScoring: draft.ForceEventScoring, StaticPoints: draft.Mode !== 0 ? persistedStaticPoints : raw === "" ? null : Number(raw)});
 }
 
 // Draft retention includes inactive input; the Save button separately compares only request payloads.
@@ -84,7 +85,8 @@ export function ChallengeSettings() {
     const dirty = JSON.stringify(inputOf(value, persistedStaticPoints)) !== JSON.stringify(inputOf(original, persistedStaticPoints));
     const dynamic = value.Mode !== 0;
     const problem = dynamic ? decayProblem(value.Mode, lifecycle.data) : "";
-    const valid = dynamic ? dynamicValid(value) : staticPointsValid(value.StaticPoints, true);
+    const bonusShown = bonusOffered(scoring.data, value.Mode);
+    const valid = (dynamic ? dynamicValid(value) : staticPointsValid(value.StaticPoints, true)) && (!bonusShown || bonusValid(value.Bonus));
     const errors = dynamic ? dynamicErrors(value) : {max: "", min: "", floor: ""};
     const disabled = !canManage;
     // The mode cannot change once the event has started (the backend answers 400 then).
@@ -154,8 +156,8 @@ export function ChallengeSettings() {
             </fieldset>
             {!dynamic && <div className="event-challenge-settings__fields">
                 <div className="event-manage-field"><ManageFieldLabel htmlFor="static-points" title={t("manage.challenges.scoring.staticPoints")} help={t("manage.challenges.scoring.staticPointsHelp")} required />
-                    <input id="static-points" className="event-manage-input" type="number" inputMode="numeric" min={1} max={MAX_TASK_POINTS} step={1} required value={value.StaticPoints} aria-invalid={!valid} aria-describedby={!valid ? "static-points-error" : undefined} onChange={changeEvent => update({StaticPoints: changeEvent.target.value})} disabled={disabled} />
-                    {!valid && <p className="event-manage-validation" id="static-points-error" role="alert">{t("manage.challenges.scoring.staticInvalid", {max: MAX_TASK_POINTS})}</p>}</div>
+                    <input id="static-points" className="event-manage-input" type="number" inputMode="numeric" min={1} max={MAX_TASK_POINTS} step={1} required value={value.StaticPoints} aria-invalid={!staticPointsValid(value.StaticPoints, true)} aria-describedby={!staticPointsValid(value.StaticPoints, true) ? "static-points-error" : undefined} onChange={changeEvent => update({StaticPoints: changeEvent.target.value})} disabled={disabled} />
+                    {!staticPointsValid(value.StaticPoints, true) && <p className="event-manage-validation" id="static-points-error" role="alert">{t("manage.challenges.scoring.staticInvalid", {max: MAX_TASK_POINTS})}</p>}</div>
             </div>}
             {dynamic && <div className="event-challenge-settings__fields">
                 <div className="event-manage-field"><ManageFieldLabel title={t("manage.challenges.scoring.decay")} help={t("manage.scoring.modeHelp")} />
@@ -172,6 +174,7 @@ export function ChallengeSettings() {
                         {errors.floor && <p className="event-manage-validation" id="score-floor-error" role="alert">{errors.floor}</p>}</div>}
                 </div>
             </div>}
+            {bonusShown && <FirstSolveBonusFields draft={value.Bonus} onChange={Bonus => update({Bonus})} disabled={disabled} />}
             {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
             <div className="event-challenge-settings__force">
                 <EventSwitch className="event-manage-form__switch" checked={value.ForceEventScoring} onCheckedChange={checked => update({ForceEventScoring: checked})} disabled={disabled} label={t("manage.challenges.scoring.force")} />

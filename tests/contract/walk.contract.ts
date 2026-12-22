@@ -8,6 +8,7 @@ import {rights} from "./scenarios/rights";
 import {modules} from "./scenarios/modules";
 import {sweep} from "./scenarios/sweep";
 import {entrycode} from "./scenarios/entrycode";
+import {firstSolveBonus} from "./scenarios/firstSolveBonus";
 
 // One story, in this order: the organizer builds the event, the people join and play, the organizer works on what happened,
 // the second part brings the text questions, then the reminders, the rights and the sweep of every reader.
@@ -16,6 +17,7 @@ participants();
 organizer();
 texts();
 resultsPage();
+firstSolveBonus();
 reminders();
 rights();
 entrycode();
