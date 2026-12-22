@@ -9,9 +9,11 @@ import * as stages from "@/api/manageStages";
 import {lastAnswerText} from "@/components/event/challenges/answerChoice";
 
 // A theory task and the answers that are chosen, made by the organizer in the catalog and played on the board. The files
-// of a theory task need the object storage of the run: without one the upload fails and says so.
+// of a theory task are kept in the object storage the task starts for the run.
 const API = "https://api.example.test";
 const PNG = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+// One second of a 64x64 film (H.264 in mp4).
+const MP4 = Uint8Array.from(Buffer.from("AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAN1bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAqB0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAQAAABAAAAAAIYbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABw21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAYNzdGJsAAAAv3N0c2QAAAAAAAAAAQAAAK9hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMiBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAANWF2Y0MBZAAK/+EAGGdkAAqs2UQmwEQAAAMABAAAAwAoPEiWWAEABmjr48siwP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAYcAAAAAAAAAAYc3R0cwAAAAAAAAABAAAABQAACAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAADhjdHRzAAAAAAAAAAUAAAABAAAQAAAAAAEAACgAAAAAAQAAEAAAAAABAAAAAAAAAAEAAAgAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAFAAAAAQAAAChzdHN6AAAAAAAAAAAAAAAFAAAC3AAAAA4AAAAMAAAADAAAAAwAAAAUc3RjbwAAAAAAAAABAAADpQAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjMuMS4xMDIAAAAIZnJlZQAAAxZtZGF0AAACrQYF//+p3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSByMzIyMiBiMzU2MDVhIC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyNSAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTEgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MzoweDExMyBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTIgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5aW50PTI1MCBrZXlpbnRfbWluPTUgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAnZYiEABL//ujJ/Mstta71FLZZOmvaccwj0dI/65B2ZLyCHBWQeLidAAAACkGaJGxD//6pnTQAAAAIQZ5CeIIfAscAAAAIAZ5hdEP/BMQAAAAIAZ5jakP/BMU=", "base64"));
 const doc = {root: {type: "root", version: 1, children: [{type: "paragraph", version: 1, children: [{type: "text", text: "Read this first.", version: 1}]}]}};
 
 async function upload(name: string, type: string, bytes: Uint8Array): Promise<string> {
@@ -34,7 +36,7 @@ async function publishTask(name: string, tasks: unknown[]): Promise<string> {
 
 export function modules() {
     describe("theory and chosen answers", () => {
-        let lesson = "", reading = "", image = "", file = "";
+        let lesson = "", reading = "", image = "", film = "", file = "";
         const fileText = "one line of the log\n";
         const find = async (name: string) => (await pc.getOwnBoard(E)).Challenges.find(item => item.Snapshot.name === name)!;
         const big = async (id: string) => (await pc.getOwnBoard(E)).BigTasks.find(item => item.ID === id)!;
@@ -44,10 +46,12 @@ export function modules() {
         it("the organizer publishes a theory task and the three chosen kinds", async () => {
             as("org");
             image = await upload("scheme.png", "image/png", PNG);
+            film = await upload("film.mp4", "video/mp4", MP4);
             file = await upload("access.log", "text/plain", Buffer.from(fileText));
             const theory = {Name: "How to read a log", Difficulty: "", Kind: "theory", Check: {}, Content: [
                 {Type: "text", Doc: doc},
                 {Type: "image", FileID: image, Name: "scheme.png", Alt: "Scheme"},
+                {Type: "video", FileID: film, Name: "film.mp4", Title: "Short film"},
                 {Type: "embed", Provider: "youtube", VideoID: "dQw4w9WgXcQ", Title: "One case"},
                 {Type: "file", FileID: file, Name: "access.log"},
             ]};
@@ -65,7 +69,7 @@ export function modules() {
             await until("the new tasks on the board", async () => !!(await find("Only to read")) && !!(await find("Service and port")), 60_000);
             const theory = await find("How to read a log");
             expect(theory.Snapshot.kind).toBe("theory");
-            expect(theory.Snapshot.content?.map(block => block.type)).toEqual(["text", "image", "embed", "file"]);
+            expect(theory.Snapshot.content?.map(block => block.type)).toEqual(["text", "image", "video", "embed", "file"]);
             expect([theory.Points, theory.Read]).toEqual([0, false]);
             expect(theory.Files).toEqual([]);
             const match = (await find("Service and port")).Snapshot.answer;
@@ -84,6 +88,14 @@ export function modules() {
             expect([shown.status, shown.type]).toEqual([200, "image/png"]);
             const saved = await get(pc.challengeAttachmentUrl(E, theory.EventChallengeID, file));
             expect([saved.status, saved.text]).toEqual([200, fileText]);
+        });
+
+        it("the film is served in ranges, so that it can be sought", async () => {
+            as("p1");
+            const theory = await find("How to read a log");
+            const part = await fetch(pc.challengeMediaUrl(E, theory.EventChallengeID, film), {headers: {Range: "bytes=4-11"}});
+            expect([part.status, part.headers.get("content-type"), part.headers.get("content-range")]).toEqual([206, "video/mp4", "bytes 4-11/" + MP4.length]);
+            expect(await part.text()).toBe("ftypisom");
         });
 
         it("a theory task is marked read, a repeat is fine", async () => {
