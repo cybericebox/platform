@@ -9,7 +9,7 @@ vi.mock("@/api/participantEventForms", async importOriginal => ({...await import
 vi.mock("@/components/event/ParticipantShell", () => ({useParticipantContext: () => ({event: {EventID: "e1", Name: "Cup", LogoURL: ""}})}));
 
 const {default: Page} = await import("./page");
-afterEach(() => { cleanup(); sessionStorage.clear(); Object.values(api).forEach(mock => mock.mockReset()); });
+afterEach(() => { cleanup(); vi.useRealTimers(); sessionStorage.clear(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const form = (over: Record<string, unknown> = {}) => ({ID: ID(1), EventID: ID(9), Title: "Паспортні дані", Enabled: true, Required: true, CurrentVersionID: ID(2), Version: 1, CreatedAt: "2026-10-01T10:00:00Z", UpdatedAt: "2026-10-01T10:00:00Z", SensitiveRetentionDays: 30,
@@ -57,8 +57,9 @@ describe("forms page: requirements", () => {
         await waitFor(() => expect(api.pending.mock.calls.length).toBeGreaterThan(1));
     });
     it("opens the first form that needs an answer at once, and says the time for a deadline today", async () => {
-        // Later today whatever the hour of the run.
-        const soon = new Date(new Date().setHours(23, 59, 59, 0)).toISOString();
+        // Midday, so that two hours later is still today whenever the test runs.
+        vi.useFakeTimers({toFake: ["Date"], now: new Date(2026, 5, 10, 12)});
+        const soon = new Date(Date.now() + 2 * 3600_000).toISOString();
         api.pending.mockResolvedValue([pending({State: "submitted", Form: form({ID: ID(5), Title: "Вже надіслана"})}), pending({DeadlineAt: soon})]);
         api.own.mockImplementation((_event: string, formID: string) => Promise.resolve(formID === ID(1) ? form() : form({ID: formID, Title: "Вже надіслана"})));
         mount();

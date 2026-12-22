@@ -62,6 +62,15 @@ describe("task stats", () => {
         expect(stats.byGroup).toEqual([{key: "g1", count: 1}, {key: "g2", count: 1}, {key: null, count: 3}]);
     });
 
+    it("leaves theory out of the difficulties: it has none, which is not «not set»", () => {
+        const stats = taskStats([set("intro", [
+            challenge("t1", {Snapshot: {name: "t1", placeholders: [], kind: "theory"}}),
+            challenge("p1"),
+        ])]);
+        expect(stats.tasks).toBe(2);
+        expect(stats.byDifficulty).toEqual([{key: "easy", count: 1}]);
+    });
+
     it("is empty without sets", () => {
         expect(taskStats([])).toMatchObject({sets: 0, tasks: 0, maxPoints: 0, byDifficulty: [], byCategory: []});
     });
