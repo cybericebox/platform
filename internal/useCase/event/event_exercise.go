@@ -140,7 +140,7 @@ func (u *EventUseCase) loadAvailableVersion(ctx context.Context, eventID, versio
 
 func toEventExerciseView(value eventExerciseModel.EventExercise) EventExerciseView {
 	return EventExerciseView{ID: value.ID, ExerciseID: value.ExerciseID, ExerciseVersionID: value.ExerciseVersionID, VariantMode: value.VariantMode, FixedVariantIndex: value.FixedVariantIndex, Revision: value.Revision, Status: value.Status, ReplacesID: value.ReplacesID, SupersededAt: value.SupersededAt, DetachedAt: value.DetachedAt, CreatedAt: value.CreatedAt, StageID: value.StageID,
-		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, After: []uuid.UUID{}}
+		SortOrder: value.SortOrder, OpenMode: value.OpenMode, OpenAt: value.OpenAt, CloseAt: value.CloseAt, OpenedAt: value.OpenedAt, After: []uuid.UUID{}}
 }
 
 // ListEventExercises returns every attachment with names, catalog version

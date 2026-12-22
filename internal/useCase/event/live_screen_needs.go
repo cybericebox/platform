@@ -122,6 +122,28 @@ func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveD
 	return view
 }
 
+// withOwnRow makes sure the viewer's own team stands in the cut rows with its full entry (place and points as the
+// reader may see them), after the rows the screen shows; a team named only by a solve line is completed.
+func withOwnRow(cut, full []ScoreboardEntryView, own uuid.UUID, shownRows int) []ScoreboardEntryView {
+	place := -1
+	for index, team := range full {
+		if team.TeamID == own {
+			place = index
+			break
+		}
+	}
+	if place < 0 || (shownRows == 0 || place < shownRows) && len(cut) > place && cut[place].TeamID == own {
+		return cut
+	}
+	rows := make([]ScoreboardEntryView, 0, len(cut)+1)
+	for _, team := range cut {
+		if team.TeamID != own {
+			rows = append(rows, team)
+		}
+	}
+	return append(rows, full[place])
+}
+
 func factSolve(facts *ResultsFactsView) []EventScoreTimelineEntryView {
 	if facts == nil || facts.FirstSolve == nil {
 		return nil

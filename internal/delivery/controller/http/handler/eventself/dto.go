@@ -41,12 +41,10 @@ type ownChallengeResponse struct {
 	Locked        bool                            `json:"Locked"`
 	Prerequisites []challengePrerequisiteResponse `json:"Prerequisites"`
 	Files         []challengeFileResponse         `json:"Files"`
-	// CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected
-	// route as the files of the task, so it is served only for a task that is on the board, a locked or closed one
-	// too); null when the big task has no cover.
-	CoverURL *string `json:"CoverURL"`
 	// ReviewPending: an answer of the own team waits for a person to check it (it is not wrong).
 	ReviewPending bool `json:"ReviewPending"`
+	// Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.
+	Withdrawn bool `json:"Withdrawn"`
 	// ReviewReturnReason: the newest answer was returned by the reviewer, with these words; null otherwise. A new
 	// answer can be sent at once and clears it.
 	ReviewReturnReason *string `json:"ReviewReturnReason"`
@@ -181,7 +179,7 @@ type blockingItemResponse struct {
 	Blocks []string  `json:"Blocks"`
 }
 
-func toOwnBoardResponse(eventID uuid.UUID, v eventUseCase.OwnBoardView) ownBoardResponse {
+func toOwnBoardResponse(v eventUseCase.OwnBoardView) ownBoardResponse {
 	out := ownBoardResponse{Challenges: make([]ownChallengeResponse, 0, len(v.Challenges)), Stages: make([]boardStageResponse, 0, len(v.Stages)),
 		ServerNow: v.ServerNow, NextOpensAt: v.NextOpensAt, NextChangeAt: v.NextChangeAt, Waiting: v.Waiting, Blocking: make([]blockingItemResponse, 0, len(v.Blocking)), BigTasks: make([]bigTaskResponse, 0, len(v.BigTasks))}
 	if v.Countdown != nil {
@@ -199,7 +197,7 @@ func toOwnBoardResponse(eventID uuid.UUID, v eventUseCase.OwnBoardView) ownBoard
 		out.Blocking = append(out.Blocking, blockingItemResponse{Kind: string(item.Kind), ID: item.ID, Slug: item.Slug, Title: item.Title, Blocks: item.Blocks})
 	}
 	for _, item := range v.Challenges {
-		out.Challenges = append(out.Challenges, toOwnChallengeResponse(eventID, item))
+		out.Challenges = append(out.Challenges, toOwnChallengeResponse(item))
 	}
 	for _, stage := range v.Stages {
 		out.Stages = append(out.Stages, boardStageResponse{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, State: string(stage.State)})
@@ -473,20 +471,11 @@ type labAccessResponse struct {
 	URL      string `json:"URL"`
 }
 
-// coverURL is the protected download route of the cover of the big task a task of the board belongs to.
-func coverURL(eventID, eventChallengeID, fileID uuid.UUID) string {
-	return "/api/events/" + eventID.String() + "/teams/challenges/" + eventChallengeID.String() + "/files/" + fileID.String()
-}
-
-func toOwnChallengeResponse(eventID uuid.UUID, v eventUseCase.OwnChallengeView) ownChallengeResponse {
+func toOwnChallengeResponse(v eventUseCase.OwnChallengeView) ownChallengeResponse {
 	out := ownChallengeResponse{EventExerciseID: v.EventExerciseID, Lab: labview.ParticipantLab(v.Lab), ID: v.ID, EventChallengeID: v.EventChallengeID, Snapshot: v.Snapshot, Readiness: int16(v.Readiness), SolvedAt: v.SolvedAt, Points: v.Points, Order: v.Order, GroupID: v.GroupID, GroupName: v.GroupName, GroupOrder: v.GroupOrder,
-		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason,
+		Infrastructure: v.Infrastructure, HintsEnabled: v.HintsEnabled, MaxAttempts: v.MaxAttempts, AttemptsLeft: v.AttemptsLeft, AttemptsUsed: v.AttemptsUsed, Locked: v.Locked, SolveCount: v.SolveCount, LastAnswer: toLastAnswerResponse(v.LastAnswer), StageID: v.StageID, Closed: v.Closed, ReviewPending: v.ReviewPending, ReviewReturnReason: v.ReviewReturnReason, Withdrawn: v.Withdrawn,
 		Prerequisites: make([]challengePrerequisiteResponse, 0, len(v.Prerequisites)), Files: make([]challengeFileResponse, 0, len(v.Files)),
 		Hints: ToOwnHintResponses(v.Hints), HintCostTotal: v.HintCostTotal, AwardedPoints: v.AwardedPoints, HintPenalty: v.HintPenalty}
-	if v.CoverFileID != nil {
-		url := coverURL(eventID, v.EventChallengeID, *v.CoverFileID)
-		out.CoverURL = &url
-	}
 	if v.SolvedBy != nil {
 		out.SolvedBy = &solverResponse{UserID: v.SolvedBy.UserID, Name: v.SolvedBy.Name}
 	}

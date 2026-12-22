@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
@@ -35,6 +36,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
 	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
 	"github.com/cybericebox/backend/pkg/labaccess"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -230,6 +232,7 @@ type (
 		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
 		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
 		SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error
+		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
 		BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error)
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
@@ -242,6 +245,7 @@ type (
 		SetStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.SetStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
 		CopyStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.CopyStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
 		GetRunState(ctx context.Context, eventID uuid.UUID) (eventUseCase.RunStateView, error)
+		GetRunPulse(ctx context.Context, eventID uuid.UUID) (eventAnalyticsUseCase.RunPulseView, error)
 		PressRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPressInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		CancelRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPartInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		ExtendRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunExtendInput, by uuid.UUID) (eventUseCase.RunStateView, error)
@@ -284,6 +288,13 @@ type (
 		RollbackEventInAppTemplate(ctx context.Context, eventID, sourceID, updatedBy uuid.UUID) (inAppModel.InAppTemplate, error)
 		DecideSolutionAttempt(ctx context.Context, eventID, attemptID uuid.UUID, in eventUseCase.DecideSolutionAttemptInput) (eventUseCase.SolutionAttemptDecisionView, error)
 		AnnulSolve(ctx context.Context, eventID, teamID, challengeID uuid.UUID, reason string, by uuid.UUID) (eventUseCase.AnnulSolveView, error)
+		PreviewAcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		AcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewWithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		WithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewUndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionPreview, error)
+		UndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionView, error)
+		ListQuestionCorrections(ctx context.Context, eventID uuid.UUID, eventChallengeID *uuid.UUID) ([]eventChallengeModel.Correction, error)
 		GetSolutionAttemptsStamp(ctx context.Context, eventID uuid.UUID) (eventUseCase.SolutionAttemptsStampView, error)
 		GetManageResults(ctx context.Context, eventID uuid.UUID) (eventUseCase.ManageResultsView, error)
 		GetResultsSettings(ctx context.Context, eventID uuid.UUID) (eventUseCase.ResultsSettingsView, error)
@@ -449,6 +460,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("solution-attempts/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.requireExport, h.exportSolutionAttempts)
 		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.liveSolutionAttempts)
 		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.annulSolve)
+		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
+		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.listQuestionCorrections)
+		manage.POST("question-corrections/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.previewQuestionCorrection)
+		manage.POST("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.applyQuestionCorrection)
 		manage.PATCH("solution-attempts/:attemptID/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.decideSolutionAttempt)
 		// Moderators' own results: always live, every team (R4).
 		manage.GET("results", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardRead), nil), h.requireRead, h.getManageResults)
@@ -537,8 +552,10 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.copyStageTeams)
 		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.liveRun)
 		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getRun)
+		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.getRunPulse)
 		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.pressRun)
 		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
+		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
 		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
 		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
 		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)

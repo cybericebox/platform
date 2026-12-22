@@ -71,7 +71,8 @@ ORDER BY group_order ASC, board_position ASC;
 SELECT prerequisite.challenge_id,
        prerequisite.prerequisite_challenge_id,
        COALESCE(own.snapshot->>'name', board.snapshot->>'name', '')::text AS name,
-       (solved.solved_at IS NOT NULL)::boolean AS solved
+       -- a withdrawn question counts as passed for what waits for it
+       (solved.solved_at IS NOT NULL OR event_question_withdrawn(prerequisite.prerequisite_challenge_id))::boolean AS solved
 FROM team_challenges tc
 JOIN event_challenge_prerequisites prerequisite ON prerequisite.challenge_id = tc.event_challenge_id
 JOIN event_challenges board ON board.id = prerequisite.prerequisite_challenge_id
@@ -142,14 +143,6 @@ LIMIT sqlc.arg(row_limit);
 SELECT id, size_bytes
 FROM files
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
-
--- name: ListEventExerciseCovers :many
--- The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
-SELECT ee.id AS event_exercise_id, (ev.narrative ->> 'cover')::uuid AS cover_file_id
-FROM event_exercises ee
-JOIN exercise_versions ev ON ev.id = ee.exercise_version_id
-WHERE ee.id = ANY (sqlc.arg(ids)::uuid[])
-  AND ev.narrative ->> 'cover' IS NOT NULL;
 
 -- name: ListEventChallengeAvailability :many
 -- Board configuration and preparation state are distinct: every configured
@@ -378,6 +371,8 @@ SELECT tc.id,
        tc.readiness,
        ec.published,
        (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
        ee.id AS event_exercise_id,
        ee.open_mode,
        ee.open_at,
@@ -394,7 +389,8 @@ SELECT tc.id,
                        AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
                             LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
                    WHERE prerequisite.challenge_id = tc.event_challenge_id
-                     AND solved.team_challenge_id IS NULL), true)::boolean AS prerequisites_solved
+                     AND solved.team_challenge_id IS NULL
+                     AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)), true)::boolean AS prerequisites_solved
 FROM team_challenges tc
          JOIN event_challenges ec ON ec.id = tc.event_challenge_id
          JOIN event_exercises ee ON ee.id = ec.event_exercise_id

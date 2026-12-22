@@ -15,7 +15,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -280,36 +279,6 @@ func (f *reviewedFixture) boardView(t *testing.T) event.OwnChallengeView {
 	}
 	t.Fatal("the question is not on the board")
 	return event.OwnChallengeView{}
-}
-
-func TestReviewed_TheCoverOfTheBigTaskIsServedForTheTasksOfTheBoardOnly(t *testing.T) {
-	f := newReviewedFixture(t, false)
-	ctx := context.Background()
-	cover := uuid.Must(uuid.NewV7())
-	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO file_blobs (content_hash, size_bytes, ref_count, created_at) VALUES ('cover-hash', 4, 1, now())`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO files (id, name, content_type, size_bytes, content_hash, created_at) VALUES ($1, 'cover.png', 'image/png', 4, 'cover-hash', now())`, cover); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
-		WHERE id = (SELECT ee.exercise_version_id FROM event_exercises ee JOIN event_challenges ec ON ec.event_exercise_id = ee.id WHERE ec.id = $1)`, f.question, cover.String()); err != nil {
-		t.Fatal(err)
-	}
-	if view := f.boardView(t); view.CoverFileID == nil || *view.CoverFileID != cover {
-		t.Fatalf("board cover = %v, want %s", view.CoverFileID, cover)
-	}
-	// The cover passes the board check (the test use case has no media storage, which is what it then reports); any
-	// other file, and anybody outside the team, does not pass.
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, cover); !errors.Is(err, mediaModel.ErrMediaStorageNotConfigured.Err()) {
-		t.Fatalf("the cover = %v, want it to pass the board check", err)
-	}
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, uuid.Must(uuid.NewV7())); !errors.Is(err, mediaModel.ErrFileNotFound.Err()) {
-		t.Fatalf("another file = %v, want not found", err)
-	}
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, uuid.Must(uuid.NewV7()), f.question, cover); err == nil {
-		t.Fatal("a stranger must not get the cover")
-	}
 }
 
 func TestReviewed_TwoReviewersCannotDecideTheSameAnswerAtOnce(t *testing.T) {

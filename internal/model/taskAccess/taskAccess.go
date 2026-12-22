@@ -35,6 +35,8 @@ const (
 	ReasonButton       Reason = "button"
 	ReasonDependency   Reason = "dependency"
 	ReasonConfirmation Reason = "confirmation"
+	// ReasonWithdrawn: the organizers withdrew the question; its text stays readable.
+	ReasonWithdrawn Reason = "withdrawn"
 )
 
 // Cause is the exact fact behind the state. Paths map it to the error they always gave.
@@ -63,6 +65,8 @@ const (
 	// CauseTaskClosed: the big task has its own closing time and it has passed.
 	CauseTaskClosed    Cause = "task_closed"
 	CauseEventFinished Cause = "event_finished"
+	// CauseQuestionWithdrawn: the question was withdrawn; the text and the team's own work stay readable, nothing is accepted.
+	CauseQuestionWithdrawn Cause = "question_withdrawn"
 )
 
 // Capability is a thing a page or a form may block until it is confirmed.
@@ -118,8 +122,10 @@ type Facts struct {
 	Stage eventModel.StagePhase
 	// PrerequisitesSolved: the team solved every task this one waits for.
 	PrerequisitesSolved bool
-	Placement           Placement
-	Gates               Gates
+	// Withdrawn: the organizers withdrew the question (a standing correction).
+	Withdrawn bool
+	Placement Placement
+	Gates     Gates
 }
 
 // Decision is the answer. Its methods say what the team may do; the fields say why not.
@@ -137,6 +143,21 @@ type Decision struct {
 // Decide applies the rule. The order is the order of the facts a participant would meet: first whether the task exists
 // for the team at all, then the clock, then what it waits for, then what the person still has to confirm.
 func Decide(f Facts) Decision {
+	d := decide(f)
+	if f.Withdrawn {
+		// A withdrawn question takes no answers and no hints, and its text is read only when it would be read anyway: the
+		// ordinary decision comes first, and the withdrawal turns an open or an over task into one that is over for it. What
+		// is hidden or closed stays so (a text is never shown before its time), and Locked and the gates stay as they were.
+		switch d.State {
+		case StateOpen, StateOver:
+			return d.with(StateOver, ReasonWithdrawn, CauseQuestionWithdrawn)
+		}
+	}
+	return d
+}
+
+// decide is the rule without the withdrawal of the question.
+func decide(f Facts) Decision {
 	d := Decision{Event: f.Event, Gates: f.Gates, Locked: !f.PrerequisitesSolved}
 	switch {
 	case !f.TeamPublished:

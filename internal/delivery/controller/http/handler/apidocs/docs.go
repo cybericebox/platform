@@ -10231,6 +10231,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/exercises/{exerciseID}/open": {
+            "post": {
+                "description": "Opens a big task that opens by the button, for its teams, once, by the clock of the database; a second press returns the same moment and writes nothing. Works only while the event and the part of the task run. Nothing takes it back.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Press the button of a big task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event exercise attachment ID",
+                        "name": "exerciseID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.openEventExerciseResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/exercises/{exerciseID}/placement": {
             "put": {
                 "description": "The data of the place only: nothing opens or closes by it yet. The tasks it comes after must be active attachments of this event and must not come after it, directly or through others (409).",
@@ -16015,6 +16063,159 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/question-corrections": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The log of corrections of broken questions, newest first",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only this question",
+                        "name": "challengeID",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.correctionEntryResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Needs the Reason and the Fingerprint of the preview; when the results moved since the preview the answer is 409.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Correct a broken question: accept one more answer, withdraw it, or undo a correction",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the correction",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.questionCorrectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionCorrectionResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/question-corrections/preview": {
+            "post": {
+                "description": "Accept one more answer (Kind answer), withdraw the question (Kind withdraw, Mode keep or void) or undo a correction (Kind undo). Runs on one consistent reading of the results and holds no lock on the teams.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "How the places change when a broken question is corrected; nothing is changed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the correction",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/event.questionCorrectionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.questionCorrectionPreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/readiness": {
             "get": {
                 "description": "One look before the start: the tasks participants still do not see and the stands that are not ready, with what each lab waits for.",
@@ -16805,6 +17006,47 @@ const docTemplate = `{
                         "description": "SSE run-changed events",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/events/{id}/manage/run/pulse": {
+            "get": {
+                "description": "Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "What is happening in the running event, in one read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.runPulseResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -35617,6 +35859,81 @@ const docTemplate = `{
                 }
             }
         },
+        "event.correctionEntryResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "description": "Answer is null for a reader without the right to read answers.",
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "CreatedAt": {
+                    "type": "string"
+                },
+                "CreatedBy": {
+                    "type": "string"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "answer",
+                        "withdraw",
+                        "undo"
+                    ]
+                },
+                "Mode": {
+                    "type": "string",
+                    "enum": [
+                        "keep",
+                        "void"
+                    ]
+                },
+                "Reason": {
+                    "type": "string"
+                },
+                "Standing": {
+                    "description": "Standing: the correction has not been undone.",
+                    "type": "boolean"
+                },
+                "UndoesID": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.correctionTeamChangeResponse": {
+            "type": "object",
+            "properties": {
+                "PlaceAfter": {
+                    "type": "integer"
+                },
+                "PlaceBefore": {
+                    "type": "integer"
+                },
+                "PointsAfter": {
+                    "type": "integer"
+                },
+                "PointsBefore": {
+                    "type": "integer"
+                },
+                "SolvedAfter": {
+                    "type": "integer"
+                },
+                "SolvedBefore": {
+                    "type": "integer"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
         "event.createChallengeGroupRequest": {
             "type": "object",
             "properties": {
@@ -37818,6 +38135,16 @@ const docTemplate = `{
                 }
             }
         },
+        "event.openEventExerciseResponse": {
+            "type": "object",
+            "properties": {
+                "OpenedAt": {
+                    "description": "OpenedAt is the moment of the press by the clock of the database; a second press returns the same moment.",
+                    "type": "string",
+                    "x-nullable": true
+                }
+            }
+        },
         "event.organizerResponse": {
             "type": "object",
             "properties": {
@@ -38337,6 +38664,85 @@ const docTemplate = `{
                 "UsesConsole": {
                     "description": "UsesConsole: some device of the published version has a console (terminal access). Not meant for events.",
                     "type": "boolean"
+                }
+            }
+        },
+        "event.questionCorrectionPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "AttemptsJudged": {
+                    "type": "integer"
+                },
+                "Fingerprint": {
+                    "description": "Fingerprint is the state the preview saw: send it back to confirm. When the results moved meanwhile the\nconfirmation fails with 409 and the organizer looks again.",
+                    "type": "string"
+                },
+                "HintsRefunded": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.correctionTeamChangeResponse"
+                    }
+                },
+                "TeamsInformed": {
+                    "type": "integer"
+                },
+                "TeamsNewlySolved": {
+                    "type": "integer"
+                },
+                "TeamsSolvedEarlier": {
+                    "type": "integer"
+                },
+                "TeamsUnsolved": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.questionCorrectionRequest": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "CorrectionID": {
+                    "type": "string"
+                },
+                "Fingerprint": {
+                    "type": "string"
+                },
+                "Kind": {
+                    "type": "string",
+                    "enum": [
+                        "answer",
+                        "withdraw",
+                        "undo"
+                    ]
+                },
+                "Mode": {
+                    "type": "string",
+                    "enum": [
+                        "keep",
+                        "void"
+                    ]
+                },
+                "Reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.questionCorrectionResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Preview": {
+                    "$ref": "#/definitions/event.questionCorrectionPreviewResponse"
                 }
             }
         },
@@ -38907,6 +39313,154 @@ const docTemplate = `{
                 "T0": {
                     "description": "T0 is when everything would open if the button were pressed now.",
                     "type": "string"
+                }
+            }
+        },
+        "event.runPulseFailedStandResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "ChallengeName": {
+                    "type": "string"
+                },
+                "Device": {
+                    "description": "Device is what the reason names (the image of image_unavailable); empty otherwise.",
+                    "type": "string"
+                },
+                "ReasonCode": {
+                    "description": "ReasonCode: image_unavailable | status_unavailable | topology_unavailable | bootstrap_failed | deploy_failed | lab_failed.",
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.runPulseResponse": {
+            "type": "object",
+            "properties": {
+                "AnswersAllowed": {
+                    "description": "AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.",
+                    "type": "boolean"
+                },
+                "AsOf": {
+                    "type": "string"
+                },
+                "FailedStands": {
+                    "description": "FailedStands are the first rows (at most 20); FailedStandsTotal counts all of them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseFailedStandResponse"
+                    }
+                },
+                "FailedStandsTotal": {
+                    "type": "integer"
+                },
+                "LastSolveAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "SameWrongAnswers": {
+                    "description": "SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseWrongAnswerResponse"
+                    }
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "Stuck": {
+                    "description": "Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseStuckResponse"
+                    }
+                },
+                "StuckTotal": {
+                    "type": "integer"
+                },
+                "Teams": {
+                    "$ref": "#/definitions/event.runPulseTeamsResponse"
+                },
+                "Unopened": {
+                    "description": "Unopened: published tasks open for 30 minutes or more that no team has opened.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.runPulseUnopenedResponse"
+                    }
+                }
+            }
+        },
+        "event.runPulseStuckResponse": {
+            "type": "object",
+            "properties": {
+                "LastActivityAt": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "MinutesWithoutSolve": {
+                    "type": "integer"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "TeamID": {
+                    "type": "string"
+                },
+                "WrongAttempts": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseTeamsResponse": {
+            "type": "object",
+            "properties": {
+                "Active": {
+                    "description": "Active are the counted teams with a sign of life in the last 30 minutes.",
+                    "type": "integer"
+                },
+                "Total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseUnopenedResponse": {
+            "type": "object",
+            "properties": {
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "OpenedForMinutes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "event.runPulseWrongAnswerResponse": {
+            "type": "object",
+            "properties": {
+                "Answer": {
+                    "type": "string"
+                },
+                "Attempts": {
+                    "type": "integer"
+                },
+                "ChallengeID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Teams": {
+                    "type": "integer"
                 }
             }
         },
@@ -43645,10 +44199,6 @@ const docTemplate = `{
                 "Closed": {
                     "type": "boolean"
                 },
-                "CoverURL": {
-                    "description": "CoverURL is where the cover picture of the big task the task belongs to is downloaded from (the same protected\nroute as the files of the task, so it is served only for a task that is on the board, a locked or closed one\ntoo); null when the big task has no cover.",
-                    "type": "string"
-                },
                 "EventChallengeID": {
                     "type": "string"
                 },
@@ -43755,6 +44305,10 @@ const docTemplate = `{
                 "StageID": {
                     "description": "StageID is the stage of the task's set (null: the whole event). Closed: the part closed\n(visible, no submissions or hints).",
                     "type": "string"
+                },
+                "Withdrawn": {
+                    "description": "Withdrawn: the organizers withdrew the question; its text stays readable and it takes no answers or hints.",
+                    "type": "boolean"
                 }
             }
         },

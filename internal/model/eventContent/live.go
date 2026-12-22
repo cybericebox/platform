@@ -524,7 +524,8 @@ func (w LiveWidget) validateTimer() error {
 }
 
 // validLogoItems: each logo has a src and an optional dark-theme file, both
-// uploaded files or HTTPS images; nothing else.
+// uploaded files or HTTPS images, and an optional "opaque" mark (the picture
+// has a background of its own, so it is never recoloured); nothing else.
 func validLogoItems(items []map[string]json.RawMessage) bool {
 	image := func(raw json.RawMessage) bool {
 		var value string
@@ -536,7 +537,18 @@ func validLogoItems(items []map[string]json.RawMessage) bool {
 			return false
 		}
 		for key, raw := range item {
-			if key != "src" && (key != "dark" || !image(raw)) {
+			switch key {
+			case "src":
+			case "dark":
+				if !image(raw) {
+					return false
+				}
+			case "opaque":
+				var mark bool
+				if json.Unmarshal(raw, &mark) != nil {
+					return false
+				}
+			default:
 				return false
 			}
 		}

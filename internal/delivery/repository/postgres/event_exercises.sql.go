@@ -749,6 +749,52 @@ func (q *Queries) LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UU
 	return items, nil
 }
 
+const openEventExercise = `-- name: OpenEventExercise :one
+UPDATE event_exercises
+SET opened_at = now()
+WHERE id = $1
+  AND event_id = $2
+  AND status = 0
+  AND open_mode = 2
+  AND opened_at IS NULL
+RETURNING id, event_id, exercise_id, exercise_version_id, variant_mode, fixed_variant_index, created_at, created_by, revision, status, replaces_event_exercise_id, superseded_at, detached_at, detached_by, stage_id, sort_order, open_mode, open_at, close_at, opened_at
+`
+
+type OpenEventExerciseParams struct {
+	ID      uuid.UUID `json:"id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// The press of the button: the clock of the database, once. A task that is already open (or not "by the button", or not
+// active) matches no row; the caller reads it then.
+func (q *Queries) OpenEventExercise(ctx context.Context, arg OpenEventExerciseParams) (EventExercise, error) {
+	row := q.db.QueryRow(ctx, openEventExercise, arg.ID, arg.EventID)
+	var i EventExercise
+	err := row.Scan(
+		&i.ID,
+		&i.EventID,
+		&i.ExerciseID,
+		&i.ExerciseVersionID,
+		&i.VariantMode,
+		&i.FixedVariantIndex,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.Revision,
+		&i.Status,
+		&i.ReplacesEventExerciseID,
+		&i.SupersededAt,
+		&i.DetachedAt,
+		&i.DetachedBy,
+		&i.StageID,
+		&i.SortOrder,
+		&i.OpenMode,
+		&i.OpenAt,
+		&i.CloseAt,
+		&i.OpenedAt,
+	)
+	return i, err
+}
+
 const supersedeEventExercise = `-- name: SupersedeEventExercise :execrows
 UPDATE event_exercises
 SET status = 1,

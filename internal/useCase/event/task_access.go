@@ -182,7 +182,7 @@ func (a teamAccess) task(ctx context.Context, challengeID uuid.UUID) (taskAccess
 }
 
 func (a teamAccess) decide(facts teamChallengeRepo.AccessFacts) taskAccessModel.Decision {
-	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached,
+	return taskAccessModel.Decide(taskAccessModel.Facts{Event: a.Status, TeamPublished: facts.TeamPublished, Published: facts.Published, Detached: facts.Detached, Withdrawn: facts.Withdrawn,
 		Stage: facts.Stage, PrerequisitesSolved: facts.PrerequisitesSolved, Placement: taskPlacement(facts.Place, a.at), Gates: a.Gates})
 }
 
@@ -234,6 +234,8 @@ func refusal(d taskAccessModel.Decision, action taskAction) error {
 		return eventChallengeModel.ErrEventChallengeNotFound.Err()
 	case taskAccessModel.CauseEventNotStarted, taskAccessModel.CauseEventWithdrawn, taskAccessModel.CauseEventFinished:
 		return eventModel.ErrEventRuntimeNotOpen.Err()
+	case taskAccessModel.CauseQuestionWithdrawn:
+		return eventChallengeModel.ErrQuestionWithdrawn.Err()
 	case taskAccessModel.CauseStageClosed, taskAccessModel.CauseTaskClosed:
 		return eventChallengeModel.ErrEventChallengeStageClosed.Err()
 	case taskAccessModel.CauseNotOpen:

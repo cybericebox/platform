@@ -90,12 +90,13 @@ type ChallengeAttempt struct {
 }
 
 type ChallengeAttemptDecision struct {
-	ID                 uuid.UUID `json:"id"`
-	ChallengeAttemptID uuid.UUID `json:"challenge_attempt_id"`
-	Decision           int16     `json:"decision"`
-	Reason             string    `json:"reason"`
-	DecidedBy          uuid.UUID `json:"decided_by"`
-	DecidedAt          time.Time `json:"decided_at"`
+	ID                 uuid.UUID     `json:"id"`
+	ChallengeAttemptID uuid.UUID     `json:"challenge_attempt_id"`
+	Decision           int16         `json:"decision"`
+	Reason             string        `json:"reason"`
+	DecidedBy          uuid.UUID     `json:"decided_by"`
+	DecidedAt          time.Time     `json:"decided_at"`
+	CorrectionID       uuid.NullUUID `json:"correction_id"`
 }
 
 type ClusterReservation struct {

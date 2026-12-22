@@ -1,0 +1,128 @@
+package event
+
+import (
+	"errors"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	"github.com/cybericebox/backend/internal/model/rbac"
+	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
+)
+
+type runPulseTeamsResponse struct {
+	// Active are the counted teams with a sign of life in the last 30 minutes.
+	Active int `json:"Active"`
+	Total  int `json:"Total"`
+}
+
+type runPulseFailedStandResponse struct {
+	TeamID        uuid.UUID `json:"TeamID"`
+	TeamName      string    `json:"TeamName"`
+	ChallengeID   uuid.UUID `json:"ChallengeID"`
+	ChallengeName string    `json:"ChallengeName"`
+	// ReasonCode: image_unavailable | status_unavailable | topology_unavailable | bootstrap_failed | deploy_failed | lab_failed.
+	ReasonCode string `json:"ReasonCode"`
+	// Device is what the reason names (the image of image_unavailable); empty otherwise.
+	Device string `json:"Device"`
+}
+
+type runPulseWrongAnswerResponse struct {
+	ChallengeID uuid.UUID `json:"ChallengeID"`
+	Name        string    `json:"Name"`
+	Answer      string    `json:"Answer"`
+	Teams       int64     `json:"Teams"`
+	Attempts    int64     `json:"Attempts"`
+}
+
+type runPulseStuckResponse struct {
+	TeamID              uuid.UUID  `json:"TeamID"`
+	Name                string     `json:"Name"`
+	WrongAttempts       int64      `json:"WrongAttempts"`
+	MinutesWithoutSolve int64      `json:"MinutesWithoutSolve"`
+	LastActivityAt      *time.Time `json:"LastActivityAt" extensions:"x-nullable"`
+}
+
+type runPulseUnopenedResponse struct {
+	ChallengeID      uuid.UUID `json:"ChallengeID"`
+	Name             string    `json:"Name"`
+	OpenedForMinutes int64     `json:"OpenedForMinutes"`
+}
+
+type runPulseResponse struct {
+	AsOf        time.Time             `json:"AsOf"`
+	Teams       runPulseTeamsResponse `json:"Teams"`
+	Solves      int64                 `json:"Solves"`
+	LastSolveAt *time.Time            `json:"LastSolveAt" extensions:"x-nullable"`
+	// FailedStands are the first rows (at most 20); FailedStandsTotal counts all of them.
+	FailedStands      []runPulseFailedStandResponse `json:"FailedStands"`
+	FailedStandsTotal int                           `json:"FailedStandsTotal"`
+	// AnswersAllowed: the caller may see answer texts; without it SameWrongAnswers is empty.
+	AnswersAllowed bool `json:"AnswersAllowed"`
+	// SameWrongAnswers: the same wrong answer from at least 3 teams to one task (at most 5 rows).
+	SameWrongAnswers []runPulseWrongAnswerResponse `json:"SameWrongAnswers"`
+	// Stuck: teams without a solve for 30 minutes that are quiet or keep failing (at most 10 rows); StuckTotal counts all.
+	Stuck      []runPulseStuckResponse `json:"Stuck"`
+	StuckTotal int                     `json:"StuckTotal"`
+	// Unopened: published tasks open for 30 minutes or more that no team has opened.
+	Unopened []runPulseUnopenedResponse `json:"Unopened"`
+}
+
+func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers bool) runPulseResponse {
+	out := runPulseResponse{
+		AsOf: v.AsOf, Teams: runPulseTeamsResponse{Active: v.Teams.Active, Total: v.Teams.Total}, Solves: v.Solves, LastSolveAt: v.LastSolveAt,
+		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers,
+		SameWrongAnswers: []runPulseWrongAnswerResponse{}, Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
+		Unopened: make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
+	}
+	for _, s := range v.FailedStands {
+		out.FailedStands = append(out.FailedStands, runPulseFailedStandResponse{TeamID: s.TeamID, TeamName: s.TeamName, ChallengeID: s.ChallengeID, ChallengeName: s.ChallengeName, ReasonCode: s.ReasonCode, Device: s.Device})
+	}
+	if answers {
+		for _, a := range v.SameWrongAnswers {
+			out.SameWrongAnswers = append(out.SameWrongAnswers, runPulseWrongAnswerResponse{ChallengeID: a.ChallengeID, Name: a.Name, Answer: a.Answer, Teams: a.Teams, Attempts: a.Attempts})
+		}
+	}
+	for _, s := range v.Stuck {
+		out.Stuck = append(out.Stuck, runPulseStuckResponse{TeamID: s.TeamID, Name: s.Name, WrongAttempts: s.WrongAttempts, MinutesWithoutSolve: s.MinutesWithoutSolve, LastActivityAt: s.LastActivityAt})
+	}
+	for _, u := range v.Unopened {
+		out.Unopened = append(out.Unopened, runPulseUnopenedResponse{ChallengeID: u.ChallengeID, Name: u.Name, OpenedForMinutes: u.OpenedForMinutes})
+	}
+	return out
+}
+
+// getRunPulse godoc
+// @Summary What is happening in the running event, in one read
+// @Description Teams active and total, solves, failed machines, the same wrong answer from several teams (answer texts only with the right to read answers), stuck teams and tasks nobody opened. Computed once per event and shared by every organiser (10 seconds).
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=runPulseResponse}
+// @Router /events/{id}/manage/run/pulse [get]
+func (h *Handler) getRunPulse(ctx *gin.Context) {
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	err := h.requireManageFor(ctx, eventID, claims.UserID, authz.EventAttemptsAnswersRead)
+	if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	v, err2 := h.useCase.GetRunPulse(ctx, eventID)
+	if err2 != nil {
+		response.AbortWithError(ctx, err2)
+		return
+	}
+	response.AbortWithData(ctx, toRunPulseResponse(v, err == nil))
+}

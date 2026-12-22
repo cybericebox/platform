@@ -143,3 +143,30 @@ func TestLiveFreezeActsOnEveryScreenRead(t *testing.T) {
 		t.Fatalf("with LiveFreeze off the screens stay live while the freeze is active: %+v", view)
 	}
 }
+
+func TestWithOwnRow(t *testing.T) {
+	full := fullSnapshot().Scoreboard
+	own := full[4].TeamID
+	// Inside the shown places: nothing is added.
+	if got := withOwnRow(full[:5], full, own, 0); len(got) != 5 {
+		t.Fatalf("own row inside the places is not repeated: %d", len(got))
+	}
+	// Below the last shown place: the full entry follows the rows.
+	got := withOwnRow(full[:2], full, own, 2)
+	if len(got) != 3 || got[2].TeamID != own || got[2].Rank != 5 || got[2].Points != full[4].Points {
+		t.Fatalf("own row below the places: %+v", got)
+	}
+	// A team that is only named (no place, no points) is completed, not repeated.
+	named := append(append([]ScoreboardEntryView{}, full[:2]...), ScoreboardEntryView{TeamID: own, TeamName: full[4].TeamName})
+	got = withOwnRow(named, full, own, 2)
+	if len(got) != 3 || got[2].Rank != 5 {
+		t.Fatalf("a named own team gets its place: %+v", got)
+	}
+	// A viewer who is not on the board (no team yet) changes nothing; the source rows stay as they were.
+	if got = withOwnRow(full[:2], full, uuid.Must(uuid.NewV7()), 2); len(got) != 2 {
+		t.Fatalf("unknown team: %+v", got)
+	}
+	if len(full) != 6 {
+		t.Fatal("the full rows must not change")
+	}
+}

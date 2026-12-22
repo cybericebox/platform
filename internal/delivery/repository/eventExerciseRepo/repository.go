@@ -3,9 +3,11 @@ package eventExerciseRepo
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -28,6 +30,7 @@ type Queries interface {
 	ListEventCatalog(ctx context.Context, arg postgres.ListEventCatalogParams) ([]postgres.ListEventCatalogRow, error)
 	ListEventCatalogTags(ctx context.Context, arg postgres.ListEventCatalogTagsParams) ([]postgres.ListEventCatalogTagsRow, error)
 	UpdateEventExercisePlacement(ctx context.Context, arg postgres.UpdateEventExercisePlacementParams) (postgres.EventExercise, error)
+	OpenEventExercise(ctx context.Context, arg postgres.OpenEventExerciseParams) (postgres.EventExercise, error)
 	LockEventExercisesOfEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventExerciseAfter(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventExerciseAfterRow, error)
 	DeleteEventExerciseAfter(ctx context.Context, arg postgres.DeleteEventExerciseAfterParams) error
@@ -339,6 +342,20 @@ func (r *Repository) SetPlacement(ctx context.Context, eventID, id uuid.UUID, p 
 		return eventExerciseModel.EventExercise{}, err
 	}
 	return ToDomain(row), nil
+}
+
+// Open presses the button of a big task: opened_at is the clock of the database. opened is false when it was already open
+// (the same moment stays); a task that is not "by the button" or not active gives pgx.ErrNoRows through Get.
+func (r *Repository) Open(ctx context.Context, eventID, id uuid.UUID) (set eventExerciseModel.EventExercise, opened bool, err error) {
+	row, err := r.q.OpenEventExercise(ctx, postgres.OpenEventExerciseParams{ID: id, EventID: eventID})
+	if err == nil {
+		return ToDomain(row), true, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return eventExerciseModel.EventExercise{}, false, err
+	}
+	set, err = r.GetByID(ctx, eventID, id)
+	return set, false, err
 }
 
 // LockEvent locks the attachments of the event: the writers of the "after" links take turns.
