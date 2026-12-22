@@ -21,11 +21,12 @@ const event = {
 } satisfies PublicEventInfo;
 const participant = {event, participantInfo: {Participation: 1, CanViewResults: true} as never, ownTeam: {Name: "Night Shift"} as never};
 
-function frame(team = participant) {
+function frame(team = participant, forms: {State: string}[] = []) {
     const client = new QueryClient({defaultOptions: {queries: {retry: false, staleTime: Infinity}}});
     client.setQueryData(["event-navigation-pages", event.EventID, true], [
         {Slug: "rules", Title: "Rules", NavigationOrder: 20}, {Slug: "about", Title: "About", NavigationOrder: 10},
     ]);
+    client.setQueryData(["event-pending-forms", event.EventID], forms);
     return render(<QueryClientProvider client={client}><ParticipantFrame event={event} participant={team}><p>Page</p></ParticipantFrame></QueryClientProvider>);
 }
 
@@ -54,6 +55,15 @@ describe("ParticipantFrame", () => {
         expect(screen.getByRole("button", {name: /Person Night Shift/})).toBeTruthy();
         expect(screen.queryByRole("link", {name: "Результати"})).toBeNull();
         expect(menu.textContent).not.toMatch(/бал|місце/i);
+    });
+    it("has the forms item only for a person with forms, counting those that wait for them", () => {
+        const forms = (items: {State: string}[]) => frame(participant, items);
+        forms([]);
+        expect(screen.queryByRole("link", {name: /Форми/})).toBeNull();
+        cleanup();
+        forms([{State: "pending"}, {State: "returned"}, {State: "submitted"}]);
+        expect(screen.getByRole("link", {name: /Форми/}).getAttribute("href")).toBe("/forms");
+        expect(screen.getByRole("link", {name: /Форми/}).textContent).toBe("Форми2");
     });
     it("orders the organizer pages by their navigation order", () => {
         frame();

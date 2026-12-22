@@ -169,8 +169,6 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
         <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" aria-label={t("participation.team.makeCaptainFor", {name: member.DisplayName})} onClick={() => setConfirm({title: t("participation.team.transferTitle"), text: t("participation.team.transferText", {name: member.DisplayName}), action: t("participation.team.transferAction"), busy: t("common.busy.transferring"), run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Role: 1, CaptainID: member.UserID}})) : transferEventTeamCaptain(event.EventID, team.ID, member.UserID), t("participation.team.transferred"), t("participation.team.transferFailed"), true)})}>{t("participation.team.makeCaptain")}</button>
         {remove && <button type="button" className="ib-btn ib-btn--sm ib-btn--ghost" aria-label={t("participation.team.kickFor", {name: member.DisplayName})} onClick={() => setConfirm({title: t("participation.team.kickTitle"), text: t("participation.team.kickText", {name: member.DisplayName}), action: t("participation.team.kickAction"), busy: t("common.busy.excluding"), danger: true, run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, MemberCount: Math.max(1, team.MemberCount - 1)}})) : kickEventTeamMember(event.EventID, team.ID, member.UserID), t("participation.team.kicked"), t("participation.team.kickFailed"), true)})}>{t("participation.team.kickAction")}</button>}
     </>;
-    const min = team.MinTeamSize ?? info?.MinTeamSize;
-    const max = team.MaxTeamSize ?? info?.MaxTeamSize;
     const data = stats.stats;
     const solves = data?.Team.Solves ?? [];
     const teamState: BlockState = !data ? (stats.state as BlockState) : solves.length === 0 ? "empty" : "ready";
@@ -179,7 +177,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
     const lastAt = teamSeries.length ? teamSeries[teamSeries.length - 1][0] : null;
     const window = chartWindow(event.StartTime, event.FinishTime, now, lastAt);
     const tiles = statTiles({
-        solves: data?.Solved ?? 0, points: data?.Points ?? 0, firstBloods: data?.Team.FirstBloods ?? 0, hints: data?.Team.Hints ?? 0,
+        solves: data?.Solved ?? 0, firstBloods: data?.Team.FirstBloods ?? 0, hints: data?.Team.Hints ?? 0,
         hintsEnabled: (simulation.active ? simulation.config?.HintsDisabled : info?.HintsDisabled) === false,
         attempts: data?.Team.Attempts ?? 0, correct: data?.Team.CorrectAttempts ?? 0, scope: "team",
     }).map(tile => data ? tile : {...tile, value: "—", note: undefined});
@@ -188,7 +186,7 @@ function TeamSection({event, info, team, participation, rosterOpen, finished, pr
             onRename={name => run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Name: name}})) : renameEventTeam(event.EventID, team.ID, name), t("participation.team.renamed"), t("participation.team.renameFailed"))()} />
         {simulation.active && captain && manage && team.MemberCount < (team.MaxTeamSize ?? Number.POSITIVE_INFINITY) && <div className="event-part__actions"><button type="button" className="ib-btn" onClick={() => simulation.update({team: {...team, MemberCount: team.MemberCount + 1}})}>{t("participantPreview.addMember")}</button></div>}
         <StatTiles label={t("participation.stats.teamTitle")} tiles={tiles} />
-        <MembersCard event={event} roster={roster} error={members.error} onRetry={() => void members.refetch()} stats={data?.Team.Members ?? []} actions={memberActions} rosterLine={rosterLine(team.MemberCount, max, min)} roleLabels={roleLabels} />
+        <MembersCard event={event} roster={roster} error={members.error} onRetry={() => void members.refetch()} stats={data?.Team.Members ?? []} actions={memberActions} roleLabels={roleLabels} />
         {(!preview || simulation.active) && <FormationCard team={team} captain={captain} formed={formed} needsConfirmation={simulation.active ? simulatedNeedsConfirmation(formed, lifecycle.data?.JoinPolicy) : !!participation?.TeamNeedsConfirmation} form={formCap}
             onForm={() => setConfirm({title: t("participation.team.formTitle"), text: t("participation.team.formText"), action: t("participation.team.formAction"), busy: t("common.busy.approving"), run: run(() => simulation.active ? Promise.resolve(simulation.update({team: {...team, Formed: true, FormedAt: new Date().toISOString()}})) : formEventTeam(event.EventID), t("participation.team.formed"), t("participation.team.formFailed"), true)})} />}
         {(!preview || simulation.active) && <InviteCard team={team} captain={captain} captainName={captainName} participation={participation} rosterOpen={rosterOpen} canManage={manage} preview={false} now={now}

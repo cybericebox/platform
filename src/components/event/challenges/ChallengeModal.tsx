@@ -270,6 +270,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const [pointer, setPointer] = useState(false);
     const [answer, setAnswer] = useState("");
     const [message, setMessage] = useState<Message>(null);
+    // The answer refused last, while the dialog is on this question.
+    const [rejected, setRejected] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     // One idempotency key per answer: a retry of the same answer (automatic or by the user) reuses it, so the
     // server replays a completed attempt instead of counting another; a changed answer or a verdict ends it.
@@ -384,6 +386,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         setTab("task");
         setAnswer("");
         setMessage(null);
+        setRejected(null);
         setAccepted(false);
         setStartError(undefined);
         submitKey.current = null;
@@ -444,6 +447,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 setMessage({text: t("challenges.review.sent"), tone: "info"});
                 onRejected?.();
             } else {
+                // The refused answer stays in the field: the «last answer» above it would only repeat it.
+                setRejected(value);
                 setMessage({text: t(isText ? "challenges.modal.answerRejected" : "challenges.modal.flagRejected"), tone: "error"});
                 flagRef.current?.focus();
                 if (!moderators) {
@@ -540,13 +545,13 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     // What the team sent last and where it stands: waiting for a person, or returned with the words of the checker. Above the field.
     const answerHistory = challenge && !solved && !accepted && (challenge.LastAnswer || challenge.ReviewPending || challenge.ReviewReturnReason)
         ? <div className="event-task__answer-state">
-            {challenge.LastAnswer && <figure className="event-task__last-answer">
+            {challenge.LastAnswer && challenge.LastAnswer.Answer !== rejected && <figure className="event-task__last-answer">
                 <figcaption>{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer")}</figcaption>
                 <p>{challenge.LastAnswer.Answer}</p>
             </figure>}
             {challenge.ReviewReturnReason
                 ? <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>
-                : challenge.ReviewPending && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
+                : challenge.ReviewPending && message?.text !== t("challenges.review.sent") && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
         </div>
         : null;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;
@@ -627,7 +632,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             <div className="ib-cmodal__task-pane" id={`${id}-p1`} role="tabpanel" aria-labelledby={`${id}-tab1`} hidden={tab !== "task"}>
             <div className="ib-cmodal__body">
                 <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>
-                {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} moderators={moderators} isPreview={isPreview} />}
+                {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} teamMode={teamMode} moderators={moderators} isPreview={isPreview} />}
                 {!inline && challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
                 {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
                 {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}

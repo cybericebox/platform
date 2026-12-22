@@ -18,11 +18,11 @@ export function memberRows(roster: readonly TeamMember[], stats: readonly Partic
         .sort((a, b) => Number(a.member.Pending) - Number(b.member.Pending) || (b.stats?.Points ?? 0) - (a.stats?.Points ?? 0) || a.member.DisplayName.localeCompare(b.member.DisplayName, "uk"));
 }
 
-export function MembersCard({event, roster, error, onRetry, stats, actions, rosterLine, roleLabels}: {
+export function MembersCard({event, roster, error, onRetry, stats, actions, roleLabels}: {
     event: PublicEventInfo; roster: TeamMember[] | undefined; error?: unknown; onRetry: () => void; stats: readonly ParticipationMember[];
-    actions: (member: TeamMember) => React.ReactNode; rosterLine: string; roleLabels?: ReadonlyMap<string, string>;
+    actions: (member: TeamMember) => React.ReactNode; roleLabels?: ReadonlyMap<string, string>;
 }) {
-    return <Card title={t("participation.team.members")} note={rosterLine} flush>
+    return <Card title={t("participation.team.members")} flush>
         {!roster ? <BlockStates state={error ? "error" : "loading"} event={event} loadingLabel={t("participation.team.membersLoading")} errorMessage={t("participation.team.membersFailed")} emptyMessage="" onRetry={onRetry} error={error} height={200} />
             : <div className="event-pp-table__scroll"><table className="event-pp-table"><thead><tr>
                 <th>{t("participation.team.member")}</th><th>{t("participation.team.role")}</th>

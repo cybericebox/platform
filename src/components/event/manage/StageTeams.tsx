@@ -162,11 +162,11 @@ function StageTeamsDialog({eventID, stage, others, current, onClose}: {eventID: 
                         {shown.length === 0 && <li className="event-stage__lead">{t("manage.stages.teams.noMatch")}</li>}
                     </ul></>}
                 {noneChosen && tried && <p className="event-manage-validation" role="alert">{t("manage.stages.teams.noneChosen")}</p>}
-                {sources.length > 0 && <div className="event-stage__sources" role="group" aria-label={t("manage.stages.teams.sources")}>
+                <div className="event-stage__sources" role="group" aria-label={t("manage.stages.teams.sources")}>
                     <button type="button" className="ib-btn" aria-expanded={source_ === "rating"} onClick={() => setSourceOpen(current => current === "rating" ? null : "rating")}>{t("manage.stages.rating.title")}</button>
-                    <button type="button" className="ib-btn" aria-expanded={source_ === "copy"} onClick={() => setSourceOpen(current => current === "copy" ? null : "copy")}>{t("manage.stages.teams.copyFrom")}</button>
-                </div>}
-                {sources.length > 0 && source_ === "rating" && <StageRatingPick eventID={eventID} stage={stage} parts={others} busy={saving} onApply={ids => void applyRating(ids)} />}
+                    {sources.length > 0 && <button type="button" className="ib-btn" aria-expanded={source_ === "copy"} onClick={() => setSourceOpen(current => current === "copy" ? null : "copy")}>{t("manage.stages.teams.copyFrom")}</button>}
+                </div>
+                {source_ === "rating" && <StageRatingPick eventID={eventID} stage={stage} parts={others} busy={saving} onApply={ids => void applyRating(ids)} />}
                 {sources.length > 0 && source_ === "copy" && <div className="event-stage__copy">
                     <EventSelect value={source} options={sources} onValueChange={setSource} ariaLabel={t("manage.stages.teams.copyFrom")} placeholder={t("manage.stages.teams.copyFrom")} />
                     <EventCheckbox checked={tookPartOnly} onCheckedChange={setTookPartOnly} label={t("manage.stages.teams.tookPartOnly")} />

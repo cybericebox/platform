@@ -1,11 +1,12 @@
 "use client";
 
 import {useParticipantPreview} from "../ParticipantPreview";
-import {useQuery} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {z} from "zod";
 import {getManageContent, getManagePage, ManageApiError} from "@/api/manage";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
+import {useParticipantContext} from "../ParticipantShell";
 import {EventPageContentSchema, type EventPageContent} from "@/types/eventContent";
 import {ContentBlocks} from "./ContentBlocks";
 import {BlockingPageConfirm} from "../BlockingPageConfirm";
@@ -29,6 +30,8 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
     const privateEvent = usePrivateEvent();
     const eventID = publicEventID ?? privateEvent?.EventID;
     const preview = useParticipantPreview(eventID);
+    const participant = useParticipantContext();
+    const queryClient = useQueryClient();
     const page = useQuery({
         queryKey: ["event-client-page", eventID, slug, preview.active ? preview.state!.status === 2 ? "preview-participant" : "preview-guest" : "session"],
         queryFn: async () => {
@@ -39,6 +42,9 @@ export function ClientContentPage({slug, publicEventID}: {slug: string; publicEv
             }
             const visible = await getVisiblePage(eventID!, slug);
             if (visible) return visible;
+            // A guest and a participant with an ordinary account manage nothing: the manage API is not asked for them.
+            const viewer = queryClient.getQueryData<{Role?: string} | null>(["event-current-user"]);
+            if (viewer === null || participant && viewer?.Role === "user") throw new ManageApiError(404);
             // A manager-only page has no public response. Manager access is
             // checked again by the API; the site shows only the published
             // version at its published address, never a draft.
