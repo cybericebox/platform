@@ -301,6 +301,8 @@ type EventFormDeliveryView struct {
 	// DeadlineAt and Overdue come from the assignment of the delivery.
 	DeadlineAt *time.Time
 	Overdue    bool
+	// AnsweredBy is who answered; for a requirement of a team, the member whose answer is the team's.
+	AnsweredBy *uuid.UUID
 }
 
 // EventContentView is the renderer-neutral response for landing and static

@@ -182,3 +182,96 @@ func SensitiveChange(previous map[string]bool, next eventContentModel.Document) 
 	sort.Strings(removed)
 	return unmarked, removed
 }
+
+// Subject is who a requirement is for.
+type Subject string
+
+const (
+	SubjectPerson Subject = "person"
+	SubjectTeam   Subject = "team"
+)
+
+func (s Subject) Valid() bool { return s == SubjectPerson || s == SubjectTeam }
+
+// ForTeam says the requirement is of a team as a whole.
+func (s Subject) ForTeam() bool { return s == SubjectTeam }
+
+// Condition operators of AnswerCondition.
+const (
+	ConditionEquals    = "equals"
+	ConditionNotEquals = "not_equals"
+	ConditionPresent   = "present"
+	ConditionAny       = "any"
+)
+
+// AnswerCondition is a condition on one registration answer: who a requirement is for "by an answer" (for example: the people
+// whose answer to "age group" is "under 18").
+type AnswerCondition struct {
+	Key    string   `json:"key"`
+	Op     string   `json:"op"`
+	Value  any      `json:"value,omitempty"`
+	Values []string `json:"values,omitempty"`
+}
+
+func (c AnswerCondition) Validate() error {
+	if strings.TrimSpace(c.Key) == "" {
+		return errors.New("the condition needs a question")
+	}
+	switch c.Op {
+	case ConditionEquals, ConditionNotEquals:
+		if _, ok := c.Value.(string); !ok {
+			if _, isBool := c.Value.(bool); !isBool {
+				return errors.New("the condition needs a text or a yes/no value")
+			}
+		}
+	case ConditionPresent:
+	case ConditionAny:
+		if len(c.Values) == 0 {
+			return errors.New("the condition needs values")
+		}
+	default:
+		return fmt.Errorf("unsupported condition %q", c.Op)
+	}
+	return nil
+}
+
+// Matches says the answers meet the condition. A person who has not answered the question meets "not_equals" and not "equals".
+func (c AnswerCondition) Matches(answers map[string]any) bool {
+	value, answered := answers[c.Key]
+	filled := answered && value != nil && value != "" && value != false
+	switch c.Op {
+	case ConditionPresent:
+		return filled == (c.Value != false)
+	case ConditionEquals:
+		return answered && sameAnswer(value, c.Value)
+	case ConditionNotEquals:
+		return !answered || !sameAnswer(value, c.Value)
+	case ConditionAny:
+		if !answered {
+			return false
+		}
+		switch typed := value.(type) {
+		case string:
+			return contains(c.Values, typed)
+		case []any:
+			for _, item := range typed {
+				if text, ok := item.(string); ok && contains(c.Values, text) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func sameAnswer(answer, want any) bool {
+	switch typed := want.(type) {
+	case string:
+		text, ok := answer.(string)
+		return ok && strings.EqualFold(strings.TrimSpace(text), strings.TrimSpace(typed))
+	case bool:
+		flag, ok := answer.(bool)
+		return ok && flag == typed
+	}
+	return false
+}

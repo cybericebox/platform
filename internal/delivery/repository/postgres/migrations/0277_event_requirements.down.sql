@@ -1,3 +1,11 @@
+DELETE FROM event_form_assignments WHERE trigger = 'after_approval';
+ALTER TABLE event_form_assignments
+    DROP CONSTRAINT IF EXISTS event_form_assignments_trigger_check,
+    ADD CONSTRAINT event_form_assignments_trigger_check
+        CHECK (trigger IN ('registration_open_completed', 'registration_approval_submitted', 'event_finished', 'at_time', 'manual')),
+    DROP COLUMN IF EXISTS subject;
+ALTER TABLE event_form_deliveries DROP COLUMN IF EXISTS answered_by;
+
 DROP FUNCTION IF EXISTS event_form_sensitive_keys(uuid);
 
 -- Files of delivered forms have no place before this migration: they go (their references too; media GC reclaims the blobs).

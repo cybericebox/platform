@@ -5708,6 +5708,21 @@ func (mr *MockQuerierMockRecorder) GetEventFormAssignmentReview(ctx, id any) *go
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentReview", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentReview), ctx, id)
 }
 
+// GetEventFormAssignmentSubject mocks base method.
+func (m *MockQuerier) GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUID) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormAssignmentSubject", ctx, id)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormAssignmentSubject indicates an expected call of GetEventFormAssignmentSubject.
+func (mr *MockQuerierMockRecorder) GetEventFormAssignmentSubject(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormAssignmentSubject", reflect.TypeOf((*MockQuerier)(nil).GetEventFormAssignmentSubject), ctx, id)
+}
+
 // GetEventFormDelivery mocks base method.
 func (m *MockQuerier) GetEventFormDelivery(ctx context.Context, arg postgres.GetEventFormDeliveryParams) (postgres.EventFormDelivery, error) {
 	m.ctrl.T.Helper()
@@ -15189,6 +15204,21 @@ func (mr *MockQuerierMockRecorder) PlatformImageTagTakenByOtherDigest(ctx, arg a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PlatformImageTagTakenByOtherDigest", reflect.TypeOf((*MockQuerier)(nil).PlatformImageTagTakenByOtherDigest), ctx, arg)
 }
 
+// PropagateEventFormDeliveryToTeam mocks base method.
+func (m *MockQuerier) PropagateEventFormDeliveryToTeam(ctx context.Context, arg postgres.PropagateEventFormDeliveryToTeamParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PropagateEventFormDeliveryToTeam", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PropagateEventFormDeliveryToTeam indicates an expected call of PropagateEventFormDeliveryToTeam.
+func (mr *MockQuerierMockRecorder) PropagateEventFormDeliveryToTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PropagateEventFormDeliveryToTeam", reflect.TypeOf((*MockQuerier)(nil).PropagateEventFormDeliveryToTeam), ctx, arg)
+}
+
 // PublishAvailableTeamChallenges mocks base method.
 func (m *MockQuerier) PublishAvailableTeamChallenges(ctx context.Context, arg postgres.PublishAvailableTeamChallengesParams) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -17991,6 +18021,21 @@ func (m *MockQuerier) SupersedeEventExercise(ctx context.Context, arg postgres.S
 func (mr *MockQuerierMockRecorder) SupersedeEventExercise(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SupersedeEventExercise", reflect.TypeOf((*MockQuerier)(nil).SupersedeEventExercise), ctx, arg)
+}
+
+// SyncEventFormDeliveryFromTeam mocks base method.
+func (m *MockQuerier) SyncEventFormDeliveryFromTeam(ctx context.Context, arg postgres.SyncEventFormDeliveryFromTeamParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SyncEventFormDeliveryFromTeam", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SyncEventFormDeliveryFromTeam indicates an expected call of SyncEventFormDeliveryFromTeam.
+func (mr *MockQuerierMockRecorder) SyncEventFormDeliveryFromTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SyncEventFormDeliveryFromTeam", reflect.TypeOf((*MockQuerier)(nil).SyncEventFormDeliveryFromTeam), ctx, arg)
 }
 
 // TearDownEventStandRollout mocks base method.

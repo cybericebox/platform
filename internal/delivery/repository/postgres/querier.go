@@ -676,6 +676,7 @@ type Querier interface {
 	GetEventFormAnswer(ctx context.Context, arg GetEventFormAnswerParams) (EventFormAnswer, error)
 	GetEventFormAssignmentOfForm(ctx context.Context, arg GetEventFormAssignmentOfFormParams) (EventFormAssignment, error)
 	GetEventFormAssignmentReview(ctx context.Context, id uuid.UUID) (string, error)
+	GetEventFormAssignmentSubject(ctx context.Context, id uuid.UUID) (string, error)
 	GetEventFormDelivery(ctx context.Context, arg GetEventFormDeliveryParams) (EventFormDelivery, error)
 	GetEventFormVersionByID(ctx context.Context, arg GetEventFormVersionByIDParams) (EventFormVersion, error)
 	GetEventInfrastructureAllowed(ctx context.Context, id uuid.UUID) (bool, error)
@@ -2226,6 +2227,9 @@ type Querier interface {
 	OpenTimedOutEventLabRevealBarriers(ctx context.Context, arg OpenTimedOutEventLabRevealBarriersParams) (int64, error)
 	// Whether a row of another digest already maps this tag: CreateImage refuses then instead of re-pointing the tag.
 	PlatformImageTagTakenByOtherDigest(ctx context.Context, arg PlatformImageTagTakenByOtherDigestParams) (bool, error)
+	// A requirement of a team as a whole: what happened to the delivery of one member (an answer, a decision) happens to the
+	// deliveries of the other members of the same team.
+	PropagateEventFormDeliveryToTeam(ctx context.Context, arg PropagateEventFormDeliveryToTeamParams) (int64, error)
 	// Ready -> Published for board-published challenges. A challenge without a lab
 	// binding is static and opens at once; one with a binding is infrastructure
 	// and opens only when the caller passes the event's strict barrier.
@@ -2671,6 +2675,8 @@ type Querier interface {
 	// A teammate's known date must not hide another participant's missing date.
 	SummarizeLabTouches(ctx context.Context, arg SummarizeLabTouchesParams) ([]SummarizeLabTouchesRow, error)
 	SupersedeEventExercise(ctx context.Context, arg SupersedeEventExerciseParams) (int64, error)
+	// A member who joins a team that has already answered a requirement of the team gets its state.
+	SyncEventFormDeliveryFromTeam(ctx context.Context, arg SyncEventFormDeliveryFromTeamParams) (int64, error)
 	TearDownEventStandRollout(ctx context.Context, arg TearDownEventStandRolloutParams) error
 	// A time only. The write is skipped while the stored time is under a minute
 	// old, so a burst of requests costs one row update.

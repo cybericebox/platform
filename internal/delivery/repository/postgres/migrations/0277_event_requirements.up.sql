@@ -78,3 +78,16 @@ FROM event_form_versions v,
      LATERAL unnest(event_sensitive_keys(v.document)) AS key
 WHERE v.form_id = p_form_id
 $$;
+
+-- A requirement of a team as a whole: every member has a delivery, and an answer or a decision on one of them is the answer or
+-- the decision of the team (the other deliveries of the same team follow it, see the use case). answered_by is who answered.
+ALTER TABLE event_form_assignments
+    ADD COLUMN subject text NOT NULL DEFAULT 'person' CHECK (subject IN ('person', 'team'));
+ALTER TABLE event_form_deliveries
+    ADD COLUMN answered_by uuid REFERENCES users (id) ON DELETE SET NULL;
+
+-- The requirement made when an application is approved.
+ALTER TABLE event_form_assignments
+    DROP CONSTRAINT IF EXISTS event_form_assignments_trigger_check,
+    ADD CONSTRAINT event_form_assignments_trigger_check
+        CHECK (trigger IN ('registration_open_completed', 'registration_approval_submitted', 'after_approval', 'event_finished', 'at_time', 'manual'));

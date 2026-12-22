@@ -431,6 +431,7 @@ type EventFormAssignment struct {
 	DeadlineAt                pgtype.Timestamptz `json:"deadline_at"`
 	AfterDeadline             string             `json:"after_deadline"`
 	BlocksEnabled             bool               `json:"blocks_enabled"`
+	Subject                   string             `json:"subject"`
 }
 
 type EventFormDelivery struct {
@@ -450,6 +451,7 @@ type EventFormDelivery struct {
 	WaivedBy      uuid.NullUUID      `json:"waived_by"`
 	WaivedAt      pgtype.Timestamptz `json:"waived_at"`
 	WaiveReason   pgtype.Text        `json:"waive_reason"`
+	AnsweredBy    uuid.NullUUID      `json:"answered_by"`
 }
 
 type EventFormVersion struct {

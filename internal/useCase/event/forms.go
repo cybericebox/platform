@@ -179,7 +179,7 @@ func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, for
 	result := make([]EventFormDeliveryView, 0, len(deliveries))
 	for _, delivery := range deliveries {
 		deadline := deadlines[delivery.AssignmentID]
-		result = append(result, EventFormDeliveryView{DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
+		result = append(result, EventFormDeliveryView{DeadlineAt: deadline, Overdue: eventFormModel.Overdue(deadline, delivery.State.Done(), now), FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt, AnsweredBy: delivery.AnsweredBy,
 			State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
 			ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason})
 	}
@@ -278,10 +278,24 @@ func (u *EventUseCase) SubmitEventFormResponse(ctx context.Context, eventID, for
 		if _, err = u.forms.Submit(ctx, version.ID, userID, now); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to hand the event form response in for a check").Err()
 		}
+	} else if _, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to complete event form delivery").Err()
+	}
+	return u.followTeam(ctx, delivery.AssignmentID, version.ID, userID)
+}
+
+// followTeam gives the other members of the team the state of the delivery of one member when the requirement is of a team as a
+// whole: an answer or a decision on one delivery is the team's.
+func (u *EventUseCase) followTeam(ctx context.Context, assignmentID, formVersionID, userID uuid.UUID) error {
+	subject, err := u.forms.SubjectOf(ctx, assignmentID)
+	if err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to read who the form is for").Err()
+	}
+	if !subject.ForTeam() {
 		return nil
 	}
-	if _, err = u.forms.CompleteDelivery(ctx, version.ID, userID, now); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to complete event form delivery").Err()
+	if err = u.forms.PropagateToTeam(ctx, formVersionID, userID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to give the answer to the team").Err()
 	}
 	return nil
 }
@@ -356,6 +370,9 @@ func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, for
 			After:  eventJournalModel.Facts{"state": string(next), "person": userID}, Reason: cleaned}); journalErr != nil {
 			return journalErr
 		}
+		if followErr := tx.followTeam(ctx, delivery.AssignmentID, delivery.FormVersionID, userID); followErr != nil {
+			return followErr
+		}
 		updated, readErr := tx.forms.GetDelivery(ctx, eventID, formID, userID)
 		if readErr != nil {
 			return model.ErrPlatform.WithError(readErr).WithMessage("Failed to read the event form delivery").Err()
@@ -369,7 +386,7 @@ func (u *EventUseCase) ReviewEventFormDelivery(ctx context.Context, eventID, for
 func toEventFormDeliveryView(delivery eventFormRepo.Delivery) EventFormDeliveryView {
 	return EventFormDeliveryView{FormVersionID: delivery.FormVersionID, UserID: delivery.UserID, AssignmentID: delivery.AssignmentID, Presentation: delivery.Presentation, Dismissible: delivery.Dismissible, Gates: delivery.Gates, CompletedAt: delivery.CompletedAt, CreatedAt: delivery.CreatedAt,
 		State: delivery.State, SubmittedAt: delivery.SubmittedAt, ReviewedAt: delivery.ReviewedAt, WaivedAt: delivery.WaivedAt,
-		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason}
+		ReviewedBy: delivery.ReviewedBy, WaivedBy: delivery.WaivedBy, ReturnReason: delivery.ReturnReason, WaiveReason: delivery.WaiveReason, AnsweredBy: delivery.AnsweredBy}
 }
 
 func toEventFormView(value eventFormRepo.Form) EventFormView {

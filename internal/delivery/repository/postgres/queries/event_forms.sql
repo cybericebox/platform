@@ -129,13 +129,13 @@ ORDER BY answer.submitted_at DESC, answer.user_id ASC;
 INSERT INTO event_form_assignments (
     id, event_id, form_id, trigger, audience, include_future_participants,
     presentation, dismissible, gates, at, enabled, created_at, updated_at, review,
-    deadline_at, after_deadline, blocks_enabled
+    deadline_at, after_deadline, blocks_enabled, subject
 )
 VALUES (
     sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(form_id), sqlc.arg(trigger), sqlc.arg(audience),
     sqlc.arg(include_future_participants), sqlc.arg(presentation), sqlc.arg(dismissible),
     sqlc.arg(gates), sqlc.arg(at), sqlc.arg(enabled), sqlc.arg(created_at), sqlc.arg(updated_at), sqlc.arg(review),
-    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled)
+    sqlc.narg(deadline_at), sqlc.arg(after_deadline), sqlc.arg(blocks_enabled), sqlc.arg(subject)
 )
 RETURNING *;
 
@@ -177,6 +177,7 @@ UPDATE event_form_deliveries
 SET completed_at = sqlc.arg(completed_at),
     state        = 'accepted',
     submitted_at = sqlc.arg(completed_at),
+    answered_by  = user_id,
     return_reason = NULL
 WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
@@ -186,6 +187,7 @@ WHERE form_version_id = sqlc.arg(form_version_id)
 -- An answer that waits for the organizer: it still holds what the form blocks.
 UPDATE event_form_deliveries
 SET state        = 'submitted',
+    answered_by  = user_id,
     submitted_at = sqlc.arg(submitted_at)
 WHERE form_version_id = sqlc.arg(form_version_id)
   AND user_id = sqlc.arg(user_id)
@@ -392,3 +394,61 @@ WHERE event_id = sqlc.arg(event_id);
 SELECT DISTINCT unnest(event_sensitive_keys(version.document))::text AS key
 FROM event_form_versions version
 WHERE version.form_id = sqlc.arg(form_id);
+
+-- name: GetEventFormAssignmentSubject :one
+SELECT subject
+FROM event_form_assignments
+WHERE id = sqlc.arg(id);
+
+-- name: PropagateEventFormDeliveryToTeam :execrows
+-- A requirement of a team as a whole: what happened to the delivery of one member (an answer, a decision) happens to the
+-- deliveries of the other members of the same team.
+UPDATE event_form_deliveries d
+SET state         = s.state,
+    submitted_at  = s.submitted_at,
+    completed_at  = s.completed_at,
+    reviewed_by   = s.reviewed_by,
+    reviewed_at   = s.reviewed_at,
+    return_reason = s.return_reason,
+    waived_by     = s.waived_by,
+    waived_at     = s.waived_at,
+    waive_reason  = s.waive_reason,
+    answered_by   = COALESCE(s.answered_by, s.user_id)
+FROM event_form_deliveries s
+         JOIN event_form_versions v ON v.id = s.form_version_id
+         JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
+WHERE s.form_version_id = sqlc.arg(form_version_id)
+  AND s.user_id = sqlc.arg(user_id)
+  AND d.form_version_id = s.form_version_id
+  AND d.assignment_id = s.assignment_id
+  AND d.user_id <> s.user_id
+  AND EXISTS (SELECT 1
+              FROM event_participants dp
+              WHERE dp.event_id = sp.event_id
+                AND dp.user_id = d.user_id
+                AND dp.team_id = sp.team_id);
+
+-- name: SyncEventFormDeliveryFromTeam :execrows
+-- A member who joins a team that has already answered a requirement of the team gets its state.
+UPDATE event_form_deliveries d
+SET state         = s.state,
+    submitted_at  = s.submitted_at,
+    completed_at  = s.completed_at,
+    reviewed_by   = s.reviewed_by,
+    reviewed_at   = s.reviewed_at,
+    return_reason = s.return_reason,
+    waived_by     = s.waived_by,
+    waived_at     = s.waived_at,
+    waive_reason  = s.waive_reason,
+    answered_by   = COALESCE(s.answered_by, s.user_id)
+FROM event_form_deliveries s
+         JOIN event_form_versions v ON v.id = s.form_version_id
+         JOIN event_participants sp ON sp.event_id = v.event_id AND sp.user_id = s.user_id AND sp.team_id IS NOT NULL
+         JOIN event_participants dp ON dp.event_id = sp.event_id AND dp.team_id = sp.team_id AND dp.user_id = sqlc.arg(user_id)
+WHERE d.form_version_id = sqlc.arg(form_version_id)
+  AND d.user_id = sqlc.arg(user_id)
+  AND s.form_version_id = d.form_version_id
+  AND s.assignment_id = d.assignment_id
+  AND s.user_id <> d.user_id
+  AND s.state <> 'pending'
+  AND d.state = 'pending';

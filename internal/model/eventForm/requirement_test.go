@@ -158,3 +158,46 @@ func TestOnlyAQuestionCanBeSensitive(t *testing.T) {
 		t.Fatal("a heading cannot be sensitive")
 	}
 }
+
+func TestAnswerCondition(t *testing.T) {
+	kyiv := map[string]any{"city": " Kyiv ", "minor": true, "langs": []any{"Go", "Rust"}, "note": ""}
+	for _, tc := range []struct {
+		name string
+		c    AnswerCondition
+		want bool
+	}{
+		{"equals, ignoring case and spaces", AnswerCondition{Key: "city", Op: ConditionEquals, Value: "kyiv"}, true},
+		{"equals, another value", AnswerCondition{Key: "city", Op: ConditionEquals, Value: "Lviv"}, false},
+		{"equals a yes", AnswerCondition{Key: "minor", Op: ConditionEquals, Value: true}, true},
+		{"not equals", AnswerCondition{Key: "city", Op: ConditionNotEquals, Value: "Lviv"}, true},
+		{"not answered meets not equals", AnswerCondition{Key: "school", Op: ConditionNotEquals, Value: "No. 5"}, true},
+		{"not answered does not meet equals", AnswerCondition{Key: "school", Op: ConditionEquals, Value: "No. 5"}, false},
+		{"present", AnswerCondition{Key: "city", Op: ConditionPresent}, true},
+		{"an empty answer is not present", AnswerCondition{Key: "note", Op: ConditionPresent}, false},
+		{"absent", AnswerCondition{Key: "note", Op: ConditionPresent, Value: false}, true},
+		{"any of a list", AnswerCondition{Key: "langs", Op: ConditionAny, Values: []string{"Rust", "C"}}, true},
+		{"any of a list, none", AnswerCondition{Key: "langs", Op: ConditionAny, Values: []string{"C"}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.c.Matches(kyiv); got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if err := (AnswerCondition{Key: "x", Op: "like"}).Validate(); err == nil {
+		t.Fatal("an unknown operator")
+	}
+	a := Assignment{Trigger: TriggerAfterApproval, Audience: Audience{Kind: AudienceByAnswer}, Presentation: PresentationTask}
+	if err := a.Validate(); err == nil {
+		t.Fatal("by answer needs a condition")
+	}
+	a.Audience.Answer = &AnswerCondition{Key: "minor", Op: ConditionEquals, Value: true}
+	a.Subject = SubjectTeam
+	if err := a.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	a.Subject = "club"
+	if err := a.Validate(); err == nil {
+		t.Fatal("an unknown subject")
+	}
+}

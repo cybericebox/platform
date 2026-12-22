@@ -41,6 +41,9 @@ type Queries interface {
 	ReturnEventFormDelivery(context.Context, postgres.ReturnEventFormDeliveryParams) (int64, error)
 	WaiveEventFormDelivery(context.Context, postgres.WaiveEventFormDeliveryParams) (int64, error)
 	GetEventFormAssignmentReview(context.Context, uuid.UUID) (string, error)
+	GetEventFormAssignmentSubject(context.Context, uuid.UUID) (string, error)
+	PropagateEventFormDeliveryToTeam(context.Context, postgres.PropagateEventFormDeliveryToTeamParams) (int64, error)
+	SyncEventFormDeliveryFromTeam(context.Context, postgres.SyncEventFormDeliveryFromTeamParams) (int64, error)
 	ListEventRegistrationSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
 	ListEventTeamSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
 	ListEventFormSensitiveKeys(context.Context, uuid.UUID) ([]string, error)
@@ -121,9 +124,13 @@ type Delivery struct {
 	CompletedAt                         *time.Time
 	CreatedAt                           time.Time
 	State                               eventFormModel.State
-	SubmittedAt, ReviewedAt, WaivedAt   *time.Time
-	ReviewedBy, WaivedBy                *uuid.UUID
-	ReturnReason, WaiveReason           string
+	// AnsweredBy is who answered; for a requirement of a team, the member whose answer is the team's.
+	AnsweredBy *uuid.UUID
+	// ForTeam: the delivery is of a team as a whole (CreateDelivery then takes the state of a member who answered).
+	ForTeam                           bool
+	SubmittedAt, ReviewedAt, WaivedAt *time.Time
+	ReviewedBy, WaivedBy              *uuid.UUID
+	ReturnReason, WaiveReason         string
 }
 
 type Repository struct{ q Queries }
@@ -393,7 +400,7 @@ func assignmentToDomain(row postgres.EventFormAssignment) (Assignment, error) {
 	if err := json.Unmarshal(row.Gates, &gates); err != nil {
 		return Assignment{}, fmt.Errorf("decode form gates: %w", err)
 	}
-	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), Deadline: timestamptzPtr(row.DeadlineAt)}
+	rule := eventFormModel.Assignment{Trigger: eventFormModel.Trigger(row.Trigger), Audience: audience, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, Review: eventFormModel.Review(row.Review), Subject: eventFormModel.Subject(row.Subject), AfterDeadline: eventFormModel.AfterDeadline(row.AfterDeadline), Deadline: timestamptzPtr(row.DeadlineAt)}
 	if row.At.Valid {
 		at := row.At.Time
 		rule.At = &at
@@ -415,6 +422,9 @@ func (r *Repository) CreateDelivery(ctx context.Context, value Delivery) (bool, 
 		FormVersionID: value.FormVersionID, UserID: value.UserID, AssignmentID: value.AssignmentID,
 		Presentation: string(value.Presentation), Dismissible: value.Dismissible, Gates: gates, CreatedAt: value.CreatedAt,
 	})
+	if err == nil && affected == 1 && value.ForTeam {
+		_, err = r.q.SyncEventFormDeliveryFromTeam(ctx, postgres.SyncEventFormDeliveryFromTeamParams{FormVersionID: value.FormVersionID, UserID: value.UserID})
+	}
 	return affected == 1, err
 }
 
@@ -434,7 +444,7 @@ func (r *Repository) CreateAssignment(ctx context.Context, value Assignment, inc
 	if value.Rule.At != nil {
 		scheduledAt = pgtype.Timestamptz{Time: *value.Rule.At, Valid: true}
 	}
-	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review)), DeadlineAt: timestamptzOf(value.Rule.Deadline), AfterDeadline: string(afterOrMark(value.Rule.AfterDeadline)), BlocksEnabled: value.BlocksEnabled})
+	row, err := r.q.CreateEventFormAssignment(ctx, postgres.CreateEventFormAssignmentParams{ID: value.ID, EventID: value.EventID, FormID: value.FormID, Trigger: string(value.Rule.Trigger), Audience: audience, IncludeFutureParticipants: includeFuture, Presentation: string(value.Rule.Presentation), Dismissible: value.Rule.Dismissible, Gates: gates, At: scheduledAt, Enabled: enabled, CreatedAt: at, UpdatedAt: at, Review: string(reviewOrAuto(value.Rule.Review)), DeadlineAt: timestamptzOf(value.Rule.Deadline), AfterDeadline: string(afterOrMark(value.Rule.AfterDeadline)), BlocksEnabled: value.BlocksEnabled, Subject: string(subjectOrPerson(value.Rule.Subject))})
 	if err != nil {
 		return Assignment{}, err
 	}
@@ -535,6 +545,7 @@ func deliveryToDomain(row postgres.EventFormDelivery) (Delivery, error) {
 	value := Delivery{FormVersionID: row.FormVersionID, UserID: row.UserID, AssignmentID: row.AssignmentID, Presentation: eventFormModel.Presentation(row.Presentation), Dismissible: row.Dismissible, Gates: gates, CreatedAt: row.CreatedAt, State: eventFormModel.State(row.State), ReturnReason: row.ReturnReason.String, WaiveReason: row.WaiveReason.String}
 	value.SubmittedAt, value.ReviewedAt, value.WaivedAt = timestamptzPtr(row.SubmittedAt), timestamptzPtr(row.ReviewedAt), timestamptzPtr(row.WaivedAt)
 	value.ReviewedBy, value.WaivedBy = uuidPtr(row.ReviewedBy), uuidPtr(row.WaivedBy)
+	value.AnsweredBy = uuidPtr(row.AnsweredBy)
 	if row.CompletedAt.Valid {
 		completedAt := row.CompletedAt.Time
 		value.CompletedAt = &completedAt
@@ -700,4 +711,26 @@ func (r *Repository) TeamSensitiveKeys(ctx context.Context, eventID uuid.UUID) (
 func (r *Repository) FormSensitiveKeys(ctx context.Context, formID uuid.UUID) (map[string]bool, error) {
 	keys, err := r.q.ListEventFormSensitiveKeys(ctx, formID)
 	return keySet(keys), err
+}
+
+func subjectOrPerson(s eventFormModel.Subject) eventFormModel.Subject {
+	if s == "" {
+		return eventFormModel.SubjectPerson
+	}
+	return s
+}
+
+// SubjectOf is who the requirement of an assignment is for.
+func (r *Repository) SubjectOf(ctx context.Context, assignmentID uuid.UUID) (eventFormModel.Subject, error) {
+	value, err := r.q.GetEventFormAssignmentSubject(ctx, assignmentID)
+	if err != nil {
+		return "", err
+	}
+	return eventFormModel.Subject(value), nil
+}
+
+// PropagateToTeam gives the other members of the team of userID the state of their delivery of a requirement of the team.
+func (r *Repository) PropagateToTeam(ctx context.Context, formVersionID, userID uuid.UUID) error {
+	_, err := r.q.PropagateEventFormDeliveryToTeam(ctx, postgres.PropagateEventFormDeliveryToTeamParams{FormVersionID: formVersionID, UserID: userID})
+	return err
 }
