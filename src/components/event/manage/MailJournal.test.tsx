@@ -142,7 +142,7 @@ describe("Sending log", () => {
         fireEvent.click(await screen.findByRole("button", {name: "Деталі надсилання: Захід завершено"}));
         const dialog = screen.getByText("Деталі надсилання", {selector: "h2"}).closest("dialog")!;
         const link = within(dialog).getByRole("link", {name: "Ірина Коваль (user1@example.com)"});
-        expect(link.getAttribute("href")).toBe(`/manage/participants?participant=${uid}`);
+        expect(link.getAttribute("href")).toBe(`/manage/people?person=${uid}`);
         expect(within(dialog).getAllByText("Одержувач")).toHaveLength(1);
         expect(within(dialog).queryAllByText(/user1@example\.com/)).toHaveLength(1);
     });

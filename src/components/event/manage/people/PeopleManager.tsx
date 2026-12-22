@@ -9,7 +9,7 @@ import {toast} from "react-hot-toast";
 import {apiErrorText} from "@/api/apiErrors";
 import {acceptInvitationFor, loadPeople, moveParticipantToTeam, type PeopleData} from "@/api/managePeople";
 import {decideManageParticipant, resendManageInvitation, revokeManageInvitation} from "@/api/manageParticipants";
-import {changeManageTeamMember, formManageTeam, setManageTeamAdmission, transferManageTeamCaptain} from "@/api/manageTeams";
+import {changeManageTeamMember, deleteManageTeam, formManageTeam, setManageTeamHidden, setManageTeamAdmission, transferManageTeamCaptain, formAllManageTeams} from "@/api/manageTeams";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -17,11 +17,13 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventSelect} from "@/components/ui/EventSelect";
 import {toastApiError} from "@/components/ui/toastApiError";
 import {t, tPlural} from "@/i18n/t";
+import {CreateTeamDialog} from "../CreateTeamDialog";
 import {InviteParticipantsDialog} from "../InviteParticipantsDialog";
 import {formatDateTime} from "@/utils/dateTime";
 import {useManager} from "../ManagerShell";
 import {useHasKey} from "../managerContext";
 import {ChangeEmailDialog, ReplaceMemberDialog} from "./PeopleDialogs";
+import {PersonAnswers, PersonStaffFields, TeamEditor, TeamResultsLine, TeamStaffFields} from "./PeopleExtras";
 import {
     admissionReasons, attention, buildPeople, buildTeams, matchPerson, matchTeam, missingPeople, sortAndFilter, teamAdmission,
     type AdmissionReason, type Attention, type PeopleFilter, type Person, type Team,
@@ -32,8 +34,8 @@ type View = "people" | "teams";
 const views: View[] = ["people", "teams"];
 const filters: PeopleFilter[] = ["all", "attention", "noTeam", "notAdmitted"];
 
-type Dialog = {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
-type Confirm = {kind: "accept" | "revoke" | "remove" | "reject"; person: Person; team?: Team} | {kind: "form"; team: Team; person?: undefined} | null;
+type Dialog = {kind: "createTeams"} | {kind: "add"; team: Team | null} | {kind: "email"; person: Person} | {kind: "replace"; team: Team; person: Person} | null;
+type Confirm = {kind: "accept" | "revoke" | "remove" | "reject"; person: Person; team?: Team} | {kind: "form" | "deleteTeam"; team: Team; person?: undefined} | {kind: "formAll"; team?: undefined; person?: undefined} | null;
 
 function Status({tone, icon, children}: {tone: "ok" | "warn" | "bad" | "dim"; icon?: "check" | "clock" | "alert" | "lock"; children: string}) {
     const Icon = icon === "check" ? Check : icon === "clock" ? Clock : icon === "alert" ? AlertCircle : icon === "lock" ? Lock : null;
@@ -76,7 +78,7 @@ export function PeopleManager() {
     // What a person may do is what the keys of the routes behind the buttons say; without a key the button is not there.
     const may = {
         person: has("event.participants.update"), revoke: has("event.participants.delete"),
-        team: has("event.teams.update"), teamRemove: has("event.teams.delete"), journal: has("event.journal.read"),
+        team: has("event.teams.update"), teamRemove: has("event.teams.delete"), journal: has("event.journal.read"), attempts: has("event.attempts.read"),
     };
     const eventID = event.EventID;
     const teamMode = event.Participation === 1;
@@ -147,6 +149,9 @@ export function PeopleManager() {
         const sizes = (data: PeopleData): PeopleData => ({...data, teams: data.teams.map(team => team.ID === teamID ? {...team, MemberCount: team.MemberCount + 1} : team.ID === person.teamID ? {...team, MemberCount: Math.max(0, team.MemberCount - 1)} : team)});
         act([person.id], data => sizes(patchPerson(person.id, {TeamID: teamID, TeamName: target.name})(data)), () => moveParticipantToTeam(eventID, person.id, teamID), t("manage.people.done.moved", {name: label(person), team: target.name}));
     }
+    function setHidden(team: Team, hidden: boolean) {
+        act([team.id], data => ({...data, teams: data.teams.map(item => item.ID === team.id ? {...item, Hidden: hidden} : item)}), () => setManageTeamHidden(eventID, team.id, hidden), t(hidden ? "manage.people.done.hidden" : "manage.people.done.shown", {team: team.name}));
+    }
     function approve(person: Person) {
         act([person.id], patchPerson(person.id, {Status: 2, Invited: false}), () => decideManageParticipant(eventID, person.id, "approve"), t("manage.people.done.approve", {name: label(person)}));
     }
@@ -160,13 +165,17 @@ export function PeopleManager() {
     async function confirmed() {
         if (!confirm) return;
         setConfirmBusy(true); setConfirmError("");
+        let formedCount = 0;
         try {
             if (confirm.kind === "accept") await acceptInvitationFor(eventID, confirm.person.id);
             else if (confirm.kind === "revoke") await revokeManageInvitation(eventID, confirm.person.id);
             else if (confirm.kind === "reject") await decideManageParticipant(eventID, confirm.person.id, "reject");
             else if (confirm.kind === "form") await formManageTeam(eventID, confirm.team.id);
-            else if (confirm.team) await changeManageTeamMember(eventID, confirm.team.id, confirm.person.id, "remove");
-            toast.success(t(`manage.people.done.${confirm.kind}`, {name: confirm.person ? label(confirm.person) : "", team: confirm.team?.name ?? ""}));
+            else if (confirm.kind === "formAll") formedCount = await formAllManageTeams(eventID);
+            else if (confirm.kind === "deleteTeam") {await deleteManageTeam(eventID, confirm.team.id); go({team: null});}
+            else if (confirm.team && confirm.person) await changeManageTeamMember(eventID, confirm.team.id, confirm.person.id, "remove");
+            toast.success(confirm.kind === "formAll" ? t(formedCount > 0 ? "manage.people.done.formAll" : "manage.people.done.formAllNone", {count: formedCount})
+                : t(`manage.people.done.${confirm.kind}`, {name: confirm.person ? label(confirm.person) : "", team: confirm.team?.name ?? ""}));
             setConfirm(null);
             await refresh();
         } catch (failure) {
@@ -254,12 +263,12 @@ export function PeopleManager() {
 
     const shownAttention = showAllAttention ? issues : issues.slice(0, 4);
     const panel = !panelOpen ? null : <aside className="people-panel" aria-label={t("manage.people.panel")}>
-        {person ? <PersonPanel may={may} onApprove={() => approve(person)} onReject={() => {setConfirmError(""); setConfirm({kind: "reject", person});}} person={person} team={person.teamID ? teamByID.get(person.teamID) ?? null : null} teams={teams} busy={busy.includes(person.id)}
+        {person ? <PersonPanel eventID={eventID} onSaved={refresh} may={may} onApprove={() => approve(person)} onReject={() => {setConfirmError(""); setConfirm({kind: "reject", person});}} person={person} team={person.teamID ? teamByID.get(person.teamID) ?? null : null} teams={teams} busy={busy.includes(person.id)}
             onClose={() => go({person: null})} onResend={() => resend(person)} onEmail={() => setDialog({kind: "email", person})} onMove={teamID => move(person, teamID)}
             onAccept={() => {setConfirmError(""); setConfirm({kind: "accept", person});}} onRevoke={() => {setConfirmError(""); setConfirm({kind: "revoke", person});}}
             onCaptain={team => makeCaptain(person, team)} onRemove={team => {setConfirmError(""); setConfirm({kind: "remove", person, team});}}
             onReplace={team => setDialog({kind: "replace", team, person})} teamMode={teamMode} />
-            : team ? <TeamPanel may={may} onForm={() => {setConfirmError(""); setConfirm({kind: "form", team});}} team={team} busy={busy} onClose={() => go({team: null})} onOpenPerson={id => go({person: id, team: null})} onAdd={() => setDialog({kind: "add", team})}
+            : team ? <TeamPanel eventID={eventID} onHidden={hidden => setHidden(team, hidden)} onSaved={refresh} onDelete={() => {setConfirmError(""); setConfirm({kind: "deleteTeam", team});}} may={may} onForm={() => {setConfirmError(""); setConfirm({kind: "form", team});}} team={team} busy={busy} onClose={() => go({team: null})} onOpenPerson={id => go({person: id, team: null})} onAdd={() => setDialog({kind: "add", team})}
                 onAdmit={manually => admit(team, manually)} onCaptain={member => makeCaptain(member, team)} onReplace={member => setDialog({kind: "replace", team, person: member})} /> : null}
     </aside>;
 
@@ -277,6 +286,8 @@ export function PeopleManager() {
             </div>
             <div className="people-head-actions">
                 {may.journal && <Link className="ib-btn" href="/manage/journal?objectType=participant">{t("manage.people.log.open")}</Link>}
+                {teamMode && may.team && <button className="ib-btn" type="button" onClick={() => setDialog({kind: "createTeams"})}>{t("manage.people.createTeams")}</button>}
+                {teamMode && may.team && teams.some(item => !item.formed) && <button className="ib-btn" type="button" onClick={() => {setConfirmError(""); setConfirm({kind: "formAll"});}}>{t("manage.people.formAll")}</button>}
                 {may.person && <button className="ib-btn ib-btn--primary" type="button" onClick={() => setDialog({kind: "add", team: null})}><Plus size={16} aria-hidden="true" />{t("manage.people.add")}</button>}
             </div>
         </header>
@@ -306,18 +317,19 @@ export function PeopleManager() {
                     </div>
                     {panel}
                 </div>}
+        {dialog?.kind === "createTeams" && <CreateTeamDialog eventID={eventID} open onOpenChange={open => {if (!open) setDialog(null);}} onCreated={async () => {await refresh();}} />}
         {dialog?.kind === "add" && <InviteParticipantsDialog eventID={eventID} open onOpenChange={open => {if (!open) setDialog(null);}} team={dialog.team ? {ID: dialog.team.id, Name: dialog.team.name} : null} onSent={async () => {await refresh();}} />}
         {dialog?.kind === "email" && <ChangeEmailDialog eventID={eventID} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.emailChanged")); await refresh();}} />}
         {dialog?.kind === "replace" && <ReplaceMemberDialog eventID={eventID} team={dialog.team} person={dialog.person} onClose={() => setDialog(null)} onDone={async () => {toast.success(t("manage.people.done.replaced")); await refresh();}} />}
-        <ConfirmDialog open={!!confirm} onCancel={() => setConfirm(null)} tone={confirm?.kind === "accept" || confirm?.kind === "form" ? "default" : "danger"} busy={confirmBusy} error={confirmError || undefined}
+        <ConfirmDialog open={!!confirm} onCancel={() => setConfirm(null)} tone={confirm?.kind === "accept" || confirm?.kind === "form" || confirm?.kind === "formAll" ? "default" : "danger"} busy={confirmBusy} error={confirmError || undefined}
             title={confirmTexts?.title ?? ""} description={confirmTexts?.description} confirmLabel={confirmTexts?.confirmLabel ?? ""} busyLabel={confirmTexts?.busyLabel ?? ""} onConfirm={() => void confirmed()} />
     </div>;
 }
 
-type May = {person: boolean; revoke: boolean; team: boolean; teamRemove: boolean; journal: boolean};
+type May = {person: boolean; revoke: boolean; team: boolean; teamRemove: boolean; journal: boolean; attempts: boolean};
 
-function PersonPanel({person, team, teams, busy, teamMode, may, onApprove, onReject, onClose, onResend, onEmail, onMove, onAccept, onRevoke, onCaptain, onRemove, onReplace}: {
-    person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; may: May; onApprove: () => void; onReject: () => void; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
+function PersonPanel({eventID, onSaved, person, team, teams, busy, teamMode, may, onApprove, onReject, onClose, onResend, onEmail, onMove, onAccept, onRevoke, onCaptain, onRemove, onReplace}: {
+    eventID: string; onSaved: () => Promise<void>; person: Person; team: Team | null; teams: Team[]; busy: boolean; teamMode: boolean; may: May; onApprove: () => void; onReject: () => void; onClose: () => void; onResend: () => void; onEmail: () => void; onMove: (teamID: string) => void;
     onAccept: () => void; onRevoke: () => void; onCaptain: (team: Team) => void; onRemove: (team: Team) => void; onReplace: (team: Team) => void;
 }) {
     const invited = person.state === "invited";
@@ -353,11 +365,14 @@ function PersonPanel({person, team, teams, busy, teamMode, may, onApprove, onRej
                 {may.person && <button className="ib-btn" type="button" onClick={() => onReplace(team)}>{t("manage.people.action.replace")}</button>}
                 {!person.captain && may.teamRemove && <button className="ib-btn" type="button" onClick={() => onRemove(team)}>{t("manage.people.action.removeFromTeam")}</button>}
             </div>}</div>}
+        {person.state !== "invited" && <PersonAnswers eventID={eventID} person={person} />}
+        {person.state !== "invited" && <PersonStaffFields eventID={eventID} person={person} canManage={may.person} onSaved={onSaved} />}
+        {may.attempts && person.state === "member" && <div className="people-panel__block"><Link className="ib-btn" href={`/manage/submissions?tab=attempts&participantId=${encodeURIComponent(person.id)}`}>{t("manage.people.action.attempts")}</Link></div>}
     </>;
 }
 
-function TeamPanel({team, busy, may, onForm, onClose, onOpenPerson, onAdd, onAdmit, onCaptain, onReplace}: {
-    team: Team; busy: string[]; may: May; onForm: () => void; onClose: () => void; onOpenPerson: (id: string) => void; onAdd: () => void; onAdmit: (manually: boolean) => void; onCaptain: (person: Person) => void; onReplace: (person: Person) => void;
+function TeamPanel({eventID, team, busy, may, onHidden, onSaved, onDelete, onForm, onClose, onOpenPerson, onAdd, onAdmit, onCaptain, onReplace}: {
+    eventID: string; team: Team; busy: string[]; may: May; onHidden: (hidden: boolean) => void; onSaved: () => Promise<void>; onDelete: () => void; onForm: () => void; onClose: () => void; onOpenPerson: (id: string) => void; onAdd: () => void; onAdmit: (manually: boolean) => void; onCaptain: (person: Person) => void; onReplace: (person: Person) => void;
 }) {
     const admission = teamAdmission(team);
     return <>
@@ -380,5 +395,9 @@ function TeamPanel({team, busy, may, onForm, onClose, onOpenPerson, onAdd, onAdm
                     {may.person && <button className="ib-btn ib-btn--sm" type="button" onClick={() => onReplace(member)}>{t("manage.people.action.replace")}</button>}
                 </div>}
             </div>)}</div>
+        <TeamResultsLine eventID={eventID} team={team} />
+        <TeamStaffFields eventID={eventID} team={team} canManage={may.team} onSaved={onSaved} />
+        {may.team && <TeamEditor key={team.id} eventID={eventID} team={team} onHidden={onHidden} onSaved={onSaved} />}
+        {may.teamRemove && <div className="people-panel__block"><div className="people-acts"><button className="ib-btn" type="button" onClick={onDelete}>{t("manage.people.action.deleteTeam")}</button></div></div>}
     </>;
 }
