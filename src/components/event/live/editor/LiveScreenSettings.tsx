@@ -7,6 +7,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {liveRefreshOptions, type LiveLayout} from "@/api/manageLive";
 import type {ManageResultsSnapshot, ResultsSettings} from "@/api/manageResults";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput} from "@/api/manageResults";
+import {isVersionConflict} from "@/api/versionConflict";
 import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {t} from "@/i18n/t";
@@ -43,7 +44,7 @@ export function LiveFreezeToggle({eventID, canManage}: {eventID: string; canMana
             } catch (failure) {
                 waiting.current -= 1;
                 if (waiting.current === 0) await queryClient.invalidateQueries({queryKey});
-                toastFailure(failure, t("manage.live.freeze.error"));
+                toastFailure(failure, t(isVersionConflict(failure) ? "manage.settingsConflict" : "manage.live.freeze.error"));
             }
         });
     }

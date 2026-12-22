@@ -7,6 +7,7 @@ import type {ResultsAvailability} from "@/types/resultsAvailability";
 import {t} from "@/i18n/t";
 import {apiOrigin, requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
+import {versionedRead, versionedWrite} from "@/api/versioned";
 
 const id = z.string().uuid();
 const scoreboardEntrySchema = z.object({
@@ -149,12 +150,16 @@ export function resultsSettingsInput(settings: ResultsSettings): ResultsSettings
     return {ScoreboardVisibility, FreezeEnabled, FreezeMinutes, FreezeEndMode, FreezeBannerText, FreezeBannerLevel, LiveFreeze, ChartEnabled, ChartTeams, RowsLimit};
 }
 
+// The server keeps the results settings, the opening and the notice on the event config: they share its version.
+const CONFIG_PATHS = new Set(["results-settings", "results/opened", "results/notice"]);
+
 async function manageRequest<T>(eventID: string, path: string, schema: z.ZodType<T>, method = "GET", payload?: unknown): Promise<T> {
-    const response = await fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/manage/${path}`, {
+    const send = (version: Record<string, string> = {}) => fetch(`${apiBase()}/events/${encodeURIComponent(eventID)}/manage/${path}`, {
         method, credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"})},
+        headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"}), ...version},
         body: payload === undefined ? undefined : JSON.stringify(payload),
     });
+    const response = !CONFIG_PATHS.has(path) ? await send() : method === "GET" ? await versionedRead(eventID, "config", send) : await versionedWrite(eventID, "config", send);
     if (!response.ok) throw await manageApiError(response);
     return z.object({Data: schema}).parse(await response.json()).Data;
 }

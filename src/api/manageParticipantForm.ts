@@ -1,6 +1,6 @@
 import {z} from "zod";
-import {readRetryAfter} from "@/api/apiErrors";
-import {ManageApiError} from "@/api/manage";
+import {manageApiError} from "@/api/manage";
+import {versionedRead, versionedWrite} from "@/api/versioned";
 import {ContentBlockSchema} from "@/types/eventContent";
 import {requireApiOrigin} from "@/utils/origins";
 
@@ -48,20 +48,20 @@ export type ParticipantFormInput = Pick<ParticipantForm, "Enabled" | "Required" 
 
 export async function getManageParticipantForm(eventID: string): Promise<ParticipantForm | null> {
     const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participant-form`, {
+    const response = await versionedRead(eventID, "participant-form", () => fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participant-form`, {
         credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
-    });
+    }));
     if (response.status === 404) return null;
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+    if (!response.ok) throw await manageApiError(response);
     return z.object({Data: participantFormSchema}).parse(await response.json()).Data;
 }
 
 export async function putManageParticipantForm(eventID: string, input: ParticipantFormInput): Promise<ParticipantForm> {
     const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participant-form`, {
+    const response = await versionedWrite(eventID, "participant-form", version => fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/participant-form`, {
         method: "PUT", credentials: "include", cache: "no-store",
-        headers: {Accept: "application/json", "Content-Type": "application/json"}, body: JSON.stringify(input),
-    });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
+        headers: {Accept: "application/json", "Content-Type": "application/json", ...version}, body: JSON.stringify(input),
+    }));
+    if (!response.ok) throw await manageApiError(response);
     return z.object({Data: participantFormSchema}).parse(await response.json()).Data;
 }

@@ -18,6 +18,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
 import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
+import {bannersKey, NowNotices} from "./NowNotices";
 import {ExtendDialog} from "./ExtendDialog";
 import {ReportsBlock, RunningBlocks} from "./RunningBlocks";
 import {useWaitingReports} from "../review/useWaitingReports";
@@ -136,6 +137,7 @@ export function NowPage() {
 
     return <div className="event-manage-settings event-now">
         <header className="event-manage-heading"><div><h1>{run.Parts.length > 1 && !eventRuns ? part.Name : t("manage.now.title")}</h1></div></header>
+        <NowNotices eventID={eventID} now={serverNow} />
         {running && <>
             <section className="event-now__strip" aria-label={t("manage.now.untilEnd")}>
                 <div><small>{t("manage.now.untilEnd")}</small><b className="ib-num" role="timer" aria-live="off">{clockText(secondsUntil(running.EndAt, serverNow))}</b>{running.EndAt && <small className="ib-num">{timeLabel(running.StartedAt ?? running.StartAt, serverNow)} – {timeLabel(running.EndAt, serverNow)}</small>}</div>
@@ -186,7 +188,7 @@ export function NowPage() {
         {extending && running?.EndAt && <ExtendDialog eventID={eventID} partID={running.PartID} end={running.EndAt} now={serverNow} onClose={() => setExtending(false)} onDone={next => { setState(next); setExtending(false); toast.success(t("manage.now.extended")); }} />}
         <ConfirmDialog tone="danger" open={finishing !== "closed"} onCancel={() => setFinishing("closed")} title={t("manage.now.finishTitle")} description={t("manage.now.finishBody")}
             confirmLabel={t("manage.now.finish")} busyLabel={t("common.busy.finishing")} busy={finishing === "busy"} error={finishError || undefined} onConfirm={() => void finish()} />
-        {announcing !== null && <AnnounceDialog eventID={eventID} initialText={announcing} onClose={() => setAnnouncing(null)} onDone={() => { setAnnouncing(null); toast.success(t("manage.now.announced")); }} />}
+        {announcing !== null && <AnnounceDialog eventID={eventID} initialText={announcing} onClose={() => setAnnouncing(null)} onDone={() => { setAnnouncing(null); toast.success(t("manage.now.announced")); void queryClient.invalidateQueries({queryKey: bannersKey(eventID)}); }} />}
     </div>;
 }
 

@@ -5,9 +5,10 @@ import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/man
 import {useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {Info} from "lucide-react";
 import {getResultsSettings, putResultsSettings, resultsSettingsInput, type ResultsSettingsInput} from "@/api/manageResults";
+import {isVersionConflict} from "@/api/versionConflict";
 import {bannerLevels, BANNER_TEXT_MAX} from "@/api/manageBanners";
 import {SiteBanner} from "@/components/event/SiteBanners";
 import {useManager} from "@/components/event/manage/ManagerShell";
@@ -61,10 +62,14 @@ export default function ResultsSettingsPage() {
         try {
             const updated = await putResultsSettings(eventID, {...value, FreezeEndMode: freezeEndMode, FreezeBannerText: freezeBannerText.trim(), FreezeBannerLevel: freezeBannerLevel});
             queryClient.setQueryData(["event-management-results-settings", eventID], updated);
+            // These settings live in the config.
             void queryClient.invalidateQueries({queryKey: ["event-management-config", eventID]});
             setEdit(current => current?.value === value ? null : current);
             toast.success(t("manage.results.settings.saved"));
-        } catch (failure) {toastFailure(failure, t("manage.results.settings.saveFailed"));}
+        } catch (failure) {
+            if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {setEdit(null); void settingsQuery.refetch();});
+            else toastFailure(failure, t("manage.results.settings.saveFailed"));
+        }
         finally {setSaving(false);}
     }
 

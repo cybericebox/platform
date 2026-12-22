@@ -6,8 +6,9 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {apiErrorText} from "@/api/apiErrors";
+import {isVersionConflict} from "@/api/versionConflict";
 import {ChevronRight, Download, ExternalLink, Radio, Snowflake} from "lucide-react";
-import {downloadResultsCSV, getModeratorResults, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
+import {downloadResultsCSV, getModeratorResults, getResultsSettings, resultsLiveURL, setResultsOpened, type ModeratorResults, type ModeratorResultsTeam} from "@/api/manageResults";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {useCanExport} from "@/components/event/manage/managerContext";
 import {ManageTable, ManageTablePagination} from "@/components/event/manage/ManageTable";
@@ -136,6 +137,8 @@ export default function ManageResultsPage() {
             // “Reveal results” fails inside its confirmation; “Restore” has no dialog.
             if (opened) setConfirmError(apiErrorText(failure, t("manage.results.freeze.toggleFailed")));
             else toastFailure(failure, t("manage.results.freeze.toggleFailed"));
+            // Changed elsewhere: read the current version, so that the next press is checked against it.
+            if (isVersionConflict(failure)) await getResultsSettings(eventID).catch(() => undefined);
         }
         finally {setBusy(null);}
     }

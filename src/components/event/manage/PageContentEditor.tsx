@@ -9,7 +9,8 @@ import {useDraftRouter as useRouter} from "@/components/event/manage/manualDraft
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {ArrowUpRight, ChevronDown, Trash2} from "lucide-react";
 import toast from "react-hot-toast";
-import {failureText} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {failureText, toastConflict} from "@/components/ui/toastApiError";
 import {createManagePage, deleteManagePage, discardManagePageDraft, editablePage, getManageConfig, getManageContent, getManageContentVariables, getManagePage, getManagePages, ManageApiError, type ManagePage, type ManagePageInput, publishManagePage, saveManagePageDraft} from "@/api/manage";
 import type {ContentDocument} from "@/types/eventContent";
 import {FieldLabel} from "./PageBlockEditor";
@@ -131,7 +132,8 @@ export function CustomPageEditor({slug}: {slug?: string}) {
         return failureText(error, status === 400 ? t("manage.content.page.rejected") : status === 409 ? t("manage.content.page.conflict") : status === 404 ? t("manage.content.page.gone") : t(fallbackKey));
     }
     function failure(error: unknown, fallbackKey: string) {
-        toast.error(failureMessage(error, fallbackKey));
+        if (isVersionConflict(error)) toastConflict(t("manage.content.page.conflict"), () => {setEdited(null); void page.refetch();});
+        else toast.error(failureMessage(error, fallbackKey));
     }
 
     // Stores the draft; returns the stored page.

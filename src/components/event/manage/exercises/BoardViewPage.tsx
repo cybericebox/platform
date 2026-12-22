@@ -6,6 +6,7 @@ import {getManageConfig, manageConfigInput, putManageConfig, type ManageConfig} 
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventLoadError} from "@/components/event/EventLoadError";
+import {isVersionConflict} from "@/api/versionConflict";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 import {BigTaskOrder} from "./BigTaskOrder";
@@ -39,7 +40,7 @@ export function BoardViewPage() {
             } catch (failure) {
                 if (mine !== version.current) return;
                 await queryClient.invalidateQueries({queryKey: key, exact: true});
-                toastFailure(failure, t("manage.boardView.saveFailed"));
+                toastFailure(failure, t(isVersionConflict(failure) ? "manage.settingsConflict" : "manage.boardView.saveFailed"));
             }
         });
     }

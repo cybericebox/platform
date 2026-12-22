@@ -4,11 +4,13 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {RunPulseSchema, RunStateSchema, type RunState} from "@/api/manageRun";
 
-const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), finish: vi.fn(), banner: vi.fn(), pulse: vi.fn(), people: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), finish: vi.fn(), banner: vi.fn(), pulse: vi.fn(), people: vi.fn(), banners: vi.fn(), config: vi.fn(), attachments: vi.fn()}));
+vi.mock("@/api/manage", async importOriginal => ({...await importOriginal<typeof import("@/api/manage")>(), getManageConfig: () => api.config()}));
+vi.mock("@/api/manageChallenges", async importOriginal => ({...await importOriginal<typeof import("@/api/manageChallenges")>(), getEventExerciseAttachments: () => api.attachments()}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(),
     getRunState: () => api.get(), getRunPulse: () => api.pulse(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args), finishRun: (...args: unknown[]) => api.finish(...args)}));
 vi.mock("@/api/manageParticipants", async importOriginal => ({...await importOriginal<typeof import("@/api/manageParticipants")>(), getManageParticipants: () => api.people()}));
-vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args)}));
+vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args), getManageBanners: () => api.banners()}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
 vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>, ReportsBlock: ({reports}: {reports: unknown[]}) => <p>reports {reports.length}</p>}));
 const waiting = vi.hoisted(() => ({reports: [] as unknown[]}));
@@ -20,7 +22,10 @@ beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
 });
-beforeEach(() => { vi.useFakeTimers({toFake: ["Date"]}); vi.setSystemTime(new Date("2026-10-01T10:00:00Z")); });
+beforeEach(() => {
+    vi.useFakeTimers({toFake: ["Date"]}); vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
+    api.banners.mockResolvedValue([]); api.config.mockResolvedValue({InfrastructureAllowed: true}); api.attachments.mockResolvedValue([]);
+});
 afterEach(() => { cleanup(); vi.useRealTimers(); Object.values(api).forEach(mock => mock.mockReset()); });
 
 const part = (over: Record<string, unknown> = {}) => ({PartID: null, Name: "Cup", Kind: 0, StartMode: 1, Phase: "waiting", StartAt: "2026-10-01T11:00:00Z", EndAt: "2026-10-01T18:00:00Z", CountdownSeconds: 10, CanCancel: false,
@@ -223,5 +228,37 @@ describe("the schedule and the reports", () => {
         waiting.reports = [{}, {}];
         mount(state({Phase: "closed", EndAt: "2026-10-01T09:00:00Z"}));
         expect(await screen.findByText("reports 2")).toBeTruthy();
+    });
+});
+
+describe("what is unusual, and only that", () => {
+    const banner = (ID: string, over: Record<string, unknown> = {}) => ({ID, Text: "Перерва 10 хвилин", IsActive: true, ActiveFrom: null, ActiveTo: null, ...over});
+
+    it("shows a banner that is on the site now with the way to switch it off", async () => {
+        api.banners.mockResolvedValue([
+            banner("b1"),
+            banner("b2", {Text: "Вимкнений", IsActive: false}),
+            banner("b3", {Text: "Минулий", ActiveTo: "2026-10-01T09:00:00Z"}),
+            banner("b4", {Text: "Майбутній", ActiveFrom: "2026-10-01T12:00:00Z"}),
+        ]);
+        mount(state());
+        expect(await screen.findByText("Перерва 10 хвилин")).toBeTruthy();
+        expect(screen.getByRole("link", {name: "Зараз на сайті показується банер"}).getAttribute("href")).toBe("/manage/banners");
+        for (const hidden of ["Вимкнений", "Минулий", "Майбутній"]) expect(screen.queryByText(hidden)).toBeNull();
+    });
+
+    it("says that tasks need stands the event is not allowed to have", async () => {
+        api.config.mockResolvedValue({InfrastructureAllowed: false});
+        api.attachments.mockResolvedValue([{Status: 0, Infrastructure: true}, {Status: 0, Infrastructure: false}, {Status: 2, Infrastructure: true}]);
+        mount(state());
+        const line = await screen.findByRole("link", {name: /Стенди не дозволені.*: 1$/});
+        expect(line.getAttribute("href")).toBe("/manage/exercises");
+    });
+
+    it("is silent when stands are allowed and no banner is on", async () => {
+        api.attachments.mockResolvedValue([{Status: 0, Infrastructure: true}]);
+        mount(state());
+        expect(await screen.findByRole("button", {name: "Почати"})).toBeTruthy();
+        expect(document.querySelector(".event-now__issue")).toBeNull();
     });
 });

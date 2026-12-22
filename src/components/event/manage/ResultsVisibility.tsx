@@ -4,6 +4,7 @@ import {useRef} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {putResultsSettings, resultsSettingsInput, VISIBILITY_KEYS, type ResultsSettings, type ResultsVisibility} from "@/api/manageResults";
+import {isVersionConflict} from "@/api/versionConflict";
 import {EventSwitch} from "@/components/ui/EventSwitch";
 import {t} from "@/i18n/t";
 
@@ -44,7 +45,7 @@ export function ResultsVisibilityChoices({eventID, settings, disabled}: {eventID
                 if (mine === version.current && shown && VISIBILITY_KEYS.some(name => shown[name] !== saved[name])) queryClient.setQueryData<ResultsSettings>(key, {...shown, ...Object.fromEntries(VISIBILITY_KEYS.map(name => [name, saved[name]]))});
             } catch (failure) {
                 await queryClient.invalidateQueries({queryKey: key, exact: true});
-                toastFailure(failure, t("manage.results.see.saveFailed"));
+                toastFailure(failure, t(isVersionConflict(failure) ? "manage.settingsConflict" : "manage.results.see.saveFailed"));
             }
         });
     }
