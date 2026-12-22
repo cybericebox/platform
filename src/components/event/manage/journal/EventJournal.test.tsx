@@ -100,6 +100,13 @@ describe("the journal model", () => {
         expect(text({mode: 0, min_percent: 20}, {mode: 1, min_percent: 20})).toEqual(["Спосіб оцінювання: статичне → динамічне за кількістю розвʼязань"]);
         expect(text({mode: null, min_percent: null}, {mode: 3, min_percent: null})).toEqual(["Спосіб оцінювання: як у заході → динамічне за часом розвʼязання"]);
     });
+    it("says the fair play entries in words and leaves out the ids of the log's own rows", () => {
+        expect(text({status: "open"}, {status: "decided", outcome: 2, rule: "foreign_flag"})).toEqual(["Стан: відкрито → вирішено", "Результат розгляду: відповідь анульовано", "Підстава: чужий прапор"]);
+        expect(text({status: "open"}, {status: "answered", kind: "appeal", report_id: ID(3)})).toEqual(["Стан: відкрито → надано відповідь", "Тип: незгода з рішенням"]);
+        expect(text({}, {points: "void", correction_id: ID(4)})).toEqual(["Зараховане: анульовано"]);
+        expect(text({points: 100}, {points: 200})).toEqual(["Бали: 100 → 200"]);
+        expect(text({role: "none"}, {role: "event_jury"})).toEqual(["Роль: немає → журі"]);
+    });
     it("names a team by the label of the server, and a deleted one as deleted", () => {
         const a = ID(7), b = ID(8);
         expect(text({team_id: a}, {team_id: b}, {[a]: "Сьома зміна"})).toEqual(["Команда: Сьома зміна → видалена команда"]);

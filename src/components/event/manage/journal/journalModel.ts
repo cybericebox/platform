@@ -2,7 +2,13 @@ import type {JournalEntry} from "@/api/manageJournal";
 import {t} from "@/i18n/t";
 
 // The groups a filter may name: the part of an action before its dot.
-export const JOURNAL_GROUPS = ["lifecycle", "settings", "event", "tasks", "stage", "stands", "pages", "forms", "results", "hints", "participant", "team", "attempts", "staff"] as const;
+export const JOURNAL_GROUPS = ["lifecycle", "settings", "event", "tasks", "stage", "stands", "pages", "forms", "results", "hints", "participant", "team", "attempts", "staff", "requirements", "question", "run", "cases", "reports"] as const;
+
+// Every action and object type the backend writes (model/eventJournal): a test holds a word for each.
+export const BACKEND_ACTIONS = ["lifecycle.updated","settings.updated","settings.theme_updated","settings.appearance_updated","settings.branding_updated","event.updated","event.renamed","event.archived","event.restored","tasks.placement_updated","tasks.opened","tasks.detached","tasks.order_updated","event.infrastructure_updated","event.scoring_updated","stage.created","stage.updated","stage.deleted","stands.timing_updated","stands.team_recreated","stands.device_reset","stands.device_rescue","pages.landing_published","pages.page_published","pages.gate_updated","pages.confirmation_waived","pages.live_published","forms.assigned","forms.created","forms.updated","requirements.blocks_updated","requirements.rule_deleted","requirements.remind_switched","requirements.reminded","requirements.accepted","requirements.returned","requirements.waived","results.settings_updated","results.opened","results.notice_sent","tasks.visibility_updated","hints.costs_updated","tasks.challenge_updated","participant.approved","participant.rejected","participant.visibility_updated","participant.code_issued","settings.sign_in_code_updated","participant.moved","participant.assigned","participant.replaced","participant.removed_from_team","participant.invited","participant.invitation_revoked","participant.invitation_accepted_for","participant.invitation_email_changed","team.created","team.updated","team.deleted","team.captain_changed","team.formed","team.admission_changed","team.hidden_changed","attempts.decided","question.answer_added","question.withdrawn","question.correction_undone","attempts.solve_annulled","run.started","run.cancelled","run.extended","run.finished","stage.teams_changed","staff.set","staff.removed","staff.until_changed","staff.invited","staff.invitation_withdrawn","staff.invitation_refused","cases.decided","cases.revised","team.suspended","team.excluded","team.restored","participant.excluded","participant.restored","reports.answered","cases.opened"];
+export const BACKEND_OBJECTS = ["event","stage","team","participant","task","challenge","attempt","page","form","stand","staff","case","report"];
+// Ids of rows of the log itself: the server has no name for them, so they are not shown.
+const HIDDEN_KEYS = new Set(["correction_id","undoes_id","report_id"]);
 
 // A name from the catalog, or the stored word itself when the catalog does not know it yet (the log only grows).
 function known(key: string, raw: string): string {
@@ -65,19 +71,20 @@ export const CODE_VALUES: Record<string, string[]> = {
         "0",
         "1"
     ],
-    role: [
-        "0",
-        "1",
-        "2"
-    ],
+    // Not a name of the backend: «role» said by a word is a staff role, a number is a team role (see journalChanges).
+    staff_role: ["none", "owner", "moderator", "observer", "event_owner", "event_manager", "event_moderator", "event_observer", "event_task_author", "event_analyst", "event_jury", "event_content", "event_teams", "event_lab_operator", "event_communications"],
+    role: ["0", "1", "2"],
     start_mode: [
         "0",
         "1"
     ],
-    kind: [
-        "0",
-        "1"
-    ],
+    // A number is a kind of a part; a word is a kind of a report.
+    kind: ["0", "1", "problem", "appeal"],
+    outcome: ["0", "1", "2", "3", "4", "5"],
+    rule: ["foreign_flag", "rare_wrong", "report", "manual"],
+    why: ["role"],
+    // Not a name of the backend: «points» of a withdrawn question (see journalChanges).
+    solved_points: ["keep", "void"],
     decision: [
         "accepted",
         "rejected"
@@ -91,11 +98,16 @@ export const CODE_VALUES: Record<string, string[]> = {
         "pending",
         "approved",
         "rejected",
-        "none"
+        "none",
+        "open",
+        "decided",
+        "withdrawn",
+        "answered"
     ],
     trigger: [
         "registration_open_completed",
         "registration_approval_submitted",
+        "after_approval",
         "event_finished",
         "at_time",
         "manual"
@@ -111,15 +123,15 @@ const CODE_KEYS = new Set(Object.keys(CODE_VALUES));
 const OPAQUE_KEYS = new Set(["mode", "reason_code"]);
 
 // Every fact name the backend writes into the log, each with its word in the catalog (a test holds it).
-export const FACT_KEYS = ["version","enabled","required","team_id","published","hidden","role","captain_id","unmailed","title","status","solved","infrastructure_allowed","hint_costs_set","device","challenge_id","blocks","archive_at","admitted_manually","trigger","to_team","times_restored","times_lost","teams_formed","teams","tasks","sort_order","points","person","open_at","new_account","members","max_flag_attempts","max_choice_attempts","partial_points","points_elementary","points_trivial","points_easy","points_medium","points_hard","points_insane","left_event","invited","include_future","hints_enabled","hints_changed","formed","close_at","batch","assigned","archive_at_restored","attempts_rejected","fields_changed","name_changed","renamed","replaced_by","rows","captain","hints_disabled","after_count","allow_pseudonyms","board_view","countdown_finish_minutes","countdown_finish_mode","countdown_show_finish","countdown_show_start","footer_signature_changed","hint_charge_mode","lab_policy_changed","max_team_size","max_teams","min_team_size","participants_visibility","participation","preview_description_changed","preview_picture_changed","registration","results_banner_changed","results_chart_enabled","results_chart_teams","results_freeze_enabled","results_freeze_end_mode","results_freeze_minutes","results_live_freeze","results_opened","results_rows_limit","scoreboard_visibility","show_difficulty","stand_teardown_minutes","task_reveal_mode","theme_changed","available_from","finish_at","join_policy","manual_finish_at","publish_at","start_at","tag_changed","withdraw_at","floor_percent","forced","min_percent","bonus_first","bonus_second","bonus_third","mode","open_mode","decision","accept_now","added_team_ids","removed_team_ids","closes_at","opens_at","closes_with_event","opens_with_event","keep_readable","kind","returnable","start_mode","reason_code","fields","remind","people","withdrawn","review","state"];
+export const FACT_KEYS = ["version","enabled","required","team_id","published","hidden","role","captain_id","unmailed","title","status","solved","infrastructure_allowed","hint_costs_set","device","challenge_id","blocks","archive_at","admitted_manually","trigger","to_team","times_restored","times_lost","teams_formed","teams","tasks","sort_order","points","person","open_at","new_account","members","max_flag_attempts","max_choice_attempts","partial_points","points_elementary","points_trivial","points_easy","points_medium","points_hard","points_insane","left_event","invited","include_future","hints_enabled","hints_changed","formed","close_at","batch","assigned","archive_at_restored","attempts_rejected","fields_changed","name_changed","renamed","replaced_by","rows","captain","hints_disabled","after_count","allow_pseudonyms","board_view","countdown_finish_minutes","countdown_finish_mode","countdown_show_finish","countdown_show_start","footer_signature_changed","hint_charge_mode","lab_policy_changed","max_team_size","max_teams","min_team_size","participants_visibility","participation","preview_description_changed","preview_picture_changed","registration","results_banner_changed","results_chart_enabled","results_chart_teams","results_freeze_enabled","results_freeze_end_mode","results_freeze_minutes","results_live_freeze","results_opened","results_rows_limit","scoreboard_visibility","show_difficulty","stand_teardown_minutes","task_reveal_mode","theme_changed","available_from","finish_at","join_policy","manual_finish_at","publish_at","start_at","tag_changed","withdraw_at","floor_percent","forced","min_percent","bonus_first","bonus_second","bonus_third","mode","open_mode","decision","accept_now","added_team_ids","removed_team_ids","closes_at","opens_at","closes_with_event","opens_with_event","keep_readable","kind","returnable","start_mode","reason_code","fields","remind","people","withdrawn","review","state","answers_judged","answers_restored","count","event_exercise_id","excluded","for_existing","hints_refunded","minutes","opened_at","outcome","rating_weight","rule","self","stands_not_ready","start_anyway","suspended","task_id","teams_informed","teams_newly_solved","teams_unsolved","unpublished_tasks","until","until_at","user_id","why","solved_points","staff_role"];
 
 const isoTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const isID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // What stands for an id the server gave no name to: the thing was deleted.
 export function missingName(key: string): string {
-    if (key === "team_id" || key === "to_team" || key === "teams") return t("manage.eventJournal.deleted.team");
-    if (key === "captain_id" || key === "captain" || key === "person" || key === "replaced_by" || key === "assigned") return t("manage.eventJournal.deleted.person");
+    if (key === "team_id" || key === "to_team" || key === "teams" || key === "added_team_ids" || key === "removed_team_ids") return t("manage.eventJournal.deleted.team");
+    if (key === "captain_id" || key === "captain" || key === "person" || key === "user_id" || key === "replaced_by" || key === "assigned") return t("manage.eventJournal.deleted.person");
     if (key === "challenge_id") return t("manage.eventJournal.deleted.question");
     return t("manage.eventJournal.deleted.other");
 }
@@ -154,6 +166,8 @@ function valueWord(key: string, value: unknown, labels: Labels): string | typeof
     return String(value);
 }
 
+const isWord = (value: unknown) => typeof value === "string" && !/^\d+$/.test(value);
+
 export type JournalChange = {key: string; name: string; before: unknown; after: unknown; hasBefore: boolean};
 
 // What changed: the facts whose value differs; a fact that only the new state has is shown as set.
@@ -162,9 +176,11 @@ export function journalChanges(entry: Pick<JournalEntry, "Before" | "After">): J
     // «mode» is a stage's mode or a scoring mode; only an entry about scoring has the minimum beside it.
     const scoring = keys.includes("min_percent");
     return keys
-        .filter(key => JSON.stringify(entry.Before[key]) !== JSON.stringify(entry.After[key]))
+        .filter(key => !HIDDEN_KEYS.has(key) && JSON.stringify(entry.Before[key]) !== JSON.stringify(entry.After[key]))
         .map(key => {
-            const fact = scoring && key === "mode" ? "scoring_mode" : key;
+            // «points» is a number of points, or what a withdrawn question does with the solves.
+            const fact = scoring && key === "mode" ? "scoring_mode" : key === "points" && typeof entry.After[key] === "string" ? "solved_points"
+                : key === "role" && isWord(entry.After[key] ?? entry.Before[key]) ? "staff_role" : key;
             return {key: fact, name: factLabel(fact), before: entry.Before[key], after: entry.After[key], hasBefore: key in entry.Before};
         });
 }
