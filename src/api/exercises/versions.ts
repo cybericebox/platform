@@ -255,9 +255,17 @@ export type OpponentDTO = {
   Brief?: string
 }
 
+/** The cover (the id of a stored picture) and the story (a rich-text document) of a module; null is none. */
+export type NarrativeDTO = { CoverFileID: string | null; Story: LexicalDoc | null }
+
+/** The story as its JSON document may take no more than this (the backend's limit). */
+export const MAX_STORY_BYTES = 64 * 1024
+
 export type SaveDraftInput = {
   AdminNote: string
   Variants: VariantDTO[]
+  /** Absent keeps what the working copy has; a null part removes it. */
+  Narrative?: NarrativeDTO
 }
 
 export type VersionListItem = {
@@ -394,6 +402,7 @@ export type Version = {
   AdminNote: string
   Label: string // snapshot caption; "" when none
   Variants: NormalizedVariant[]
+  Narrative?: NarrativeDTO
   /** null while the server has not computed it (an empty working copy). */
   Resources: VersionResources | null
   /** The latest elevation request of the exercise, if any. */
@@ -557,6 +566,7 @@ function normalizeVersion(raw: RawVersion): Version {
     ...raw,
     Name: raw.Name, Description: raw.Description, Tags: raw.Tags === undefined ? undefined : [...(raw.Tags ?? [])],
     Label: raw.Label ?? "", Variants: (raw.Variants ?? []).map(normalizeVariant),
+    Narrative: { CoverFileID: raw.Narrative?.CoverFileID ?? null, Story: raw.Narrative?.Story ?? null },
     Resources: normalizeResources(raw.Resources), Elevation: raw.Elevation ? normalizeElevation(raw.Elevation) : null,
     Revision: raw.Revision ?? "", UpdatedAt: raw.UpdatedAt ?? "", UpdatedBy: raw.UpdatedBy ?? null, UpdatedByName: raw.UpdatedByName ?? "",
   }

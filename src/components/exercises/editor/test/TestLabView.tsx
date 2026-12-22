@@ -10,7 +10,7 @@ import { destroyDeploy, extendDeploy, listDeploys, type DeployListItem, type Dep
 import { getExerciseCapabilities, type LabCapabilities } from "@/api/exercises/capabilities"
 import { getExercise, type Exercise } from "@/api/exercises/catalog"
 import { unavailableImagesOf, type ImageAvailability } from "@/api/exercises/imageCheck"
-import { getVersion, type NormalizedVariant, type VersionResources } from "@/api/exercises/versions"
+import { getVersion, type NarrativeDTO, type NormalizedVariant, type VersionResources } from "@/api/exercises/versions"
 import { withInheritedLists } from "@/lib/linkedVariants"
 import { isGatewayType } from "@/lib/gatewayTypes"
 import { DeviceFailure } from "@/components/exercises/DeviceLiveInfo"
@@ -41,6 +41,7 @@ import { ConsolePanel } from "./ConsolePanel"
 import { type DeviceActions, ResetDeviceDialog } from "./DeviceList"
 import { LabDock, type DockTab } from "./LabDock"
 import { LabHeader } from "./LabHeader"
+import { ModuleIntro } from "./ModuleIntro"
 import { ParticipantTask, taskKindKey } from "./ParticipantTask"
 import { SchemaFull } from "./SchemaView"
 import { TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
@@ -49,7 +50,7 @@ import { CONSOLE_PORT, participantValues, PENDING_STATUS, STATIC_STATUS } from "
 /** What the page was opened with: a running deploy, or a variant to start one for (and for how long). */
 export type TestLabInitial = { deploy: string | null; version: string | null; variant: string | null; minutes: number | null }
 
-type Meta = { exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null }
+type Meta = { exercise: Exercise; variant: NormalizedVariant; variantNumber: number; versionId: string; resources: VersionResources | null; narrative?: NarrativeDTO }
 type Load = { state: "loading" } | { state: "error"; cause: unknown } | { state: "ready"; meta: Meta }
 
 /** A deploy the list no longer knows: ended, or its lease ran out. */
@@ -157,7 +158,7 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         const variant = withInheritedLists(stored, stored.LinkedTo ? version.Variants.find((candidate) => candidate.ID === stored.LinkedTo) : undefined)
         setSelected(variant.Tasks[0]?.ID ?? null)
         setItem(running)
-        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources } })
+        setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative } })
         if (running) attach(running.DeployID, running.Tasks, running.Kind ?? "lab")
         else void start(exerciseId, versionId, variantId, initial.minutes ?? undefined)
       } catch (cause) {
@@ -371,7 +372,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
             <TaskSwitcher tasks={railTasks} selectedId={task?.ID ?? null} onSelect={setSelected} />
             <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} className="@container min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
               <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-6">
+                  {/* The module's cover and story open it: they stand over its first task. */}
+                  {index === 0 && meta?.narrative && <ModuleIntro narrative={meta.narrative} />}
                   {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}
                     waitingForLab={!isStatic && !ready} locked={unsolvedRequires(task).map((entry) => ({ key: entry.Key, name: entry.Name }))}
                     randomFlag={isStatic && task.Check.Answer?.Type === "flag" && (task.Check.Answer.Values ?? []).length === 0} solvedAt={solvedAt} stateView={stateView}

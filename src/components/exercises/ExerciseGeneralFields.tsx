@@ -7,6 +7,7 @@ import { t } from "@/i18n/t"
 import { FieldLabel } from "@/components/ui/field-label"
 import type { HelpContent } from "@/components/ui/help-content"
 import { FieldError } from "@/components/exercises/editor/fieldErrors"
+import { NarrativeFields } from "@/components/exercises/NarrativeFields"
 import { TagInput } from "@/components/exercises/TagInput"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -88,6 +89,7 @@ export function ExerciseGeneralFields({ identityForm, draftForm, disabled, autoF
         <FieldError path="Tags" message={tagErrorMessage} />
       </>}
     </div>
+    <NarrativeFields draftForm={draftForm} disabled={disabled} readOnly={readOnly} />
     {showNotes && <div className="general-field">
       {readOnly ? <GeneralSectionHeading field="note" /> : <FieldLabel text={t("ed.a.general.note.label")} htmlFor="draft-admin-note" help={helpOf("note")} />}
       {readOnly ? <p className="general-read-value general-read-box" data-read-field>{adminNote || <span className="text-muted-foreground">{t("ed.a.general.note.empty")}</span>}</p> : <Textarea disabled={disabled} id="draft-admin-note" rows={3} className="general-editor general-editor-notes" {...draftForm.register("AdminNote")} />}

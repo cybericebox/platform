@@ -19,7 +19,7 @@ import { deviceErrorPath, taskFieldPath, variantFieldPath } from "./serverFieldP
 
 type Path = (string | number)[]
 
-const ERR = { taskKey: 23501, requires: 23502, checkMissing: 23503, stateNotForEvents: 23513, cableEnds: 23707 } as const
+const ERR = { taskKey: 23501, requires: 23502, checkMissing: 23503, stateNotForEvents: 23513, narrative: 23540, cableEnds: 23707 } as const
 
 /** The index of the variant the context names: `variant` is the 1-based position in the version's Variants (an int on the wire); -1 when it is not in the form. */
 function variantIndexOf(ref: string, draft: Pick<DraftFormValues, "Variants">): number {
@@ -33,6 +33,8 @@ export function serverFieldTargets(error: unknown, draft: Pick<DraftFormValues, 
   const code = exerciseErrorCode(error)
   if (code === null) return null
   const { task, task_name: taskName, device, field = "", variant: variantRef, connection, port } = errorContext(error)
+  // The module's own story and cover belong to no variant.
+  if (code === ERR.narrative) return field === "story" ? [["Narrative", "Story"]] : field === "cover" ? [["Narrative", "Cover"]] : null
   const out: Path[] = []
   const named = variantRef === undefined ? -1 : variantIndexOf(variantRef, draft)
   // A named variant that is not in the form cannot be placed; an unnamed one falls back to who owns the field.

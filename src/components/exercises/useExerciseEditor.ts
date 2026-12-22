@@ -150,7 +150,7 @@ function workingCopyRevision(version: Version): string {
 /** The empty working copy (Variants: []) opens like a new exercise: one empty variant. */
 function workingCopyValues(version: Version): DraftFormValues {
   const values = toDraftFormValues(version)
-  return values.Variants.length > 0 ? values : { ...emptyDraft(), AdminNote: values.AdminNote }
+  return values.Variants.length > 0 ? values : { ...emptyDraft(), AdminNote: values.AdminNote, Narrative: values.Narrative }
 }
 
 export function useExerciseEditor(options: UseExerciseEditorOptions): ExerciseEditor {

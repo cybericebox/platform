@@ -21,7 +21,7 @@ describe("ExerciseGeneralFields", () => {
     expect(screen.getByDisplayValue("Web 101")).toBeEnabled()
     expect(screen.getByLabelText("ed.a.general.description.label").tagName).toBe("TEXTAREA")
     expect(screen.getByRole("textbox", { name: "ed.a.general.note.label" })).toHaveValue("Day one")
-    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(4)
+    expect(screen.getAllByRole("button", { name: "ui.help" })).toHaveLength(6)
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
   })
 
@@ -51,13 +51,13 @@ describe("ExerciseGeneralFields", () => {
   it("shows every read field in the same outlined box as its edit field, never as loose text", () => {
     render(<Harness disabled />)
     for (const text of ["About", "Day one", "web"]) expect(screen.getByText(text).closest("[data-read-field]")).toHaveClass("general-read-box")
-    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(3)
+    expect(document.querySelectorAll("[data-read-field]")).toHaveLength(5)
   })
 
   it.each([true, false])("exposes read sections to heading navigation (private notes=%s)", (showNotes) => {
     render(<Harness disabled showNotes={showNotes} />)
     const titles = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)
-    expect(titles).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", ...(showNotes ? ["ed.a.general.note.label"] : [])])
+    expect(titles).toEqual(["ed.a.general.description.label", "ed.a.general.tags.label", "ed.a.general.cover.label", "ed.a.general.story.label", ...(showNotes ? ["ed.a.general.note.label"] : [])])
     expect(screen.queryByRole("heading", { name: "ed.a.general.name.label" })).not.toBeInTheDocument()
   })
 

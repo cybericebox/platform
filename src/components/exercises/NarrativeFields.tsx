@@ -1,0 +1,124 @@
+"use client"
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { Trash2, Upload } from "lucide-react"
+import { Controller, useFormState, useWatch, type UseFormReturn } from "react-hook-form"
+
+import { apiGetBlob } from "@/api/client"
+import { uploadExerciseFile } from "@/api/exercises/files"
+import RichTextEditor from "@/components/editor/RichTextEditor"
+import { FieldError, fieldProps } from "@/components/exercises/editor/fieldErrors"
+import { TaskRichTextView } from "@/components/exercises/TaskRichTextView"
+import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { FieldLabel } from "@/components/ui/field-label"
+import { LoadError } from "@/components/ui/load-error"
+import { Spinner } from "@/components/ui/spinner"
+import { t } from "@/i18n/t"
+import { exerciseErrorMessage } from "@/lib/exerciseErrors"
+import type { DraftFormValues } from "@/lib/exerciseSchemas"
+import { richTextHasContent } from "@/lib/hintText"
+
+/** What the server takes as a cover (it looks at the content, not the name), and the size the catalog sends. */
+export const COVER = { accept: ["image/png", "image/jpeg", "image/gif", "image/webp"], max: 5 * 1024 * 1024 }
+
+const helpOf = (field: "cover" | "story") => ({
+  intro: t(`ed.a.general.${field}.helpIntro`),
+  items: [{ term: t("ed.a.general.limit"), text: t(`ed.a.general.${field}.helpLimit`) }],
+  default: t(`ed.a.general.${field}.helpDefault`),
+})
+
+/** The stored picture as an object URL. Fetched as a file: the inline route does not serve GIF. */
+export function CoverPicture({ fileId }: { fileId: string }) {
+  const [state, setState] = useState<{ id: string; url?: string; failed?: unknown }>({ id: fileId })
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    let url = ""
+    apiGetBlob(`/api/exercises/files/${encodeURIComponent(fileId)}`).then(
+      ({ blob }) => { if (cancelled) return; url = URL.createObjectURL(blob); setState({ id: fileId, url }) },
+      (failed) => { if (!cancelled) setState({ id: fileId, failed }) },
+    )
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
+  }, [fileId, attempt])
+  const current = state.id === fileId ? state : { id: fileId }
+  return <div className="flex aspect-[120/68] w-full max-w-sm items-center justify-center overflow-hidden rounded-md border border-border bg-muted/30">
+    {current.url
+      // A stored file of the API, not a static asset.
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={current.url} alt={t("ed.a.general.cover.alt")} className="h-full w-full object-cover" />
+      : current.failed
+        ? <LoadError compact message={t("ed.a.general.cover.loadError")} error={current.failed} onRetry={() => { setState({ id: fileId }); setAttempt((n) => n + 1) }} />
+        : <Spinner size="md" label={t("admin.loading")} />}
+  </div>
+}
+
+/**
+ * The module's own face, above its tasks: a cover picture and a story. Both are optional and belong to the version, so
+ * they are saved with the draft.
+ */
+export function NarrativeFields({ draftForm, disabled, readOnly }: { draftForm: UseFormReturn<DraftFormValues>; disabled: boolean; readOnly: boolean }) {
+  const cover = useWatch({ control: draftForm.control, name: "Narrative.Cover" }) ?? ""
+  const story = useWatch({ control: draftForm.control, name: "Narrative.Story" }) ?? null
+  const { errors } = useFormState({ control: draftForm.control, name: "Narrative" })
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const [refused, setRefused] = useState("")
+  const [removing, setRemoving] = useState(false)
+  const coverError = refused || errors.Narrative?.Cover?.message
+  const storyError = errors.Narrative?.Story?.message as string | undefined
+
+  const setCover = (id: string) => { draftForm.setValue("Narrative.Cover", id, { shouldDirty: true }); draftForm.clearErrors("Narrative.Cover") }
+
+  async function picked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (!file) return
+    setRefused("")
+    if (!COVER.accept.includes(file.type)) return setRefused(t("ed.a.general.cover.type"))
+    if (file.size > COVER.max) return setRefused(t("ed.a.general.cover.tooBig", { max: COVER.max / 1024 / 1024 }))
+    setBusy(0)
+    try {
+      setCover((await uploadExerciseFile(file, setBusy)).FileID)
+    } catch (failure) {
+      setRefused(exerciseErrorMessage(failure))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return <>
+    <div className="general-field">
+      {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.cover.label")} help={helpOf("cover")} /> : <FieldLabel as="span" text={t("ed.a.general.cover.label")} help={helpOf("cover")} />}
+      {cover ? <CoverPicture fileId={cover} /> : readOnly && <p className="general-read-value general-read-box" data-read-field><span className="text-muted-foreground">{t("ed.a.general.cover.empty")}</span></p>}
+      {!readOnly && <div {...fieldProps("Narrative.Cover", coverError)} tabIndex={-1} className="flex flex-wrap items-center gap-2">
+        <input ref={input} type="file" className="hidden" data-testid="cover-input" accept={COVER.accept.join(",")} onChange={picked} />
+        <Button type="button" variant="outline" size="sm" disabled={disabled} busy={busy !== null} busyLabel={t("admin.exFiles.uploadingProgress", { percent: busy ?? 0 })} onClick={() => input.current?.click()}>
+          <Upload aria-hidden="true" className="h-4 w-4" />{t(cover ? "ed.a.general.cover.replace" : "ed.a.general.cover.upload")}
+        </Button>
+        {cover && <Button type="button" variant="ghost" size="sm" disabled={disabled || busy !== null} onClick={() => setRemoving(true)}>
+          <Trash2 aria-hidden="true" className="h-4 w-4" />{t("ed.a.general.cover.remove")}
+        </Button>}
+      </div>}
+      {!readOnly && <FieldError path="Narrative.Cover" message={coverError} />}
+      <ConfirmDialog open={removing} tone="danger" title={t("ed.a.general.cover.removeTitle")} description={t("ed.a.general.cover.removeDescription")}
+        confirmLabel={t("ed.a.general.cover.remove")} onCancel={() => setRemoving(false)} onConfirm={() => { setCover(""); setRefused(""); setRemoving(false) }} />
+    </div>
+    <div className="general-field">
+      {readOnly ? <FieldLabel as="h3" text={t("ed.a.general.story.label")} help={helpOf("story")} /> : <FieldLabel as="span" text={t("ed.a.general.story.label")} help={helpOf("story")} />}
+      {readOnly
+        ? <div className="general-read-box [overflow-wrap:anywhere]" data-read-field>{story && richTextHasContent(story) ? <TaskRichTextView value={story} /> : <span className="text-sm text-muted-foreground">{t("ed.a.general.story.empty")}</span>}</div>
+        : <>
+          <p className="text-xs text-muted-foreground">{t("ed.a.general.story.hint")}</p>
+          <div {...fieldProps("Narrative.Story", storyError)} tabIndex={-1}>
+            <Controller control={draftForm.control} name="Narrative.Story" render={({ field }) => (
+              <RichTextEditor fieldName={field.name} ariaLabel={t("ed.a.general.story.label")} invalid={Boolean(storyError)} value={field.value ?? null} disabled={disabled}
+                // An untouched empty editor writes nothing: an empty document is not a story.
+                onChange={(value) => { if (!field.value && !richTextHasContent(value)) return; field.onChange(value); if (storyError) draftForm.clearErrors("Narrative.Story") }} />
+            )} />
+          </div>
+          <FieldError path="Narrative.Story" message={storyError} />
+        </>}
+    </div>
+  </>
+}
