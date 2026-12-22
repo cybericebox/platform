@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -251,5 +252,119 @@ func TestLiveScreensLimitHoldsUnderConcurrency(t *testing.T) {
 	}
 	if left, err := uc.ListLiveScreens(ctx, eventID, false); err != nil || len(left) != 1 || last != 1 {
 		t.Fatalf("left=%d last=%d err=%v", len(left), last, err)
+	}
+}
+
+// A screen a page shows (published or in its draft) is not deleted silently.
+func TestDeletingAScreenAPageShowsIsRefused(t *testing.T) {
+	uc, db, eventID, _ := liveScreensFixture(t, "inuse")
+	ctx := context.Background()
+	first, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Hall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Results"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`{"blocks":[{"id":"res","type":"results","screenId":%q}]}`, shown.ID.String())
+	if _, err = db.Pool.Exec(ctx, `INSERT INTO event_pages (id, event_id, slug, title, document, visibility, navigation, navigation_order, created_at, updated_at, published_at)
+		VALUES ($1, $2, 'results', 'Final results', $3::jsonb, 0, 0, 0, now(), now(), now())`, uuid.Must(uuid.NewV7()), eventID, document); err != nil {
+		t.Fatal(err)
+	}
+	err = uc.DeleteLiveScreen(ctx, eventID, shown.ID)
+	if !errors.Is(err, eventContentModel.ErrLiveScreenInUse.Err()) {
+		t.Fatalf("a screen on a page = %v", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "Final results") {
+		t.Fatalf("the refusal must name the page: %v", err)
+	}
+	if err = uc.DeleteLiveScreen(ctx, eventID, first.ID); err != nil {
+		t.Fatalf("a screen no page shows can go: %v", err)
+	}
+}
+
+// Saving a page with a results block and deleting the screen it shows run under one lock of the event:
+// whichever goes first, no page is left with a block of a screen that is gone.
+func TestPageWithAResultsBlockAndScreenDeletionNeverLeaveADanglingBlock(t *testing.T) {
+	uc, _, eventID, _ := liveScreensFixture(t, "race")
+	ctx := context.Background()
+	if _, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Hall"}); err != nil {
+		t.Fatal(err)
+	}
+	for round := range 8 {
+		screen, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: fmt.Sprintf("Results %d", round)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		document := eventContentModel.Document{Blocks: []eventContentModel.Block{{ID: "res", Type: eventContentModel.BlockResults, ScreenID: screen.ID.String()}}}
+		slug := fmt.Sprintf("results-%d", round)
+		var wg sync.WaitGroup
+		var saveErr, deleteErr error
+		start := make(chan struct{})
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, saveErr = uc.CreateEventPage(ctx, eventID, event.EventPageInput{Slug: slug, Title: slug, Document: document, Visibility: eventContentModel.PageVisibilityPublic, Navigation: eventContentModel.PageNavigationNone})
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			deleteErr = uc.DeleteLiveScreen(ctx, eventID, screen.ID)
+		}()
+		close(start)
+		wg.Wait()
+		if saveErr == nil && deleteErr == nil {
+			t.Fatalf("round %d: the page was saved and its screen deleted", round)
+		}
+		screens, err := uc.ListLiveScreens(ctx, eventID, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stands := false
+		for _, item := range screens {
+			stands = stands || item.ID == screen.ID
+		}
+		if saveErr == nil && !stands {
+			t.Fatalf("round %d: a saved page shows a screen that is gone", round)
+		}
+	}
+}
+
+// A block with a "show when" rule is not served before the rule holds: neither its screen nor the results it reads.
+func TestResultsBlockWithAShowWhenRuleIsClosedUntilItHolds(t *testing.T) {
+	uc, db, eventID, _ := liveScreensFixture(t, "when")
+	ctx := context.Background()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.Pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE event_configs SET scoreboard_visibility = $2 WHERE event_id = $1`, eventID, int16(eventConfigModel.VisibilityPublic))
+	exec(`UPDATE events SET lifecycle_configured = true, publish_at = $2, available_from = $3, start_at = $3, finish_at = $4, withdraw_at = $5 WHERE id = $1`, eventID, time.Now().Add(-48*time.Hour), time.Now().Add(-24*time.Hour), time.Now().Add(time.Hour), time.Now().Add(2*time.Hour))
+	screen, err := uc.CreateLiveScreen(ctx, eventID, event.CreateLiveScreenInput{Name: "Results"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := fmt.Sprintf(`{"blocks":[{"id":"res","type":"results","screenId":%q,"visibility":[{"variable":"event.isFinished","operator":"equals","value":true}]}]}`, screen.ID.String())
+	exec(`INSERT INTO event_pages (id, event_id, slug, title, document, visibility, navigation, navigation_order, created_at, updated_at, published_at)
+		VALUES ($1, $2, 'results', 'Results', $3::jsonb, 0, 0, 0, now(), now(), now())`, uuid.Must(uuid.NewV7()), eventID, document)
+	ref := event.ResultsBlockRef{Slug: "results", BlockID: "res"}
+	guest := event.ResultsAccess{Block: &ref}
+
+	if _, err = uc.ResultsBlockScreen(ctx, eventID, ref, guest); !errors.Is(err, eventContentModel.ErrPageNotFound.Err()) {
+		t.Fatalf("the screen before the finish = %v", err)
+	}
+	if _, err = uc.GetResultsSnapshot(ctx, eventID, guest, false); !errors.Is(err, eventContentModel.ErrPageNotFound.Err()) {
+		t.Fatalf("the results before the finish = %v", err)
+	}
+	exec(`UPDATE events SET finish_at = $2, withdraw_at = $3 WHERE id = $1`, eventID, time.Now().Add(-time.Minute), time.Now().Add(time.Hour))
+	if _, err = uc.ResultsBlockScreen(ctx, eventID, ref, guest); err != nil {
+		t.Fatalf("the screen after the finish = %v", err)
+	}
+	if _, err = uc.GetResultsSnapshot(ctx, eventID, guest, false); err != nil {
+		t.Fatalf("the results after the finish = %v", err)
 	}
 }

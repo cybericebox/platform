@@ -1,0 +1,149 @@
+package event
+
+import (
+	"encoding/json"
+	"sort"
+
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/delivery/repository/eventResultRepo"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+)
+
+// cutResultsForScreen leaves in a results snapshot only what the blocks of a
+// screen draw: the places they show, the solves they list or draw, ready
+// numbers for the facts. A team named only by a solve line comes without
+// points and place.
+func cutResultsForScreen(view ResultsSnapshotView, needs eventContentModel.LiveDataNeeds) ResultsSnapshotView {
+	full, timeline := view.Scoreboard, view.Timeline
+	rank := make(map[uuid.UUID]int, len(full))
+	for index, team := range full {
+		rank[team.TeamID] = index
+	}
+
+	scoreboard := make([]ScoreboardEntryView, 0)
+	if needs.Scoreboard {
+		scoreboard = append(scoreboard, full...)
+		if needs.ScoreboardRows > 0 && len(scoreboard) > needs.ScoreboardRows {
+			scoreboard = scoreboard[:needs.ScoreboardRows]
+		}
+	}
+
+	kept := make([]bool, len(timeline))
+	if needs.TimelineTeams > 0 {
+		for index, item := range timeline {
+			if place, ok := rank[item.EventTeamID]; ok && place < needs.TimelineTeams {
+				kept[index] = true
+			}
+		}
+	}
+	order := make([]int, len(timeline))
+	for index := range order {
+		order[index] = index
+	}
+	sort.SliceStable(order, func(a, b int) bool { return timeline[order[a]].SolvedAt.After(timeline[order[b]].SolvedAt) })
+	if needs.SolvesLast > 0 {
+		for _, index := range order[:min(needs.SolvesLast, len(order))] {
+			kept[index] = true
+		}
+	}
+	if needs.SolvesFirst > 0 {
+		firsts := map[uuid.UUID]int{}
+		for index, item := range timeline {
+			if at, ok := firsts[item.EventChallengeID]; !ok || item.SolvedAt.Before(timeline[at].SolvedAt) {
+				firsts[item.EventChallengeID] = index
+			}
+		}
+		isFirst := make(map[int]bool, len(firsts))
+		for _, index := range firsts {
+			isFirst[index] = true
+		}
+		taken := 0
+		for _, index := range order {
+			if isFirst[index] && taken < needs.SolvesFirst {
+				kept[index] = true
+				taken++
+			}
+		}
+	}
+	cut := make([]EventScoreTimelineEntryView, 0)
+	for index, item := range timeline {
+		if kept[index] {
+			cut = append(cut, item)
+		}
+	}
+	view.Timeline = cut
+
+	if needs.FactSolves || needs.FactSolvedTasks || needs.FactFirstSolve {
+		facts := &ResultsFactsView{}
+		if needs.FactSolves {
+			facts.Solves = len(timeline)
+		}
+		if needs.FactSolvedTasks {
+			solved := map[uuid.UUID]bool{}
+			for _, item := range timeline {
+				solved[item.EventChallengeID] = true
+			}
+			facts.SolvedTasks = len(solved)
+		}
+		if needs.FactFirstSolve && len(timeline) > 0 {
+			first := timeline[0]
+			for _, item := range timeline[1:] {
+				if item.SolvedAt.Before(first.SolvedAt) {
+					first = item
+				}
+			}
+			facts.FirstSolve = &first
+		}
+		view.Facts = facts
+	}
+
+	// Names for the teams a solve line shows, without place or points.
+	shown := make(map[uuid.UUID]bool, len(scoreboard))
+	for _, team := range scoreboard {
+		shown[team.TeamID] = true
+	}
+	named := append(append([]EventScoreTimelineEntryView{}, cut...), factSolve(view.Facts)...)
+	for _, item := range named {
+		if place, ok := rank[item.EventTeamID]; ok && !shown[item.EventTeamID] {
+			shown[item.EventTeamID] = true
+			team := full[place]
+			scoreboard = append(scoreboard, ScoreboardEntryView{TeamID: team.TeamID, TeamName: team.TeamName, NameIsReal: team.NameIsReal, NameHidden: team.NameHidden})
+		}
+	}
+	view.Scoreboard = scoreboard
+
+	if !needs.TotalTeams {
+		view.TotalTeams = 0
+	}
+	if !needs.Tasks {
+		view.Tasks, view.MaxPoints = nil, nil
+	}
+	return view
+}
+
+func factSolve(facts *ResultsFactsView) []EventScoreTimelineEntryView {
+	if facts == nil || facts.FirstSolve == nil {
+		return nil
+	}
+	return []EventScoreTimelineEntryView{*facts.FirstSolve}
+}
+
+// screenKeepsChanges: a screen that shows no scoreboard and no solves has no use
+// for the changes of the results, which name teams and tasks.
+func screenKeepsChanges(needs eventContentModel.LiveDataNeeds) bool {
+	return needs.Scoreboard || needs.Timeline()
+}
+
+// cutChangesForScreen: a change names a team and a task, so a cut reader gets
+// none of them, only a note that the board was recalculated; the client then
+// reloads its snapshot, which holds just what its blocks show.
+func cutChangesForScreen(changes []LiveResultChangeView, needs eventContentModel.LiveDataNeeds) []LiveResultChangeView {
+	if !screenKeepsChanges(needs) || len(changes) == 0 {
+		return make([]LiveResultChangeView, 0)
+	}
+	last := changes[len(changes)-1]
+	return []LiveResultChangeView{{
+		Revision: last.Revision, Kind: string(eventResultRepo.ChangeScoreboardRecalculated), Payload: json.RawMessage(`{}`), CreatedAt: last.CreatedAt,
+	}}
+}

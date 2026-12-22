@@ -30,7 +30,7 @@ func TestGetResultsSnapshotAllowsAnonymousPublicBoard(t *testing.T) {
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 7, UpdatedAt: now}, nil)
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+	got, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {
 		t.Fatalf("GetResultsSnapshot: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestGetResultsSnapshotCapturesRevisionBeforeProjection(t *testing.T) {
 		q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil),
 	)
 
-	if _, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false); err != nil {
+	if _, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false); err != nil {
 		t.Fatalf("GetResultsSnapshot: %v", err)
 	}
 }
@@ -72,7 +72,7 @@ func TestGetResultsSnapshotRejectsLoggedInNonParticipantOnPrivateBoard(t *testin
 	// The shared event-wide read includes the revision, even for a denied reader.
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{}, nil)
 
-	_, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}, false)
+	_, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}), false)
 	if !errors.Is(err, eventConfigModel.ErrResultsParticipantsOnly.Err()) {
 		t.Fatalf("err = %v, want ErrResultsParticipantsOnly", err)
 	}
@@ -89,7 +89,7 @@ func TestGetResultsSnapshotRejectsHiddenBoardWithHiddenReason(t *testing.T) {
 	// The shared event-wide read includes the revision, even for a denied reader.
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{}, nil)
 
-	_, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+	_, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if !errors.Is(err, eventConfigModel.ErrResultsHidden.Err()) {
 		t.Fatalf("err = %v, want ErrResultsHidden", err)
 	}
@@ -169,7 +169,7 @@ func TestGetResultsSnapshotAllowsGuestBeforeStart(t *testing.T) {
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID}).Return([]postgres.ListEventScoreboardRow{{TeamID: teamID, TeamName: "Alpha"}}, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID}).Return(nil, nil)
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+	got, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil || len(got.Scoreboard) != 1 || got.Scoreboard[0].Points != 0 {
 		t.Fatalf("GetResultsSnapshot = %+v, %v", got.Scoreboard, err)
 	}
@@ -186,7 +186,7 @@ func TestGetResultsSnapshotRejectsParticipantsOnlyGuestBeforeStart(t *testing.T)
 	// The shared event-wide read includes the revision, even for a denied reader.
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{}, nil)
 
-	_, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+	_, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if !errors.Is(err, eventConfigModel.ErrResultsParticipantsOnly.Err()) {
 		t.Fatalf("err = %v, want ErrResultsParticipantsOnly", err)
 	}

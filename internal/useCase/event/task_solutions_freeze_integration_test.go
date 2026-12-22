@@ -3,11 +3,13 @@ package event_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
 	"github.com/gofrs/uuid"
@@ -101,7 +103,16 @@ func TestParticipantTaskSolutionsFreezeIncludesOwnTeam(t *testing.T) {
 	if err != nil || len(board) != 1 || board[0].SolveCount == nil || *board[0].SolveCount != 0 || board[0].SolvedAt == nil || board[0].AwardedPoints == nil {
 		t.Errorf("manual post-finish task count/completion: %+v, %v", board, err)
 	}
-	snapshot, err := uc.GetResultsSnapshot(ctx, f.eventID, event.ResultsAccess{UserID: &captainID}, false)
+	// A participant reads results only through a results block of a page.
+	screen, err := uc.CreateLiveScreen(ctx, f.eventID, event.CreateLiveScreenInput{Name: "Results"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pageDocument := fmt.Sprintf(`{"blocks":[{"id":"res","type":"results","screenId":%q}]}`, screen.ID.String())
+	exec(`INSERT INTO event_pages (id, event_id, slug, title, document, visibility, navigation, navigation_order, created_at, updated_at, published_at)
+		VALUES ($1, $2, 'results', 'Results', $3::jsonb, $4, 0, 0, now(), now(), now())`, uuid.Must(uuid.NewV7()), f.eventID, pageDocument, int16(eventContentModel.PageVisibilityPublic))
+	block := &event.ResultsBlockRef{Slug: "results", BlockID: "res"}
+	snapshot, err := uc.GetResultsSnapshot(ctx, f.eventID, event.ResultsAccess{UserID: &captainID, Block: block}, false)
 	if err != nil || !snapshot.Freeze.Active || !snapshot.Freeze.Applied {
 		t.Errorf("manual post-finish public freeze: %+v, %v", snapshot.Freeze, err)
 	}

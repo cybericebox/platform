@@ -46,6 +46,8 @@ var (
 				WithMessage("An event has at most 10 live screens").WithDetailCode(56)
 	ErrLiveScreenLast = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 				WithMessage("The only live screen of the event cannot be deleted").WithDetailCode(57)
+	ErrLiveScreenInUse = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+				WithMessage("The live screen is shown by a results block of a page").WithDetailCode(65)
 	ErrLiveScreenNameInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("A live screen name has 1 to 40 characters").WithDetailCode(58)
 	ErrLiveScreenOrderInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).

@@ -53,7 +53,7 @@ func TestGetResultsSnapshotFreezesAllTeamsIncludingOwn(t *testing.T) {
 		{EventTeamID: leader, Points: 300, SolvedAt: frozenAt.Add(-time.Hour)}, {EventTeamID: second, Points: 200, SolvedAt: frozenAt.Add(-50 * time.Minute)}, {EventTeamID: own, Points: 100, SolvedAt: frozenAt.Add(-40 * time.Minute)},
 	}, nil)
 
-	got, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}, false)
+	got, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}), false)
 	if err != nil {
 		t.Fatalf("GetResultsSnapshot: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestGetResultsSnapshotLiveScreenIsForManagersOnly(t *testing.T) {
 	// The shared event-wide read includes the revision, even for a denied reader.
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{}, nil)
 
-	_, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, true)
+	_, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), true)
 	if !errors.Is(err, eventConfigModel.ErrResultsLiveScreenManagersOnly.Err()) {
 		t.Fatalf("anonymous live screen error = %v", err)
 	}
@@ -179,7 +179,7 @@ func TestReplayLiveResultsRequiresFrozenSnapshot(t *testing.T) {
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 6, UpdatedAt: now}, nil)
 	q.EXPECT().ListEventScoreboard(gomock.Any(), postgres.ListEventScoreboardParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil)
-	replay, err := uc.ReplayLiveResults(context.Background(), eventID, event.ResultsAccess{}, 4, false)
+	replay, err := uc.ReplayLiveResults(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), 4, false)
 	if err != nil || !replay.SnapshotRequired || len(replay.Changes) != 0 || replay.FreezeKey == "" {
 		t.Fatalf("replay = %+v, %v", replay, err)
 	}
@@ -343,7 +343,7 @@ func TestGetResultsSnapshotOfAnUnpublishedEventIsNotFound(t *testing.T) {
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(notPublished, nil)
 	q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 3, UpdatedAt: now}, nil)
 
-	_, err := uc.GetResultsSnapshot(context.Background(), eventID, event.ResultsAccess{}, false)
+	_, err := uc.GetResultsSnapshot(context.Background(), eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if !errors.Is(err, eventModel.ErrEventNotFound.Err()) {
 		t.Fatalf("an anonymous read of an unpublished event must be not-found, got %v", err)
 	}

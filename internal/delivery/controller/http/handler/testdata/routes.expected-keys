@@ -129,6 +129,7 @@ PUT    /api/events/:id/config | keys: events.settings.update @ event(:id) | data
 GET    /api/events/:id/content-images/:fileID | keys: - @ public(pages) | data: - | A.3 #100
 GET    /api/events/:id/content/pages | keys: - @ public(pages) | data: - | A.3 #101
 GET    /api/events/:id/content/pages/:slug | keys: - @ public(pages) | data: - | A.3 #102
+GET    /api/events/:id/content/pages/:slug/results/:blockID | keys: - @ public(pages) | data: - | not in A.3; override: owner decision 2026-12-22: results are screens a page shows through a results block; the screen of the block is read like the page that holds it, and what the block reads is cut by the screen's own blocks
 GET    /api/events/:id/favicon/:fileID | keys: - @ public(pages) | data: - | A.3 #103
 GET    /api/events/:id/forms/:formID | keys: self @ event(:id) | data: - | A.3 #395
 POST   /api/events/:id/forms/:formID/response | keys: self @ event(:id) | data: - | A.3 #396

@@ -44,6 +44,9 @@ type (
 		Items []journalEntryResponse `json:"Items"`
 		// NextCursor is the cursor of the next page; absent on the last page.
 		NextCursor *uuid.UUID `json:"NextCursor,omitempty"`
+		// Labels name the ids the page shows: teams, tasks, pages, stages, forms and, for who may see participants, people. The log
+		// keeps ids only; a deleted object has no label.
+		Labels map[string]string `json:"Labels"`
 	}
 )
 
@@ -100,6 +103,10 @@ func (h *Handler) listJournal(ctx *gin.Context) {
 			return
 		}
 	}
+	if f.WithPeople, err = h.mayNamePeople(ctx, eventID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
 	page, err := h.useCase.ListEventJournal(ctx, eventID, f, cursor, pageSize)
 	if err != nil {
 		response.AbortWithError(ctx, err)
@@ -110,6 +117,10 @@ func (h *Handler) listJournal(ctx *gin.Context) {
 		out.Items = append(out.Items, journalEntryResponse{ID: v.ID, At: v.At, ActorID: nullableID(v.ActorID), ActorName: v.ActorName,
 			Action: v.Action, ObjectType: v.ObjectType, ObjectID: nullableID(v.ObjectID), ObjectLabel: v.ObjectLabel,
 			Before: objectOrEmpty(v.Before), After: objectOrEmpty(v.After), Reason: v.Reason})
+	}
+	out.Labels = make(map[string]string, len(page.Labels))
+	for id, label := range page.Labels {
+		out.Labels[id.String()] = label
 	}
 	if page.NextCursor != uuid.Nil {
 		next := page.NextCursor
@@ -174,4 +185,22 @@ func (h *Handler) requireJournalRead(ctx *gin.Context) {
 	if !allowed {
 		response.AbortWithError(ctx, eventManagerModel.ErrEventManagementForbidden.Err())
 	}
+}
+
+// mayNamePeople says whether the reader may see the people of the event (event.participants.read): only then the log names them.
+func (h *Handler) mayNamePeople(ctx *gin.Context, eventID uuid.UUID) (bool, error) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		return false, nil
+	}
+	return authz.Decide(ctx.Request.Context(), "event.participants.read", func() (bool, error) {
+		if claims.Role.HasPermission(rbac.PermEventsRead) {
+			return true, nil
+		}
+		err := h.useCase.RequireReadEvent(ctx, eventID, claims.UserID)
+		if err != nil && !errors.Is(err, eventManagerModel.ErrEventManagementForbidden.Err()) {
+			return false, err
+		}
+		return err == nil, nil
+	}, func(k authz.Holds) (bool, error) { return k.Event(authz.EventParticipantsRead, eventID) })
 }

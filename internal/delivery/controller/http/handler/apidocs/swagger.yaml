@@ -3108,6 +3108,13 @@ definitions:
         items:
           $ref: '#/definitions/event.journalEntryResponse'
         type: array
+      Labels:
+        additionalProperties:
+          type: string
+        description: |-
+          Labels name the ids the page shows: teams, tasks, pages, stages, forms and, for who may see participants, people. The log
+          keeps ids only; a deleted object has no label.
+        type: object
       NextCursor:
         description: NextCursor is the cursor of the next page; absent on the last
           page.

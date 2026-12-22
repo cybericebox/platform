@@ -198,3 +198,40 @@ func TestJournalPagesNewestFirst(t *testing.T) {
 	}
 	require.False(t, first.Items[0].At.Before(second.Items[0].At))
 }
+
+// The log keeps ids; a page names the teams and the people it shows, one statement for the page.
+func TestJournalPageNamesWhatItShows(t *testing.T) {
+	f := newStandFixture(t)
+	ctx := f.asOwner()
+	_, err := f.uc.SetTeamHidden(ctx, f.eventID, f.blueID, true, "second account")
+	require.NoError(t, err)
+	// a person of the event in a fact: the captain of Red (an id in the facts of an invitation-like entry)
+	var redCaptain uuid.UUID
+	require.NoError(t, f.db.Pool.QueryRow(context.Background(), "SELECT captain_id FROM event_teams WHERE id = $1", f.redID).Scan(&redCaptain))
+	_, err = f.db.Pool.Exec(context.Background(), "INSERT INTO event_participants (event_id, user_id, status, created_at, team_id, team_role) VALUES ($1, $2, 1, now(), $3, 0)", f.eventID, redCaptain, f.redID)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(context.Background(), "UPDATE users SET first_name = 'Olena', last_name = 'Koval' WHERE id = $1", redCaptain)
+	require.NoError(t, err)
+	_, err = f.db.Pool.Exec(context.Background(), "INSERT INTO event_journal (id, event_id, at, actor_id, action, object_type, object_id, before, after) VALUES (gen_random_uuid(), $1, now(), $2, 'participant.replaced', 'participant', $3::uuid, jsonb_build_object('team_id', $4::text), jsonb_build_object('user_id', $3::uuid::text))",
+		f.eventID, f.ownerID, redCaptain, f.redID)
+	require.NoError(t, err)
+
+	page, err := f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{}, uuid.Nil, 50)
+	require.NoError(t, err)
+	require.Equal(t, "Blue", page.Labels[f.blueID], "the team of the object")
+	require.Equal(t, "Red", page.Labels[f.redID], "the team in a fact")
+	require.NotContains(t, page.Labels, redCaptain, "people only for who may see them")
+
+	page, err = f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{WithPeople: true}, uuid.Nil, 50)
+	require.NoError(t, err)
+	require.Equal(t, "Olena Koval", page.Labels[redCaptain])
+	stranger := uuid.Must(uuid.NewV7())
+	require.NotContains(t, page.Labels, stranger)
+
+	// a team that is gone has no label, the entry stays
+	_, err = f.db.Pool.Exec(context.Background(), "DELETE FROM event_teams WHERE id = $1", f.smallID)
+	require.NoError(t, err)
+	page, err = f.uc.ListEventJournal(ctx, f.eventID, event.JournalFilter{}, uuid.Nil, 50)
+	require.NoError(t, err)
+	require.NotContains(t, page.Labels, f.smallID)
+}

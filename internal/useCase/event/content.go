@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	"sort"
@@ -179,6 +180,10 @@ func (u *EventUseCase) validateLandingDocument(ctx context.Context, eventID uuid
 	}
 	if err := validateContentAudience(document, eventContentModel.PageVisibilityPublic); err != nil {
 		return eventContentModel.ErrPageInvalid.WithError(err).Err()
+	}
+	// A results block reads through a page of its own: the landing has none.
+	if document.HasResults() {
+		return eventContentModel.ErrPageInvalid.WithError(errors.New("the landing cannot hold a results block")).Err()
 	}
 	return u.validateContentResultsPolicy(ctx, eventID, document, eventContentModel.PageVisibilityPublic)
 }
@@ -502,7 +507,32 @@ func (u *EventUseCase) validatePageForPublic(ctx context.Context, eventID uuid.U
 	if err := validateContentAudience(page.Document, page.Visibility); err != nil {
 		return eventContentModel.ErrPageInvalid.WithError(err).Err()
 	}
+	if err := u.validateResultsBlocks(ctx, eventID, page.Document); err != nil {
+		return err
+	}
 	return u.validateContentResultsPolicy(ctx, eventID, page.Document, page.Visibility)
+}
+
+// withResultsLock runs a write of a page document. A document with a results
+// block is written under the event lock that live screens are created and deleted
+// under, and its screens are checked inside it: a screen cannot go between the
+// check and the write. Another document is written as it is.
+func (u *EventUseCase) withResultsLock(ctx context.Context, eventID uuid.UUID, document eventContentModel.Document, fn func(ctx context.Context, tx *EventUseCase) error) error {
+	return u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if !document.HasResults() {
+			return fn(txCtx, tx)
+		}
+		if err := tx.liveScreens.LockEvent(txCtx, eventID); err != nil {
+			if repositoryTools.IsObjectNotFoundError(err) {
+				return eventModel.ErrEventNotFound.Err()
+			}
+			return model.ErrPlatform.WithError(err).WithMessage("Failed to lock event live screens").Err()
+		}
+		if err := tx.validateResultsBlocks(txCtx, eventID, document); err != nil {
+			return err
+		}
+		return fn(txCtx, tx)
+	})
 }
 
 func pageDraftFromInput(in EventPageInput) eventContentModel.PageDraft {
@@ -526,7 +556,11 @@ func (u *EventUseCase) CreateEventPage(ctx context.Context, eventID uuid.UUID, i
 	if err := u.ensureDraftSlugFree(ctx, eventID, page.ID, draft.Slug); err != nil {
 		return EventPageView{}, err
 	}
-	created, err := u.content.Create(ctx, page)
+	var created eventContentModel.Page
+	err := u.withResultsLock(ctx, eventID, page.Document, func(txCtx context.Context, tx *EventUseCase) (createErr error) {
+		created, createErr = tx.content.Create(txCtx, page)
+		return createErr
+	})
 	if err != nil {
 		if creator, ok := repositoryTools.UniqueViolationError(err, eventContentModel.ErrPageExists); ok {
 			return EventPageView{}, creator.Err()
@@ -612,7 +646,11 @@ func (u *EventUseCase) SaveEventPageDraft(ctx context.Context, eventID, pageID u
 	if err := u.checkPageVersion(ctx, eventID, pageID); err != nil {
 		return EventPageView{}, err
 	}
-	saved, err := u.content.SaveDraft(ctx, eventID, pageID, draft, time.Now().UTC())
+	var saved eventContentModel.Page
+	err := u.withResultsLock(ctx, eventID, draft.Document, func(txCtx context.Context, tx *EventUseCase) (saveErr error) {
+		saved, saveErr = tx.content.SaveDraft(txCtx, eventID, pageID, draft, time.Now().UTC())
+		return saveErr
+	})
 	if err != nil {
 		if repositoryTools.IsObjectNotFoundError(err) {
 			return EventPageView{}, eventContentModel.ErrPageNotFound.Err()
@@ -653,7 +691,7 @@ func (u *EventUseCase) PublishEventPage(ctx context.Context, eventID, pageID uui
 	}
 	order := eventContentModel.PlaceInNavigation(pages, pageID, next.Navigation == eventContentModel.PageNavigationNavbar, page.Draft.NavigationAfter)
 	var published int64
-	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+	if err = u.withResultsLock(ctx, eventID, next.Document, func(txCtx context.Context, tx *EventUseCase) error {
 		var publishErr error
 		if published, publishErr = tx.content.Publish(txCtx, *page, order, time.Now().UTC()); publishErr != nil {
 			if creator, ok := repositoryTools.UniqueViolationError(publishErr, eventContentModel.ErrPageExists); ok {
