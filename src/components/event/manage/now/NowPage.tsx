@@ -37,7 +37,7 @@ function Problems({readiness, people, room = false}: {readiness: RunReadiness; p
         {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
         {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/labs"><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b></Link>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
         {!!people?.notRegistered && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.notRegistered", {count: people.notRegistered})}</b></Link></div></div>}
-        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
+        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people?filter=attention"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
     </>;
 }
 
@@ -121,6 +121,7 @@ export function NowPage() {
                     <dt>{t("manage.now.beginAt")}</dt><dd>{phase === "waiting" ? <>{t("manage.now.about")} </> : null}<span className="ib-num">{timeLabel(part.StartAt, serverNow)}</span></dd>
                     {endShown && <><dt>{t("manage.now.endsAt")}</dt><dd><span className="ib-num">{timeLabel(endShown, serverNow)}</span></dd></>}
                 </dl>
+                <p className="event-now__schedule"><Link href="/manage/schedule">{t("manage.nav.schedule")}</Link></p>
                 {phase === "waiting" && <>
                     {endChoices.length > 1 && <div className="ib-seg event-now__keep" role="group" aria-label={t("manage.now.endsAt")}>
                         <button type="button" aria-pressed={!keepEnd} onClick={() => setKeepEnd(false)}>{t("manage.now.keepDuration")}</button>
@@ -151,10 +152,10 @@ export function NowPage() {
             <RunningBlocks eventID={eventID} onAnnounce={text => setAnnouncing(text)} runs={stageID => { const target = stageID ? run.Parts.find(item => item.PartID === stageID) : run.Event; return !!target && effectivePhase(target, serverNow) === "open"; }} />
         </>}
         {phase === "closed" && <EmptyState message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} />}
+        {phase !== "open" && reports.length > 0 && <div className="event-now__blocks"><ReportsBlock reports={reports} /></div>}
         {next && <p className="event-now__next">{t("manage.now.next", {name: next.Name})} <span className="ib-num">{timeLabel(next.StartAt, serverNow)}</span></p>}
         <ConfirmDialog open={asking} onCancel={() => setAsking(false)} title={t("manage.now.confirmTitle")} confirmLabel={t("manage.now.begin")} busyLabel={t("common.busy.starting")} busy={busy === "start"} error={startError || undefined} onConfirm={() => void press(true)}
             description={t("manage.now.confirmBody")}><Problems readiness={run.Readiness} /></ConfirmDialog>
-        {phase !== "open" && reports.length > 0 && <div className="event-now__blocks"><ReportsBlock reports={reports} /></div>}
         {extending && part.EndAt && <ExtendDialog eventID={eventID} partID={partID} end={part.EndAt} now={serverNow} onClose={() => setExtending(false)} onDone={next => { setState(next); setExtending(false); toast.success(t("manage.now.extended")); }} />}
         {announcing !== null && <AnnounceDialog eventID={eventID} initialText={announcing} onClose={() => setAnnouncing(null)} onDone={() => { setAnnouncing(null); toast.success(t("manage.now.announced")); }} />}
     </div>;
