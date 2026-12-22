@@ -8,20 +8,23 @@ import {t} from "@/i18n/t";
 // `group` names the block an option belongs to; consecutive options of one group share one heading.
 type Option = {value: string; label: string; disabled?: boolean; disabledReason?: string; group?: string};
 
-export function EventSelect({value, options, onValueChange, disabled = false, ariaLabel, placeholder = t("common.chooseValue"), className = "", emptyLabel = t("common.noOptions"), prefix}: {
+export function EventSelect({value, options, onValueChange, disabled = false, ariaLabel, placeholder = t("common.chooseValue"), className = "", emptyLabel = t("common.noOptions"), prefix, invalid = false, describedBy}: {
     value: string; options: Option[]; onValueChange: (value: string) => void;
     disabled?: boolean; ariaLabel: string; placeholder?: string; className?: string;
     /** Shown inside the open menu when there is nothing to choose. */
     emptyLabel?: string;
     /** A name inside the trigger before the value («Хто: усі»), so a row of filters needs no labels beside them. */
     prefix?: string;
+    /** The choice was refused: marks the trigger invalid and ties it to the text that says why (describedBy). */
+    invalid?: boolean;
+    describedBy?: string;
 }) {
     const selected = options.find(option => option.value === value);
     const triggerRef = useRef<HTMLButtonElement>(null);
     // Inside a native <dialog> (top layer) the menu must render in it, or it opens behind the dialog.
     const [container, setContainer] = useState<HTMLElement | null>(null);
     return <DropdownMenu.Root onOpenChange={open => {if (open) setContainer(triggerRef.current?.closest("dialog") ?? null);}}>
-        <DropdownMenu.Trigger ref={triggerRef} className={`event-select ib-select__trigger event-manage-input ${className}`} type="button" disabled={disabled} aria-label={ariaLabel}>
+        <DropdownMenu.Trigger ref={triggerRef} className={`event-select ib-select__trigger event-manage-input ${className}`} type="button" disabled={disabled} aria-label={ariaLabel} aria-invalid={invalid || undefined} aria-describedby={describedBy}>
             <span className={selected ? "" : "ib-select__ph"}>{prefix && <span className="event-select__prefix">{prefix}: </span>}{selected?.label ?? placeholder}</span><ChevronDown size={16} aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal container={container ?? undefined}><DropdownMenu.Content className={`ib-listbox event-select__menu${options.some(option => option.disabledReason) ? " event-select__menu--reasons" : ""}`} sideOffset={4} align="start" collisionPadding={8}>

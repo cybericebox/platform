@@ -12,8 +12,9 @@ export const CORRECTION_KINDS = ["answer", "withdraw", "undo"] as const;
 export type CorrectionKind = (typeof CORRECTION_KINDS)[number];
 export type CorrectionMode = "keep" | "void";
 
+// The detail codes the API reads (object * 100 + detail), as every other code of the app.
 export const correctionError = {
-    reason: 21961, answer: 21962, mode: 21967, none: 31965, notApplicable: 71963, resultsChanged: 71964, withdrawn: 71966,
+    reason: 1961, answer: 1962, mode: 1967, none: 1965, notApplicable: 1963, resultsChanged: 1964, withdrawn: 1966,
 } as const;
 
 export const MAX_CORRECTION_REASON = 1000;

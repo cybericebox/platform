@@ -79,7 +79,7 @@ describe("QuestionCorrectionDialog", () => {
     });
     it("looks again when the results changed meanwhile (409), and says so", async () => {
         api.preview.mockResolvedValueOnce(preview()).mockResolvedValueOnce(preview({Fingerprint: "fp2"}));
-        api.apply.mockRejectedValue(new ManageApiError(409, 71964));
+        api.apply.mockRejectedValue(new ManageApiError(409, 1964));
         mount();
         fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: "x"}});
         fireEvent.click(screen.getByRole("button", {name: "Далі"}));
@@ -88,6 +88,27 @@ describe("QuestionCorrectionDialog", () => {
         fireEvent.click(screen.getByRole("button", {name: "Підтвердити"}));
         expect((await screen.findByRole("alert")).textContent).toBe("Результати змінилися. Перегляньте таблицю ще раз");
         await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(2));
+    });
+    it("waits calmly for the time the server names and asks once more when the preview is refused with a 429", async () => {
+        api.preview.mockRejectedValueOnce(new ManageApiError(429, 1970, 1)).mockResolvedValueOnce(preview());
+        mount();
+        fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: "x"}});
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect((await screen.findByRole("status")).textContent).toBe("Перевірка зайнята, спробуємо ще раз за мить");
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(await screen.findByText("Сьома зміна", {}, {timeout: 4000})).toBeTruthy();
+        expect(api.preview).toHaveBeenCalledTimes(2);
+    });
+    it("retries only once: a second 429 shows the server's text and stops", async () => {
+        api.preview.mockRejectedValue(new ManageApiError(429, 1971, 1));
+        mount();
+        fireEvent.change(await screen.findByLabelText("Відповідь"), {target: {value: "x"}});
+        fireEvent.click(screen.getByRole("button", {name: "Далі"}));
+        expect((await screen.findByRole("alert", {}, {timeout: 4000})).textContent).toBe("Перегляд триває надто довго, спробуйте пізніше");
+        expect(api.preview).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole("status")).toBeNull();
+        // the organizer may ask again by hand
+        expect(screen.getByRole("button", {name: "Далі"})).toBeTruthy();
     });
     it("offers to undo only when there is an earlier correction", async () => {
         api.list.mockResolvedValue([{ID: ID(5), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{late}", Mode: null, UndoesID: null, Reason: "Пізня відповідь", CreatedBy: ID(1), CreatedAt: "2026-10-01T10:00:00Z", Standing: true}, {ID: ID(6), ChallengeID: ID(9), Kind: "answer", Answer: "ICE{undone}", Mode: null, UndoesID: null, Reason: "Скасована", CreatedBy: ID(1), CreatedAt: "2026-10-01T09:00:00Z", Standing: false}]);

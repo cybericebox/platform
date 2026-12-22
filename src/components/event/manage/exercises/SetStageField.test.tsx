@@ -32,6 +32,37 @@ function renderField(initial: EventExerciseAttachment, stages: ManageStage[], ca
 }
 const trigger = () => screen.getByRole("button", {name: /Частина: Веб/});
 
+describe("a task that waits for another one", () => {
+    it("shows the refusal beside the field, marks it invalid and sends no toast", async () => {
+        api.set.mockRejectedValue(new ManageApiError(409, 1820));
+        api.fetchAll.mockResolvedValue([attachment()]);
+        renderField(attachment(), [stage(1)]);
+        fireEvent.pointerDown(trigger(), {button: 0, ctrlKey: false});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
+        const alert = await screen.findByRole("alert");
+        expect(alert.textContent).toContain("Велике завдання може чекати");
+        expect(trigger().getAttribute("aria-invalid")).toBe("true");
+        expect(trigger().getAttribute("aria-describedby")).toBe(alert.id);
+        expect(api.toastError).not.toHaveBeenCalled();
+        // the choice went back to what the server has
+        expect(trigger().textContent).toContain("Весь захід");
+    });
+
+    it("clears the refusal on the next choice", async () => {
+        api.set.mockRejectedValueOnce(new ManageApiError(409, 1820));
+        api.set.mockResolvedValue(attachment({StageID: id(2)}));
+        api.fetchAll.mockResolvedValue([attachment()]);
+        renderField(attachment(), [stage(1), stage(2)]);
+        fireEvent.pointerDown(trigger(), {button: 0, ctrlKey: false});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
+        await screen.findByRole("alert");
+        fireEvent.pointerDown(trigger(), {button: 0, ctrlKey: false});
+        fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 2"}));
+        await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+        expect(trigger().getAttribute("aria-invalid")).toBeNull();
+    });
+});
+
 describe("the stage of a set", () => {
     it("shows the whole event for a set without a stage and the stage name otherwise", () => {
         renderField(attachment(), [stage(1)]);
