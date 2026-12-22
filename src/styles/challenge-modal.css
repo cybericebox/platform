@@ -103,11 +103,3 @@ dialog.ib-cmodal:not([open]){display:none}
 .ib-cmodal__meta>*{flex:none}
 .ib-cmodal__flag .ib-input,.ib-cmodal__flag .ib-btn{height:36px}
 .ib-cmodal__file:focus-visible{outline:2px solid var(--ib-action);outline-offset:-2px}
-.ib-cmodal__text{display:block;width:100%;min-height:96px;resize:vertical;height:auto;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
-.ib-cmodal__flag .ib-input.ib-cmodal__text{height:auto}
-.ib-cmodal__count{margin-top:var(--ib-1);align-self:flex-end;font-size:var(--ib-fs-12);color:var(--ib-dim)}
-.ib-cmodal__count.is-over{color:var(--ib-danger)}
-.event-task__answer-state{margin-bottom:var(--ib-3)}
-.event-task__last-answer{margin:0 0 var(--ib-2);padding:var(--ib-2) var(--ib-3);border-radius:var(--ib-r-2,8px);background:var(--ib-sunken,rgba(0,0,0,.04))}
-.event-task__last-answer figcaption{margin:0 0 var(--ib-1);font-size:var(--ib-fs-12);color:var(--ib-dim)}
-.event-task__last-answer p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
