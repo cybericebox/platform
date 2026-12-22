@@ -1520,7 +1520,7 @@
   "manage.exercises.bulk.staticNote": "Кожне завдання зберігає свої бали.",
   "manage.exercises.bulk.apply": "Застосувати",
   "manage.exercises.flagRepeat.repeated": "Прапори модуля «{name}» уже повторюються: усі {flags} видано.",
-  "manage.exercises.create": "Створити нове",
+  "manage.exercises.create": "Створити новий",
   "manage.exercises.detached": "Прибрано",
   "manage.exercises.detachedLabel": "{name} · прибрано",
   "manage.exercises.detachedNote": "Бали за ці завдання не враховуються.",
