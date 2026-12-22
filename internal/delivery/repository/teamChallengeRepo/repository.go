@@ -281,7 +281,7 @@ func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedO
 		out = append(out, PublishedChallenge{
 			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase),
 			Challenge: challenge, BoardHints: boardHints, HintCosts: costs,
-			Points: row.Points, Order: row.BoardPosition, GroupID: groupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
+			Points: row.Points, Order: row.OrderIndex, GroupID: groupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
 			ContentUpdatedAt: contentUpdatedAt, HintsEnabled: row.HintsEnabled, Published: row.Published, Infrastructure: row.Infrastructure,
 		})
 	}
