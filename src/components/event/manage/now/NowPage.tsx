@@ -18,7 +18,8 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
 import {ExtendDialog} from "./ExtendDialog";
-import {RunningBlocks} from "./RunningBlocks";
+import {ReportsBlock, RunningBlocks} from "./RunningBlocks";
+import {useWaitingReports} from "../review/useWaitingReports";
 import {useRunPulse} from "./useRunPulse";
 import {clockText, effectivePhase, nowParts, secondsUntil, timeLabel} from "./nowModel";
 
@@ -36,7 +37,7 @@ function Problems({readiness, people, room = false}: {readiness: RunReadiness; p
         {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
         {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/labs"><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b></Link>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
         {!!people?.notRegistered && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.notRegistered", {count: people.notRegistered})}</b></Link></div></div>}
-        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
+        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/people?filter=attention"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
     </>;
 }
 
@@ -45,6 +46,7 @@ export function NowPage() {
     const {event, canManage} = useManager();
     const queryClient = useQueryClient();
     const eventID = event.EventID;
+    const reports = useWaitingReports(eventID);
     const state = useQuery({
         queryKey: runKey(eventID), queryFn: () => getRunState(eventID), retry: false, refetchOnWindowFocus: true,
         refetchInterval: query => query.state.data && nowParts(query.state.data).current.Phase === "countdown" ? 1000 : 5000,
@@ -91,6 +93,8 @@ export function NowPage() {
         setBusy("start"); setStartError("");
         try {
             setState(await pressRun(eventID, {PartID: partID, KeepEnd: keepEnd, StartAnyway: anyway}));
+            // The event may have started: the top bar drops the preparation chip.
+            void queryClient.invalidateQueries({queryKey: ["event-management-lifecycle", eventID]});
             setAsking(false);
         } catch (failure) {
             // Another part is still open at this time: the press would overlap it.
@@ -133,6 +137,7 @@ export function NowPage() {
                     <dt>{t("manage.now.beginAt")}</dt><dd>{phase === "waiting" ? <>{t("manage.now.about")} </> : null}<span className="ib-num">{timeLabel(part.StartAt, serverNow)}</span></dd>
                     {endShown && <><dt>{t("manage.now.endsAt")}</dt><dd><span className="ib-num">{timeLabel(endShown, serverNow)}</span></dd></>}
                 </dl>
+                <p className="event-now__schedule"><Link className="ib-btn ib-btn--sm" href="/manage/schedule">{t("manage.nav.schedule")}</Link></p>
                 {phase === "waiting" && <>
                     {endChoices.length > 1 && <div className="ib-seg event-now__keep" role="group" aria-label={t("manage.now.endsAt")}>
                         <button type="button" aria-pressed={!keepEnd} onClick={() => setKeepEnd(false)}>{t("manage.now.keepDuration")}</button>
@@ -153,6 +158,7 @@ export function NowPage() {
             <EventButton className="ib-btn" disabled={!canManage || !part.CanCancel || !!busy} busy={busy === "stop"} busyLabel={t("common.busy.stopping")} onClick={() => void stop()}>{t("manage.now.stopCountdown")}</EventButton>
         </section>}
         {phase === "closed" && <EmptyState message={t("manage.now.over", {time: timeLabel(part.EndAt, serverNow)})} action={<Link className="ib-btn" href="/manage/results">{t("manage.nav.group.results")}</Link>} />}
+        {!running && reports.length > 0 && <div className="event-now__blocks"><ReportsBlock reports={reports} /></div>}
         {next && <p className="event-now__next">{t("manage.now.next", {name: next.Name})} <span className="ib-num">{timeLabel(next.StartAt, serverNow)}</span></p>}
         <ConfirmDialog open={asking} onCancel={() => setAsking(false)} title={t("manage.now.confirmTitle")} confirmLabel={t("manage.now.begin")} busyLabel={t("common.busy.starting")} busy={busy === "start"} error={startError || undefined} onConfirm={() => void press(true)}
             description={t("manage.now.confirmBody")}><Problems readiness={run.Readiness} /></ConfirmDialog>

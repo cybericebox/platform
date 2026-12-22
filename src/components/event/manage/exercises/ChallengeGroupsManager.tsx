@@ -33,7 +33,7 @@ import "./challengesManage.css";
 
 const noGroup = "none";
 
-// “Groups and order”: groups on the left (ordered), the selected group's tasks
+// The groups of the tiles view: groups on the left (ordered), the selected group's tasks
 // on the right (ordered inside the group). The participant board uses the same order.
 // Difficulty and points of a task, compact on the right of its row (under the name on a phone).
 function GroupTaskMeta({task, scoring}: {task: EventBoardChallenge; scoring: ManageScoring | undefined}) {
@@ -160,8 +160,7 @@ export function ChallengeGroupsManager() {
     const moveTargets = [...groups.map(group => ({value: group.ID, label: group.Name})), {value: noGroup, label: t("manage.exercises.groups.none")}]
         .filter(option => option.value !== (moving?.task.challenge.GroupID && groups.some(group => group.ID === moving.task.challenge.GroupID) ? moving.task.challenge.GroupID : noGroup));
 
-    return <div className="event-manage-settings event-challenge-manager">
-        <header className="event-manage-heading"><div><h1>{t("manage.exercises.groups.title")}</h1><p>{t("manage.challenges.groups.subtitle")}</p></div></header>
+    return <>
         <div className="event-group-order">
             <section className="event-manage-section event-group-order__groups" aria-labelledby="challenge-groups-title">
                 <div className="event-manage-section__head event-group-order__head"><h2 id="challenge-groups-title">{t("manage.exercises.groups.groups")}</h2>
@@ -212,5 +211,5 @@ export function ChallengeGroupsManager() {
                 <EventSelect ariaLabel={t("manage.challenges.groups.moveTarget")} value={moving.target} options={moveTargets} onValueChange={target => setMoving({...moving, target})} disabled={busy} />
             </div>}
         </DialogModal>
-    </div>;
+    </>;
 }

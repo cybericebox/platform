@@ -8,12 +8,12 @@ describe("manager location titles", () => {
     });
 
     it("keeps the list and journal titles", () => {
-        expect(managerLocationTitle("/manage/email", [])).toBe("Електронні листи");
+        expect(managerLocationTitle("/manage/email", [])).toBe("Шаблони листів");
         expect(managerLocationTitle("/manage/mail-journal", [])).toBe("Журнал надсилання");
     });
 
     it("shows the section and the page as a trail", () => {
-        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Завдання", "Групи й порядок"]);
+        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Завдання", "Вигляд і порядок"]);
         expect(managerCrumbs("/manage/analytics/tasks", [])?.[0].label).toBe("Аналітика");
         expect(managerCrumbs("/manage/broadcasts/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/broadcasts", undefined]);
         expect(managerCrumbs("/manage/email/custom/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/email", undefined]);

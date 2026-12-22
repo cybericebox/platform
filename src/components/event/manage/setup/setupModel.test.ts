@@ -28,6 +28,14 @@ describe("event setup steps", () => {
         expect(status(base({attachments: []}), "challenges")).toBe("todo");
     });
 
+    it("counts a task as ready only when participants will see it", () => {
+        const hidden = base({attachments: [set({ChallengeCount: 3, PublishedCount: 1}), set({ChallengeCount: 2, PublishedCount: 0})]});
+        expect(buildSetupSteps(hidden).find(step => step.id === "challenges")).toMatchObject({status: "todo", detail: "challengesHidden", vars: {count: 4}});
+        expect(summarizeSetup(buildSetupSteps(hidden)).complete).toBe(false);
+        expect(status(base({attachments: [set({ChallengeCount: 3, PublishedCount: 3})]}), "challenges")).toBe("done");
+        expect(status(base({attachments: [set({ChallengeCount: 3, PublishedCount: 3}), set({Status: 2, ChallengeCount: 2, PublishedCount: 0})]}), "challenges")).toBe("done");
+    });
+
     it("leaves out the steps whose data has not loaded", () => {
         const ids = buildSetupSteps({config, lifecycle}).map(step => step.id);
         expect(ids).not.toContain("challenges");

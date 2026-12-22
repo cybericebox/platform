@@ -33,8 +33,8 @@ type Channel = "email" | "in_app";
 
 // The templates page a custom template is opened from: its address, its title and the channel a new template starts on.
 const pages: Record<Channel, {basePath: string; title: string}> = {
-    email: {basePath: "/manage/email", title: "manage.email.title"},
-    in_app: {basePath: "/manage/notifications", title: "manage.notifications.title"},
+    email: {basePath: "/manage/email", title: "manage.nav.emailTemplates"},
+    in_app: {basePath: "/manage/notifications", title: "manage.nav.notificationsOnSite"},
 };
 
 // One custom template (a saved broadcast message, not bound to any platform action): a name and the very fields of

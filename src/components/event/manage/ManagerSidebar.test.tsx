@@ -16,9 +16,9 @@ const event = {
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } satisfies PublicEventInfo;
 
-function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reviewCount?: number; platformStaff?: boolean} | boolean = false) {
+function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reviewCount?: number; reportCount?: number; platformStaff?: boolean} | boolean = false) {
     const options = typeof extra === "boolean" ? {platformStaff: extra} : extra;
-    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/people" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} reportCount={options.reportCount} analytics={options.reportCount === undefined ? undefined : {Sections: false, Sensitive: true} as never} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
     // The group of the current page (/manage/people) opens on its own.
     expect(screen.getByRole("button", {name: "Участь"}).getAttribute("aria-expanded")).toBe("true");
 }
@@ -72,8 +72,8 @@ describe("participation navigation", () => {
         const links = Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a"));
         expect(links.map(link => [link.textContent?.trim(), link.getAttribute("href")])).toEqual([
             ["Перелік завдань", "/manage/exercises"],
-            ["Групи й порядок", "/manage/exercise-groups"],
-            ["Налаштування", "/manage/challenge-settings"],
+            ["Вигляд і порядок", "/manage/exercise-groups"],
+            ["Оцінювання й підказки", "/manage/challenge-settings"],
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],
             ["Ресурси", "/manage/resources"],
@@ -94,7 +94,7 @@ describe("participation navigation", () => {
     it("lists the settings page and the sending journal under notifications", () => {
         renderSidebar(0);
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
-        expect(screen.getByRole("link", {name: "Налаштування"}).getAttribute("href")).toBe("/manage/mail");
+        expect(screen.getByRole("link", {name: "Відправник листів"}).getAttribute("href")).toBe("/manage/mail");
         expect(screen.getByRole("link", {name: "Журнал надсилання"}).getAttribute("href")).toBe("/manage/mail-journal");
     });
 
@@ -137,7 +137,7 @@ describe("participation navigation", () => {
         fireEvent.click(screen.getByRole("button", {name: "Сповіщення"}));
         const group = document.getElementById("event-manage-group-notifications")!;
         const order = Array.from(group.children).map(node => node.tagName === "HR" ? "|" : node.textContent?.trim());
-        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Налаштування", "|", "Журнал надсилання"]);
+        expect(order).toEqual(["Розсилка", "Банери", "|", "Шаблони на сайті", "Шаблони листів", "Відправник листів", "|", "Журнал надсилання"]);
         expect(group.querySelector('a[href="/manage/mail"]')).toBeTruthy();
     });
 
@@ -205,6 +205,18 @@ describe("participation navigation", () => {
             renderSidebar(0);
             expect(back()).toBeNull();
         });
+    });
+});
+
+describe("reports without an answer", () => {
+    it("counts them beside «Чесна гра», and shows no number when nobody waits", () => {
+        renderSidebar(1, false, {reportCount: 3});
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(screen.getByRole("link", {name: /^Чесна гра/}).textContent).toContain("3 без відповіді");
+        cleanup();
+        renderSidebar(1, false, {reportCount: 0});
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(screen.getByRole("link", {name: "Чесна гра"})).toBeTruthy();
     });
 });
 

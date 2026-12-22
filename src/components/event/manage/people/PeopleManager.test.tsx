@@ -275,3 +275,12 @@ describe("«Код для входу»", () => {
         expect(await screen.findByText("Персонал і ролі платформи входять зі своїм акаунтом")).toBeTruthy();
     });
 });
+
+describe("the filter in the address", () => {
+    it("opens with the problem filter a link asks for", async () => {
+        nav.state.search = "filter=attention";
+        renderPage();
+        expect((await screen.findByRole("button", {name: /^З проблемою/})).getAttribute("aria-pressed")).toBe("true");
+        nav.state.search = "";
+    });
+});

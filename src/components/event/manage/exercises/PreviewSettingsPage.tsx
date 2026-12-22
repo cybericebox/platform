@@ -61,7 +61,7 @@ export function PreviewSettingsPage() {
         });
     }
     return <><form className="event-manage-settings" onSubmit={save}>
-        <header className="event-manage-heading"><div><h1>{t("manage.previewSettings.title")}</h1><p>{t("manage.previewSettings.description")}</p></div>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.exercises")}</h1><p>{t("manage.previewSettings.description")}</p></div>
             {canManage && (!model.Inherit || model.GroupNameOverride !== null) && <div className="event-manage-heading__actions"><button type="button" className="ib-btn event-preview-restore" onClick={() => update({Inherit: true, Selections: [], GroupNameOverride: null})}><RotateCcw aria-hidden="true" />{t("manage.previewSettings.restore")}</button></div>}
         </header>
         <section className="event-manage-section">

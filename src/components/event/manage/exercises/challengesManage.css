@@ -54,13 +54,15 @@ button.event-sortable__main{cursor:pointer}
 .event-task-list{display:grid;gap:var(--ib-1);margin:0;padding:0;list-style:none}
 .event-task{border:1px solid var(--ib-line);border-radius:var(--ib-r)}
 .event-task.is-open{border-color:var(--ib-control)}
-.event-task__row{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:44px;padding:var(--ib-1) var(--ib-2);cursor:pointer}
+/* Two class names: the participant task list styles a row of the same name as a grid. */
+.event-task .event-task__row{display:flex;align-items:center;gap:var(--ib-2);width:100%;min-height:44px;padding:var(--ib-1) var(--ib-2);cursor:pointer}
 .event-task__toggle{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--ib-r-sm);background:transparent;color:inherit;cursor:pointer}
 .event-task__toggle:hover{background:var(--ib-soft)}
 .event-task__text{display:flex;align-items:baseline;gap:var(--ib-3);flex:1;min-width:0}
 .event-task__text strong{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold)}
 .event-task__text span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ib-dim);font-size:var(--ib-fs-13)}
 .event-task__badges{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--ib-1);flex:none}
+.event-task__row>.ib-tip:last-child{margin-left:auto}
 .event-task__hints{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 var(--ib-1);color:var(--ib-ink);font-size:var(--ib-fs-12);font-weight:var(--ib-w-medium)}
 .event-task__hints.is-hidden{color:var(--ib-dim);text-decoration:line-through;opacity:.7}
 .event-task__panel{display:grid;gap:var(--ib-5);padding:var(--ib-4) var(--ib-4) var(--ib-4) calc(var(--ib-3) + 16px + var(--ib-3));border-top:1px solid var(--ib-line)}
@@ -84,8 +86,10 @@ button.event-sortable__main{cursor:pointer}
 
 @media(max-width:900px){.event-group-order{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){
-  .event-task__row{flex-wrap:wrap}
-  .event-task__text{flex-basis:calc(100% - 40px);flex-direction:column;gap:2px}
+  .event-task .event-task__row{flex-wrap:wrap}
+  .event-task__text{flex-basis:calc(100% - 80px);flex-direction:column;gap:2px}
+  .event-task__row>.event-task__badges{order:1;flex-basis:100%}
+  .event-task__badges:empty{display:none}
   .event-task__text strong{max-width:100%}
   .event-task__badges{justify-content:flex-start;padding-left:28px}
   .event-task__panel{padding:var(--ib-4)}
@@ -126,7 +130,8 @@ button.event-sortable__main{cursor:pointer}
 .event-sets{grid-template-columns:minmax(0,1fr)}
 .event-exercise-set,.event-exercise-set>*,.event-exercise-set__body>*{min-width:0}
 .event-exercise-set__body,.event-exercise-set .event-task-list{grid-template-columns:minmax(0,1fr)}
-.event-exercise-set .event-task{min-width:0}
+/* The participant task page has a two-column «.event-task»: here it is a plain card, as wide as the list. */
+.event-exercise-set .event-task{display:block;min-width:0;padding-top:0}
 .event-exercise-set__stage .event-select{max-width:100%}
 .event-exercise-set .ib-switch{flex-wrap:wrap}
 /* Difficulty and points of a task: compact on the right of its row, under the name on a phone. */
@@ -252,3 +257,7 @@ button.event-sortable__main{cursor:pointer}
 .event-exercise-picker__failures p{margin:0}
 .event-exercise-picker__failures ul{display:grid;gap:var(--ib-1);margin:var(--ib-1) 0 0;padding-left:var(--ib-4)}
 .event-exercise-picker__failures li{display:flex;flex-wrap:wrap;gap:0 var(--ib-2)}
+/* «View and order»: the choice stands apart from what it shows, and a task keeps its number beside the name. */
+.event-board-view{display:grid;gap:var(--ib-4);min-width:0}
+.event-board-order__task{display:flex;flex:1 1 auto;align-items:center;gap:var(--ib-3);width:100%;min-width:0}
+.event-board-order__task strong{min-width:0;font-size:var(--ib-fs-14);font-weight:var(--ib-w-semibold);overflow-wrap:anywhere}
