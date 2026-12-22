@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
-import {act, cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, render, screen} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {fixtureChallenge} from "./fixtures/challengeFixture";
 
@@ -34,15 +34,6 @@ describe("what the server says about an answer and a question", () => {
         expect(screen.getByText(/Завдання скасовано/)).toBeTruthy();
         expect(screen.queryByLabelText("Відповідь")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
-    });
-
-    it("says an answer to a reviewed question waits for a person, not that it is wrong", async () => {
-        api.submit.mockResolvedValue({Correct: false, FirstSolve: false, Pending: true, LastAnswer: null, Lab: null});
-        render(modal(open));
-        fireEvent.change(screen.getByLabelText("Відповідь"), {target: {value: "My long answer"}});
-        await act(async () => {fireEvent.click(screen.getByRole("button", {name: "Надіслати"}));});
-        expect(screen.getByText("Відповідь надіслано на перевірку")).toBeTruthy();
-        expect(screen.queryByText(/Невірно|Неправильно/)).toBeNull();
     });
 
     it("shows the last answer of the team under the field", () => {

@@ -468,11 +468,6 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 setAnswer("");
                 onAccepted(challenge.EventChallengeID, result);
                 titleRef.current?.focus();
-            } else if (result.Pending) {
-                // A question checked by a person: the answer is not wrong, it waits for the verdict.
-                setAnswer("");
-                setMessage({text: t("challenges.review.sent"), tone: "info"});
-                onRejected?.();
             } else {
                 // The refused answer stays in the field: the «last answer» above it would only repeat it.
                 setRejected(choiceKind ? null : value);
@@ -576,16 +571,13 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const stageClosed = !moderators && !!challenge?.Closed;
     // A withdrawn question stays readable but takes no answers and no hints.
     const withdrawn = !moderators && !!challenge?.Withdrawn;
-    // What the team sent last and where it stands: waiting for a person, or returned with the words of the checker. Above the field.
-    const answerHistory = challenge && !solved && !accepted && (challenge.LastAnswer || challenge.ReviewPending || challenge.ReviewReturnReason)
+    // What the team sent last, above the field.
+    const answerHistory = challenge && !solved && !accepted && challenge.LastAnswer && challenge.LastAnswer.Answer !== rejected
         ? <div className="event-task__answer-state">
-            {challenge.LastAnswer && challenge.LastAnswer.Answer !== rejected && <figure className="event-task__last-answer">
-                <figcaption>{challenge.LastAnswer.ByName ? t("challenges.review.lastAnswerBy", {by: challenge.LastAnswer.ByName}) : t("challenges.review.lastAnswer")}</figcaption>
+            <figure className="event-task__last-answer">
+                <figcaption>{challenge.LastAnswer.ByName ? t("challenges.lastAnswerBy", {by: challenge.LastAnswer.ByName}) : t("challenges.lastAnswer")}</figcaption>
                 <p>{lastAnswerText(challenge.Snapshot.answer, challenge.LastAnswer.Answer)}</p>
-            </figure>}
-            {challenge.ReviewReturnReason
-                ? <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.returned", {reason: challenge.ReviewReturnReason})}</p>
-                : challenge.ReviewPending && message?.text !== t("challenges.review.sent") && <p className="ib-cmodal__hint event-task__returned">{t("challenges.review.pending")}</p>}
+            </figure>
         </div>
         : null;
     const left = challenge && !moderators ? attemptsLeft(challenge, spend) : null;

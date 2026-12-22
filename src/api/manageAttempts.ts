@@ -22,12 +22,6 @@ const attemptSchema = z.object({
     AttemptsUsed: z.number().int().nullish().transform(value => value ?? 0),
     // The latest verdict (null while there is none): sent back as SeenDecisionID when deciding.
     DecisionID: id.nullish().transform(value => value ?? null),
-    // The answer is to a question a person reviews; ReviewPending: it has no verdict yet (the queue).
-    Reviewed: z.boolean().nullish().transform(value => value ?? false),
-    ReviewPending: z.boolean().nullish().transform(value => value ?? false),
-    // What was asked and in which big task: QuestionText is the document of the editor (as the question is written).
-    QuestionText: z.unknown().optional(),
-    BigTaskName: z.string().nullish().transform(value => value ?? ""),
     DecidedByName: z.string().optional(),
 });
 const pageSchema = z.object({Items: list(attemptSchema), Total: z.number().int(), NextCursor: z.string().optional()});
@@ -103,14 +97,8 @@ export function attemptsLiveURL(eventID: string): string | null {
 }
 
 // seenDecisionID: the DecisionID of the answer as the person saw it; another verdict meanwhile is a 409 whose context
-// says who gave it (decided_by) and when (decided_at). Left out, a reviewed answer must still have no verdict.
+// says who gave it (decided_by) and when (decided_at).
 // The reason is left out when there is none (accepting an answer needs none).
 export function decideManageAttempt(eventID: string, attemptID: string, decision: AttemptDecision, reason: string, seenDecisionID?: string | null) {
     return request(eventID, `solution-attempts/${encodeURIComponent(attemptID)}/decision`, decisionSchema, "PATCH", {Decision: decision, ...(reason ? {Reason: reason} : {}), ...(seenDecisionID ? {SeenDecisionID: seenDecisionID} : {})});
 }
-
-// The queue of the reviewer: answers to reviewed questions that have no verdict yet.
-export const REVIEW_QUEUE_PAGE = 50;
-export const getReviewQueue = (eventID: string) => request(eventID, `solution-attempts?reviewPending=true&pageSize=${REVIEW_QUEUE_PAGE}`, pageSchema);
-// The number for the menu: one row asked for, the total counted by the server.
-export const getReviewCount = async (eventID: string) => (await request(eventID, "solution-attempts?reviewPending=true&pageSize=1", pageSchema)).Total;

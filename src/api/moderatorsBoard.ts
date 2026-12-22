@@ -19,7 +19,6 @@ export async function getModeratorsBoard(eventID: string): Promise<OwnChallenge[
 
 export const moderatorSubmissionSchema = z.object({
     Correct: z.boolean(), FirstSolve: z.boolean().nullish().transform(value => value ?? false),
-    Pending: z.boolean().nullish().transform(value => value ?? false),
     LastAnswer: lastAnswerSchema.nullish().transform(value => value ?? null),
     Lab: LabLifecycleSchema.nullish().transform(value => value ?? null),
 });

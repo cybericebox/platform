@@ -17,7 +17,6 @@ import "@/styles/hero.css";
 import "@/styles/accordion.css";
 import "@/styles/timer.css";
 import "@/styles/tooltip.css";
-import "@/styles/event-manage-review.css";
 import "@/styles/entry-code.css";
 import "@/styles/tooltip-local.css";
 import "@/styles/select.css";

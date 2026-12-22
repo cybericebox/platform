@@ -11,7 +11,7 @@ import {choiceWords} from "./choiceWords";
 // The same fields the participant answers with, over the items of one variant.
 export function choiceAnswerOf(type: QuestionChoices["Type"], variant: QuestionChoiceVariant): AnswerOptions {
     const items = (list: {ID: string; Text: string}[]) => list.map(item => ({id: item.ID, text: item.Text}));
-    return {type, options: items(variant.Options), left: items(variant.Left), right: items(variant.Right), input_hint: "", reviewed: false, accept_automatically: false};
+    return {type, options: items(variant.Options), left: items(variant.Left), right: items(variant.Right), input_hint: ""};
 }
 
 // «Прийняти ще одну відповідь» of a choice or a matching question: the variant, what is right now, and the new set.

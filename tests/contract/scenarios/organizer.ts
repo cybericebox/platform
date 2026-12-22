@@ -18,11 +18,10 @@ import * as analytics from "@/api/manageAnalyticsReport";
 
 export function organizer() {
     describe("organizer: what the people did", () => {
-        it("reads the answers, the review queue and the journal", async () => {
+        it("reads the answers, and the journal", async () => {
             as("org");
             const page = await attempts.getManageAttempts(E, attempts.emptyAttemptFilters, null);
             expect(page.Total).toBeGreaterThanOrEqual(8);
-            await attempts.getReviewQueue(E); await attempts.getReviewCount(E);
             const entries = await journal.getEventJournal(E, journal.emptyJournalFilters, null);
             const actions = entries.Items.map(item => item.Action);
             for (const expected of ["stage.created", "forms.assigned", "team.formed", "staff.set"]) expect(actions).toContain(expected);
