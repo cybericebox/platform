@@ -3,7 +3,6 @@ package eventAnalytics
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -67,7 +66,11 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsTaskChoices(ctx context.Context
 		if err != nil {
 			return TaskChoicesView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the choices").Err()
 		}
-		view, err := countChoices(variants, answers)
+		accepted, err := u.store.TaskAcceptedAnswers(ctx, challengeID)
+		if err != nil {
+			return TaskChoicesView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the accepted answers").Err()
+		}
+		view, err := countChoices(variants, answers, accepted)
 		if err != nil {
 			return TaskChoicesView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the answer key").Err()
 		}
@@ -76,8 +79,9 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsTaskChoices(ctx context.Context
 	})
 }
 
-// countChoices counts each team once per option or pair, whatever the number of its attempts that hold it.
-func countChoices(variants []eventAnalyticsRepo.TaskVariant, answers []eventAnalyticsRepo.ChoiceAnswer) (TaskChoicesView, error) {
+// countChoices counts each team once per option or pair, whatever the number of its attempts that hold it. An option
+// or a pair is right when the key holds it or a set a correction accepted for the variant does.
+func countChoices(variants []eventAnalyticsRepo.TaskVariant, answers []eventAnalyticsRepo.ChoiceAnswer, accepted []string) (TaskChoicesView, error) {
 	out := TaskChoicesView{Variants: []ChoiceVariantView{}}
 	for _, v := range variants {
 		items := eventChallengeModel.AnswerOfSnapshot(v.Snapshot)
@@ -89,6 +93,26 @@ func countChoices(variants []eventAnalyticsRepo.TaskVariant, answers []eventAnal
 		if len(v.AnswerKey) > 0 {
 			if err := json.Unmarshal(v.AnswerKey, &key); err != nil {
 				return TaskChoicesView{}, err
+			}
+		}
+		rightOptions := map[uuid.UUID]bool{}
+		rightPairs := map[eventChallengeModel.Match]bool{}
+		for _, id := range key.Correct {
+			rightOptions[id] = true
+		}
+		for left, right := range key.Pairs {
+			rightPairs[eventChallengeModel.Match{Left: left, Right: right}] = true
+		}
+		for _, value := range accepted {
+			set, ok := eventChallengeModel.ParseAcceptedChoice(value)
+			if !ok || set.Variant != v.Index {
+				continue
+			}
+			for _, id := range set.Options {
+				rightOptions[id] = true
+			}
+			for _, match := range set.Matches {
+				rightPairs[match] = true
 			}
 		}
 		teams := map[uuid.UUID]bool{}
@@ -116,13 +140,13 @@ func countChoices(variants []eventAnalyticsRepo.TaskVariant, answers []eventAnal
 		view := ChoiceVariantView{Variant: v.Index, Teams: int64(len(teams)), Options: []ChoiceOptionView{}, Pairs: []ChoicePairView{}}
 		for _, option := range items.Options {
 			view.Options = append(view.Options, ChoiceOptionView{ID: option.ID, Text: option.Text, Teams: int64(len(options[option.ID])),
-				Correct: slices.Contains(key.Correct, option.ID)})
+				Correct: rightOptions[option.ID]})
 		}
 		// Every right pair is listed, chosen or not, and every other pair somebody made.
 		for _, left := range items.Left {
 			for _, right := range items.Right {
 				match := eventChallengeModel.Match{Left: left.ID, Right: right.ID}
-				correct := key.Pairs[left.ID] == right.ID
+				correct := rightPairs[match]
 				if !correct && len(pairs[match]) == 0 {
 					continue
 				}

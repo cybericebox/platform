@@ -54,6 +54,10 @@ func (s *taskStore) TaskSeries(context.Context, uuid.UUID, uuid.UUID, eventAnaly
 func (s *taskStore) TaskFailedTeams(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.FailedTeam, error) {
 	return s.failed, nil
 }
+func (s *taskStore) TaskAcceptedAnswers(context.Context, uuid.UUID) ([]string, error) {
+	return nil, nil
+}
+
 func (s *taskStore) TaskChoices(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.ChoiceAnswer, error) {
 	return nil, nil
 }
@@ -367,6 +371,10 @@ func (s *fakeStore) TaskSeries(context.Context, uuid.UUID, uuid.UUID, eventAnaly
 func (s *fakeStore) TaskFailedTeams(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.FailedTeam, error) {
 	return nil, nil
 }
+func (s *fakeStore) TaskAcceptedAnswers(context.Context, uuid.UUID) ([]string, error) {
+	return nil, nil
+}
+
 func (s *fakeStore) TaskChoices(context.Context, uuid.UUID, uuid.UUID, eventAnalyticsModel.Period) ([]eventAnalyticsRepo.ChoiceAnswer, error) {
 	return nil, nil
 }

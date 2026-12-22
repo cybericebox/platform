@@ -20,6 +20,7 @@ type TaskQueries interface {
 	ListEventAnalyticsTaskWrongAnswers(context.Context, postgres.ListEventAnalyticsTaskWrongAnswersParams) ([]postgres.ListEventAnalyticsTaskWrongAnswersRow, error)
 	ListEventAnalyticsTaskChoices(context.Context, postgres.ListEventAnalyticsTaskChoicesParams) ([]postgres.ListEventAnalyticsTaskChoicesRow, error)
 	ListQuestionVariants(context.Context, uuid.UUID) ([]postgres.ListQuestionVariantsRow, error)
+	ListStandingAnswerCorrections(context.Context, uuid.UUID) ([]postgres.ListStandingAnswerCorrectionsRow, error)
 	ListEventAnalyticsTaskHintEffect(context.Context, postgres.ListEventAnalyticsTaskHintEffectParams) ([]postgres.ListEventAnalyticsTaskHintEffectRow, error)
 	ListEventAnalyticsScoreEvents(context.Context, postgres.ListEventAnalyticsScoreEventsParams) ([]postgres.ListEventAnalyticsScoreEventsRow, error)
 	ListEventAnalyticsMatrix(context.Context, postgres.ListEventAnalyticsMatrixParams) ([]postgres.ListEventAnalyticsMatrixRow, error)
@@ -245,6 +246,19 @@ func (r *Repository) TaskVariants(ctx context.Context, challengeID uuid.UUID) ([
 	out := make([]TaskVariant, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, TaskVariant{Index: row.VariantIndex, Snapshot: row.Snapshot, AnswerKey: row.AnswerKey})
+	}
+	return out, nil
+}
+
+// TaskAcceptedAnswers lists the answers the standing corrections of a question accept beside its key, as stored.
+func (r *Repository) TaskAcceptedAnswers(ctx context.Context, challengeID uuid.UUID) ([]string, error) {
+	rows, err := r.q.ListStandingAnswerCorrections(ctx, challengeID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.Answer)
 	}
 	return out, nil
 }

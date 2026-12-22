@@ -265,7 +265,7 @@ func (h *Handler) taskDetail(ctx *gin.Context) {
 
 // taskChoices godoc
 // @Summary How many teams chose each option or pair of a choice or a matching question (restricted)
-// @Description Over all attempts of the period, a team once per option or pair, per variant. It marks what is right, so it has the access of the wrong answer texts.
+// @Description Over all attempts of the period, a team once per option or pair, per variant; right is what the key or an accepted correction holds. It marks what is right, so it has the access of the wrong answer texts.
 // @Tags event-analytics
 // @Produce json
 // @Param id path string true "event ID"

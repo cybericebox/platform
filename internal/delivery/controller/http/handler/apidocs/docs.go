@@ -7394,7 +7394,7 @@ const docTemplate = `{
         },
         "/events/{id}/manage/analytics/tasks/{challengeID}/choices": {
             "get": {
-                "description": "Over all attempts of the period, a team once per option or pair, per variant. It marks what is right, so it has the access of the wrong answer texts.",
+                "description": "Over all attempts of the period, a team once per option or pair, per variant; right is what the key or an accepted correction holds. It marks what is right, so it has the access of the wrong answer texts.",
                 "produces": [
                     "application/json"
                 ],
