@@ -59,7 +59,8 @@ type (
 		StandsTotal  int64      `json:"StandsTotal"`
 	}
 
-	// trendsResponse: the series are aligned with Days; a series the caller has no right to is null.
+	// trendsResponse: the series are aligned with Days, a zero for a day with nothing; a series the caller has no right
+	// to is empty. No list here is ever null.
 	trendsResponse struct {
 		Days          []time.Time `json:"Days"`
 		Registrations []int64     `json:"Registrations"`
@@ -174,10 +175,10 @@ func toResponse(v adminDashboard.View) dashboardResponse {
 	}
 	if v.Trends7d != nil {
 		out.Trends7d = &trendsResponse{
-			Days:          v.Trends7d.Days,
-			Registrations: v.Trends7d.Registrations,
-			ActiveUsers:   v.Trends7d.ActiveUsers,
-			Solves:        v.Trends7d.Solves,
+			Days:          list(v.Trends7d.Days),
+			Registrations: list(v.Trends7d.Registrations),
+			ActiveUsers:   list(v.Trends7d.ActiveUsers),
+			Solves:        list(v.Trends7d.Solves),
 		}
 	}
 	if i := v.Infrastructure; i != nil {
@@ -192,4 +193,12 @@ func toResponse(v adminDashboard.View) dashboardResponse {
 		}
 	}
 	return out
+}
+
+// list is the slice itself, or an empty one: a list is never null on the wire.
+func list[T any](v []T) []T {
+	if v == nil {
+		return []T{}
+	}
+	return v
 }
