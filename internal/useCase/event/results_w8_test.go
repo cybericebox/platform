@@ -251,6 +251,7 @@ func TestAnnulSolveRejectsEveryAcceptedAttemptInOneTransaction(t *testing.T) {
 	var decided []uuid.UUID
 	gomock.InOrder(
 		q.EXPECT().GetEventTeamByID(gomock.Any(), postgres.GetEventTeamByIDParams{ID: teamID, EventID: eventID}).Return(postgres.EventTeam{ID: teamID, EventID: eventID}, nil),
+		q.EXPECT().WasMemberOfTeams(gomock.Any(), gomock.Any()).Return(false, nil),
 		q.EXPECT().LockEventTeamChallenge(gomock.Any(), postgres.LockEventTeamChallengeParams{EventID: eventID, EventTeamID: teamID, EventChallengeID: challengeID}).Return(teamChallengeID, nil),
 		q.EXPECT().ListEffectiveCorrectAttemptIDs(gomock.Any(), teamChallengeID).Return([]uuid.UUID{first, second}, nil),
 		q.EXPECT().CreateChallengeAttemptDecision(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p postgres.CreateChallengeAttemptDecisionParams) (postgres.ChallengeAttemptDecision, error) {
@@ -283,6 +284,7 @@ func TestAnnulSolveWithoutAcceptedAttemptIsAConflict(t *testing.T) {
 	unit := &testUoW{}
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: unit}})
 	q.EXPECT().GetEventTeamByID(gomock.Any(), gomock.Any()).Return(postgres.EventTeam{}, nil)
+	q.EXPECT().WasMemberOfTeams(gomock.Any(), gomock.Any()).Return(false, nil)
 	q.EXPECT().LockEventTeamChallenge(gomock.Any(), gomock.Any()).Return(uuid.Nil, pgx.ErrNoRows)
 
 	_, err := uc.AnnulSolve(context.Background(), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), "reason", uuid.Must(uuid.NewV7()))
