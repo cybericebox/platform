@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {blendCurves, chartCutX, chartLines, chartMax, chartStop, curveAt, curvePath, monotonePath, niceMax, spreadLabels, type ChartPoint} from "./liveChart";
+import {blendCurves, chartCutX, chartLines, chartMax, chartStop, curveAt, curvePath, monotonePath, niceMax, spreadLabels, type ChartPoint, liveTimeSteps} from "./liveChart";
 
 // Samples the cubic segments of a path produced by monotonePath.
 function samplePath(path: string): ChartPoint[] {
@@ -17,6 +17,17 @@ function samplePath(path: string): ChartPoint[] {
     }
     return points;
 }
+
+describe("the time axis", () => {
+    const minute = 60_000;
+    it("never prints one minute twice", () => {
+        expect(liveTimeSteps(9, true, 60 * minute)).toEqual([0, 0.25, 0.5, 0.75, 1]);
+        expect(liveTimeSteps(9, true, 3 * minute)).toEqual([0, 0.5, 1]);
+        expect(liveTimeSteps(9, true, minute)).toEqual([0, 1]);
+        expect(liveTimeSteps(9, true, 30_000)).toEqual([1]);
+        expect(liveTimeSteps(2, false, 60 * minute)).toEqual([1]);
+    });
+});
 
 describe("monotonePath", () => {
     it("draws a smooth curve that never dips for a rising score", () => {

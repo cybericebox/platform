@@ -77,7 +77,7 @@ export function AnalyticsTasks() {
 
     return <AnalyticsPage title={t("manage.analytics.section.tasks.title")} description={t("manage.analytics.section.tasks.description")} actions={actions} filter={<AnalyticsFilterRow filters={filter} task />}>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.stats.label")}>
-            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number.format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : undefined} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
+            <AnalyticsStat label={t("manage.analytics.tasks.stat.tasks")} value={data ? number.format(totals.tasks) : "—"} note={data ? t("manage.analytics.tasks.stat.tasksNote", {solved: totals.solved}) : "\u00a0"} hint={tm("manage.analytics.tasks.stat.tasksHint")} />
             <AnalyticsStat label={t("manage.analytics.tasks.stat.hints")} value={data ? number.format(totals.hints) : "—"} hint={tm("manage.analytics.tasks.stat.hintsHint")} />
         </AnalyticsStatGrid>
 

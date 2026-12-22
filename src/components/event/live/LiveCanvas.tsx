@@ -12,7 +12,7 @@ import {liveCaptionShown, liveCaptionText, liveTextFloors, liveTextProfile, live
 import {liveAnnouncementFit, liveHeaderRow, liveTableFit, liveTimerFit, liveTitleFit} from "./liveFit";
 import {liveStageSubtitle, liveTimerDigitMode, liveTimerDigits, liveTimerState, liveTimerUrgency, liveTimerZero, type LiveStage} from "./liveStages";
 import {liveFlagsMode, liveFlagsSquare, liveInitials, liveMaxPoints, livePinTop, livePoints, liveTablePage, liveTablePageAt} from "./liveTable";
-import {chartCutX, chartLines, chartMax, chartStop, curvePath, spreadLabels} from "./liveChart";
+import {chartCutX, chartLines, chartMax, chartStop, curvePath, spreadLabels, liveTimeSteps} from "./liveChart";
 import {useChartMotion, useCountTo, useRowMotion} from "./useLiveMotion";
 import type {ChartTarget} from "./liveMotion";
 import {teamChartSlots, teamColors} from "@/components/event/charts/teamColors";
@@ -97,14 +97,16 @@ function LiveChart({widget, event, results, now, theme, sample, metrics, suffix}
     const nameLine = line * metrics.body / Math.max(1, metrics.caption);
     // “Line labels → No labels”: the plot takes the whole width; the table can carry the colours.
     const named = widget.props.labels !== "none";
-    const axis = line * 2.6, labels = named ? Math.min(size.width * 0.32, nameLine * 8) : line * 0.4;
+    // The column of the names is as wide as the longest of them (with its mark), up to a third of the block.
+    const longest = Math.max(0, ...(results?.Scoreboard ?? []).slice(0, count).map(team => measureName(team.TeamName, metrics.body)));
+    const axis = line * 2.6, labels = named ? Math.min(size.width * 0.32, longest * 1.08 + metrics.body * 1.3 + line * 0.5) : line * 0.4;
     const box = {left: axis, top: line * 0.6, width: Math.max(10, size.width - axis - labels - line * 0.6), height: Math.max(10, size.height - line * 2.2)};
     // A narrow plot (a phone) keeps three time labels: five would run into each other.
     // The width of a label is measured from a hidden one of the same font (the real glyphs, not an estimate); each needs
     // about one more label of air beside it. A plot narrower than two labels shows only the last one.
     const labelWidth = labelSize.width || measureName("00:00", metrics.caption);
     const labelsFit = Math.floor(box.width / (labelWidth * 1.9));
-    const timeSteps = labelsFit >= 5 ? [0, 0.25, 0.5, 0.75, 1] : labelsFit >= 3 ? [0, 0.5, 1] : box.width >= labelWidth * 2.4 ? [0, 1] : [1];
+    const timeSteps = liveTimeSteps(labelsFit, box.width >= labelWidth * 2.4, end - start);
     const stop = chartStop(start, end, frozen ? Date.parse(frozen) : null);
     const background = liveChartBackground(widget, event, theme);
     const palette = useMemo(() => teamColors(results, background), [results, background]);
