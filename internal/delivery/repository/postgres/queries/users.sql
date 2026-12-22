@@ -184,7 +184,7 @@ SELECT e.id                                     AS event_id,
        e.name                                   AS event_name,
        e.tag                                    AS event_tag,
        p.team_id,
-       COALESCE(t.name, '')::text               AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        CASE WHEN p.team_id IS NULL THEN 'participant'
             WHEN p.team_role = 0 THEN 'captain'
             ELSE 'member' END::text             AS role,

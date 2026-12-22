@@ -387,7 +387,7 @@ FROM event_participants participant
                                                      ELSE COALESCE(participant.team_id::text, 'none') END,
                                         '@teamName', CASE
                                                          WHEN participant.invited AND participant.status = 1 THEN invited_team.name
-                                                         ELSE team.name END,
+                                                         ELSE event_team_public_name(team.individual, team.event_id, team.captain_id, team.name) END,
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,
@@ -446,7 +446,7 @@ FROM event_participants participant
                                                      ELSE COALESCE(participant.team_id::text, 'none') END,
                                         '@teamName', CASE
                                                          WHEN participant.invited AND participant.status = 1 THEN invited_team.name
-                                                         ELSE team.name END,
+                                                         ELSE event_team_public_name(team.individual, team.event_id, team.captain_id, team.name) END,
                                         '@missing', participant.fields_missing > 0,
                                         '@date', participant.created_at,
                                         '@lastSeen', presence.last_seen_at,

@@ -241,7 +241,7 @@ func (q *Queries) ListEventActivitySeries(ctx context.Context, arg ListEventActi
 const listEventAnalyticsFeed = `-- name: ListEventAnalyticsFeed :many
 WITH first_bloods AS (
     SELECT 'first_blood'::text AS kind, ranked.solved_at::timestamptz AS occurred_at, ranked.event_team_id::uuid AS team_id,
-           team.name::text AS team_name, ranked.event_challenge_id::uuid AS challenge_id,
+           event_team_public_name(team.individual, team.event_id, team.captain_id, team.name)::text AS team_name, ranked.event_challenge_id::uuid AS challenge_id,
            COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name, ''::text AS detail
     FROM (
         SELECT tc.event_team_id, tc.event_challenge_id, s.solved_at,
@@ -257,7 +257,7 @@ WITH first_bloods AS (
     LEFT JOIN event_challenges challenge ON challenge.id = ranked.event_challenge_id
     WHERE ranked.place = 1
 ), stand_failures AS (
-    SELECT 'stand_failed'::text AS kind, x.at::timestamptz AS occurred_at, x.team_id::uuid AS team_id, team.name::text AS team_name,
+    SELECT 'stand_failed'::text AS kind, x.at::timestamptz AS occurred_at, x.team_id::uuid AS team_id, event_team_public_name(team.individual, team.event_id, team.captain_id, team.name)::text AS team_name,
            COALESCE(x.challenge_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS challenge_id, COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,
            COALESCE(x.reason, '')::text AS detail
     FROM event_stand_transitions x
