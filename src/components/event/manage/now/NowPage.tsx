@@ -5,6 +5,7 @@ import Link from "next/link";
 import {Clock, Flag, Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
+import {getManageBanners} from "@/api/manageBanners";
 import {getManageParticipants} from "@/api/manageParticipants";
 import {ApiErrorCode} from "@/api/apiErrors";
 import {cancelRun, finishRun, getRunState, pressRun, type RunPart, type RunReadiness, type RunState} from "@/api/manageRun";
@@ -71,7 +72,11 @@ export function NowPage() {
     const ticking = phase === "countdown" || !!running;
     const pulse = useRunPulse(eventID, !!running).data;
     // People who will not get in: invited without an account, letters that did not go out (the counters of the people list).
-    const counts = useQuery({queryKey: ["event-now-people", eventID], queryFn: async () => (await getManageParticipants(eventID, {}, null, 1)).Counts, enabled: phase === "waiting" || phase === "upcoming", retry: false, refetchInterval: 15000, refetchOnWindowFocus: false}).data;
+    const peopleShown = phase === "waiting" || phase === "upcoming";
+    const countsQuery = useQuery({queryKey: ["event-now-people", eventID], queryFn: async () => (await getManageParticipants(eventID, {}, null, 1)).Counts, enabled: peopleShown, retry: false, refetchInterval: 15000, refetchOnWindowFocus: false});
+    const counts = countsQuery.data;
+    // What stands above the card of the part: the page waits for it, so that nothing is pushed down after it shows.
+    const banners = useQuery({queryKey: bannersKey(eventID), queryFn: () => getManageBanners(eventID), retry: false, refetchInterval: 30_000});
     const people: PeopleIssues = {notRegistered: counts?.NotRegistered ?? 0, mailFailed: counts?.MailFailed ?? 0};
     useEffect(() => {
         if (!ticking) return;
@@ -83,7 +88,7 @@ export function NowPage() {
     useEffect(() => { if (flipped) void refetch(); }, [flipped, refetch]);
 
     if (state.isError && !state.data) return <EventLoadError message={t("manage.now.loadFailed")} error={state.error} onRetry={() => void state.refetch()} />;
-    if (!state.data || !part || !phase) return <EventLoading event={event} />;
+    if (!state.data || !part || !phase || banners.isPending || peopleShown && countsQuery.isPending) return <EventLoading event={event} />;
     const run: RunState = state.data;
     const {next} = nowParts(run);
     const serverNow = now + offset;

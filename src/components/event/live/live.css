@@ -107,6 +107,10 @@
 .live-chart__axis{left:0;text-align:right}
 .live-chart__label{position:absolute;display:flex;align-items:center;gap:.4em;overflow:hidden;color:var(--live-ink);font-size:var(--live-fs-body);font-weight:600;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
 /* The freeze moment: the lines stop at this vertical rule. */
+.live-chart__legend{display:flex;flex-wrap:wrap;gap:.25em 1em;margin:0;padding:var(--ib-2) 0 0;list-style:none;color:var(--live-ink);font-size:var(--live-fs-body);font-weight:600;line-height:1.2}
+.live-chart__legend li{display:flex;align-items:center;gap:.4em;min-width:0}
+.live-chart__legend span{min-width:0;overflow-wrap:anywhere}
+.live-chart__legend i{flex:none;width:.9em;height:.2em;border-radius:999px}
 .live-chart__freeze{stroke:var(--live-accent);stroke-width:2;stroke-dasharray:6 5}
 .live-chart__freeze-label{position:absolute;display:inline-flex;align-items:center;gap:.3em;padding:0 .35em;transform:translateX(-50%) translateY(-110%);background:var(--live-bg);color:var(--live-accent);font-weight:600;line-height:1.2;white-space:nowrap}
 .live-chart__freeze-label svg{width:1em;height:1em}

@@ -107,6 +107,10 @@ describe("the journal model", () => {
         expect(text({points: 100}, {points: 200})).toEqual(["Бали: 100 → 200"]);
         expect(text({role: "none"}, {role: "event_jury"})).toEqual(["Роль: немає → журі"]);
     });
+    it("names the moments of a start and an extension in Ukrainian", () => {
+        const names = journalChanges({Before: {end_at: "2026-10-01T10:00:00Z"}, After: {end_at: "2026-10-01T11:00:00Z", started_at: "2026-10-01T09:00:00Z"}}).map(change => change.name);
+        expect(names).toEqual(["Кінець", "Запущено"]);
+    });
     it("names a team by the label of the server, and a deleted one as deleted", () => {
         const a = ID(7), b = ID(8);
         expect(text({team_id: a}, {team_id: b}, {[a]: "Сьома зміна"})).toEqual(["Команда: Сьома зміна → видалена команда"]);

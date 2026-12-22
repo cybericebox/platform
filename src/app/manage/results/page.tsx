@@ -26,6 +26,7 @@ import {EmptyState} from "@/components/ui/EmptyState";
 import {EventButton} from "@/components/ui/EventButton";
 import {useEventStream} from "@/utils/eventStream";
 import {clockLabel, freezeLeadMinutes} from "@/utils/resultsFreeze";
+import {EventLoading} from "@/components/event/EventLoading";
 import {t} from "@/i18n/t";
 import "@/components/event/manage/results.css";
 
@@ -165,6 +166,7 @@ export default function ManageResultsPage() {
                 <a className="ib-btn" href="/live" target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /> {t("manage.results.openLive")}</a>
             </div>
         </header>
+        {query.isPending ? <div className="event-results-loading"><EventLoading event={event} label={t("manage.results.loading")} /></div> : <>
         {freeze && freezeBar && <div className={`event-manage-notice event-results-freeze${frozenForParticipants ? " is-frozen" : ""}`} role="status" aria-label={t("manage.results.freeze.label")}>
             {frozenForParticipants ? <Snowflake size={18} aria-hidden="true" /> : <Radio size={18} aria-hidden="true" />}
             <span className="event-results-freeze__text"><strong>{frozenForParticipants ? t("manage.results.view.frozen") : t("manage.results.view.live")}</strong> {freezeStatus(freeze, generatedAt)}</span>
@@ -218,5 +220,6 @@ export default function ManageResultsPage() {
                 </Fragment>;
             })}</tbody>
         </ManageTable>
+        </>}
     </div>;
 }

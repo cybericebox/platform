@@ -60,6 +60,15 @@ export function chartLines(results: ManageResultsSnapshot | undefined, lines: nu
     });
 }
 
+// The points of the time axis, as shares of its length: as many as the width takes, and never two inside one minute,
+// which would print the same label twice. `labelsFit` counts the labels the width holds, `pair` says it holds two.
+export function liveTimeSteps(labelsFit: number, pair: boolean, span: number): number[] {
+    const minutes = Math.floor(span / 60_000);
+    if (labelsFit >= 5 && minutes >= 4) return [0, 0.25, 0.5, 0.75, 1];
+    if (labelsFit >= 3 && minutes >= 2) return [0, 0.5, 1];
+    return pair && minutes >= 1 ? [0, 1] : [1];
+}
+
 // The axis maximum for these lines.
 export function chartMax(lines: ChartLine[]): number {
     return niceMax(Math.max(0, ...lines.map(line => line.curve.values.at(-1) ?? 0)));
