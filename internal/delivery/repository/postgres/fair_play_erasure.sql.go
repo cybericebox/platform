@@ -178,7 +178,7 @@ WITH batch AS (
     LIMIT $4
     FOR UPDATE OF r SKIP LOCKED
 ), journal AS (
-    -- The journal keeps the answer as the reason of its entry.
+    -- The journal no longer keeps the answer; entries written before that carry it as their reason.
     UPDATE event_journal j
         SET reason = ''
         FROM batch b
