@@ -275,12 +275,17 @@ func TestEventCodeUnfinishedAccount(t *testing.T) {
 	require.False(t, load().ProfileUnfinished)
 	require.Equal(t, 1, e.count(`SELECT count(*) FROM event_participants WHERE user_id = $1 AND status = 2`, person))
 
-	// Once the event's data is gone, an account that never finished goes like any other.
+	// 29 days after the event is over the account that never finished is still kept; after 30 it goes.
 	e.exec(`UPDATE users SET status = 'incomplete' WHERE id = $1`, person)
-	e.exec(`DELETE FROM events WHERE id = $1`, eventID)
-	purged, err = e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * 24 * time.Hour), NowAt: time.Now(), BatchSize: 100})
-	require.NoError(t, err)
-	require.EqualValues(t, 1, purged)
+	for _, c := range []struct {
+		archived string
+		purged   int64
+	}{{"29 days", 0}, {"31 days", 1}} {
+		e.exec(`UPDATE events SET available_from = now() - interval '90 days', archive_at = now() - $2::interval WHERE id = $1`, eventID, c.archived)
+		purged, err = e.db.Queries.PurgeUnconfirmedAccounts(ctx, postgres.PurgeUnconfirmedAccountsParams{CreatedBefore: time.Now().Add(-30 * 24 * time.Hour), NowAt: time.Now(), BatchSize: 100})
+		require.NoError(t, err)
+		require.Equal(t, c.purged, purged, c.archived)
+	}
 }
 
 func TestEventCodeSwitchOff(t *testing.T) {

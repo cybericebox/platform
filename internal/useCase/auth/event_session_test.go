@@ -22,6 +22,10 @@ func past() pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: time.Now().Add(-time.Minute), Valid: true}
 }
 
+func ago(d time.Duration) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: time.Now().Add(-d), Valid: true}
+}
+
 func liveState() postgres.GetEventSessionStateRow {
 	return postgres.GetEventSessionStateRow{
 		Tag: "ctf", LifecycleConfigured: true, ParticipantStatus: int16(participantModel.StatusApproved),
@@ -46,9 +50,10 @@ var eventSessionRefusals = map[string]struct {
 		s.ParticipantStatus = int16(participantModel.StatusRejected)
 	}, want: authModel.ErrAuthEventSessionNotMember.Err()},
 	"applied, not invited": {state: func(s *postgres.GetEventSessionStateRow) { s.ParticipantStatus = int16(participantModel.StatusPending) }, want: authModel.ErrAuthEventSessionNotMember.Err()},
-	"finished":             {state: func(s *postgres.GetEventSessionStateRow) { s.FinishAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
+	// Long finished: past the time an open session outlives the finish, too.
+	"finished": {state: func(s *postgres.GetEventSessionStateRow) { s.FinishAt = ago(13 * time.Hour) }, want: authModel.ErrAuthEventSessionEventOver.Err()},
 	"finished by hand": {state: func(s *postgres.GetEventSessionStateRow) {
-		s.FinishAt, s.ManualFinishedAt = pgtype.Timestamptz{}, past()
+		s.FinishAt, s.ManualFinishedAt = pgtype.Timestamptz{}, ago(13*time.Hour)
 	}, want: authModel.ErrAuthEventSessionEventOver.Err()},
 	"withdrawn":    {state: func(s *postgres.GetEventSessionStateRow) { s.WithdrawAt = past() }, want: authModel.ErrAuthEventSessionEventOver.Err()},
 	"switched off": {state: func(s *postgres.GetEventSessionStateRow) { s.SignInCodeEnabled = false }, want: authModel.ErrAuthEventSessionDisabled.Err()},
@@ -109,6 +114,31 @@ func TestLoadCaller_EventSession(t *testing.T) {
 	repo.EXPECT().GetEventSessionState(gomock.Any(), params).Return(postgres.GetEventSessionStateRow{}, pgx.ErrNoRows)
 	if _, err := uc.LoadCaller(context.Background(), pass); !errors.Is(err, authModel.ErrAuthInvalidSession.Err()) {
 		t.Fatalf("event gone: %v", err)
+	}
+}
+
+// An open session outlives the finish by 12 hours (results, closing forms); no session is opened after the finish.
+// Withdrawal and archiving end it at once.
+func TestEventSession_AfterTheFinish(t *testing.T) {
+	rt := testSessions(t)
+	uc, repo := sessionUC(t, rt)
+	rt.Seen.SetWriter(noSeenWrites{})
+	userID, eventID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	for _, c := range []struct {
+		finished time.Duration
+		open     bool
+	}{{time.Minute, true}, {authModel.EventSessionAfterFinish - time.Minute, true}, {authModel.EventSessionAfterFinish + time.Minute, false}} {
+		state := liveState()
+		state.FinishAt = ago(c.finished)
+		repo.EXPECT().GetUserAccess(gomock.Any(), userID).Return(postgres.GetUserAccessRow{Role: "user", Status: "active"}, nil)
+		repo.EXPECT().GetEventSessionState(gomock.Any(), gomock.Any()).Return(state, nil).Times(2)
+		if _, err := uc.LoadCaller(context.Background(), eventPass(userID, eventID)); (err == nil) != c.open {
+			t.Errorf("finished %v ago: open session allowed %v, want %v (%v)", c.finished, err == nil, c.open, err)
+		}
+		repo.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user", Status: "active"}, nil)
+		if _, err := uc.CreateEventSession(context.Background(), userID, eventID, authModel.SessionMetadata{}); !errors.Is(err, authModel.ErrAuthEventSessionEventOver.Err()) {
+			t.Errorf("finished %v ago: a new session must be refused, got %v", c.finished, err)
+		}
 	}
 }
 

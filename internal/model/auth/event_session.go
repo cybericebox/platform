@@ -23,9 +23,17 @@ type EventSessionState struct {
 	Staff bool
 }
 
-// Over reports whether the event no longer takes an event-only session: it finished, was withdrawn or archived.
-func (s EventSessionState) Over(now time.Time) bool {
-	for _, end := range []*time.Time{s.Lifecycle.EffectiveFinishAt(), s.Lifecycle.WithdrawAt, s.ArchiveAt} {
+// EventSessionAfterFinish is how long an open event-only session outlives the finish of its event: people still read
+// the results and answer the closing forms. No code is issued or taken after the finish.
+const EventSessionAfterFinish = 12 * time.Hour
+
+// over reports whether the event is past for an event-only session: withdrawn or archived, or finished more than
+// afterFinish ago.
+func (s EventSessionState) over(now time.Time, afterFinish time.Duration) bool {
+	if finish := s.Lifecycle.EffectiveFinishAt(); finish != nil && !now.Before(finish.Add(afterFinish)) {
+		return true
+	}
+	for _, end := range []*time.Time{s.Lifecycle.WithdrawAt, s.ArchiveAt} {
 		if end != nil && !now.Before(*end) {
 			return true
 		}
@@ -46,8 +54,18 @@ type EventSessionAccount struct {
 	Blocked bool
 }
 
-// EventSessionRefusal is why the person may not have (or keep) an event-only session, nil when they may.
+// EventSessionRefusal is why the person may not get an event-only session (a code issued or taken), nil when they may.
 func EventSessionRefusal(account EventSessionAccount, state EventSessionState, now time.Time) error {
+	return eventSessionRefusal(account, state, now, 0)
+}
+
+// OpenEventSessionRefusal is why an event-only session that is already open ends, nil while it lasts: as
+// EventSessionRefusal, but the finish ends it only EventSessionAfterFinish later.
+func OpenEventSessionRefusal(account EventSessionAccount, state EventSessionState, now time.Time) error {
+	return eventSessionRefusal(account, state, now, EventSessionAfterFinish)
+}
+
+func eventSessionRefusal(account EventSessionAccount, state EventSessionState, now time.Time, afterFinish time.Duration) error {
 	switch {
 	case account.Role != rbac.RoleUser || state.Staff:
 		return ErrAuthEventSessionStaff.Err()
@@ -55,7 +73,7 @@ func EventSessionRefusal(account EventSessionAccount, state EventSessionState, n
 		return ErrAuthEventSessionBlocked.Err()
 	case !state.Member():
 		return ErrAuthEventSessionNotMember.Err()
-	case state.Over(now):
+	case state.over(now, afterFinish):
 		return ErrAuthEventSessionEventOver.Err()
 	case !state.CodeSignInOn:
 		return ErrAuthEventSessionDisabled.Err()

@@ -68,7 +68,7 @@ func (u *AuthUseCase) eventSessionState(ctx context.Context, eventID, userID uui
 		}
 		return state, model.ErrPlatform.WithError(err).WithMessage("Failed to check the event session").Err()
 	}
-	if refusal := authModel.EventSessionRefusal(eventSessionAccount(status, role), state, time.Now()); refusal != nil {
+	if refusal := authModel.OpenEventSessionRefusal(eventSessionAccount(status, role), state, time.Now()); refusal != nil {
 		return state, authModel.ErrAuthInvalidSession.WithError(refusal).Err()
 	}
 	return state, nil

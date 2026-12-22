@@ -38,7 +38,8 @@ ALTER TABLE sign_in_attempts
     DROP CONSTRAINT sign_in_attempts_method_check,
     ADD CONSTRAINT sign_in_attempts_method_check CHECK (method IN ('password', 'recovery-code', 'event-code'));
 
--- The purge of unconfirmed accounts keeps a participant of an event: they may be playing with an entry code.
+-- The purge of unconfirmed accounts keeps a participant of an event until 30 days after the event is over (finished,
+-- withdrawn or archived): they may be playing with an entry code.
 CREATE OR REPLACE FUNCTION purge_unconfirmed_accounts(created_before timestamptz, now_at timestamptz, batch_size integer)
     RETURNS integer
     LANGUAGE plpgsql AS
@@ -57,8 +58,14 @@ BEGIN
             AND GREATEST(u.created_at, COALESCE(u.invitation_sent_at, u.created_at)) < created_before
             -- never true for an account that never signed in; kept so a
             -- restricting reference can never fail the whole batch
-            -- a person who takes part in an event stays until that event's data is deleted
-            AND NOT EXISTS (SELECT 1 FROM event_participants p WHERE p.user_id = u.id AND p.status = 2)
+            -- a person who takes part in an event stays while it is not over, and 30 days after
+            AND NOT EXISTS (SELECT 1
+                            FROM event_participants p
+                                     JOIN events e ON e.id = p.event_id
+                            WHERE p.user_id = u.id
+                              AND p.status = 2
+                              AND COALESCE(LEAST(e.manual_finished_at, e.finish_at, e.withdraw_at, e.archive_at),
+                                           'infinity'::timestamptz) > now_at - interval '30 days')
             AND NOT EXISTS (SELECT 1 FROM challenge_attempts a WHERE a.user_id = u.id)
             AND NOT EXISTS (SELECT 1 FROM challenge_attempt_decisions d WHERE d.decided_by = u.id)
             AND NOT EXISTS (SELECT 1 FROM admin_audit_log l WHERE l.actor_id = u.id)
