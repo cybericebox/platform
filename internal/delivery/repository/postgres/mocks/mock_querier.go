@@ -16986,6 +16986,36 @@ func (mr *MockQuerierMockRecorder) PurgeSignInAttempts(ctx, arg any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeSignInAttempts", reflect.TypeOf((*MockQuerier)(nil).PurgeSignInAttempts), ctx, arg)
 }
 
+// PurgeStaffInvitations mocks base method.
+func (m *MockQuerier) PurgeStaffInvitations(ctx context.Context, arg postgres.PurgeStaffInvitationsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeStaffInvitations", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeStaffInvitations indicates an expected call of PurgeStaffInvitations.
+func (mr *MockQuerierMockRecorder) PurgeStaffInvitations(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeStaffInvitations", reflect.TypeOf((*MockQuerier)(nil).PurgeStaffInvitations), ctx, arg)
+}
+
+// PurgeStaffLetterAttempts mocks base method.
+func (m *MockQuerier) PurgeStaffLetterAttempts(ctx context.Context, arg postgres.PurgeStaffLetterAttemptsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PurgeStaffLetterAttempts", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PurgeStaffLetterAttempts indicates an expected call of PurgeStaffLetterAttempts.
+func (mr *MockQuerierMockRecorder) PurgeStaffLetterAttempts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PurgeStaffLetterAttempts", reflect.TypeOf((*MockQuerier)(nil).PurgeStaffLetterAttempts), ctx, arg)
+}
+
 // PurgeUnconfirmedAccounts mocks base method.
 func (m *MockQuerier) PurgeUnconfirmedAccounts(ctx context.Context, arg postgres.PurgeUnconfirmedAccountsParams) (int64, error) {
 	m.ctrl.T.Helper()

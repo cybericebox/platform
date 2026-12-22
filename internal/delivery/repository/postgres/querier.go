@@ -2499,6 +2499,11 @@ type Querier interface {
 	// The same for the answers of the team fields.
 	PurgeSensitiveTeamFields(ctx context.Context, arg PurgeSensitiveTeamFieldsParams) (int64, error)
 	PurgeSignInAttempts(ctx context.Context, arg PurgeSignInAttemptsParams) (int64, error)
+	// The invitations that are closed (claimed, withdrawn, refused) or ran out unclaimed, a retention period after they did: the address of a
+	// person who never signed up is personal data.
+	PurgeStaffInvitations(ctx context.Context, arg PurgeStaffInvitationsParams) (int64, error)
+	// The addresses a staff invitation wrote to. The limits of the letters need one day of them, so two days are kept.
+	PurgeStaffLetterAttempts(ctx context.Context, arg PurgeStaffLetterAttemptsParams) (int64, error)
 	// Accounts whose registration was never finished (invited or self sign-up)
 	// whose creation and last (re)sent invitation are both before
 	// created_before; see purge_unconfirmed_accounts (migration 0100).
