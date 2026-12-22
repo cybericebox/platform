@@ -79,9 +79,9 @@ export function ReportDialog({report, taskNames, canDecide, canProblem, onCase, 
         footer={footer}>
         <div className="event-fairplay">
             {notice && <p className="ib-form__error" role="alert">{notice}</p>}
-            <p className="event-fairplay__body">{report.Body}</p>
+            <p className="event-fairplay__body">{report.Body || t("fairplay.textErased")}</p>
             {line && <p className="event-fairplay__meta">{line}</p>}
-            {report.Status === "answered" && <section aria-labelledby="fp-answer"><h3 id="fp-answer">{t("manage.fairplay.answer")}</h3><p className="event-fairplay__body">{report.Answer}</p><p className="event-fairplay__meta">{when(report.AnsweredAt)}</p></section>}
+            {report.Status === "answered" && <section aria-labelledby="fp-answer"><h3 id="fp-answer">{t("manage.fairplay.answer")}</h3><p className="event-fairplay__body">{report.Answer || t("fairplay.textErased")}</p><p className="event-fairplay__meta">{when(report.AnsweredAt)}</p></section>}
             {mayAnswer && <form id="fp-answer-form" className="event-fairplay__form" onSubmit={event => void send(event)} noValidate>
                 <div className={`ib-field${error ? " is-invalid" : ""}`}>
                     <label className="ib-field__label" htmlFor="fp-answer-text">{t("manage.fairplay.answer")}</label>

@@ -79,7 +79,7 @@ function ReportsTab({eventID, onOpen}: {eventID: string; onOpen: (report: Report
         <tbody>{items.map(item => <tr key={item.ID} className="is-clickable" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={key => {if (key.key === "Enter" || key.key === " ") {key.preventDefault(); onOpen(item);}}} aria-label={`${item.TeamName}: ${t(item.Kind === "appeal" ? "manage.fairplay.kind.appeal" : "manage.fairplay.kind.problem")}`}>
             <td>{item.TeamName}</td>
             <td><span className="ib-tag ib-tag--sm">{t(item.Kind === "appeal" ? "manage.fairplay.kind.appeal" : "manage.fairplay.kind.problem")}</span></td>
-            <td><span className="event-manage-table__person"><strong className="event-fairplay__clip">{item.Body}</strong>{machinesLine(item) && <small>{machinesLine(item)}</small>}</span></td>
+            <td><span className="event-manage-table__person"><strong className="event-fairplay__clip">{item.Body || t("fairplay.textErased")}</strong>{machinesLine(item) && <small>{machinesLine(item)}</small>}</span></td>
             <td className="event-manage-table__nowrap">{when(item.CreatedAt)}</td>
         </tr>)}</tbody>
     </ManageTable>;

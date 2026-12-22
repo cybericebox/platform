@@ -44,6 +44,17 @@ describe("FairPlayPage", () => {
         expect(empty.closest("[data-empty-state]")).toBeTruthy();
         expect(screen.queryByRole("region", {name: "Розвʼязання й хибні відповіді двох команд"})).toBeNull();
     });
+    it("shows deleted texts of an old case and reads nothing from its facts", async () => {
+        const erased = caseDetailSchema.parse({...item, Status: "decided", TextsErased: true, TeamNotifiedAt: "2026-10-02T10:00:00Z", Facts: [{Kind: "rare_wrong_shared", ChallengeID: ID(30), At: "2026-10-01T10:00:00Z", Payload: {}}, {Kind: "report_filed", ChallengeID: null, At: "2026-10-01T10:00:00Z", Payload: {}}],
+            Decisions: [{Kind: "decision", Outcome: 1, Reason: "", DecidedAt: "2026-10-02T10:00:00Z"}]});
+        api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(erased); api.timeline.mockResolvedValue([]);
+        mount();
+        fireEvent.click(await screen.findByText("Чужий прапор"));
+        expect(await screen.findByText(/Однакова хибна відповідь у двох команд: текст видалено/)).toBeTruthy();
+        expect(screen.getByText(/Команда надіслала звернення/)).toBeTruthy();
+        expect(screen.getByText("Текст видалено")).toBeTruthy();
+        expect(screen.getByText(/Команда отримала|Текст видалено/, {selector: ".event-fairplay__message"})).toBeTruthy();
+    });
     it("asks for a reason beside its field, and does not send without it", async () => {
         api.cases.mockResolvedValue([item]); api.one.mockResolvedValue(detail); api.timeline.mockResolvedValue([]); api.decide.mockResolvedValue({});
         mount();

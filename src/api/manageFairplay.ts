@@ -26,6 +26,8 @@ const fact = z.object({Kind: z.string(), ChallengeID: nullableID, At: z.string()
 const decision = z.object({Kind: z.enum(["decision", "revision"]).catch("decision"), Outcome: z.number().int(), Reason: z.string().nullish().transform(value => value ?? ""), DecidedBy: nullableID, DecidedAt: z.string()});
 export const caseDetailSchema = caseItemSchema.extend({
     Reason: z.string().nullish().transform(value => value ?? ""), DecidedBy: nullableID, TeamMessage: z.string().nullish().transform(value => value ?? ""), TeamNotifiedAt: nullableTime,
+    // The retention period is over: every text of the case is empty and the facts carry no payload.
+    TextsErased: z.boolean().nullish().transform(value => value ?? false),
     Facts: z.array(fact).nullish().transform(value => value ?? []), Decisions: z.array(decision).nullish().transform(value => value ?? []),
 });
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
