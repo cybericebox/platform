@@ -33,8 +33,8 @@ func (s AnswerScope) Valid() bool {
 	return s == AnswerScopeParticipant || s == AnswerScopeTeam || s == AnswerScopeForm
 }
 
-// FormAnswerOwner is the owner id the files of one person's answer to one form are attached to: the same pair always gives
-// the same id, and another form or another person never does.
+// FormAnswerOwner is the owner id the files of one answer to one form are attached to (ownerID is the person, or the team for a
+// requirement of a team): the same pair always gives the same id, and another form or another owner never does.
 func FormAnswerOwner(formID, userID uuid.UUID) uuid.UUID { return uuid.NewV5(formID, userID.String()) }
 
 // FileLimitBytes is the size limit of a file question.
@@ -101,7 +101,9 @@ func (f AnswerFile) VisibleTo(userID uuid.UUID, teamID *uuid.UUID) bool {
 	}
 	switch f.Scope {
 	case AnswerScopeForm:
-		return f.FormID.Valid && f.OwnerID.UUID == FormAnswerOwner(f.FormID.UUID, userID)
+		// Files of delivered forms answer sensitive questions only (a passport, a consent): the one who uploaded it sees it, their
+		// team does not, although the answer stands for the team.
+		return f.FormID.Valid && f.UploadedBy == userID
 	case AnswerScopeParticipant:
 		return f.OwnerID.UUID == userID
 	case AnswerScopeTeam:

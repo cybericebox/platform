@@ -5972,6 +5972,21 @@ func (mr *MockQuerierMockRecorder) GetEventFormDelivery(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormDelivery", reflect.TypeOf((*MockQuerier)(nil).GetEventFormDelivery), ctx, arg)
 }
 
+// GetEventFormUserTeam mocks base method.
+func (m *MockQuerier) GetEventFormUserTeam(ctx context.Context, arg postgres.GetEventFormUserTeamParams) (uuid.NullUUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventFormUserTeam", ctx, arg)
+	ret0, _ := ret[0].(uuid.NullUUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventFormUserTeam indicates an expected call of GetEventFormUserTeam.
+func (mr *MockQuerierMockRecorder) GetEventFormUserTeam(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventFormUserTeam", reflect.TypeOf((*MockQuerier)(nil).GetEventFormUserTeam), ctx, arg)
+}
+
 // GetEventFormVersionByID mocks base method.
 func (m *MockQuerier) GetEventFormVersionByID(ctx context.Context, arg postgres.GetEventFormVersionByIDParams) (postgres.EventFormVersion, error) {
 	m.ctrl.T.Helper()
@@ -10339,6 +10354,21 @@ func (m *MockQuerier) ListEventFormSensitiveKeys(ctx context.Context, formID uui
 func (mr *MockQuerierMockRecorder) ListEventFormSensitiveKeys(ctx, formID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormSensitiveKeys", reflect.TypeOf((*MockQuerier)(nil).ListEventFormSensitiveKeys), ctx, formID)
+}
+
+// ListEventFormWaitingChecks mocks base method.
+func (m *MockQuerier) ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]postgres.ListEventFormWaitingChecksRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventFormWaitingChecks", ctx, eventID)
+	ret0, _ := ret[0].([]postgres.ListEventFormWaitingChecksRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventFormWaitingChecks indicates an expected call of ListEventFormWaitingChecks.
+func (mr *MockQuerierMockRecorder) ListEventFormWaitingChecks(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventFormWaitingChecks", reflect.TypeOf((*MockQuerier)(nil).ListEventFormWaitingChecks), ctx, eventID)
 }
 
 // ListEventForms mocks base method.

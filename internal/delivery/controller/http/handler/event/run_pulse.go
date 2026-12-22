@@ -53,6 +53,12 @@ type runPulseUnopenedResponse struct {
 	OpenedForMinutes int64     `json:"OpenedForMinutes"`
 }
 
+type runPulseWaitingChecksResponse struct {
+	// Count: the answers to forms that wait for an organiser (a team counts once); OldestSince: since when the oldest waits.
+	Count       int        `json:"Count"`
+	OldestSince *time.Time `json:"OldestSince" extensions:"x-nullable"`
+}
+
 type runPulseResponse struct {
 	AsOf        time.Time             `json:"AsOf"`
 	Teams       runPulseTeamsResponse `json:"Teams"`
@@ -70,6 +76,8 @@ type runPulseResponse struct {
 	StuckTotal int                     `json:"StuckTotal"`
 	// Unopened: published tasks open for 30 minutes or more that no team has opened.
 	Unopened []runPulseUnopenedResponse `json:"Unopened"`
+	// WaitingChecks: the answers of forms that wait for a decision of an organiser (accept, return, waive).
+	WaitingChecks runPulseWaitingChecksResponse `json:"WaitingChecks"`
 }
 
 func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers bool) runPulseResponse {
@@ -77,7 +85,8 @@ func toRunPulseResponse(v eventAnalyticsUseCase.RunPulseView, answers bool) runP
 		AsOf: v.AsOf, Teams: runPulseTeamsResponse{Active: v.Teams.Active, Total: v.Teams.Total}, Solves: v.Solves, LastSolveAt: v.LastSolveAt,
 		FailedStands: make([]runPulseFailedStandResponse, 0, len(v.FailedStands)), FailedStandsTotal: v.FailedStandsTotal, AnswersAllowed: answers,
 		SameWrongAnswers: []runPulseWrongAnswerResponse{}, Stuck: make([]runPulseStuckResponse, 0, len(v.Stuck)), StuckTotal: v.StuckTotal,
-		Unopened: make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
+		Unopened:      make([]runPulseUnopenedResponse, 0, len(v.Unopened)),
+		WaitingChecks: runPulseWaitingChecksResponse{Count: v.WaitingChecks.Count, OldestSince: v.WaitingChecks.OldestSince},
 	}
 	for _, s := range v.FailedStands {
 		out.FailedStands = append(out.FailedStands, runPulseFailedStandResponse{TeamID: s.TeamID, TeamName: s.TeamName, ChallengeID: s.ChallengeID, ChallengeName: s.ChallengeName, ReasonCode: s.ReasonCode, Device: s.Device})
