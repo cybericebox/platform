@@ -140,7 +140,19 @@ func parseTaskFolder(files map[string][]byte, images map[string]*archiveImageFil
 	if err != nil {
 		return ParsedExerciseArchive{}, err
 	}
-	return doc.toParsedWithImages(files, images)
+	parsed, err := doc.toParsedWithImages(files, images)
+	if err != nil {
+		return ParsedExerciseArchive{}, err
+	}
+	for _, version := range parsed.Versions {
+		if err = contentSizes(version.Variants, func(id uuid.UUID) (int64, error) {
+			body, _ := lookupAttachment(&parsed, id)
+			return int64(len(body)), nil
+		}); err != nil {
+			return ParsedExerciseArchive{}, err
+		}
+	}
+	return parsed, nil
 }
 
 // decodeDocument reads exercise.yaml or exercise.json (by base name) into the document.
@@ -718,7 +730,13 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 		}
 		for xi := range versions[vi].Variants {
 			for ti := range versions[vi].Variants[xi].Tasks {
-				attachments := versions[vi].Variants[xi].Tasks[ti].Attachments
+				// The files of theory content travel like attachments.
+				attachments := slices.Clone(versions[vi].Variants[xi].Tasks[ti].Attachments)
+				for _, block := range versions[vi].Variants[xi].Tasks[ti].Content {
+					if block.FileID != uuid.Nil {
+						attachments = append(attachments, exerciseModel.AttachmentRef{FileID: block.FileID, Name: block.Name})
+					}
+				}
 				for ai := range attachments {
 					ref := &attachments[ai]
 					if _, done := hashOf[ref.FileID]; !done {
@@ -738,6 +756,10 @@ func (u *ExerciseUseCase) exportAttachments(ctx context.Context, versions []exer
 					// shows the same and not the name the file got in the archive.
 					if ref.Name == "" {
 						ref.Name = mediaNames[ref.FileID]
+						// The copy above is what the loop names: the task's own attachment gets the name too.
+						if ai < len(versions[vi].Variants[xi].Tasks[ti].Attachments) {
+							versions[vi].Variants[xi].Tasks[ti].Attachments[ai].Name = ref.Name
+						}
 					}
 					uses = append(uses, fileUse{Hash: hashOf[ref.FileID], Name: ref.Name, Version: vi + 1, Variant: xi + 1, Task: ti + 1, Attachment: ai + 1})
 				}

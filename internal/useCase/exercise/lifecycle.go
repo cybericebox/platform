@@ -81,6 +81,9 @@ func (u *ExerciseUseCase) SaveDraft(ctx context.Context, exerciseID uuid.UUID, i
 	if err = u.requireBootstrapSizes(ctx, version.Variants); err != nil {
 		return VersionView{}, err
 	}
+	if err = u.requireContentSizes(ctx, version.Variants); err != nil {
+		return VersionView{}, err
+	}
 	// Snapshot which secret fields the caller actually submitted BEFORE the
 	// merge fills blanks from the stored draft — merged values are ciphertext
 	// and must never be re-encrypted.
@@ -595,6 +598,27 @@ func inheritTaskKeys(tasks, first []exerciseModel.Task) {
 	}
 }
 
+// assignItemIDs gives every option and matching item without one a random id: not a time-ordered one, which would tell
+// the order the author listed them in.
+func assignItemIDs(answer *exerciseModel.AnswerCheck) {
+	give := func(id *uuid.UUID) {
+		// A client's own id of another version (a time-ordered one above all) is replaced too.
+		if *id == uuid.Nil || id.Version() != uuid.V4 {
+			*id = uuid.Must(uuid.NewV4())
+		}
+	}
+	for i := range answer.Options {
+		give(&answer.Options[i].ID)
+	}
+	for i := range answer.Pairs {
+		give(&answer.Pairs[i].LeftID)
+		give(&answer.Pairs[i].RightID)
+	}
+	for i := range answer.Distractors {
+		give(&answer.Distractors[i].ID)
+	}
+}
+
 func normalizeContentIDs(variants []exerciseModel.Variant) {
 	for vi := range variants {
 		if variants[vi].ID == uuid.Nil {
@@ -617,6 +641,9 @@ func normalizeContentIDs(variants []exerciseModel.Variant) {
 				} else {
 					hint.ID = uuid.Must(uuid.NewV7())
 				}
+			}
+			if answer := variants[vi].Tasks[ti].Check.Answer; answer != nil {
+				assignItemIDs(answer)
 			}
 			for pi := range variants[vi].Tasks[ti].Placeholders {
 				placeholder := &variants[vi].Tasks[ti].Placeholders[pi]

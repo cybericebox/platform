@@ -253,6 +253,10 @@ func (f *fakeUC) GetFile(_ context.Context, id uuid.UUID) (mediaModel.File, erro
 	}
 	return f.streamedFile, nil
 }
+func (f *fakeUC) OpenExerciseFileSeek(context.Context, uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	return nil, mediaModel.File{}, mediaModel.ErrFileNotFound.Err()
+}
+
 func (f *fakeUC) StreamFile(_ context.Context, id uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
 	f.streamedFileID = id
 	if f.err != nil {

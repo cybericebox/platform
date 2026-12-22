@@ -324,7 +324,7 @@ var selfWithoutLayerPrefixes = map[string]string{
 
 // notAuthzLayers are middlewares that are in front of a handler but decide
 // nothing about who may call it (presence bookkeeping, request-rate limits).
-var notAuthzLayers = []string{"touchPresence", "RateLimit", "windowLimiter", "stepUpLayer"}
+var notAuthzLayers = []string{"touchPresence", "RateLimit", "windowLimiter", "stepUpLayer", "SameSiteResource"}
 
 func authzLayers(s routeSummary) []string {
 	var out []string

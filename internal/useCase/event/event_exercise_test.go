@@ -721,6 +721,34 @@ func TestAttachExercise_RefusesATaskCheckedByTheStateOfTheLab(t *testing.T) {
 	}
 }
 
+// Theory and the new answer kinds stay out of events until a board can show and judge them.
+func TestAttachExercise_RefusesWhatABoardCannotShowYet(t *testing.T) {
+	for name, task := range map[string]string{
+		"theory": `{"name":"Read","key":"read","kind":"theory"}`,
+		"choice": `{"name":"Pick","key":"pick","difficulty":"easy","check":{"answer":{"type":"one"}}}`,
+		"accept": `{"name":"Spell","key":"spell","difficulty":"easy","check":{"answer":{"type":"text","accept":["a"]}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			q := newFormGateMock(gomock.NewController(t))
+			uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}})
+			eventID, exerciseID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+			now := time.Now()
+			q.EXPECT().GetExerciseVersionByID(gomock.Any(), versionID).Return(postgres.ExerciseVersion{
+				ID: versionID, ExerciseID: exerciseID, Status: string(exerciseModel.VersionStatusPublished),
+				PublishedAt: pgtype.Timestamptz{Time: now, Valid: true}, CreatedAt: now,
+				Variants: []byte(`[{"tasks":[` + task + `]}]`),
+			}, nil)
+			q.EXPECT().GetExerciseByID(gomock.Any(), exerciseID).Return(postgres.Exercise{ID: exerciseID, Name: "Routing"}, nil)
+			q.EXPECT().IsExerciseAvailableToEvent(gomock.Any(), gomock.Any()).Return(true, nil)
+
+			_, err := uc.AttachExercise(context.Background(), eventID, event.AttachExerciseInput{ExerciseVersionID: versionID, VariantMode: eventExerciseModel.VariantModePerTeam}, uuid.Must(uuid.NewV7()))
+			if !errors.Is(err, exerciseModel.ErrTaskKindNotForEvent.Err()) {
+				t.Fatalf("attach of a task a board cannot show: %v", err)
+			}
+		})
+	}
+}
+
 func TestUpdateEventExercise_RefusesANewerVersionWithAStateTask(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := newFormGateMock(ctrl)

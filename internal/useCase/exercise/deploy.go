@@ -164,6 +164,21 @@ type IFileReader interface {
 	GetFile(ctx context.Context, id uuid.UUID) (mediaModel.File, error)
 }
 
+// mediaSeeker is the part of the media storage that serves byte ranges.
+type mediaSeeker interface {
+	OpenFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error)
+}
+
+// OpenExerciseFileSeek opens a stored file for an answer that serves byte ranges; the caller authorizes it first
+// (AuthorizeFileDownload).
+func (u *ExerciseUseCase) OpenExerciseFileSeek(ctx context.Context, id uuid.UUID) (io.ReadSeekCloser, mediaModel.File, error) {
+	seeker, ok := u.media.(mediaSeeker)
+	if !ok {
+		return nil, mediaModel.File{}, mediaModel.ErrMediaStorageNotConfigured.Err()
+	}
+	return seeker.OpenFileSeek(ctx, id)
+}
+
 // SetFileReader wires the file store a bootstrap reads its archive files from.
 func (u *ExerciseUseCase) SetFileReader(r IFileReader) { u.files = r }
 

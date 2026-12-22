@@ -97,9 +97,12 @@ type (
 	}
 
 	archiveTaskV2 struct {
-		ID          string                   `json:"id,omitempty"`
-		Key         string                   `json:"key,omitempty"`
-		Name        string                   `json:"name"`
+		ID   string `json:"id,omitempty"`
+		Key  string `json:"key,omitempty"`
+		Name string `json:"name"`
+		// Kind (cib-exercise/2.0): practice (also when absent) or theory, which has Content and nothing to answer.
+		Kind        exerciseModel.TaskKind   `json:"kind,omitempty"`
+		Content     []archiveContentV2       `json:"content,omitempty"`
 		Description json.RawMessage          `json:"description,omitempty"`
 		Difficulty  exerciseModel.Difficulty `json:"difficulty,omitempty"`
 		Requires    []string                 `json:"requires,omitempty"`
@@ -129,6 +132,12 @@ type (
 		InputHint  string                   `json:"input_hint,omitempty"`
 		IgnoreCase *bool                    `json:"ignore_case,omitempty"`
 		Trim       *bool                    `json:"trim,omitempty"`
+		// cib-exercise/2.0: accepted spellings and a pattern of a text answer; the lists of the choice kinds.
+		Accept      []string          `json:"accept,omitempty"`
+		Pattern     string            `json:"pattern,omitempty"`
+		Options     []archiveOptionV2 `json:"options,omitempty"`
+		Pairs       []archivePairV2   `json:"pairs,omitempty"`
+		Distractors []archiveItemV2   `json:"distractors,omitempty"`
 	}
 
 	archiveStateV2 struct {
@@ -359,7 +368,7 @@ func probeArchiveSchema(payload []byte) error {
 		return decodeFailure(payload, err)
 	}
 	var schema string
-	if json.Unmarshal(probe.Schema, &schema) != nil || schema != archiveSchema {
+	if json.Unmarshal(probe.Schema, &schema) != nil || schema != archiveSchema && schema != archiveSchemaTheory {
 		return archiveUnsupportedSchema()
 	}
 	return nil
@@ -399,8 +408,11 @@ func decodeArchiveV2(payload []byte) (archiveDocV2, error) {
 	if err := strict.Decode(&doc); err != nil {
 		return archiveDocV2{}, decodeFailure(payload, err)
 	}
-	if doc.Schema != archiveSchema {
-		return archiveDocV2{}, archiveInvalid("schema must be " + archiveSchema)
+	if doc.Schema != archiveSchema && doc.Schema != archiveSchemaTheory {
+		return archiveDocV2{}, archiveInvalid("schema must be " + archiveSchema + " or " + archiveSchemaTheory)
+	}
+	if doc.Schema == archiveSchema && doc.needsTheorySchema() {
+		return archiveDocV2{}, archiveInvalid("theory tasks and the new answer kinds need schema " + archiveSchemaTheory)
 	}
 	return doc, nil
 }
@@ -797,8 +809,29 @@ func (t archiveTaskV2) toDomain(path string, deviceIDs map[string]uuid.UUID, lin
 		Description:  description,
 		Difficulty:   t.Difficulty,
 		Requires:     t.Requires,
+		Kind:         t.Kind,
 		Check:        check,
 		Placeholders: t.Placeholders,
+	}
+	for bi, block := range t.Content {
+		at := fmt.Sprintf("%s.content[%d]", path, bi+1)
+		mapped := exerciseModel.ContentBlock{Type: block.Type, Name: block.Name, Alt: block.Alt, Title: block.Title, Provider: block.Provider, VideoID: block.VideoID}
+		// Like a description: a document of the editor, or plain text.
+		if len(block.Doc) > 0 {
+			doc, docErr := descriptionToRaw(block.Doc, nil, t.Name)
+			if docErr != nil {
+				return exerciseModel.Task{}, docErr
+			}
+			mapped.Doc = doc
+		}
+		if block.File != "" {
+			ref, linkErr := links.attachment(at, archiveAttachmentV2{File: block.File, Name: block.Name})
+			if linkErr != nil {
+				return exerciseModel.Task{}, linkErr
+			}
+			mapped.FileID, mapped.Name = ref.FileID, ref.Name
+		}
+		task.Content = append(task.Content, mapped)
 	}
 	for ai, attachment := range t.Attachments {
 		ref, linkErr := links.attachment(fmt.Sprintf("%s.attachments[%d]", path, ai+1), attachment)
@@ -878,6 +911,9 @@ func (a *archiveAnswerV2) toDomain(path string) (*exerciseModel.AnswerCheck, err
 	}
 	if a.IgnoreCase != nil {
 		answer.IgnoreCase = *a.IgnoreCase
+	}
+	if err := a.choicesToDomain(path, answer); err != nil {
+		return nil, err
 	}
 	return answer, nil
 }
@@ -1135,6 +1171,9 @@ func buildV2DocumentWithEdit(e exerciseModel.Exercise, versions []exerciseModel.
 		doc.Versions = []archiveVersionV2{}
 	}
 	doc.Schema = archiveSchema
+	if doc.needsTheorySchema() {
+		doc.Schema = archiveSchemaTheory
+	}
 	var buffer bytes.Buffer
 	encoder := json.NewEncoder(&buffer)
 	encoder.SetEscapeHTML(false)
@@ -1310,6 +1349,22 @@ func exportTaskV2(task exerciseModel.Task, refs deviceRefs, paths map[uuid.UUID]
 		Check:        exportCheckV2(task.Check, refs),
 		Placeholders: task.Placeholders,
 	}
+	if task.IsTheory() {
+		out.Kind = task.Kind
+	}
+	for _, block := range task.Content {
+		mapped := archiveContentV2{Type: block.Type, Alt: block.Alt, Title: block.Title, Provider: block.Provider, VideoID: block.VideoID}
+		if len(block.Doc) > 0 {
+			mapped.Doc = block.Doc
+		}
+		if block.FileID != uuid.Nil {
+			mapped.File = paths[block.FileID]
+			if name := exportShownName(block.Name); name != path.Base(mapped.File) {
+				mapped.Name = name
+			}
+		}
+		out.Content = append(out.Content, mapped)
+	}
 	out.Attachments = exportAttachmentRefsV2(task.Attachments, paths)
 	for _, hint := range task.Hints {
 		out.Hints = append(out.Hints, archiveHintV2{ID: optionalID(hint.ID), Text: hint.Text, Level: hint.Level})
@@ -1333,6 +1388,7 @@ func exportCheckV2(check exerciseModel.Check, refs deviceRefs) *archiveCheckV2 {
 		if a.IgnoreCase {
 			answer.IgnoreCase = &a.IgnoreCase
 		}
+		exportChoices(*a, answer)
 		out.Answer = answer
 	}
 	if s := check.State; s != nil {

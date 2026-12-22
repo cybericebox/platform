@@ -21370,6 +21370,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/teams/challenges/{challengeID}/media/{fileID}": {
+            "get": {
+                "produces": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "video/mp4",
+                    "video/webm"
+                ],
+                "tags": [
+                    "events-self"
+                ],
+                "summary": "Show a picture or film of a theory task inside the page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event challenge ID",
+                        "name": "challengeID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "file ID of a content block",
+                        "name": "fileID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/teams/challenges/{challengeID}/open": {
             "post": {
                 "description": "Analytics beacon for time on task. At most one record per user and task per minute; repeats are accepted and ignored.",
@@ -22753,6 +22805,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/exercises/answer-check": {
+            "post": {
+                "description": "Checks one typed answer against spellings and a pattern that are not saved yet, the same way an answer is judged. Saves nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Try an answer against accepted spellings and a pattern",
+                "parameters": [
+                    {
+                        "description": "spellings, pattern and the typed answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/exercise.answerCheckRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/exercise.answerCheckResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/exercises/authors": {
             "get": {
                 "produces": [
@@ -23894,6 +23998,44 @@ const docTemplate = `{
                         "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/exercises/files/{fileID}/inline": {
+            "get": {
+                "produces": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "video/mp4",
+                    "video/webm"
+                ],
+                "tags": [
+                    "exercises"
+                ],
+                "summary": "Show a stored picture or film inside a page (byte ranges; png, jpeg, webp, mp4, webm only)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "file ID",
+                        "name": "fileID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
                         }
                     }
                 }
@@ -42794,6 +42936,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "RxBytes": {
+                    "description": "Absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Samples": {
@@ -44456,6 +44599,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "VPNRxBytes": {
+                    "description": "Absent without Access.Traffic, as a team's VPN bytes below.",
                     "type": "integer"
                 },
                 "VPNSessions": {
@@ -44732,6 +44876,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Attempts": {
+                    "description": "Absent on a proxy row without Access.Traffic: there it counts requests.",
                     "type": "integer"
                 },
                 "BytesIn": {
@@ -44849,6 +44994,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "RxBytes": {
+                    "description": "The traffic figures here and below are absent without Access.Traffic.",
                     "type": "integer"
                 },
                 "Sessions": {
@@ -47880,14 +48026,86 @@ const docTemplate = `{
                 }
             }
         },
+        "exercise.answerCheckRequest": {
+            "type": "object",
+            "properties": {
+                "Accept": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "IgnoreCase": {
+                    "type": "boolean"
+                },
+                "Pattern": {
+                    "type": "string"
+                },
+                "Trim": {
+                    "type": "boolean"
+                },
+                "Value": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerCheckResponse": {
+            "type": "object",
+            "properties": {
+                "Match": {
+                    "type": "boolean"
+                }
+            }
+        },
         "exercise.answerDTO": {
             "type": "object",
             "properties": {
+                "Accept": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "Distractors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
+                },
                 "IgnoreCase": {
                     "type": "boolean"
                 },
                 "InputHint": {
                     "type": "string"
+                },
+                "Left": {
+                    "description": "Left and Right: responses without the solution only; ignored on save.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
+                },
+                "Options": {
+                    "description": "An item without an ID gets one on save; send the ID back to keep it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerOptionDTO"
+                    }
+                },
+                "Pairs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerPairDTO"
+                    }
+                },
+                "Pattern": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.answerItemDTO"
+                    }
                 },
                 "Trim": {
                     "type": "boolean"
@@ -47896,7 +48114,10 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "flag",
-                        "text"
+                        "text",
+                        "one",
+                        "many",
+                        "match"
                     ]
                 },
                 "Values": {
@@ -47904,6 +48125,48 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "exercise.answerItemDTO": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerOptionDTO": {
+            "type": "object",
+            "properties": {
+                "Correct": {
+                    "type": "boolean"
+                },
+                "ID": {
+                    "type": "string"
+                },
+                "Text": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.answerPairDTO": {
+            "type": "object",
+            "properties": {
+                "Left": {
+                    "type": "string"
+                },
+                "LeftID": {
+                    "type": "string"
+                },
+                "Right": {
+                    "type": "string"
+                },
+                "RightID": {
+                    "type": "string"
                 }
             }
         },
@@ -48262,6 +48525,46 @@ const docTemplate = `{
                     "$ref": "#/definitions/exercise.nativeSourceDTO"
                 },
                 "User": {
+                    "type": "string"
+                }
+            }
+        },
+        "exercise.contentDTO": {
+            "type": "object",
+            "properties": {
+                "Alt": {
+                    "type": "string"
+                },
+                "Doc": {
+                    "type": "object"
+                },
+                "FileID": {
+                    "type": "string"
+                },
+                "Name": {
+                    "type": "string"
+                },
+                "Provider": {
+                    "type": "string",
+                    "enum": [
+                        "youtube",
+                        "vimeo"
+                    ]
+                },
+                "Title": {
+                    "type": "string"
+                },
+                "Type": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "image",
+                        "video",
+                        "embed",
+                        "file"
+                    ]
+                },
+                "VideoID": {
                     "type": "string"
                 }
             }
@@ -50894,12 +51197,18 @@ const docTemplate = `{
                     }
                 },
                 "Check": {
-                    "description": "Check is what makes the task done: exactly one of Answer and State.",
+                    "description": "Check is what makes a practice task done: exactly one of Answer, State and Reviewed.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/exercise.checkDTO"
                         }
                     ]
+                },
+                "Content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/exercise.contentDTO"
+                    }
                 },
                 "Description": {
                     "type": "object"
@@ -50920,6 +51229,14 @@ const docTemplate = `{
                 "Key": {
                     "description": "Key names the task inside its variant (the task substitution of a bootstrap and Requires use it): lowercase a-z, 0-9 and _,\nstarting with a letter, up to 32. Empty on save: the backend gives the task a stable one (task_\u003cposition\u003e).",
                     "type": "string"
+                },
+                "Kind": {
+                    "description": "Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,\nPlaceholders or Hints.",
+                    "type": "string",
+                    "enum": [
+                        "practice",
+                        "theory"
+                    ]
                 },
                 "Name": {
                     "type": "string"

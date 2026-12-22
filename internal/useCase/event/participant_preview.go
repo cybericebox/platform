@@ -171,6 +171,10 @@ func (u *EventUseCase) previewCatalogVersion(ctx context.Context, event, version
 	if version.Status != exerciseModel.VersionStatusPublished || version.PublishedAt == nil || entry.ArchivedAt != nil {
 		return version, entry, exerciseModel.Variant{}, previewUnavailable()
 	}
+	// The preview shows what an event shows: what a board cannot yet show is not offered.
+	if err = version.RequireEventKinds(); err != nil {
+		return version, entry, exerciseModel.Variant{}, err
+	}
 	if event == uuid.Nil {
 		if entry.Scope != exerciseModel.ScopeCatalog || entry.AccessLevel != exerciseModel.AccessAllEvents {
 			return version, entry, exerciseModel.Variant{}, previewUnavailable()

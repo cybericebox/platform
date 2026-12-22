@@ -5989,6 +5989,7 @@ definitions:
       LabGroupName:
         type: string
       RxBytes:
+        description: Absent without Access.Traffic.
         type: integer
       Samples:
         type: integer
@@ -7096,6 +7097,7 @@ definitions:
       Unresolved:
         type: integer
       VPNRxBytes:
+        description: Absent without Access.Traffic, as a team's VPN bytes below.
         type: integer
       VPNSessions:
         type: integer
@@ -7286,6 +7288,8 @@ definitions:
   eventAnalytics.usageLabResponse:
     properties:
       Attempts:
+        description: 'Absent on a proxy row without Access.Traffic: there it counts
+          requests.'
         type: integer
       BytesIn:
         type: integer
@@ -7368,6 +7372,7 @@ definitions:
       ProxyUsers:
         type: integer
       RxBytes:
+        description: The traffic figures here and below are absent without Access.Traffic.
         type: integer
       Sessions:
         type: integer
@@ -9500,23 +9505,103 @@ definitions:
       IsAdmin:
         type: boolean
     type: object
+  exercise.answerCheckRequest:
+    properties:
+      Accept:
+        items:
+          type: string
+        type: array
+      IgnoreCase:
+        type: boolean
+      Pattern:
+        type: string
+      Trim:
+        type: boolean
+      Value:
+        type: string
+    type: object
+  exercise.answerCheckResponse:
+    properties:
+      Match:
+        type: boolean
+    type: object
   exercise.answerDTO:
     properties:
+      Accept:
+        items:
+          type: string
+        type: array
+      Distractors:
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
       IgnoreCase:
         type: boolean
       InputHint:
         type: string
+      Left:
+        description: 'Left and Right: responses without the solution only; ignored
+          on save.'
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
+      Options:
+        description: An item without an ID gets one on save; send the ID back to keep
+          it.
+        items:
+          $ref: '#/definitions/exercise.answerOptionDTO'
+        type: array
+      Pairs:
+        items:
+          $ref: '#/definitions/exercise.answerPairDTO'
+        type: array
+      Pattern:
+        type: string
+      Right:
+        items:
+          $ref: '#/definitions/exercise.answerItemDTO'
+        type: array
       Trim:
         type: boolean
       Type:
         enum:
         - flag
         - text
+        - one
+        - many
+        - match
         type: string
       Values:
         items:
           type: string
         type: array
+    type: object
+  exercise.answerItemDTO:
+    properties:
+      ID:
+        type: string
+      Text:
+        type: string
+    type: object
+  exercise.answerOptionDTO:
+    properties:
+      Correct:
+        type: boolean
+      ID:
+        type: string
+      Text:
+        type: string
+    type: object
+  exercise.answerPairDTO:
+    properties:
+      Left:
+        type: string
+      LeftID:
+        type: string
+      Right:
+        type: string
+      RightID:
+        type: string
     type: object
   exercise.approveProposalRequest:
     properties:
@@ -9760,6 +9845,34 @@ definitions:
       Native:
         $ref: '#/definitions/exercise.nativeSourceDTO'
       User:
+        type: string
+    type: object
+  exercise.contentDTO:
+    properties:
+      Alt:
+        type: string
+      Doc:
+        type: object
+      FileID:
+        type: string
+      Name:
+        type: string
+      Provider:
+        enum:
+        - youtube
+        - vimeo
+        type: string
+      Title:
+        type: string
+      Type:
+        enum:
+        - text
+        - image
+        - video
+        - embed
+        - file
+        type: string
+      VideoID:
         type: string
     type: object
   exercise.createExerciseRequest:
@@ -11655,8 +11768,12 @@ definitions:
       Check:
         allOf:
         - $ref: '#/definitions/exercise.checkDTO'
-        description: 'Check is what makes the task done: exactly one of Answer and
-          State.'
+        description: 'Check is what makes a practice task done: exactly one of Answer,
+          State and Reviewed.'
+      Content:
+        items:
+          $ref: '#/definitions/exercise.contentDTO'
+        type: array
       Description:
         type: object
       Difficulty:
@@ -11674,6 +11791,14 @@ definitions:
         description: |-
           Key names the task inside its variant (the task substitution of a bootstrap and Requires use it): lowercase a-z, 0-9 and _,
           starting with a letter, up to 32. Empty on save: the backend gives the task a stable one (task_<position>).
+        type: string
+      Kind:
+        description: |-
+          Kind: practice (also when empty) or theory. A theory task has Content and no Difficulty, Check, Description,
+          Placeholders or Hints.
+        enum:
+        - practice
+        - theory
         type: string
       Name:
         type: string
@@ -30590,6 +30715,43 @@ paths:
       summary: Get the access grant that opens one web device of a task's lab
       tags:
       - events-self
+  /events/{id}/teams/challenges/{challengeID}/media/{fileID}:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event challenge ID
+        in: path
+        name: challengeID
+        required: true
+        type: string
+      - description: file ID of a content block
+        in: path
+        name: fileID
+        required: true
+        type: string
+      produces:
+      - image/png
+      - image/jpeg
+      - image/webp
+      - video/mp4
+      - video/webm
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+      summary: Show a picture or film of a theory task inside the page (byte ranges;
+        png, jpeg, webp, mp4, webm only)
+      tags:
+      - events-self
   /events/{id}/teams/challenges/{challengeID}/open:
     post:
       description: Analytics beacon for time on task. At most one record per user
@@ -33030,6 +33192,38 @@ paths:
       summary: What the caller may do in the exercises app
       tags:
       - exercises
+  /exercises/answer-check:
+    post:
+      consumes:
+      - application/json
+      description: Checks one typed answer against spellings and a pattern that are
+        not saved yet, the same way an answer is judged. Saves nothing.
+      parameters:
+      - description: spellings, pattern and the typed answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/exercise.answerCheckRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/exercise.answerCheckResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: Try an answer against accepted spellings and a pattern
+      tags:
+      - exercises
   /exercises/authors:
     get:
       parameters:
@@ -33769,6 +33963,33 @@ paths:
             $ref: '#/definitions/response.Response'
       summary: Chunk N (0-based) of a stored file; a failed chunk is asked for again
         on its own
+      tags:
+      - exercises
+  /exercises/files/{fileID}/inline:
+    get:
+      parameters:
+      - description: file ID
+        in: path
+        name: fileID
+        required: true
+        type: string
+      produces:
+      - image/png
+      - image/jpeg
+      - image/webp
+      - video/mp4
+      - video/webm
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+      summary: Show a stored picture or film inside a page (byte ranges; png, jpeg,
+        webp, mp4, webm only)
       tags:
       - exercises
   /exercises/files/{fileID}/meta:
