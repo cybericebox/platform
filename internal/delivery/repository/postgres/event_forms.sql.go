@@ -1427,6 +1427,7 @@ func (q *Queries) ListEventFormSensitiveKeys(ctx context.Context, formID uuid.UU
 
 const listEventFormWaitingChecks = `-- name: ListEventFormWaitingChecks :many
 SELECT version.form_id,
+       form.title::text                    AS title,
        count(DISTINCT CASE
                           WHEN assignment.subject = 'team' AND participant.team_id IS NOT NULL
                               THEN assignment.id::text || ':' || participant.team_id::text
@@ -1435,16 +1436,18 @@ SELECT version.form_id,
        min(delivery.submitted_at)::timestamptz AS oldest_since
 FROM event_form_deliveries delivery
          JOIN event_form_versions version ON version.id = delivery.form_version_id
+         JOIN event_forms form ON form.id = version.form_id
          JOIN event_form_assignments assignment ON assignment.id = delivery.assignment_id AND assignment.deleted_at IS NULL
          JOIN event_participants participant
               ON participant.event_id = version.event_id AND participant.user_id = delivery.user_id AND participant.status = 2
 WHERE version.event_id = $1
   AND delivery.state = 'submitted'
-GROUP BY version.form_id
+GROUP BY version.form_id, form.title
 `
 
 type ListEventFormWaitingChecksRow struct {
 	FormID      uuid.UUID `json:"form_id"`
+	Title       string    `json:"title"`
 	Waiting     int32     `json:"waiting"`
 	OldestSince time.Time `json:"oldest_since"`
 }
@@ -1460,7 +1463,12 @@ func (q *Queries) ListEventFormWaitingChecks(ctx context.Context, eventID uuid.U
 	items := []ListEventFormWaitingChecksRow{}
 	for rows.Next() {
 		var i ListEventFormWaitingChecksRow
-		if err := rows.Scan(&i.FormID, &i.Waiting, &i.OldestSince); err != nil {
+		if err := rows.Scan(
+			&i.FormID,
+			&i.Title,
+			&i.Waiting,
+			&i.OldestSince,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -81,3 +81,23 @@ func TestRequirementWaiting_TeamOnceAndNotAfterDeletion(t *testing.T) {
 	require.Zero(t, count)
 	require.Zero(t, m.pulseWaiting(t).Count)
 }
+
+// The pulse names the forms the answers wait in: the one that has waited longest first when the numbers are equal.
+func TestRequirementWaiting_PulseListsTheFormsOldestFirst(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	first, firstVersion := f.checkedForm(t, eventFormModel.ReviewOrganiser)
+	second, secondVersion := f.checkedForm(t, eventFormModel.ReviewOrganiser)
+	require.NoError(t, f.answer(second, secondVersion))
+	time.Sleep(20 * time.Millisecond)
+	require.NoError(t, f.answer(first, firstVersion))
+
+	pulse := f.pulseWaiting(t)
+	require.Equal(t, 2, pulse.Count)
+	require.Len(t, pulse.Forms, 2)
+	require.Equal(t, second, pulse.Forms[0].FormID, "the answer that waits longest comes first")
+	require.Equal(t, first, pulse.Forms[1].FormID)
+	require.Equal(t, "Proof", pulse.Forms[0].Title)
+	require.Equal(t, 1, pulse.Forms[0].Count)
+	require.True(t, pulse.Forms[0].Since.Before(pulse.Forms[1].Since))
+	require.Equal(t, pulse.Forms[0].Since, *pulse.OldestSince)
+}
