@@ -71,3 +71,36 @@ SELECT notification_type, channel, enabled
 FROM notification_user_settings
 WHERE user_id = $1
 ORDER BY notification_type, channel;
+
+-- name: ExportUserTheoryReads :many
+SELECT e.id AS event_id, e.name AS event_name, COALESCE(ec.snapshot ->> 'name', '')::text AS challenge_name, r.read_at
+FROM event_theory_reads r
+         JOIN events e ON e.id = r.event_id
+         JOIN event_challenges ec ON ec.id = r.event_challenge_id
+WHERE r.user_id = $1
+ORDER BY r.read_at, r.event_challenge_id
+LIMIT 20000;
+
+-- name: ExportUserFairPlayReports :many
+-- What the person wrote and what they were answered, as their team page shows it; never the context or who answered.
+SELECT e.id AS event_id, e.name AS event_name, r.kind, r.body, r.status, r.answer, r.answered_at, r.created_at
+FROM fair_play_reports r
+         JOIN events e ON e.id = r.event_id
+WHERE r.author_id = $1
+ORDER BY r.created_at, r.id
+LIMIT 5000;
+
+-- name: ExportUserFairPlayDecisions :many
+-- The decisions the person was told of: about them, or about the team they are in (not about another person of it). Only
+-- the outcome and the message the team got: no reason, no facts, no case.
+SELECT e.id AS event_id, e.name AS event_name, d.kind, d.outcome, d.team_message, d.decided_at
+FROM event_participants p
+         JOIN fair_play_cases c ON c.event_id = p.event_id
+         JOIN fair_play_case_decisions d ON d.case_id = c.id
+         JOIN events e ON e.id = p.event_id
+WHERE p.user_id = $1
+  AND d.team_message <> ''
+  AND (d.target_user_id = p.user_id
+    OR (d.target_user_id IS NULL AND p.team_id = ANY (d.notify_team_ids) AND p.created_at <= d.decided_at))
+ORDER BY d.decided_at, d.id
+LIMIT 5000;

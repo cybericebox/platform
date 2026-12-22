@@ -584,6 +584,11 @@ type Querier interface {
 	ExerciseDraftDiffersFromPublished(ctx context.Context, exerciseID uuid.UUID) (bool, error)
 	ExportUserAdminAuditAddresses(ctx context.Context, userID uuid.UUID) ([]ExportUserAdminAuditAddressesRow, error)
 	ExportUserEventStaffRoles(ctx context.Context, userID uuid.UUID) ([]ExportUserEventStaffRolesRow, error)
+	// The decisions the person was told of: about them, or about the team they are in (not about another person of it). Only
+	// the outcome and the message the team got: no reason, no facts, no case.
+	ExportUserFairPlayDecisions(ctx context.Context, userID uuid.UUID) ([]ExportUserFairPlayDecisionsRow, error)
+	// What the person wrote and what they were answered, as their team page shows it; never the context or who answered.
+	ExportUserFairPlayReports(ctx context.Context, authorID uuid.NullUUID) ([]ExportUserFairPlayReportsRow, error)
 	// The addresses behind those findings: the person's own rows only.
 	ExportUserFairplayEvidence(ctx context.Context, userID uuid.UUID) ([]ExportUserFairplayEvidenceRow, error)
 	// The person's own findings for the data export: the staff part of every finding that names them. Staff notes do not exist
@@ -598,6 +603,7 @@ type Querier interface {
 	// rows; names of other people never leave (a team shows only its title).
 	ExportUserParticipations(ctx context.Context, userID uuid.UUID) ([]ExportUserParticipationsRow, error)
 	ExportUserTablePrefs(ctx context.Context, userID uuid.UUID) ([]ExportUserTablePrefsRow, error)
+	ExportUserTheoryReads(ctx context.Context, userID uuid.UUID) ([]ExportUserTheoryReadsRow, error)
 	// Grows the latest segment of the same collector boot when the new span joins
 	// it (within the tolerance); zero rows means a new segment is needed.
 	ExtendLabTrafficCoverage(ctx context.Context, arg ExtendLabTrafficCoverageParams) (int64, error)
@@ -2491,6 +2497,9 @@ type Querier interface {
 	// end of the archived hour), a rolling window. closed_before is the cutoff (now minus the period) of the data in
 	// question.
 	PurgeEventLabUsageMinutes(ctx context.Context, arg PurgeEventLabUsageMinutesParams) (int64, error)
+	// Wrong tries older than the window they are counted over hold nothing the limits need. A try of the event deletes them
+	// too; this covers an event where nobody tries again.
+	PurgeEventSignInFailures(ctx context.Context, arg PurgeEventSignInFailuresParams) (int64, error)
 	// Stand and laboratory transitions of events that ended before the cutoff.
 	PurgeEventStandTransitions(ctx context.Context, arg PurgeEventStandTransitionsParams) (int64, error)
 	PurgeEventVPNClientMinutes(ctx context.Context, arg PurgeEventVPNClientMinutesParams) (int64, error)
@@ -2501,6 +2510,8 @@ type Querier interface {
 	// (a team invitation, or registration locked at the start). expired_before
 	// trails now by a grace period, so a quickly rescheduled event keeps them.
 	PurgeExpiredEventInvitations(ctx context.Context, arg PurgeExpiredEventInvitationsParams) (int64, error)
+	// A code that nobody used is dead after its validity: its hash goes with the next run.
+	PurgeExpiredEventSignInCodes(ctx context.Context, arg PurgeExpiredEventSignInCodesParams) (int64, error)
 	// Data retention (Privacy Policy, section "Retention"). Every purge is a
 	// set-based statement over at most batch_size rows, so a run holds short
 	// locks and the job loops until a batch comes back short. SKIP LOCKED lets a
@@ -2514,6 +2525,9 @@ type Querier interface {
 	// A finding never outlives the data it was derived from: 90 days after its last update (its evidence goes with it).
 	PurgeFairplayFindings(ctx context.Context, arg PurgeFairplayFindingsParams) (int64, error)
 	PurgeFairplayFootprints(ctx context.Context, arg PurgeFairplayFootprintsParams) (int64, error)
+	// The scan state of an event that finished so long ago that the addresses it was read from are gone (the attempts have lost
+	// theirs, the footprints are deleted): even an event opened again could count nothing twice.
+	PurgeFairplayScanState(ctx context.Context, arg PurgeFairplayScanStateParams) (int64, error)
 	PurgeFairplayVenueNetworks(ctx context.Context, arg PurgeFairplayVenueNetworksParams) (int64, error)
 	// Signals finished (delivered to every hook, or given up) before the cutoff;
 	// their hook executions go with them (cascade).

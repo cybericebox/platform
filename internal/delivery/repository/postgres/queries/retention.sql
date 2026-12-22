@@ -333,6 +333,10 @@ WITH batch AS (
     DELETE FROM fairplay_address_evidence WHERE user_id IN (SELECT id FROM batch)
 ), fairplay_footprints AS (
     DELETE FROM fairplay_address_footprints WHERE user_id IN (SELECT id FROM batch)
+), theory_reads AS (
+    DELETE FROM event_theory_reads WHERE user_id IN (SELECT id FROM batch)
+), entry_codes AS (
+    DELETE FROM event_sign_in_codes WHERE user_id IN (SELECT id FROM batch)
 ), fairplay_findings AS (
     UPDATE fairplay_address_findings f
     -- The subject key of a finding can hold the person's id: it becomes a finding-local pseudonym.
@@ -731,3 +735,35 @@ WHERE id IN (SELECT i.id
              WHERE COALESCE(i.closed_at, i.valid_until) < sqlc.arg(ended_before)::timestamptz
              LIMIT sqlc.arg(batch_size)
              FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeExpiredEventSignInCodes :execrows
+-- A code that nobody used is dead after its validity: its hash goes with the next run.
+DELETE FROM event_sign_in_codes
+WHERE ctid IN (SELECT c.ctid
+               FROM event_sign_in_codes c
+               WHERE c.expires_at <= sqlc.arg(expired_before)
+               LIMIT sqlc.arg(batch_size)
+               FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeEventSignInFailures :execrows
+-- Wrong tries older than the window they are counted over hold nothing the limits need. A try of the event deletes them
+-- too; this covers an event where nobody tries again.
+DELETE FROM event_sign_in_failures
+WHERE ctid IN (SELECT f.ctid
+               FROM event_sign_in_failures f
+               WHERE f.created_at <= sqlc.arg(created_before)
+               LIMIT sqlc.arg(batch_size)
+               FOR UPDATE SKIP LOCKED);
+
+-- name: PurgeFairplayScanState :execrows
+-- The scan state of an event that finished so long ago that the addresses it was read from are gone (the attempts have lost
+-- theirs, the footprints are deleted): even an event opened again could count nothing twice.
+DELETE FROM fairplay_scan_state
+WHERE event_id IN (SELECT s.event_id
+                   FROM fairplay_scan_state s
+                            JOIN events e ON e.id = s.event_id
+                   WHERE e.lifecycle_configured
+                     AND LEAST(e.manual_finished_at, e.finish_at) < sqlc.arg(finished_before)::timestamptz
+                     AND s.scanned_at < sqlc.arg(finished_before)::timestamptz
+                   LIMIT sqlc.arg(batch_size)
+                   FOR UPDATE OF s SKIP LOCKED);

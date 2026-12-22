@@ -18,6 +18,8 @@ const (
 	entryCodeLength   = 8
 	// EntryCodeTTL is how long a code may be used.
 	EntryCodeTTL = 15 * time.Minute
+	// EntryCodeWindow is the span the wrong tries are counted over; older ones hold nothing the limits need.
+	EntryCodeWindow = time.Minute
 	// EntryCodeKeyPurpose derives the HMAC keys of the codes from the session keyring.
 	EntryCodeKeyPurpose = "cybericebox:event-sign-in-code:v1"
 )
