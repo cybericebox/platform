@@ -20,6 +20,7 @@ import {reservedPageSlugs} from "./content/pageSlugs";
 import {EventUnavailableScreen} from "./EventUnavailableScreen";
 import {SignInRedirect} from "./SignInRedirect";
 import {needsSession} from "@/utils/sessionRoutes";
+import {commonPageSlug} from "@/utils/commonPagePath";
 import {eventStarted, useLiveSchedule} from "./useLiveSchedule";
 import {isEventGone, subscribeEventGone} from "@/utils/eventGone";
 import {ManualDraftProvider} from "./manage/manualDraft";
@@ -76,7 +77,8 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
         enabled: approved && !!event && !unavailable && !isManagement && !isLive,
         retry: false, refetchInterval: false, refetchOnWindowFocus: false,
     });
-    const liveEvent = useLiveSchedule(event, approved && !unavailable && !isManagement && !isLive && !preview.active);
+    // A common page asks for its own revision (CommonPageWatcher), so a guest asks for the schedule only elsewhere.
+    const liveEvent = useLiveSchedule(event, !unavailable && !isManagement && !isLive && !preview.active && (approved || commonPageSlug(pathname) === null));
     const [spread] = useState(() => 0.8 + 0.4 * Math.random());
     const ownTeam = useQuery({
         queryKey: ["event-own-team", event?.EventID], queryFn: () => getOwnTeam(event!.EventID),
@@ -113,7 +115,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
     // browser-only account and team requests finish.
     const identityPending = currentUser.isPending || (!!currentUser.data && joinStatus.isPending) || (approved && (participantInfo.isPending || ownTeam.isPending));
     if (isContentPage && (!approved || participantInfo.isPending || ownTeam.isPending || currentUser.isError || joinStatus.isError || participantInfo.isLoadingError || ownTeam.isLoadingError)) {
-        return draftFrame(<GuestShell event={event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
+        return draftFrame(<GuestShell event={liveEvent ?? event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
     }
     if (identityPending) {
         return <EventLoading event={event} full label={t("shell.loadingEventFull")} />;

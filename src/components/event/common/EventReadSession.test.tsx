@@ -16,6 +16,7 @@ function browser() {
     });
     vi.stubGlobal("fetch",fetcher);return fetcher;
 }
+afterEach(()=>{vi.restoreAllMocks();});
 describe("retained root common-session coordinator",()=>{
     it.each([false,true])("activates only on common navigation with existing grant %s",async hasGrant=>{
         vi.useFakeTimers();navigation.pathname="/team";const fetcher=browser();
@@ -40,15 +41,11 @@ describe("retained root common-session coordinator",()=>{
         await act(async()=>{await vi.advanceTimersByTimeAsync(1000);});
         expect(fetcher.mock.calls.filter(([url])=>String(url).endsWith("/render-grant"))).toHaveLength(1);
     });
-    it.each([[true,false,3],[false,false,0],[false,true,0]])("revision polling %#: grant %s, public %s -> every %i s (0 = none)",async(hasGrant,publicEvent,seconds)=>{
-        vi.useFakeTimers();const fetcher=browser();
+    it.each([[true,false,3],[false,false,30],[false,true,30]])("revision polling %#: grant %s, public %s -> every %i s",async(hasGrant,publicEvent,seconds)=>{
+        // A visitor's pace is jittered, so that many open pages do not ask in one second.
+        vi.useFakeTimers();vi.spyOn(Math,"random").mockReturnValue(0.5);const fetcher=browser();
         render(<EventReadSession hasGrant={hasGrant} expiresAt={hasGrant ? Math.floor(Date.now()/1000)+3000:undefined} serverPath="/" revision="r1" publicEvent={publicEvent} />);
         const revisions=()=>fetcher.mock.calls.filter(([url])=>String(url).includes("/revision")).length;
-        if(seconds===0) {
-            await act(async()=>{await vi.advanceTimersByTimeAsync(600_000);});
-            expect(revisions()).toBe(0);
-            return;
-        }
         await act(async()=>{await vi.advanceTimersByTimeAsync(seconds*1000-100);});
         expect(revisions()).toBe(0);
         await act(async()=>{await vi.advanceTimersByTimeAsync(100);});
@@ -88,7 +85,6 @@ describe("grant retry admission",()=>{
         render(<EventReadSession hasGrant={false} serverPath="/" revision={null} publicEvent={false} />);
         await act(async()=>{await vi.advanceTimersByTimeAsync(60_000);});
         expect(grantCalls(fetcher)).toHaveLength(1);
-        expect(fetcher.mock.calls.filter(([url])=>String(url).includes("/revision")).length).toBe(0);
         await act(async()=>{window.dispatchEvent(new Event("focus"));});
         expect(grantCalls(fetcher)).toHaveLength(2);
     });

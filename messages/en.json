@@ -2408,6 +2408,8 @@
   "manage.now.teamsCount.many": "{count} teams",
   "manage.now.loadFailed": "The state of the event could not be loaded",
   "manage.now.notReady": "What is not ready yet",
+  "manage.now.issue.standsNotAllowed": "Stands are not allowed for this event. Tasks with infrastructure that participants will not see: {count}",
+  "manage.now.banner": "A banner is shown on the site now",
   "manage.now.issue.room": "The laboratory has no room for the time of the event",
   "manage.now.issue.stands": "Stands not ready: {count}",
   "manage.now.issue.notRegistered": "Invited, no account yet: {count}",

@@ -18,6 +18,11 @@ export function EventCountdown({event, hint, showFinished = true}: {event: Count
     const phase = countdownPhase(event, now);
     const kind = phase?.kind;
     const next = nextPhaseChange(event, now);
+    // The organizer moved the schedule under an idle countdown: its clock may be long asleep.
+    useEffect(() => {
+        const id = setTimeout(() => setNow(Date.now()), 0);
+        return () => clearTimeout(id);
+    }, [event.StartTime, event.FinishTime]);
     useEffect(() => {
         if (kind === "start" || kind === "finish") {
             const id = setInterval(() => setNow(Date.now()), 1000);
