@@ -5,7 +5,8 @@ import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 import {useRef, useState, type FormEvent} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {
     getManageConfig, getManageLifecycle, getManageScoring, manageConfigInput, putManageConfig, putManageScoring,
     type LabPolicy, type ManageConfig, type ManageScoring, type ManageScoringInput,
@@ -71,6 +72,8 @@ export function ChallengeSettings() {
     const configQueue = useRef<Promise<void>>(Promise.resolve());
     const configVersion = useRef(0);
     const latestConfig = useRef<ManageConfig | undefined>(undefined);
+    // The newest choice queued when someone else's write was met: everything up to it was made on the old values.
+    const lostConfig = useRef(0);
 
     if (scoring.isPending || lifecycle.isPending || config.isPending) return <EventLoading event={event} />;
     if (!scoring.data || !lifecycle.data || !config.data) return <EventLoadError message={t("manage.challenges.settings.loadFailed")} error={scoring.error ?? lifecycle.error ?? config.error} onRetry={() => {void scoring.refetch(); void lifecycle.refetch(); void config.refetch();}} />;
@@ -96,7 +99,10 @@ export function ChallengeSettings() {
             queryClient.setQueryData(["event-management-scoring", eventID], await putManageScoring(eventID, inputOf(value, persistedStaticPoints)));
             setEdit(current => current?.value === value ? null : current);
             toast.success(t("manage.challenges.scoring.saved"));
-        } catch (failure) {toastFailure(failure, t("manage.challenges.scoring.saveFailed"));}
+        } catch (failure) {
+            if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {setEdit(null); void scoring.refetch();});
+            else toastFailure(failure, t("manage.challenges.scoring.saveFailed"));
+        }
         finally {setSaving(false);}
     }
 
@@ -111,11 +117,18 @@ export function ChallengeSettings() {
         latestConfig.current = wanted;
         queryClient.setQueryData(key, wanted);
         configQueue.current = configQueue.current.then(async () => {
+            if (version <= lostConfig.current) return;
             try {
                 const saved = await putManageConfig(eventID, manageConfigInput(wanted));
                 const shown = queryClient.getQueryData<ManageConfig>(key);
                 if (version === configVersion.current && JSON.stringify(shown) === JSON.stringify(wanted) && JSON.stringify(saved) !== JSON.stringify(shown)) queryClient.setQueryData(key, saved);
             } catch (failure) {
+                if (isVersionConflict(failure)) {
+                    lostConfig.current = configVersion.current;
+                    await queryClient.invalidateQueries({queryKey: key, exact: true});
+                    toastFailure(failure, t("manage.settingsConflict"));
+                    return;
+                }
                 await queryClient.invalidateQueries({queryKey: key, exact: true});
                 if (version !== configVersion.current && latestConfig.current) queryClient.setQueryData(key, latestConfig.current);
                 toastFailure(failure, t("manage.board.saveFailed"));

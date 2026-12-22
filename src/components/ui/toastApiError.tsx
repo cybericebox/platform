@@ -17,6 +17,11 @@ export function toastFailure(error: unknown, message: string): string {
     return toast.error(failureText(error, message));
 }
 
+// Someone else wrote the setting first: what was typed stays, and the current values load only when the person asks.
+export function toastConflict(message: string, load: () => void): string {
+    return toastErrorWithAction(message, {label: t("manage.conflict.load"), onClick: load});
+}
+
 // The same message without the toast, for an error shown inline (inside a ConfirmDialog, beside a form).
 export function failureText(error: unknown, message: string): string {
     const limited = error instanceof Error && (error as {status?: unknown}).status === 429;

@@ -14,7 +14,8 @@ import {EventRichTextEditor} from "@/components/event/manage/EventLexicalEditor"
 import {EventRichTextView} from "@/components/event/content/EventRichTextView";
 import {emptyRichText} from "@/components/event/content/richTextState";
 import {toast} from "react-hot-toast";
-import {toastFailure} from "@/components/ui/toastApiError";
+import {isVersionConflict} from "@/api/versionConflict";
+import {toastConflict, toastFailure} from "@/components/ui/toastApiError";
 import {createManageGenericForm, getManageGenericForms, updateManageGenericForm, type ManageGenericFormInput} from "@/api/manageFormResponses";
 import type {FormBlock, FormField} from "@/api/manageParticipantForm";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -146,7 +147,10 @@ function SurveysPage() {
             setDrafts(current => {if (current[sentID] !== draft) return current; const next = {...current}; delete next[sentID]; return next;});
             setFormID(current => current === sentID ? result.ID : current);
             toast.success(form ? t("manage.surveys.updated") : t("manage.surveys.created"));
-        } catch (failure) {toastFailure(failure, t("manage.surveys.saveFailed"));}
+        } catch (failure) {
+            if (isVersionConflict(failure)) toastConflict(t("manage.settingsConflict"), () => {setDrafts(current => {const next = {...current}; delete next[formID]; return next;}); void query.refetch();});
+            else toastFailure(failure, t("manage.surveys.saveFailed"));
+        }
         finally {setSaving(false);}
     }
 

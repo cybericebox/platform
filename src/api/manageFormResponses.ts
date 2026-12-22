@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {readRetryAfter} from "@/api/apiErrors";
-import {ManageApiError} from "@/api/manage";
+import {ManageApiError, manageApiError} from "@/api/manage";
+import {rememberVersion, versionedWrite, versionOfTime} from "@/api/versioned";
 import {formDocumentSchema} from "@/api/manageParticipantForm";
 import {requireApiOrigin} from "@/utils/origins";
 import {list} from "@/api/wire";
@@ -32,18 +33,24 @@ async function request<T>(eventID: string, path: string, schema: z.ZodType<T>): 
     return z.object({Data: schema}).parse(await response.json()).Data;
 }
 
+// The list carries no ETag: the version of each form is the moment it was last written.
 export async function getManageGenericForms(eventID: string): Promise<ManageGenericForm[]> {
-    return request(eventID, "forms", list(genericFormSchema));
+    const forms = await request(eventID, "forms", list(genericFormSchema));
+    for (const form of forms) rememberVersion(eventID, `form:${form.ID}`, versionOfTime(form.UpdatedAt));
+    return forms;
 }
 
-async function writeForm(eventID: string, path: string, method: "POST" | "PUT", input: ManageGenericFormInput): Promise<ManageGenericForm> {
+async function writeForm(eventID: string, path: string, method: "POST" | "PUT", input: ManageGenericFormInput, formID?: string): Promise<ManageGenericForm> {
     const api = requireApiOrigin();
-    const response = await fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
-        method, credentials: "include", cache: "no-store", headers: {Accept: "application/json", "Content-Type": "application/json"},
+    const send = (version: Record<string, string> = {}) => fetch(`${api}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
+        method, credentials: "include", cache: "no-store", headers: {Accept: "application/json", "Content-Type": "application/json", ...version},
         body: JSON.stringify(input),
     });
-    if (!response.ok) throw new ManageApiError(response.status, undefined, readRetryAfter(response));
-    return z.object({Data: genericFormSchema}).parse(await response.json()).Data;
+    const response = formID ? await versionedWrite(eventID, `form:${formID}`, send) : await send();
+    if (!response.ok) throw await manageApiError(response);
+    const form = z.object({Data: genericFormSchema}).parse(await response.json()).Data;
+    rememberVersion(eventID, `form:${form.ID}`, versionOfTime(form.UpdatedAt));
+    return form;
 }
 
 export function createManageGenericForm(eventID: string, input: ManageGenericFormInput): Promise<ManageGenericForm> {
@@ -51,7 +58,7 @@ export function createManageGenericForm(eventID: string, input: ManageGenericFor
 }
 
 export function updateManageGenericForm(eventID: string, formID: string, input: ManageGenericFormInput): Promise<ManageGenericForm> {
-    return writeForm(eventID, `forms/${encodeURIComponent(formID)}`, "PUT", input);
+    return writeForm(eventID, `forms/${encodeURIComponent(formID)}`, "PUT", input, formID);
 }
 
 export async function getManageGenericFormAnswers(eventID: string, formID: string): Promise<ManageGenericFormAnswer[]> {
