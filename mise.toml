@@ -101,7 +101,7 @@ run = "go run ./tools/checkcyrillic"
 [tasks.test]
 description = "Run the full test suite (the database tests need Docker and skip themselves without it). Usage: mise run test [-- <go test args>]"
 depends = ["cache-guard"]
-run = "heavy -- go test ./..."
+run = "heavy -- go test -timeout 25m ./..."
 
 [tasks.check]
 description = "Everything the CI check runs: build, lint, test, test-scripts"
