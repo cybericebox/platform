@@ -27,7 +27,7 @@ type questionCorrectionRequest struct {
 	Reason       string    `json:"Reason"`
 	Fingerprint  string    `json:"Fingerprint"`
 	// Notify (confirmation only; default true) sends the teams one neutral message about the correction: the teams that had
-	// opened a withdrawn question and the teams whose place or points changed. false sends nothing.
+	// opened a withdrawn question and the teams whose own result changed. false sends nothing.
 	Notify *bool `json:"Notify"`
 }
 

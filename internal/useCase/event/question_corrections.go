@@ -91,7 +91,7 @@ type QuestionCorrectionInput struct {
 	// Fingerprint is the one the preview gave (confirming).
 	Fingerprint string
 	// Notify tells the teams about the correction, one neutral message each person: the teams that had opened the question
-	// (a withdrawal) and the teams whose place or points changed. The handler turns it on unless the organizer switches it off.
+	// (a withdrawal) and the teams whose own result changed. The handler turns it on unless the organizer switches it off.
 	Notify bool
 }
 

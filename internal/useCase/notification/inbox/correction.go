@@ -12,7 +12,7 @@ import (
 )
 
 // QuestionCorrection is a correction of a broken question and the people it is told to: the members of the teams
-// whose place changed or that had opened the question.
+// whose own result changed or that had opened the withdrawn question.
 type QuestionCorrection struct {
 	EventID                       uuid.UUID
 	EventName, EventTag, EventURL string
