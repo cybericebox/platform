@@ -341,6 +341,7 @@
   "1332": "This action does not fit the state of the answer",
   "1333": "A reason of up to 1000 characters is required",
   "1334": "The number of people this would stop has changed",
+  "1335": "A person cannot decide on their own requirement or that of their own team",
   "1401": "infrastructure agent is not connected",
   "1402": "Lab binding data is invalid",
   "1403": "The laboratory access is being reset, try again in a minute",
@@ -711,5 +712,15 @@
   "4008": "The report is not valid",
   "4009": "The report is answered already",
   "4010": "There is no decision about the team to appeal against",
-  "4011": "An appeal is answered by someone other than the person who decided"
+  "4011": "An appeal is answered by someone other than the person who decided",
+  "4101": "The staff member was not found",
+  "4102": "The owner of the event changes only by the transfer of ownership",
+  "4103": "You cannot change your own access to the event",
+  "4104": "This role cannot have an end date yet",
+  "4105": "The e-mail address is not valid",
+  "4106": "This role cannot be given at the event",
+  "4107": "This access comes through a group and is changed in the group",
+  "4109": "The event was not found",
+  "4110": "Too many invitations are waiting in this event, withdraw some first",
+  "4111": "This address was written to a moment ago, try again later"
 }

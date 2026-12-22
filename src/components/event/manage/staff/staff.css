@@ -1,0 +1,14 @@
+.staff-note{margin:var(--ib-1) 0 0;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.staff-form{display:grid;gap:var(--ib-3)}
+.staff-who{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ib-1) var(--ib-2)}
+.staff-who small{flex-basis:100%;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.staff-until{display:inline-flex;align-items:center;gap:var(--ib-2);flex-wrap:wrap}
+.staff-who .ib-btn{flex:none;white-space:nowrap}
+.staff-page .event-manage-table__actions-col{width:1%;white-space:nowrap}
+/* A phone card: the menu of a row stands at the top right, beside the name. */
+@container event-manage-table (max-width:560px){
+  .staff-page .event-manage-table__scroll>table:not(.is-state)>tbody>tr{position:relative}
+  .staff-page .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td.event-manage-table__actions-col{position:absolute;top:var(--ib-3);right:var(--ib-4);display:block;width:auto}
+  .staff-page .event-manage-table .event-manage-table__scroll>table:not(.is-state)>tbody>tr>td:first-child{padding-right:calc(var(--ib-6) + var(--ib-4))}
+  .staff-page .event-manage-table__actions{justify-content:flex-end}
+}

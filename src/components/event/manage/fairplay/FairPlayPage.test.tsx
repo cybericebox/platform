@@ -7,14 +7,15 @@ import {fairplayError} from "@/api/manageFairplay";
 import {caseDetailSchema, caseItemSchema, reportSchema} from "@/api/manageFairplay";
 
 const manager = vi.hoisted(() => ({keys: undefined as string[] | undefined}));
-const api = vi.hoisted(() => ({cases: vi.fn(), one: vi.fn(), timeline: vi.fn(), decide: vi.fn(), reports: vi.fn(), answer: vi.fn(), openCase: vi.fn()}));
-vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOriginal<typeof import("@/api/manageFairplay")>(), getCases: (...a: unknown[]) => api.cases(...a), getCase: (...a: unknown[]) => api.one(...a), getTimeline: (...a: unknown[]) => api.timeline(...a), decideCase: (...a: unknown[]) => api.decide(...a), getReports: (...a: unknown[]) => api.reports(...a), answerReport: (...a: unknown[]) => api.answer(...a), openCaseFromReport: (...a: unknown[]) => api.openCase(...a)}));
+const api = vi.hoisted(() => ({cases: vi.fn(), one: vi.fn(), timeline: vi.fn(), decide: vi.fn(), reports: vi.fn(), answer: vi.fn(), openCase: vi.fn(), tasks: vi.fn()}));
+vi.mock("@/api/manageFairplay", async importOriginal => ({...await importOriginal<typeof import("@/api/manageFairplay")>(), getTasks: (...a: unknown[]) => api.tasks(...a), getCases: (...a: unknown[]) => api.cases(...a), getCase: (...a: unknown[]) => api.one(...a), getTimeline: (...a: unknown[]) => api.timeline(...a), decideCase: (...a: unknown[]) => api.decide(...a), getReports: (...a: unknown[]) => api.reports(...a), answerReport: (...a: unknown[]) => api.answer(...a), openCaseFromReport: (...a: unknown[]) => api.openCase(...a)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true, keys: manager.keys})}));
-vi.mock("@/components/event/manage/journalShared", () => ({useJournalOptions: () => ({challenges: [{value: "all", label: "Усі"}, {value: ID(30), label: "Мережа"}], teams: [], participants: []})}));
 vi.mock("@/api/manageTeams", () => ({getManageTeamProfile: vi.fn().mockResolvedValue({Team: {Members: []}})}));
 
 const {FairPlayPage} = await import("./FairPlayPage");
+const names = () => api.tasks.mockResolvedValue([{ID: ID(30), Name: "Мережа"}]);
 beforeEach(() => {
+    names();
     HTMLDialogElement.prototype.showModal = function () {this.open = true;};
     HTMLDialogElement.prototype.close = function () {this.open = false;};
 });
