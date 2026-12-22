@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Bell,
   BellRing,
+  ClipboardCheck,
   Cog,
   FileDown,
   Flag,
@@ -87,6 +88,7 @@ const groups: Group[] = [
         {href: "/manage/private-registries", label: t("manage.nav.registries"), icon: KeyRound, infrastructureOnly: true},
         {href: "/manage/labs", label: t("manage.nav.labs"), icon: Server, infrastructureOnly: true},
         {href: "/manage/resources", label: t("manage.nav.resources"), icon: Cpu, infrastructureOnly: true},
+        {href: "/manage/answer-review", label: t("manage.nav.answerReview"), icon: ClipboardCheck},
         {href: "/manage/submissions", label: t("manage.nav.submissions"), icon: ListChecks},
     ]},
     {id: "pages", label: t("manage.nav.pages"), icon: LayoutTemplate, items: [
@@ -134,7 +136,7 @@ function SideLabel({text, hint = text}: {text: string; hint?: string}) {
     return <EventTooltip content={hint} className="event-manage-sidebar__tip" truncated>{() => <span className="ib-admin-side__label">{text}</span>}</EventTooltip>;
 }
 
-export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, onRetryPages, onNavigate}: {
+export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, pages, pagesError, canManage, platformStaff = false, infrastructureAllowed, analytics, reviewCount = 0, onRetryPages, onNavigate}: {
     asideRef?: RefObject<HTMLElement | null>;
     // Narrow screens show the sidebar as a modal drawer.
     drawerOpen?: boolean;
@@ -148,6 +150,8 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
     infrastructureAllowed: boolean;
     // What the viewer may see of the analytics; without it the group is hidden.
     analytics?: AnalyticsAccess;
+    // Answers waiting for a verdict: a number beside the item, none when there are none.
+    reviewCount?: number;
     onRetryPages: () => void;
     onNavigate: () => void;
 }) {
@@ -184,7 +188,7 @@ export function ManagerSidebar({asideRef, drawerOpen = false, event, pathname, p
                     <div id={`event-manage-group-${group.id}`} className="ib-admin-side__items" hidden={!isOpen}>
                         {items.map(item => <Fragment key={item.href}>
                             {item.dividerBefore && <hr className="ib-admin-side__divider" />}
-                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} /></Link>
+                            <Link className="ib-admin-side__item" href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={() => {openGroup(group.id); onNavigate();}}><item.icon size={16} aria-hidden="true" /><SideLabel text={item.label} />{item.href === "/manage/answer-review" && reviewCount > 0 && <span className="ib-admin-side__draft"><span aria-hidden="true">{reviewCount}</span><span className="ib-sr">{t("manage.review.waiting", {count: reviewCount})}</span></span>}</Link>
                         </Fragment>)}
                         {group.id === "pages" && <>
                             {[...(pages ?? [])].sort(comparePageOrder).map(page => {

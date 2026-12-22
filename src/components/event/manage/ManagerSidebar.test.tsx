@@ -16,8 +16,9 @@ const event = {
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1},
 } satisfies PublicEventInfo;
 
-function renderSidebar(participation: 0 | 1, infrastructure = false, platformStaff = false) {
-    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/participants" pages={[]} pagesError={false} canManage platformStaff={platformStaff} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+function renderSidebar(participation: 0 | 1, infrastructure = false, extra: {reviewCount?: number; platformStaff?: boolean} | boolean = false) {
+    const options = typeof extra === "boolean" ? {platformStaff: extra} : extra;
+    render(<ManagerSidebar event={{...event, Participation: participation}} pathname="/manage/participants" pages={[]} pagesError={false} canManage platformStaff={options.platformStaff ?? false} reviewCount={options.reviewCount} infrastructureAllowed={infrastructure} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
     // The group of the current page (/manage/participants) opens on its own.
     expect(screen.getByRole("button", {name: "Участь"}).getAttribute("aria-expanded")).toBe("true");
 }
@@ -79,8 +80,18 @@ describe("participation navigation", () => {
             ["Приватні реєстри", "/manage/private-registries"],
             ["Стенди", "/manage/labs"],
             ["Ресурси", "/manage/resources"],
+            ["На перевірці", "/manage/answer-review"],
             ["Журнал спроб", "/manage/submissions"],
         ]);
+    });
+    it("shows the number of answers waiting for a verdict beside its item, and nothing when none wait", () => {
+        renderSidebar(1, true, {reviewCount: 7});
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(screen.getByRole("link", {name: /На перевірці/}).textContent).toContain("7");
+        cleanup();
+        renderSidebar(1, true);
+        fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+        expect(screen.getByRole("link", {name: /На перевірці/}).textContent).not.toMatch(/\d/);
     });
 
     it("lists the settings page and the sending journal under notifications", () => {

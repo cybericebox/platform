@@ -1,0 +1,26 @@
+.event-review__grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:var(--ib-5);align-items:start}
+.event-review__title{display:flex;align-items:center;gap:var(--ib-3)}
+.event-review__card{display:block}
+.event-review__card h2{margin:0;font-size:var(--ib-fs-24);outline:none;overflow-wrap:anywhere}
+.event-review__meta{margin:var(--ib-1) 0 var(--ib-4);color:var(--ib-dim);font-size:var(--ib-fs-14);overflow-wrap:anywhere}
+.event-review__asked{margin-bottom:var(--ib-4)}
+.event-review__question{max-height:calc(1.5em*4);overflow:hidden;color:var(--ib-dim);font-size:var(--ib-fs-14);line-height:1.5}
+.event-review__question.is-open{max-height:none}
+.event-review__question *{margin-top:0}
+.event-review__more{margin-top:var(--ib-1);padding:0;border:0;background:none;color:var(--ib-brand);font:inherit;font-size:var(--ib-fs-14);text-decoration:underline;cursor:pointer}
+.event-review__answer{padding:var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-md);background:var(--ib-surface-2,transparent);white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(50vh,420px);overflow:auto;margin-bottom:var(--ib-5);color:var(--ib-ink)}
+.event-review__answer.is-hidden{color:var(--ib-dim)}
+.event-review__form .ib-field{margin-bottom:var(--ib-4)}
+.event-review__form textarea{width:100%;resize:vertical}
+.event-review__actions{display:flex;gap:var(--ib-3);flex-wrap:wrap}
+.event-review__queue{display:flex;flex-direction:column}
+.event-review__next{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--ib-3);text-align:left;padding:var(--ib-3) 0;border:0;border-top:1px solid var(--ib-line);background:none;color:inherit;font:inherit;cursor:pointer;width:100%}
+.event-review__next:first-child{border-top:0}
+.event-review__next b{font-weight:var(--ib-w-semibold);color:var(--ib-ink);overflow-wrap:anywhere}
+.event-review__next small{grid-column:1;color:var(--ib-dim);font-size:var(--ib-fs-13);overflow-wrap:anywhere}
+.event-review__next .ib-num{grid-row:1 / span 2;grid-column:2;align-self:center;color:var(--ib-dim);font-size:var(--ib-fs-13)}
+.event-review__conflict{margin:0 0 var(--ib-4)}
+.event-review__empty{min-height:320px;display:flex}
+@media (max-width:900px){.event-review__grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.event-review__actions>*{flex:1 1 100%}}
+.event-review__form textarea{padding:var(--ib-3);line-height:1.4}
