@@ -124,3 +124,30 @@ func otherVersion(t *testing.T, uc *event.EventUseCase, f *flagAttemptFixture, f
 	require.NoError(t, err)
 	return form.CurrentVersionID
 }
+
+// A returned answer sent again with another file leaves the old file unreachable: it is released at once.
+func TestRequirementFile_ReplacingAFileReleasesTheOldOne(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	uc := f.withMedia(t)
+	formID, versionID := f.deliverTo(t, uc, fileForm("proof", true))
+	upload := func() event.AnswerFileView {
+		file, err := uc.UploadOwnFormAnswerFile(ctx, f.eventID, formID, f.captainID, "proof", "id.pdf", strings.NewReader(pdfBody))
+		require.NoError(t, err)
+		return file
+	}
+	answer := func(file event.AnswerFileView) {
+		require.NoError(t, uc.SubmitEventFormResponse(ctx, f.eventID, formID, f.captainID, event.SubmitEventFormResponseInput{FormVersionID: versionID, Answers: map[string]any{"proof": map[string]any{"id": file.ID.String()}}}))
+	}
+	first := upload()
+	answer(first)
+	_, err := uc.ReviewEventFormDelivery(ctx, f.eventID, formID, f.captainID, event.ReviewReturn, "unreadable", f.ownerID)
+	require.NoError(t, err)
+	second := upload()
+	answer(second)
+	_, _, err = uc.StreamOwnAnswerFile(ctx, f.eventID, f.captainID, first.ID)
+	require.ErrorIs(t, err, eventModel.ErrAnswerFileNotFound.Err(), "the old file is gone")
+	var refs int
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM file_references WHERE ref_type = 'event_answer_file' AND file_id = $1`, first.ID).Scan(&refs))
+	require.Zero(t, refs, "and so is its reference: media GC reclaims the blob")
+}

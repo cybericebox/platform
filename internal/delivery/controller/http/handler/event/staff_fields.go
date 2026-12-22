@@ -65,7 +65,11 @@ func (h *Handler) getParticipantStaffFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toStaffFieldsResponse(view))
+	out := toStaffFieldsResponse(view)
+	if !h.redactStaffValues(ctx, eventID, false, &out) {
+		return
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // @Summary Save staff-only field values of a participant
@@ -101,7 +105,11 @@ func (h *Handler) updateParticipantStaffFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toStaffFieldsResponse(view))
+	out := toStaffFieldsResponse(view)
+	if !h.redactStaffValues(ctx, eventID, false, &out) {
+		return
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // @Summary Staff-only field values of a team and who last changed them
@@ -121,7 +129,11 @@ func (h *Handler) getTeamStaffFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toStaffFieldsResponse(view))
+	out := toStaffFieldsResponse(view)
+	if !h.redactStaffValues(ctx, eventID, true, &out) {
+		return
+	}
+	response.AbortWithData(ctx, out)
 }
 
 // @Summary Save staff-only field values of a team
@@ -153,5 +165,9 @@ func (h *Handler) updateTeamStaffFields(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, toStaffFieldsResponse(view))
+	out := toStaffFieldsResponse(view)
+	if !h.redactStaffValues(ctx, eventID, true, &out) {
+		return
+	}
+	response.AbortWithData(ctx, out)
 }

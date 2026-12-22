@@ -1232,6 +1232,21 @@ func (mr *MockQuerierMockRecorder) CountEventTeams(ctx, eventID any) *gomock.Cal
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventTeams", reflect.TypeOf((*MockQuerier)(nil).CountEventTeams), ctx, eventID)
 }
 
+// CountEventTeamsAnsweredAny mocks base method.
+func (m *MockQuerier) CountEventTeamsAnsweredAny(ctx context.Context, arg postgres.CountEventTeamsAnsweredAnyParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventTeamsAnsweredAny", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventTeamsAnsweredAny indicates an expected call of CountEventTeamsAnsweredAny.
+func (mr *MockQuerierMockRecorder) CountEventTeamsAnsweredAny(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventTeamsAnsweredAny", reflect.TypeOf((*MockQuerier)(nil).CountEventTeamsAnsweredAny), ctx, arg)
+}
+
 // CountEventTeamsFiltered mocks base method.
 func (m *MockQuerier) CountEventTeamsFiltered(ctx context.Context, arg postgres.CountEventTeamsFilteredParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -16199,6 +16214,21 @@ func (mr *MockQuerierMockRecorder) ReleaseClusterReservationUnit(ctx, arg any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseClusterReservationUnit", reflect.TypeOf((*MockQuerier)(nil).ReleaseClusterReservationUnit), ctx, arg)
 }
 
+// ReleaseEventTeamAnswerFiles mocks base method.
+func (m *MockQuerier) ReleaseEventTeamAnswerFiles(ctx context.Context, arg postgres.ReleaseEventTeamAnswerFilesParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReleaseEventTeamAnswerFiles", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReleaseEventTeamAnswerFiles indicates an expected call of ReleaseEventTeamAnswerFiles.
+func (mr *MockQuerierMockRecorder) ReleaseEventTeamAnswerFiles(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReleaseEventTeamAnswerFiles", reflect.TypeOf((*MockQuerier)(nil).ReleaseEventTeamAnswerFiles), ctx, arg)
+}
+
 // ReleasePlatformSMTPSend mocks base method.
 func (m *MockQuerier) ReleasePlatformSMTPSend(ctx context.Context, arg postgres.ReleasePlatformSMTPSendParams) error {
 	m.ctrl.T.Helper()
@@ -16269,6 +16299,21 @@ func (m *MockQuerier) RemoveEventStageRuntimeSelections(ctx context.Context, sta
 func (mr *MockQuerierMockRecorder) RemoveEventStageRuntimeSelections(ctx, stageID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveEventStageRuntimeSelections", reflect.TypeOf((*MockQuerier)(nil).RemoveEventStageRuntimeSelections), ctx, stageID)
+}
+
+// RemoveEventTeamAnswers mocks base method.
+func (m *MockQuerier) RemoveEventTeamAnswers(ctx context.Context, arg postgres.RemoveEventTeamAnswersParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveEventTeamAnswers", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveEventTeamAnswers indicates an expected call of RemoveEventTeamAnswers.
+func (mr *MockQuerierMockRecorder) RemoveEventTeamAnswers(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveEventTeamAnswers", reflect.TypeOf((*MockQuerier)(nil).RemoveEventTeamAnswers), ctx, arg)
 }
 
 // RemoveEventTeamStands mocks base method.

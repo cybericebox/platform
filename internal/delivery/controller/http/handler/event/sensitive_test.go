@@ -82,3 +82,23 @@ func TestSensitiveAnswersCannotBeSearchedWithoutTheKey(t *testing.T) {
 		t.Fatal("the key of a registration question means nothing among the team fields")
 	}
 }
+
+func TestSortOverASensitiveAnswerIsRefusedWithoutTheKey(t *testing.T) {
+	h := &Handler{useCase: sensitiveKeysUC{registration: map[string]bool{"passport": true}, team: map[string]bool{"coach_phone": true}}}
+	id := uuid.Must(uuid.NewV7())
+	ctx := testContext()
+	if h.allowSortKey(ctx, id, false, false, eventUseCase.TableSort{Key: "passport"}) || ctx.Writer.Status() != http.StatusBadRequest {
+		t.Fatal("an order by a sensitive answer is refused")
+	}
+	for _, sort := range []eventUseCase.TableSort{{Key: "city"}, {Key: "@date"}, {}} {
+		if !h.allowSortKey(testContext(), id, false, false, sort) {
+			t.Fatalf("%+v is not sensitive", sort)
+		}
+	}
+	if !h.allowSortKey(testContext(), id, true, false, eventUseCase.TableSort{Key: "passport"}) {
+		t.Fatal("a holder of the key may sort")
+	}
+	if h.allowSortKey(testContext(), id, false, true, eventUseCase.TableSort{Key: "coach_phone"}) {
+		t.Fatal("the same among the team fields")
+	}
+}

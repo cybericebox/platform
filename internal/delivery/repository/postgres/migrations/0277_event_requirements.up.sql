@@ -65,3 +65,16 @@ ALTER TABLE event_answer_files
     ADD COLUMN form_id uuid REFERENCES event_forms (id) ON DELETE CASCADE,
     ADD CONSTRAINT event_answer_files_scope_check CHECK (scope IN ('participant', 'team', 'form')),
     ADD CONSTRAINT event_answer_files_form_check CHECK ((scope = 'form') = (form_id IS NOT NULL));
+
+-- The keys of the questions that were sensitive in ANY version of a form: a question marked in a later version keeps the
+-- answers given to it in an earlier one under the same rules.
+CREATE FUNCTION event_form_sensitive_keys(p_form_id uuid) RETURNS text[]
+    LANGUAGE sql
+    STABLE
+AS
+$$
+SELECT COALESCE(array_agg(DISTINCT key), ARRAY[]::text[])
+FROM event_form_versions v,
+     LATERAL unnest(event_sensitive_keys(v.document)) AS key
+WHERE v.form_id = p_form_id
+$$;

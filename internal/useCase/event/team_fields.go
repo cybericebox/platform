@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -130,8 +131,25 @@ func (u *EventUseCase) ConfigureTeamFields(ctx context.Context, eventID uuid.UUI
 		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get team fields").Err()
 	}
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
+	// The team fields are one document that is overwritten: the mark of a sensitive question is only added while teams have
+	// answered it, and the answers of a removed question go with it (with their files), never to stay as plain data.
+	unmarked, removed := eventFormModel.SensitiveChange(previous.Document.SensitiveKeys(), form.Document)
+	if len(unmarked) > 0 {
+		answered, countErr := u.teams.AnsweredAny(ctx, eventID, unmarked)
+		if countErr != nil {
+			return ParticipantFormView{}, model.ErrPlatform.WithError(countErr).WithMessage("Failed to count the answers of the team fields").Err()
+		}
+		if answered > 0 {
+			return ParticipantFormView{}, eventTeamModel.ErrEventTeamFieldsInvalid.WithMessage("the sensitive mark of a question that teams have answered cannot be removed: " + strings.Join(unmarked, ", ")).Err()
+		}
+	}
 	var created eventFormModel.Form
 	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		if len(removed) > 0 {
+			if removeErr := tx.teams.RemoveAnswers(txCtx, eventID, removed); removeErr != nil {
+				return model.ErrPlatform.WithError(removeErr).WithMessage("Failed to remove the answers of a removed sensitive question").Err()
+			}
+		}
 		var putErr error
 		if created, putErr = tx.teams.PutFieldConfig(txCtx, eventID, form, time.Now().UTC()); putErr != nil {
 			return model.ErrPlatform.WithError(putErr).WithMessage("Failed to save team fields").Err()

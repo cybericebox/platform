@@ -1209,12 +1209,12 @@ func (q *Queries) PurgeSensitiveAnswerFiles(ctx context.Context, arg PurgeSensit
 
 const purgeSensitiveFormAnswers = `-- name: PurgeSensitiveFormAnswers :execrows
 WITH doomed AS (
-    SELECT a.form_version_id, a.user_id, event_sensitive_keys(v.document) AS keys
+    SELECT a.form_version_id, a.user_id, event_form_sensitive_keys(v.form_id) AS keys
     FROM event_form_answers a
     JOIN event_form_versions v ON v.id = a.form_version_id
     JOIN events e ON e.id = a.event_id
     LEFT JOIN event_participants p ON p.event_id = a.event_id AND p.user_id = a.user_id
-    WHERE a.answers ?| event_sensitive_keys(v.document)
+    WHERE a.answers ?| event_form_sensitive_keys(v.form_id)
       AND ((e.lifecycle_configured AND LEAST(e.manual_finished_at, e.finish_at) < $1::timestamptz)
         OR (p.status = 3 AND p.decided_at < $1::timestamptz))
     LIMIT $2

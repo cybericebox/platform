@@ -173,6 +173,8 @@ type Querier interface {
 	// Every set that still points at the stage (detached ones too: the foreign key would refuse the delete).
 	CountEventStageSets(ctx context.Context, stageID uuid.NullUUID) (int32, error)
 	CountEventTeams(ctx context.Context, eventID uuid.UUID) (int64, error)
+	// How many teams answered one of the questions.
+	CountEventTeamsAnsweredAny(ctx context.Context, arg CountEventTeamsAnsweredAnyParams) (int64, error)
 	// Mirrors ListEventTeams' search, admission and field filters for the management list.
 	CountEventTeamsFiltered(ctx context.Context, arg CountEventTeamsFilteredParams) (int64, error)
 	// Mirrors ListEventTeamsTable's filters.
@@ -2408,6 +2410,8 @@ type Querier interface {
 	RefundUserTOTPAttempt(ctx context.Context, arg RefundUserTOTPAttemptParams) error
 	RegistrationsByDaySince(ctx context.Context, createdAt time.Time) ([]RegistrationsByDaySinceRow, error)
 	ReleaseClusterReservationUnit(ctx context.Context, arg ReleaseClusterReservationUnitParams) error
+	// The files uploaded to questions that are removed from the team fields; media GC reclaims the blobs.
+	ReleaseEventTeamAnswerFiles(ctx context.Context, arg ReleaseEventTeamAnswerFilesParams) (int64, error)
 	// A claimed message that was not sent: gives the slot back and keeps the
 	// provider error (empty = not a provider error, the last one stays).
 	ReleasePlatformSMTPSend(ctx context.Context, arg ReleasePlatformSMTPSendParams) error
@@ -2416,6 +2420,8 @@ type Querier interface {
 	RemoveEventParticipantFromEvent(ctx context.Context, arg RemoveEventParticipantFromEventParams) (int64, error)
 	RemoveEventSetRuntimeSelections(ctx context.Context, arg RemoveEventSetRuntimeSelectionsParams) error
 	RemoveEventStageRuntimeSelections(ctx context.Context, stageID uuid.UUID) error
+	// The answers to questions that are removed from the team fields.
+	RemoveEventTeamAnswers(ctx context.Context, arg RemoveEventTeamAnswersParams) (int64, error)
 	RemoveEventTeamStands(ctx context.Context, arg RemoveEventTeamStandsParams) error
 	// Gives the rollups' rows that were built from telemetry still carrying the client name the pseudonym. A row whose
 	// pseudonymous twin exists already is dropped instead of renamed (the primary keys would collide).

@@ -6,8 +6,8 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/model"
-	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 )
 
 // sensitiveDays is the number the form shows next to a sensitive question: how long after the event the answer is kept.
@@ -24,6 +24,18 @@ func (u *EventUseCase) SensitiveRegistrationKeys(ctx context.Context, eventID uu
 	keys, err := u.forms.RegistrationSensitiveKeys(ctx, eventID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the registration form").Err()
+	}
+	return keys, nil
+}
+
+// SensitiveFormKeys is the keys of the questions that were sensitive in any version of the form.
+func (u *EventUseCase) SensitiveFormKeys(ctx context.Context, eventID, formID uuid.UUID) (map[string]bool, error) {
+	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
+		return nil, err
+	}
+	keys, err := u.forms.FormSensitiveKeys(ctx, formID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the form").Err()
 	}
 	return keys, nil
 }

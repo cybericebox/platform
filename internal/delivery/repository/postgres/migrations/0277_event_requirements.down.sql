@@ -1,3 +1,5 @@
+DROP FUNCTION IF EXISTS event_form_sensitive_keys(uuid);
+
 -- Files of delivered forms have no place before this migration: they go (their references too; media GC reclaims the blobs).
 DELETE FROM file_references r
 WHERE r.ref_type = 'event_answer_file'

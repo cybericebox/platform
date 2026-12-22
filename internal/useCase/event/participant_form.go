@@ -38,6 +38,13 @@ func (u *EventUseCase) ConfigureParticipantForm(ctx context.Context, eventID uui
 	}
 	form.Version = version
 	form.RequireExisting, form.BlockSubmissions = inheritPolicy(previous, in.RequireExisting, in.BlockSubmissions)
+	earlier, err := u.forms.RegistrationSensitiveKeys(ctx, eventID)
+	if err != nil {
+		return ParticipantFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the participant form").Err()
+	}
+	if err = eventFormModel.KeepSensitive(earlier, form.Document); err != nil {
+		return ParticipantFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
 	var created eventFormRepo.Version
 	if err := u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var createErr error

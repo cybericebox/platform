@@ -193,6 +193,7 @@ type (
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
 		SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		SensitiveFormKeys(ctx context.Context, eventID, formID uuid.UUID) (map[string]bool, error)
 		SensitiveTeamKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
 		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
 		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
@@ -1332,11 +1333,21 @@ func (h *Handler) listParticipantFormAnswers(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	var sensitive map[string]bool
+	if !private {
+		keys, keysErr := h.useCase.SensitiveRegistrationKeys(ctx, id)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
+		sensitive = keys
+	}
 	out := make([]participantFormAnswerResponse, 0, len(values))
 	for _, value := range values {
 		item := toParticipantFormAnswerResponse(value)
 		if !private {
 			item.Email = dispatchModel.MaskEmail(item.Email)
+			item.Answers = eventContentModel.WithoutSensitiveAnswers(item.Answers, sensitive)
 		}
 		out = append(out, item)
 	}
@@ -1479,9 +1490,14 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 		return
 	}
 	if !private {
+		keys, keysErr := h.useCase.SensitiveFormKeys(ctx, id, formID)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
 		for i := range values {
 			values[i].Email = dispatchModel.MaskEmail(values[i].Email)
-			values[i].Answers = eventContentModel.WithoutSensitiveAnswers(values[i].Answers, values[i].Document.SensitiveKeys())
+			values[i].Answers = eventContentModel.WithoutSensitiveAnswers(values[i].Answers, keys)
 		}
 	}
 	response.AbortWithData(ctx, values)

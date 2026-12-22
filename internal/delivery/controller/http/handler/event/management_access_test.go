@@ -35,6 +35,10 @@ func (u *accessContractUC) SensitiveRegistrationKeys(context.Context, uuid.UUID)
 	return nil, nil
 }
 
+func (u *accessContractUC) SensitiveFormKeys(context.Context, uuid.UUID, uuid.UUID) (map[string]bool, error) {
+	return nil, nil
+}
+
 func (u *accessContractUC) SensitiveTeamKeys(context.Context, uuid.UUID) (map[string]bool, error) {
 	return nil, nil
 }

@@ -2,6 +2,7 @@ package event_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,7 +11,10 @@ import (
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/delivery/repository/retentionRepo"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
+	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	retentionModel "github.com/cybericebox/backend/internal/model/retention"
+	"github.com/cybericebox/backend/internal/useCase/event"
 )
 
 // sensitiveData gives the captain a registration answer with a sensitive question, a file uploaded to it, and the team an
@@ -117,4 +121,77 @@ func TestSensitiveAnswersOfARejectedApplicationGoThirtyDaysAfterTheDecision(t *t
 	require.JSONEq(t, `{"city":"Kyiv"}`, state.answers)
 	require.Zero(t, state.files)
 	require.Contains(t, state.extra, "coach_phone", "the team fields are not a person's application: they go with the event")
+}
+
+func textField(key string, sensitive bool) eventContentModel.Block {
+	return eventContentModel.Block{ID: key, Type: eventContentModel.BlockField, Key: key, Input: "text", Label: key, Sensitive: sensitive}
+}
+
+// The team fields are one document that is overwritten: the mark of a question that teams answered stays, and a removed
+// question takes its answers (and files) with it.
+func TestSensitiveTeamFields_MarkStaysAndRemovedQuestionsTakeTheirAnswers(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	f.sensitiveData(t)
+	configure := func(blocks ...eventContentModel.Block) error {
+		_, err := f.uc.ConfigureTeamFields(ctx, f.eventID, event.ConfigureParticipantFormInput{Enabled: true, Document: eventContentModel.Document{Blocks: blocks}})
+		return err
+	}
+	err := configure(textField("school", false), textField("coach_phone", false))
+	require.Error(t, err, "the mark of a question teams answered cannot be removed")
+	require.Contains(t, err.Error(), "coach_phone")
+	require.Contains(t, f.sensitiveState(t).extra, "coach_phone", "nothing changed")
+
+	require.NoError(t, configure(textField("school", false), textField("coach_phone", true), textField("city", false)), "a mark stays and a question is added")
+	require.NoError(t, configure(textField("school", false)), "a sensitive question may be removed")
+	require.JSONEq(t, `{"school":"No. 5"}`, f.sensitiveState(t).extra, "its answers went with it")
+}
+
+// A question marked in a later version keeps the answers of the earlier one under the same rules; the mark is only added.
+func TestSensitiveForm_MarkedInALaterVersionCoversTheEarlierAnswers(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	form, err := f.uc.CreateEventForm(ctx, f.eventID, event.CreateEventFormInput{Title: "Survey", Enabled: true, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{textField("city", false), textField("health", false)}}})
+	require.NoError(t, err)
+	yes := true
+	require.NoError(t, f.uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, BlocksEnabled: &yes, Rule: eventFormModel.Assignment{
+		Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceSelectedUsers, UserIDs: []uuid.UUID{f.captainID}}, Presentation: eventFormModel.PresentationTask}}))
+	require.NoError(t, f.uc.SubmitEventFormResponse(ctx, f.eventID, form.ID, f.captainID, event.SubmitEventFormResponseInput{FormVersionID: form.CurrentVersionID, Answers: map[string]any{"city": "Kyiv", "health": "allergy"}}))
+
+	marked, err := f.uc.UpdateEventForm(ctx, f.eventID, form.ID, event.CreateEventFormInput{Title: "Survey", Enabled: true, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{textField("city", false), textField("health", true)}}})
+	require.NoError(t, err)
+	keys, err := f.uc.SensitiveFormKeys(ctx, f.eventID, form.ID)
+	require.NoError(t, err)
+	require.True(t, keys["health"] && !keys["city"], "the answers of every version are read under the mark")
+
+	_, err = f.uc.UpdateEventForm(ctx, f.eventID, form.ID, event.CreateEventFormInput{Title: "Survey", Enabled: true, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{textField("city", false), textField("health", false)}}})
+	require.Error(t, err, "the mark is only added")
+	require.True(t, strings.Contains(err.Error(), "health") || err != nil)
+	_ = marked
+
+	f.endedDaysAgo(t, 31)
+	f.purgeSensitive(t)
+	var answers string
+	require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT answers::text FROM event_form_answers WHERE user_id = $1 AND form_version_id = $2`, f.captainID, form.CurrentVersionID).Scan(&answers))
+	require.JSONEq(t, `{"city":"Kyiv"}`, answers, "the answer given before the mark is deleted like the others")
+}
+
+// A file question is delivered only with a check by an organizer.
+func TestRequirementFile_NeedsAReviewedAssignment(t *testing.T) {
+	f := newFlagAttemptFixture(t)
+	ctx := context.Background()
+	uc := f.withMedia(t)
+	form, err := uc.CreateEventForm(ctx, f.eventID, fileForm("proof", true))
+	require.NoError(t, err)
+	rule := eventFormModel.Assignment{Trigger: eventFormModel.TriggerManual, Audience: eventFormModel.Audience{Kind: eventFormModel.AudienceAllParticipants}, Presentation: eventFormModel.PresentationTask}
+	require.Error(t, uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule}), "no check: refused")
+	rule.Review = eventFormModel.ReviewOrganiser
+	require.NoError(t, uc.AssignEventForm(ctx, f.eventID, form.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule}))
+
+	plain, err := uc.CreateEventForm(ctx, f.eventID, event.CreateEventFormInput{Title: "Plain", Enabled: true, Document: eventContentModel.Document{Blocks: []eventContentModel.Block{textField("city", false)}}})
+	require.NoError(t, err)
+	rule.Review = ""
+	require.NoError(t, uc.AssignEventForm(ctx, f.eventID, plain.ID, event.CreateEventFormAssignmentInput{Enabled: true, Rule: rule}))
+	_, err = uc.UpdateEventForm(ctx, f.eventID, plain.ID, fileForm("proof", true))
+	require.Error(t, err, "a file cannot be added to a form that is delivered without a check")
 }

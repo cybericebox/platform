@@ -2,8 +2,12 @@ package eventFormModel
 
 import (
 	"errors"
+	"fmt"
+	"sort"
 	"strings"
 	"time"
+
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 )
 
 // Review says who accepts an answer of a delivery: nobody (it counts at once) or an organizer.
@@ -134,3 +138,47 @@ func CheckImpact(expected, current int) error {
 
 // ErrRequirementImpactChanged: the number of people a requirement would stop is not the one the organizer saw.
 var ErrRequirementImpactChanged = errors.New("the number of people it would stop has changed")
+
+// KeepSensitive checks a new version of a form or of the team fields: a question that was sensitive in an earlier version is
+// still sensitive in this one (the mark is only added, so an old answer is never shown or kept the way a plain one is).
+// Removing the question is allowed; its old answers stay under the mark of the earlier version.
+func KeepSensitive(previous map[string]bool, next eventContentModel.Document) error {
+	for _, block := range next.Blocks {
+		if block.Type == eventContentModel.BlockField && previous[block.Key] && !block.Sensitive {
+			return fmt.Errorf("the question %q was sensitive and stays so: its answers are kept as sensitive data", block.Key)
+		}
+	}
+	return nil
+}
+
+// FileNeedsReview says a form that asks a file must be checked by an organizer: a document nobody looks at is not collected.
+func FileNeedsReview(f Form, review Review) error {
+	if len(f.FileFields()) > 0 && review != ReviewOrganiser {
+		return errors.New("a form with a file question is delivered only with a check by an organizer")
+	}
+	return nil
+}
+
+// SensitiveChange compares the sensitive questions of the team fields before and after a change: the questions that lost
+// the mark and the questions that were removed. The first may not have answers (the mark is only added); the answers to the
+// second go with the question.
+func SensitiveChange(previous map[string]bool, next eventContentModel.Document) (unmarked, removed []string) {
+	present := map[string]bool{}
+	for _, block := range next.Blocks {
+		if block.Type == eventContentModel.BlockField {
+			present[block.Key] = block.Sensitive
+		}
+	}
+	for key := range previous {
+		sensitive, found := present[key]
+		switch {
+		case !found:
+			removed = append(removed, key)
+		case !sensitive:
+			unmarked = append(unmarked, key)
+		}
+	}
+	sort.Strings(unmarked)
+	sort.Strings(removed)
+	return unmarked, removed
+}

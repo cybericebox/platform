@@ -107,6 +107,24 @@ func (u *EventUseCase) UpdateEventForm(ctx context.Context, eventID, formID uuid
 	if err = validateSurveyForm(next); err != nil {
 		return EventFormView{}, err
 	}
+	previous, err := u.forms.FormSensitiveKeys(ctx, formID)
+	if err != nil {
+		return EventFormView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the sensitive questions of the form").Err()
+	}
+	if err = eventFormModel.KeepSensitive(previous, next.Document); err != nil {
+		return EventFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+	}
+	if len(next.FileFields()) > 0 {
+		assignments, listErr := u.forms.ListAssignments(ctx, eventID, formID)
+		if listErr != nil {
+			return EventFormView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the assignments of the form").Err()
+		}
+		for _, assignment := range assignments {
+			if err = eventFormModel.FileNeedsReview(next, assignment.Rule.Review); err != nil {
+				return EventFormView{}, participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
+			}
+		}
+	}
 	now := time.Now().UTC()
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		if _, publishErr := tx.forms.PublishVersion(txCtx, eventFormRepo.Version{ID: uuid.Must(uuid.NewV7()), FormID: formID, EventID: eventID, Form: next, CreatedAt: now}, title); publishErr != nil {
@@ -173,8 +191,12 @@ func (u *EventUseCase) AssignEventForm(ctx context.Context, eventID, formID uuid
 }
 
 func (u *EventUseCase) assignEventForm(ctx context.Context, eventID, formID uuid.UUID, in CreateEventFormAssignmentInput) error {
-	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
+	form, err := u.forms.GetForm(ctx, eventID, formID)
+	if err != nil {
 		return err
+	}
+	if err = eventFormModel.FileNeedsReview(form.Current.Form, in.Rule.Review); err != nil {
+		return participantModel.ErrParticipantFormInvalid.WithMessage(err.Error()).Err()
 	}
 	blocks, err := u.blocksOnCreation(ctx, eventID, in.BlocksEnabled)
 	if err != nil {

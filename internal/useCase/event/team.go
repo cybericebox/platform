@@ -20,6 +20,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
@@ -841,6 +842,10 @@ func (u *EventUseCase) GetOwnTeam(ctx context.Context, eventID, userID uuid.UUID
 	if formErr == nil {
 		fields = teamForm.AnswersForParticipant(fields)
 		missing = missingRequired(teamForm, fields)
+		// The answers to a sensitive question of the team belong to the captain who gave them: members do not read them.
+		if !team.IsCaptain(userID) {
+			fields = eventContentModel.WithoutSensitiveAnswers(fields, teamForm.Document.SensitiveKeys())
+		}
 	} else if !repositoryTools.IsObjectNotFoundError(formErr) && formErr != pgx.ErrNoRows {
 		return OwnTeamView{}, model.ErrPlatform.WithError(formErr).WithMessage("Failed to get team fields").Err()
 	} else {

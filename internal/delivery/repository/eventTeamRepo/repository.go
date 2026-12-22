@@ -42,6 +42,9 @@ type Queries interface {
 	UpsertEventTeamFieldConfig(ctx context.Context, arg postgres.UpsertEventTeamFieldConfigParams) (postgres.EventTeamFieldConfig, error)
 	GetEventTeamExtraFields(ctx context.Context, arg postgres.GetEventTeamExtraFieldsParams) ([]byte, error)
 	UpdateEventTeamExtraFields(ctx context.Context, arg postgres.UpdateEventTeamExtraFieldsParams) (int64, error)
+	CountEventTeamsAnsweredAny(ctx context.Context, arg postgres.CountEventTeamsAnsweredAnyParams) (int64, error)
+	RemoveEventTeamAnswers(ctx context.Context, arg postgres.RemoveEventTeamAnswersParams) (int64, error)
+	ReleaseEventTeamAnswerFiles(ctx context.Context, arg postgres.ReleaseEventTeamAnswerFilesParams) (int64, error)
 	GetEventTeamByName(ctx context.Context, arg postgres.GetEventTeamByNameParams) (postgres.EventTeam, error)
 }
 
@@ -372,4 +375,18 @@ func fromNullUUID(id uuid.NullUUID) *uuid.UUID {
 	}
 	v := id.UUID
 	return &v
+}
+
+// AnsweredAny counts the teams that answered one of the questions.
+func (r *Repository) AnsweredAny(ctx context.Context, eventID uuid.UUID, keys []string) (int64, error) {
+	return r.q.CountEventTeamsAnsweredAny(ctx, postgres.CountEventTeamsAnsweredAnyParams{EventID: eventID, Keys: keys})
+}
+
+// RemoveAnswers deletes the answers to the questions, and the files uploaded to them, from every team of the event.
+func (r *Repository) RemoveAnswers(ctx context.Context, eventID uuid.UUID, keys []string) error {
+	if _, err := r.q.RemoveEventTeamAnswers(ctx, postgres.RemoveEventTeamAnswersParams{EventID: eventID, Keys: keys}); err != nil {
+		return err
+	}
+	_, err := r.q.ReleaseEventTeamAnswerFiles(ctx, postgres.ReleaseEventTeamAnswerFilesParams{EventID: eventID, Keys: keys})
+	return err
 }
