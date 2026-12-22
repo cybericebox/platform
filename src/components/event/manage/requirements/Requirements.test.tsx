@@ -9,7 +9,7 @@ vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typ
 vi.mock("react-hot-toast", () => ({toast: {error: api.toast, success: api.toast}}));
 vi.mock("@/api/manageRequirements", async importOriginal => ({
     ...await importOriginal<typeof import("@/api/manageRequirements")>(),
-    getFormAssignments: (...args: unknown[]) => api.rules(...args), getFormDeliveries: (...args: unknown[]) => api.rows(...args),
+    getFormAssignments: (...args: unknown[]) => api.rules(...args), getFormDeliveriesPage: async (...args: unknown[]) => {const read = await api.rows(...args); return Array.isArray(read) ? {rows: read, next: null} : read;},
     getAssignmentImpact: (...args: unknown[]) => api.impact(...args), setAssignmentBlocks: (...args: unknown[]) => api.blocks(...args),
     createFormRule: (...args: unknown[]) => api.create(...args), acceptDelivery: (...args: unknown[]) => api.accept(...args),
     remindAssignment: (...args: unknown[]) => api.remindNow(...args), setAssignmentRemind: (...args: unknown[]) => api.remindSwitch(...args), deleteAssignment: (...args: unknown[]) => api.del(...args),

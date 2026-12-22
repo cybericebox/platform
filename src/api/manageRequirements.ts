@@ -42,7 +42,18 @@ async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, meth
 const formPath = (formID: string) => `forms/${encodeURIComponent(formID)}`;
 
 export const getFormAssignments = (eventID: string, formID: string) => call(eventID, `${formPath(formID)}/assignments`, z.array(assignmentSchema).nullish().transform(value => value ?? []));
-export const getFormDeliveries = (eventID: string, formID: string) => call(eventID, `${formPath(formID)}/deliveries`, z.array(deliverySchema).nullish().transform(value => value ?? []));
+// One page of the deliveries, oldest first. The server sends the cursor of the next page in X-Next-Cursor (exposed by CORS);
+// without it the page is the last one. The cursor is opaque: it goes back as it came.
+export type DeliveriesPage = {rows: FormDelivery[]; next: string | null};
+export async function getFormDeliveriesPage(eventID: string, formID: string, cursor?: string): Promise<DeliveriesPage> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${formPath(formID)}/deliveries${query}`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw await manageApiError(response);
+    const rows = z.object({Data: z.array(deliverySchema).nullish().transform(value => value ?? [])}).parse(await response.json()).Data;
+    return {rows, next: response.headers.get("X-Next-Cursor") || null};
+}
 export const getAssignmentImpact = (eventID: string, formID: string, assignmentID: string) => call(eventID, `${formPath(formID)}/assignments/${encodeURIComponent(assignmentID)}/impact`, impactSchema);
 
 export type NewRule = {Rule: RuleInput; IncludeFuture: boolean; Enabled: boolean; BlocksEnabled?: boolean};

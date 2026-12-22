@@ -7,7 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {toast} from "react-hot-toast";
 import {apiErrorText, ApiErrorCode} from "@/api/apiErrors";
 import {ManageApiError} from "@/api/manage";
-import {deleteAssignment, getAssignmentImpact, getFormAssignments, getFormDeliveries, remindAssignment, setAssignmentBlocks, setAssignmentRemind, type FormAssignment, type RequirementImpact} from "@/api/manageRequirements";
+import {deleteAssignment, getAssignmentImpact, getFormAssignments, remindAssignment, setAssignmentBlocks, setAssignmentRemind, type FormAssignment, type RequirementImpact} from "@/api/manageRequirements";
 import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
@@ -17,7 +17,7 @@ import {toastFailure} from "@/components/ui/toastApiError";
 import {t} from "@/i18n/t";
 const shortDate = (value: string) => new Intl.DateTimeFormat("uk-UA", {day: "numeric", month: "short"}).format(new Date(value));
 import {RuleDialog} from "./RuleDialog";
-import {deliveriesKey} from "./DeliveriesPanel";
+import {deliveriesKey, useFormDeliveries} from "./useFormDeliveries";
 
 export const assignmentsKey = (eventID: string, formID: string) => ["event-management-form-assignments", eventID, formID];
 
@@ -34,9 +34,10 @@ export function RulesPanel({eventID, formID, canManage, running, teamEvent, onCh
     const queryClient = useQueryClient();
     const key = assignmentsKey(eventID, formID);
     const rules = useQuery({queryKey: key, queryFn: () => getFormAssignments(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
-    // Who has not answered, by rule: the menu offers «remind» only where somebody is left.
-    const deliveries = useQuery({queryKey: deliveriesKey(eventID, formID), queryFn: () => getFormDeliveries(eventID, formID), refetchOnWindowFocus: false, placeholderData: keepPreviousData});
-    const unanswered = (assignmentID: string) => (deliveries.data ?? []).some(row => row.AssignmentID === assignmentID && (row.State === "pending" || row.State === "returned"));
+    // Who has not answered, by rule: the menu offers «remind» only where somebody is left. Somebody found is certain; nobody
+    // found is certain only when every page of the deliveries has been read, so until then the item stays.
+    const deliveries = useFormDeliveries(eventID, formID);
+    const unanswered = (assignmentID: string) => !deliveries.complete || (deliveries.rows ?? []).some(row => row.AssignmentID === assignmentID && (row.State === "pending" || row.State === "returned"));
     const [deleting, setDeleting] = useState<FormAssignment | null>(null);
     const [deleteBusy, setDeleteBusy] = useState(false);
     const [deleteError, setDeleteError] = useState("");
