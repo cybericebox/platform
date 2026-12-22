@@ -13,6 +13,7 @@ import (
 
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/repository/draftKeyRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/eventSignInRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/googleLinkTicketRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/passkeyRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
@@ -24,6 +25,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/userExportRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
@@ -49,6 +51,7 @@ type IRepository interface {
 	tablePrefsRepo.Queries
 	draftKeyRepo.Queries
 	googleLinkTicketRepo.Queries
+	eventSignInRepo.Queries
 }
 
 // ITokenClient is the crypto port (satisfied by *token.Client).
@@ -99,10 +102,13 @@ type IAvatarStorage interface {
 
 type AuthUseCase struct {
 	sessions *sessionRepo.Repository
-	users    *userRepo.Repository
-	codes    *temporalCodeRepo.Repository
-	passkeys *passkeyRepo.Repository
-	factors  *secondFactorRepo.Repository
+	// entryCodes and entryKeys are the sign-in by the entry code of an event.
+	entryCodes *eventSignInRepo.Repository
+	entryKeys  authModel.EntryCodeKeys
+	users      *userRepo.Repository
+	codes      *temporalCodeRepo.Repository
+	passkeys   *passkeyRepo.Repository
+	factors    *secondFactorRepo.Repository
 	// factorCipher seals the authenticator secrets at rest; nil when PLATFORM_SECRETS_KEY is unset.
 	factorCipher *secret.Cipher
 	// factorKeys says who holds a second-factor key (stub until the key catalogue and grants land).
@@ -216,6 +222,7 @@ func NewAuthUseCase(deps Dependencies) *AuthUseCase {
 	uc := &AuthUseCase{
 		setupTokens:       setupTokens,
 		sessions:          sessionRepo.New(deps.Repo),
+		entryCodes:        eventSignInRepo.New(deps.Repo),
 		users:             userRepo.New(deps.Repo),
 		codes:             temporalCodeRepo.New(deps.Repo),
 		passkeys:          passkeyRepo.New(deps.Repo),

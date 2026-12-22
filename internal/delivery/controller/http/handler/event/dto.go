@@ -192,12 +192,14 @@ func toEventManagerResponse(v eventUseCase.EventManagerView) eventManagerRespons
 }
 
 type lifecycleResponse struct {
-	Configured     bool                       `json:"Configured"`
-	JoinPolicy     int16                      `json:"JoinPolicy"`
-	PublishAt      *time.Time                 `json:"PublishAt"`
-	StartAt        *time.Time                 `json:"StartAt"`
-	FinishAt       *time.Time                 `json:"FinishAt"`
-	WithdrawAt     *time.Time                 `json:"WithdrawAt"`
+	Configured bool       `json:"Configured"`
+	JoinPolicy int16      `json:"JoinPolicy"`
+	PublishAt  *time.Time `json:"PublishAt"`
+	StartAt    *time.Time `json:"StartAt"`
+	FinishAt   *time.Time `json:"FinishAt"`
+	WithdrawAt *time.Time `json:"WithdrawAt"`
+	// ManualFinishAt: finished by hand at this moment (FinishAt stays the schedule).
+	ManualFinishAt *time.Time                 `json:"ManualFinishAt"`
 	Status         string                     `json:"Status"`
 	UpdatedAt      time.Time                  `json:"UpdatedAt"`
 	Infrastructure infrastructurePlanResponse `json:"Infrastructure"`
@@ -387,6 +389,7 @@ func toLifecycleResponse(v eventUseCase.EventLifecycleView) lifecycleResponse {
 		JoinPolicy:     int16(v.JoinPolicy),
 		FinishAt:       v.FinishAt,
 		WithdrawAt:     v.WithdrawAt,
+		ManualFinishAt: v.ManualFinishAt,
 		Status:         lifecycleStatusToString(v.Status),
 		UpdatedAt:      v.UpdatedAt,
 		Infrastructure: toInfrastructurePlanResponse(v.Infrastructure),

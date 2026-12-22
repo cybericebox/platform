@@ -46,6 +46,9 @@ type (
 		useCase  IUseCase
 		prot     IProtection
 		presence presenceThrottle
+		// signIn serves the sign-in by entry code (WithSignInByCode).
+		signIn      SignInCodeUseCase
+		openSession SessionCookieSetter
 	}
 
 	IProtection interface {
@@ -122,6 +125,13 @@ func NewEventSelfAPIHandler(useCase IUseCase, prot IProtection) *Handler {
 	return &Handler{useCase: useCase, prot: prot}
 }
 
+// WithSignInByCode mounts the sign-in by entry code; openSession sets the cookie of the new session. Without it the
+// routes are not mounted.
+func (h *Handler) WithSignInByCode(signIn SignInCodeUseCase, openSession SessionCookieSetter) *Handler {
+	h.signIn, h.openSession = signIn, openSession
+	return h
+}
+
 // Init registers public event identity/content reads and participant self-service
 // routes. The tenant-scoped self routes resolve the event from Origin; routes
 // with an explicit event ID apply their own read or mutation permissions.
@@ -129,9 +139,12 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	public := router.Group("events/self", h.prot.RequirePermission(rbac.PermEventContentRead), resolveTenant, h.touchPresence)
 	public.GET("public-info", h.prot.Route(authz.PublicRoute(authz.PublicPages), nil), h.publicInfo)
 	h.initLiveScreen(router, resolveTenant)
+	h.initSignInCode(router, resolveTenant)
 
 	self := router.Group("events/self", h.prot.RequirePermission(rbac.PermSelf), resolveTenant, h.touchPresence)
 	{
+		self.GET("profile-step", h.prot.Route(authz.AnyOf(authz.SourceTenant, authz.Self), nil), h.profileStep)
+		self.POST("profile-step", h.prot.Route(authz.AnyOf(authz.SourceTenant, authz.Self), nil), h.completeProfileStep)
 		self.GET("info", h.prot.Route(authz.AnyOf(authz.SourceTenant, authz.Self), nil), h.info)
 		self.GET("participant-info", h.prot.Route(authz.Related(authz.SourceTenant, authz.RelParticipant), nil), h.participantInfo)
 		self.GET("join/info", h.prot.Route(authz.AnyOf(authz.SourceTenant, authz.Self), nil), h.joinInfo)

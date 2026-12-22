@@ -198,6 +198,8 @@ func UngatedPublicRoutes() []string {
 		"GET /api/auth/google/callback",
 		"GET /api/auth/google/pending",
 		"POST /api/auth/google/pending/code",
+		"GET /api/events/self/sign-in-code",
+		"POST /api/events/self/sign-in-code",
 		"POST /api/auth/google/pending/confirm",
 		"DELETE /api/auth/google/pending",
 		"GET /api/render/key",

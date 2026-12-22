@@ -263,11 +263,15 @@ type (
 		PressRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPressInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		CancelRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPartInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		ExtendRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunExtendInput, by uuid.UUID) (eventUseCase.RunStateView, error)
+		FinishRun(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (eventUseCase.RunStateView, error)
 		DeleteEventStage(ctx context.Context, eventID, stageID uuid.UUID) error
 		DeleteChallengeGroup(ctx context.Context, eventID, groupID uuid.UUID) error
 		UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeRelationsInput) error
 		ApproveParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
 		RejectParticipant(ctx context.Context, eventID, userID, by uuid.UUID) error
+		SignInCodeEnabled(ctx context.Context, eventID uuid.UUID) (bool, error)
+		SetSignInCodeEnabled(ctx context.Context, eventID uuid.UUID, enabled bool) error
+		IssueSignInCode(ctx context.Context, eventID, userID, actorID uuid.UUID) (eventUseCase.SignInCodeView, error)
 		ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventManagerView, error)
 		SetEventManager(ctx context.Context, eventID uuid.UUID, in eventUseCase.SetEventManagerInput) (eventUseCase.EventManagerView, error)
 		RemoveEventManager(ctx context.Context, eventID, userID uuid.UUID) error
@@ -588,6 +592,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
 		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
 		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
+		manage.POST("run/finish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.finishRun)
 		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
 		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)
 		manage.POST("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.createChallengeGroup)
@@ -596,6 +601,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.DELETE("challenge-groups/:groupID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteChallengeGroup)
 		manage.POST("participants/:userID/approve", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.approveParticipant)
 		manage.POST("participants/:userID/reject", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsDelete), nil), h.requireManage, h.rejectParticipant)
+		manage.GET("sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getSignInCodeSetting)
+		manage.PUT("sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateSignInCodeSetting)
+		manage.POST("participants/:userID/sign-in-code", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.issueSignInCode)
 		manage.PUT("participants/:userID/visibility", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsUpdate), nil), h.requireManage, h.setIndividualParticipantVisibility)
 		// Team stands: moderators only; participants never deploy or reconcile.
 		manage.GET("labs", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsRead), nil), h.requireRead, h.getStands)

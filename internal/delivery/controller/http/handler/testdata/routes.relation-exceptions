@@ -11,6 +11,8 @@ POST /api/events/self/join | A.3 #432: self; Applicant actions; approval makes t
 POST /api/events/self/invitation/accept | A.3 #430: self; Applicant actions; approval makes the caller a participant (relation, §3)
 POST /api/events/self/invitation/decline | A.3 #431: self; Applicant actions; approval makes the caller a participant (relation, §3)
 POST /api/events/self/join/invitation/accept | A.3 #434: self; Applicant actions; approval makes the caller a participant (relation, §3)
+GET /api/events/self/profile-step | sign-in by entry code: self; an unfinished account of an applicant or invited person, before the event opens
+POST /api/events/self/profile-step | sign-in by entry code: self; the caller's own name and consent
 GET /api/events/self/participant-form | A.3 #441: self; Applicant or participant: own answers
 POST /api/events/self/participant-form | A.3 #442: self; Applicant or participant: own answers
 GET /api/events/self/participant-answers | A.3 #439: self; Applicant or participant: own answers

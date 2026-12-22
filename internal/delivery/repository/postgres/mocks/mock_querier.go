@@ -905,6 +905,21 @@ func (mr *MockQuerierMockRecorder) ConfirmUserTOTP(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConfirmUserTOTP", reflect.TypeOf((*MockQuerier)(nil).ConfirmUserTOTP), ctx, arg)
 }
 
+// ConsumeEventSignInCode mocks base method.
+func (m *MockQuerier) ConsumeEventSignInCode(ctx context.Context, arg postgres.ConsumeEventSignInCodeParams) (uuid.UUID, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ConsumeEventSignInCode", ctx, arg)
+	ret0, _ := ret[0].(uuid.UUID)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ConsumeEventSignInCode indicates an expected call of ConsumeEventSignInCode.
+func (mr *MockQuerierMockRecorder) ConsumeEventSignInCode(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ConsumeEventSignInCode", reflect.TypeOf((*MockQuerier)(nil).ConsumeEventSignInCode), ctx, arg)
+}
+
 // ConsumeEventStageRuntimeSelection mocks base method.
 func (m *MockQuerier) ConsumeEventStageRuntimeSelection(ctx context.Context, arg postgres.ConsumeEventStageRuntimeSelectionParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -1319,6 +1334,21 @@ func (m *MockQuerier) CountEventRegistrationAnswers(ctx context.Context, eventID
 func (mr *MockQuerierMockRecorder) CountEventRegistrationAnswers(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventRegistrationAnswers", reflect.TypeOf((*MockQuerier)(nil).CountEventRegistrationAnswers), ctx, eventID)
+}
+
+// CountEventSignInFailures mocks base method.
+func (m *MockQuerier) CountEventSignInFailures(ctx context.Context, arg postgres.CountEventSignInFailuresParams) (postgres.CountEventSignInFailuresRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountEventSignInFailures", ctx, arg)
+	ret0, _ := ret[0].(postgres.CountEventSignInFailuresRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountEventSignInFailures indicates an expected call of CountEventSignInFailures.
+func (mr *MockQuerierMockRecorder) CountEventSignInFailures(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountEventSignInFailures", reflect.TypeOf((*MockQuerier)(nil).CountEventSignInFailures), ctx, arg)
 }
 
 // CountEventSolutionAttempts mocks base method.
@@ -2510,6 +2540,20 @@ func (mr *MockQuerierMockRecorder) CreateEventResultChange(ctx, arg any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventResultChange", reflect.TypeOf((*MockQuerier)(nil).CreateEventResultChange), ctx, arg)
 }
 
+// CreateEventSignInFailure mocks base method.
+func (m *MockQuerier) CreateEventSignInFailure(ctx context.Context, arg postgres.CreateEventSignInFailureParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateEventSignInFailure", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateEventSignInFailure indicates an expected call of CreateEventSignInFailure.
+func (mr *MockQuerierMockRecorder) CreateEventSignInFailure(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEventSignInFailure", reflect.TypeOf((*MockQuerier)(nil).CreateEventSignInFailure), ctx, arg)
+}
+
 // CreateEventStage mocks base method.
 func (m *MockQuerier) CreateEventStage(ctx context.Context, arg postgres.CreateEventStageParams) (postgres.EventStage, error) {
 	m.ctrl.T.Helper()
@@ -3683,6 +3727,20 @@ func (mr *MockQuerierMockRecorder) DeleteEventSMTPConfig(ctx, scopeEventID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventSMTPConfig", reflect.TypeOf((*MockQuerier)(nil).DeleteEventSMTPConfig), ctx, scopeEventID)
 }
 
+// DeleteEventSignInCodes mocks base method.
+func (m *MockQuerier) DeleteEventSignInCodes(ctx context.Context, eventID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteEventSignInCodes", ctx, eventID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteEventSignInCodes indicates an expected call of DeleteEventSignInCodes.
+func (mr *MockQuerierMockRecorder) DeleteEventSignInCodes(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventSignInCodes", reflect.TypeOf((*MockQuerier)(nil).DeleteEventSignInCodes), ctx, eventID)
+}
+
 // DeleteEventSignalNotificationSubscription mocks base method.
 func (m *MockQuerier) DeleteEventSignalNotificationSubscription(ctx context.Context, arg postgres.DeleteEventSignalNotificationSubscriptionParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -4148,6 +4206,20 @@ func (m *MockQuerier) DeleteObjectRemoval(ctx context.Context, objectKey string)
 func (mr *MockQuerierMockRecorder) DeleteObjectRemoval(ctx, objectKey any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteObjectRemoval", reflect.TypeOf((*MockQuerier)(nil).DeleteObjectRemoval), ctx, objectKey)
+}
+
+// DeleteOldEventSignInFailures mocks base method.
+func (m *MockQuerier) DeleteOldEventSignInFailures(ctx context.Context, before time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteOldEventSignInFailures", ctx, before)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteOldEventSignInFailures indicates an expected call of DeleteOldEventSignInFailures.
+func (mr *MockQuerierMockRecorder) DeleteOldEventSignInFailures(ctx, before any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteOldEventSignInFailures", reflect.TypeOf((*MockQuerier)(nil).DeleteOldEventSignInFailures), ctx, before)
 }
 
 // DeleteOwnedExerciseTestDeploy mocks base method.
@@ -6629,6 +6701,36 @@ func (m *MockQuerier) GetEventScoringPopulation(ctx context.Context, eventID uui
 func (mr *MockQuerierMockRecorder) GetEventScoringPopulation(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventScoringPopulation", reflect.TypeOf((*MockQuerier)(nil).GetEventScoringPopulation), ctx, eventID)
+}
+
+// GetEventSessionState mocks base method.
+func (m *MockQuerier) GetEventSessionState(ctx context.Context, arg postgres.GetEventSessionStateParams) (postgres.GetEventSessionStateRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventSessionState", ctx, arg)
+	ret0, _ := ret[0].(postgres.GetEventSessionStateRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventSessionState indicates an expected call of GetEventSessionState.
+func (mr *MockQuerierMockRecorder) GetEventSessionState(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventSessionState", reflect.TypeOf((*MockQuerier)(nil).GetEventSessionState), ctx, arg)
+}
+
+// GetEventSignInCodeEnabled mocks base method.
+func (m *MockQuerier) GetEventSignInCodeEnabled(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventSignInCodeEnabled", ctx, eventID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventSignInCodeEnabled indicates an expected call of GetEventSignInCodeEnabled.
+func (mr *MockQuerierMockRecorder) GetEventSignInCodeEnabled(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventSignInCodeEnabled", reflect.TypeOf((*MockQuerier)(nil).GetEventSignInCodeEnabled), ctx, eventID)
 }
 
 // GetEventSolutionAttemptCursor mocks base method.
@@ -15315,6 +15417,20 @@ func (mr *MockQuerierMockRecorder) LockEventExercisesOfEvent(ctx, eventID any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventExercisesOfEvent", reflect.TypeOf((*MockQuerier)(nil).LockEventExercisesOfEvent), ctx, eventID)
 }
 
+// LockEventFinish mocks base method.
+func (m *MockQuerier) LockEventFinish(ctx context.Context, eventID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventFinish", ctx, eventID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventFinish indicates an expected call of LockEventFinish.
+func (mr *MockQuerierMockRecorder) LockEventFinish(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventFinish", reflect.TypeOf((*MockQuerier)(nil).LockEventFinish), ctx, eventID)
+}
+
 // LockEventForLabSourceChange mocks base method.
 func (m *MockQuerier) LockEventForLabSourceChange(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	m.ctrl.T.Helper()
@@ -15414,6 +15530,20 @@ func (m *MockQuerier) LockEventPreviewOwner(ctx context.Context, lockKey string)
 func (mr *MockQuerierMockRecorder) LockEventPreviewOwner(ctx, lockKey any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventPreviewOwner", reflect.TypeOf((*MockQuerier)(nil).LockEventPreviewOwner), ctx, lockKey)
+}
+
+// LockEventSignIn mocks base method.
+func (m *MockQuerier) LockEventSignIn(ctx context.Context, eventID uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockEventSignIn", ctx, eventID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockEventSignIn indicates an expected call of LockEventSignIn.
+func (mr *MockQuerierMockRecorder) LockEventSignIn(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockEventSignIn", reflect.TypeOf((*MockQuerier)(nil).LockEventSignIn), ctx, eventID)
 }
 
 // LockEventStaff mocks base method.
@@ -18014,6 +18144,21 @@ func (mr *MockQuerierMockRecorder) RevokeEventLiveScreenLinks(ctx, arg any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeEventLiveScreenLinks", reflect.TypeOf((*MockQuerier)(nil).RevokeEventLiveScreenLinks), ctx, arg)
 }
 
+// RevokeEventSessions mocks base method.
+func (m *MockQuerier) RevokeEventSessions(ctx context.Context, arg postgres.RevokeEventSessionsParams) ([]postgres.RevokeEventSessionsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeEventSessions", ctx, arg)
+	ret0, _ := ret[0].([]postgres.RevokeEventSessionsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevokeEventSessions indicates an expected call of RevokeEventSessions.
+func (mr *MockQuerierMockRecorder) RevokeEventSessions(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeEventSessions", reflect.TypeOf((*MockQuerier)(nil).RevokeEventSessions), ctx, arg)
+}
+
 // RevokeSession mocks base method.
 func (m *MockQuerier) RevokeSession(ctx context.Context, arg postgres.RevokeSessionParams) ([]postgres.RevokeSessionRow, error) {
 	m.ctrl.T.Helper()
@@ -18027,6 +18172,21 @@ func (m *MockQuerier) RevokeSession(ctx context.Context, arg postgres.RevokeSess
 func (mr *MockQuerierMockRecorder) RevokeSession(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeSession", reflect.TypeOf((*MockQuerier)(nil).RevokeSession), ctx, arg)
+}
+
+// RevokeUserEventSessions mocks base method.
+func (m *MockQuerier) RevokeUserEventSessions(ctx context.Context, arg postgres.RevokeUserEventSessionsParams) ([]postgres.RevokeUserEventSessionsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevokeUserEventSessions", ctx, arg)
+	ret0, _ := ret[0].([]postgres.RevokeUserEventSessionsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevokeUserEventSessions indicates an expected call of RevokeUserEventSessions.
+func (mr *MockQuerierMockRecorder) RevokeUserEventSessions(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeUserEventSessions", reflect.TypeOf((*MockQuerier)(nil).RevokeUserEventSessions), ctx, arg)
 }
 
 // RevokeUserSession mocks base method.
@@ -18825,6 +18985,21 @@ func (mr *MockQuerierMockRecorder) SetEventParticipantsFieldsMissing(ctx, arg an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventParticipantsFieldsMissing", reflect.TypeOf((*MockQuerier)(nil).SetEventParticipantsFieldsMissing), ctx, arg)
 }
 
+// SetEventSignInCodeEnabled mocks base method.
+func (m *MockQuerier) SetEventSignInCodeEnabled(ctx context.Context, arg postgres.SetEventSignInCodeEnabledParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetEventSignInCodeEnabled", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetEventSignInCodeEnabled indicates an expected call of SetEventSignInCodeEnabled.
+func (mr *MockQuerierMockRecorder) SetEventSignInCodeEnabled(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetEventSignInCodeEnabled", reflect.TypeOf((*MockQuerier)(nil).SetEventSignInCodeEnabled), ctx, arg)
+}
+
 // SetEventStageParticipantsMode mocks base method.
 func (m *MockQuerier) SetEventStageParticipantsMode(ctx context.Context, arg postgres.SetEventStageParticipantsModeParams) (int64, error) {
 	m.ctrl.T.Helper()
@@ -19411,6 +19586,21 @@ func (m *MockQuerier) TryCreateImportedExercise(ctx context.Context, arg postgre
 func (mr *MockQuerierMockRecorder) TryCreateImportedExercise(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryCreateImportedExercise", reflect.TypeOf((*MockQuerier)(nil).TryCreateImportedExercise), ctx, arg)
+}
+
+// TryLockEventAnswersShared mocks base method.
+func (m *MockQuerier) TryLockEventAnswersShared(ctx context.Context, eventID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TryLockEventAnswersShared", ctx, eventID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// TryLockEventAnswersShared indicates an expected call of TryLockEventAnswersShared.
+func (mr *MockQuerierMockRecorder) TryLockEventAnswersShared(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TryLockEventAnswersShared", reflect.TypeOf((*MockQuerier)(nil).TryLockEventAnswersShared), ctx, eventID)
 }
 
 // TryLockExerciseTestDeploysOf mocks base method.
@@ -20438,6 +20628,20 @@ func (m *MockQuerier) UpsertEventSMTPConfig(ctx context.Context, arg postgres.Up
 func (mr *MockQuerierMockRecorder) UpsertEventSMTPConfig(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEventSMTPConfig", reflect.TypeOf((*MockQuerier)(nil).UpsertEventSMTPConfig), ctx, arg)
+}
+
+// UpsertEventSignInCode mocks base method.
+func (m *MockQuerier) UpsertEventSignInCode(ctx context.Context, arg postgres.UpsertEventSignInCodeParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpsertEventSignInCode", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpsertEventSignInCode indicates an expected call of UpsertEventSignInCode.
+func (mr *MockQuerierMockRecorder) UpsertEventSignInCode(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertEventSignInCode", reflect.TypeOf((*MockQuerier)(nil).UpsertEventSignInCode), ctx, arg)
 }
 
 // UpsertEventSignalNotificationSubscription mocks base method.

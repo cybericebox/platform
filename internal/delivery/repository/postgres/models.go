@@ -364,6 +364,7 @@ type EventConfig struct {
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
 	BoardView                    int16              `json:"board_view"`
+	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 }
 
 type EventExercise struct {
@@ -1387,6 +1388,7 @@ type Session struct {
 	CreatedAt    time.Time          `json:"created_at"`
 	StepUpAt     pgtype.Timestamptz `json:"step_up_at"`
 	StepUpMethod pgtype.Text        `json:"step_up_method"`
+	EventID      uuid.NullUUID      `json:"event_id"`
 }
 
 type SessionRevocation struct {

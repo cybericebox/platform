@@ -10,20 +10,22 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata)
-VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method
+INSERT INTO sessions (id, user_id, expires_at, last_seen, created_at, metadata, event_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
 `
 
 type CreateSessionParams struct {
-	ID        uuid.UUID `json:"id"`
-	UserID    uuid.UUID `json:"user_id"`
-	ExpiresAt time.Time `json:"expires_at"`
-	LastSeen  time.Time `json:"last_seen"`
-	CreatedAt time.Time `json:"created_at"`
-	Metadata  []byte    `json:"metadata"`
+	ID        uuid.UUID     `json:"id"`
+	UserID    uuid.UUID     `json:"user_id"`
+	ExpiresAt time.Time     `json:"expires_at"`
+	LastSeen  time.Time     `json:"last_seen"`
+	CreatedAt time.Time     `json:"created_at"`
+	Metadata  []byte        `json:"metadata"`
+	EventID   uuid.NullUUID `json:"event_id"`
 }
 
 // All timestamps come from the domain factory (NewSession), not DB defaults —
@@ -36,6 +38,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.LastSeen,
 		arg.CreatedAt,
 		arg.Metadata,
+		arg.EventID,
 	)
 	var i Session
 	err := row.Scan(
@@ -47,6 +50,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.CreatedAt,
 		&i.StepUpAt,
 		&i.StepUpMethod,
+		&i.EventID,
 	)
 	return i, err
 }
@@ -76,8 +80,77 @@ func (q *Queries) GetDatabaseTime(ctx context.Context) (time.Time, error) {
 	return db_time, err
 }
 
+const getEventSessionState = `-- name: GetEventSessionState :one
+SELECT e.tag,
+       e.lifecycle_configured,
+       e.finish_at,
+       e.manual_finished_at,
+       e.withdraw_at,
+       e.archive_at,
+       COALESCE(p.status, 0)::smallint AS participant_status,
+       COALESCE(p.invited, false)::boolean AS invited,
+       COALESCE(c.sign_in_code_enabled, false)::boolean AS sign_in_code_enabled,
+       (EXISTS (SELECT 1 FROM event_managers m WHERE m.user_id = $1)
+           OR EXISTS (SELECT 1 FROM access_grants g
+                      WHERE (g.expires_at IS NULL OR g.expires_at > now())
+                        AND ((g.subject_type = 'user' AND g.subject_id = $1)
+                          OR (g.subject_type = 'group' AND g.subject_id IN (
+                              SELECT gm.group_id FROM access_group_members gm
+                                  JOIN access_groups ag ON ag.id = gm.group_id AND ag.archived_at IS NULL
+                              WHERE gm.user_id = $1))))
+           OR EXISTS (SELECT 1 FROM event_access_grants g
+                      WHERE (g.expires_at IS NULL OR g.expires_at > now())
+                        AND ((g.subject_type = 'user' AND g.subject_id = $1)
+                          OR (g.subject_type = 'group' AND g.subject_id IN (
+                              SELECT gm.group_id FROM access_group_members gm
+                                  JOIN access_groups ag ON ag.id = gm.group_id AND ag.archived_at IS NULL
+                              WHERE gm.user_id = $1)))))::boolean AS is_staff
+FROM events e
+         LEFT JOIN event_participants p ON p.event_id = e.id AND p.user_id = $1
+         LEFT JOIN event_configs c ON c.event_id = e.id
+WHERE e.id = $2
+`
+
+type GetEventSessionStateParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+type GetEventSessionStateRow struct {
+	Tag                 string             `json:"tag"`
+	LifecycleConfigured bool               `json:"lifecycle_configured"`
+	FinishAt            pgtype.Timestamptz `json:"finish_at"`
+	ManualFinishedAt    pgtype.Timestamptz `json:"manual_finished_at"`
+	WithdrawAt          pgtype.Timestamptz `json:"withdraw_at"`
+	ArchiveAt           pgtype.Timestamptz `json:"archive_at"`
+	ParticipantStatus   int16              `json:"participant_status"`
+	Invited             bool               `json:"invited"`
+	SignInCodeEnabled   bool               `json:"sign_in_code_enabled"`
+	IsStaff             bool               `json:"is_staff"`
+}
+
+// What every request of an event-only session is checked against: the event (still there and not over), the person's
+// participation in it, and whether they hold anything that makes them staff anywhere.
+func (q *Queries) GetEventSessionState(ctx context.Context, arg GetEventSessionStateParams) (GetEventSessionStateRow, error) {
+	row := q.db.QueryRow(ctx, getEventSessionState, arg.UserID, arg.EventID)
+	var i GetEventSessionStateRow
+	err := row.Scan(
+		&i.Tag,
+		&i.LifecycleConfigured,
+		&i.FinishAt,
+		&i.ManualFinishedAt,
+		&i.WithdrawAt,
+		&i.ArchiveAt,
+		&i.ParticipantStatus,
+		&i.Invited,
+		&i.SignInCodeEnabled,
+		&i.IsStaff,
+	)
+	return i, err
+}
+
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method
+SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
 FROM sessions
 WHERE id = $1
 `
@@ -94,12 +167,13 @@ func (q *Queries) GetSessionByID(ctx context.Context, id uuid.UUID) (Session, er
 		&i.CreatedAt,
 		&i.StepUpAt,
 		&i.StepUpMethod,
+		&i.EventID,
 	)
 	return i, err
 }
 
 const getSessionsByUser = `-- name: GetSessionsByUser :many
-SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method
+SELECT id, user_id, expires_at, last_seen, metadata, created_at, step_up_at, step_up_method, event_id
 FROM sessions
 WHERE user_id = $1
 ORDER BY last_seen DESC
@@ -123,6 +197,7 @@ func (q *Queries) GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Se
 			&i.CreatedAt,
 			&i.StepUpAt,
 			&i.StepUpMethod,
+			&i.EventID,
 		); err != nil {
 			return nil, err
 		}
@@ -202,6 +277,50 @@ func (q *Queries) ListSessionRevocationsSince(ctx context.Context, revokedAt tim
 	return items, nil
 }
 
+const revokeEventSessions = `-- name: RevokeEventSessions :many
+WITH gone AS (DELETE FROM sessions WHERE sessions.event_id = $3::uuid RETURNING id, user_id, created_at, last_seen)
+INSERT
+INTO session_revocations (session_id, user_id, expires_at)
+SELECT id,
+       user_id,
+       LEAST(created_at + make_interval(secs => $1::float8),
+             last_seen + make_interval(secs => $2::float8) + interval '1 minute')
+FROM gone
+RETURNING session_id, expires_at
+`
+
+type RevokeEventSessionsParams struct {
+	AbsoluteSecs float64   `json:"absolute_secs"`
+	IdleSecs     float64   `json:"idle_secs"`
+	EventID      uuid.UUID `json:"event_id"`
+}
+
+type RevokeEventSessionsRow struct {
+	SessionID uuid.UUID `json:"session_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// Every event-only session of one event.
+func (q *Queries) RevokeEventSessions(ctx context.Context, arg RevokeEventSessionsParams) ([]RevokeEventSessionsRow, error) {
+	rows, err := q.db.Query(ctx, revokeEventSessions, arg.AbsoluteSecs, arg.IdleSecs, arg.EventID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RevokeEventSessionsRow{}
+	for rows.Next() {
+		var i RevokeEventSessionsRow
+		if err := rows.Scan(&i.SessionID, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeSession = `-- name: RevokeSession :many
 
 WITH gone AS (DELETE FROM sessions WHERE id = $3 RETURNING id, user_id, created_at, last_seen)
@@ -238,6 +357,56 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) ([
 	items := []RevokeSessionRow{}
 	for rows.Next() {
 		var i RevokeSessionRow
+		if err := rows.Scan(&i.SessionID, &i.ExpiresAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeUserEventSessions = `-- name: RevokeUserEventSessions :many
+WITH gone AS (DELETE FROM sessions WHERE sessions.user_id = $3 AND sessions.event_id = $4::uuid RETURNING id, user_id, created_at, last_seen)
+INSERT
+INTO session_revocations (session_id, user_id, expires_at)
+SELECT id,
+       user_id,
+       LEAST(created_at + make_interval(secs => $1::float8),
+             last_seen + make_interval(secs => $2::float8) + interval '1 minute')
+FROM gone
+RETURNING session_id, expires_at
+`
+
+type RevokeUserEventSessionsParams struct {
+	AbsoluteSecs float64   `json:"absolute_secs"`
+	IdleSecs     float64   `json:"idle_secs"`
+	OwnerID      uuid.UUID `json:"owner_id"`
+	EventID      uuid.UUID `json:"event_id"`
+}
+
+type RevokeUserEventSessionsRow struct {
+	SessionID uuid.UUID `json:"session_id"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// The event-only sessions of one person at one event; their normal sessions stay.
+func (q *Queries) RevokeUserEventSessions(ctx context.Context, arg RevokeUserEventSessionsParams) ([]RevokeUserEventSessionsRow, error) {
+	rows, err := q.db.Query(ctx, revokeUserEventSessions,
+		arg.AbsoluteSecs,
+		arg.IdleSecs,
+		arg.OwnerID,
+		arg.EventID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RevokeUserEventSessionsRow{}
+	for rows.Next() {
+		var i RevokeUserEventSessionsRow
 		if err := rows.Scan(&i.SessionID, &i.ExpiresAt); err != nil {
 			return nil, err
 		}
