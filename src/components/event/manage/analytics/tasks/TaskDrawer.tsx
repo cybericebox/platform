@@ -9,6 +9,9 @@ import {EventLoadError} from "@/components/event/EventLoadError";
 import {EventLoading} from "@/components/event/EventLoading";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {ManageTable, type ManageTableState} from "@/components/event/manage/ManageTable";
+import {SortHeader} from "@/components/event/manage/TableFilters";
+import {sortRows, type TableSort} from "@/components/event/manage/tableFilterModel";
+import {useTableState} from "@/components/event/manage/useTableState";
 import {t} from "@/i18n/t";
 import type {ChartState} from "../analyticsModel";
 import {AnalyticsChart} from "../AnalyticsChart";
@@ -47,6 +50,11 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
     const chartState: ChartState = detailHasActivity(detail) ? "ready" : "empty";
     const failedState: ManageTableState = detail.FailedTeams.length === 0 ? "empty" : "ready";
     const wrongState: ManageTableState = wrong.isPending ? "loading" : !wrong.data ? "error" : wrong.data.Answers.length === 0 ? "empty" : "ready";
+    const failed = useTableState([], {key: "order", desc: false}, {prefix: "failed."});
+    const answers = useTableState([], {key: "order", desc: false}, {prefix: "wrong."});
+    const failedRows = sortRows(detail.FailedTeams, failed.sort, (team, key) => key === "team" ? team.TeamName : key === "attempts" ? team.Attempts : key === "last" ? Date.parse(team.LastAttemptAt) : key === "hints" ? team.HintsOpened : null);
+    const answerRows = sortRows(wrong.data?.Answers ?? [], answers.sort, (answer, key) => key === "answer" ? answer.Answer : key === "attempts" ? answer.Attempts : key === "teams" ? answer.Teams : key === "last" ? Date.parse(answer.LastAt) : null);
+    const head = (table: {sort: TableSort; setSort: (sort: TableSort) => void}, column: string, label: string, numeric = false) => <SortHeader columnKey={column} label={label} numeric={numeric} sort={table.sort} onSort={table.setSort} />;
     return <>
         <AnalyticsStatGrid label={t("manage.analytics.tasks.detail.stats")}>
             <AnalyticsStat label={t("manage.analytics.tasks.col.tried")} value={number.format(task.TeamsTried)} note={t("manage.analytics.tasks.detail.attemptsNote", {attempts: number.format(task.Attempts)})} hint={t("manage.analytics.tasks.col.triedHint")} />
@@ -73,14 +81,14 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.failed")}>
             <h3>{t("manage.analytics.tasks.detail.failed")}<HelpButton label={t("manage.analytics.tasks.detail.failed")} hint={t("manage.analytics.tasks.detail.failedHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
+                <ManageTable cards event={event} state={failedState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.failedEmpty")} errorMessage={t("manage.analytics.tasks.detail.loadFailed")} onRetry={() => undefined}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.team")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.attempts")}</th>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.lastAttempt")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.detail.col.hints")}</th>
+                        {head(failed, "team", t("manage.analytics.tasks.detail.col.team"))}
+                        {head(failed, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
+                        {head(failed, "last", t("manage.analytics.tasks.detail.col.lastAttempt"))}
+                        {head(failed, "hints", t("manage.analytics.tasks.detail.col.hints"), true)}
                     </tr>}>
-                    <tbody>{detail.FailedTeams.map(team => <tr key={team.TeamID}>
+                    <tbody>{failedRows.map(team => <tr key={team.TeamID}>
                         <td>{team.TeamName}</td>
                         <td className="ib-num">{number.format(team.Attempts)}</td>
                         <td className="event-manage-table__nowrap"><time dateTime={team.LastAttemptAt}>{stamp.format(new Date(team.LastAttemptAt))}</time></td>
@@ -93,14 +101,14 @@ function Body({detail, eventID, period}: {detail: AnalyticsTaskDetail; eventID: 
         {sensitive && <section className="event-analytics-drawer__section" aria-label={t("manage.analytics.tasks.detail.wrong")}>
             <h3>{t("manage.analytics.tasks.detail.wrong")}<HelpButton label={t("manage.analytics.tasks.detail.wrong")} hint={t("manage.analytics.tasks.detail.wrongHint")} /></h3>
             <div className="event-analytics-tasks__table event-analytics-tasks__table--drawer">
-                <ManageTable event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
+                <ManageTable cards event={event} state={wrongState} loadingLabel={t("manage.analytics.tasks.detail.loading")} emptyMessage={t("manage.analytics.tasks.detail.wrongEmpty")} errorMessage={t("manage.analytics.tasks.detail.wrongFailed")} onRetry={() => void wrong.refetch()} error={wrong.error}
                     head={<tr>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.answer")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.col.attempts")}</th>
-                        <th scope="col" className="ib-num">{t("manage.analytics.tasks.detail.col.teams")}</th>
-                        <th scope="col">{t("manage.analytics.tasks.detail.col.lastAt")}</th>
+                        {head(answers, "answer", t("manage.analytics.tasks.detail.col.answer"))}
+                        {head(answers, "attempts", t("manage.analytics.tasks.col.attempts"), true)}
+                        {head(answers, "teams", t("manage.analytics.tasks.detail.col.teams"), true)}
+                        {head(answers, "last", t("manage.analytics.tasks.detail.col.lastAt"))}
                     </tr>}>
-                    <tbody>{(wrong.data?.Answers ?? []).map(answer => <tr key={answer.Answer}>
+                    <tbody>{answerRows.map(answer => <tr key={answer.Answer}>
                         <td className="ib-num">{answer.Answer}</td>
                         <td className="ib-num">{number.format(answer.Attempts)}</td>
                         <td className="ib-num">{number.format(answer.Teams)}</td>

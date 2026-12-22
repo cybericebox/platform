@@ -4288,7 +4288,6 @@
   "manage.analytics.tasks.filter.mismatch": "Mismatches only",
   "manage.analytics.tasks.filter.group": "Group",
   "manage.analytics.tasks.filter.verdict": "Difficulty rating",
-  "manage.analytics.tasks.filter.reset": "Reset",
   "manage.analytics.tasks.search": "Search tasks",
   "manage.analytics.tasks.expected": "Expected solve rate: {min}–{max}",
   "manage.analytics.tasks.points": "{points} points",

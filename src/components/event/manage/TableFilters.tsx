@@ -105,7 +105,7 @@ export function TableToolbar({table, specs, searchLabel, children}: {table: Retu
 }
 
 // A sortable column header: click toggles asc/desc, aria-sort reflects it.
-export function SortHeader({columnKey, label, sort, onSort, sortable = true, numeric = false, className, children}: {columnKey: string; label: string; sort: TableSort; onSort: (sort: TableSort) => void; sortable?: boolean; numeric?: boolean; className?: string; children?: ReactNode}) {
+export function SortHeader({columnKey, label, sort, onSort, sortable = true, numeric = false, className, children}: {columnKey: string; label: ReactNode; sort: TableSort; onSort: (sort: TableSort) => void; sortable?: boolean; numeric?: boolean; className?: string; children?: ReactNode}) {
     const classes = [numeric ? "ib-num" : "", className ?? ""].filter(Boolean).join(" ") || undefined;
     if (!sortable) return <th scope="col" className={classes}>{label}{children}</th>;
     const active = sort.key === columnKey;

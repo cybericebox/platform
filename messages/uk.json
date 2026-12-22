@@ -4288,7 +4288,6 @@
   "manage.analytics.tasks.filter.mismatch": "Лише розбіжності",
   "manage.analytics.tasks.filter.group": "Група",
   "manage.analytics.tasks.filter.verdict": "Оцінка складності",
-  "manage.analytics.tasks.filter.reset": "Скинути",
   "manage.analytics.tasks.search": "Пошук завдання",
   "manage.analytics.tasks.expected": "Очікувана частка розвʼязань: {min}–{max}",
   "manage.analytics.tasks.points": "{points} балів",
