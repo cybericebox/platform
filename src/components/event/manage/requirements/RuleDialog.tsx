@@ -39,6 +39,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
     const [subject, setSubject] = useState<Subject>("person");
     const [deadline, setDeadline] = useState("");
     const [afterDeadline, setAfterDeadline] = useState<"mark" | "block">("mark");
+    const [remind, setRemind] = useState(false);
     const [future, setFuture] = useState(true);
     const [touched, setTouched] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -64,7 +65,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
         }
         return {
             Trigger: trigger, Audience: audience, // A window or a banner can be closed: what the form blocks stays blocked by the server.
-            Presentation: presentation, Dismissible: true, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline,
+            Presentation: presentation, Dismissible: true, Gates: held, Review: review, Subject: subject, AfterDeadline: afterDeadline, ...(deadline && remind ? {Remind: true} : {}),
             ...(trigger === "at_time" ? {At: isoOf(at)} : {}), ...(deadline ? {Deadline: isoOf(deadline)} : {}),
         };
     }
@@ -132,6 +133,7 @@ export function RuleDialog({eventID, formID, running, teamEvent, onClose, onCrea
                 <EventDateTimePicker id="rule-deadline" ariaLabel={t("manage.requirements.rule.deadline")} value={deadline} onChange={setDeadline} disabled={saving} aria-invalid={(touched && deadlineMissing) || undefined} aria-describedby={touched && deadlineMissing ? "rule-deadline-error" : undefined} />
                 {touched && deadlineMissing && <p id="rule-deadline-error" className="event-manage-validation" role="alert">{t("manage.requirements.rule.deadlineRequired")}</p>}</div>
             {deadline && radio("rule-after", t("manage.requirements.rule.after"), afterDeadline, ["mark", "block"] as ("mark" | "block")[], setAfterDeadline, option => t(`manage.requirements.after.${option}`))}
+            {deadline && <EventCheckbox checked={remind} onCheckedChange={setRemind} label={t("manage.requirements.rule.remind")} />}
             <EventCheckbox checked={future} onCheckedChange={setFuture} label={t("manage.requirements.rule.future")} />
             {error && <p className="event-manage-validation" role="alert">{error}</p>}
         </div>
