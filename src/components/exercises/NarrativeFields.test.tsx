@@ -6,16 +6,16 @@ import { FormProvider, useForm, type UseFormReturn } from "react-hook-form"
 
 vi.mock("@/i18n/t", () => ({ t: (key: string) => key }))
 vi.mock("@/api/client", () => ({ apiGetBlob: vi.fn() }))
-vi.mock("@/api/exercises/files", () => ({ uploadExerciseFile: vi.fn() }))
+vi.mock("@/api/exercises/files", () => ({ uploadExerciseFile: vi.fn(), uploadExerciseAttachment: vi.fn() }))
 
 import { apiGetBlob } from "@/api/client"
-import { uploadExerciseFile } from "@/api/exercises/files"
+import { uploadExerciseAttachment, uploadExerciseFile } from "@/api/exercises/files"
 import { emptyDraft, toSaveDraftInput, type DraftFormValues } from "@/lib/exerciseSchemas"
 import { NarrativeFields } from "./NarrativeFields"
 
 let form: UseFormReturn<DraftFormValues>
 function Harness({ cover = "", readOnly = false }: { cover?: string; readOnly?: boolean }) {
-  const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null } } })
+  const own = useForm<DraftFormValues>({ defaultValues: { ...emptyDraft(), Narrative: { Cover: cover, Story: null, Files: [] } } })
   useEffect(() => { form = own }, [own])
   return <FormProvider {...own}><NarrativeFields draftForm={own} disabled={false} readOnly={readOnly} name="Трафік Пекіну" /></FormProvider>
 }
@@ -34,7 +34,7 @@ describe("the module's cover and story", () => {
     render(<Harness />)
     pick("image/gif")
     expect((await screen.findByRole("img", { name: "ed.a.general.cover.alt" })).getAttribute("src")).toBe("blob:cover")
-    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: "c1", Story: null })
+    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: "c1", Story: null, Files: [] })
   })
 
   it("refuses another type and a big picture beside the field, without uploading", () => {
@@ -53,12 +53,12 @@ describe("the module's cover and story", () => {
     const buttons = await screen.findAllByRole("button", { name: "ed.a.general.cover.remove" })
     fireEvent.click(buttons[buttons.length - 1])
     await waitFor(() => expect(form.getValues("Narrative.Cover")).toBe(""))
-    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: null, Story: null })
+    expect(toSaveDraftInput(form.getValues()).Narrative).toEqual({ CoverFileID: null, Story: null, Files: [] })
   })
 
   it("an empty document is no story", () => {
-    const draft = { ...emptyDraft(), Narrative: { Cover: "", Story: { root: { type: "root", children: [{ type: "paragraph", children: [] }] } } } }
-    expect(toSaveDraftInput(draft).Narrative).toEqual({ CoverFileID: null, Story: null })
+    const draft = { ...emptyDraft(), Narrative: { Cover: "", Files: [], Story: { root: { type: "root", children: [{ type: "paragraph", children: [] }] } } } }
+    expect(toSaveDraftInput(draft).Narrative).toEqual({ CoverFileID: null, Story: null, Files: [] })
   })
 
   it("shows the drawn cover until a picture is uploaded", async () => {
@@ -71,10 +71,20 @@ describe("the module's cover and story", () => {
     expect(screen.queryByTestId("auto-cover")).toBeNull()
   })
 
+  it("holds the files of the whole module and saves their names and ids", async () => {
+    vi.mocked(uploadExerciseAttachment).mockResolvedValue({ FileID: "f1", Name: "map.pdf", Size: 10 })
+    render(<Harness />)
+    fireEvent.change(screen.getByTestId("attachment-file-input"), { target: { files: [new File(["x"], "map.pdf")] } })
+    await waitFor(() => expect(toSaveDraftInput(form.getValues()).Narrative?.Files).toEqual([{ FileID: "f1", Name: "map.pdf" }]))
+    expect(screen.getByTestId("attachment-row")).toBeTruthy()
+  })
+
   it("reads without controls", () => {
     render(<Harness readOnly />)
     expect(screen.getByText("ed.a.general.cover.auto")).toBeTruthy()
     expect(screen.getByText("ed.a.general.story.empty")).toBeTruthy()
+    expect(screen.getByText("ed.a.general.files.empty")).toBeTruthy()
+    expect(screen.queryByTestId("attachment-file-input")).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.a.general.cover.upload" })).toBeNull()
   })
 })

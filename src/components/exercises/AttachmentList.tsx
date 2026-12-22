@@ -99,17 +99,19 @@ function FileRow({ file, index, others, editing, onEdit, onRename, onRemove }: {
   </li>
 }
 
-export const AttachmentList = forwardRef<AttachmentListHandle, {
-  variantIndex: number
-  taskIndex: number
-  disabled: boolean
-}>(function AttachmentList({
+/** Where the list lives: the files of a task, or those of the whole module (with its own label and help). */
+type AttachmentPlace =
+  | { variantIndex: number; taskIndex: number; module?: false }
+  | { module: true; variantIndex?: never; taskIndex?: never }
+
+export const AttachmentList = forwardRef<AttachmentListHandle, AttachmentPlace & { disabled: boolean }>(function AttachmentList({
   variantIndex,
   taskIndex,
+  module,
   disabled,
 }, ref) {
   const { control, getValues, setValue } = useFormContext<DraftFormValues>()
-  const name = `Variants.${variantIndex}.Tasks.${taskIndex}.Attachments` as const
+  const name = module ? "Narrative.Files" as const : `Variants.${variantIndex}.Tasks.${taskIndex}.Attachments` as const
   const { fields, remove } = useFieldArray({ control, name })
   const files = useWatch({ control, name }) ?? []
   const exerciseId = useExerciseId()
@@ -129,7 +131,7 @@ export const AttachmentList = forwardRef<AttachmentListHandle, {
     setFailedFile(null)
     try {
       const uploaded = await uploadExerciseAttachment(exerciseId, file, setProgress)
-      const next = [...getValues(name), { FileID: uploaded.FileID, Name: uploaded.Name }]
+      const next = [...(getValues(name) ?? []), { FileID: uploaded.FileID, Name: uploaded.Name }]
       setValue(name, next, { shouldDirty: true })
       // The new file opens in rename mode: its name can be fixed at once.
       setEditing(next.length - 1)
@@ -170,7 +172,9 @@ export const AttachmentList = forwardRef<AttachmentListHandle, {
         void uploadAll(Array.from(event.dataTransfer.files ?? []))
       }}>
       <div className="subtask-section-title">
-        <FieldLabel as="span" text={t("ed.b.files")} help={{ intro: t("ed.b.files.help"), default: t("ed.b.files.default") }} />
+        <FieldLabel as={module && disabled ? "h3" : "span"} text={t(module ? "ed.a.general.files.label" : "ed.b.files")} help={module
+          ? { intro: t("ed.a.general.files.helpIntro"), default: t("ed.a.general.files.helpDefault") }
+          : { intro: t("ed.b.files.help"), default: t("ed.b.files.default") }} />
         {!disabled && <input ref={fileRef} data-testid="attachment-file-input" type="file" multiple className="hidden" onChange={onPicked} />}
       </div>
 
@@ -183,6 +187,7 @@ export const AttachmentList = forwardRef<AttachmentListHandle, {
           <Upload aria-hidden="true" className="h-4 w-4" />
           <span>{t(dropping ? "admin.exFiles.dropHere" : "ed.b.files.drop")}</span>
         </button>)}
+      {module && disabled && fields.length === 0 && <p className="general-read-value general-read-box" data-read-field><span className="text-muted-foreground">{t("ed.a.general.files.empty")}</span></p>}
       {fields.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {fields.map((field, ai) => disabled
