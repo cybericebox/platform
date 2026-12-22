@@ -6348,5 +6348,20 @@
   "manage.fairplay.openCase": "Open a case",
   "manage.fairplay.opening": "Opening…",
   "manage.fairplay.goToCase": "Go to the case",
-  "manage.fairplay.caseOpenFailed": "Could not open the case"
+  "manage.fairplay.caseOpenFailed": "Could not open the case",
+  "forms.state.submitted": "Waiting for review",
+  "forms.state.returned": "Returned for rework",
+  "forms.state.overdue": "Overdue",
+  "forms.deadline": "Until {date}",
+  "forms.blocksNow": "Limits access until it is done",
+  "forms.returnedBy": "Returned by the organiser:",
+  "forms.waits.title": "The answer is being reviewed",
+  "forms.waits.body": "The organiser is checking your answer. If needed, it will be returned with an explanation.",
+  "forms.alreadySent": "The answer is already sent or accepted.",
+  "forms.sensitiveRetention.one": "Deleted {count} day after the event",
+  "forms.sensitiveRetention.few": "Deleted {count} days after the event",
+  "forms.sensitiveRetention.many": "Deleted {count} days after the event",
+  "forms.backToList": "Back to the forms",
+  "forms.deadlineToday": "Today until {time}",
+  "forms.deadlineTomorrow": "Tomorrow until {time}"
 }
