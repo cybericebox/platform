@@ -83,7 +83,7 @@ func (u *AuthUseCase) registerOrNotify(ctx context.Context, emailAddr, returnTo 
 // issueSetupLink issues a single-use setup token for an incomplete account living ttl (<= 0: the
 // default) and returns the setup link (with return_to when returnTo is non-empty). It sends nothing.
 func (u *AuthUseCase) issueSetupLink(ctx context.Context, userID uuid.UUID, ttl time.Duration, returnTo string) (string, error) {
-	setupToken, err := u.setupTokens.GenerateSetupToken(ctx, userID, ttl)
+	setupToken, err := u.setupTokens.GenerateProvenSetupToken(ctx, userID, ttl)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +159,7 @@ func (u *AuthUseCase) CompleteRegistration(
 	redirect string,
 	meta authModel.SessionMetadata,
 ) (sessionCookie, code string, err error) {
-	userID, err := u.setupTokens.Verify(ctx, setupToken)
+	userID, linkProven, err := u.setupTokens.VerifyWithProof(ctx, setupToken)
 	if err != nil {
 		return "", "", err
 	}
@@ -180,6 +180,9 @@ func (u *AuthUseCase) CompleteRegistration(
 	// so the CompleteSetup/ChangeRole touches can't leak into the guard.
 	tokenUserGone := authModel.ErrInvalidToken.WithError(errors.New("complete-registration: user behind setup token no longer exists")).Err()
 	user, err := u.mutateUserReturning(ctx, userID, tokenUserGone, func(user *userModel.User) error {
+		// The address was proven before this set-up (the provider verified it, an admin invited it) or the link itself proves it
+		// (it went to the mailbox); read before CompleteSetup, which confirms the address for any link.
+		addressProven := linkProven || user.EmailConfirmed
 		// Every setup invariant (already-complete, ToS, login method) lives on the
 		// entity; the provider lookup runs lazily only when no password was set.
 		if err := user.CompleteSetup(firstName, lastName, hashedPassword, acceptedDocuments, u.cfg.RequiredDocuments(), func() (bool, error) {
@@ -187,7 +190,9 @@ func (u *AuthUseCase) CompleteRegistration(
 		}, time.Now()); err != nil {
 			return err
 		}
-		if u.isDesignatedSuperAdmin(user.Email) {
+		// The designated super admin role goes only with a proven address, whatever kind of link finished the set-up: a link that
+		// somebody else handed over proves nothing about the mailbox, and a role must never follow the address alone.
+		if addressProven && u.isDesignatedSuperAdmin(user.Email) {
 			return user.ChangeRole(rbac.RoleSuperAdmin, time.Now())
 		}
 		return nil
