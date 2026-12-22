@@ -11290,6 +11290,56 @@ const docTemplate = `{
                 }
             }
         },
+        "/events/{id}/manage/fairplay/tasks": {
+            "get": {
+                "description": "A case names a task by its id; the page of the jury shows the name and needs no other part of the panel for it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "The names of the tasks of the event, for the page of fair play",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/event.fairPlayTaskResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/fairplay/timeline": {
             "get": {
                 "description": "For the page of a case and for any two teams of the event a person chose: the time each solved a task, the wrong answers sent and the difference. Computed when asked; nothing is kept.",
@@ -38413,6 +38463,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "TeamName": {
+                    "type": "string"
+                }
+            }
+        },
+        "event.fairPlayTaskResponse": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "string"
+                },
+                "Name": {
                     "type": "string"
                 }
             }

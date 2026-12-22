@@ -3269,6 +3269,13 @@ definitions:
       TeamName:
         type: string
     type: object
+  event.fairPlayTaskResponse:
+    properties:
+      ID:
+        type: string
+      Name:
+        type: string
+    type: object
   event.fairPlayTeamResponse:
     properties:
       ID:
@@ -23969,6 +23976,37 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Open a case from a report
+      tags:
+      - events
+  /events/{id}/manage/fairplay/tasks:
+    get:
+      description: A case names a task by its id; the page of the jury shows the name
+        and needs no other part of the panel for it.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/event.fairPlayTaskResponse'
+                  type: array
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: The names of the tasks of the event, for the page of fair play
       tags:
       - events
   /events/{id}/manage/fairplay/timeline:
