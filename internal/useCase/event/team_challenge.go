@@ -133,6 +133,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		teamID = submitAccess.TeamID
 		// One rule for every path, judged at the request time: a submission received before a part closes is rated
 		// even when it is processed after, and one received after the event finished is refused before any lock.
+		// ReceivedAt is stamped when the request arrived on this process while the board shows the part by the clock of the
+		// database: the two hosts keep time by NTP, so a part opens for the answer and for the display within a second of
+		// each other (not enforced here).
 		decision, _, decideErr := submitAccess.task(txCtx, challengeID)
 		if decideErr != nil {
 			return SubmitChallengeResult{}, decideErr

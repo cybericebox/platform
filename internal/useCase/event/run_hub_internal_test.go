@@ -68,3 +68,47 @@ func TestRunHubOnePollerPerEvent(t *testing.T) {
 		t.Fatal("the topic must be gone")
 	}
 }
+
+// A read of one event that hangs stops that event only: another event subscribes and gets its signals meanwhile.
+func TestRunHubSlowReadOfOneEventDoesNotBlockOthers(t *testing.T) {
+	slow, fast := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	release := make(chan struct{})
+	hub := newRunHub(func(ctx context.Context, id uuid.UUID) (RunSignal, error) {
+		if id == slow {
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return RunSignal{}, ctx.Err()
+			}
+		}
+		return RunSignal{Revision: "x", ServerNow: time.Now()}, nil
+	})
+	hub.interval = 10 * time.Millisecond
+	started := make(chan struct{})
+	go func() {
+		close(started)
+		_, _, leave, err := hub.Subscribe(context.Background(), slow)
+		if err == nil {
+			leave()
+		}
+	}()
+	<-started
+	time.Sleep(50 * time.Millisecond)
+	done := make(chan error, 1)
+	go func() {
+		_, _, leave, err := hub.Subscribe(context.Background(), fast)
+		if err == nil {
+			leave()
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("a hanging read of one event blocked the subscription of another")
+	}
+	close(release)
+}

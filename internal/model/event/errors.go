@@ -176,6 +176,14 @@ var (
 	ErrEventStageKindUnsupported = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("This type of part is not available yet").WithDetailCode(89)
 	// ErrEventRunBusy: another decision holds the resource calendar; nothing was written, try again.
+	// ErrEventStageTeamsUnknown: some of the given teams are not teams of the event (or are the moderators' own); the answer
+	// carries how many. Nothing was written.
+	ErrEventStageTeamsUnknown = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("Some of the teams are not teams of this event").WithDetailCode(92)
+	// ErrEventStageTeamsConfirm: the change takes the part away from teams in the middle of the game; the answer lists how
+	// many and which (at most 20). Send it again with the confirmation. Nothing was written.
+	ErrEventStageTeamsConfirm = err.ErrConflict.WithObjectCode(model.EventObjectCode).
+					WithMessage("Teams would lose the open part: confirm the change").WithDetailCode(93)
 	ErrEventRunBusy = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 			WithMessage("The calendar is busy with another start: try again").WithDetailCode(91)
 	// ErrEventRunNoCapacity: the laboratory cannot hold the machines for the longer window.

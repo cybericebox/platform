@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventStageRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
@@ -22,7 +23,9 @@ type StageTeamView struct {
 	Name    string
 	AddedAt time.Time
 	AddedBy *uuid.UUID
-	Reason  string
+	// ReasonCode is manual | took_part | all_of_part (the screen translates it); Note is the organizer's own text.
+	ReasonCode string
+	Note       string
 }
 
 // StageTeamsView is who takes part in a part.
@@ -38,7 +41,10 @@ type StageTeamsView struct {
 type SetStageTeamsInput struct {
 	Mode    eventModel.ParticipantsMode
 	TeamIDs []uuid.UUID
-	Reason  string
+	// Note is the organizer's own text kept beside the teams.
+	Note string
+	// Confirm accepts that teams lose a part that is open now; without it such a change is refused with the list.
+	Confirm bool
 }
 
 // CopyStageTeamsInput fills the list of a part from another part: the teams that took part in it (sent an answer to one of
@@ -46,6 +52,8 @@ type SetStageTeamsInput struct {
 type CopyStageTeamsInput struct {
 	FromPartID   uuid.UUID
 	TookPartOnly bool
+	Note         string
+	Confirm      bool
 }
 
 func (u *EventUseCase) stageTeamsView(ctx context.Context, repo *eventStageRepo.Repository, eventID uuid.UUID, stage eventModel.Stage) (StageTeamsView, error) {
@@ -55,7 +63,7 @@ func (u *EventUseCase) stageTeamsView(ctx context.Context, repo *eventStageRepo.
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of a part").Err()
 	}
 	for _, c := range chosen {
-		view.Teams = append(view.Teams, StageTeamView{TeamID: c.ID, Name: c.Name, AddedAt: c.AddedAt, AddedBy: c.AddedBy, Reason: c.Reason})
+		view.Teams = append(view.Teams, StageTeamView{TeamID: c.ID, Name: c.Name, AddedAt: c.AddedAt, AddedBy: c.AddedBy, ReasonCode: c.ReasonCode, Note: c.Note})
 	}
 	in, err := repo.TeamsIn(ctx, eventID, stage.ID)
 	if err != nil {
@@ -78,16 +86,26 @@ func (u *EventUseCase) GetStageTeams(ctx context.Context, eventID, stageID uuid.
 	return u.stageTeamsView(ctx, repo, eventID, stage)
 }
 
+// stageTeamsChoice is what a request decides: the mode, the teams, why.
+type stageTeamsChoice struct {
+	mode       eventModel.ParticipantsMode
+	teams      []uuid.UUID
+	reasonCode string
+	note       string
+	confirm    bool
+}
+
 // SetStageTeams chooses who takes part in a part. A closed part keeps its list (its history); the lab access follows at once.
+// Teams that are not teams of the event are refused with their number; teams that would lose an open part need Confirm.
 func (u *EventUseCase) SetStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in SetStageTeamsInput, by uuid.UUID) (StageTeamsView, error) {
-	return u.writeStageTeams(ctx, eventID, stageID, by, func(_ context.Context, _ *eventStageRepo.Repository) (eventModel.ParticipantsMode, []uuid.UUID, string, error) {
+	return u.writeStageTeams(ctx, eventID, stageID, by, func(_ context.Context, _ *eventStageRepo.Repository) (stageTeamsChoice, error) {
 		if in.Mode != eventModel.ParticipantsEverybody && in.Mode != eventModel.ParticipantsChosen {
-			return 0, nil, "", eventModel.ErrEventStageInvalid.Err()
+			return stageTeamsChoice{}, eventModel.ErrEventStageInvalid.Err()
 		}
 		if in.Mode == eventModel.ParticipantsEverybody {
-			return in.Mode, nil, "", nil
+			return stageTeamsChoice{mode: in.Mode, reasonCode: "manual", confirm: true}, nil
 		}
-		return in.Mode, in.TeamIDs, in.Reason, nil
+		return stageTeamsChoice{mode: in.Mode, teams: in.TeamIDs, reasonCode: "manual", note: in.Note, confirm: in.Confirm}, nil
 	})
 }
 
@@ -96,35 +114,35 @@ func (u *EventUseCase) CopyStageTeams(ctx context.Context, eventID, stageID uuid
 	if in.FromPartID == stageID {
 		return StageTeamsView{}, eventModel.ErrEventStageInvalid.Err()
 	}
-	return u.writeStageTeams(ctx, eventID, stageID, by, func(ctx context.Context, repo *eventStageRepo.Repository) (eventModel.ParticipantsMode, []uuid.UUID, string, error) {
+	return u.writeStageTeams(ctx, eventID, stageID, by, func(ctx context.Context, repo *eventStageRepo.Repository) (stageTeamsChoice, error) {
 		if _, err := repo.Get(ctx, eventID, in.FromPartID); err != nil {
 			if repositoryTools.IsObjectNotFoundError(err) {
-				return 0, nil, "", eventModel.ErrEventStageNotFound.Err()
+				return stageTeamsChoice{}, eventModel.ErrEventStageNotFound.Err()
 			}
-			return 0, nil, "", model.ErrPlatform.WithError(err).WithMessage("Failed to get the source part").Err()
+			return stageTeamsChoice{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the source part").Err()
 		}
 		var teams []eventStageRepo.TeamRef
 		var err error
-		reason := "everybody the part includes"
+		code := "all_of_part"
 		if in.TookPartOnly {
 			teams, err = repo.TookPart(ctx, eventID, in.FromPartID)
-			reason = "took part in the previous part"
+			code = "took_part"
 		} else {
 			teams, err = repo.TeamsIn(ctx, eventID, in.FromPartID)
 		}
 		if err != nil {
-			return 0, nil, "", model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the source part").Err()
+			return stageTeamsChoice{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list the teams of the source part").Err()
 		}
 		ids := make([]uuid.UUID, 0, len(teams))
 		for _, t := range teams {
 			ids = append(ids, t.ID)
 		}
-		return eventModel.ParticipantsChosen, ids, reason, nil
+		return stageTeamsChoice{mode: eventModel.ParticipantsChosen, teams: ids, reasonCode: code, note: in.Note, confirm: in.Confirm}, nil
 	})
 }
 
 func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by uuid.UUID,
-	choose func(context.Context, *eventStageRepo.Repository) (eventModel.ParticipantsMode, []uuid.UUID, string, error),
+	choose func(context.Context, *eventStageRepo.Repository) (stageTeamsChoice, error),
 ) (StageTeamsView, error) {
 	if u.uow == nil {
 		return StageTeamsView{}, model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
@@ -151,18 +169,43 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 		}
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get the part").Err()
 	}
-	if stage.State(now) == eventModel.StageClosed {
+	state := stage.State(now)
+	if state == eventModel.StageClosed {
 		return StageTeamsView{}, eventModel.ErrEventStageClosedLocked.Err()
 	}
-	mode, teams, reason, err := choose(txCtx, repo)
+	choice, err := choose(txCtx, repo)
 	if err != nil {
 		return StageTeamsView{}, err
 	}
-	teams = slices.Compact(slices.SortedFunc(slices.Values(teams), func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) }))
-	if err = repo.ReplaceTeams(txCtx, eventID, stageID, mode, teams, by, reason, now); err != nil {
+	teams := slices.Compact(slices.SortedFunc(slices.Values(choice.teams), func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) }))
+	// Teams that lose a part that is open now lose its tasks and machines in the middle of the game: say who, ask first.
+	if state == eventModel.StageOpen && !choice.confirm {
+		before, listErr := repo.TeamsIn(txCtx, eventID, stageID)
+		if listErr != nil {
+			return StageTeamsView{}, model.ErrPlatform.WithError(listErr).WithMessage("Failed to list the teams of the part").Err()
+		}
+		var losing []string
+		count := 0
+		for _, t := range before {
+			if choice.mode == eventModel.ParticipantsChosen && !slices.Contains(teams, t.ID) {
+				count++
+				if len(losing) < 20 {
+					losing = append(losing, t.Name)
+				}
+			}
+		}
+		if count > 0 {
+			return StageTeamsView{}, eventModel.ErrEventStageTeamsConfirm.WithPublicContext("teams", count).WithPublicContext("names", losing).Err()
+		}
+	}
+	added, err := repo.ReplaceTeams(txCtx, eventID, stageID, choice.mode, teams, by, choice.reasonCode, choice.note, now)
+	if err != nil {
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to write the teams of a part").Err()
 	}
-	stage.ParticipantsMode = mode
+	if unknown := len(teams) - int(added); unknown > 0 {
+		return StageTeamsView{}, eventModel.ErrEventStageTeamsUnknown.WithPublicContext("unknown", unknown).Err()
+	}
+	stage.ParticipantsMode = choice.mode
 	view, err := u.stageTeamsView(txCtx, repo, eventID, stage)
 	if err != nil {
 		return StageTeamsView{}, err
@@ -170,9 +213,10 @@ func (u *EventUseCase) writeStageTeams(ctx context.Context, eventID, stageID, by
 	if err = unit.Save(); err != nil {
 		return StageTeamsView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save the teams of a part").Err()
 	}
-	// who may reach the machines changed: the lab access follows now, not at the next boundary
-	if err = u.requestStageSyncs(context.WithoutCancel(ctx), eventID); err != nil {
-		return StageTeamsView{}, err
+	// who may reach the machines changed: the lab access follows now. The change is committed, so a failure here is not the
+	// caller's: it is logged and the background sync repeats it.
+	if syncErr := u.requestStageSyncs(context.WithoutCancel(ctx), eventID); syncErr != nil {
+		log.Error().Err(syncErr).Str("event_id", eventID.String()).Msg("Teams of a part changed, the lab access sync is not requested yet: the sync repeats it")
 	}
 	return view, nil
 }

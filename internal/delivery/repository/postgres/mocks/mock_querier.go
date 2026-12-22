@@ -134,11 +134,12 @@ func (mr *MockQuerierMockRecorder) AddErrorNotificationTarget(ctx, arg any) *gom
 }
 
 // AddEventStageTeams mocks base method.
-func (m *MockQuerier) AddEventStageTeams(ctx context.Context, arg postgres.AddEventStageTeamsParams) error {
+func (m *MockQuerier) AddEventStageTeams(ctx context.Context, arg postgres.AddEventStageTeamsParams) (int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AddEventStageTeams", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // AddEventStageTeams indicates an expected call of AddEventStageTeams.

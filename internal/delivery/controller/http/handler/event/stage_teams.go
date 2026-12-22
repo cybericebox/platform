@@ -17,7 +17,9 @@ type stageTeamResponse struct {
 	Name    string     `json:"Name"`
 	AddedAt time.Time  `json:"AddedAt"`
 	AddedBy *uuid.UUID `json:"AddedBy" extensions:"x-nullable"`
-	Reason  string     `json:"Reason"`
+	// ReasonCode: manual | took_part | all_of_part (translated by the screen); Note is the organizer's own text.
+	ReasonCode string `json:"ReasonCode"`
+	Note       string `json:"Note"`
 }
 
 type stageTeamsResponse struct {
@@ -31,19 +33,23 @@ type stageTeamsResponse struct {
 type setStageTeamsRequest struct {
 	Mode    int16       `json:"Mode"`
 	TeamIDs []uuid.UUID `json:"TeamIDs"`
-	Reason  string      `json:"Reason"`
+	Note    string      `json:"Note"`
+	// Confirm accepts that teams lose a part that is open now; without it the answer is 409 stage_teams_confirm with the teams.
+	Confirm bool `json:"Confirm"`
 }
 
 type copyStageTeamsRequest struct {
 	FromPartID uuid.UUID `json:"FromPartID"`
 	// TookPartOnly: only the teams that sent an answer in the source part; otherwise every team it includes.
-	TookPartOnly bool `json:"TookPartOnly"`
+	TookPartOnly bool   `json:"TookPartOnly"`
+	Note         string `json:"Note"`
+	Confirm      bool   `json:"Confirm"`
 }
 
 func toStageTeamsResponse(v eventUseCase.StageTeamsView) stageTeamsResponse {
 	out := stageTeamsResponse{Mode: int16(v.Mode), Count: v.Count, Teams: make([]stageTeamResponse, 0, len(v.Teams))}
 	for _, t := range v.Teams {
-		out.Teams = append(out.Teams, stageTeamResponse{TeamID: t.TeamID, Name: t.Name, AddedAt: t.AddedAt, AddedBy: t.AddedBy, Reason: t.Reason})
+		out.Teams = append(out.Teams, stageTeamResponse{TeamID: t.TeamID, Name: t.Name, AddedAt: t.AddedAt, AddedBy: t.AddedBy, ReasonCode: t.ReasonCode, Note: t.Note})
 	}
 	return out
 }
@@ -95,7 +101,7 @@ func (h *Handler) setStageTeams(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.SetStageTeams(ctx, eventID, stageID, eventUseCase.SetStageTeamsInput{Mode: eventModel.ParticipantsMode(req.Mode), TeamIDs: req.TeamIDs, Reason: req.Reason}, claims.UserID)
+	v, err := h.useCase.SetStageTeams(ctx, eventID, stageID, eventUseCase.SetStageTeamsInput{Mode: eventModel.ParticipantsMode(req.Mode), TeamIDs: req.TeamIDs, Note: req.Note, Confirm: req.Confirm}, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
@@ -129,7 +135,7 @@ func (h *Handler) copyStageTeams(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.CopyStageTeams(ctx, eventID, stageID, eventUseCase.CopyStageTeamsInput{FromPartID: req.FromPartID, TookPartOnly: req.TookPartOnly}, claims.UserID)
+	v, err := h.useCase.CopyStageTeams(ctx, eventID, stageID, eventUseCase.CopyStageTeamsInput{FromPartID: req.FromPartID, TookPartOnly: req.TookPartOnly, Note: req.Note, Confirm: req.Confirm}, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

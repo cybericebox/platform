@@ -474,8 +474,23 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 	if f.boardRows(t, f.blueID) != 1 || f.boardRows(t, f.redID) != 1 {
 		t.Fatal("a part for everybody is on every board")
 	}
-	view, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsChosen, TeamIDs: []uuid.UUID{f.redID}, Reason: "finalists"}, f.ownerID)
-	if err != nil || view.Mode != eventModel.ParticipantsChosen || len(view.Teams) != 1 || view.Teams[0].TeamID != f.redID || view.Count != 1 {
+	// the part is open: taking blue out in the middle of the game needs the organizer's word, and the answer says who
+	if _, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsChosen, TeamIDs: []uuid.UUID{f.redID}}, f.ownerID); !f.is(err, eventModel.ErrEventStageTeamsConfirm.Err()) {
+		t.Fatalf("losing an open part needs a confirmation: %v", err)
+	}
+	if f.boardRows(t, f.blueID) != 1 {
+		t.Fatal("a refused change writes nothing")
+	}
+	// teams that are not of the event are refused with nothing written
+	if _, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsChosen, TeamIDs: []uuid.UUID{f.redID, uuid.Must(uuid.NewV7())}, Confirm: true}, f.ownerID); !f.is(err, eventModel.ErrEventStageTeamsUnknown.Err()) {
+		t.Fatalf("an unknown team is refused: %v", err)
+	}
+	if f.boardRows(t, f.blueID) != 1 || f.boardRows(t, f.redID) != 1 {
+		t.Fatal("a refused change writes nothing")
+	}
+	view, err := f.uc.SetStageTeams(ctx, f.eventID, part.ID, event.SetStageTeamsInput{Mode: eventModel.ParticipantsChosen, TeamIDs: []uuid.UUID{f.redID}, Note: "finalists", Confirm: true}, f.ownerID)
+	if err != nil || view.Mode != eventModel.ParticipantsChosen || len(view.Teams) != 1 || view.Teams[0].TeamID != f.redID || view.Count != 1 ||
+		view.Teams[0].ReasonCode != "manual" || view.Teams[0].Note != "finalists" {
 		t.Fatalf("chosen: %+v err=%v", view, err)
 	}
 	if f.boardRows(t, f.redID) != 1 || f.boardRows(t, f.blueID) != 0 {
@@ -509,7 +524,7 @@ func TestParts_ChosenTeamsDecideWhoSeesAPart(t *testing.T) {
 		t.Fatal(err)
 	}
 	copied, err := f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: part.ID, TookPartOnly: true}, f.ownerID)
-	if err != nil || len(copied.Teams) != 1 || copied.Teams[0].TeamID != f.redID || copied.Mode != eventModel.ParticipantsChosen {
+	if err != nil || len(copied.Teams) != 1 || copied.Teams[0].ReasonCode != "took_part" || copied.Teams[0].TeamID != f.redID || copied.Mode != eventModel.ParticipantsChosen {
 		t.Fatalf("copied: %+v err=%v", copied, err)
 	}
 	if _, err = f.uc.CopyStageTeams(ctx, f.eventID, next.ID, event.CopyStageTeamsInput{FromPartID: next.ID}, f.ownerID); !f.is(err, eventModel.ErrEventStageInvalid.Err()) {

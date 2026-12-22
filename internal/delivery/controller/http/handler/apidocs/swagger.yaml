@@ -2212,7 +2212,11 @@ definitions:
     type: object
   event.copyStageTeamsRequest:
     properties:
+      Confirm:
+        type: boolean
       FromPartID:
+        type: string
+      Note:
         type: string
       TookPartOnly:
         description: 'TookPartOnly: only the teams that sent an answer in the source
@@ -4547,9 +4551,13 @@ definitions:
     type: object
   event.setStageTeamsRequest:
     properties:
+      Confirm:
+        description: Confirm accepts that teams lose a part that is open now; without
+          it the answer is 409 stage_teams_confirm with the teams.
+        type: boolean
       Mode:
         type: integer
-      Reason:
+      Note:
         type: string
       TeamIDs:
         items:
@@ -4687,7 +4695,11 @@ definitions:
         x-nullable: true
       Name:
         type: string
-      Reason:
+      Note:
+        type: string
+      ReasonCode:
+        description: 'ReasonCode: manual | took_part | all_of_part (translated by
+          the screen); Note is the organizer''s own text.'
         type: string
       TeamID:
         type: string

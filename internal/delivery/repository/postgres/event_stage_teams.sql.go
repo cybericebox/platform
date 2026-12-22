@@ -12,36 +12,42 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-const addEventStageTeams = `-- name: AddEventStageTeams :exec
-INSERT INTO event_stage_teams (stage_id, event_id, team_id, added_by, added_at, reason)
-SELECT $1, $2, t.id, $3, $4, $5::text
+const addEventStageTeams = `-- name: AddEventStageTeams :execrows
+INSERT INTO event_stage_teams (stage_id, event_id, team_id, added_by, added_at, reason_code, note)
+SELECT $1, $2, t.id, $3, $4, $5::text, $6::text
 FROM event_teams t
 WHERE t.event_id = $2
   AND NOT t.moderators
-  AND t.id = ANY($6::uuid[])
+  AND t.id = ANY($7::uuid[])
 ON CONFLICT (stage_id, team_id) DO NOTHING
 `
 
 type AddEventStageTeamsParams struct {
-	StageID uuid.UUID     `json:"stage_id"`
-	EventID uuid.UUID     `json:"event_id"`
-	AddedBy uuid.NullUUID `json:"added_by"`
-	AddedAt time.Time     `json:"added_at"`
-	Reason  string        `json:"reason"`
-	TeamIds []uuid.UUID   `json:"team_ids"`
+	StageID    uuid.UUID     `json:"stage_id"`
+	EventID    uuid.UUID     `json:"event_id"`
+	AddedBy    uuid.NullUUID `json:"added_by"`
+	AddedAt    time.Time     `json:"added_at"`
+	ReasonCode string        `json:"reason_code"`
+	Note       string        `json:"note"`
+	TeamIds    []uuid.UUID   `json:"team_ids"`
 }
 
-// Only teams of the event, never the moderators' own team.
-func (q *Queries) AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) error {
-	_, err := q.db.Exec(ctx, addEventStageTeams,
+// Only teams of the event, never the moderators' own team; the rows written are counted, so the caller sees teams it asked for
+// that were not accepted.
+func (q *Queries) AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addEventStageTeams,
 		arg.StageID,
 		arg.EventID,
 		arg.AddedBy,
 		arg.AddedAt,
-		arg.Reason,
+		arg.ReasonCode,
+		arg.Note,
 		arg.TeamIds,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteEventStageTeams = `-- name: DeleteEventStageTeams :exec
@@ -59,7 +65,7 @@ func (q *Queries) DeleteEventStageTeams(ctx context.Context, arg DeleteEventStag
 }
 
 const listEventStageTeams = `-- name: ListEventStageTeams :many
-SELECT t.id AS team_id, t.name, st.added_at, st.added_by, st.reason
+SELECT t.id AS team_id, t.name, st.added_at, st.added_by, st.reason_code, st.note
 FROM event_stage_teams st
 JOIN event_teams t ON t.id = st.team_id
 WHERE st.stage_id = $1
@@ -73,11 +79,12 @@ type ListEventStageTeamsParams struct {
 }
 
 type ListEventStageTeamsRow struct {
-	TeamID  uuid.UUID     `json:"team_id"`
-	Name    string        `json:"name"`
-	AddedAt time.Time     `json:"added_at"`
-	AddedBy uuid.NullUUID `json:"added_by"`
-	Reason  string        `json:"reason"`
+	TeamID     uuid.UUID     `json:"team_id"`
+	Name       string        `json:"name"`
+	AddedAt    time.Time     `json:"added_at"`
+	AddedBy    uuid.NullUUID `json:"added_by"`
+	ReasonCode string        `json:"reason_code"`
+	Note       string        `json:"note"`
 }
 
 // The chosen teams of a part, with their names, the moderators' own team left out.
@@ -95,7 +102,8 @@ func (q *Queries) ListEventStageTeams(ctx context.Context, arg ListEventStageTea
 			&i.Name,
 			&i.AddedAt,
 			&i.AddedBy,
-			&i.Reason,
+			&i.ReasonCode,
+			&i.Note,
 		); err != nil {
 			return nil, err
 		}

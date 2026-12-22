@@ -21,8 +21,9 @@ type Querier interface {
 	AddAccessGroupMember(ctx context.Context, arg AddAccessGroupMemberParams) (int64, error)
 	AddErrorNotFound(ctx context.Context, arg AddErrorNotFoundParams) error
 	AddErrorNotificationTarget(ctx context.Context, arg AddErrorNotificationTargetParams) (int64, error)
-	// Only teams of the event, never the moderators' own team.
-	AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) error
+	// Only teams of the event, never the moderators' own team; the rows written are counted, so the caller sees teams it asked for
+	// that were not accepted.
+	AddEventStageTeams(ctx context.Context, arg AddEventStageTeamsParams) (int64, error)
 	// A venue network found once stays a venue of the event.
 	AddFairplayVenueNetworks(ctx context.Context, arg AddFairplayVenueNetworksParams) error
 	// An email image is owned by its draft as soon as it is uploaded. Inserting

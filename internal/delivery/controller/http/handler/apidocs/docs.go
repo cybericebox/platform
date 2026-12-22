@@ -35253,7 +35253,13 @@ const docTemplate = `{
         "event.copyStageTeamsRequest": {
             "type": "object",
             "properties": {
+                "Confirm": {
+                    "type": "boolean"
+                },
                 "FromPartID": {
+                    "type": "string"
+                },
+                "Note": {
                     "type": "string"
                 },
                 "TookPartOnly": {
@@ -38564,10 +38570,14 @@ const docTemplate = `{
         "event.setStageTeamsRequest": {
             "type": "object",
             "properties": {
+                "Confirm": {
+                    "description": "Confirm accepts that teams lose a part that is open now; without it the answer is 409 stage_teams_confirm with the teams.",
+                    "type": "boolean"
+                },
                 "Mode": {
                     "type": "integer"
                 },
-                "Reason": {
+                "Note": {
                     "type": "string"
                 },
                 "TeamIDs": {
@@ -38758,7 +38768,11 @@ const docTemplate = `{
                 "Name": {
                     "type": "string"
                 },
-                "Reason": {
+                "Note": {
+                    "type": "string"
+                },
+                "ReasonCode": {
+                    "description": "ReasonCode: manual | took_part | all_of_part (translated by the screen); Note is the organizer's own text.",
                     "type": "string"
                 },
                 "TeamID": {

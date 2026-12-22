@@ -89,7 +89,9 @@ CREATE TABLE event_stage_teams
     team_id  uuid        NOT NULL REFERENCES event_teams (id) ON DELETE CASCADE,
     added_by uuid REFERENCES users (id) ON DELETE SET NULL,
     added_at timestamptz NOT NULL,
-    reason   text        NOT NULL DEFAULT '',
+    -- why the team is on the list: a code the screen translates, and the organizer's own words beside it
+    reason_code text     NOT NULL DEFAULT 'manual' CHECK (reason_code IN ('manual', 'took_part', 'all_of_part')),
+    note     text        NOT NULL DEFAULT '',
     PRIMARY KEY (stage_id, team_id),
     FOREIGN KEY (stage_id, event_id) REFERENCES event_stages (id, event_id) ON DELETE CASCADE
 );

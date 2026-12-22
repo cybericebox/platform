@@ -40,8 +40,11 @@ type runHubHolder struct {
 }
 
 type runTopic struct {
-	subs   map[chan RunSignal]struct{}
-	last   RunSignal
+	subs map[chan RunSignal]struct{}
+	last RunSignal
+	// ready closes when the first read of the topic is done (err tells how it went); cancel stops the poller.
+	ready  chan struct{}
+	err    error
 	cancel context.CancelFunc
 }
 
@@ -49,41 +52,76 @@ func newRunHub(read func(ctx context.Context, eventID uuid.UUID) (RunSignal, err
 	return &runHub{topics: map[uuid.UUID]*runTopic{}, read: read, interval: runPollInterval}
 }
 
+// runReadTimeout bounds one read of the revision: a slow database stops one event's stream, never the others.
+const runReadTimeout = 5 * time.Second
+
 // Subscribe joins the stream of an event: the current signal, a channel of the next ones (a slow client gets the newest and
-// misses none that matters, a signal only says "read again"), and the leave function.
+// misses none that matters, a signal only says "read again"), and the leave function. The shared lock is held only for
+// the bookkeeping: the first read of an event is made outside it, by the one subscriber that made the topic; the others
+// wait for that read (or their own cancellation).
 func (h *runHub) Subscribe(ctx context.Context, eventID uuid.UUID) (RunSignal, <-chan RunSignal, func(), error) {
-	h.mu.Lock()
-	topic := h.topics[eventID]
-	if topic == nil {
-		first, err := h.read(ctx, eventID)
-		if err != nil {
-			h.mu.Unlock()
-			return RunSignal{}, nil, nil, err
-		}
-		pollCtx, cancel := context.WithCancel(context.Background())
-		topic = &runTopic{subs: map[chan RunSignal]struct{}{}, last: first, cancel: cancel}
-		h.topics[eventID] = topic
-		go h.poll(pollCtx, eventID, topic)
-	}
-	ch := make(chan RunSignal, 1)
-	topic.subs[ch] = struct{}{}
-	current := topic.last
-	h.mu.Unlock()
-	leave := func() {
+	for {
 		h.mu.Lock()
-		defer h.mu.Unlock()
-		if _, ok := topic.subs[ch]; !ok {
-			return
+		topic := h.topics[eventID]
+		creator := false
+		if topic == nil {
+			topic = &runTopic{subs: map[chan RunSignal]struct{}{}, ready: make(chan struct{})}
+			h.topics[eventID] = topic
+			creator = true
 		}
-		delete(topic.subs, ch)
-		if len(topic.subs) == 0 {
-			topic.cancel()
-			if h.topics[eventID] == topic {
+		h.mu.Unlock()
+		if creator {
+			readCtx, cancelRead := context.WithTimeout(ctx, runReadTimeout)
+			first, err := h.read(readCtx, eventID)
+			cancelRead()
+			h.mu.Lock()
+			if err != nil {
+				topic.err = err
 				delete(h.topics, eventID)
+				close(topic.ready)
+				h.mu.Unlock()
+				return RunSignal{}, nil, nil, err
+			}
+			pollCtx, cancel := context.WithCancel(context.Background())
+			topic.last, topic.cancel = first, cancel
+			close(topic.ready)
+			h.mu.Unlock()
+			go h.poll(pollCtx, eventID, topic)
+		} else {
+			select {
+			case <-topic.ready:
+			case <-ctx.Done():
+				return RunSignal{}, nil, nil, ctx.Err()
+			}
+			if topic.err != nil {
+				continue // the creator failed and removed the topic: try as a new one
 			}
 		}
+		h.mu.Lock()
+		if h.topics[eventID] != topic {
+			h.mu.Unlock()
+			continue // the last subscriber left meanwhile
+		}
+		ch := make(chan RunSignal, 1)
+		topic.subs[ch] = struct{}{}
+		current := topic.last
+		h.mu.Unlock()
+		leave := func() {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if _, ok := topic.subs[ch]; !ok {
+				return
+			}
+			delete(topic.subs, ch)
+			if len(topic.subs) == 0 {
+				topic.cancel()
+				if h.topics[eventID] == topic {
+					delete(h.topics, eventID)
+				}
+			}
+		}
+		return current, ch, leave, nil
 	}
-	return current, ch, leave, nil
 }
 
 func (h *runHub) poll(ctx context.Context, eventID uuid.UUID, topic *runTopic) {
@@ -95,7 +133,9 @@ func (h *runHub) poll(ctx context.Context, eventID uuid.UUID, topic *runTopic) {
 			return
 		case <-ticker.C:
 		}
-		next, err := h.read(ctx, eventID)
+		readCtx, cancelRead := context.WithTimeout(ctx, runReadTimeout)
+		next, err := h.read(readCtx, eventID)
+		cancelRead()
 		if err != nil {
 			if ctx.Err() == nil {
 				log.Warn().Err(err).Str("event_id", eventID.String()).Msg("Run stream: cannot read the revision")

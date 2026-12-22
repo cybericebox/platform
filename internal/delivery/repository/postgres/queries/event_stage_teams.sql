@@ -1,6 +1,6 @@
 -- name: ListEventStageTeams :many
 -- The chosen teams of a part, with their names, the moderators' own team left out.
-SELECT t.id AS team_id, t.name, st.added_at, st.added_by, st.reason
+SELECT t.id AS team_id, t.name, st.added_at, st.added_by, st.reason_code, st.note
 FROM event_stage_teams st
 JOIN event_teams t ON t.id = st.team_id
 WHERE st.stage_id = sqlc.arg(stage_id)
@@ -10,10 +10,11 @@ ORDER BY lower(t.name), t.id;
 -- name: DeleteEventStageTeams :exec
 DELETE FROM event_stage_teams WHERE stage_id = sqlc.arg(stage_id) AND event_id = sqlc.arg(event_id);
 
--- name: AddEventStageTeams :exec
--- Only teams of the event, never the moderators' own team.
-INSERT INTO event_stage_teams (stage_id, event_id, team_id, added_by, added_at, reason)
-SELECT sqlc.arg(stage_id), sqlc.arg(event_id), t.id, sqlc.narg(added_by), sqlc.arg(added_at), sqlc.arg(reason)::text
+-- name: AddEventStageTeams :execrows
+-- Only teams of the event, never the moderators' own team; the rows written are counted, so the caller sees teams it asked for
+-- that were not accepted.
+INSERT INTO event_stage_teams (stage_id, event_id, team_id, added_by, added_at, reason_code, note)
+SELECT sqlc.arg(stage_id), sqlc.arg(event_id), t.id, sqlc.narg(added_by), sqlc.arg(added_at), sqlc.arg(reason_code)::text, sqlc.arg(note)::text
 FROM event_teams t
 WHERE t.event_id = sqlc.arg(event_id)
   AND NOT t.moderators
