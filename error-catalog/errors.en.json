@@ -343,6 +343,7 @@
   "24003": "This outcome is not available",
   "24004": "The reason is missing or too long",
   "24005": "The team and the task to annul must be given and the team must be in the case",
+  "24008": "The report is not valid",
   "30101": "Setting not found",
   "30201": "Notification dispatch not found",
   "30202": "Notification template not found",
@@ -421,6 +422,7 @@
   "33910": "The person was not found or cannot hold access",
   "33911": "The event was not found",
   "34001": "Fair play case not found",
+  "34006": "Report not found",
   "40211": "Event already has its own template for this notification type",
   "40903": "Exercise with this name already exists",
   "41102": "Event with this tag already exists",
@@ -690,5 +692,9 @@
   "73714": "No connected laboratory agent offers the kernel log on a console port",
   "73904": "The group is archived",
   "73912": "A member of the group is an approved participant of that event and cannot become staff",
-  "74002": "The case is already decided"
+  "74002": "The case is already decided",
+  "74007": "The team has too many reports waiting for an answer",
+  "74009": "The report is answered already",
+  "74010": "There is no decision about the team to appeal against",
+  "74011": "An appeal is answered by someone other than the person who decided"
 }
