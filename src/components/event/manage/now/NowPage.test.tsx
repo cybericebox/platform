@@ -4,9 +4,10 @@ import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/reac
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {RunPulseSchema, RunStateSchema, type RunState} from "@/api/manageRun";
 
-const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn(), pulse: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn(), pulse: vi.fn(), people: vi.fn()}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(),
     getRunState: () => api.get(), getRunPulse: () => api.pulse(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args)}));
+vi.mock("@/api/manageParticipants", async importOriginal => ({...await importOriginal<typeof import("@/api/manageParticipants")>(), getManageParticipants: () => api.people()}));
 vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
 vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>}));
@@ -60,6 +61,22 @@ describe("before the start", () => {
         const confirm = screen.getAllByRole("button", {name: "Почати"}).find(button => button.closest("dialog"))!;
         fireEvent.click(confirm);
         await waitFor(() => expect(api.press).toHaveBeenCalledWith("e1", {PartID: null, KeepEnd: false, StartAnyway: true}));
+    });
+    it("lists the invited without an account and the letters that did not go out, each as a link to the people", async () => {
+        api.people.mockResolvedValue({Items: [], Total: 0, Counts: {Participants: 3, Applications: 0, Invitations: 5, NotRegistered: 4, MailFailed: 2}});
+        mount(state());
+        const first = await screen.findByText("Запрошені, але без акаунта: 4");
+        expect(first.closest("a")?.getAttribute("href")).toBe("/manage/participants");
+        expect(screen.getByText("Лист не вдалося надіслати: 2").closest("a")?.getAttribute("href")).toBe("/manage/participants");
+        expect(document.querySelector(".event-now__grid")?.classList.contains("is-single")).toBe(false);
+    });
+    it("shows no people lines when the counters are zero", async () => {
+        api.people.mockResolvedValue({Items: [], Total: 0, Counts: {Participants: 3, Applications: 0, Invitations: 5, NotRegistered: 0, MailFailed: 0}});
+        mount(state());
+        await screen.findByRole("button", {name: "Почати"});
+        await waitFor(() => expect(api.people).toHaveBeenCalled());
+        expect(screen.queryByText(/без акаунта/)).toBeNull();
+        expect(document.querySelector(".event-now__problems")).toBeNull();
     });
     it("has no button for a part that starts on its schedule", async () => {
         mount(state({Phase: "upcoming", Press: null}));

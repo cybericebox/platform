@@ -2375,6 +2375,8 @@
   "manage.now.loadFailed": "Не вдалося завантажити стан заходу",
   "manage.now.notReady": "Що ще не готове",
   "manage.now.issue.stands": "Стенди не готові: {count}",
+  "manage.now.issue.notRegistered": "Запрошені, але без акаунта: {count}",
+  "manage.now.issue.mailFailed": "Лист не вдалося надіслати: {count}",
   "manage.now.issue.tasks": "Не опубліковано завдань: {count}",
   "manage.now.start": "Старт",
   "manage.now.about": "близько",

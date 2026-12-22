@@ -5,6 +5,7 @@ import Link from "next/link";
 import {Clock, Megaphone, TriangleAlert} from "lucide-react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
+import {getManageParticipants} from "@/api/manageParticipants";
 import {cancelRun, getRunState, pressRun, type RunPart, type RunReadiness, type RunState} from "@/api/manageRun";
 import {useManager} from "@/components/event/manage/ManagerShell";
 import {EventLoading} from "@/components/event/EventLoading";
@@ -22,10 +23,14 @@ import {clockText, effectivePhase, nowParts, secondsUntil, timeLabel} from "./no
 
 export const runKey = (eventID: string) => ["event-management-run", eventID];
 
-function Problems({readiness}: {readiness: RunReadiness}) {
+type PeopleIssues = {notRegistered: number; mailFailed: number};
+
+function Problems({readiness, people}: {readiness: RunReadiness; people?: PeopleIssues}) {
     return <>
         {readiness.UnpublishedTasks > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/exercises"><b>{t("manage.now.issue.tasks", {count: readiness.UnpublishedTasks})}</b></Link>{readiness.UnpublishedTaskNames.length > 0 && <small>{readiness.UnpublishedTaskNames.join(", ")}</small>}</div></div>}
         {readiness.StandsNotReady > 0 && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/labs"><b>{t("manage.now.issue.stands", {count: readiness.StandsNotReady})}</b></Link>{readiness.Teams.length > 0 && <small>{readiness.Teams.join(", ")}</small>}</div></div>}
+        {!!people?.notRegistered && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/participants"><b>{t("manage.now.issue.notRegistered", {count: people.notRegistered})}</b></Link></div></div>}
+        {!!people?.mailFailed && <div className="event-now__issue"><TriangleAlert className="ib-icon" aria-hidden="true" /><div><Link href="/manage/participants"><b>{t("manage.now.issue.mailFailed", {count: people.mailFailed})}</b></Link></div></div>}
     </>;
 }
 
@@ -50,6 +55,9 @@ export function NowPage() {
     const phase = part ? effectivePhase(part, now + offset) : null;
     const ticking = phase === "countdown" || phase === "open";
     const pulse = useRunPulse(eventID, phase === "open").data;
+    // People who will not get in: invited without an account, letters that did not go out (the counters of the people list).
+    const counts = useQuery({queryKey: ["event-now-people", eventID], queryFn: async () => (await getManageParticipants(eventID, {}, null, 1)).Counts, enabled: phase === "waiting" || phase === "upcoming", retry: false, refetchInterval: 15000, refetchOnWindowFocus: false}).data;
+    const people: PeopleIssues = {notRegistered: counts?.NotRegistered ?? 0, mailFailed: counts?.MailFailed ?? 0};
     useEffect(() => {
         if (!ticking) return;
         const id = setInterval(() => setNow(Date.now()), 1000);
@@ -66,6 +74,7 @@ export function NowPage() {
     const serverNow = now + offset;
     const partID = part.PartID;
     const ready = run.Readiness.Ready;
+    const issues = !ready || people.notRegistered > 0 || people.mailFailed > 0;
     const setState = (value: RunState) => queryClient.setQueryData(runKey(eventID), value);
 
     async function press(anyway: boolean) {
@@ -92,8 +101,8 @@ export function NowPage() {
 
     return <div className="event-manage-settings event-now">
         <header className="event-manage-heading"><div><h1>{run.Parts.length > 1 ? part.Name : t("manage.now.title")}</h1></div></header>
-        {before && <div className={`event-now__grid${ready ? " is-single" : ""}`}>
-            {!ready && <section className="event-manage-section event-now__problems"><div className="event-manage-section__head"><h2>{t("manage.now.notReady")}</h2></div><Problems readiness={run.Readiness} /></section>}
+        {before && <div className={`event-now__grid${issues ? "" : " is-single"}`}>
+            {issues && <section className="event-manage-section event-now__problems"><div className="event-manage-section__head"><h2>{t("manage.now.notReady")}</h2></div><Problems readiness={run.Readiness} people={people} /></section>}
             <aside className="event-manage-section event-now__side" aria-label={t("manage.now.start")}>
                 <h2>{t("manage.now.start")}</h2>
                 <dl>
