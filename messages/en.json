@@ -2006,5 +2006,5 @@
   "admin.exFiles.nameSlash": "A file name cannot contain «/» or «\\».",
   "admin.exFiles.nameControl": "A file name cannot contain control characters.",
   "admin.exFiles.nameTooLong": "A file name is longer than 255 characters.",
-  "admin.exFiles.nameDuplicate": "This task already has a file with this name."
+  "admin.exFiles.nameDuplicate": "A file with this name already exists."
 }
