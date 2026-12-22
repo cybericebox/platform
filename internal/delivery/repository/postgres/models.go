@@ -365,6 +365,8 @@ type EventConfig struct {
 	TeamDetail                   string             `json:"team_detail"`
 	BoardView                    int16              `json:"board_view"`
 	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
+	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
+	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
 }
 
 type EventExercise struct {

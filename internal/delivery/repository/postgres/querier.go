@@ -990,6 +990,7 @@ type Querier interface {
 	GetResourceCalendarSettings(ctx context.Context) (ResourceCalendarSetting, error)
 	GetResourceChangeRequest(ctx context.Context, id uuid.UUID) (ResourceChangeRequest, error)
 	GetResourceReservation(ctx context.Context, id uuid.UUID) (ResourceReservation, error)
+	GetResultsNotice(ctx context.Context, eventID uuid.UUID) (GetResultsNoticeRow, error)
 	// The solves of the counted teams so far and the last one.
 	GetRunPulseSolves(ctx context.Context, arg GetRunPulseSolvesParams) (GetRunPulseSolvesRow, error)
 	GetSecondFactorPending(ctx context.Context, userID uuid.UUID) (SecondFactorPending, error)
@@ -2357,6 +2358,9 @@ type Querier interface {
 	MarkLabGroupBindingsDestroyed(ctx context.Context, arg MarkLabGroupBindingsDestroyedParams) (int64, error)
 	MarkLabGroupCleanupRequestDestroyed(ctx context.Context, arg MarkLabGroupCleanupRequestDestroyedParams) (int64, error)
 	MarkPlatformSMTPUsed(ctx context.Context, arg MarkPlatformSMTPUsedParams) error
+	// Once per event: nothing is written when the notice was sent already, also by a request that runs at the same time. The
+	// version of the settings (updated_at) does not move.
+	MarkResultsNoticeSent(ctx context.Context, arg MarkResultsNoticeSentParams) (int64, error)
 	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
 	// A ready Lab makes the preparing team challenges of every binding that shares
 	// it ready in the same statement. Returns the number of bindings changed

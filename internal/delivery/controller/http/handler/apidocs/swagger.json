@@ -17803,6 +17803,53 @@
                 }
             }
         },
+        "/events/{id}/manage/results/notice": {
+            "post": {
+                "description": "Once per event, after the finish and while participants see the results: hidden or still frozen results answer 409. A second call changes nothing.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Send the notice that the results are published",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked.",
+                        "name": "If-Match",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.resultsSettingsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/results/opened": {
             "put": {
                 "consumes": [
@@ -40851,6 +40898,13 @@
                 },
                 "LiveFreeze": {
                     "type": "boolean"
+                },
+                "NoticeRecipients": {
+                    "type": "integer"
+                },
+                "NoticeSentAt": {
+                    "description": "NoticeSentAt: when the notice \"the results are published\" was sent; null: not sent. NoticeRecipients: how many\npeople it reaches.",
+                    "type": "string"
                 },
                 "OpenedAt": {
                     "type": "string"

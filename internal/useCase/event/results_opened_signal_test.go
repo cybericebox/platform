@@ -15,13 +15,10 @@ import (
 	event "github.com/cybericebox/backend/internal/useCase/event"
 )
 
-// TestSetResultsOpened_AnnouncesOnlyTheFirstOpening: opening the results
-// publishes participant.event.results_published once, and only while the
-// participants can actually see the results; opening again or closing does not.
-func TestSetResultsOpened_AnnouncesOnlyTheFirstOpening(t *testing.T) {
+// Opening the results tells nobody: the organizers send the notice with its own button.
+func TestSetResultsOpened_AnnouncesNothing(t *testing.T) {
 	now := time.Now().UTC()
 	opened := pgtype.Timestamptz{Time: now.Add(-time.Minute), Valid: true}
-	published := []signalModel.Type{signalModel.TypeParticipantEventResultsPublished}
 	started := rollingEventRow
 	notStarted := func(eventID uuid.UUID, now time.Time) postgres.Event {
 		row := rollingEventRow(eventID, now)
@@ -46,8 +43,8 @@ func TestSetResultsOpened_AnnouncesOnlyTheFirstOpening(t *testing.T) {
 		event      func(uuid.UUID, time.Time) postgres.Event
 		want       []signalModel.Type
 	}{
-		{"first opening", pgtype.Timestamptz{}, true, 2, started, published},
-		{"first opening after the finish", pgtype.Timestamptz{}, true, 1, finished, published},
+		{"first opening", pgtype.Timestamptz{}, true, 2, started, nil},
+		{"first opening after the finish", pgtype.Timestamptz{}, true, 1, finished, nil},
 		{"already open", opened, true, 2, started, nil},
 		{"closing", opened, false, 2, started, nil},
 		{"results hidden from participants", pgtype.Timestamptz{}, true, 0, started, nil},

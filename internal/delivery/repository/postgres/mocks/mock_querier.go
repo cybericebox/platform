@@ -8233,6 +8233,21 @@ func (mr *MockQuerierMockRecorder) GetResourceReservation(ctx, id any) *gomock.C
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceReservation", reflect.TypeOf((*MockQuerier)(nil).GetResourceReservation), ctx, id)
 }
 
+// GetResultsNotice mocks base method.
+func (m *MockQuerier) GetResultsNotice(ctx context.Context, eventID uuid.UUID) (postgres.GetResultsNoticeRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetResultsNotice", ctx, eventID)
+	ret0, _ := ret[0].(postgres.GetResultsNoticeRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetResultsNotice indicates an expected call of GetResultsNotice.
+func (mr *MockQuerierMockRecorder) GetResultsNotice(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResultsNotice", reflect.TypeOf((*MockQuerier)(nil).GetResultsNotice), ctx, eventID)
+}
+
 // GetRunPulseSolves mocks base method.
 func (m *MockQuerier) GetRunPulseSolves(ctx context.Context, arg postgres.GetRunPulseSolvesParams) (postgres.GetRunPulseSolvesRow, error) {
 	m.ctrl.T.Helper()
@@ -16219,6 +16234,21 @@ func (m *MockQuerier) MarkPlatformSMTPUsed(ctx context.Context, arg postgres.Mar
 func (mr *MockQuerierMockRecorder) MarkPlatformSMTPUsed(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkPlatformSMTPUsed", reflect.TypeOf((*MockQuerier)(nil).MarkPlatformSMTPUsed), ctx, arg)
+}
+
+// MarkResultsNoticeSent mocks base method.
+func (m *MockQuerier) MarkResultsNoticeSent(ctx context.Context, arg postgres.MarkResultsNoticeSentParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkResultsNoticeSent", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MarkResultsNoticeSent indicates an expected call of MarkResultsNoticeSent.
+func (mr *MockQuerierMockRecorder) MarkResultsNoticeSent(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkResultsNoticeSent", reflect.TypeOf((*MockQuerier)(nil).MarkResultsNoticeSent), ctx, arg)
 }
 
 // MarkStaffInvitationMailed mocks base method.

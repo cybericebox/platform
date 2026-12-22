@@ -104,28 +104,32 @@ type resultsSettingsRequest struct {
 }
 
 type resultsSettingsResponse struct {
-	ScoreboardVisibility eventConfigModel.Visibility       `json:"ScoreboardVisibility"`
-	FreezeEnabled        bool                              `json:"FreezeEnabled"`
-	FreezeMinutes        int32                             `json:"FreezeMinutes"`
-	FreezeEndMode        eventConfigModel.FreezeEndMode    `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
-	FreezeBannerText     string                            `json:"FreezeBannerText" maxLength:"280"`
-	FreezeBannerLevel    siteBannerModel.Level             `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
-	LiveFreeze           bool                              `json:"LiveFreeze"`
-	ChartEnabled         bool                              `json:"ChartEnabled"`
-	ChartTeams           int32                             `json:"ChartTeams"`
-	RowsLimit            *int32                            `json:"RowsLimit"`
-	OpenedAt             *time.Time                        `json:"OpenedAt"`
-	Freeze               resultsFreezeStateResponse        `json:"Freeze"`
-	SolvesVisibility     eventConfigModel.SolvesVisibility `json:"SolvesVisibility" swaggertype:"string" enums:"names,count,hidden" default:"names"`
-	ShowOwnPoints        bool                              `json:"ShowOwnPoints"`
-	ResultsDetail        eventConfigModel.ResultsDetail    `json:"ResultsDetail" swaggertype:"string" enums:"full,totals" default:"full"`
-	TeamDetail           eventConfigModel.TeamDetail       `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
+	ScoreboardVisibility eventConfigModel.Visibility    `json:"ScoreboardVisibility"`
+	FreezeEnabled        bool                           `json:"FreezeEnabled"`
+	FreezeMinutes        int32                          `json:"FreezeMinutes"`
+	FreezeEndMode        eventConfigModel.FreezeEndMode `json:"FreezeEndMode" swaggertype:"string" enums:"at_finish,manual" default:"at_finish"`
+	FreezeBannerText     string                         `json:"FreezeBannerText" maxLength:"280"`
+	FreezeBannerLevel    siteBannerModel.Level          `json:"FreezeBannerLevel" swaggertype:"string" enums:"info,warning,critical" default:"warning"`
+	LiveFreeze           bool                           `json:"LiveFreeze"`
+	ChartEnabled         bool                           `json:"ChartEnabled"`
+	ChartTeams           int32                          `json:"ChartTeams"`
+	RowsLimit            *int32                         `json:"RowsLimit"`
+	OpenedAt             *time.Time                     `json:"OpenedAt"`
+	// NoticeSentAt: when the notice "the results are published" was sent; null: not sent. NoticeRecipients: how many
+	// people it reaches.
+	NoticeSentAt     *time.Time                        `json:"NoticeSentAt"`
+	NoticeRecipients int                               `json:"NoticeRecipients"`
+	Freeze           resultsFreezeStateResponse        `json:"Freeze"`
+	SolvesVisibility eventConfigModel.SolvesVisibility `json:"SolvesVisibility" swaggertype:"string" enums:"names,count,hidden" default:"names"`
+	ShowOwnPoints    bool                              `json:"ShowOwnPoints"`
+	ResultsDetail    eventConfigModel.ResultsDetail    `json:"ResultsDetail" swaggertype:"string" enums:"full,totals" default:"full"`
+	TeamDetail       eventConfigModel.TeamDetail       `json:"TeamDetail" swaggertype:"string" enums:"minimal,normal,full" default:"normal"`
 }
 
 func toResultsSettingsResponse(v eventUseCase.ResultsSettingsView) resultsSettingsResponse {
 	return resultsSettingsResponse{ScoreboardVisibility: v.ScoreboardVisibility, FreezeEnabled: v.FreezeEnabled, FreezeMinutes: v.FreezeMinutes, FreezeEndMode: v.FreezeEndMode.OrDefault(), LiveFreeze: v.LiveFreeze,
 		FreezeBannerText: v.FreezeBannerText, FreezeBannerLevel: eventConfigModel.FreezeBannerLevelOrDefault(v.FreezeBannerLevel),
-		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, Freeze: toResultsFreezeStateResponse(v.Freeze),
+		ChartEnabled: v.ChartEnabled, ChartTeams: v.ChartTeams, RowsLimit: v.RowsLimit, OpenedAt: v.OpenedAt, NoticeSentAt: v.NoticeSentAt, NoticeRecipients: v.NoticeRecipients, Freeze: toResultsFreezeStateResponse(v.Freeze),
 		SolvesVisibility: v.SolvesVisibility.OrDefault(), ShowOwnPoints: v.ShowOwnPoints, ResultsDetail: v.ResultsDetail.OrDefault(), TeamDetail: v.TeamDetail.OrDefault()}
 }
 
@@ -302,6 +306,34 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		in.FreezeBannerLevel = *req.FreezeBannerLevel
 	}
 	v, err := h.useCase.UpdateResultsSettings(ctx, eventID, req.ScoreboardVisibility, in, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	setVersionHeader(ctx, v.UpdatedAt)
+	response.AbortWithData(ctx, toResultsSettingsResponse(v))
+}
+
+// sendResultsNotice godoc
+// @Summary Send the notice that the results are published
+// @Description Once per event, after the finish and while participants see the results: hidden or still frozen results answer 409. A second call changes nothing.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
+// @Router /events/{id}/manage/results/notice [post]
+func (h *Handler) sendResultsNotice(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	eventID, ok := parseEventID(ctx)
+	if !ok {
+		return
+	}
+	v, err := h.useCase.SendResultsNotice(ctx.Request.Context(), eventID, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
