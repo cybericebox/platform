@@ -5,6 +5,8 @@ import {state} from "../lib/state";
 import * as manage from "@/api/manage";
 import * as challenges from "@/api/manageChallenges";
 import * as stages from "@/api/manageStages";
+import * as corrections from "@/api/manageCorrections";
+import * as results from "@/api/manageResults";
 
 type Table = manage.PointsTable;
 const raised = (table: Table, by: number): Table => Object.fromEntries(manage.POINTS_LEVELS.map(level => [level, table[level] + by])) as Table;
@@ -89,6 +91,43 @@ export function scoringAndChoices() {
             expect((await manage.putManageConfig(E, manage.manageConfigInput({...config, MaxChoiceAttempts: 2}))).MaxChoiceAttempts).toBe(2);
             as("p1");
             expect(await pick(right)).toMatchObject({status: 200, correct: true});
+        });
+    });
+    describe("recomputed after the start", () => {
+        it("a new table moves the points of the tasks and of the results", async () => {
+            as("org");
+            const table = (await manage.getManageScoring(E)).PointsByDifficulty;
+            const [attachment] = (await challenges.getEventExerciseAttachments(E)).filter(item => item.ExerciseName === "Contract choice");
+            const task = async () => (await challenges.getEventBoardChallenges(E, attachment.ID))[0];
+            const points = async () => (await results.getModeratorResults(E)).Teams.flatMap(team => team.Solves).find(solve => solve.ChallengeID === challengeID)!.Points;
+            const level = (await task()).Snapshot.difficulty as keyof Table;
+            await putTable(raised(table, 5));
+            expect((await task()).Points).toBe(table[level] + 5);
+            expect(await points()).toBe(table[level] + 5);
+            await putTable(table);
+            expect(await points()).toBe(table[level]);
+        });
+
+        it("partial points are turned on and off", async () => {
+            as("org");
+            const config = await manage.getManageConfig(E);
+            expect(config.PartialPoints).toBe(false);
+            const on = await manage.putManageConfig(E, manage.manageConfigInput({...config, PartialPoints: true}));
+            expect(on.PartialPoints).toBe(true);
+            expect((await manage.putManageConfig(E, manage.manageConfigInput({...on, PartialPoints: false}))).PartialPoints).toBe(false);
+        });
+
+        it("another answer of a choice task is read, previewed and accepted", async () => {
+            as("org");
+            const choices = await corrections.listQuestionChoices(E, challengeID);
+            expect(choices.Type).toBe("one");
+            const [variant] = choices.Variants;
+            expect(variant.Key.Options).toEqual([right]);
+            const request = {ChallengeID: challengeID, Kind: "answer" as const, Choice: {Options: [wrong]}, VariantIndex: variant.VariantIndex};
+            const preview = await corrections.previewCorrection(E, request);
+            await corrections.applyCorrection(E, {...request, Reason: "both are right", Fingerprint: preview.Fingerprint});
+            expect((await corrections.listCorrections(E, challengeID))[0]).toMatchObject({Kind: "answer", Choice: {Options: [wrong]}, VariantIndex: variant.VariantIndex});
+            expect((await corrections.listQuestionChoices(E, challengeID)).Variants[0].Accepted).toEqual([{Options: [wrong], Matches: []}]);
         });
     });
 }
