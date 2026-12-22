@@ -24176,6 +24176,9 @@ paths:
       - events
   /events/{id}/manage/forms/{formID}/deliveries:
     get:
+      description: 'A page, oldest first: 500 rows unless limit says otherwise (1..1000).
+        The answer is the same list as before; when more follow, the header X-Next-Cursor
+        carries the cursor to pass as cursor for the next page.'
       parameters:
       - description: event ID
         in: path
@@ -24187,11 +24190,23 @@ paths:
         name: formID
         required: true
         type: string
+      - description: rows of the page, 1..1000 (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: the X-Next-Cursor of the page before
+        in: query
+        name: cursor
+        type: string
       produces:
       - application/json
       responses:
         "200":
           description: OK
+          headers:
+            X-Next-Cursor:
+              description: present when another page follows
+              type: string
           schema:
             $ref: '#/definitions/response.Response'
       summary: List individual deliveries for an event form

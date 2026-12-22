@@ -35,6 +35,7 @@ type Queries interface {
 	UpdateEventRun(ctx context.Context, arg postgres.UpdateEventRunParams) (int64, error)
 	GetEventClock(ctx context.Context) (time.Time, error)
 	GetEventRunRevision(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionRow, error)
+	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionForParticipantsRow, error)
 	UpdateEventPublicName(ctx context.Context, arg postgres.UpdateEventPublicNameParams) (int64, error)
 	UpdateEventScoringProfile(ctx context.Context, arg postgres.UpdateEventScoringProfileParams) (int64, error)
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
@@ -375,6 +376,16 @@ func (r *Repository) RunRevision(ctx context.Context, id uuid.UUID) (string, tim
 		return "", time.Time{}, err
 	}
 	return fmt.Sprintf("%d.%d.%d.%d.%s", row.EventUpdatedAt.Time.UnixMicro(), row.StagesUpdatedAt.UnixMicro(), row.Stages, row.ExercisesOpenedAt.UnixMicro(), row.Placement), row.Now, nil
+}
+
+// RunRevisionForParticipants is RunRevision from what a participant can see: an autosave of the settings of the event moves
+// nothing in it.
+func (r *Repository) RunRevisionForParticipants(ctx context.Context, id uuid.UUID) (string, time.Time, error) {
+	row, err := r.q.GetEventRunRevisionForParticipants(ctx, id)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return fmt.Sprintf("p.%s.%s.%s.%d.%s", row.Lifecycle, row.Stages, row.StageTeams, row.ExercisesOpenedAt.UnixMicro(), row.Placement), row.Now, nil
 }
 
 // DatabaseNow is the clock of the database.

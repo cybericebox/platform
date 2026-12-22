@@ -1215,16 +1215,33 @@ FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = $1
   AND version.form_id = $2
-ORDER BY delivery.created_at ASC, delivery.user_id ASC
+  AND ($3::timestamptz IS NULL
+       OR (delivery.created_at, delivery.user_id, delivery.form_version_id)
+          > ($3::timestamptz, $4::uuid, $5::uuid))
+ORDER BY delivery.created_at ASC, delivery.user_id ASC, delivery.form_version_id ASC
+LIMIT $6::int
 `
 
 type ListEventFormDeliveriesParams struct {
-	EventID uuid.UUID `json:"event_id"`
-	FormID  uuid.UUID `json:"form_id"`
+	EventID        uuid.UUID          `json:"event_id"`
+	FormID         uuid.UUID          `json:"form_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterUserID    uuid.NullUUID      `json:"after_user_id"`
+	AfterVersionID uuid.NullUUID      `json:"after_version_id"`
+	LimitVal       int32              `json:"limit_val"`
 }
 
+// A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+// at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 func (q *Queries) ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error) {
-	rows, err := q.db.Query(ctx, listEventFormDeliveries, arg.EventID, arg.FormID)
+	rows, err := q.db.Query(ctx, listEventFormDeliveries,
+		arg.EventID,
+		arg.FormID,
+		arg.AfterCreatedAt,
+		arg.AfterUserID,
+		arg.AfterVersionID,
+		arg.LimitVal,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -767,6 +767,10 @@ type Querier interface {
 	// One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
 	// stream of the run polls it once per event and process, never per client.
 	GetEventRunRevision(ctx context.Context, id uuid.UUID) (GetEventRunRevisionRow, error)
+	// The same signal for the participants, from what they can see only: the lifecycle and the start by the button of the event,
+	// the parts (their times, start, type and names, who takes part), the big tasks opened by the button and their place. Not the
+	// updated_at of the event: any autosave of its settings moves that, and nobody was told anything.
+	GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (GetEventRunRevisionForParticipantsRow, error)
 	GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (MailSmtpConfig, error)
 	GetEventScoringPopulation(ctx context.Context, eventID uuid.UUID) (EventScoringPopulation, error)
 	GetEventSolutionAttemptCursor(ctx context.Context, arg GetEventSolutionAttemptCursorParams) (GetEventSolutionAttemptCursorRow, error)
@@ -1298,6 +1302,8 @@ type Querier interface {
 	// Per form: deliveries assigned and completed in the window, and the answers
 	// submitted (the registration form is answered without a delivery).
 	ListEventFormCompletion(ctx context.Context, arg ListEventFormCompletionParams) ([]ListEventFormCompletionRow, error)
+	// A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+	// at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 	ListEventFormDeliveries(ctx context.Context, arg ListEventFormDeliveriesParams) ([]EventFormDelivery, error)
 	ListEventFormRecipientCandidates(ctx context.Context, eventID uuid.UUID) ([]ListEventFormRecipientCandidatesRow, error)
 	// The keys of the sensitive questions of every version of one form.

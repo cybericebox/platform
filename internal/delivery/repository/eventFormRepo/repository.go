@@ -471,8 +471,22 @@ func (r *Repository) GetDelivery(ctx context.Context, eventID, formID, userID uu
 	return deliveryToDomain(row)
 }
 
-func (r *Repository) ListDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]Delivery, error) {
-	rows, err := r.q.ListEventFormDeliveries(ctx, postgres.ListEventFormDeliveriesParams{EventID: eventID, FormID: formID})
+// DeliveryCursor is the place after which the next page of deliveries starts: the last row of the page before.
+type DeliveryCursor struct {
+	CreatedAt     time.Time
+	UserID        uuid.UUID
+	FormVersionID uuid.UUID
+}
+
+// ListDeliveries lists a page of the deliveries of a form, oldest first: after the cursor (nil: from the start), at most limit rows.
+func (r *Repository) ListDeliveries(ctx context.Context, eventID, formID uuid.UUID, after *DeliveryCursor, limit int) ([]Delivery, error) {
+	arg := postgres.ListEventFormDeliveriesParams{EventID: eventID, FormID: formID, LimitVal: int32(limit)}
+	if after != nil {
+		arg.AfterCreatedAt = pgtype.Timestamptz{Time: after.CreatedAt, Valid: true}
+		arg.AfterUserID = uuid.NullUUID{UUID: after.UserID, Valid: true}
+		arg.AfterVersionID = uuid.NullUUID{UUID: after.FormVersionID, Valid: true}
+	}
+	rows, err := r.q.ListEventFormDeliveries(ctx, arg)
 	if err != nil {
 		return nil, err
 	}

@@ -173,14 +173,53 @@ func (u *EventUseCase) ListEventFormAnswers(ctx context.Context, eventID, formID
 	return result, nil
 }
 
+// Deliveries of a form come by pages: DefaultDeliveriesPage rows unless the caller asks for fewer or more, never more than
+// MaxDeliveriesPage. A page of 500 is what the screen showed before the limit existed for events up to a few hundred people.
+const (
+	DefaultDeliveriesPage = 500
+	MaxDeliveriesPage     = 1000
+)
+
+// DeliveryCursor is where the next page of deliveries starts.
+type DeliveryCursor = eventFormRepo.DeliveryCursor
+
+// EventFormDeliveriesPage is a page of the deliveries of a form; Next is the cursor of the following page, nil on the last one.
+type EventFormDeliveriesPage struct {
+	Items []EventFormDeliveryView
+	Next  *eventFormRepo.DeliveryCursor
+}
+
+// ListEventFormDeliveries is the first page of the deliveries of a form (the way the list was read before it had pages).
 func (u *EventUseCase) ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]EventFormDeliveryView, error) {
+	page, err := u.ListEventFormDeliveriesPage(ctx, eventID, formID, nil, DefaultDeliveriesPage)
+	return page.Items, err
+}
+
+// ListEventFormDeliveriesPage reads one page, oldest first, after a cursor (nil: from the start). A requirement of a team shows
+// once per team on the page its first row falls on.
+func (u *EventUseCase) ListEventFormDeliveriesPage(ctx context.Context, eventID, formID uuid.UUID, after *eventFormRepo.DeliveryCursor, limit int) (EventFormDeliveriesPage, error) {
+	if limit <= 0 {
+		limit = DefaultDeliveriesPage
+	}
+	limit = min(limit, MaxDeliveriesPage)
 	if _, err := u.forms.GetForm(ctx, eventID, formID); err != nil {
-		return nil, err
+		return EventFormDeliveriesPage{}, err
 	}
-	deliveries, err := u.forms.ListDeliveries(ctx, eventID, formID)
+	deliveries, err := u.forms.ListDeliveries(ctx, eventID, formID, after, limit+1)
 	if err != nil {
-		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list event form deliveries").Err()
+		return EventFormDeliveriesPage{}, model.ErrPlatform.WithError(err).WithMessage("Failed to list event form deliveries").Err()
 	}
+	var next *eventFormRepo.DeliveryCursor
+	if len(deliveries) > limit {
+		deliveries = deliveries[:limit]
+		last := deliveries[limit-1]
+		next = &eventFormRepo.DeliveryCursor{CreatedAt: last.CreatedAt, UserID: last.UserID, FormVersionID: last.FormVersionID}
+	}
+	items, err := u.deliveryViews(ctx, eventID, formID, deliveries)
+	return EventFormDeliveriesPage{Items: items, Next: next}, err
+}
+
+func (u *EventUseCase) deliveryViews(ctx context.Context, eventID, formID uuid.UUID, deliveries []eventFormRepo.Delivery) ([]EventFormDeliveryView, error) {
 	assignments, err := u.forms.ListAssignments(ctx, eventID, formID)
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the assignments of the form").Err()

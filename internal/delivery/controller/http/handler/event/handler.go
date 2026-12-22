@@ -193,6 +193,7 @@ type (
 		UpdateEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
+		ListEventFormDeliveriesPage(ctx context.Context, eventID, formID uuid.UUID, after *eventUseCase.DeliveryCursor, limit int) (eventUseCase.EventFormDeliveriesPage, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
 		SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
 		SensitiveFormKeys(ctx context.Context, eventID, formID uuid.UUID) (map[string]bool, error)
@@ -1524,11 +1525,15 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 
 // listFormDeliveries godoc
 // @Summary List individual deliveries for an event form
+// @Description A page, oldest first: 500 rows unless limit says otherwise (1..1000). The answer is the same list as before; when more follow, the header X-Next-Cursor carries the cursor to pass as cursor for the next page.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
 // @Param formID path string true "form ID"
+// @Param limit query int false "rows of the page, 1..1000 (default 500)"
+// @Param cursor query string false "the X-Next-Cursor of the page before"
 // @Success 200 {object} response.Response
+// @Header 200 {string} X-Next-Cursor "present when another page follows"
 // @Router /events/{id}/manage/forms/{formID}/deliveries [get]
 func (h *Handler) listFormDeliveries(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1540,12 +1545,33 @@ func (h *Handler) listFormDeliveries(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	values, err := h.useCase.ListEventFormDeliveries(ctx, id, formID)
+	limit := eventUseCase.DefaultDeliveriesPage
+	if raw := ctx.Query("limit"); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 1 || n > eventUseCase.MaxDeliveriesPage {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("limit must be between 1 and %d", eventUseCase.MaxDeliveriesPage))
+			return
+		}
+		limit = n
+	}
+	var after *eventUseCase.DeliveryCursor
+	if raw := ctx.Query("cursor"); raw != "" {
+		cursor, ok := decodeDeliveryCursor(raw)
+		if !ok {
+			response.AbortWithBadRequest(ctx, errors.New("cursor is not valid"))
+			return
+		}
+		after = &cursor
+	}
+	page, err := h.useCase.ListEventFormDeliveriesPage(ctx, id, formID, after, limit)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, values)
+	if page.Next != nil {
+		ctx.Header("X-Next-Cursor", encodeDeliveryCursor(*page.Next))
+	}
+	response.AbortWithData(ctx, page.Items)
 }
 
 // assignForm godoc

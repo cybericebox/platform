@@ -36,7 +36,9 @@ type runHub struct {
 // runHubHolder is the lazily made hub of the use case; a pointer, so the copies of the use case in a transaction share it.
 type runHubHolder struct {
 	once sync.Once
-	hub  *runHub
+	// staff reads the revision of everything the organizers' screens show; participants the revision of what a participant
+	// can see (an autosave of the settings of the event wakes nobody of them).
+	staff, participants *runHub
 }
 
 type runTopic struct {
@@ -166,25 +168,34 @@ func (h *runHub) poll(ctx context.Context, eventID uuid.UUID, topic *runTopic) {
 	}
 }
 
-// requireRunViewer lets in staff who may read the event and approved participants; nobody else watches the run.
-func (u *EventUseCase) requireRunViewer(ctx context.Context, eventID, userID uuid.UUID) error {
-	if p, err := u.participants.Get(ctx, eventID, userID); err == nil && p.Status == participantModel.StatusApproved {
-		return nil
+// requireRunViewer lets in staff who may read the event and approved participants; nobody else watches the run. The answer says
+// whether the viewer is a participant (and so gets the signal of what a participant sees).
+func (u *EventUseCase) requireRunViewer(ctx context.Context, eventID, userID uuid.UUID) (participant bool, err error) {
+	if p, getErr := u.participants.Get(ctx, eventID, userID); getErr == nil && p.Status == participantModel.StatusApproved {
+		return true, nil
 	}
-	return u.RequireReadEvent(ctx, eventID, userID)
+	return false, u.RequireReadEvent(ctx, eventID, userID)
 }
 
 // WatchRun joins the stream of the run of an event (see runHub): the current signal, the channel of the next ones and the
 // function that leaves. Many clients of one event share one poller of this process.
 func (u *EventUseCase) WatchRun(ctx context.Context, eventID, userID uuid.UUID) (RunSignal, <-chan RunSignal, func(), error) {
-	if err := u.requireRunViewer(ctx, eventID, userID); err != nil {
+	participant, err := u.requireRunViewer(ctx, eventID, userID)
+	if err != nil {
 		return RunSignal{}, nil, nil, err
 	}
 	u.runHub.once.Do(func() {
-		u.runHub.hub = newRunHub(func(ctx context.Context, id uuid.UUID) (RunSignal, error) {
-			revision, now, err := u.events.RunRevision(ctx, id)
-			return RunSignal{Revision: revision, ServerNow: now}, err
+		u.runHub.staff = newRunHub(func(ctx context.Context, id uuid.UUID) (RunSignal, error) {
+			revision, now, readErr := u.events.RunRevision(ctx, id)
+			return RunSignal{Revision: revision, ServerNow: now}, readErr
+		})
+		u.runHub.participants = newRunHub(func(ctx context.Context, id uuid.UUID) (RunSignal, error) {
+			revision, now, readErr := u.events.RunRevisionForParticipants(ctx, id)
+			return RunSignal{Revision: revision, ServerNow: now}, readErr
 		})
 	})
-	return u.runHub.hub.Subscribe(ctx, eventID)
+	if participant {
+		return u.runHub.participants.Subscribe(ctx, eventID)
+	}
+	return u.runHub.staff.Subscribe(ctx, eventID)
 }

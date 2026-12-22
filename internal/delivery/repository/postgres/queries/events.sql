@@ -159,6 +159,23 @@ SELECT clock_timestamp()::timestamptz AS now,
 FROM events e
 WHERE e.id = sqlc.arg(id);
 
+-- name: GetEventRunRevisionForParticipants :one
+-- The same signal for the participants, from what they can see only: the lifecycle and the start by the button of the event,
+-- the parts (their times, start, type and names, who takes part), the big tasks opened by the button and their place. Not the
+-- updated_at of the event: any autosave of its settings moves that, and nobody was told anything.
+SELECT clock_timestamp()::timestamptz AS now,
+       md5(concat_ws('|', e.lifecycle_configured, e.publish_at, e.start_at, e.finish_at, e.withdraw_at, e.manual_finished_at, e.archive_at,
+                     e.start_mode, e.started_at, e.planned_start_at, e.planned_finish_at, e.countdown_seconds))::text AS lifecycle,
+       md5(COALESCE((SELECT string_agg(concat_ws('|', s.id, s.name, s.opens_at, s.closes_at, s.kind, s.start_mode, s.started_at, s.countdown_seconds,
+                                                 s.keep_readable, s.participants_mode), ',' ORDER BY s.id)
+                     FROM event_stages s WHERE s.event_id = e.id), ''))::text AS stages,
+       (SELECT count(*)::text || ':' || COALESCE(max(t.added_at)::text, '') FROM event_stage_teams t WHERE t.event_id = e.id)::text AS stage_teams,
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = sqlc.arg(id);
+
 -- name: GetEventClock :one
 -- The clock of the database: the start by the button counts by it, never by the clock of a process.
 SELECT clock_timestamp()::timestamptz AS now;

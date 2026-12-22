@@ -6452,6 +6452,21 @@ func (mr *MockQuerierMockRecorder) GetEventRunRevision(ctx, id any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventRunRevision", reflect.TypeOf((*MockQuerier)(nil).GetEventRunRevision), ctx, id)
 }
 
+// GetEventRunRevisionForParticipants mocks base method.
+func (m *MockQuerier) GetEventRunRevisionForParticipants(ctx context.Context, id uuid.UUID) (postgres.GetEventRunRevisionForParticipantsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetEventRunRevisionForParticipants", ctx, id)
+	ret0, _ := ret[0].(postgres.GetEventRunRevisionForParticipantsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetEventRunRevisionForParticipants indicates an expected call of GetEventRunRevisionForParticipants.
+func (mr *MockQuerierMockRecorder) GetEventRunRevisionForParticipants(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEventRunRevisionForParticipants", reflect.TypeOf((*MockQuerier)(nil).GetEventRunRevisionForParticipants), ctx, id)
+}
+
 // GetEventSMTPConfig mocks base method.
 func (m *MockQuerier) GetEventSMTPConfig(ctx context.Context, scopeEventID uuid.NullUUID) (postgres.MailSmtpConfig, error) {
 	m.ctrl.T.Helper()

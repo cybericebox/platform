@@ -150,12 +150,18 @@ ORDER BY delivery.created_at DESC
 LIMIT 1;
 
 -- name: ListEventFormDeliveries :many
+-- A page of the deliveries of a form: after the cursor (the time, the person and the version of the last row of the page before),
+-- at most limit_val rows (the caller asks for one more than it shows to know whether there is a next page).
 SELECT delivery.*
 FROM event_form_deliveries delivery
 JOIN event_form_versions version ON version.id = delivery.form_version_id
 WHERE version.event_id = sqlc.arg(event_id)
   AND version.form_id = sqlc.arg(form_id)
-ORDER BY delivery.created_at ASC, delivery.user_id ASC;
+  AND (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (delivery.created_at, delivery.user_id, delivery.form_version_id)
+          > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_user_id)::uuid, sqlc.narg(after_version_id)::uuid))
+ORDER BY delivery.created_at ASC, delivery.user_id ASC, delivery.form_version_id ASC
+LIMIT sqlc.arg(limit_val)::int;
 
 -- name: ListPendingEventFormDeliveries :many
 SELECT delivery.*, form.id AS form_id, form.title, form.enabled AS form_enabled,
