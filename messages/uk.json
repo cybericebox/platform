@@ -2152,6 +2152,8 @@
   "manage.review.reason": "Причина",
   "manage.review.reasonHint": "Причину побачить команда",
   "manage.review.reasonRequired": "Напишіть причину",
+  "manage.review.alreadyReviewed": "Уже перевірено",
+  "manage.review.nextAnswer": "Наступна відповідь",
   "manage.review.showAll": "Показати все",
   "manage.review.showLess": "Згорнути",
   "manage.review.decidedByName": "Цю відповідь уже вирішив(ла) {name} о {time}",

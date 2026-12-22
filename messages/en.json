@@ -2152,6 +2152,8 @@
   "manage.review.reason": "Reason",
   "manage.review.reasonHint": "The team will see the reason",
   "manage.review.reasonRequired": "Write a reason",
+  "manage.review.alreadyReviewed": "Already reviewed",
+  "manage.review.nextAnswer": "Next answer",
   "manage.review.showAll": "Show all",
   "manage.review.showLess": "Show less",
   "manage.review.decidedByName": "{name} already decided this answer at {time}",

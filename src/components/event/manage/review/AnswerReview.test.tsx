@@ -75,6 +75,34 @@ describe("AnswerReview", () => {
         fireEvent.click(screen.getByRole("button", {name: "Прийняти"}));
         expect((await screen.findByRole("alert")).textContent).toMatch(/^Цю відповідь уже вирішив\(ла\) Андрій о \d{2}:\d{2}$/);
     });
+    it("keeps the answer on the screen when the queue refreshes without it, and turns the decisions off", async () => {
+        api.queue.mockResolvedValueOnce(page(item(1, "First"), item(2, "Second"))).mockResolvedValue(page(item(2, "Second")));
+        api.decide.mockResolvedValue({});
+        mount();
+        await screen.findByText("answer of First");
+        fireEvent.click(screen.getByRole("button", {name: "Повернути"}));
+        fireEvent.change(screen.getByRole("textbox"), {target: {value: "Мій текст причини"}});
+        // Somebody else decided First; the queue refreshes (focus returns to the window).
+        window.dispatchEvent(new Event("visibilitychange"));
+        await waitFor(() => expect(api.queue).toHaveBeenCalledTimes(2));
+        expect(await screen.findByText("Уже перевірено")).toBeTruthy();
+        expect(screen.getByText("answer of First")).toBeTruthy();
+        expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Мій текст причини");
+        expect(screen.queryByRole("button", {name: "Прийняти"})).toBeNull();
+        expect(screen.queryByRole("button", {name: "Повернути"})).toBeNull();
+        expect(api.decide).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", {name: "Наступна відповідь"}));
+        expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+        expect(api.decide).not.toHaveBeenCalled();
+    });
+    it("does not swap the shown answer for the first of a refreshed queue", async () => {
+        api.queue.mockResolvedValueOnce(page(item(2, "Second"))).mockResolvedValue(page(item(1, "Older"), item(2, "Second")));
+        mount();
+        expect(await screen.findByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+        window.dispatchEvent(new Event("visibilitychange"));
+        await waitFor(() => expect(api.queue).toHaveBeenCalledTimes(2));
+        expect(screen.getByRole("heading", {level: 2, name: "Second"})).toBeTruthy();
+    });
     it("is a plain empty state when nothing waits", async () => {
         api.queue.mockResolvedValue(page());
         mount();

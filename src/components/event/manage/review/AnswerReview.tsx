@@ -25,15 +25,20 @@ export function AnswerReview() {
     const queryClient = useQueryClient();
     const queue = useQuery({queryKey: reviewKey(eventID), queryFn: () => getReviewQueue(eventID), retry: false, refetchInterval: 15000, refetchOnWindowFocus: true});
     const me = useQuery({queryKey: ["event-current-user"], queryFn: getCurrentUser, retry: false, refetchOnWindowFocus: false}).data;
-    const [picked, setPicked] = useState<string | null>(null);
+    // The answer on the screen stays until the person moves on: a refresh of the queue never swaps it for another.
+    const [pinned, setPinned] = useState<ManageAttempt | null>(null);
     const [conflict, setConflict] = useState<AlreadyDecided | null>(null);
     const items = inQueueOrder(queue.data?.Items ?? []);
-    const current = items.find(item => item.ID === picked) ?? items[0] ?? null;
+    if (!pinned && items[0]) setPinned(items[0]);
+    // The queue's own copy is newer (its latest verdict); without it the answer was decided by somebody else meanwhile.
+    const fresh = pinned ? items.find(item => item.ID === pinned.ID) ?? null : null;
+    const current = fresh ?? pinned;
+    const decidedElsewhere = !!pinned && !fresh;
 
     function forget(attemptID: string) {
         queryClient.setQueryData(reviewKey(eventID), (page: typeof queue.data) => page ? {...page, Items: page.Items.filter(item => item.ID !== attemptID), Total: Math.max(0, page.Total - 1)} : page);
         void queryClient.invalidateQueries({queryKey: reviewCountKey(eventID)});
-        setPicked(null);
+        setPinned(null);
     }
     function conflicted(attemptID: string, info: AlreadyDecided) {
         setConflict(info);
@@ -48,9 +53,9 @@ export function AnswerReview() {
         {conflict && <p className="ib-form__error event-review__conflict" role="alert">{conflict.by && conflict.by === me?.ID ? t("manage.review.decidedByYou", {time: decisionTime(conflict.at)}) : conflict.byName ? t("manage.review.decidedByName", {name: conflict.byName, time: decisionTime(conflict.at)}) : t("manage.review.decidedByOther", {time: decisionTime(conflict.at)})}</p>}
         {!current ? <section className="event-manage-section event-review__empty"><EmptyState message={t("manage.review.empty")} /></section>
             : <div className="event-review__grid">
-                <ReviewCard key={current.ID} attempt={current} eventID={eventID} canManage={canManage} onDecided={() => {setConflict(null); forget(current.ID);}} onConflict={info => conflicted(current.ID, info)} />
-                {items.length > 1 && <nav className="event-manage-section event-review__queue" aria-label={t("manage.review.queue")}>
-                    {items.filter(item => item.ID !== current.ID).slice(0, 8).map(item => <button type="button" key={item.ID} className="event-review__next" onClick={() => {setConflict(null); setPicked(item.ID);}}><b>{item.TeamName}</b><small>{item.ChallengeName}</small><span className="ib-num">{timeOf(item.ReceivedAt)}</span></button>)}
+                <ReviewCard key={current.ID} attempt={current} eventID={eventID} canManage={canManage} decided={decidedElsewhere} onNext={() => {setConflict(null); setPinned(null);}} onDecided={() => {setConflict(null); forget(current.ID);}} onConflict={info => conflicted(current.ID, info)} />
+                {items.filter(item => item.ID !== current.ID).length > 0 && <nav className="event-manage-section event-review__queue" aria-label={t("manage.review.queue")}>
+                    {items.filter(item => item.ID !== current.ID).slice(0, 8).map(item => <button type="button" key={item.ID} className="event-review__next" onClick={() => {setConflict(null); setPinned(item);}}><b>{item.TeamName}</b><small>{item.ChallengeName}</small><span className="ib-num">{timeOf(item.ReceivedAt)}</span></button>)}
                 </nav>}
             </div>}
     </div>;
@@ -72,7 +77,7 @@ function AskedQuestion({description, id}: {description: unknown; id: string}) {
     </div>;
 }
 
-function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attempt: ManageAttempt; eventID: string; canManage: boolean; onDecided: () => void; onConflict: (info: AlreadyDecided) => void}) {
+function ReviewCard({attempt, eventID, canManage, decided = false, onNext, onDecided, onConflict}: {attempt: ManageAttempt; eventID: string; canManage: boolean; decided?: boolean; onNext: () => void; onDecided: () => void; onConflict: (info: AlreadyDecided) => void}) {
     const [reason, setReason] = useState("");
     // The reason field appears only when the answer is being returned: accepting needs none.
     const [returning, setReturning] = useState(false);
@@ -85,7 +90,7 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
     useEffect(() => { if (returning) field.current?.focus(); }, [returning]);
 
     async function decide(decision: "accepted" | "rejected") {
-        if (busy) return;
+        if (busy || decided) return;
         if (decision === "rejected" && !reason.trim()) { setMissing(true); field.current?.focus(); return; }
         setBusy(decision);
         try {
@@ -106,14 +111,15 @@ function ReviewCard({attempt, eventID, canManage, onDecided, onConflict}: {attem
         <form className="event-review__form" onSubmit={submit} noValidate>
             {returning && <div className={`ib-field${missing ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor={`reason-${attempt.ID}`}>{t("manage.review.reason")}</label>
-                <textarea ref={field} id={`reason-${attempt.ID}`} className="ib-input" rows={3} maxLength={REASON_MAX} value={reason} disabled={!canManage}
+                <textarea ref={field} id={`reason-${attempt.ID}`} className="ib-input" rows={3} maxLength={REASON_MAX} value={reason} disabled={!canManage || decided}
                     aria-invalid={missing} aria-describedby={`reason-${attempt.ID}-hint${missing ? ` reason-${attempt.ID}-error` : ""}`}
                     onChange={event => {setReason(event.target.value); setMissing(false);}} />
                 <p className="ib-field__hint" id={`reason-${attempt.ID}-hint`}>{t("manage.review.reasonHint")}</p>
                 {missing && <p className="ib-field__error" id={`reason-${attempt.ID}-error`} role="alert">{t("manage.review.reasonRequired")}</p>}
             </div>}
+            {decided && <p className="ib-form__error" role="status">{t("manage.review.alreadyReviewed")}</p>}
             <div className="event-review__actions">
-                {returning ? <>
+                {decided ? <EventButton type="button" className="ib-btn ib-btn--primary" onClick={onNext}>{t("manage.review.nextAnswer")}</EventButton> : returning ? <>
                     <EventButton type="submit" className="ib-btn ib-btn--primary" disabled={!canManage || !!busy} busy={busy === "rejected"} busyLabel={t("common.busy.saving")}>{t("manage.review.return")}</EventButton>
                     <button type="button" className="ib-btn" disabled={!!busy} onClick={() => {setReturning(false); setMissing(false); setReason("");}}>{t("common.cancel")}</button>
                 </> : <>
