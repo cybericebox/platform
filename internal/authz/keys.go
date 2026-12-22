@@ -135,11 +135,13 @@ const (
 	EventTeamsDelete             Key = "event.teams.delete"
 	EventFormsRead               Key = "event.forms.read"
 	EventFormsUpdate             Key = "event.forms.update"
+	EventRequirementsReview      Key = "event.requirements.review"
 	EventTasksList               Key = "event.tasks.list"
 	EventTasksRead               Key = "event.tasks.read"
 	EventTasksUpdate             Key = "event.tasks.update"
 	EventTasksDelete             Key = "event.tasks.delete"
 	EventTasksExport             Key = "event.tasks.export"
+	EventRunControl              Key = "event.run.control"
 	EventExercisesList           Key = "event.exercises.list"
 	EventExercisesRead           Key = "event.exercises.read"
 	EventExercisesCreate         Key = "event.exercises.create"
@@ -173,6 +175,8 @@ const (
 	EventOwnerTransfer           Key = "event.owner.transfer"
 	EventPreviewParticipant      Key = "event.preview.participant"
 	EventAccessAuditRead         Key = "event.access.audit.read"
+	EventJournalRead             Key = "event.journal.read"
+	EventVerdictsDecide          Key = "event.verdicts.decide"
 	EventExercisesRequest        Key = "event.exercises.request"
 	EventArchive                 Key = "event.archive"
 	EventArchivedRead            Key = "event.archived.read"
@@ -276,10 +280,12 @@ var catalogue = []KeySpec{
 	{EventTeamsDelete, "Delete teams, remove members", event, false, false, false},
 	{EventFormsRead, "Participant form, team fields, forms, deliveries", event, true, false, false},
 	{EventFormsUpdate, "Change them, assign forms", event, false, false, false},
+	{EventRequirementsReview, "Accept or return a person's answer to a form that is checked, waive a form for a person", event, false, false, false},
 	{EventTasksList, "Tasks attached to the event, challenge groups", event, true, false, false},
 	{EventTasksRead, "Their challenges and team copies, without flags", event, true, false, false},
 	{EventTasksUpdate, "Attach, replace, fork, visibility, scoring, hints, order, stages", event, false, false, false},
 	{EventTasksDelete, "Detach tasks, delete challenge groups and stages", event, false, false, false},
+	{EventRunControl, "Start the event or a part by the button, take the start back, extend the end", event, false, false, false},
 	{EventTasksExport, "Export the event's own tasks with flags", event, false, false, false},
 	{EventExercisesList, "The event's task library (tasks whose audience includes this event)", event, true, false, false},
 	{EventExercisesRead, "Read a task of the library", event, true, false, false},
@@ -314,6 +320,8 @@ var catalogue = []KeySpec{
 	{EventOwnerTransfer, "Hand ownership to another person; exactly one owner", event, false, false, false},
 	{EventPreviewParticipant, "Participant preview: open the event as a participant, test labs", event, false, false, false},
 	{EventAccessAuditRead, "Grant journal entries of this event", event, false, true, false},
+	{EventJournalRead, "The log of the organizers' actions in this event: who changed what, when, from what to what, and why", event, true, true, false},
+	{EventVerdictsDecide, "Decide the cases of fair play, annul an answer, answer an appeal: the jury only, the owner does not hold it by default", event, false, true, false},
 	{EventExercisesRequest, "See closed listable tasks at list level; request access for this event", event, false, false, false},
 	{EventArchive, "Archive this event from the event side", event, true, false, false},
 	{EventArchivedRead, "See and read this event after it is archived; event grants then count only with it, and only for E keys", event, true, true, false},

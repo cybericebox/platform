@@ -18,6 +18,7 @@ func TestRequiredDeliveryBlocksOnlyItsSelectedCapability(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), postgres.HasIncompleteRequiredEventFormDeliveryParams{
 		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityChallengeSubmit),
 	}).Return(true, nil)
@@ -39,6 +40,7 @@ func TestDisabledAndOptionalFormsNeverGate(t *testing.T) {
 	userID := uuid.Must(uuid.NewV7())
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	q.EXPECT().HasIncompleteRequiredEventFormDelivery(gomock.Any(), postgres.HasIncompleteRequiredEventFormDeliveryParams{
 		EventID: eventID, UserID: userID, Capability: []byte(eventFormModel.CapabilityLabAccess),
 	}).Return(false, nil)

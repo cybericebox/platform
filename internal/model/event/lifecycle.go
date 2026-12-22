@@ -37,7 +37,38 @@ type Lifecycle struct {
 	WithdrawAt *time.Time
 
 	ManualFinishAt *time.Time
+
+	// StartMode is how the event starts: on the schedule (StartAt), or when the organizer presses the button. In the
+	// button mode StartAt is only the plan until the press; the press writes the real start over it (see PlanPress),
+	// keeps the plan in PlannedStartAt / PlannedFinishAt and sets StartedAt. Before the press the event never starts.
+	StartMode StartMode
+	// StartedAt is the real start the button gave (T0; in the future during the countdown); nil: not pressed.
+	StartedAt        *time.Time
+	PlannedStartAt   *time.Time
+	PlannedFinishAt  *time.Time
+	CountdownSeconds int
+	// ReadyBy is the moment the machines must be ready (the anchor of the deploy and of the reservation); nil: the start.
+	ReadyBy *time.Time
 }
+
+// StartMode says how the event (or a part) starts.
+type StartMode int16
+
+const (
+	// StartBySchedule: at the planned time, by itself.
+	StartBySchedule StartMode = iota
+	// StartByButton: when the organizer presses the button; never by itself.
+	StartByButton
+)
+
+// Valid reports a known mode.
+func (m StartMode) Valid() bool { return m == StartBySchedule || m == StartByButton }
+
+// DefaultCountdownSeconds is the countdown of a start by the button unless the organizer sets another.
+const DefaultCountdownSeconds = 10
+
+// MaxCountdownSeconds bounds the countdown.
+const MaxCountdownSeconds = 120
 
 func NewLifecycle(joinPolicy JoinPolicy, publishAt, startAt time.Time,
 	finishAt, withdrawAt, manualFinishAt *time.Time,
@@ -57,7 +88,24 @@ func NewLifecycle(joinPolicy JoinPolicy, publishAt, startAt time.Time,
 	return lifecycle, nil
 }
 
+// NewLifecycleWithRun validates a lifecycle that already carries the start by the button.
+func NewLifecycleWithRun(l Lifecycle) (Lifecycle, error) {
+	l.Configured = true
+	if !l.Pressed() && l.ReadyBy != nil && l.ReadyBy.After(l.StartAt) {
+		return Lifecycle{}, ErrEventLifecycleInvalid.Err()
+	}
+	if !l.valid() {
+		return Lifecycle{}, ErrEventLifecycleInvalid.Err()
+	}
+	return l, nil
+}
+
 func (l Lifecycle) valid() bool {
+	if !l.StartMode.Valid() || l.CountdownSeconds < 0 || l.CountdownSeconds > MaxCountdownSeconds ||
+		(l.StartMode == StartBySchedule && (l.StartedAt != nil || l.PlannedStartAt != nil)) ||
+		(l.StartedAt == nil) != (l.PlannedStartAt == nil) {
+		return false
+	}
 	if !l.JoinPolicy.valid() || l.PublishAt.IsZero() || l.StartAt.IsZero() || l.StartAt.Before(l.PublishAt) {
 		return false
 	}
@@ -94,11 +142,16 @@ func (l Lifecycle) Status(now time.Time) LifecycleStatus {
 	if now.Before(l.PublishAt) {
 		return LifecycleNotPublished
 	}
-	if now.Before(l.StartAt) {
+	finished := (l.ManualFinishAt != nil && !now.Before(*l.ManualFinishAt)) ||
+		(l.FinishAt != nil && !now.Before(*l.FinishAt))
+	if !l.begun(now) {
+		// An event that was never started by the button and whose planned end has passed is over.
+		if l.StartMode == StartByButton && l.StartedAt == nil && finished {
+			return LifecycleFinished
+		}
 		return LifecyclePublished
 	}
-	if (l.ManualFinishAt != nil && !now.Before(*l.ManualFinishAt)) ||
-		(l.FinishAt != nil && !now.Before(*l.FinishAt)) {
+	if finished {
 		return LifecycleFinished
 	}
 	return LifecycleStarted
@@ -123,7 +176,28 @@ func (l Lifecycle) EffectiveFinishAt() *time.Time {
 // HasStarted reports whether the event start has been reached. It stays true
 // after finish and withdrawal; an unscheduled event has not started.
 func (l Lifecycle) HasStarted(now time.Time) bool {
-	return l.Configured && !now.Before(l.StartAt)
+	return l.begun(now)
+}
+
+// begun says the start has come: the schedule time has passed, and in the button mode the button has been pressed (the
+// press moves StartAt to T0, so the countdown is not begun until T0).
+func (l Lifecycle) begun(now time.Time) bool {
+	if !l.Configured || now.Before(l.StartAt) {
+		return false
+	}
+	return l.StartMode == StartBySchedule || l.StartedAt != nil
+}
+
+// Pressed says the button has been pressed (T0 may still be ahead).
+func (l Lifecycle) Pressed() bool { return l.StartMode == StartByButton && l.StartedAt != nil }
+
+// DeployAnchor is the moment the machines are built for: ReadyBy when the organizer set one and the button has not been
+// pressed, else the start (after the press the start is T0).
+func (l Lifecycle) DeployAnchor() time.Time {
+	if l.ReadyBy != nil && !l.Pressed() {
+		return *l.ReadyBy
+	}
+	return l.StartAt
 }
 
 // RuntimeOpen permits participant activity that changes competition state:
@@ -141,7 +215,7 @@ func (l Lifecycle) JoinClosesAt() *time.Time {
 	if !l.Configured {
 		return nil
 	}
-	if l.JoinPolicy == JoinPolicyLockedAtStart {
+	if l.JoinPolicy == JoinPolicyLockedAtStart && (l.StartMode == StartBySchedule || l.StartedAt != nil) {
 		return cloneTime(&l.StartAt)
 	}
 	if finish := l.EffectiveFinishAt(); finish != nil {
@@ -194,5 +268,5 @@ func cloneTime(value *time.Time) *time.Time {
 // accept late joiners, so the start closes the rosters. With late join a team
 // forms only when its captain confirms it.
 func (l Lifecycle) FormsTeamsAtStart(now time.Time) bool {
-	return l.JoinPolicy == JoinPolicyLockedAtStart && !l.StartAt.IsZero() && !l.StartAt.After(now)
+	return l.JoinPolicy == JoinPolicyLockedAtStart && !l.StartAt.IsZero() && l.begun(now)
 }

@@ -59,6 +59,9 @@ func (h *Handler) getTeamProfile(ctx *gin.Context) {
 	out := teamProfileResponse{Team: toTeamResponse(profile.Team)}
 	teams := []teamResponse{out.Team}
 	maskTeamEmails(private, teams)
+	if !h.redactSensitive(ctx, eventID, private, nil, teams) {
+		return
+	}
 	out.Team = teams[0]
 	if profile.Results != nil {
 		results := toManageResultsTeamResponse(*profile.Results)
@@ -243,7 +246,7 @@ func (h *Handler) setTeamAdmission(ctx *gin.Context) {
 // @Accept json
 // @Param id path string true "event ID"
 // @Param teamID path string true "team ID"
-// @Param body body setTeamHiddenRequest true "hidden flag"
+// @Param body body setTeamHiddenRequest true "hidden flag and an optional reason, kept in the event journal"
 // @Success 200 {object} response.Response{data=teamResponse}
 // @Router /events/{id}/manage/teams/{teamID}/hidden [put]
 func (h *Handler) setTeamHidden(ctx *gin.Context) {
@@ -256,7 +259,7 @@ func (h *Handler) setTeamHidden(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	team, err := h.useCase.SetTeamHidden(ctx, eventID, teamID, req.Hidden)
+	team, err := h.useCase.SetTeamHidden(ctx, eventID, teamID, req.Hidden, req.Reason)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

@@ -155,7 +155,7 @@ func (u *EventUseCase) ListParticipantsTable(ctx context.Context, q Participants
 	}
 	return ParticipantsTableResult{
 		Participants: items, Total: total, Page: page, PageSize: pageSize,
-		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations},
+		Counts: ParticipantCountsView{Participants: counts.Participants, Applications: counts.Applications, Invitations: counts.Invitations, NotRegistered: counts.NotRegistered, MailFailed: counts.MailFailed},
 	}, nil
 }
 

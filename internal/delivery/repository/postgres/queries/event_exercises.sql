@@ -240,6 +240,18 @@ WHERE id = sqlc.arg(id)
   AND status = 0
 RETURNING *;
 
+-- name: OpenEventExercise :one
+-- The press of the button: the clock of the database, once. A task that is already open (or not "by the button", or not
+-- active) matches no row; the caller reads it then.
+UPDATE event_exercises
+SET opened_at = now()
+WHERE id = sqlc.arg(id)
+  AND event_id = sqlc.arg(event_id)
+  AND status = 0
+  AND open_mode = 2
+  AND opened_at IS NULL
+RETURNING *;
+
 -- name: LockEventExercisesOfEvent :many
 -- Serializes the writers of the "after" links of one event: the cycle check reads the whole graph.
 SELECT id

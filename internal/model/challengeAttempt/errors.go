@@ -16,6 +16,10 @@ var ErrAttemptInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeOb
 var ErrDecisionInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("Challenge attempt decision is invalid").WithDetailCode(21)
 
+// ErrDecisionReasonTooLong: the reason of a verdict is longer than MaxDecisionReasonRunes.
+var ErrDecisionReasonTooLong = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
+	WithMessage("Challenge attempt decision reason is too long").WithDetailCode(68)
+
 var ErrDecisionReasonRequired = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("Challenge attempt decision reason is required").WithDetailCode(22)
 
@@ -52,6 +56,11 @@ var ErrTooManyAttempts = err.ErrConflict.WithObjectCode(model.EventChallengeObje
 // ErrAttemptLimitInvalid: a max-flag-attempts value is not a whole number from 1 to MaxAttemptLimit.
 var ErrAttemptLimitInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 	WithMessage("The maximum number of flag attempts is invalid").WithDetailCode(38)
+
+// ErrAttemptAlreadyDecided: somebody else gave a verdict on the answer since the person looked at it (HTTP 409). The
+// verdict is not overwritten; the public context names who gave it and when, and the person decides again after reading it.
+var ErrAttemptAlreadyDecided = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
+	WithMessage("The answer has already been decided").WithDetailCode(60)
 
 // ErrAttemptLimitReached: the team used all its wrong attempts on the task (HTTP 409). It is returned before any
 // flag check, so the answer is neither compared nor stored.

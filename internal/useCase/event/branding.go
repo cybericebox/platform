@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
@@ -143,7 +144,7 @@ func (u *EventUseCase) UploadEventPreviewPicture(ctx context.Context, eventID, u
 	if err := u.brandMedia.ReplaceReferences(ctx, mediaModel.RefTypeEventPreviewPicture, eventID, []uuid.UUID{file.ID}); err != nil {
 		return "", err
 	}
-	_, err = u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	_, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionBrandingUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetPreviewPicture(pictureURL, time.Now().UTC(), userID)
 	})
 	if err != nil {
@@ -157,7 +158,7 @@ func (u *EventUseCase) RemoveEventPreviewPicture(ctx context.Context, eventID, u
 	if err != nil {
 		return err
 	}
-	_, err = u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	_, err = u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionBrandingUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetPreviewPicture("", time.Now().UTC(), userID)
 	})
 	if err != nil {

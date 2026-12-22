@@ -17,6 +17,7 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 )
 
@@ -93,6 +94,7 @@ func (u *EventUseCase) GetApprovedParticipantInfo(ctx context.Context, eventID, 
 		ShowDifficulty:      config.ShowDifficulty,
 		HintsDisabled:       config.HintsDisabled,
 		HintChargeMode:      config.HintChargeMode,
+		BoardView:           config.BoardView,
 	}
 	if view.HasInfrastructureChallenges, err = u.hasInfrastructureChallenges(ctx, e); err != nil {
 		return ParticipantEventInfoView{}, err
@@ -165,7 +167,7 @@ func (u *EventUseCase) UpdateEventConfig(ctx context.Context, eventID uuid.UUID,
 func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID, in UpdateConfigInput, by uuid.UUID) (EventConfigView, bool, error) {
 	now := time.Now()
 	teamsChanged := false
-	c, err := u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	c, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionConfigUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		teamsChanged = !sameLimit(cfg.MaxTeams, in.MaxTeams)
 		participationChanged := in.Participation != nil && (cfg.Participation == nil || *cfg.Participation != *in.Participation)
 		teamSizeChanged := (in.MaxTeamSize != 0 && in.MaxTeamSize != cfg.MaxTeamSize) || !sameLimit(cfg.MinTeamSize, in.MinTeamSize)
@@ -192,6 +194,12 @@ func (u *EventUseCase) updateEventConfig(ctx context.Context, eventID uuid.UUID,
 		}
 		if err := cfg.Update(in.toConfigInput(*cfg), now, by); err != nil {
 			return err
+		}
+		if in.BoardView != nil {
+			if !in.BoardView.Valid() {
+				return eventConfigModel.ErrBoardViewInvalid.Err()
+			}
+			cfg.BoardView = *in.BoardView
 		}
 		if in.LabPolicy != nil {
 			if err := cfg.SetLabPolicy(in.LabPolicy.Resolve(cfg.EffectiveLabPolicy()), now, by); err != nil {
@@ -278,7 +286,7 @@ func sameLimit(a, b *int32) bool {
 // PUT, so a client saving registration or team limits cannot erase branding.
 func (u *EventUseCase) UpdateEventTheme(ctx context.Context, eventID uuid.UUID, brand, accent string, by uuid.UUID) (EventConfigView, error) {
 	now := time.Now()
-	c, err := u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	c, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionThemeUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		return cfg.SetTheme(brand, accent, now, by)
 	})
 	if err != nil {
@@ -290,7 +298,7 @@ func (u *EventUseCase) UpdateEventTheme(ctx context.Context, eventID uuid.UUID, 
 // updateEventAppearanceConfig changes the theme and website signature in one aggregate write.
 func (u *EventUseCase) updateEventAppearanceConfig(ctx context.Context, eventID uuid.UUID, brand, accent string, signature json.RawMessage, by uuid.UUID) (EventConfigView, error) {
 	now := time.Now()
-	c, err := u.mutateEventConfig(ctx, eventID, func(cfg *eventConfigModel.EventConfig) error {
+	c, err := u.mutateEventConfigAs(ctx, eventID, eventJournalModel.ActionAppearanceUpdated, func(cfg *eventConfigModel.EventConfig) error {
 		if err := cfg.SetTheme(brand, accent, now, by); err != nil {
 			return err
 		}

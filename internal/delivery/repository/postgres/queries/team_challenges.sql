@@ -35,8 +35,7 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, sqlc.arg(at)::timestamptz) AS stage_phase,
-       (practice.team_challenge_id IS NOT NULL)::boolean AS practice_solved,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                   AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
              THEN e.static_points ELSE ec.points END)::integer AS points,
@@ -56,14 +55,13 @@ JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
 JOIN events e ON e.id = tc.event_id
 LEFT JOIN event_challenge_groups ecg ON ecg.id = ec.group_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
-LEFT JOIN team_challenge_practice_solves practice ON practice.team_challenge_id = tc.id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 LEFT JOIN lab_bindings board_binding ON board_binding.event_team_id=tc.event_team_id AND board_binding.event_challenge_id=tc.event_challenge_id
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
   AND (ec.published OR NOT sqlc.arg(published_only)::boolean)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
   AND (NOT sqlc.arg(published_only)::boolean
-    OR event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, sqlc.arg(at)::timestamptz) <> 0)
+    OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) <> 0)
 ORDER BY group_order ASC, board_position ASC;
 
 -- name: ListTeamChallengePrerequisites :many
@@ -73,7 +71,8 @@ ORDER BY group_order ASC, board_position ASC;
 SELECT prerequisite.challenge_id,
        prerequisite.prerequisite_challenge_id,
        COALESCE(own.snapshot->>'name', board.snapshot->>'name', '')::text AS name,
-       (solved.solved_at IS NOT NULL)::boolean AS solved
+       -- a withdrawn question counts as passed for what waits for it
+       (solved.solved_at IS NOT NULL OR event_question_withdrawn(prerequisite.prerequisite_challenge_id))::boolean AS solved
 FROM team_challenges tc
 JOIN event_challenge_prerequisites prerequisite ON prerequisite.challenge_id = tc.event_challenge_id
 JOIN event_challenges board ON board.id = prerequisite.prerequisite_challenge_id
@@ -145,14 +144,6 @@ SELECT id, size_bytes
 FROM files
 WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
--- name: ListEventExerciseCovers :many
--- The cover picture of the pinned version of each given big task of an event; a task without a cover is absent.
-SELECT ee.id AS event_exercise_id, (ev.narrative ->> 'cover')::uuid AS cover_file_id
-FROM event_exercises ee
-JOIN exercise_versions ev ON ev.id = ee.exercise_version_id
-WHERE ee.id = ANY (sqlc.arg(ids)::uuid[])
-  AND ev.narrative ->> 'cover' IS NOT NULL;
-
 -- name: ListEventChallengeAvailability :many
 -- Board configuration and preparation state are distinct: every configured
 -- challenge is returned, including those with no materialized team rows yet.
@@ -197,7 +188,7 @@ WHERE tc.event_id = sqlc.arg(event_id)
  OR (NOT sqlc.arg(use_reveal_barriers)::boolean AND sqlc.arg(labs_open)::boolean)
  OR (sqlc.arg(use_reveal_barriers)::boolean
   AND EXISTS(SELECT 1 FROM events e WHERE e.id=tc.event_id AND e.infrastructure_allowed
-    AND e.lifecycle_configured AND e.start_at<=now() AND (e.finish_at IS NULL OR e.finish_at>now()) AND (e.manual_finished_at IS NULL OR e.manual_finished_at>now()))
+    AND e.lifecycle_configured AND event_started(e.start_at,e.start_mode,e.started_at,now()) AND (e.finish_at IS NULL OR e.finish_at>now()) AND (e.manual_finished_at IS NULL OR e.manual_finished_at>now()))
   AND EXISTS(SELECT 1 FROM lab_bindings lb JOIN event_team_labs l ON l.id=lb.lab_id
    JOIN event_exercises ee ON ee.id=l.event_exercise_id JOIN event_configs cfg ON cfg.event_id=ee.event_id
    LEFT JOIN event_lab_reveal_barriers barrier ON barrier.event_exercise_id=ee.id AND barrier.revision=ee.revision
@@ -242,7 +233,7 @@ WHERE id = sqlc.arg(id);
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.readiness, tc.hints AS team_hints,
        ec.hints AS board_hints, ec.hint_costs, ec.hints_enabled, ec.published,
        (solved.solved_at IS NOT NULL)::boolean AS solved,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, sqlc.arg(at)::timestamptz) AS stage_phase
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
@@ -296,9 +287,8 @@ ORDER BY unlock.unlocked_at DESC, unlock.hint_id
 LIMIT 1000;
 
 -- name: ListTeamSolveAwards :many
--- Per solved task of the team (rated or practice): the points the team holds for it now (the solve reward after
--- hints, with balance-mode penalties; 0 for a practice solve, which is never rated), the hint cost charged to the
--- solve and the member who submitted the first accepted answer.
+-- Per solved task of the team: the points the team holds for it now (the solve reward after hints, with
+-- balance-mode penalties), the hint cost charged to the solve and the member who submitted the first accepted answer.
 SELECT tc.id AS team_challenge_id,
        COALESCE(score.points, 0)::integer AS awarded_points,
        COALESCE(hint.penalty, 0)::integer AS hint_penalty,
@@ -307,7 +297,7 @@ SELECT tc.id AS team_challenge_id,
 FROM team_challenges tc
 CROSS JOIN LATERAL (
     SELECT a.user_id, event_participant_public_name(a.event_id, a.user_id) AS name
-    FROM effective_challenge_attempts_all a
+    FROM effective_challenge_attempts a
     WHERE a.team_challenge_id = tc.id AND a.effective_correct
     ORDER BY a.received_at ASC, a.id ASC
     LIMIT 1
@@ -371,3 +361,88 @@ JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 WHERE ec.event_exercise_id = sqlc.arg(event_exercise_id)
 ORDER BY ec.order_index, team.name, tc.id;
+
+-- name: GetTeamTaskAccessFacts :one
+-- What the one rule of task access (model/taskAccess) needs about a task of a team at a moment, in one read and without
+-- a lock: the team's copy readiness, the organiser's publication, a removed set, the phase of the part at the given
+-- moment and whether every prerequisite is solved by the team.
+SELECT tc.id,
+       tc.event_id,
+       tc.readiness,
+       ec.published,
+       (ee.status = 2)::boolean AS detached,
+       EXISTS (SELECT 1 FROM event_question_standing_corrections withdrawal
+               WHERE withdrawal.event_challenge_id = tc.event_challenge_id AND withdrawal.kind = 2)::boolean AS withdrawn,
+       ee.id AS event_exercise_id,
+       ee.open_mode,
+       ee.open_at,
+       ee.close_at,
+       ee.opened_at,
+       COALESCE(NOT EXISTS (SELECT 1
+                            FROM event_exercise_after a
+                            WHERE a.event_exercise_id = ee.id
+                              AND NOT event_exercise_finished(tc.event_team_id, a.after_id)), true)::boolean AS after_done,
+       event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
+       COALESCE(NOT EXISTS (SELECT 1
+                   FROM event_challenge_prerequisites prerequisite
+                            LEFT JOIN team_challenges own ON own.event_team_id = tc.event_team_id
+                       AND own.event_challenge_id = prerequisite.prerequisite_challenge_id
+                            LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = own.id
+                   WHERE prerequisite.challenge_id = tc.event_challenge_id
+                     AND solved.team_challenge_id IS NULL
+                     AND NOT event_question_withdrawn(prerequisite.prerequisite_challenge_id)), true)::boolean AS prerequisites_solved
+FROM team_challenges tc
+         JOIN event_challenges ec ON ec.id = tc.event_challenge_id
+         JOIN event_exercises ee ON ee.id = ec.event_exercise_id
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE tc.event_team_id = sqlc.arg(event_team_id)
+  AND tc.event_challenge_id = sqlc.arg(event_challenge_id);
+
+-- name: ListTeamBigTasks :many
+-- The big tasks the team has on its board (at least one published question prepared for it), with their place, the
+-- narrative of the pinned version and the team's count of questions and solved ones. The one rule of task access
+-- (model/taskAccess) decides their state; this only reads the facts.
+SELECT ee.id,
+       ee.sort_order,
+       ee.open_mode,
+       ee.open_at,
+       ee.close_at,
+       ee.opened_at,
+       pinned.name::text AS name,
+       pinned.narrative AS narrative,
+       event_team_part_phase(stage.id, sqlc.arg(event_team_id)::uuid, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
+       COALESCE(NOT EXISTS (SELECT 1
+                            FROM event_exercise_after a
+                            WHERE a.event_exercise_id = ee.id
+                              AND NOT event_exercise_finished(sqlc.arg(event_team_id)::uuid, a.after_id)), true)::boolean AS after_done,
+       (SELECT count(*)
+        FROM event_challenges ec
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
+        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS total,
+       (SELECT count(*)
+        FROM event_challenges ec
+                 JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
+                 JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
+        WHERE ec.event_exercise_id = ee.id AND ec.published)::integer AS solved
+FROM event_exercises ee
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+         LEFT JOIN event_stages stage ON stage.id = ee.stage_id
+WHERE ee.event_id = sqlc.arg(event_id)
+  AND ee.status <> 2
+  AND EXISTS (SELECT 1
+              FROM event_challenges ec
+                       JOIN team_challenges tc ON tc.event_challenge_id = ec.id AND tc.event_team_id = sqlc.arg(event_team_id)::uuid AND tc.readiness = 2
+              WHERE ec.event_exercise_id = ee.id AND ec.published)
+ORDER BY ee.sort_order, ee.created_at, ee.id;
+
+-- name: ListTeamBigTaskAfter :many
+-- For every big task of the event, the big tasks it comes after, with their names and whether the team finished them.
+SELECT a.event_exercise_id,
+       a.after_id,
+       pinned.name::text AS after_name,
+       event_exercise_finished(sqlc.arg(event_team_id)::uuid, a.after_id)::boolean AS finished
+FROM event_exercise_after a
+         JOIN event_exercises ee ON ee.id = a.after_id
+         JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
+WHERE a.event_id = sqlc.arg(event_id)
+ORDER BY a.event_exercise_id, a.after_id;

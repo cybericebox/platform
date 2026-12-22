@@ -7,7 +7,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
-	"github.com/cybericebox/backend/internal/model/rbac"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
 )
 
@@ -45,11 +44,7 @@ func (h *Handler) resultsChanges(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, fmt.Errorf("since must be a non-negative revision"))
 		return
 	}
-	access := eventUseCase.ResultsAccess{Role: rbac.RolePublic}
-	if claims, found := rbac.CurrentUserSessionFromContext(ctx.Request.Context()); found {
-		access.UserID, access.Role = &claims.UserID, claims.Role
-	}
-	replay, err := h.useCase.OpenLiveResults(eventID, access, false).Replay(ctx, since)
+	replay, err := h.useCase.OpenLiveResults(eventID, resultsAccess(ctx, eventID), false).Replay(ctx, since)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

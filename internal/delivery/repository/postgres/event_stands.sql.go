@@ -119,7 +119,7 @@ func (q *Queries) GetEventTeamStand(ctx context.Context, eventTeamID uuid.UUID) 
 }
 
 const getModeratorsTeam = `-- name: GetModeratorsTeam :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 FROM event_teams
 WHERE event_id = $1
   AND moderators
@@ -147,12 +147,15 @@ func (q *Queries) GetModeratorsTeam(ctx context.Context, eventID uuid.UUID) (Eve
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }
 
 const getStandTeam = `-- name: GetStandTeam :one
-SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by
+SELECT id, event_id, name, join_code, captain_id, hidden, member_count, created_at, updated_at, extra_fields, individual, admitted_manually, admission_locked, moderators, join_code_expires_at, fields_missing, formed_at, formed_by, suspended_at, excluded_at, hidden_before_exclusion
 FROM event_teams
 WHERE id = $1
   AND event_id = $2
@@ -186,6 +189,9 @@ func (q *Queries) GetStandTeam(ctx context.Context, arg GetStandTeamParams) (Eve
 		&i.FieldsMissing,
 		&i.FormedAt,
 		&i.FormedBy,
+		&i.SuspendedAt,
+		&i.ExcludedAt,
+		&i.HiddenBeforeExclusion,
 	)
 	return i, err
 }

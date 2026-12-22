@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/clientaddr"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/labview"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/handler/runstream"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/sse"
@@ -53,6 +54,7 @@ type (
 	}
 
 	IUseCase interface {
+		fairPlayReportUseCase
 		GetEventInfo(ctx context.Context, eventID uuid.UUID) (eventUseCase.EventInfoView, error)
 		GetApprovedParticipantInfo(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantEventInfoView, error)
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
@@ -63,6 +65,7 @@ type (
 		SubmitParticipantForm(ctx context.Context, eventID, userID uuid.UUID, in eventUseCase.SubmitParticipantFormInput) (eventUseCase.ParticipantFormAnswerView, error)
 		GetOwnParticipantFormAnswers(ctx context.Context, eventID, userID uuid.UUID) (map[string]any, error)
 		UploadOwnAnswerFile(ctx context.Context, eventID, actorID uuid.UUID, scope eventFormModel.AnswerScope, fieldKey, name string, r io.Reader) (eventUseCase.AnswerFileView, error)
+		UploadOwnFormAnswerFile(ctx context.Context, eventID, formID, userID uuid.UUID, fieldKey, name string, r io.Reader) (eventUseCase.AnswerFileView, error)
 		StreamOwnAnswerFile(ctx context.Context, eventID, userID, fileID uuid.UUID) (io.ReadCloser, eventUseCase.AnswerFileView, error)
 		ListPendingEventForms(ctx context.Context, eventID, userID uuid.UUID) ([]eventUseCase.PendingEventFormView, error)
 		GetOwnEventForm(ctx context.Context, eventID, formID, userID uuid.UUID) (eventUseCase.EventFormView, error)
@@ -99,6 +102,7 @@ type (
 		ResolveLiveScreenToken(ctx context.Context, eventID uuid.UUID, token string) error
 		IsActiveLiveScreenToken(ctx context.Context, token string, now time.Time) bool
 		GetResultsSnapshot(ctx context.Context, eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) (eventUseCase.ResultsSnapshotView, error)
+		ResultsBlockScreen(ctx context.Context, eventID uuid.UUID, ref eventUseCase.ResultsBlockRef, access eventUseCase.ResultsAccess) (eventUseCase.LiveScreenView, error)
 		OpenLiveResults(eventID uuid.UUID, access eventUseCase.ResultsAccess, liveScreen bool) eventUseCase.LiveResultsSubscription
 		GetOwnTeamResults(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.OwnTeamResultsView, error)
 		GetParticipationStats(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipationStatsView, error)
@@ -109,6 +113,8 @@ type (
 		GetOwnVPNProbeStatus(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.VPNProbeStatusView, error)
 		OwnStandVPNReady(ctx context.Context, eventID, userID uuid.UUID) (bool, error)
 		GetOwnStandStatus(ctx context.Context, eventID, userID uuid.UUID) (eventStandModel.Status, error)
+		ConfirmEventPage(ctx context.Context, eventID, userID uuid.UUID, slug string) error
+		StreamOwnBigTaskCover(ctx context.Context, eventID, userID, exerciseID uuid.UUID) (io.ReadCloser, mediaModel.File, error)
 	}
 )
 
@@ -161,7 +167,10 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 		// The arrival time decides first blood and the deadline: counted from the end of the body.
 		teams.POST("challenges/:challengeID/submit", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), middleware.ReceivedAfterBody, h.submitChallenge)
 		teams.POST("challenges/:challengeID/hints/:hintID/unlock", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.unlockHint)
+		teams.POST("fairplay/reports", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.sendFairPlayReport)
+		teams.GET("fairplay/reports", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnFairPlayReports)
 		teams.GET("challenges/mine", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.listOwnChallenges)
+		teams.GET("exercises/:exerciseID/cover", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadBigTaskCover)
 		teams.GET("challenges/:challengeID/files/:fileID", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.downloadChallengeAttachment)
 		teams.POST("challenges/:challengeID/open", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.openChallenge)
 		teams.POST("challenges/:challengeID/run-checks", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.runChecks)
@@ -197,11 +206,21 @@ func (h *Handler) Init(router *gin.RouterGroup, resolveTenant gin.HandlerFunc) {
 	{
 		content.GET("pages", h.visiblePages)
 		content.GET("pages/:slug", h.publicPage)
+		content.GET("pages/:slug/results/:blockID", h.resultsBlock)
 	}
 	teamResults := router.Group("events/:id/results", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
 	{
 		teamResults.GET("team", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.ownResults)
 		teamResults.GET("participation", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsModeratorTeamUse).Or(authz.RelParticipant), nil), h.participationStats)
+	}
+	runStream := router.Group("events/:id/run", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
+	{
+		runStream.GET("live", h.prot.Route(authz.Related(authz.SourceEventParam("id"), authz.RelParticipant), nil), h.liveRun)
+	}
+	// A page of the event that blocks something until the person confirms it: the confirmation is always the person's own.
+	pages := router.Group("events/:id/pages", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
+	{
+		pages.POST(":slug/confirm", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.Self), nil), middleware.RateLimitPerUser(confirmPagePerMinute, time.Minute), h.confirmPage)
 	}
 	forms := router.Group("events/:id/forms", h.prot.RequirePermission(rbac.PermSelf), h.touchPresence)
 	{
@@ -447,6 +466,31 @@ func (h *Handler) liveResults(ctx *gin.Context) {
 	}
 }
 
+// liveRun godoc
+// @Summary Stream the changes of the run of the event (the button, the countdown, the parts)
+// @Description A signal only: "run-changed" with a revision and the clock of the database, at once and then each time the run changes. Read the board or the run state again when it comes. One poller per event reads the revision; a client never polls the database.
+// @Tags events-self
+// @Produce text/event-stream
+// @Success 200 {string} string "SSE run-changed events"
+// @Router /events/{id}/run/live [get]
+func (h *Handler) liveRun(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	watcher, ok := h.useCase.(runstream.Watcher)
+	if !ok {
+		response.AbortWithNotFound(ctx)
+		return
+	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	runstream.Serve(ctx, watcher, eventID, claims.UserID)
+}
+
 // resultsView parses the view query: empty = the results page, live = the
 // live screen.
 func resultsView(value string) (bool, error) {
@@ -569,6 +613,35 @@ func eventIDFromPath(ctx *gin.Context) (uuid.UUID, bool) {
 	return eventID, true
 }
 
+// confirmPagePerMinute bounds one user's page confirmations: a person confirms a handful of pages once.
+const confirmPagePerMinute = 30
+
+// confirmPage godoc
+// @Summary Confirm a page of the event that blocks something until it is confirmed
+// @Description The caller confirms for themself the current version of the page; an organizer can only waive. A repeat is harmless.
+// @Tags events-self
+// @Produce json
+// @Param id path string true "event ID"
+// @Param slug path string true "page address"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/pages/{slug}/confirm [post]
+func (h *Handler) confirmPage(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.ConfirmEventPage(ctx, eventID, claims.UserID, ctx.Param("slug")); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithSuccess(ctx)
+}
+
 // submitChallenge godoc
 // @Summary Submit an answer for an event challenge
 // @Tags events-self
@@ -611,7 +684,7 @@ func (h *Handler) submitChallenge(ctx *gin.Context) {
 	}
 	// The settings-bound extras: the last answer and whether "first" may be told. A failed read only drops them.
 	extras, extrasErr := h.useCase.GetSubmitExtras(ctx, eventID, claims.UserID, challengeID)
-	out := submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve && extras.FirstSolveShown, Practice: v.Practice, Pending: v.Pending}
+	out := submitChallengeResponse{Lab: labview.ParticipantLab(v.Lab), Correct: v.Correct, FirstSolve: v.FirstSolve && extras.FirstSolveShown, Pending: v.Pending}
 	if extrasErr == nil {
 		out.LastAnswer = toLastAnswerResponse(extras.LastAnswer)
 	} else {

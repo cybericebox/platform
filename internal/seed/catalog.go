@@ -77,8 +77,11 @@ type (
 		Name       string
 		Difficulty exerciseModel.Difficulty
 		Flag       string
-		Text       []string
-		Hints      []hintSpec
+		// Answer makes the task a text question: a typed text compared with Flag (kind "text"), or free text
+		// that a person reads and accepts ("reviewed"). Empty: a flag.
+		Answer string
+		Text   []string
+		Hints  []hintSpec
 		// Device and FlagVar hand the flag to a lab device through an env var.
 		Device  string
 		FlagVar string
@@ -124,12 +127,7 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 				Description: mustJSON(lexical(task.Text...)),
 				Difficulty:  task.Difficulty,
 				Key:         task.Key,
-				Check: exerciseModel.Check{
-					Answer: &exerciseModel.AnswerCheck{
-						Type:   exerciseModel.AnswerTypeFlag,
-						Values: []string{task.Flag},
-					},
-				},
+				Check:       task.check(),
 			}
 			if task.Device != "" {
 				// The flag reaches the device through its bootstrap env, like any task value.
@@ -157,6 +155,17 @@ func (e exerciseSpec) variants() []exerciseModel.Variant {
 		})
 	}
 	return out
+}
+
+// check is the answer check of the task: a flag by default, a text compared with a value, or a text a person reviews.
+func (t taskSpec) check() exerciseModel.Check {
+	switch t.Answer {
+	case "text":
+		return exerciseModel.TextCheck(t.Flag)
+	case "reviewed":
+		return exerciseModel.Check{Reviewed: &exerciseModel.ReviewedCheck{InputHint: "Describe what you found"}}
+	}
+	return exerciseModel.FlagCheck(t.Flag)
 }
 
 func (v variantSpec) topology(exerciseKey, variantKey string) (exerciseModel.Topology, map[string]uuid.UUID) {
@@ -279,6 +288,10 @@ func catalog() []exerciseSpec {
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "landmark", Name: "Find the landmark", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_find_landmark}",
 					Text: []string{"Name the building on the photo and submit the flag."}},
+				{Key: "city", Name: "Name the city", Difficulty: exerciseModel.DifficultyElementary, Flag: "Lviv", Answer: "text",
+					Text: []string{"In which city was the photo taken? Type the name."}},
+				{Key: "write_up", Name: "Write what you found", Difficulty: exerciseModel.DifficultyEasy, Answer: "reviewed",
+					Text: []string{"Describe in a few sentences how you found the place. A person reads the answer."}},
 			}}},
 		},
 		{

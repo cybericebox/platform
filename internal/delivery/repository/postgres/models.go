@@ -85,18 +85,18 @@ type ChallengeAttempt struct {
 	Correct         bool        `json:"correct"`
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
-	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
 }
 
 type ChallengeAttemptDecision struct {
-	ID                 uuid.UUID `json:"id"`
-	ChallengeAttemptID uuid.UUID `json:"challenge_attempt_id"`
-	Decision           int16     `json:"decision"`
-	Reason             string    `json:"reason"`
-	DecidedBy          uuid.UUID `json:"decided_by"`
-	DecidedAt          time.Time `json:"decided_at"`
+	ID                 uuid.UUID     `json:"id"`
+	ChallengeAttemptID uuid.UUID     `json:"challenge_attempt_id"`
+	Decision           int16         `json:"decision"`
+	Reason             string        `json:"reason"`
+	DecidedBy          uuid.UUID     `json:"decided_by"`
+	DecidedAt          time.Time     `json:"decided_at"`
+	CorrectionID       uuid.NullUUID `json:"correction_id"`
 }
 
 type ClusterReservation struct {
@@ -241,6 +241,12 @@ type Event struct {
 	InfrastructureAllowed bool               `json:"infrastructure_allowed"`
 	LandingDraft          []byte             `json:"landing_draft"`
 	StaticPoints          pgtype.Int4        `json:"static_points"`
+	StartMode             int16              `json:"start_mode"`
+	StartedAt             pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt        pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt       pgtype.Timestamptz `json:"planned_finish_at"`
+	CountdownSeconds      int32              `json:"countdown_seconds"`
+	ReadyBy               pgtype.Timestamptz `json:"ready_by"`
 }
 
 type EventAnswerFile struct {
@@ -255,6 +261,7 @@ type EventAnswerFile struct {
 	OwnerID     uuid.NullUUID      `json:"owner_id"`
 	AttachedAt  pgtype.Timestamptz `json:"attached_at"`
 	CreatedAt   time.Time          `json:"created_at"`
+	FormID      uuid.NullUUID      `json:"form_id"`
 }
 
 type EventArchiveSnapshot struct {
@@ -356,6 +363,7 @@ type EventConfig struct {
 	ShowOwnPoints                bool               `json:"show_own_points"`
 	ResultsDetail                string             `json:"results_detail"`
 	TeamDetail                   string             `json:"team_detail"`
+	BoardView                    int16              `json:"board_view"`
 }
 
 type EventExercise struct {
@@ -402,6 +410,7 @@ type EventFormAnswer struct {
 	FormVersionID uuid.UUID `json:"form_version_id"`
 	Answers       []byte    `json:"answers"`
 	SubmittedAt   time.Time `json:"submitted_at"`
+	TeamID        uuid.UUID `json:"team_id"`
 }
 
 type EventFormAssignment struct {
@@ -419,17 +428,37 @@ type EventFormAssignment struct {
 	CreatedAt                 time.Time          `json:"created_at"`
 	UpdatedAt                 time.Time          `json:"updated_at"`
 	MaterializedAt            pgtype.Timestamptz `json:"materialized_at"`
+	Review                    string             `json:"review"`
+	DeadlineAt                pgtype.Timestamptz `json:"deadline_at"`
+	AfterDeadline             string             `json:"after_deadline"`
+	BlocksEnabled             bool               `json:"blocks_enabled"`
+	Subject                   string             `json:"subject"`
+	Remind                    bool               `json:"remind"`
+	DeletedAt                 pgtype.Timestamptz `json:"deleted_at"`
 }
 
 type EventFormDelivery struct {
-	FormVersionID uuid.UUID          `json:"form_version_id"`
-	UserID        uuid.UUID          `json:"user_id"`
-	AssignmentID  uuid.UUID          `json:"assignment_id"`
-	Presentation  string             `json:"presentation"`
-	Dismissible   bool               `json:"dismissible"`
-	Gates         []byte             `json:"gates"`
-	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
-	CreatedAt     time.Time          `json:"created_at"`
+	FormVersionID     uuid.UUID          `json:"form_version_id"`
+	UserID            uuid.UUID          `json:"user_id"`
+	AssignmentID      uuid.UUID          `json:"assignment_id"`
+	Presentation      string             `json:"presentation"`
+	Dismissible       bool               `json:"dismissible"`
+	Gates             []byte             `json:"gates"`
+	CompletedAt       pgtype.Timestamptz `json:"completed_at"`
+	CreatedAt         time.Time          `json:"created_at"`
+	State             string             `json:"state"`
+	SubmittedAt       pgtype.Timestamptz `json:"submitted_at"`
+	ReviewedBy        uuid.NullUUID      `json:"reviewed_by"`
+	ReviewedAt        pgtype.Timestamptz `json:"reviewed_at"`
+	ReturnReason      pgtype.Text        `json:"return_reason"`
+	WaivedBy          uuid.NullUUID      `json:"waived_by"`
+	WaivedAt          pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason       pgtype.Text        `json:"waive_reason"`
+	AnsweredBy        uuid.NullUUID      `json:"answered_by"`
+	NearRemindedAt    pgtype.Timestamptz `json:"near_reminded_at"`
+	OverdueRemindedAt pgtype.Timestamptz `json:"overdue_reminded_at"`
+	RemindedAt        pgtype.Timestamptz `json:"reminded_at"`
+	TeamID            uuid.NullUUID      `json:"team_id"`
 }
 
 type EventFormVersion struct {
@@ -537,6 +566,27 @@ type EventPage struct {
 	PublishedAt     pgtype.Timestamptz `json:"published_at"`
 }
 
+type EventPageConfirmation struct {
+	PageID           uuid.UUID          `json:"page_id"`
+	EventID          uuid.UUID          `json:"event_id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	ConfirmedVersion pgtype.Int4        `json:"confirmed_version"`
+	ConfirmedAt      pgtype.Timestamptz `json:"confirmed_at"`
+	WaivedVersion    pgtype.Int4        `json:"waived_version"`
+	WaivedBy         uuid.NullUUID      `json:"waived_by"`
+	WaivedAt         pgtype.Timestamptz `json:"waived_at"`
+	WaiveReason      string             `json:"waive_reason"`
+}
+
+type EventPageGate struct {
+	PageID    uuid.UUID     `json:"page_id"`
+	EventID   uuid.UUID     `json:"event_id"`
+	Blocks    []byte        `json:"blocks"`
+	Version   int32         `json:"version"`
+	UpdatedBy uuid.NullUUID `json:"updated_by"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
 type EventParticipant struct {
 	EventID                     uuid.UUID          `json:"event_id"`
 	UserID                      uuid.UUID          `json:"user_id"`
@@ -594,17 +644,28 @@ type EventScoringPopulation struct {
 }
 
 type EventStage struct {
-	ID                  uuid.UUID   `json:"id"`
-	EventID             uuid.UUID   `json:"event_id"`
-	Name                string      `json:"name"`
-	OpensAt             time.Time   `json:"opens_at"`
-	ClosesAt            time.Time   `json:"closes_at"`
-	Returnable          bool        `json:"returnable"`
-	CreatedAt           time.Time   `json:"created_at"`
-	UpdatedAt           time.Time   `json:"updated_at"`
-	LabRetentionMinutes pgtype.Int4 `json:"lab_retention_minutes"`
-	OpensWithEvent      bool        `json:"opens_with_event"`
-	ClosesWithEvent     bool        `json:"closes_with_event"`
+	ID                  uuid.UUID          `json:"id"`
+	EventID             uuid.UUID          `json:"event_id"`
+	Name                string             `json:"name"`
+	OpensAt             time.Time          `json:"opens_at"`
+	ClosesAt            time.Time          `json:"closes_at"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
+	LabRetentionMinutes pgtype.Int4        `json:"lab_retention_minutes"`
+	OpensWithEvent      bool               `json:"opens_with_event"`
+	ClosesWithEvent     bool               `json:"closes_with_event"`
+	Kind                int16              `json:"kind"`
+	StartMode           int16              `json:"start_mode"`
+	StartedAt           pgtype.Timestamptz `json:"started_at"`
+	PlannedOpensAt      pgtype.Timestamptz `json:"planned_opens_at"`
+	PlannedClosesAt     pgtype.Timestamptz `json:"planned_closes_at"`
+	CountdownSeconds    int32              `json:"countdown_seconds"`
+	ParticipantsMode    int16              `json:"participants_mode"`
+	KeepReadable        bool               `json:"keep_readable"`
+	SolvesVisibility    pgtype.Text        `json:"solves_visibility"`
+	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
+	TeamDetail          pgtype.Text        `json:"team_detail"`
+	RatingWeight        int16              `json:"rating_weight"`
 }
 
 type EventStageLabRuntimeMembership struct {
@@ -625,24 +686,27 @@ type EventStandRollout struct {
 }
 
 type EventTeam struct {
-	ID                uuid.UUID          `json:"id"`
-	EventID           uuid.UUID          `json:"event_id"`
-	Name              string             `json:"name"`
-	JoinCode          string             `json:"join_code"`
-	CaptainID         uuid.UUID          `json:"captain_id"`
-	Hidden            bool               `json:"hidden"`
-	MemberCount       int32              `json:"member_count"`
-	CreatedAt         time.Time          `json:"created_at"`
-	UpdatedAt         time.Time          `json:"updated_at"`
-	ExtraFields       []byte             `json:"extra_fields"`
-	Individual        bool               `json:"individual"`
-	AdmittedManually  bool               `json:"admitted_manually"`
-	AdmissionLocked   bool               `json:"admission_locked"`
-	Moderators        bool               `json:"moderators"`
-	JoinCodeExpiresAt pgtype.Timestamptz `json:"join_code_expires_at"`
-	FieldsMissing     int32              `json:"fields_missing"`
-	FormedAt          pgtype.Timestamptz `json:"formed_at"`
-	FormedBy          uuid.NullUUID      `json:"formed_by"`
+	ID                    uuid.UUID          `json:"id"`
+	EventID               uuid.UUID          `json:"event_id"`
+	Name                  string             `json:"name"`
+	JoinCode              string             `json:"join_code"`
+	CaptainID             uuid.UUID          `json:"captain_id"`
+	Hidden                bool               `json:"hidden"`
+	MemberCount           int32              `json:"member_count"`
+	CreatedAt             time.Time          `json:"created_at"`
+	UpdatedAt             time.Time          `json:"updated_at"`
+	ExtraFields           []byte             `json:"extra_fields"`
+	Individual            bool               `json:"individual"`
+	AdmittedManually      bool               `json:"admitted_manually"`
+	AdmissionLocked       bool               `json:"admission_locked"`
+	Moderators            bool               `json:"moderators"`
+	JoinCodeExpiresAt     pgtype.Timestamptz `json:"join_code_expires_at"`
+	FieldsMissing         int32              `json:"fields_missing"`
+	FormedAt              pgtype.Timestamptz `json:"formed_at"`
+	FormedBy              uuid.NullUUID      `json:"formed_by"`
+	SuspendedAt           pgtype.Timestamptz `json:"suspended_at"`
+	ExcludedAt            pgtype.Timestamptz `json:"excluded_at"`
+	HiddenBeforeExclusion pgtype.Bool        `json:"hidden_before_exclusion"`
 }
 
 type EventTeamFieldConfig struct {

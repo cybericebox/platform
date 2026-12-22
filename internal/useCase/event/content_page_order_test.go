@@ -20,6 +20,13 @@ type pagePublishRepo struct {
 	published *postgres.PublishEventPageParams
 	result    int64
 	saved     *postgres.SaveEventPageDraftParams
+	journal   []postgres.CreateEventJournalEntryParams
+}
+
+// CreateEventJournalEntry records the entry the publication writes to the event journal.
+func (r *pagePublishRepo) CreateEventJournalEntry(_ context.Context, arg postgres.CreateEventJournalEntryParams) error {
+	r.journal = append(r.journal, arg)
+	return nil
 }
 
 func (r *pagePublishRepo) ListEventPages(context.Context, uuid.UUID) ([]postgres.EventPage, error) {
@@ -80,6 +87,9 @@ func TestPublishEventPageAppliesDraftAndNavbarOrderTogether(t *testing.T) {
 	if len(got.PageIDs) != 2 || got.PageIDs[0] != faq.ID || got.PageIDs[1] != rules.ID || got.ChallengesPosition != 1 || got.ResultsPosition != 2 {
 		t.Fatalf("navbar order = %v %d/%d", got.PageIDs, got.ChallengesPosition, got.ResultsPosition)
 	}
+	if len(r.journal) != 1 || r.journal[0].Action != "pages.page_published" || r.journal[0].ObjectID.UUID != faq.ID || r.journal[0].EventID != eventID {
+		t.Fatalf("the publication is logged once: %+v", r.journal)
+	}
 }
 
 func TestPublishEventPageReportsMissingDraftAndConcurrentChange(t *testing.T) {
@@ -98,6 +108,9 @@ func TestPublishEventPageReportsMissingDraftAndConcurrentChange(t *testing.T) {
 	r.result = 0
 	if _, err := u.PublishEventPage(context.Background(), eventID, edited.ID); !errors.Is(err, eventContentModel.ErrPageModified.Err()) {
 		t.Fatalf("concurrent change: %v", err)
+	}
+	if len(r.journal) != 0 {
+		t.Fatalf("a publication that did not happen is not logged: %+v", r.journal)
 	}
 }
 

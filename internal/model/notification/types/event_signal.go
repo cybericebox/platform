@@ -117,6 +117,24 @@ func init() {
 	descriptorsByType[finishedType] = append(descriptorsByType[finishedType], VariableDescriptor{
 		Name: "finish_at", Description: "Event finish (Kyiv time)", Default: "01.10.2026 18:00",
 	})
+	// A message of fair play carries its own neutral text.
+	for _, typ := range []signalModel.Type{signalModel.TypeParticipantFairPlayDecision, signalModel.TypeParticipantFairPlayAnswer} {
+		noticeType := NotificationType(typ)
+		descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+			VariableDescriptor{Name: "message", Description: "The text of the message to the team", Default: "The jury has looked at the course of the event."},
+		)
+	}
+	// A reminder of a requirement names the form and, when there is one, its deadline.
+	for _, typ := range []signalModel.Type{signalModel.TypeParticipantRequirementReminder, signalModel.TypeParticipantRequirementDeadlineNear, signalModel.TypeParticipantRequirementOverdue} {
+		noticeType := NotificationType(typ)
+		descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+			VariableDescriptor{Name: "form_title", Description: "The title of the form", Default: "Participant agreement"},
+		)
+		if typ != signalModel.TypeParticipantRequirementReminder {
+			descriptorsByType[noticeType] = append(descriptorsByType[noticeType],
+				VariableDescriptor{Name: "deadline_at", Description: "The deadline (Kyiv time)", Default: "01.10.2026 10:00"})
+		}
+	}
 	teamInvitationType := NotificationType(signalModel.TypeParticipantTeamInvitationSent)
 	descriptorsByType[teamInvitationType] = append(descriptorsByType[teamInvitationType],
 		VariableDescriptor{Name: "invite_url", Description: "Team invitation acceptance link", Default: "https://example.org/join"},

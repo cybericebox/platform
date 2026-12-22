@@ -13,6 +13,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countEventTeamsAnsweredAny = `-- name: CountEventTeamsAnsweredAny :one
+SELECT count(*)::bigint FROM event_teams
+WHERE event_id = $1 AND extra_fields ?| $2::text[]
+`
+
+type CountEventTeamsAnsweredAnyParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	Keys    []string  `json:"keys"`
+}
+
+// How many teams answered one of the questions.
+func (q *Queries) CountEventTeamsAnsweredAny(ctx context.Context, arg CountEventTeamsAnsweredAnyParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEventTeamsAnsweredAny, arg.EventID, arg.Keys)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getEventTeamExtraFields = `-- name: GetEventTeamExtraFields :one
 SELECT extra_fields FROM event_teams
 WHERE event_id = $1 AND id = $2
@@ -48,6 +66,49 @@ func (q *Queries) GetEventTeamFieldConfig(ctx context.Context, eventID uuid.UUID
 		&i.BlockSubmissions,
 	)
 	return i, err
+}
+
+const releaseEventTeamAnswerFiles = `-- name: ReleaseEventTeamAnswerFiles :execrows
+WITH doomed AS (
+    DELETE FROM event_answer_files
+    WHERE event_id = $1 AND scope = 'team' AND field_key = ANY($2::text[])
+    RETURNING file_id)
+DELETE FROM file_references r
+WHERE r.ref_type = 'event_answer_file'
+  AND r.ref_id IN (SELECT file_id FROM doomed)
+`
+
+type ReleaseEventTeamAnswerFilesParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	Keys    []string  `json:"keys"`
+}
+
+// The files uploaded to questions that are removed from the team fields; media GC reclaims the blobs.
+func (q *Queries) ReleaseEventTeamAnswerFiles(ctx context.Context, arg ReleaseEventTeamAnswerFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseEventTeamAnswerFiles, arg.EventID, arg.Keys)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeEventTeamAnswers = `-- name: RemoveEventTeamAnswers :execrows
+UPDATE event_teams SET extra_fields = extra_fields - $1::text[]
+WHERE event_id = $2 AND extra_fields ?| $1::text[]
+`
+
+type RemoveEventTeamAnswersParams struct {
+	Keys    []string  `json:"keys"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+// The answers to questions that are removed from the team fields.
+func (q *Queries) RemoveEventTeamAnswers(ctx context.Context, arg RemoveEventTeamAnswersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeEventTeamAnswers, arg.Keys, arg.EventID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateEventTeamExtraFields = `-- name: UpdateEventTeamExtraFields :execrows

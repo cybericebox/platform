@@ -2,6 +2,7 @@ package challengeAttempt_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,9 +23,19 @@ func TestNewManualDecision_RequiresConcreteReason(t *testing.T) {
 	attemptID := uuid.Must(uuid.NewV7())
 	actorID := uuid.Must(uuid.NewV7())
 
-	_, err := challengeAttempt.NewManualDecision(attemptID, challengeAttempt.DecisionAccepted, "   ", actorID, time.Now())
-	if !errors.Is(err, challengeAttempt.ErrDecisionReasonRequired.Err()) {
-		t.Fatalf("NewManualDecision blank reason error = %v, want ErrDecisionReasonRequired", err)
+	for _, decision := range []challengeAttempt.Decision{challengeAttempt.DecisionRejected, challengeAttempt.DecisionAutomatic} {
+		_, err := challengeAttempt.NewManualDecision(attemptID, decision, "   ", actorID, time.Now())
+		if !errors.Is(err, challengeAttempt.ErrDecisionReasonRequired.Err()) {
+			t.Fatalf("NewManualDecision blank reason error = %v, want ErrDecisionReasonRequired", err)
+		}
+	}
+	// Accepting needs no words.
+	accepted, err := challengeAttempt.NewManualDecision(attemptID, challengeAttempt.DecisionAccepted, "   ", actorID, time.Now())
+	if err != nil || accepted.Reason != challengeAttempt.NoReason {
+		t.Fatalf("accepting without a reason = %+v, %v", accepted, err)
+	}
+	if _, err = challengeAttempt.NewManualDecision(attemptID, challengeAttempt.DecisionRejected, strings.Repeat("x", challengeAttempt.MaxDecisionReasonRunes+1), actorID, time.Now()); !errors.Is(err, challengeAttempt.ErrDecisionReasonTooLong.Err()) {
+		t.Fatalf("a long reason = %v, want ErrDecisionReasonTooLong", err)
 	}
 }
 

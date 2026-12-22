@@ -25,6 +25,12 @@ type ResultsAccess struct {
 	// Screen: a live screen opened with this event's screen link — the
 	// read-only staff view of this event's results and nothing else.
 	Screen bool
+	// ScreenToken is that link's token: the results a screen gets are cut to
+	// the blocks of its own layout.
+	ScreenToken string
+	// Block is the results block a page reader reads through; without it a
+	// reader who is not staff reads no results.
+	Block *ResultsBlockRef
 }
 
 // GetResultsSnapshot is the public results read. liveScreen marks the live
@@ -42,12 +48,33 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err = policy.readErr(now, liveScreen); err != nil {
 		return ResultsSnapshotView{}, err
 	}
-	return u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
+	scope, err := u.resultsScope(ctx, eventID, access, policy)
+	if err != nil {
+		return ResultsSnapshotView{}, err
+	}
+	needs, scene := scope.needsAt(policy, now, liveScreen)
+	// The progress columns are read only for a screen whose table asks for them (the editor draws its own sample).
+	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen, needs.BigTasks)
+	if err != nil || !scope.cut {
+		return view, err
+	}
+	full, fullTasks := view.Scoreboard, view.BigTasks
+	view = cutResultsForScreen(view, needs)
+	// A participant reading a page's table sees their own team even below the table's last place; a screen link has no viewer.
+	if own := policy.ownTeam(); own != nil && !access.Screen && needs.Scoreboard {
+		view.Scoreboard = withOwnRow(view.Scoreboard, full, *own, needs.ScoreboardRows)
+		view.BigTasks = keepOwnFirstFinish(view.BigTasks, fullTasks, *own)
+	}
+	view.Scene = scene
+	if needs.Tasks && view.Tasks == nil {
+		u.attachTaskFacts(ctx, eventID, &view)
+	}
+	return view, nil
 }
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and
 // frozen subscriptions, without repeating the subscription's viewer lookup.
-func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen bool) (ResultsSnapshotView, error) {
+func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, shared *sharedResults, policy resultsPolicy, now time.Time, liveScreen, withTasks bool) (ResultsSnapshotView, error) {
 	// The cursor was read before the projections below. A result transaction
 	// cannot expose a changed projection without committing its matching
 	// revision/change record. If a new commit races the following reads, SSE
@@ -98,8 +125,22 @@ func (u *EventUseCase) resultsSnapshot(ctx context.Context, eventID uuid.UUID, s
 	vis := policy.visibility()
 	view.Display.SolvesVisibility, view.Display.ResultsDetail, view.Display.OwnPointsHidden = vis.solves, vis.detail, !vis.ownPoints
 	view.Scoreboard, view.Timeline = vis.presentSnapshot(view.Scoreboard, view.Timeline, own)
+	if withTasks && vis.showsTaskProgress() {
+		u.attachBigTaskProgress(ctx, eventID, &view, timeline, vis, own, policy.event.Lifecycle.Status(now))
+	}
+	// The overall rating of the event (the cumulative rating): one read per revision, cut to the same visibility.
+	if view.Rating, err = u.ratingSnapshot(ctx, scores, eventID, cutoff, entries, settings, vis, own, !liveScreen); err != nil {
+		return ResultsSnapshotView{}, err
+	}
 	if !showRealNames {
 		maskRealNames(view.Scoreboard, own)
+		if view.Rating != nil {
+			for i := range view.Rating.Entries {
+				if row := &view.Rating.Entries[i]; row.NameIsReal && (own == nil || *own != row.TeamID) {
+					row.TeamName, row.NameHidden = "", true
+				}
+			}
+		}
 	}
 	if freeze.Applied {
 		view.Revision = frozenResultsVersion(view)
@@ -402,7 +443,7 @@ func (u *EventUseCase) GetOwnTeamResults(ctx context.Context, eventID, userID uu
 	}
 	view.Attempts = make([]TeamResultAttemptView, 0, len(attempts))
 	for _, a := range attempts {
-		view.Attempts = append(view.Attempts, TeamResultAttemptView{ID: a.ID, EventTeamID: a.EventTeamID, UserID: a.UserID, ParticipantName: a.ParticipantName, TeamChallengeID: a.TeamChallengeID, EventChallengeID: a.EventChallengeID, Answer: a.Answer, AutomaticCorrect: a.AutomaticCorrect, Correct: a.Correct, Decision: a.Decision, ReceivedAt: a.ReceivedAt, Practice: a.Practice})
+		view.Attempts = append(view.Attempts, TeamResultAttemptView{ID: a.ID, EventTeamID: a.EventTeamID, UserID: a.UserID, ParticipantName: a.ParticipantName, TeamChallengeID: a.TeamChallengeID, EventChallengeID: a.EventChallengeID, Answer: a.Answer, AutomaticCorrect: a.AutomaticCorrect, Correct: a.Correct, Decision: a.Decision, ReceivedAt: a.ReceivedAt})
 	}
 	return view, nil
 }

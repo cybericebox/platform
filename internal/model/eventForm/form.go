@@ -18,9 +18,11 @@ type Trigger string
 const (
 	TriggerRegistrationOpenCompleted     Trigger = "registration_open_completed"
 	TriggerRegistrationApprovalSubmitted Trigger = "registration_approval_submitted"
-	TriggerEventFinished                 Trigger = "event_finished"
-	TriggerAtTime                        Trigger = "at_time"
-	TriggerManual                        Trigger = "manual"
+	// TriggerAfterApproval: the application of the person was approved.
+	TriggerAfterApproval Trigger = "after_approval"
+	TriggerEventFinished Trigger = "event_finished"
+	TriggerAtTime        Trigger = "at_time"
+	TriggerManual        Trigger = "manual"
 )
 
 // AudienceKind is a declarative recipient selector resolved by the event use case.
@@ -34,6 +36,8 @@ const (
 	AudienceSelectedTeams      AudienceKind = "selected_teams"
 	AudienceParticipantsNoTeam AudienceKind = "participants_without_team"
 	AudienceTeamsBelowSize     AudienceKind = "teams_below_size"
+	// AudienceByAnswer: the people whose registration answer meets Audience.Answer (for example "is a minor").
+	AudienceByAnswer AudienceKind = "by_answer"
 )
 
 // Audience keeps selector-specific values serializable without tying the domain
@@ -43,6 +47,8 @@ type Audience struct {
 	UserIDs   []uuid.UUID  `json:"user_ids,omitempty"`
 	TeamIDs   []uuid.UUID  `json:"team_ids,omitempty"`
 	BelowSize *int32       `json:"below_size,omitempty"`
+	// Answer is the condition of AudienceByAnswer on the latest registration answers.
+	Answer *AnswerCondition `json:"answer,omitempty"`
 }
 
 // Presentation tells the client how to surface a pending delivery.
@@ -62,6 +68,8 @@ const (
 	CapabilityTeamManage       Capability = "team.manage"
 	CapabilityChallengeSubmit  Capability = "challenge.submit"
 	CapabilityLabAccess        Capability = "lab.access"
+	// CapabilityChallengeView holds back the tasks themselves: the board, their texts, files and hints.
+	CapabilityChallengeView Capability = "challenge.view"
 )
 
 // Assignment describes a reusable, manager-configured delivery rule. IDs and
@@ -74,30 +82,69 @@ type Assignment struct {
 	Dismissible  bool
 	At           *time.Time
 	Gates        []Capability
+	// Review is who accepts the answers; empty means no check (ReviewAuto).
+	Review Review
+	// Deadline is when the requirement should be done; nil means none. AfterDeadline says what follows it: only a mark
+	// (overdue), or the gates start to hold at the deadline (empty means a mark).
+	Deadline      *time.Time
+	AfterDeadline AfterDeadline
+	// Subject is who the requirement is for: each person (empty) or a team as a whole: every member has a delivery and an
+	// answer or a decision on one of them counts for the team.
+	Subject Subject
+	// Remind asks for the automatic reminders: one before the deadline and one when it has passed, to those who have not
+	// answered (never to a person whose answer waits for a check). Off unless the organiser switches it on.
+	Remind bool
+}
+
+// RuleError is a refusal of a delivery rule: Field names the field of the rule it is about and Code says what is wrong with it
+// (a closed list, the frontend writes the text), Message is the sentence for logs.
+type RuleError struct {
+	Field, Code, Message string
+}
+
+func (e *RuleError) Error() string { return e.Message }
+
+func ruleError(field, code, format string, args ...any) error {
+	return &RuleError{Field: field, Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
 func (a Assignment) Validate() error {
 	if !validTrigger(a.Trigger) {
-		return fmt.Errorf("unsupported form trigger %q", a.Trigger)
+		return ruleError("Trigger", "trigger_unsupported", "unsupported form trigger %q", a.Trigger)
 	}
 	if a.Trigger == TriggerAtTime && a.At == nil {
-		return errors.New("timed form assignment requires a time")
+		return ruleError("At", "time_required", "timed form assignment requires a time")
 	}
 	if a.Trigger != TriggerAtTime && a.At != nil {
-		return errors.New("only timed form assignment may have a time")
+		return ruleError("At", "time_only_for_timed", "only timed form assignment may have a time")
 	}
 	if !validAudience(a.Audience.Kind) {
-		return fmt.Errorf("unsupported form audience %q", a.Audience.Kind)
+		return ruleError("Audience", "audience_unsupported", "unsupported form audience %q", a.Audience.Kind)
 	}
 	if err := a.Audience.Validate(); err != nil {
 		return err
 	}
 	if !validPresentation(a.Presentation) {
-		return fmt.Errorf("unsupported form presentation %q", a.Presentation)
+		return ruleError("Presentation", "presentation_unsupported", "unsupported form presentation %q", a.Presentation)
+	}
+	if a.Subject != "" && !a.Subject.Valid() {
+		return ruleError("Subject", "subject_unsupported", "unsupported form subject %q", a.Subject)
+	}
+	if a.AfterDeadline != "" && !a.AfterDeadline.Valid() {
+		return ruleError("AfterDeadline", "after_deadline_unsupported", "unsupported after-deadline behaviour %q", a.AfterDeadline)
+	}
+	if a.AfterDeadline == AfterDeadlineBlock && a.Deadline == nil {
+		return ruleError("Deadline", "deadline_required_to_block", "blocking at the deadline requires a deadline")
+	}
+	if a.Remind && a.Deadline == nil {
+		return ruleError("Deadline", "deadline_required_to_remind", "the automatic reminders need a deadline")
+	}
+	if a.Review != "" && !a.Review.Valid() {
+		return ruleError("Review", "review_unsupported", "unsupported form review %q", a.Review)
 	}
 	for _, capability := range a.Gates {
 		if !validCapability(capability) {
-			return fmt.Errorf("unsupported form capability %q", capability)
+			return ruleError("Gates", "gate_unsupported", "unsupported form capability %q", capability)
 		}
 	}
 	return nil
@@ -107,15 +154,22 @@ func (a Audience) Validate() error {
 	switch a.Kind {
 	case AudienceSelectedUsers:
 		if len(a.UserIDs) == 0 {
-			return errors.New("selected-users audience requires users")
+			return ruleError("Audience", "audience_users_required", "selected-users audience requires users")
 		}
 	case AudienceSelectedTeams:
 		if len(a.TeamIDs) == 0 {
-			return errors.New("selected-teams audience requires teams")
+			return ruleError("Audience", "audience_teams_required", "selected-teams audience requires teams")
 		}
 	case AudienceTeamsBelowSize:
 		if a.BelowSize == nil || *a.BelowSize < 1 {
-			return errors.New("teams-below-size audience requires a positive threshold")
+			return ruleError("Audience", "audience_threshold_required", "teams-below-size audience requires a positive threshold")
+		}
+	case AudienceByAnswer:
+		if a.Answer == nil {
+			return ruleError("Audience", "audience_condition_required", "by-answer audience requires a condition")
+		}
+		if err := a.Answer.Validate(); err != nil {
+			return ruleError("Audience", "audience_condition_invalid", "%s", err.Error())
 		}
 	}
 	return nil
@@ -123,7 +177,7 @@ func (a Audience) Validate() error {
 
 func validTrigger(v Trigger) bool {
 	switch v {
-	case TriggerRegistrationOpenCompleted, TriggerRegistrationApprovalSubmitted, TriggerEventFinished, TriggerAtTime, TriggerManual:
+	case TriggerRegistrationOpenCompleted, TriggerRegistrationApprovalSubmitted, TriggerAfterApproval, TriggerEventFinished, TriggerAtTime, TriggerManual:
 		return true
 	default:
 		return false
@@ -132,7 +186,7 @@ func validTrigger(v Trigger) bool {
 
 func validAudience(v AudienceKind) bool {
 	switch v {
-	case AudienceSignalSubject, AudienceAllParticipants, AudienceAllCaptains, AudienceSelectedUsers, AudienceSelectedTeams, AudienceParticipantsNoTeam, AudienceTeamsBelowSize:
+	case AudienceSignalSubject, AudienceAllParticipants, AudienceAllCaptains, AudienceSelectedUsers, AudienceSelectedTeams, AudienceParticipantsNoTeam, AudienceTeamsBelowSize, AudienceByAnswer:
 		return true
 	default:
 		return false
@@ -145,7 +199,7 @@ func validPresentation(v Presentation) bool {
 
 func validCapability(v Capability) bool {
 	switch v {
-	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeSubmit, CapabilityLabAccess:
+	case CapabilityTeamJoinOrCreate, CapabilityTeamManage, CapabilityChallengeSubmit, CapabilityLabAccess, CapabilityChallengeView:
 		return true
 	default:
 		return false
@@ -180,6 +234,9 @@ func (f Form) Validate() error {
 	fields := make(map[string]eventContentModel.Block)
 	for _, block := range f.Document.Blocks {
 		if block.Type != eventContentModel.BlockField {
+			if block.Sensitive {
+				return fmt.Errorf("only a question can be sensitive")
+			}
 			continue
 		}
 		if err := validateOptions(block); err != nil {

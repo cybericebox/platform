@@ -157,6 +157,15 @@ func (s *fakeStore) PurgeEventAnalytics(_ context.Context, before time.Time, _ i
 func (s *fakeStore) PurgeEventFormAnswers(_ context.Context, before time.Time, _ int32) (int64, error) {
 	return s.purge("answers", before)
 }
+func (s *fakeStore) PurgeSensitiveFormAnswers(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_answers", before)
+}
+func (s *fakeStore) PurgeSensitiveTeamFields(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_team_fields", before)
+}
+func (s *fakeStore) PurgeSensitiveAnswerFiles(_ context.Context, before time.Time, _ int32) (int64, error) {
+	return s.purge("sensitive_files", before)
+}
 func (s *fakeStore) PurgeEventAnswerFiles(_ context.Context, before, unused time.Time, _ int32) (int64, error) {
 	if s.cutoffs == nil {
 		s.cutoffs = map[string]time.Time{}
@@ -358,7 +367,7 @@ func TestEnforceDataRetention_DrainsBatchesWithPolicyCutoffs(t *testing.T) {
 		"dispatches": want.DispatchesCreatedBefore, "signals": want.SignalsCreatedBefore, "analytics": want.AnalyticsEventsEndedBefore, "answers": want.EventsEndedBefore, "deleted": now,
 		"second_factor_pending": now, "second_factor_starts": now.Add(-secondFactorModel.ConfirmStartsWindow),
 		"invitations": want.InvitationsExpiredBefore, "pending": want.PendingAccountsCreatedBefore,
-		"answer_files": want.EventsEndedBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
+		"answer_files": want.EventsEndedBefore, "sensitive_answers": want.SensitiveBefore, "sensitive_team_fields": want.SensitiveBefore, "sensitive_files": want.SensitiveBefore, "unused_answer_files": want.UnusedAnswerFilesCreatedBefore,
 		"sign_in_attempts": want.ClientAddressesBefore, "attempt_addresses": want.ClientAddressesBefore, "audit_addresses": want.ClientAddressesBefore, "lab_client_addresses": want.ClientAddressesBefore, "fairplay_addresses": want.ClientAddressesBefore,
 	} {
 		if !store.cutoffs[name].Equal(cutoff) {
@@ -374,7 +383,7 @@ func TestEnforceDataRetention_FailingStepDoesNotStopTheOthers(t *testing.T) {
 	if err := uc.EnforceDataRetention(context.Background()); err == nil {
 		t.Fatal("a failing purge must fail the run")
 	}
-	for _, name := range []string{"sessions", "lab_rolled_up", "lab_telemetry", "lab_telemetry_participants", "capacity", "dispatches", "signals", "analytics", "answers", "answer_files", "deleted", "invitations", "pending"} {
+	for _, name := range []string{"sessions", "lab_rolled_up", "lab_telemetry", "lab_telemetry_participants", "capacity", "dispatches", "signals", "analytics", "answers", "sensitive_answers", "sensitive_team_fields", "sensitive_files", "answer_files", "deleted", "invitations", "pending"} {
 		if _, ran := store.cutoffs[name]; !ran {
 			t.Errorf("%s purge did not run after the failure", name)
 		}

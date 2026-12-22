@@ -20,14 +20,14 @@ type Queries interface {
 	GetEffectiveTeamChallengeSolvedAt(context.Context, uuid.UUID) (postgres.GetEffectiveTeamChallengeSolvedAtRow, error)
 	GetTeamChallengeScoringContext(context.Context, uuid.UUID) (postgres.GetTeamChallengeScoringContextRow, error)
 	UpsertTeamChallengeSolve(context.Context, postgres.UpsertTeamChallengeSolveParams) error
-	UpsertTeamChallengePracticeSolve(context.Context, postgres.UpsertTeamChallengePracticeSolveParams) error
 	DeleteTeamChallengeSolve(context.Context, uuid.UUID) error
 	ListEventSolutionAttempts(context.Context, postgres.ListEventSolutionAttemptsParams) ([]postgres.ListEventSolutionAttemptsRow, error)
 	ListTeamResultAttempts(context.Context, postgres.ListTeamResultAttemptsParams) ([]postgres.ListTeamResultAttemptsRow, error)
 	ListTeamLastAnswers(context.Context, postgres.ListTeamLastAnswersParams) ([]postgres.ListTeamLastAnswersRow, error)
-	ListTeamReviewPending(context.Context, postgres.ListTeamReviewPendingParams) ([]uuid.UUID, error)
+	ListTeamReviewState(context.Context, postgres.ListTeamReviewStateParams) ([]postgres.ListTeamReviewStateRow, error)
 	ListTeamChallengeAttempts(context.Context, postgres.ListTeamChallengeAttemptsParams) ([]postgres.ListTeamChallengeAttemptsRow, error)
 	CountEventSolutionAttempts(context.Context, postgres.CountEventSolutionAttemptsParams) (int64, error)
+	GetAttemptCurrentDecision(context.Context, uuid.UUID) (postgres.GetAttemptCurrentDecisionRow, error)
 	GetEventSolutionAttemptCursor(context.Context, postgres.GetEventSolutionAttemptCursorParams) (postgres.GetEventSolutionAttemptCursorRow, error)
 	LockEventTeamChallenge(context.Context, postgres.LockEventTeamChallengeParams) (uuid.UUID, error)
 	ListEffectiveCorrectAttemptIDs(context.Context, uuid.UUID) ([]uuid.UUID, error)
@@ -165,7 +165,6 @@ type TeamResultAttempt struct {
 	AutomaticCorrect, Correct                                  bool
 	Decision                                                   challengeAttempt.Decision
 	ReceivedAt                                                 time.Time
-	Practice                                                   bool
 }
 
 func (r *Repository) ListTeamResults(ctx context.Context, eventID, teamID uuid.UUID) ([]TeamResultAttempt, error) {
@@ -175,7 +174,7 @@ func (r *Repository) ListTeamResults(ctx context.Context, eventID, teamID uuid.U
 	}
 	out := make([]TeamResultAttempt, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, TeamResultAttempt{ID: row.ID, EventTeamID: row.EventTeamID, UserID: row.UserID, ParticipantName: row.ParticipantName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, Answer: row.Answer, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Practice: row.Practice})
+		out = append(out, TeamResultAttempt{ID: row.ID, EventTeamID: row.EventTeamID, UserID: row.UserID, ParticipantName: row.ParticipantName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, Answer: row.Answer, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt})
 	}
 	return out, nil
 }
@@ -193,7 +192,6 @@ type TeamChallengeAnswer struct {
 	Answer          string
 	Correct         bool
 	ReceivedAt      time.Time
-	Practice        bool
 	ParticipantName string
 }
 
@@ -205,20 +203,28 @@ func (r *Repository) ListTeamChallengeAttempts(ctx context.Context, eventID, tea
 	}
 	out := make([]TeamChallengeAnswer, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, TeamChallengeAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Practice: row.Practice, ParticipantName: row.ParticipantName})
+		out = append(out, TeamChallengeAnswer{Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, ParticipantName: row.ParticipantName})
 	}
 	return out, nil
 }
 
-// ListTeamReviewPending returns the tasks (event challenges) on which the team has an answer waiting for a person.
-func (r *Repository) ListTeamReviewPending(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]bool, error) {
-	ids, err := r.q.ListTeamReviewPending(ctx, postgres.ListTeamReviewPendingParams{EventID: eventID, EventTeamID: teamID})
+// ReviewState is where the newest reviewed answer of a task of a team stands: it waits for a person (Pending) or was
+// returned with Reason.
+type ReviewState struct {
+	Pending bool
+	Reason  string
+}
+
+// ListTeamReviewState returns, by event challenge, the tasks on which the team has a reviewed answer that nobody
+// accepted: waiting or returned. A task with no such answer is absent.
+func (r *Repository) ListTeamReviewState(ctx context.Context, eventID, teamID uuid.UUID) (map[uuid.UUID]ReviewState, error) {
+	rows, err := r.q.ListTeamReviewState(ctx, postgres.ListTeamReviewStateParams{EventID: eventID, EventTeamID: teamID})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	out := make(map[uuid.UUID]ReviewState, len(rows))
+	for _, row := range rows {
+		out[row.EventChallengeID] = ReviewState{Pending: row.Pending, Reason: row.Reason}
 	}
 	return out, nil
 }
@@ -240,14 +246,8 @@ type Repository struct{ q Queries }
 
 func New(q Queries) *Repository { return &Repository{q: q} }
 
-// RecordPracticeSolve notes a correct answer given after a returnable stage closed. It never touches the solves
-// the rating reads.
-func (r *Repository) RecordPracticeSolve(ctx context.Context, teamChallengeID uuid.UUID, at time.Time) error {
-	return r.q.UpsertTeamChallengePracticeSolve(ctx, postgres.UpsertTeamChallengePracticeSolveParams{TeamChallengeID: teamChallengeID, SolvedAt: at})
-}
-
 func (r *Repository) Create(ctx context.Context, value challengeAttempt.Attempt) (challengeAttempt.Attempt, error) {
-	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Practice: value.Practice, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}, Reviewed: value.Reviewed})
+	row, err := r.q.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{ID: value.ID, EventID: value.EventID, EventTeamID: value.EventTeamID, TeamChallengeID: value.TeamChallengeID, UserID: value.UserID, Answer: value.Answer, Correct: value.Correct, ReceivedAt: value.ReceivedAt, CreatedAt: value.CreatedAt, Ip: pgtype.Text{String: value.IP, Valid: value.IP != ""}, Reviewed: value.Reviewed})
 	if err != nil {
 		return challengeAttempt.Attempt{}, err
 	}
@@ -276,7 +276,9 @@ type SolutionAttempt struct {
 	DecisionReason                                                                       *string
 	DecidedBy                                                                            *uuid.UUID
 	DecidedAt                                                                            *time.Time
-	ReceivedAt                                                                           time.Time
+	// DecisionID is the latest verdict on the attempt (nil while it has none): what a person who decides next says he saw.
+	DecisionID *uuid.UUID
+	ReceivedAt time.Time
 	// Points is set only on the attempt that solved the task (the earliest
 	// effective correct one): the task's live points for that team.
 	Points *int32
@@ -286,6 +288,9 @@ type SolutionAttempt struct {
 	AttemptsUsed    int64
 	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
 	Reviewed, ReviewPending bool
+	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document, empty for other
+	// answers) and BigTaskName the name of its big task.
+	QuestionText, BigTaskName string
 }
 
 func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt, error) {
@@ -299,7 +304,7 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 	}
 	out := make([]SolutionAttempt, 0, len(rows))
 	for _, row := range rows {
-		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending}
+		item := SolutionAttempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Correct: row.Correct, Decision: challengeAttempt.Decision(row.Decision), ReceivedAt: row.ReceivedAt, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName}
 		item.AttemptsAllowed, item.AttemptsUsed = limitState(row.AttemptsAllowed, row.AttemptsUsed, false).Max, row.AttemptsUsed
 		if row.Scored {
 			points := row.Points
@@ -307,7 +312,12 @@ func (r *Repository) List(ctx context.Context, f ListFilter) ([]SolutionAttempt,
 		}
 		if row.LatestDecisionID != uuid.Nil {
 			reason, decidedBy, decidedAt := row.DecisionReason, row.DecidedBy, row.DecidedAt
+			if reason == challengeAttempt.NoReason {
+				reason = ""
+			}
 			item.DecisionReason, item.DecidedBy, item.DecidedAt = &reason, &decidedBy, &decidedAt
+			decisionID := row.LatestDecisionID
+			item.DecisionID = &decisionID
 		}
 		out = append(out, item)
 	}
@@ -323,6 +333,24 @@ func (r *Repository) Cursor(ctx context.Context, eventID, id uuid.UUID) (time.Ti
 	return row.ReceivedAt, row.ID, err
 }
 
+// CurrentDecision is the latest verdict on an attempt: its id (uuid.Nil while there is none), who gave it and when.
+type CurrentDecision struct {
+	ID        uuid.UUID
+	DecidedBy uuid.UUID
+	DecidedAt time.Time
+	Reviewed  bool
+}
+
+// GetCurrentDecision reads the latest verdict on an attempt. A caller that decides locks the attempt first (GetForDecision),
+// so what it reads is the verdict its own will follow.
+func (r *Repository) GetCurrentDecision(ctx context.Context, attemptID uuid.UUID) (CurrentDecision, error) {
+	row, err := r.q.GetAttemptCurrentDecision(ctx, attemptID)
+	if err != nil {
+		return CurrentDecision{}, err
+	}
+	return CurrentDecision{ID: row.DecisionID, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Reviewed: row.Reviewed}, nil
+}
+
 type DecisionTarget struct {
 	ID, EventID, EventTeamID, TeamChallengeID, EventChallengeID uuid.UUID
 	AutomaticCorrect                                            bool
@@ -335,6 +363,12 @@ func (r *Repository) GetForDecision(ctx context.Context, eventID, attemptID uuid
 		return DecisionTarget{}, err
 	}
 	return DecisionTarget{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, AutomaticCorrect: row.Correct, ReceivedAt: row.ReceivedAt}, nil
+}
+
+// RecordCorrectionDecision records a verdict that a correction of a question gave (or took back).
+func (r *Repository) RecordCorrectionDecision(ctx context.Context, value challengeAttempt.ManualDecision, correctionID uuid.UUID) error {
+	_, err := r.q.CreateChallengeAttemptDecision(ctx, postgres.CreateChallengeAttemptDecisionParams{ID: value.ID, ChallengeAttemptID: value.AttemptID, Decision: int16(value.Decision), Reason: value.Reason, DecidedBy: value.DecidedBy, DecidedAt: value.DecidedAt, CorrectionID: uuid.NullUUID{UUID: correctionID, Valid: true}})
+	return err
 }
 
 func (r *Repository) RecordDecision(ctx context.Context, value challengeAttempt.ManualDecision) error {
@@ -394,7 +428,7 @@ func optionalTime(value *time.Time) pgtype.Timestamptz {
 }
 
 func ToDomain(row postgres.ChallengeAttempt) challengeAttempt.Attempt {
-	return challengeAttempt.Attempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, UserID: row.UserID, Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, CreatedAt: row.CreatedAt, Practice: row.Practice, IP: row.Ip.String}
+	return challengeAttempt.Attempt{ID: row.ID, EventID: row.EventID, EventTeamID: row.EventTeamID, TeamChallengeID: row.TeamChallengeID, UserID: row.UserID, Answer: row.Answer, Correct: row.Correct, ReceivedAt: row.ReceivedAt, CreatedAt: row.CreatedAt, IP: row.Ip.String}
 }
 
 type Identity struct{ TeamID, ChallengeID uuid.UUID }

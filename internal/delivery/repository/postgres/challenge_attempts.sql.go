@@ -59,11 +59,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip, reviewed)
+                                ip, reviewed)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, $11,
-        $12::boolean)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip, reviewed
+        $6, $7, $8, $9, $10,
+        $11::boolean)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed
 `
 
 type CreateChallengeAttemptParams struct {
@@ -76,7 +76,6 @@ type CreateChallengeAttemptParams struct {
 	Correct         bool        `json:"correct"`
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
-	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
 }
@@ -92,7 +91,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.Correct,
 		arg.ReceivedAt,
 		arg.CreatedAt,
-		arg.Practice,
 		arg.Ip,
 		arg.Reviewed,
 	)
@@ -107,7 +105,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.Correct,
 		&i.ReceivedAt,
 		&i.CreatedAt,
-		&i.Practice,
 		&i.Ip,
 		&i.Reviewed,
 	)
@@ -115,18 +112,19 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 }
 
 const createChallengeAttemptDecision = `-- name: CreateChallengeAttemptDecision :one
-INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at
+INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id
 `
 
 type CreateChallengeAttemptDecisionParams struct {
-	ID                 uuid.UUID `json:"id"`
-	ChallengeAttemptID uuid.UUID `json:"challenge_attempt_id"`
-	Decision           int16     `json:"decision"`
-	Reason             string    `json:"reason"`
-	DecidedBy          uuid.UUID `json:"decided_by"`
-	DecidedAt          time.Time `json:"decided_at"`
+	ID                 uuid.UUID     `json:"id"`
+	ChallengeAttemptID uuid.UUID     `json:"challenge_attempt_id"`
+	Decision           int16         `json:"decision"`
+	Reason             string        `json:"reason"`
+	DecidedBy          uuid.UUID     `json:"decided_by"`
+	DecidedAt          time.Time     `json:"decided_at"`
+	CorrectionID       uuid.NullUUID `json:"correction_id"`
 }
 
 func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error) {
@@ -137,6 +135,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		arg.Reason,
 		arg.DecidedBy,
 		arg.DecidedAt,
+		arg.CorrectionID,
 	)
 	var i ChallengeAttemptDecision
 	err := row.Scan(
@@ -146,6 +145,7 @@ func (q *Queries) CreateChallengeAttemptDecision(ctx context.Context, arg Create
 		&i.Reason,
 		&i.DecidedBy,
 		&i.DecidedAt,
+		&i.CorrectionID,
 	)
 	return i, err
 }
@@ -158,6 +158,34 @@ WHERE team_challenge_id = $1
 func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteTeamChallengeSolve, teamChallengeID)
 	return err
+}
+
+const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
+SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
+FROM effective_challenge_attempts e
+JOIN challenge_attempts a ON a.id = e.id
+WHERE e.id = $1
+`
+
+type GetAttemptCurrentDecisionRow struct {
+	DecisionID uuid.UUID `json:"decision_id"`
+	DecidedBy  uuid.UUID `json:"decided_by"`
+	DecidedAt  time.Time `json:"decided_at"`
+	Reviewed   bool      `json:"reviewed"`
+}
+
+// The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
+// reviewed question.
+func (q *Queries) GetAttemptCurrentDecision(ctx context.Context, id uuid.UUID) (GetAttemptCurrentDecisionRow, error) {
+	row := q.db.QueryRow(ctx, getAttemptCurrentDecision, id)
+	var i GetAttemptCurrentDecisionRow
+	err := row.Scan(
+		&i.DecisionID,
+		&i.DecidedBy,
+		&i.DecidedAt,
+		&i.Reviewed,
+	)
+	return i, err
 }
 
 const getEffectiveTeamChallengeSolvedAt = `-- name: GetEffectiveTeamChallengeSolvedAt :one
@@ -537,6 +565,10 @@ SELECT ca.id,
        raw.reviewed AS reviewed,
        (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
        AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
+       -- What the reviewer needs beside a reviewed answer: the text of the question as the participant reads it (the pinned
+       -- description, no answers) and the name of the big task.
+       COALESCE(CASE WHEN raw.reviewed THEN ec.snapshot->>'description' END, '')::text AS question_text,
+       COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
@@ -548,8 +580,8 @@ JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = ca.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
-    FROM (SELECT a.effective_correct, a.received_at,
+    SELECT count(*) FILTER (WHERE x.judged_wrong AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
+    FROM (SELECT a.effective_correct, a.judged_wrong, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
           WHERE a.team_challenge_id = ca.team_challenge_id) x
@@ -610,6 +642,8 @@ type ListEventSolutionAttemptsRow struct {
 	ReceivedAt       time.Time   `json:"received_at"`
 	Reviewed         bool        `json:"reviewed"`
 	ReviewPending    bool        `json:"review_pending"`
+	QuestionText     string      `json:"question_text"`
+	BigTaskName      string      `json:"big_task_name"`
 	Scored           bool        `json:"scored"`
 	Points           int32       `json:"points"`
 	AttemptsAllowed  pgtype.Int4 `json:"attempts_allowed"`
@@ -660,6 +694,8 @@ func (q *Queries) ListEventSolutionAttempts(ctx context.Context, arg ListEventSo
 			&i.ReceivedAt,
 			&i.Reviewed,
 			&i.ReviewPending,
+			&i.QuestionText,
+			&i.BigTaskName,
 			&i.Scored,
 			&i.Points,
 			&i.AttemptsAllowed,
@@ -733,9 +769,8 @@ const listTeamChallengeAttempts = `-- name: ListTeamChallengeAttempts :many
 SELECT ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
-       ca.practice,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = $1
   AND ca.event_team_id = $2
@@ -755,7 +790,6 @@ type ListTeamChallengeAttemptsRow struct {
 	Answer          string    `json:"answer"`
 	Correct         bool      `json:"correct"`
 	ReceivedAt      time.Time `json:"received_at"`
-	Practice        bool      `json:"practice"`
 	ParticipantName string    `json:"participant_name"`
 }
 
@@ -778,7 +812,6 @@ func (q *Queries) ListTeamChallengeAttempts(ctx context.Context, arg ListTeamCha
 			&i.Answer,
 			&i.Correct,
 			&i.ReceivedAt,
-			&i.Practice,
 			&i.ParticipantName,
 		); err != nil {
 			return nil, err
@@ -798,7 +831,7 @@ SELECT DISTINCT ON (tc.event_challenge_id)
        ca.effective_correct AS correct,
        ca.received_at,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = $1
   AND ca.event_team_id = $2
@@ -818,7 +851,7 @@ type ListTeamLastAnswersRow struct {
 	ParticipantName  string    `json:"participant_name"`
 }
 
-// The newest answer of one team to each of its tasks (all attempts, practice ones included).
+// The newest answer of one team to each of its tasks.
 func (q *Queries) ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error) {
 	rows, err := q.db.Query(ctx, listTeamLastAnswers, arg.EventID, arg.EventTeamID)
 	if err != nil {
@@ -859,9 +892,8 @@ SELECT ca.id,
        ca.decision_reason,
        ca.decided_by,
        ca.decided_at,
-       ca.received_at,
-       ca.practice
-FROM effective_challenge_attempts_all ca
+       ca.received_at
+FROM effective_challenge_attempts ca
 JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -890,7 +922,6 @@ type ListTeamResultAttemptsRow struct {
 	DecidedBy        uuid.UUID `json:"decided_by"`
 	DecidedAt        time.Time `json:"decided_at"`
 	ReceivedAt       time.Time `json:"received_at"`
-	Practice         bool      `json:"practice"`
 }
 
 func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error) {
@@ -917,7 +948,6 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
-			&i.Practice,
 		); err != nil {
 			return nil, err
 		}
@@ -929,39 +959,50 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 	return items, nil
 }
 
-const listTeamReviewPending = `-- name: ListTeamReviewPending :many
-SELECT DISTINCT tc.event_challenge_id
-FROM challenge_attempts a
-JOIN effective_challenge_attempts e ON e.id = a.id
-JOIN team_challenges tc ON tc.id = a.team_challenge_id
-WHERE a.event_id = $1
-  AND a.event_team_id = $2
-  AND a.reviewed
-  AND NOT e.effective_correct
-  AND e.decision = 0
-  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id))
+const listTeamReviewState = `-- name: ListTeamReviewState :many
+SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason
+FROM (SELECT DISTINCT ON (tc.event_challenge_id)
+             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, a.correct AS automatic_correct,
+             EXISTS (SELECT 1 FROM challenge_attempt_decisions earlier WHERE earlier.challenge_attempt_id = a.id AND earlier.decision = 1) AS was_accepted
+      FROM challenge_attempts a
+      JOIN effective_challenge_attempts e ON e.id = a.id
+      JOIN team_challenges tc ON tc.id = a.team_challenge_id
+      WHERE a.event_id = $1
+        AND a.event_team_id = $2
+        AND a.reviewed
+      ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
+WHERE NOT s.effective_correct
+  AND (s.decision = 0 OR (s.decision = 2 AND NOT s.automatic_correct AND NOT s.was_accepted))
 `
 
-type ListTeamReviewPendingParams struct {
+type ListTeamReviewStateParams struct {
 	EventID     uuid.UUID `json:"event_id"`
 	EventTeamID uuid.UUID `json:"event_team_id"`
 }
 
-// The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
-// answer the team replaced with a new one waits for nobody.
-func (q *Queries) ListTeamReviewPending(ctx context.Context, arg ListTeamReviewPendingParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listTeamReviewPending, arg.EventID, arg.EventTeamID)
+type ListTeamReviewStateRow struct {
+	EventChallengeID uuid.UUID `json:"event_challenge_id"`
+	Pending          bool      `json:"pending"`
+	Reason           string    `json:"reason"`
+}
+
+// Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
+// verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
+// for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
+// (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
+func (q *Queries) ListTeamReviewState(ctx context.Context, arg ListTeamReviewStateParams) ([]ListTeamReviewStateRow, error) {
+	rows, err := q.db.Query(ctx, listTeamReviewState, arg.EventID, arg.EventTeamID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ListTeamReviewStateRow{}
 	for rows.Next() {
-		var event_challenge_id uuid.UUID
-		if err := rows.Scan(&event_challenge_id); err != nil {
+		var i ListTeamReviewStateRow
+		if err := rows.Scan(&i.EventChallengeID, &i.Pending, &i.Reason); err != nil {
 			return nil, err
 		}
-		items = append(items, event_challenge_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -991,23 +1032,6 @@ func (q *Queries) LockEventTeamChallenge(ctx context.Context, arg LockEventTeamC
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const upsertTeamChallengePracticeSolve = `-- name: UpsertTeamChallengePracticeSolve :exec
-INSERT INTO team_challenge_practice_solves (team_challenge_id, solved_at)
-VALUES ($1, $2)
-ON CONFLICT (team_challenge_id) DO NOTHING
-`
-
-type UpsertTeamChallengePracticeSolveParams struct {
-	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
-	SolvedAt        time.Time `json:"solved_at"`
-}
-
-// A correct answer after a returnable stage closed: shown to the team, never rated.
-func (q *Queries) UpsertTeamChallengePracticeSolve(ctx context.Context, arg UpsertTeamChallengePracticeSolveParams) error {
-	_, err := q.db.Exec(ctx, upsertTeamChallengePracticeSolve, arg.TeamChallengeID, arg.SolvedAt)
-	return err
 }
 
 const upsertTeamChallengeSolve = `-- name: UpsertTeamChallengeSolve :exec

@@ -21,6 +21,7 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	eventConfigModel "github.com/cybericebox/backend/internal/model/eventConfig"
 	eventContentModel "github.com/cybericebox/backend/internal/model/eventContent"
 	eventFormModel "github.com/cybericebox/backend/internal/model/eventForm"
@@ -35,6 +36,7 @@ import (
 	"github.com/cybericebox/backend/internal/model/rbac"
 	adminAuditUseCase "github.com/cybericebox/backend/internal/useCase/adminAudit"
 	eventUseCase "github.com/cybericebox/backend/internal/useCase/event"
+	eventAnalyticsUseCase "github.com/cybericebox/backend/internal/useCase/eventAnalytics"
 	emailUseCase "github.com/cybericebox/backend/internal/useCase/notification/channels/email"
 	"github.com/cybericebox/backend/pkg/labaccess"
 	"github.com/cybericebox/backend/pkg/pagination"
@@ -113,11 +115,14 @@ type (
 		RegenerateLiveScreenLink(ctx context.Context, eventID, screenID, by uuid.UUID) (eventUseCase.IssuedLiveScreenLinkView, error)
 		RevokeLiveScreenLink(ctx context.Context, eventID, screenID uuid.UUID) error
 		CreateEventPage(ctx context.Context, eventID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
-		ListEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
+		ListManagedEventPages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventPageView, error)
 		GetEventPage(ctx context.Context, eventID uuid.UUID, slug string) (eventUseCase.EventPageView, error)
 		SaveEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID, in eventUseCase.EventPageInput) (eventUseCase.EventPageView, error)
 		PublishEventPage(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.EventPageView, error)
 		DiscardEventPageDraft(ctx context.Context, eventID, pageID uuid.UUID) error
+		GetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID) (eventUseCase.PageGateView, error)
+		SetEventPageGate(ctx context.Context, eventID, pageID uuid.UUID, blocks []string, reconfirm bool, by uuid.UUID) (eventUseCase.PageGateView, error)
+		WaiveEventPage(ctx context.Context, eventID, pageID, userID, by uuid.UUID, reason string) error
 		DeleteEventPage(ctx context.Context, eventID, pageID uuid.UUID) error
 		UpdateEventConfig(ctx context.Context, eventID uuid.UUID, in eventUseCase.UpdateConfigInput, by uuid.UUID) (eventUseCase.EventConfigView, error)
 		UpdateEventTheme(ctx context.Context, eventID uuid.UUID, brand, accent string, by uuid.UUID) (eventUseCase.EventConfigView, error)
@@ -141,7 +146,7 @@ type (
 		ConfigureParticipantForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.ConfigureParticipantFormInput) (eventUseCase.ParticipantFormView, error)
 		ListParticipantFormAnswers(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.ParticipantFormAnswerView, error)
 		UploadAnswerFile(ctx context.Context, eventID, actorID uuid.UUID, scope eventFormModel.AnswerScope, fieldKey, name string, r io.Reader) (eventUseCase.AnswerFileView, error)
-		StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID) (io.ReadCloser, eventUseCase.AnswerFileView, error)
+		StreamManagedAnswerFile(ctx context.Context, eventID, fileID uuid.UUID, private bool) (io.ReadCloser, eventUseCase.AnswerFileView, error)
 		InviteParticipants(ctx context.Context, eventID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		InviteTeamMembers(ctx context.Context, eventID, teamID, by uuid.UUID, entries []eventUseCase.ParticipantInvitationInput, noEmail bool) ([]eventUseCase.ParticipantInvitationResult, error)
 		ResendParticipantInvitation(ctx context.Context, eventID, userID, by uuid.UUID) (eventUseCase.ParticipantInvitationResult, error)
@@ -176,7 +181,10 @@ type (
 		MoveParticipantToTeam(ctx context.Context, eventID, userID, toTeamID uuid.UUID) error
 		GetTeamProfile(ctx context.Context, eventID, teamID uuid.UUID) (eventUseCase.TeamProfileView, error)
 		SetTeamAdmission(ctx context.Context, eventID, teamID uuid.UUID, admittedManually bool) (eventUseCase.TeamView, error)
-		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool) (eventUseCase.TeamView, error)
+		SetTeamHidden(ctx context.Context, eventID, teamID uuid.UUID, hidden bool, reason string) (eventUseCase.TeamView, error)
+		journalUseCase
+		fairPlayUseCase
+		fairPlayReportUseCase
 		GetListColumns(ctx context.Context, eventID uuid.UUID, list string) ([]eventUseCase.ListColumnView, error)
 		PutListColumns(ctx context.Context, eventID uuid.UUID, list string, columns []eventUseCase.ListColumnView, by uuid.UUID) ([]eventUseCase.ListColumnView, error)
 		CreateEventForm(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
@@ -185,7 +193,18 @@ type (
 		UpdateEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormInput) (eventUseCase.EventFormView, error)
 		ListEventFormAnswers(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormAnswerView, error)
 		ListEventFormDeliveries(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.EventFormDeliveryView, error)
+		ListEventFormDeliveriesPage(ctx context.Context, eventID, formID uuid.UUID, after *eventUseCase.DeliveryCursor, limit int) (eventUseCase.EventFormDeliveriesPage, error)
 		AssignEventForm(ctx context.Context, eventID, formID uuid.UUID, in eventUseCase.CreateEventFormAssignmentInput) error
+		SensitiveRegistrationKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		SensitiveFormKeys(ctx context.Context, eventID, formID uuid.UUID) (map[string]bool, error)
+		SensitiveTeamKeys(ctx context.Context, eventID uuid.UUID) (map[string]bool, error)
+		ListEventFormAssignments(ctx context.Context, eventID, formID uuid.UUID) ([]eventUseCase.FormAssignmentView, error)
+		GetEventFormAssignmentImpact(ctx context.Context, eventID, formID, assignmentID uuid.UUID) (eventUseCase.RequirementImpactView, error)
+		SetEventFormAssignmentBlocks(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, expectedPeople int, by uuid.UUID) (eventUseCase.FormAssignmentView, error)
+		DeleteEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) error
+		RemindEventFormAssignment(ctx context.Context, eventID, formID, assignmentID, by uuid.UUID) (int, error)
+		SetEventFormAssignmentRemind(ctx context.Context, eventID, formID, assignmentID uuid.UUID, enabled bool, by uuid.UUID) error
+		ReviewEventFormDelivery(ctx context.Context, eventID, formID, userID uuid.UUID, action eventUseCase.ReviewAction, reason string, by uuid.UUID) (eventUseCase.EventFormDeliveryView, error)
 		ListParticipants(ctx context.Context, f eventUseCase.ListParticipantsFilter) (eventUseCase.ParticipantsListResult, error)
 		GetParticipantDetail(ctx context.Context, eventID, userID uuid.UUID) (eventUseCase.ParticipantDetailView, error)
 		SetIndividualParticipantHidden(ctx context.Context, eventID, userID uuid.UUID, hidden bool) error
@@ -225,6 +244,8 @@ type (
 		ReorderChallengeGroups(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderChallengeGroupsInput) error
 		ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in eventUseCase.ReorderGroupChallengesInput) error
 		SetEventExerciseVisibility(ctx context.Context, eventID, eventExerciseID uuid.UUID, published bool) error
+		OpenEventExercise(ctx context.Context, eventID, eventExerciseID, by uuid.UUID) (eventUseCase.EventExerciseView, error)
+		PreviewStageTeamsFromRating(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.RatingPreviewInput) (eventUseCase.RatingPreviewView, error)
 		BulkSetEventExerciseVisibility(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, published bool) ([]eventUseCase.BulkExerciseResult, error)
 		BulkSetEventExerciseScoring(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, override *eventModel.ScoringProfile) ([]eventUseCase.BulkExerciseResult, error)
 		BulkDetachEventExercises(ctx context.Context, eventID uuid.UUID, ids []uuid.UUID, confirmed bool, by uuid.UUID) ([]eventUseCase.BulkExerciseResult, error)
@@ -233,6 +254,14 @@ type (
 		ListEventStages(ctx context.Context, eventID uuid.UUID) ([]eventUseCase.EventStageView, error)
 		CreateEventStage(ctx context.Context, eventID uuid.UUID, in eventUseCase.CreateStageInput) (eventUseCase.EventStageView, error)
 		UpdateEventStage(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.UpdateStageInput) (eventUseCase.EventStageView, error)
+		GetStageTeams(ctx context.Context, eventID, stageID uuid.UUID) (eventUseCase.StageTeamsView, error)
+		SetStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.SetStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
+		CopyStageTeams(ctx context.Context, eventID, stageID uuid.UUID, in eventUseCase.CopyStageTeamsInput, by uuid.UUID) (eventUseCase.StageTeamsView, error)
+		GetRunState(ctx context.Context, eventID uuid.UUID) (eventUseCase.RunStateView, error)
+		GetRunPulse(ctx context.Context, eventID uuid.UUID) (eventAnalyticsUseCase.RunPulseView, error)
+		PressRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPressInput, by uuid.UUID) (eventUseCase.RunStateView, error)
+		CancelRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunPartInput, by uuid.UUID) (eventUseCase.RunStateView, error)
+		ExtendRun(ctx context.Context, eventID uuid.UUID, in eventUseCase.RunExtendInput, by uuid.UUID) (eventUseCase.RunStateView, error)
 		DeleteEventStage(ctx context.Context, eventID, stageID uuid.UUID) error
 		DeleteChallengeGroup(ctx context.Context, eventID, groupID uuid.UUID) error
 		UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in eventUseCase.UpdateEventChallengeRelationsInput) error
@@ -272,6 +301,13 @@ type (
 		RollbackEventInAppTemplate(ctx context.Context, eventID, sourceID, updatedBy uuid.UUID) (inAppModel.InAppTemplate, error)
 		DecideSolutionAttempt(ctx context.Context, eventID, attemptID uuid.UUID, in eventUseCase.DecideSolutionAttemptInput) (eventUseCase.SolutionAttemptDecisionView, error)
 		AnnulSolve(ctx context.Context, eventID, teamID, challengeID uuid.UUID, reason string, by uuid.UUID) (eventUseCase.AnnulSolveView, error)
+		PreviewAcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		AcceptAnswer(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewWithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionPreview, error)
+		WithdrawQuestion(ctx context.Context, in eventUseCase.QuestionCorrectionInput) (eventUseCase.CorrectionView, error)
+		PreviewUndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionPreview, error)
+		UndoCorrection(ctx context.Context, in eventUseCase.QuestionCorrectionInput, correctionID uuid.UUID) (eventUseCase.CorrectionView, error)
+		ListQuestionCorrections(ctx context.Context, eventID uuid.UUID, eventChallengeID *uuid.UUID) ([]eventChallengeModel.Correction, error)
 		GetSolutionAttemptsStamp(ctx context.Context, eventID uuid.UUID) (eventUseCase.SolutionAttemptsStampView, error)
 		GetManageResults(ctx context.Context, eventID uuid.UUID) (eventUseCase.ManageResultsView, error)
 		GetResultsSettings(ctx context.Context, eventID uuid.UUID) (eventUseCase.ResultsSettingsView, error)
@@ -328,6 +364,16 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage := ev.Group(":id/manage", h.prot.RequirePermission(rbac.PermSelf))
 		manage.GET("access", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getManagementAccess)
 		manage.GET("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getPublicName)
+		manage.GET("journal", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventJournalRead), nil), h.requireJournalRead, h.listJournal)
+		manage.GET("fairplay/cases", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayCases)
+		manage.GET("fairplay/cases/:caseId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayCase)
+		manage.GET("fairplay/timeline", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.fairPlayTimeline)
+		manage.POST("fairplay/cases/:caseId/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.decideFairPlayCase)
+		manage.GET("fairplay/reports", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.listFairPlayReports)
+		manage.GET("fairplay/reports/:reportId", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventStatsSensitiveRead), nil), h.requireFairPlayRead, h.getFairPlayReport)
+		manage.POST("fairplay/reports/:reportId/answer", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.answerFairPlayReport)
+		manage.POST("fairplay/reports/:reportId/case", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate, authz.EventVerdictsDecide), nil), h.requireReportAnswer, h.openFairPlayCaseFromReport)
+		manage.POST("fairplay/cases/:caseId/revision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.reviseFairPlayCase)
 		manage.PUT("name", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updatePublicName)
 		manage.GET("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getConfig)
 		manage.GET("content", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getContent)
@@ -364,6 +410,9 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("pages/:slug", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPage)
 		manage.PUT("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.saveEventPageDraft)
 		manage.POST("pages/:pageID/publish", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.publishEventPage)
+		manage.GET("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesRead), nil), h.requireRead, h.getEventPageGate)
+		manage.PUT("page-gates/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.setEventPageGate)
+		manage.POST("page-gates/:pageID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.waiveEventPage)
 		manage.DELETE("pages/:pageID/draft", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesUpdate), nil), h.requireManage, h.discardEventPageDraft)
 		manage.DELETE("pages/:pageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventPagesDelete), nil), h.requireManage, h.deleteEventPage)
 		manage.PUT("config", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsUpdate), nil), h.requireManage, h.updateConfig)
@@ -394,6 +443,15 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.GET("forms/:formID/answers", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventParticipantsRead), nil), h.requireRead, h.listFormAnswers)
 		manage.GET("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormDeliveries)
 		manage.POST("forms/:formID/deliveries", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.assignForm)
+		manage.GET("forms/:formID/assignments", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.listFormAssignments)
+		manage.GET("forms/:formID/assignments/:assignmentID/impact", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsRead), nil), h.requireRead, h.formAssignmentImpact)
+		manage.PUT("forms/:formID/assignments/:assignmentID/blocks", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentBlocks)
+		manage.DELETE("forms/:formID/assignments/:assignmentID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.deleteFormAssignment)
+		manage.PUT("forms/:formID/assignments/:assignmentID/remind", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.setFormAssignmentRemind)
+		manage.POST("forms/:formID/assignments/:assignmentID/remind", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventFormsUpdate), nil), h.requireManage, h.remindFormAssignment)
+		manage.POST("forms/:formID/deliveries/:userID/accept", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewAccept))
+		manage.POST("forms/:formID/deliveries/:userID/return", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewReturn))
+		manage.POST("forms/:formID/deliveries/:userID/waive", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRequirementsReview), nil), h.requireManage, h.reviewFormDelivery(eventUseCase.ReviewWaive))
 		manage.GET("lifecycle", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.getLifecycle)
 		manage.GET("lifecycle/changes", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventSettingsRead), nil), h.requireRead, h.listScheduleChanges)
 		manage.GET("readiness", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getReadiness)
@@ -427,7 +485,11 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		// Exports take data out of the system: owners and write moderators only, never a viewer (observer).
 		manage.GET("solution-attempts/export.csv", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventExport).WithData(authz.EventAttemptsAnswersRead), nil), h.requireExport, h.exportSolutionAttempts)
 		manage.GET("solution-attempts/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.liveSolutionAttempts)
-		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.annulSolve)
+		manage.POST("solution-attempts/annul", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventVerdictsDecide), nil), h.requireVerdict, h.annulSolve)
+		// Corrections of a broken question: the preview reads only (and is a POST for its body), the confirmation changes the results.
+		manage.GET("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.listQuestionCorrections)
+		manage.POST("question-corrections/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.previewQuestionCorrection)
+		manage.POST("question-corrections", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.applyQuestionCorrection)
 		manage.PATCH("solution-attempts/:attemptID/decision", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventAttemptsUpdate), nil), h.requireManage, h.decideSolutionAttempt)
 		// Moderators' own results: always live, every team (R4).
 		manage.GET("results", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventScoreboardRead), nil), h.requireRead, h.getManageResults)
@@ -511,6 +573,17 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("stages", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.createEventStage)
 		manage.PUT("stages/:stageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.updateEventStage)
 		manage.DELETE("stages/:stageID", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksDelete), nil), h.requireManage, h.deleteEventStage)
+		manage.GET("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.getStageTeams)
+		manage.PUT("stages/:stageID/teams", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.setStageTeams)
+		manage.GET("stages/:stageID/teams/preview", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsRead), nil), h.requireRead, h.previewStageTeams)
+		manage.POST("stages/:stageID/teams/copy", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTeamsUpdate), nil), h.requireManage, h.copyStageTeams)
+		manage.GET("run/live", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.liveRun)
+		manage.GET("run", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), nil), h.requireRead, h.getRun)
+		manage.GET("run/pulse", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead).WithData(authz.EventAttemptsAnswersRead), nil), h.requireRead, h.getRunPulse)
+		manage.POST("run/start", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.pressRun)
+		manage.POST("run/start/cancel", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.cancelRun)
+		manage.POST("exercises/:exerciseID/open", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.openEventExercise)
+		manage.POST("run/extend", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRunControl), nil), h.requireManage, h.extendRun)
 		manage.PUT("challenge-order", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.reorderGroupChallenges)
 		manage.GET("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksList), nil), h.requireRead, h.listChallengeGroups)
 		manage.POST("challenge-groups", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventTasksUpdate), nil), h.requireManage, h.createChallengeGroup)
@@ -1150,6 +1223,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, true, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listTeamsTable(ctx, id, search, fields, private)
 		return
@@ -1164,6 +1240,9 @@ func (h *Handler) listTeams(ctx *gin.Context) {
 		items = append(items, toTeamResponse(team))
 	}
 	maskTeamEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, nil, items) {
+		return
+	}
 	response.AbortWithData(ctx, pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total))
 }
 
@@ -1188,6 +1267,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1200,6 +1280,7 @@ func (h *Handler) getLifecycle(ctx *gin.Context) {
 // @Param    body  body  updateLifecycleRequest  true  "lifecycle fields"
 // @Success  200  {object}  response.Response{data=lifecycleResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/manage/lifecycle [put]
 func (h *Handler) updateLifecycle(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1221,6 +1302,7 @@ func (h *Handler) updateLifecycle(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toLifecycleResponse(v))
 }
 
@@ -1234,6 +1316,7 @@ func (h *Handler) getParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1252,6 +1335,7 @@ func (h *Handler) configureParticipantForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toParticipantFormResponse(v))
 }
 
@@ -1269,11 +1353,21 @@ func (h *Handler) listParticipantFormAnswers(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	var sensitive map[string]bool
+	if !private {
+		keys, keysErr := h.useCase.SensitiveRegistrationKeys(ctx, id)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
+		sensitive = keys
+	}
 	out := make([]participantFormAnswerResponse, 0, len(values))
 	for _, value := range values {
 		item := toParticipantFormAnswerResponse(value)
 		if !private {
 			item.Email = dispatchModel.MaskEmail(item.Email)
+			item.Answers = eventContentModel.WithoutSensitiveAnswers(item.Answers, sensitive)
 		}
 		out = append(out, item)
 	}
@@ -1282,6 +1376,7 @@ func (h *Handler) listParticipantFormAnswers(ctx *gin.Context) {
 
 // listForms godoc
 // @Summary List event forms
+// @Description WaitingChecks and WaitingSince (the answers that wait for a decision) are present only for a caller who may decide on forms.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
@@ -1292,12 +1387,34 @@ func (h *Handler) listForms(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
 	values, err := h.useCase.ListEventForms(ctx, id)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	// How many answers wait is for the one who may decide on them; for anybody else the fields are absent, not zero.
+	decides, err := h.mayDecideOnForms(ctx, id, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	if !decides {
+		values = withoutWaitingChecks(values)
+	}
 	response.AbortWithData(ctx, values)
+}
+
+// withoutWaitingChecks leaves out of the list of forms how many answers wait (the fields are omitted when empty, so they are absent).
+func withoutWaitingChecks(values []eventUseCase.EventFormView) []eventUseCase.EventFormView {
+	for i := range values {
+		values[i].WaitingChecks, values[i].WaitingSince = 0, nil
+	}
+	return values
 }
 
 // createForm godoc
@@ -1350,6 +1467,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, value.UpdatedAt)
 	response.AbortWithData(ctx, value)
 }
 
@@ -1362,6 +1480,7 @@ func (h *Handler) getForm(ctx *gin.Context) {
 // @Param formID path string true "form ID"
 // @Param body body eventFormSwaggerRequest true "form"
 // @Success 200 {object} response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/forms/{formID} [put]
 func (h *Handler) updateForm(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1414,8 +1533,14 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 		return
 	}
 	if !private {
+		keys, keysErr := h.useCase.SensitiveFormKeys(ctx, id, formID)
+		if keysErr != nil {
+			response.AbortWithError(ctx, keysErr)
+			return
+		}
 		for i := range values {
 			values[i].Email = dispatchModel.MaskEmail(values[i].Email)
+			values[i].Answers = eventContentModel.WithoutSensitiveAnswers(values[i].Answers, keys)
 		}
 	}
 	response.AbortWithData(ctx, values)
@@ -1423,11 +1548,15 @@ func (h *Handler) listFormAnswers(ctx *gin.Context) {
 
 // listFormDeliveries godoc
 // @Summary List individual deliveries for an event form
+// @Description A page, oldest first: 500 rows unless limit says otherwise (1..1000). The answer is the same list as before; when more follow, the header X-Next-Cursor carries the cursor to pass as cursor for the next page.
 // @Tags events
 // @Produce json
 // @Param id path string true "event ID"
 // @Param formID path string true "form ID"
+// @Param limit query int false "rows of the page, 1..1000 (default 500)"
+// @Param cursor query string false "the X-Next-Cursor of the page before"
 // @Success 200 {object} response.Response
+// @Header 200 {string} X-Next-Cursor "present when another page follows"
 // @Router /events/{id}/manage/forms/{formID}/deliveries [get]
 func (h *Handler) listFormDeliveries(ctx *gin.Context) {
 	id, ok := parseEventID(ctx)
@@ -1439,12 +1568,33 @@ func (h *Handler) listFormDeliveries(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	values, err := h.useCase.ListEventFormDeliveries(ctx, id, formID)
+	limit := eventUseCase.DefaultDeliveriesPage
+	if raw := ctx.Query("limit"); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 1 || n > eventUseCase.MaxDeliveriesPage {
+			response.AbortWithBadRequest(ctx, fmt.Errorf("limit must be between 1 and %d", eventUseCase.MaxDeliveriesPage))
+			return
+		}
+		limit = n
+	}
+	var after *eventUseCase.DeliveryCursor
+	if raw := ctx.Query("cursor"); raw != "" {
+		cursor, ok := decodeDeliveryCursor(raw)
+		if !ok {
+			response.AbortWithBadRequest(ctx, errors.New("cursor is not valid"))
+			return
+		}
+		after = &cursor
+	}
+	page, err := h.useCase.ListEventFormDeliveriesPage(ctx, id, formID, after, limit)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	response.AbortWithData(ctx, values)
+	if page.Next != nil {
+		ctx.Header("X-Next-Cursor", encodeDeliveryCursor(*page.Next))
+	}
+	response.AbortWithData(ctx, page.Items)
 }
 
 // assignForm godoc
@@ -1479,6 +1629,267 @@ func (h *Handler) assignForm(ctx *gin.Context) {
 	response.AbortWithData(ctx, gin.H{"ok": true})
 }
 
+func (h *Handler) formIDs(ctx *gin.Context) (eventID, formID, assignmentID uuid.UUID, ok bool) {
+	eventID, ok = parseEventID(ctx)
+	if !ok {
+		return
+	}
+	var err error
+	if formID, err = uuid.FromString(ctx.Param("formID")); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return eventID, formID, assignmentID, false
+	}
+	if raw := ctx.Param("assignmentID"); raw != "" {
+		if assignmentID, err = uuid.FromString(raw); err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return eventID, formID, assignmentID, false
+		}
+	}
+	return eventID, formID, assignmentID, true
+}
+
+// listFormAssignments godoc
+// @Summary List the delivery rules of an event form
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments [get]
+func (h *Handler) listFormAssignments(ctx *gin.Context) {
+	id, formID, _, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	values, err := h.useCase.ListEventFormAssignments(ctx, id, formID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, values)
+}
+
+// formAssignmentImpact godoc
+// @Summary How many people and teams a requirement would stop if it blocked now
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/impact [get]
+func (h *Handler) formAssignmentImpact(ctx *gin.Context) {
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	value, err := h.useCase.GetEventFormAssignmentImpact(ctx, id, formID, assignmentID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
+}
+
+// setFormAssignmentBlocks godoc
+// @Summary Switch the gates of a requirement on or off
+// @Description Switching on carries ExpectedPeople, the number the organizer saw in the impact; if it has changed the request is refused and the numbers now are in the error.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Param body body setFormAssignmentBlocksRequest true "blocks"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/blocks [put]
+func (h *Handler) setFormAssignmentBlocks(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	var req setFormAssignmentBlocksRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	value, err := h.useCase.SetEventFormAssignmentBlocks(ctx, id, formID, assignmentID, req.Enabled, req.ExpectedPeople, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, value)
+}
+
+// setFormAssignmentRemind godoc
+// @Summary Switch the automatic reminders of a requirement
+// @Description One reminder before the deadline and one when it has passed, to those who have not answered; needs a deadline.
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Param body body setFormAssignmentRemindRequest true "remind"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind [put]
+func (h *Handler) setFormAssignmentRemind(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	var req setFormAssignmentRemindRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if err := h.useCase.SetEventFormAssignmentRemind(ctx, id, formID, assignmentID, req.Enabled, claims.UserID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"ok": true})
+}
+
+// remindFormAssignment godoc
+// @Summary Remind the people who have not answered a requirement
+// @Description Not those whose answer waits for a check, and not those reminded in the last hours. Answers how many were written to.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID}/remind [post]
+func (h *Handler) remindFormAssignment(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	reminded, err := h.useCase.RemindEventFormAssignment(ctx, id, formID, assignmentID, claims.UserID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"Reminded": reminded})
+}
+
+// deleteFormAssignment godoc
+// @Summary Delete a delivery rule of a form
+// @Description The rule is gone: deliveries nobody answered are withdrawn, the answered ones stay readable and hold nobody.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param assignmentID path string true "assignment ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/assignments/{assignmentID} [delete]
+func (h *Handler) deleteFormAssignment(ctx *gin.Context) {
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+	if !ok {
+		response.AbortWithUnauthenticated(ctx)
+		return
+	}
+	id, formID, assignmentID, ok := h.formIDs(ctx)
+	if !ok {
+		return
+	}
+	if err := h.useCase.DeleteEventFormAssignment(ctx, id, formID, assignmentID, claims.UserID); err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, gin.H{"ok": true})
+}
+
+// reviewFormDelivery decides on the delivery of one person: accept an answer, return it with a reason, or waive the form.
+func (h *Handler) reviewFormDelivery(action eventUseCase.ReviewAction) gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		id, ok := parseEventID(ctx)
+		if !ok {
+			return
+		}
+		formID, err := uuid.FromString(ctx.Param("formID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		userID, err := uuid.FromString(ctx.Param("userID"))
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		var req reviewFormDeliveryRequest
+		if action != eventUseCase.ReviewAccept {
+			if err = ctx.ShouldBindJSON(&req); err != nil {
+				response.AbortWithBadRequest(ctx, err)
+				return
+			}
+		}
+		claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
+		if !ok {
+			response.AbortWithUnauthenticated(ctx)
+			return
+		}
+		view, err := h.useCase.ReviewEventFormDelivery(ctx, id, formID, userID, action, req.Reason, claims.UserID)
+		if err != nil {
+			response.AbortWithError(ctx, err)
+			return
+		}
+		response.AbortWithData(ctx, view)
+	}
+}
+
+// acceptFormDelivery godoc
+// @Summary Accept the answer of a person to a form that is checked
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/accept [post]
+func acceptFormDeliveryDoc() {}
+
+// returnFormDelivery godoc
+// @Summary Return the answer of a person with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/return [post]
+func returnFormDeliveryDoc() {}
+
+// waiveFormDelivery godoc
+// @Summary Waive a form for a person, with a reason
+// @Tags events
+// @Accept json
+// @Produce json
+// @Param id path string true "event ID"
+// @Param formID path string true "form ID"
+// @Param userID path string true "person ID"
+// @Param body body reviewFormDeliveryRequest true "reason"
+// @Success 200 {object} response.Response
+// @Router /events/{id}/manage/forms/{formID}/deliveries/{userID}/waive [post]
+func waiveFormDeliveryDoc() {}
+
 // getScoringProfile godoc
 // @Summary Get the event scoring profile
 // @Tags events
@@ -1496,6 +1907,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1507,6 +1919,7 @@ func (h *Handler) getScoringProfile(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateEventScoringProfileRequest true "complete scoring profile"
 // @Success 200 {object} response.Response{data=scoringProfileResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/scoring [put]
 func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1528,6 +1941,7 @@ func (h *Handler) updateScoringProfile(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toScoringProfileResponse(v))
 }
 
@@ -1588,6 +2002,9 @@ func (h *Handler) requireManage(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireWritableEvent guards the admin routes that write an event's settings: an archived event stays read-only.
@@ -1597,6 +2014,9 @@ func (h *Handler) requireWritableEvent(ctx *gin.Context) {
 		return
 	}
 	middleware.RequireEventWritable(ctx, h.useCase, id)
+	if !ctx.IsAborted() {
+		bindExpectedVersion(ctx)
+	}
 }
 
 // requireExport admits the staff who may take the event's data out of the system (CSV exports): the owner, write
@@ -1816,6 +2236,7 @@ func (h *Handler) get(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1828,6 +2249,7 @@ func (h *Handler) get(ctx *gin.Context) {
 // @Param    body  body  updateEventRequest  true  "event fields"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id} [put]
 func (h *Handler) update(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1842,6 +2264,9 @@ func (h *Handler) update(ctx *gin.Context) {
 	var req updateEventRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
 		return
 	}
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
@@ -1863,6 +2288,7 @@ func (h *Handler) update(ctx *gin.Context) {
 			"ArchiveAt",
 		),
 	)
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -1875,6 +2301,7 @@ func (h *Handler) update(ctx *gin.Context) {
 // @Param    body  body  setInfrastructureRequest  true  "flag"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  409  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/infrastructure [put]
 func (h *Handler) setInfrastructure(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1907,6 +2334,7 @@ func (h *Handler) setInfrastructure(ctx *gin.Context) {
 // @Param    id  path  string  true  "event ID"
 // @Success  200  {object}  response.Response{data=eventResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/archive [post]
 func (h *Handler) archive(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -1920,12 +2348,16 @@ func (h *Handler) archive(ctx *gin.Context) {
 	}
 	audit.SetTarget(ctx, "event:"+id.String())
 	before, _ := h.useCase.GetEvent(ctx, id) // only to record what changes
+	if bindExpectedVersion(ctx); ctx.IsAborted() {
+		return
+	}
 	v, err := h.useCase.ArchiveEvent(ctx, id, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return
 	}
 	audit.SetChanges(ctx, adminAuditUseCase.Diff(eventStateFields(before), eventStateFields(v), "Archived", "ArchiveAt", "StartAt", "FinishAt"))
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResponse(v))
 }
 
@@ -2020,6 +2452,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2032,6 +2465,7 @@ func (h *Handler) getConfig(ctx *gin.Context) {
 // @Param    body  body  updateConfigRequest  true  "config fields"
 // @Success  200  {object}  response.Response{data=configResponse}
 // @Failure  400  {object}  response.Response
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router   /events/{id}/config [put]
 func (h *Handler) updateConfig(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2057,6 +2491,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2068,6 +2503,7 @@ func (h *Handler) updateConfig(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body updateThemeRequest true "theme inputs"
 // @Success 200 {object} response.Response{data=configResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/theme [put]
 func (h *Handler) updateTheme(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -2093,6 +2529,7 @@ func (h *Handler) updateTheme(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, out)
 }
 
@@ -2146,6 +2583,9 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 	if !ok {
 		return
 	}
+	if !h.allowAnswerFilters(ctx, id, private, false, fields) {
+		return
+	}
 	if ctx.Query("page") != "" {
 		h.listParticipantsTable(ctx, id, status, kind, search, fields, private)
 		return
@@ -2169,9 +2609,12 @@ func (h *Handler) listParticipants(ctx *gin.Context) {
 		items = append(items, toParticipantResponse(p))
 	}
 	maskParticipantEmails(private, items)
+	if !h.redactSensitive(ctx, id, private, items, nil) {
+		return
+	}
 	response.AbortWithData(ctx, participantsPageResponse{
 		CursorPage: pagination.NewCursorPage(items, res.HasMore, res.NextCursor, res.Total),
-		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations},
+		Counts:     participantCountsResponse{Participants: res.Counts.Participants, Applications: res.Counts.Applications, Invitations: res.Counts.Invitations, NotRegistered: res.Counts.NotRegistered, MailFailed: res.Counts.MailFailed},
 	})
 }
 

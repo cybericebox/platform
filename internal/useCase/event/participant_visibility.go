@@ -85,6 +85,12 @@ func (v participantVisibility) presentSnapshot(rows []ScoreboardEntryView, timel
 	return outRows, outTimeline
 }
 
+// showsTaskProgress: how many questions a team solved in a big task tells which questions it solved, so a reader who
+// may not see that, or the totals, gets no progress.
+func (v participantVisibility) showsTaskProgress() bool {
+	return !v.detail.Totals() && v.solves.ShowsNames()
+}
+
 // fillSolveCounts sets the number of teams that solved each task, when the reader may see it (cutoff: the applied freeze).
 func (u *EventUseCase) fillSolveCounts(ctx context.Context, eventID, teamID uuid.UUID, cutoff *time.Time, views []OwnChallengeView) error {
 	counts, err := u.teamChallenges.SolveCounts(ctx, eventID, teamID, cutoff)
@@ -118,8 +124,6 @@ type TeamAttemptView struct {
 	Correct bool
 	At      time.Time
 	ByName  string
-	// Practice: given after a returnable stage closed; verified, not rated.
-	Practice bool
 }
 
 // TeamAttemptsPage is the history of the own team's answers to one task, newest first. Detail tells the caller what the
@@ -161,7 +165,7 @@ func (u *EventUseCase) teamAttempts(ctx context.Context, eventID, teamID, challe
 		rows, page.Truncated = rows[:maxAttemptHistory], true
 	}
 	for _, row := range rows {
-		page.Items = append(page.Items, TeamAttemptView{Answer: row.Answer, Correct: row.Correct, At: row.ReceivedAt, ByName: row.ParticipantName, Practice: row.Practice})
+		page.Items = append(page.Items, TeamAttemptView{Answer: row.Answer, Correct: row.Correct, At: row.ReceivedAt, ByName: row.ParticipantName})
 	}
 	return page, nil
 }

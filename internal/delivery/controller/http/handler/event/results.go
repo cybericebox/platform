@@ -233,6 +233,7 @@ func (h *Handler) getResultsSettings(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 
@@ -244,6 +245,7 @@ func (h *Handler) getResultsSettings(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body resultsSettingsRequest true "results settings"
 // @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/results-settings [put]
 func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
@@ -304,6 +306,7 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
+	setVersionHeader(ctx, v.UpdatedAt)
 	response.AbortWithData(ctx, toResultsSettingsResponse(v))
 }
 
@@ -315,6 +318,7 @@ func (h *Handler) updateResultsSettings(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body resultsOpenedRequest true "opened"
 // @Success 200 {object} response.Response{data=resultsSettingsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/results/opened [put]
 func (h *Handler) setResultsOpened(ctx *gin.Context) {
 	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())

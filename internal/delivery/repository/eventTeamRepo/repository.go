@@ -32,6 +32,9 @@ type Queries interface {
 	FormEventTeam(ctx context.Context, arg postgres.FormEventTeamParams) (int64, error)
 	FormAllEventTeams(ctx context.Context, arg postgres.FormAllEventTeamsParams) ([]uuid.UUID, error)
 	GetEventTeamVisible(ctx context.Context, arg postgres.GetEventTeamVisibleParams) (bool, error)
+	SetEventTeamStanding(ctx context.Context, arg postgres.SetEventTeamStandingParams) (int64, error)
+	GetEventTeamStanding(ctx context.Context, arg postgres.GetEventTeamStandingParams) (postgres.GetEventTeamStandingRow, error)
+	GetEventTeamStandingForShare(ctx context.Context, arg postgres.GetEventTeamStandingForShareParams) (postgres.GetEventTeamStandingForShareRow, error)
 	SetEventTeamHidden(ctx context.Context, arg postgres.SetEventTeamHiddenParams) (int64, error)
 	GetEventMinTeamSize(ctx context.Context, eventID uuid.UUID) (int32, error)
 	DeleteEventTeam(ctx context.Context, arg postgres.DeleteEventTeamParams) (int64, error)
@@ -42,6 +45,9 @@ type Queries interface {
 	UpsertEventTeamFieldConfig(ctx context.Context, arg postgres.UpsertEventTeamFieldConfigParams) (postgres.EventTeamFieldConfig, error)
 	GetEventTeamExtraFields(ctx context.Context, arg postgres.GetEventTeamExtraFieldsParams) ([]byte, error)
 	UpdateEventTeamExtraFields(ctx context.Context, arg postgres.UpdateEventTeamExtraFieldsParams) (int64, error)
+	CountEventTeamsAnsweredAny(ctx context.Context, arg postgres.CountEventTeamsAnsweredAnyParams) (int64, error)
+	RemoveEventTeamAnswers(ctx context.Context, arg postgres.RemoveEventTeamAnswersParams) (int64, error)
+	ReleaseEventTeamAnswerFiles(ctx context.Context, arg postgres.ReleaseEventTeamAnswerFilesParams) (int64, error)
 	GetEventTeamByName(ctx context.Context, arg postgres.GetEventTeamByNameParams) (postgres.EventTeam, error)
 }
 
@@ -57,6 +63,15 @@ func (r *Repository) GetFieldConfig(ctx context.Context, eventID uuid.UUID) (eve
 	form.Version, form.Enabled, form.Required = row.Version, row.Enabled, row.Required
 	form.RequireExisting, form.BlockSubmissions = row.RequireExisting, row.BlockSubmissions
 	return form, nil
+}
+
+// FieldConfigUpdatedAt is the moment the team fields were last published: the version a client reads and sends back.
+func (r *Repository) FieldConfigUpdatedAt(ctx context.Context, eventID uuid.UUID) (time.Time, error) {
+	row, err := r.q.GetEventTeamFieldConfig(ctx, eventID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return row.UpdatedAt, nil
 }
 
 func (r *Repository) PutFieldConfig(ctx context.Context, eventID uuid.UUID, form eventFormModel.Form, now time.Time) (eventFormModel.Form, error) {
@@ -270,6 +285,44 @@ func toCreateParams(team eventTeamModel.EventTeam) postgres.CreateEventTeamParam
 	}
 }
 
+func boolPtr(v pgtype.Bool) *bool {
+	if !v.Valid {
+		return nil
+	}
+	b := v.Bool
+	return &b
+}
+
+// SetStanding writes the standing the jury gave a team (suspended, excluded) and the hidden flag that goes with it. It reports
+// whether the team exists and is not the moderators team.
+func (r *Repository) SetStanding(ctx context.Context, eventID, teamID uuid.UUID, suspendedAt, excludedAt *time.Time, hidden bool, hiddenBefore *bool, now time.Time) (bool, error) {
+	before := pgtype.Bool{}
+	if hiddenBefore != nil {
+		before = pgtype.Bool{Bool: *hiddenBefore, Valid: true}
+	}
+	affected, err := r.q.SetEventTeamStanding(ctx, postgres.SetEventTeamStandingParams{ID: teamID, EventID: eventID,
+		SuspendedAt: toTimestamptz(suspendedAt), ExcludedAt: toTimestamptz(excludedAt), Hidden: hidden, HiddenBeforeExclusion: before, UpdatedAt: now})
+	return affected > 0, err
+}
+
+// Standing reads the standing the jury gave a team; only SuspendedAt and ExcludedAt of the result are filled.
+func (r *Repository) Standing(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
+	row, err := r.q.GetEventTeamStanding(ctx, postgres.GetEventTeamStandingParams{ID: teamID, EventID: eventID})
+	if err != nil {
+		return eventTeamModel.EventTeam{}, err
+	}
+	return eventTeamModel.EventTeam{ID: teamID, EventID: eventID, SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt)}, nil
+}
+
+// StandingForShare is Standing with the row of the team locked against a decision of the jury until the transaction ends.
+func (r *Repository) StandingForShare(ctx context.Context, eventID, teamID uuid.UUID) (eventTeamModel.EventTeam, error) {
+	row, err := r.q.GetEventTeamStandingForShare(ctx, postgres.GetEventTeamStandingForShareParams{ID: teamID, EventID: eventID})
+	if err != nil {
+		return eventTeamModel.EventTeam{}, err
+	}
+	return eventTeamModel.EventTeam{ID: teamID, EventID: eventID, SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt)}, nil
+}
+
 func ToDomain(row postgres.EventTeam) eventTeamModel.EventTeam {
 	return eventTeamModel.EventTeam{
 		ID: row.ID, EventID: row.EventID, Name: row.Name, JoinCode: row.JoinCode, JoinCodeExpiresAt: fromTimestamptz(row.JoinCodeExpiresAt),
@@ -278,6 +331,7 @@ func ToDomain(row postgres.EventTeam) eventTeamModel.EventTeam {
 		Individual: row.Individual, AdmittedManually: row.AdmittedManually, AdmissionLocked: row.AdmissionLocked,
 		Moderators: row.Moderators,
 		FormedAt:   fromTimestamptz(row.FormedAt), FormedBy: fromNullUUID(row.FormedBy),
+		SuspendedAt: fromTimestamptz(row.SuspendedAt), ExcludedAt: fromTimestamptz(row.ExcludedAt), HiddenBeforeExclusion: boolPtr(row.HiddenBeforeExclusion),
 	}
 }
 
@@ -363,4 +417,18 @@ func fromNullUUID(id uuid.NullUUID) *uuid.UUID {
 	}
 	v := id.UUID
 	return &v
+}
+
+// AnsweredAny counts the teams that answered one of the questions.
+func (r *Repository) AnsweredAny(ctx context.Context, eventID uuid.UUID, keys []string) (int64, error) {
+	return r.q.CountEventTeamsAnsweredAny(ctx, postgres.CountEventTeamsAnsweredAnyParams{EventID: eventID, Keys: keys})
+}
+
+// RemoveAnswers deletes the answers to the questions, and the files uploaded to them, from every team of the event.
+func (r *Repository) RemoveAnswers(ctx context.Context, eventID uuid.UUID, keys []string) error {
+	if _, err := r.q.RemoveEventTeamAnswers(ctx, postgres.RemoveEventTeamAnswersParams{EventID: eventID, Keys: keys}); err != nil {
+		return err
+	}
+	_, err := r.q.ReleaseEventTeamAnswerFiles(ctx, postgres.ReleaseEventTeamAnswerFilesParams{EventID: eventID, Keys: keys})
+	return err
 }

@@ -633,7 +633,7 @@ JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
 WHERE a.event_id = $1
   AND tc.event_challenge_id = $2
-  AND NOT a.effective_correct
+  AND a.judged_wrong
   AND a.received_at >= $3::timestamptz
   AND a.received_at < $4::timestamptz
 GROUP BY left(a.answer, 200)

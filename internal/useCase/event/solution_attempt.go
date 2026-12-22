@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofrs/uuid"
@@ -9,8 +10,10 @@ import (
 	challengeAttemptRepo "github.com/cybericebox/backend/internal/delivery/repository/challengeAttemptRepo"
 	teamChallengeRepo "github.com/cybericebox/backend/internal/delivery/repository/teamChallengeRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
+	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
 	challengeAttemptModel "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	"github.com/cybericebox/backend/pkg/pagination"
 )
 
@@ -43,7 +46,7 @@ func (u *EventUseCase) ListSolutionAttempts(ctx context.Context, f ListSolutionA
 	}
 	items := make([]SolutionAttemptView, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending})
+		items = append(items, SolutionAttemptView{ID: row.ID, EventTeamID: row.EventTeamID, TeamName: row.TeamName, TeamChallengeID: row.TeamChallengeID, EventChallengeID: row.EventChallengeID, ChallengeName: row.ChallengeName, EventExerciseID: row.EventExerciseID, UserID: row.UserID, ParticipantName: row.ParticipantName, Answer: row.Answer, ExpectedFlag: row.ExpectedFlag, AutomaticCorrect: row.AutomaticCorrect, Decision: row.Decision, DecisionReason: row.DecisionReason, DecidedBy: row.DecidedBy, DecidedAt: row.DecidedAt, DecisionID: row.DecisionID, Correct: row.Correct, ReceivedAt: row.ReceivedAt, Points: row.Points, AttemptsAllowed: row.AttemptsAllowed, AttemptsUsed: row.AttemptsUsed, Reviewed: row.Reviewed, ReviewPending: row.ReviewPending, QuestionText: row.QuestionText, BigTaskName: row.BigTaskName})
 	}
 	total, err := u.attempts.Count(ctx, filter)
 	if err != nil {
@@ -91,6 +94,28 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 		}
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get challenge attempt").Err()
 	}
+	// The attempt is locked: what stands now is what this verdict would overwrite. Somebody else got there first when it
+	// is not the one the person looked at.
+	current, err := attempts.GetCurrentDecision(txCtx, attemptID)
+	if err != nil {
+		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to read the current verdict").Err()
+	}
+	seen, checked := uuid.Nil, current.Reviewed
+	if in.SeenDecisionID != nil {
+		seen, checked = *in.SeenDecisionID, true
+	}
+	if checked && current.ID != seen {
+		refused := challengeAttemptModel.ErrAttemptAlreadyDecided
+		if current.ID != uuid.Nil {
+			named := refused.WithPublicContext("decided_by", current.DecidedBy).WithPublicContext("decided_at", current.DecidedAt)
+			// The person who got there first is named for the one who decides now: both manage the answers.
+			if decider, nameErr := userRepo.New(txRepo).GetByID(txCtx, current.DecidedBy); nameErr == nil {
+				named = named.WithPublicContext("decided_by_name", strings.TrimSpace(decider.FirstName+" "+decider.LastName))
+			}
+			return SolutionAttemptDecisionView{}, named.Err()
+		}
+		return SolutionAttemptDecisionView{}, refused.Err()
+	}
 	beforeChallenge, err := teamChallengeRepo.New(txRepo).Get(txCtx, target.EventTeamID, target.EventChallengeID)
 	if err != nil {
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get current challenge result").Err()
@@ -133,9 +158,24 @@ func (u *EventUseCase) DecideSolutionAttempt(ctx context.Context, eventID, attem
 	if _, err = completeLabInTransaction(txCtx, txRepo, target.EventTeamID, target.EventChallengeID, decision.DecidedAt); err != nil {
 		return SolutionAttemptDecisionView{}, err
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: in.DecidedBy, Action: eventJournalModel.ActionAttemptDecided,
+		ObjectType: eventJournalModel.ObjectAttempt, ObjectID: attemptID, Reason: shownReason(decision.Reason),
+		Before: eventJournalModel.Facts{"solved": beforeChallenge.SolvedAt != nil},
+		After: eventJournalModel.Facts{"decision": decision.Decision.String(), "solved": afterSolved,
+			"team_id": target.EventTeamID, "challenge_id": target.EventChallengeID}}); err != nil {
+		return SolutionAttemptDecisionView{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return SolutionAttemptDecisionView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to decide challenge attempt").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SolutionAttemptDecisionView{AttemptID: attemptID, Decision: decision.Decision, Reason: decision.Reason, DecidedBy: decision.DecidedBy, DecidedAt: decision.DecidedAt, Correct: decision.Decision.EffectiveCorrect(target.AutomaticCorrect)}, nil
+	return SolutionAttemptDecisionView{AttemptID: attemptID, DecisionID: decision.ID, Decision: decision.Decision, Reason: shownReason(decision.Reason), DecidedBy: decision.DecidedBy, DecidedAt: decision.DecidedAt, Correct: decision.Decision.EffectiveCorrect(target.AutomaticCorrect)}, nil
+}
+
+// shownReason is the reason of a verdict as it is told: an accepted answer given without one has none.
+func shownReason(reason string) string {
+	if reason == challengeAttemptModel.NoReason {
+		return ""
+	}
+	return reason
 }

@@ -78,7 +78,7 @@ WHERE lb.lab_group_name = $1
   AND e.lifecycle_configured
   AND e.available_from <= $2
   AND (e.archive_at IS NULL OR e.archive_at > $2)
-  AND e.start_at <= $2
+  AND event_started(e.start_at, e.start_mode, e.started_at, $2)
   AND (e.finish_at IS NULL OR e.finish_at > $2)
   AND (e.manual_finished_at IS NULL OR e.manual_finished_at > $2)
   AND (e.withdraw_at IS NULL OR e.withdraw_at > $2)

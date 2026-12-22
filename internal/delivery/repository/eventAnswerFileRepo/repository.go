@@ -29,7 +29,7 @@ func New(q Queries) *Repository { return &Repository{q: q} }
 func (r *Repository) Create(ctx context.Context, f eventFormModel.AnswerFile) error {
 	return r.q.CreateEventAnswerFile(ctx, postgres.CreateEventAnswerFileParams{
 		FileID: f.FileID, EventID: f.EventID, Scope: string(f.Scope), FieldKey: f.FieldKey, Name: f.Name,
-		SizeBytes: f.SizeBytes, ContentType: f.ContentType, UploadedBy: f.UploadedBy, CreatedAt: f.CreatedAt,
+		SizeBytes: f.SizeBytes, ContentType: f.ContentType, UploadedBy: f.UploadedBy, CreatedAt: f.CreatedAt, FormID: f.FormID,
 	})
 }
 
@@ -120,7 +120,7 @@ func toDomain(row postgres.EventAnswerFile) eventFormModel.AnswerFile {
 	f := eventFormModel.AnswerFile{
 		FileID: row.FileID, EventID: row.EventID, Scope: eventFormModel.AnswerScope(row.Scope), FieldKey: row.FieldKey,
 		Name: row.Name, SizeBytes: row.SizeBytes, ContentType: row.ContentType, UploadedBy: row.UploadedBy,
-		OwnerID: row.OwnerID, CreatedAt: row.CreatedAt,
+		OwnerID: row.OwnerID, FormID: row.FormID, CreatedAt: row.CreatedAt,
 	}
 	if row.AttachedAt.Valid {
 		attached := row.AttachedAt.Time

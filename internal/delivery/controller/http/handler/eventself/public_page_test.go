@@ -56,6 +56,7 @@ func TestPublicPageResponseContainsOnlyPublishedContent(t *testing.T) {
 			"Title": "Published rules",
 			"Document": {"blocks": [{"id": "published", "type": "text", "text": "Published page content"}]}
 		},
-		"Variables": {"event.title": "Event title"}
+		"Variables": {"event.title": "Event title"},
+		"AwaitsConfirmation": false
 	}`, string(body.Data))
 }

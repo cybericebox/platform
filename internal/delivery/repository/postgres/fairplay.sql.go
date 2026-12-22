@@ -158,14 +158,14 @@ const listFairplayBehaviourPairs = `-- name: ListFairplayBehaviourPairs :many
 (SELECT LEAST(a.event_team_id, b.event_team_id)::uuid AS team_a,
         GREATEST(a.event_team_id, b.event_team_id)::uuid AS team_b,
         'shared_wrong'::text AS reason
- FROM challenge_attempts a
+ FROM effective_challenge_attempts a
           JOIN team_challenges ta ON ta.id = a.team_challenge_id
-          JOIN challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND NOT b.correct
+          JOIN effective_challenge_attempts b ON b.event_id = a.event_id AND b.event_team_id > a.event_team_id AND b.judged_wrong AND NOT b.automatic_correct
           JOIN team_challenges tb ON tb.id = b.team_challenge_id AND tb.event_challenge_id = ta.event_challenge_id
  WHERE a.event_id = $1
    AND a.created_at >= $2::timestamptz
    AND b.created_at >= $2::timestamptz
-   AND NOT a.correct
+   AND a.judged_wrong AND NOT a.automatic_correct
    AND length(btrim(a.answer)) >= 6
    AND lower(btrim(a.answer)) = lower(btrim(b.answer))
  GROUP BY 1, 2
@@ -197,7 +197,8 @@ type ListFairplayBehaviourPairsRow struct {
 	Reason string    `json:"reason"`
 }
 
-// Pairs of teams of the event whose play also matches: the same wrong answer (normalized, at least 6 characters) to the
+// Pairs of teams of the event whose play also matches: the same wrong answer (judged wrong: an answer that waits for a person,
+// is credited or is returned is none; normalized, at least 6 characters) to the
 // same task, or solves of the same task within 60 seconds (the signals of anti-cheat.md). team_a < team_b. Bounded: only
 // what happened after since, and at most 1000 pairs of each kind.
 func (q *Queries) ListFairplayBehaviourPairs(ctx context.Context, arg ListFairplayBehaviourPairsParams) ([]ListFairplayBehaviourPairsRow, error) {
@@ -229,7 +230,7 @@ SELECT e.id,
 FROM events e
          LEFT JOIN fairplay_scan_state s ON s.event_id = e.id
 WHERE e.lifecycle_configured
-  AND e.start_at <= $1::timestamptz
+  AND event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz)
   AND (LEAST(e.manual_finished_at, e.finish_at) IS NULL
     OR LEAST(e.manual_finished_at, e.finish_at) > $1::timestamptz
     OR (LEAST(e.manual_finished_at, e.finish_at) > $2::timestamptz

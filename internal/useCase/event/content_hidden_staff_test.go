@@ -19,6 +19,7 @@ import (
 func TestNavigationPagesOfAHiddenEventAreForStaffOnly(t *testing.T) {
 	eventID, staff, other := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, CreatedAt: time.Now()}, nil).AnyTimes()
 	q.EXPECT().ListEventPages(gomock.Any(), eventID).Return(nil, nil).AnyTimes()
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: staff}).

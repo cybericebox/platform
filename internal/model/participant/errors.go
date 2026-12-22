@@ -69,6 +69,32 @@ var (
 				WithMessage("Event form not found").WithDetailCode(29)
 	ErrEventFormNotFoundForAnswer = err.ErrObjectNotFound.WithObjectCode(model.ParticipantObjectCode).
 					WithMessage("Event form to answer not found").WithDetailCode(30)
+	// ErrEventFormAnswerLocked: the answer waits for a check or is settled; the person does not change it now.
+	ErrEventFormAnswerLocked = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("The answer of this form waits for a check or is settled").WithDetailCode(31)
+	// ErrEventFormReviewTransition: the organizer's action does not fit the state of the answer.
+	ErrEventFormReviewTransition = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("This action does not fit the state of the answer").WithDetailCode(32)
+	// ErrEventFormImpactChanged: the number of people a requirement would stop is not the one the organizer saw; the
+	// public context gives the numbers now.
+	ErrEventFormImpactChanged = err.ErrConflict.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("The number of people this would stop has changed").WithDetailCode(34)
+	// ErrEventFormReasonInvalid: returning an answer and waiving a form need a reason of up to 1000 characters.
+	ErrEventFormReasonInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
+					WithMessage("A reason of up to 1000 characters is required").WithDetailCode(33)
+	// ErrEventFormRuleInvalid: a delivery rule of a form is refused. The public context names the field of the rule
+	// (DetailField) and what is wrong with it (ContextRuleReason, a closed list the frontend writes the text for).
+	ErrEventFormRuleInvalid = err.ErrInvalidData.WithObjectCode(model.ParticipantObjectCode).
+				WithMessage("The delivery rule of the form is not valid").WithDetailCode(35)
+)
+
+// ContextRuleReason is the public context of ErrEventFormRuleInvalid that says what is wrong with the field.
+const ContextRuleReason = "reason"
+
+// Public error contexts of ErrEventFormImpactChanged.
+const (
+	ContextImpactPeople = "people"
+	ContextImpactTeams  = "teams"
 )
 
 // DetailField names the form field key an answer error is about.

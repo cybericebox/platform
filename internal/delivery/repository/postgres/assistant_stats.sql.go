@@ -169,7 +169,7 @@ WITH eligible AS (
     SELECT e.id
     FROM events e
              LEFT JOIN event_assistant_stats m ON m.event_id = e.id
-    WHERE e.start_at <= $1::timestamptz
+    WHERE event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz)
       AND (COALESCE(m.mode, $2::smallint) = 3
         OR (COALESCE(m.mode, $2::smallint) = 2
             AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= $1::timestamptz)
@@ -229,7 +229,7 @@ WITH eligible AS (
              JOIN tasks ON tasks.event_exercise_id = ec.event_exercise_id
              JOIN teams ON teams.id = a.event_team_id
              LEFT JOIN solves so ON so.event_exercise_id = ec.event_exercise_id AND so.team_id = a.event_team_id
-    WHERE NOT a.effective_correct
+    WHERE a.judged_wrong
       AND a.received_at < $1::timestamptz
       AND (so.solved IS NULL OR so.solved < tasks.subtasks OR a.received_at <= so.done_at)
     GROUP BY ec.event_exercise_id, a.event_team_id

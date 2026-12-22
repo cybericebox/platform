@@ -55,3 +55,42 @@ func (h *Handler) downloadChallengeAttachment(ctx *gin.Context) {
 	}
 	download.File(ctx, reader, file.SizeBytes, contentType)
 }
+
+// downloadBigTaskCover godoc
+// @Summary Download the cover picture of a big task on the participant's board
+// @Tags events-self
+// @Produce application/octet-stream
+// @Param id path string true "event ID"
+// @Param exerciseID path string true "big task (event exercise) ID"
+// @Success 200 {file} file
+// @Router /events/{id}/teams/exercises/{exerciseID}/cover [get]
+func (h *Handler) downloadBigTaskCover(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	exerciseID, err := uuid.FromString(ctx.Param("exerciseID"))
+	if err != nil {
+		response.AbortWithBadRequest(ctx, err)
+		return
+	}
+	claims, ok := claimsFromContext(ctx)
+	if !ok {
+		return
+	}
+	reader, file, err := h.useCase.StreamOwnBigTaskCover(ctx, eventID, claims.UserID, exerciseID)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	defer func() { _ = reader.Close() }()
+	download.ExtendDeadline(ctx)
+	ctx.Header("X-Content-Type-Options", "nosniff")
+	ctx.Header("Content-Security-Policy", "default-src 'none'; sandbox")
+	ctx.Header("Cache-Control", "private, no-store")
+	contentType := file.ContentType
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	download.File(ctx, reader, file.SizeBytes, contentType)
+}

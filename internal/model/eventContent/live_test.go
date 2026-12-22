@@ -109,7 +109,7 @@ func widgetLayout(kind string, props map[string]json.RawMessage) LiveLayout {
 
 func TestLiveLogoItemsAndColour(t *testing.T) {
 	ok := map[string]json.RawMessage{
-		"items": json.RawMessage(`[{"src":"/api/events/e/content-images/a"},{"src":"/api/events/e/content-images/b","dark":"/api/events/e/content-images/c"}]`),
+		"items": json.RawMessage(`[{"src":"/api/events/e/content-images/a"},{"src":"/api/events/e/content-images/b","dark":"/api/events/e/content-images/c"},{"src":"/api/events/e/content-images/d","opaque":true}]`),
 		"color": json.RawMessage(`"mono"`),
 	}
 	if err := widgetLayout("logos", ok).Validate(); err != nil {
@@ -120,6 +120,7 @@ func TestLiveLogoItemsAndColour(t *testing.T) {
 		{"items": json.RawMessage(`[{"src":"/a","dark":"http://plain.example/x.png"}]`)},
 		{"items": json.RawMessage(`[{"dark":"/a"}]`)},
 		{"items": json.RawMessage(`[{"src":"/a","extra":1}]`)},
+		{"items": json.RawMessage(`[{"src":"/a","opaque":"yes"}]`)},
 		{"color": json.RawMessage(`"rainbow"`)},
 	} {
 		if err := widgetLayout("logos", props).Validate(); err == nil {

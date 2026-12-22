@@ -21,7 +21,7 @@ type awardSeed struct {
 }
 
 // seedAwardTeam gives a team the task, a wrong answer from its captain and then a correct one from a second member.
-func seedAwardTeam(t *testing.T, db *testhelpers.TestDB, eventID, challengeID uuid.UUID, tag string, practice bool, solvedAt time.Time) awardSeed {
+func seedAwardTeam(t *testing.T, db *testhelpers.TestDB, eventID, challengeID uuid.UUID, tag string, solvedAt time.Time) awardSeed {
 	t.Helper()
 	ctx := context.Background()
 	captainID := mustSeedUser(t, db, "award-"+tag+"-captain@test.test")
@@ -48,15 +48,13 @@ func seedAwardTeam(t *testing.T, db *testhelpers.TestDB, eventID, challengeID uu
 	}{{captainID, false, solvedAt.Add(-time.Minute)}, {memberID, true, solvedAt}} {
 		if _, err = db.Queries.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{
 			ID: uuid.Must(uuid.NewV7()), EventID: eventID, EventTeamID: team.ID, TeamChallengeID: teamChallenge.ID,
-			UserID: attempt.user, Answer: "a", Correct: attempt.correct, ReceivedAt: attempt.at, CreatedAt: attempt.at, Practice: practice,
+			UserID: attempt.user, Answer: "a", Correct: attempt.correct, ReceivedAt: attempt.at, CreatedAt: attempt.at,
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if !practice {
-		if err = db.Queries.UpsertTeamChallengeSolve(ctx, postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallenge.ID, SolvedAt: solvedAt}); err != nil {
-			t.Fatal(err)
-		}
+	if err = db.Queries.UpsertTeamChallengeSolve(ctx, postgres.UpsertTeamChallengeSolveParams{TeamChallengeID: teamChallenge.ID, SolvedAt: solvedAt}); err != nil {
+		t.Fatal(err)
 	}
 	return awardSeed{team: team.ID, teamChallenge: teamChallenge.ID, solver: memberID}
 }
@@ -78,8 +76,8 @@ func TestTeamSolveAwardsStaticAndHintPenalty(t *testing.T) {
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, "awardstatic")
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	plain := seedAwardTeam(t, db, event.ID, challenge.ID, "plain", false, itNow)
-	hinted := seedAwardTeam(t, db, event.ID, challenge.ID, "hinted", false, itNow.Add(time.Hour))
+	plain := seedAwardTeam(t, db, event.ID, challenge.ID, "plain", itNow)
+	hinted := seedAwardTeam(t, db, event.ID, challenge.ID, "hinted", itNow.Add(time.Hour))
 
 	if award := awardOf(t, db.Queries, plain); award.AwardedPoints != 100 || award.HintPenalty != 0 {
 		t.Fatalf("static solve: %+v", award)
@@ -104,7 +102,7 @@ func TestTeamSolveAwardsBalanceModeChargesEveryHint(t *testing.T) {
 	event := mustSeedEventForParticipants(t, db, "awardbalance")
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
 	setHintChargeMode(t, db, event.ID, 1)
-	seed := seedAwardTeam(t, db, event.ID, challenge.ID, "balance", false, itNow)
+	seed := seedAwardTeam(t, db, event.ID, challenge.ID, "balance", itNow)
 	if _, err := db.Queries.CreateHintUnlock(ctx, postgres.CreateHintUnlockParams{
 		TeamChallengeID: seed.teamChallenge, HintID: uuid.Must(uuid.NewV7()), EventID: event.ID, EventTeamID: seed.team,
 		EventChallengeID: challenge.ID, UnlockedAt: itNow.Add(time.Hour), Cost: 25,
@@ -128,7 +126,7 @@ func TestTeamSolveAwardsDynamicUsesCurrentValue(t *testing.T) {
 	if _, err := db.Queries.InsertEventScoringPopulation(ctx, postgres.InsertEventScoringPopulationParams{EventID: event.ID, UnitsCount: 2, CapturedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
-	first := seedAwardTeam(t, db, event.ID, challenge.ID, "first", false, itNow)
+	first := seedAwardTeam(t, db, event.ID, challenge.ID, "first", itNow)
 	// The second team exists but has not solved it yet: half of the population solved it.
 	laterCaptain := mustSeedUser(t, db, "award-later@test.test")
 	later, err := eventTeamModel.New(event.ID, laterCaptain, "award later", "award-code-later", itNow)
@@ -161,23 +159,13 @@ func TestTeamSolveAwardsDynamicUsesCurrentValue(t *testing.T) {
 	}
 }
 
-func TestTeamSolveAwardsPracticeSolveIsWorthNothing(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	event := mustSeedEventForParticipants(t, db, "awardpractice")
-	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	seed := seedAwardTeam(t, db, event.ID, challenge.ID, "practice", true, itNow)
-	if award := awardOf(t, db.Queries, seed); award.AwardedPoints != 0 || award.HintPenalty != 0 {
-		t.Fatalf("practice solve: %+v", award)
-	}
-}
-
 func TestTeamSolveAwardsSkipUnsolvedAndOtherTeams(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	event := mustSeedEventForParticipants(t, db, "awardscope")
 	challenge := mustCreateScoringChallenge(t, db.Queries, event.ID)
-	mine := seedAwardTeam(t, db, event.ID, challenge.ID, "mine", false, itNow)
-	other := seedAwardTeam(t, db, event.ID, challenge.ID, "other", false, itNow)
+	mine := seedAwardTeam(t, db, event.ID, challenge.ID, "mine", itNow)
+	other := seedAwardTeam(t, db, event.ID, challenge.ID, "other", itNow)
 	if _, err := db.Pool.Exec(ctx, `DELETE FROM team_challenge_solves WHERE team_challenge_id = $1`, mine.teamChallenge); err != nil {
 		t.Fatal(err)
 	}

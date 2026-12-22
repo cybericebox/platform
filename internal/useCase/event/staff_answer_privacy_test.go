@@ -33,6 +33,7 @@ func TestParticipantReadsHideRemovedStaffAnswers(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			uc := newUC(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(postgres.EventFormVersion{
@@ -70,6 +71,7 @@ func TestParticipantPrefillReadHidesAnswersWithoutCurrentFields(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 			q.EXPECT().ListLatestRegistrationAnswersForUsers(gomock.Any(), gomock.Any()).
 				Return([]postgres.ListLatestRegistrationAnswersForUsersRow{{UserID: userID, Answers: []byte(historicalStaffAnswers)}}, nil)
@@ -132,6 +134,7 @@ func TestManagementAnswerReadsKeepCurrentAndHistoricalStaffValues(t *testing.T) 
 	want := map[string]any{"city": "Kyiv", "note": "Current internal note", "removed_note": "Historical internal note"}
 	t.Run("participant answer history", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		eventID, formID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 		q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(postgres.EventFormVersion{FormID: formID, Document: []byte(privacyFormDocument)}, nil)
 		q.EXPECT().ListEventFormAnswers(gomock.Any(), postgres.ListEventFormAnswersParams{EventID: eventID, FormID: formID}).Return([]postgres.ListEventFormAnswersRow{{

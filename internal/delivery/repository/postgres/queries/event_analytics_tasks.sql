@@ -170,7 +170,7 @@ JOIN event_teams t ON t.id = a.event_team_id AND event_team_visible(t.hidden, t.
 JOIN team_challenges tc ON tc.id = a.team_challenge_id
 WHERE a.event_id = sqlc.arg(event_id)
   AND tc.event_challenge_id = sqlc.arg(challenge_id)
-  AND NOT a.effective_correct
+  AND a.judged_wrong
   AND a.received_at >= sqlc.arg(from_at)::timestamptz
   AND a.received_at < sqlc.arg(to_at)::timestamptz
 GROUP BY left(a.answer, 200)

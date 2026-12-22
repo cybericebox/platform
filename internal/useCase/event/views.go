@@ -69,6 +69,13 @@ type EventLifecycleView struct {
 	Status         eventModel.LifecycleStatus
 	UpdatedAt      time.Time
 	Infrastructure EventInfrastructurePlan
+	// The start by the button: StartAt is the real start once StartedAt is set (the plan is kept in the Planned fields).
+	StartMode        eventModel.StartMode
+	StartedAt        *time.Time
+	PlannedStartAt   *time.Time
+	PlannedFinishAt  *time.Time
+	CountdownSeconds int
+	ReadyBy          *time.Time
 	// ReservationShortenedTo is set when saving the schedule ended the event's reservation earlier (the withdrawal is
 	// before the old end): the new end, when the labs are stopped and deleted. RunningLabs is how many labs ran then.
 	ReservationShortenedTo *time.Time
@@ -94,6 +101,8 @@ func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure Even
 		Status:         lifecycle.Status(now),
 		UpdatedAt:      e.UpdatedAt,
 		Infrastructure: infrastructure,
+		StartMode:      lifecycle.StartMode, StartedAt: lifecycle.StartedAt, PlannedStartAt: lifecycle.PlannedStartAt, PlannedFinishAt: lifecycle.PlannedFinishAt,
+		CountdownSeconds: lifecycle.CountdownSeconds, ReadyBy: lifecycle.ReadyBy,
 	}
 }
 
@@ -161,15 +170,17 @@ type EventConfigView struct {
 	MaxTeams               *int32
 	AllowPseudonyms        bool
 	ShowDifficulty         bool
-	HintsDisabled          bool
-	HintChargeMode         eventConfigModel.HintChargeMode
-	MaxFlagAttempts        *int32
-	Countdown              eventConfigModel.CountdownSettings
-	TaskRevealMode         eventConfigModel.TaskRevealMode
-	LabPolicy              eventLabModel.Policy
-	Theme                  eventConfigModel.Theme
-	StandTiming            eventStandModel.Timing
-	UpdatedAt              time.Time
+	// BoardView is how the participant board is drawn: list or tiles.
+	BoardView       eventConfigModel.BoardView
+	HintsDisabled   bool
+	HintChargeMode  eventConfigModel.HintChargeMode
+	MaxFlagAttempts *int32
+	Countdown       eventConfigModel.CountdownSettings
+	TaskRevealMode  eventConfigModel.TaskRevealMode
+	LabPolicy       eventLabModel.Policy
+	Theme           eventConfigModel.Theme
+	StandTiming     eventStandModel.Timing
+	UpdatedAt       time.Time
 }
 
 // ParticipantEventInfoView contains only capabilities available after the
@@ -198,9 +209,12 @@ type ParticipantEventInfoView struct {
 	HintsDisabled               bool
 	HasInfrastructureChallenges bool
 	HintChargeMode              eventConfigModel.HintChargeMode
+	BoardView                   eventConfigModel.BoardView
 }
 
 type ParticipantFormView struct {
+	// UpdatedAt is the moment this version was published: the version a client sends back in If-Match.
+	UpdatedAt         time.Time
 	Version           int32
 	Enabled, Required bool
 	Document          eventContentModel.Document
@@ -210,6 +224,8 @@ type ParticipantFormView struct {
 	// filled for the manager editor.
 	RequireExisting, BlockSubmissions bool
 	Answered                          int64
+	// SensitiveRetentionDays: see EventFormView.
+	SensitiveRetentionDays int
 }
 
 // ForParticipant is the form as a participant may see it: no staff-only
@@ -237,6 +253,12 @@ type EventFormView struct {
 	Version              int32
 	Document             eventContentModel.Document
 	CreatedAt, UpdatedAt time.Time
+	// SensitiveRetentionDays is how long after the event the answers to its sensitive questions are kept; 0 when it asks none.
+	SensitiveRetentionDays int
+	// WaitingChecks is how many answers of the form wait for an organiser (a team counts once) and WaitingSince since when the
+	// oldest does; both are filled in the list of forms only and left out when nothing waits.
+	WaitingChecks int        `json:"WaitingChecks,omitempty"`
+	WaitingSince  *time.Time `json:"WaitingSince,omitempty"`
 }
 
 type PendingEventFormView struct {
@@ -246,6 +268,14 @@ type PendingEventFormView struct {
 	Dismissible   bool
 	Gates         []eventFormModel.Capability
 	CreatedAt     time.Time
+	// State is pending, submitted (waits for the organizer) or returned (answer again; ReturnReason says why).
+	State        eventFormModel.State
+	ReturnReason string
+	// DeadlineAt is when it should be done (nil: none); BlocksNow says it holds back what its gates name at this moment;
+	// Overdue says the deadline has passed.
+	DeadlineAt *time.Time
+	BlocksNow  bool
+	Overdue    bool
 }
 
 type EventFormAnswerView struct {
@@ -256,6 +286,9 @@ type EventFormAnswerView struct {
 	Answers       map[string]any
 	Document      eventContentModel.Document
 	SubmittedAt   time.Time
+	// TeamID is the team an answer to a requirement of a team stands for; nil for the answer of a person. Every answer a person
+	// wrote is listed, one row per team they answered for.
+	TeamID *uuid.UUID `json:"TeamID,omitempty"`
 }
 
 type EventFormDeliveryView struct {
@@ -267,6 +300,19 @@ type EventFormDeliveryView struct {
 	Gates         []eventFormModel.Capability
 	CompletedAt   *time.Time
 	CreatedAt     time.Time
+	// State is where the delivery stands; the reasons are the organizer's words to this person.
+	State                             eventFormModel.State
+	SubmittedAt, ReviewedAt, WaivedAt *time.Time
+	ReviewedBy, WaivedBy              *uuid.UUID
+	ReturnReason, WaiveReason         string
+	// DeadlineAt and Overdue come from the assignment of the delivery.
+	DeadlineAt *time.Time
+	Overdue    bool
+	// AnsweredBy is who answered; for a requirement of a team, the member whose answer is the team's.
+	AnsweredBy *uuid.UUID
+	// TeamID and Members are set for a requirement of a team: the list has one row per team, not per member.
+	TeamID  *uuid.UUID
+	Members int
 }
 
 // EventContentView is the renderer-neutral response for landing and static
@@ -295,6 +341,8 @@ type EventPageView struct {
 	PublishedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// Gate is what the page blocks until it is confirmed; nil when it blocks nothing. Set only on the organizer's reads.
+	Gate *PageGateView
 }
 
 func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
@@ -312,6 +360,7 @@ func toEventConfigView(c eventConfigModel.EventConfig) EventConfigView {
 		MaxTeams:               c.MaxTeams,
 		AllowPseudonyms:        c.AllowPseudonyms,
 		ShowDifficulty:         c.ShowDifficulty,
+		BoardView:              c.BoardView,
 		HintsDisabled:          c.HintsDisabled,
 		HintChargeMode:         c.HintChargeMode,
 		MaxFlagAttempts:        c.MaxFlagAttempts,
@@ -428,6 +477,10 @@ type OwnTeamView struct {
 	// Formed and FormedAt: the roster is closed for good; tasks open then.
 	Formed   bool
 	FormedAt *time.Time
+	// Notice is one neutral line when the jury suspended or excluded the team; empty otherwise. Only the team sees it.
+	Notice string
+	// CanAppeal: the latest decision about the team can be appealed now (the rule of sending an appeal), so the page shows the button.
+	CanAppeal bool
 }
 
 type TeamView struct {
@@ -450,6 +503,8 @@ type TeamView struct {
 	// late join); Formed is false while the team is still open.
 	FormedAt *time.Time
 	Formed   bool
+	// Standing: "suspended" or "excluded" when the jury decided so; for organisers only.
+	Standing string
 }
 
 // TeamProfileView is the organizer's read-only team profile.
@@ -512,7 +567,9 @@ type EventExerciseView struct {
 	OpenMode  eventExerciseModel.OpenMode
 	OpenAt    *time.Time
 	CloseAt   *time.Time
-	After     []uuid.UUID
+	// OpenedAt is when the button was pressed (a big task that opens by the button); nil until then.
+	OpenedAt *time.Time
+	After    []uuid.UUID
 	// Narrative is the cover and the story of the pinned version (never its solution text); empty outside the manage list.
 	Narrative exerciseModel.Narrative
 
@@ -695,8 +752,6 @@ type SubmitChallengeResult struct {
 	Lab        *ParticipantLabView
 	Correct    bool
 	FirstSolve bool
-	// Practice: the answer came after a returnable stage closed; it was verified but is not rated.
-	Practice bool
 	// Pending: the question is reviewed by a person and has no verdict yet; the answer is kept, not wrong.
 	Pending bool
 }
@@ -728,11 +783,13 @@ type OwnChallengeView struct {
 	Prerequisites []ChallengePrerequisiteView
 	// Files is empty while Locked.
 	Files []ChallengeFileView
-	// CoverFileID is the cover of the big task the task belongs to (served through the file route of the board); nil
-	// when it has none. A task whose name is shown shows its cover.
-	CoverFileID *uuid.UUID
 	// ReviewPending: an answer of the own team to this task waits for a person (it is not wrong, it is being checked).
 	ReviewPending bool
+	// Withdrawn: the question was withdrawn by the organizers: its text stays readable and it takes no answers or hints.
+	Withdrawn bool
+	// ReviewReturnReason is set when the newest answer of the team to a reviewed question was returned: the words of the
+	// reviewer. Sending a new answer clears it.
+	ReviewReturnReason *string
 	// SolveCount is nil when event results are not available to the caller.
 	SolveCount *int64
 	// LastAnswer is the own team's newest answer to the task; nil when the event hides it or there is none.
@@ -745,14 +802,12 @@ type OwnChallengeView struct {
 	// BoardPublished is the board publication (meaningful on the moderators
 	// board, always true on the participant board).
 	BoardPublished bool
-	// StageID is the stage of the task's set, nil for a whole-event set. Closed: the stage closed and is not
-	// returnable (visible, no submissions, hints or lab). Practice: solved after a returnable stage closed, which
-	// the rating does not count.
-	StageID  *uuid.UUID
-	Closed   bool
-	Practice bool
+	// StageID is the stage of the task's set, nil for a whole-event set. Closed: the stage closed
+	// (visible, no submissions, hints or lab).
+	StageID *uuid.UUID
+	Closed  bool
 	// AwardedPoints, HintPenalty and SolvedBy are set only on a solved task (nil otherwise): the points the team
-	// holds for it now (after the hint penalty; 0 for a practice solve), the hint cost charged to the solve and the
+	// holds for it now (after the hint penalty), the hint cost charged to the solve and the
 	// member who submitted the accepted answer.
 	AwardedPoints, HintPenalty *int32
 	SolvedBy                   *SolverView
@@ -766,12 +821,11 @@ type SolverView struct {
 
 // BoardStageView is an opened stage on the participant board (an upcoming stage is never sent).
 type BoardStageView struct {
-	ID         uuid.UUID
-	Name       string
-	OpensAt    time.Time
-	ClosesAt   time.Time
-	Returnable bool
-	State      eventModel.StageState
+	ID       uuid.UUID
+	Name     string
+	OpensAt  time.Time
+	ClosesAt time.Time
+	State    eventModel.StageState
 }
 
 // CurrentStageView is the stage that is open now. EndsAt is set while its own closing countdown is visible,
@@ -797,6 +851,20 @@ type OwnBoardView struct {
 	NextOpensAt *time.Time
 	// NextChangeAt is the nearest stage boundary after ServerNow.
 	NextChangeAt *time.Time
+	// Blocking lists the pages and forms the person has to confirm before something opens (the tasks, answers or
+	// machines); empty when nothing is left. While one of them blocks the tasks, Challenges is empty.
+	Blocking []BlockingItem
+	// BigTasks are the big tasks in the order of the screen, each with the state and the reason the one rule of task
+	// access gives it; a closed one lists no question and gives nothing of its text away.
+	BigTasks []BigTaskView
+	// Countdown is set between the press of a part's button and T0; Waiting: a part is open and the team is not in it.
+	Countdown *BoardCountdownView
+	Waiting   bool
+}
+
+// BoardCountdownView is the countdown to the start of a part: the moment and nothing else.
+type BoardCountdownView struct {
+	StartsAt time.Time
 }
 
 type ChallengePrerequisiteView struct {
@@ -880,6 +948,19 @@ type ScoreboardEntryView struct {
 	Points      int64
 	Solved      int64
 	LastSolveAt *time.Time
+	// TaskDone: the questions this team solved in every big task of ResultsSnapshotView.BigTasks, in the same order; nil
+	// unless a table shows the progress columns.
+	TaskDone []int32
+}
+
+// BigTaskResultView is a big task of the progress columns: how many questions it has and the team that finished it first.
+type BigTaskResultView struct {
+	ID    uuid.UUID
+	Name  string
+	Total int32
+	// FirstTeamID is the team that solved the last of its questions first; nil while no team did, or when that team is
+	// not among the rows shown.
+	FirstTeamID *uuid.UUID
 }
 
 type OwnScoreTimelineEntryView struct {
@@ -896,6 +977,13 @@ type EventScoreTimelineEntryView struct {
 	SolvedAt         time.Time
 }
 
+// ResultsFactsView: how many solves, how many tasks are solved, the first solve.
+type ResultsFactsView struct {
+	Solves      int
+	SolvedTasks int
+	FirstSolve  *EventScoreTimelineEntryView
+}
+
 type ResultsSnapshotView struct {
 	Revision    int64
 	GeneratedAt time.Time
@@ -909,8 +997,18 @@ type ResultsSnapshotView struct {
 	// MaxPoints sums the top value of every published task, alongside Tasks
 	// (view=live only).
 	MaxPoints *int64
-	Freeze    ResultsFreezeView
-	Display   ResultsDisplayView
+	// Facts are ready numbers about the solves for a reader who gets no
+	// solve list (a screen or a results block whose facts show them).
+	Facts *ResultsFactsView
+	// BigTasks are the big tasks of the progress columns of a table (rows carry TaskDone); nil otherwise.
+	BigTasks []BigTaskResultView
+	// Scene is the event state the cut was made for (a screen shows its own
+	// screen per state); empty for a reader who is not cut.
+	Scene   string
+	Freeze  ResultsFreezeView
+	Display ResultsDisplayView
+	// Rating is the overall rating of the event; nil while no part counts.
+	Rating *ResultsRatingView
 }
 
 // ResultsFreezeView is the scoreboard freeze state. Applied tells whether the
@@ -939,6 +1037,8 @@ type ResultsDisplayView struct {
 
 // ResultsSettingsView is the moderator "results settings" read model.
 type ResultsSettingsView struct {
+	// UpdatedAt is the version of the event settings these belong to (the ETag of the response).
+	UpdatedAt            time.Time
 	ScoreboardVisibility eventConfigModel.Visibility
 	FreezeEnabled        bool
 	FreezeMinutes        int32
@@ -1004,6 +1104,8 @@ type ManageResultsSolveView struct {
 type AnnulSolveView struct {
 	TeamID, ChallengeID uuid.UUID
 	Rejected            int
+	// AttemptIDs are the attempts the annulment rejected (a revision of a fair play decision gives them back).
+	AttemptIDs []uuid.UUID
 }
 
 // SolutionAttemptsStampView changes whenever an attempt or a decision is
@@ -1026,8 +1128,6 @@ type TeamResultAttemptView struct {
 	AutomaticCorrect, Correct                                  bool
 	Decision                                                   challengeAttemptModel.Decision
 	ReceivedAt                                                 time.Time
-	// Practice: made after a returnable stage closed; shown to the team, never rated.
-	Practice bool
 }
 
 type OwnTeamResultsView struct {
@@ -1068,6 +1168,10 @@ type ParticipantView struct {
 	Answers                       map[string]any
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
+	// ("" for a row that is not a pending invitation). "accepted" means our mail server took it, not that it was read or
+	// reached the mailbox: no delivery or bounce notice is read.
+	InvitationMail string
 	// LastSeenAt is the last request on the event, LastLabAt the last
 	// laboratory access over the VPN or the proxy; nil when never.
 	LastSeenAt *time.Time
@@ -1078,6 +1182,8 @@ type ParticipantView struct {
 // undecided requests.
 type ParticipantCountsView struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: invited people whose account was never set up; MailFailed: invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type ParticipantsListResult struct {
@@ -1096,15 +1202,20 @@ type SolutionAttemptView struct {
 	DecisionReason                                                              *string
 	DecidedBy                                                                   *uuid.UUID
 	DecidedAt                                                                   *time.Time
-	Correct                                                                     bool
-	ReceivedAt                                                                  time.Time
-	Points                                                                      *int32
+	// DecisionID is the latest verdict (nil while there is none): what the next decision says it saw.
+	DecisionID *uuid.UUID
+	Correct    bool
+	ReceivedAt time.Time
+	Points     *int32
 	// AttemptsAllowed is the task's effective flag attempt limit (nil = unlimited); AttemptsUsed the team's
 	// counted wrong submissions on it.
 	AttemptsAllowed *int32
 	AttemptsUsed    int64
 	// Reviewed: the answer is to a question a person reviews; ReviewPending: it has no verdict yet.
 	Reviewed, ReviewPending bool
+	// QuestionText is the description of a reviewed question as the participant reads it (a JSON document; empty for other
+	// answers) and BigTaskName the name of its big task.
+	QuestionText, BigTaskName string
 }
 
 type SolutionAttemptsListResult struct {
@@ -1116,11 +1227,13 @@ type SolutionAttemptsListResult struct {
 
 type SolutionAttemptDecisionView struct {
 	AttemptID uuid.UUID
-	Decision  challengeAttemptModel.Decision
-	Reason    string
-	DecidedBy uuid.UUID
-	DecidedAt time.Time
-	Correct   bool
+	// DecisionID is the verdict just given.
+	DecisionID uuid.UUID
+	Decision   challengeAttemptModel.Decision
+	Reason     string
+	DecidedBy  uuid.UUID
+	DecidedAt  time.Time
+	Correct    bool
 }
 
 func toParticipantView(p participantModel.Participant) ParticipantView {

@@ -33,7 +33,8 @@ func frozenResultsVersion(view ResultsSnapshotView) int64 {
 		Tasks      *int64
 		Freeze     ResultsFreezeView
 		Display    ResultsDisplayView
-	}{rows, view.Timeline, view.TotalTeams, view.Tasks, view.Freeze, view.Display})
+		Rating     *ResultsRatingView
+	}{rows, view.Timeline, view.TotalTeams, view.Tasks, view.Freeze, view.Display, view.Rating})
 	digest := sha256.Sum256(data)
 	// JavaScript numbers exactly represent integers of at most 53 bits.
 	version := int64(binary.BigEndian.Uint64(digest[:8]) >> 11)

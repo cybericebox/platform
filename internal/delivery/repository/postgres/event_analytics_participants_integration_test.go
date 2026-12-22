@@ -172,7 +172,7 @@ func TestEventAnalytics_Communications(t *testing.T) {
 	apExec(t, db, `INSERT INTO event_form_versions (id, event_id, version, enabled, required, document, created_at, form_id) VALUES ($1, $2, 1, true, false, '{"blocks":[]}', $3, $4)`, version, f.event, at, form)
 	apExec(t, db, `INSERT INTO event_form_assignments (id, event_id, form_id, trigger, audience, presentation, created_at, updated_at) VALUES ($1, $2, $3, 'manual', '{"kind":"all_participants"}', 'banner', $4, $4)`, assignment, f.event, form, at)
 	second := mustSeedUser(t, db, "ancomms-second@test.test")
-	apExec(t, db, `INSERT INTO event_form_deliveries (form_version_id, user_id, assignment_id, presentation, created_at, completed_at) VALUES ($1, $2, $3, 'banner', $4, $4), ($1, $5, $3, 'banner', $4, NULL)`, version, f.user, assignment, at, second)
+	apExec(t, db, `INSERT INTO event_form_deliveries (form_version_id, user_id, assignment_id, presentation, created_at, completed_at, state) VALUES ($1, $2, $3, 'banner', $4, $4, 'accepted'), ($1, $5, $3, 'banner', $4, NULL, 'pending')`, version, f.user, assignment, at, second)
 
 	forms, err := repo.FormCompletion(ctx, f.event, nil, nil)
 	if err != nil || len(forms) != 1 || forms[0].Title != "Feedback" || forms[0].Assigned != 2 || forms[0].Completed != 1 || forms[0].Purpose != "other" {

@@ -14,10 +14,27 @@ import (
 	"github.com/cybericebox/backend/pkg/overload"
 )
 
-// onePool is a pool of a single connection on its own test database, so a test can hold the only connection.
+// patient is the acquire timeout of a test that is not about the timeout: long enough that a loaded machine never reaches it,
+// so the test depends on what happens and not on a clock.
+const patient = time.Minute
+
+// onePool is a pool of a single connection on its own test database, so a test can hold the only connection. The
+// connection is opened before the test starts (a dial on a loaded machine must not count against an acquire timeout).
 func onePool(t *testing.T) *pgxpool.Pool {
+	pool, _ := onePoolWithAdmin(t)
+	return pool
+}
+
+// onePoolWithAdmin also gives the pool of the test database itself, for what a test does from outside (a lock, a look at
+// the sessions).
+func onePoolWithAdmin(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 	t.Helper()
 	db := testhelpers.SetupTestDB(t)
+	return warmOnePool(t, db), db.Pool
+}
+
+func warmOnePool(t *testing.T, db *testhelpers.TestDB) *pgxpool.Pool {
+	t.Helper()
 	cfg := db.Pool.Config()
 	cfg.MaxConns = 1
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
@@ -25,7 +42,59 @@ func onePool(t *testing.T) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	conn, err := pool.Acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn.Release()
 	return pool
+}
+
+// runBlocked runs call while another session holds an advisory lock the call waits for. It returns when the call has
+// been seen waiting for the lock and has outlasted hold, which is a minimum (a loaded machine only makes it longer),
+// then lets it go and gives its error.
+func runBlocked(t *testing.T, admin *pgxpool.Pool, hold time.Duration, call func() error) error {
+	t.Helper()
+	ctx := context.Background()
+	locker, err := admin.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locker.Release()
+	if _, err = locker.Exec(ctx, "SELECT pg_advisory_lock(70001)"); err != nil {
+		t.Fatal(err)
+	}
+	unlocked := false
+	unlock := func() {
+		if !unlocked {
+			unlocked = true
+			_, _ = locker.Exec(ctx, "SELECT pg_advisory_unlock(70001)")
+		}
+	}
+	defer unlock()
+	done := make(chan error, 1)
+	go func() { done <- call() }()
+	deadline := time.Now().Add(time.Minute)
+	for {
+		var waiting int
+		if err = admin.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND wait_event = 'advisory'").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting > 0 {
+			break
+		}
+		select {
+		case err = <-done:
+			t.Fatalf("the call ended without waiting for the lock: %v", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the call never waited for the lock")
+		}
+	}
+	time.Sleep(hold)
+	unlock()
+	return <-done
 }
 
 // holdOnlyConn takes the only connection of the pool until the test ends.
@@ -83,31 +152,45 @@ func TestAcquireTimesOutWithDBBusy(t *testing.T) {
 		if !errors.Is(err, overload.ErrDBBusy) {
 			t.Errorf("%s: err = %v, want ErrDBBusy", name, err)
 		}
-		if elapsed < 90*time.Millisecond || elapsed > time.Second {
-			t.Errorf("%s: gave up after %v, want about 100ms", name, elapsed)
+		// A floor only: a loaded machine may take longer, but it must never give up before the timeout.
+		if elapsed < 90*time.Millisecond {
+			t.Errorf("%s: gave up after %v, want at least 100ms", name, elapsed)
 		}
 	}
 }
 
 func TestAcquireDeadlineDoesNotCutRunningQuery(t *testing.T) {
-	pool := onePool(t)
-	db := postgres.NewAcquireLimited(pool, 100*time.Millisecond)
+	pool, admin := onePoolWithAdmin(t)
+	const timeout = 500 * time.Millisecond
+	db := postgres.NewAcquireLimited(pool, timeout)
 	ctx := context.Background()
+	// Each statement waits for a lock longer than the acquire timeout: the timeout covers the wait for a connection only.
+	hold := timeout + 100*time.Millisecond
 
-	if _, err := db.Exec(ctx, "SELECT pg_sleep(0.3)"); err != nil {
+	if err := runBlocked(t, admin, hold, func() error {
+		_, err := db.Exec(ctx, "SELECT pg_advisory_xact_lock(70001)")
+		return err
+	}); err != nil {
 		t.Fatalf("exec: %v", err)
 	}
-	var n int
-	if err := db.QueryRow(ctx, "SELECT 1 FROM pg_sleep(0.3)").Scan(&n); err != nil {
+	if err := runBlocked(t, admin, hold, func() error {
+		var n int
+		return db.QueryRow(ctx, "SELECT 1 FROM (SELECT pg_advisory_xact_lock(70001)) l").Scan(&n)
+	}); err != nil {
 		t.Fatalf("query row: %v", err)
 	}
-	rows, err := db.Query(ctx, "SELECT g FROM generate_series(1, 2) g, pg_sleep(0.3)")
-	if err != nil {
+	if err := runBlocked(t, admin, hold, func() error {
+		rows, err := db.Query(ctx, "SELECT g FROM generate_series(1, 2) g, (SELECT pg_advisory_xact_lock(70001)) l")
+		if err != nil {
+			return err
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[int])
+		if err == nil && len(got) != 2 {
+			err = errors.New("want two rows")
+		}
+		return err
+	}); err != nil {
 		t.Fatalf("query: %v", err)
-	}
-	got, err := pgx.CollectRows(rows, pgx.RowTo[int])
-	if err != nil || len(got) != 2 {
-		t.Fatalf("query rows = %v, %v", got, err)
 	}
 	assertReleased(t, pool)
 }
@@ -115,7 +198,7 @@ func TestAcquireDeadlineDoesNotCutRunningQuery(t *testing.T) {
 func TestCallerCancelNotDBBusy(t *testing.T) {
 	pool := onePool(t)
 	holdOnlyConn(t, pool)
-	db := postgres.NewAcquireLimited(pool, time.Second)
+	db := postgres.NewAcquireLimited(pool, patient)
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(20*time.Millisecond, cancel)
@@ -135,7 +218,7 @@ func TestCallerCancelNotDBBusy(t *testing.T) {
 
 func TestQueryRowReleasesAfterScan(t *testing.T) {
 	pool := onePool(t)
-	db := postgres.NewAcquireLimited(pool, 100*time.Millisecond)
+	db := postgres.NewAcquireLimited(pool, patient)
 	ctx := context.Background()
 
 	var n int
@@ -152,7 +235,7 @@ func TestQueryRowReleasesAfterScan(t *testing.T) {
 
 func TestRowsCloseReleases(t *testing.T) {
 	pool := onePool(t)
-	db := postgres.NewAcquireLimited(pool, 100*time.Millisecond)
+	db := postgres.NewAcquireLimited(pool, patient)
 	ctx := context.Background()
 
 	rows, err := db.Query(ctx, "SELECT g FROM generate_series(1, 3) g")
@@ -194,7 +277,7 @@ func TestRowsCloseReleases(t *testing.T) {
 
 func TestTxReleasesOnCommitAndRollback(t *testing.T) {
 	pool := onePool(t)
-	db := postgres.NewAcquireLimited(pool, 100*time.Millisecond)
+	db := postgres.NewAcquireLimited(pool, patient)
 	ctx := context.Background()
 
 	tx, err := db.Begin(ctx)

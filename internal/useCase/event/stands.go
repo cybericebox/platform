@@ -89,6 +89,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand event").Err()
 	}
+	u.repairRunReservation(ctx, e)
 	config, err := u.configs.Get(ctx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand timing").Err()
@@ -640,7 +641,7 @@ func (u *EventUseCase) deployAndObserveStandLabs(ctx context.Context, e eventMod
 			if now.Sub(*binding.DeployedAt) < eventStandModel.DeployTimeout {
 				continue
 			}
-			if _, err = u.failStandLab(ctx, binding, eventStandModel.Reason("Laboratory status unavailable: "+statusErr.Error()), now); err != nil {
+			if _, err = u.failStandLab(ctx, binding, eventStandModel.FailureReason(eventStandModel.ReasonStatusUnavailable, statusErr.Error()), now); err != nil {
 				errs = append(errs, model.ErrPlatform.WithError(err).WithMessage("Failed to fail stand lab").Err())
 			}
 			continue
@@ -911,7 +912,7 @@ func (u *EventUseCase) tryDeployStandLab(ctx context.Context, e eventModel.Event
 	if !cached {
 		resolved, err := u.topologies.ResolveDeployedTopology(ctx, lab.ExerciseVersionID, lab.VariantIndex)
 		if err != nil {
-			if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.Reason("Topology unavailable: "+err.Error()), now); markErr != nil {
+			if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.FailureReason(eventStandModel.ReasonTopologyUnavailable, err.Error()), now); markErr != nil {
 				return false, "", model.ErrPlatform.WithError(markErr).WithMessage("Failed to fail stand lab").Err()
 			}
 			return false, "", nil
@@ -949,7 +950,7 @@ func (u *EventUseCase) tryDeployStandLab(ctx context.Context, e eventModel.Event
 		if _, markErr := u.failStandLab(
 			ctx,
 			lab.Binding,
-			eventStandModel.Reason("Bootstrap resolution failed: "+err.Error()),
+			eventStandModel.FailureReason(eventStandModel.ReasonBootstrapFailed, err.Error()),
 			now,
 		); markErr != nil {
 			return false, "", model.ErrPlatform.WithError(markErr).
@@ -1059,7 +1060,7 @@ func (u *EventUseCase) handleDeployError(ctx context.Context, lab labBindingRepo
 			return false, eventStandModel.WaitAgentUnavailable, nil
 		}
 	}
-	if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.Reason("Deploy failed: "+err.Error()), now); markErr != nil {
+	if _, markErr := u.failStandLab(ctx, lab.Binding, eventStandModel.FailureReason(eventStandModel.ReasonDeployFailed, err.Error()), now); markErr != nil {
 		return false, "", model.ErrPlatform.WithError(markErr).WithMessage("Failed to fail stand lab").Err()
 	}
 	return false, "", nil

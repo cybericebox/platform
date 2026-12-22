@@ -87,6 +87,7 @@ func (s *flagStore) stored(key flagKey, flag string) { s.flags[key] = append(s.f
 func TestTeamFlags_TeamsAndModeratorsGetDistinctFlagsPerVariant(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link := perTeamLink()
 	task := exerciseModel.Task{
 		ID:    uuid.Must(uuid.NewV7()),
@@ -161,6 +162,7 @@ func TestTeamFlags_TeamsAndModeratorsGetDistinctFlagsPerVariant(t *testing.T) {
 func TestTeamFlags_FilterIsReadAndWrittenUnderTheLockBeforeTheChallenge(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link, teamID := perTeamLink(), uuid.Must(uuid.NewV7())
 	task := exerciseModel.Task{
 		ID:    uuid.Must(uuid.NewV7()),
@@ -250,6 +252,7 @@ func TestNewTeamChallenge_NoCandidatesStaysRandom(t *testing.T) {
 func TestTeamFlags_UnlimitedEventGrowsTheFilterWithoutRepeats(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link := perTeamLink()
 	link.VariantMode, link.FixedVariantIndex = eventExerciseModel.VariantModeFixed, new(int32)
 	task := exerciseModel.Task{
@@ -299,6 +302,7 @@ func TestTeamFlags_UnlimitedEventGrowsTheFilterWithoutRepeats(t *testing.T) {
 func TestRefreshTeamAssignments_TeamsMovedOntoOneVariantGetDistinctFlags(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	fixed := int32(0)
 	link := perTeamLink()
 	link.VariantMode, link.FixedVariantIndex = eventExerciseModel.VariantModeFixed, &fixed
@@ -351,6 +355,7 @@ func TestRefreshTeamAssignments_TeamsMovedOntoOneVariantGetDistinctFlags(t *test
 func TestRefreshTeamAssignments_RepickedRowsDrawThroughTheirVariantFilter(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link := perTeamLink()
 	task := exerciseModel.Task{
 		ID:    uuid.Must(uuid.NewV7()),
@@ -407,6 +412,7 @@ func TestRefreshTeamAssignments_RepickedRowsDrawThroughTheirVariantFilter(t *tes
 func TestTeamFlags_ChangedCandidatesRebuildTheFilterFromTheStoredFlags(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	q := postgresMocks.NewMockQuerier(ctrl)
+	allowJournal(q)
 	link := perTeamLink()
 	link.VariantMode, link.FixedVariantIndex = eventExerciseModel.VariantModeFixed, new(int32)
 	taskID := uuid.Must(uuid.NewV7())

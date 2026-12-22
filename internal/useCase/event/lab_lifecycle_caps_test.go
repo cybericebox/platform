@@ -92,6 +92,7 @@ func TestReconcileGroupsWithoutFullGroupStopNeverStops(t *testing.T) {
 		t.Run(fmt.Sprintf("caps off %v", capsOff), func(t *testing.T) {
 			now := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			g, eventID, teamID := capsGroupRow(t)
 			g.ObservedAt = pgtype.Timestamptz{Time: now.Add(-time.Second), Valid: true}
 			// The event has finished: the group is not authorized to run.
@@ -131,6 +132,7 @@ func TestReconcileGroupsWithoutFullGroupStopForgetsUndeliveredStop(t *testing.T)
 		t.Run(desired, func(t *testing.T) {
 			now := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			g, eventID, teamID := capsGroupRow(t)
 			g.DesiredState, g.DesiredRevision, g.ObservedRevision, g.Ready = desired, 3, 0, false
 			e := postgres.Event{ID: eventID, InfrastructureAllowed: true, LifecycleConfigured: true, PublishAt: now.Add(-3 * time.Hour), StartAt: now.Add(-2 * time.Hour), FinishAt: pgtype.Timestamptz{Time: now.Add(-time.Hour), Valid: true}}
@@ -173,6 +175,7 @@ func (*notFoundGroupInfra) ObserveLabGroup(_ context.Context, group string) (eve
 func TestReconcileGroupsSettlesGoneGroupWithoutCaps(t *testing.T) {
 	now := time.Now().UTC()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	lab := capsLabRow(eventID, teamID, g.LabGroupName)
 	infra := &notFoundGroupInfra{vpnLifecycleInfra{capsOff: true}}
@@ -194,6 +197,7 @@ func TestReconcileGroupsSettlesGoneGroupWithoutCaps(t *testing.T) {
 // With all capabilities a gone group stays an error (unchanged behaviour).
 func TestReconcileGroupsKeepsGoneGroupErrorWithCaps(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, _, _ := capsGroupRow(t)
 	infra := &notFoundGroupInfra{}
 	u := NewEventUseCase(Dependencies{Repo: q, UoW: vpnLifecycleWorker{q}, Infra: infra})
@@ -210,6 +214,7 @@ func TestReconcileStoppedLabWithoutPerLabStop(t *testing.T) {
 	for _, capsOff := range []bool{true, false} {
 		t.Run(fmt.Sprintf("caps off %v", capsOff), func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			g, eventID, teamID := capsGroupRow(t)
 			row := capsLabRow(eventID, teamID, g.LabGroupName)
 			infra := &capsInfra{caps: allLifecycleCaps}
@@ -239,6 +244,7 @@ func TestReconcileStoppedLabWithoutPerLabStop(t *testing.T) {
 // lab again only at the longest interval.
 func TestReconcilePendingLabLifecyclesDefersUnsupportedStop(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	row := capsLabRow(eventID, teamID, g.LabGroupName)
 	infra := &capsInfra{}
@@ -259,6 +265,7 @@ func TestReconcilePendingLabLifecyclesDefersUnsupportedStop(t *testing.T) {
 // instead of being chased with "not found" errors.
 func TestReconcileStoppedLabSettlesGoneGroupWithoutCaps(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	row := capsLabRow(eventID, teamID, g.LabGroupName)
 	infra := &capsInfra{observeErr: fmt.Errorf("get lab group %q: %w", g.LabGroupName, infraModel.ErrAgentObjectNotFound)}
@@ -280,6 +287,7 @@ func TestReconcileStoppedLabSettlesGoneGroupWithoutCaps(t *testing.T) {
 // Same for a running lab whose group is gone.
 func TestReconcileRunningLabSettlesGoneGroupWithoutCaps(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	row := capsLabRow(eventID, teamID, g.LabGroupName)
 	row.DesiredState, row.DesiredRevision = "Running", 1
@@ -299,6 +307,7 @@ func TestReconcileRunningLabSettlesGoneGroupWithoutCaps(t *testing.T) {
 // An agent outage is not a gone group: the error stays.
 func TestReconcileStoppedLabKeepsOutageError(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	row := capsLabRow(eventID, teamID, g.LabGroupName)
 	infra := &capsInfra{observeErr: errors.New("agent unavailable")}
@@ -319,6 +328,7 @@ func TestCleanupDestroysOwnedGroupWithoutCaps(t *testing.T) {
 		for _, capsOff := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s caps off %v", path, capsOff), func(t *testing.T) {
 				q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+				allowJournal(q)
 				g, eventID, teamID := capsGroupRow(t)
 				row := capsLabRow(eventID, teamID, g.LabGroupName)
 				infra := &capsInfra{caps: allLifecycleCaps}
@@ -369,6 +379,7 @@ func TestCleanupDestroysOwnedGroupWithoutCaps(t *testing.T) {
 func TestUnknownLifecycleCapabilitiesKeepCapableBehaviour(t *testing.T) {
 	t.Run("stop dispatched", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		g, eventID, teamID := capsGroupRow(t)
 		row := capsLabRow(eventID, teamID, g.LabGroupName)
 		infra := &capsInfra{caps: allLifecycleCaps, unknown: true}
@@ -382,6 +393,7 @@ func TestUnknownLifecycleCapabilitiesKeepCapableBehaviour(t *testing.T) {
 	})
 	t.Run("gone group not settled", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		g, eventID, teamID := capsGroupRow(t)
 		row := capsLabRow(eventID, teamID, g.LabGroupName)
 		infra := &capsInfra{unknown: true, observeErr: fmt.Errorf("get lab group %q: %w", g.LabGroupName, infraModel.ErrAgentObjectNotFound)}
@@ -395,6 +407,7 @@ func TestUnknownLifecycleCapabilitiesKeepCapableBehaviour(t *testing.T) {
 	})
 	t.Run("retention holds", func(t *testing.T) {
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		g, _, _ := capsGroupRow(t)
 		infra := &capsInfra{unknown: true}
 		u := NewEventUseCase(Dependencies{Repo: q, UoW: vpnLifecycleWorker{q}, Infra: infra})
@@ -407,6 +420,7 @@ func TestUnknownLifecycleCapabilitiesKeepCapableBehaviour(t *testing.T) {
 	t.Run("group stop dispatched", func(t *testing.T) {
 		now := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 		q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+		allowJournal(q)
 		g, eventID, teamID := capsGroupRow(t)
 		g.ObservedAt = pgtype.Timestamptz{Time: now.Add(-time.Second), Valid: true}
 		e := postgres.Event{ID: eventID, InfrastructureAllowed: true, LifecycleConfigured: true, PublishAt: now.Add(-3 * time.Hour), StartAt: now.Add(-2 * time.Hour), FinishAt: pgtype.Timestamptz{Time: now.Add(-time.Hour), Valid: true}, WithdrawAt: pgtype.Timestamptz{Time: now.Add(time.Hour), Valid: true}}
@@ -436,6 +450,7 @@ func (*unknownCapsGroupInfra) LabLifecycleCapabilities(context.Context, string) 
 // to its group's destruction, like any lab of that agent.
 func TestReconcileStoppedLabWithoutReceiptOnAnAgentWithoutCapsIsNotAFailure(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	g, eventID, teamID := capsGroupRow(t)
 	row := capsLabRow(eventID, teamID, g.LabGroupName)
 	row.AgentUid, row.AgentGeneration = "", 0

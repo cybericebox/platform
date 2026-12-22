@@ -1,8 +1,8 @@
 -- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip, reviewed)
+                                ip, reviewed)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(team_challenge_id), sqlc.arg(user_id),
-        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.arg(practice), sqlc.narg(ip),
+        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.narg(ip),
         sqlc.arg(reviewed)::boolean)
 RETURNING *;
 
@@ -11,6 +11,14 @@ SELECT id, received_at
 FROM challenge_attempts
 WHERE id = sqlc.arg(id)
   AND event_id = sqlc.arg(event_id);
+
+-- name: GetAttemptCurrentDecision :one
+-- The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
+-- reviewed question.
+SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
+FROM effective_challenge_attempts e
+JOIN challenge_attempts a ON a.id = e.id
+WHERE e.id = sqlc.arg(id);
 
 -- name: GetEventSolutionAttemptForDecision :one
 -- Locking the team challenge serializes a manual verdict with submission-time
@@ -29,8 +37,8 @@ WHERE ca.id = sqlc.arg(id)
 FOR UPDATE OF ca, tc;
 
 -- name: CreateChallengeAttemptDecision :one
-INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at)
-VALUES (sqlc.arg(id), sqlc.arg(challenge_attempt_id), sqlc.arg(decision), sqlc.arg(reason), sqlc.arg(decided_by), sqlc.arg(decided_at))
+INSERT INTO challenge_attempt_decisions (id, challenge_attempt_id, decision, reason, decided_by, decided_at, correction_id)
+VALUES (sqlc.arg(id), sqlc.arg(challenge_attempt_id), sqlc.arg(decision), sqlc.arg(reason), sqlc.arg(decided_by), sqlc.arg(decided_at), sqlc.narg(correction_id))
 RETURNING *;
 
 -- name: ListEventSolutionAttempts :many
@@ -57,6 +65,10 @@ SELECT ca.id,
        raw.reviewed AS reviewed,
        (raw.reviewed AND NOT ca.effective_correct AND ca.decision = 0
        AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = raw.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (raw.received_at, raw.id)))::bool AS review_pending,
+       -- What the reviewer needs beside a reviewed answer: the text of the question as the participant reads it (the pinned
+       -- description, no answers) and the name of the big task.
+       COALESCE(CASE WHEN raw.reviewed THEN ec.snapshot->>'description' END, '')::text AS question_text,
+       COALESCE(CASE WHEN raw.reviewed THEN (SELECT x.name FROM exercises x WHERE x.id = ee.exercise_id) END, '')::text AS big_task_name,
        (score.team_challenge_id IS NOT NULL)::bool AS scored,
        COALESCE(score.points, 0)::integer AS points,
        COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) AS attempts_allowed,
@@ -68,8 +80,8 @@ JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 LEFT JOIN event_configs cfg ON cfg.event_id = ca.event_id
 CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE NOT x.effective_correct AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
-    FROM (SELECT a.effective_correct, a.received_at,
+    SELECT count(*) FILTER (WHERE x.judged_wrong AND (x.first_correct IS NULL OR x.received_at < x.first_correct)) AS wrong
+    FROM (SELECT a.effective_correct, a.judged_wrong, a.received_at,
                  min(a.received_at) FILTER (WHERE a.effective_correct) OVER () AS first_correct
           FROM effective_challenge_attempts a
           WHERE a.team_challenge_id = ca.team_challenge_id) x
@@ -122,9 +134,8 @@ SELECT ca.id,
        ca.decision_reason,
        ca.decided_by,
        ca.decided_at,
-       ca.received_at,
-       ca.practice
-FROM effective_challenge_attempts_all ca
+       ca.received_at
+FROM effective_challenge_attempts ca
 JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -133,41 +144,45 @@ WHERE ca.event_id = sqlc.arg(event_id)
 ORDER BY ca.received_at DESC, ca.id DESC;
 
 -- name: ListTeamLastAnswers :many
--- The newest answer of one team to each of its tasks (all attempts, practice ones included).
+-- The newest answer of one team to each of its tasks.
 SELECT DISTINCT ON (tc.event_challenge_id)
        tc.event_challenge_id,
        ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
 ORDER BY tc.event_challenge_id, ca.received_at DESC, ca.id DESC;
 
--- name: ListTeamReviewPending :many
--- The tasks of one team whose newest reviewed answer waits for a person (no verdict, not accepted by itself); an older
--- answer the team replaced with a new one waits for nobody.
-SELECT DISTINCT tc.event_challenge_id
-FROM challenge_attempts a
-JOIN effective_challenge_attempts e ON e.id = a.id
-JOIN team_challenges tc ON tc.id = a.team_challenge_id
-WHERE a.event_id = sqlc.arg(event_id)
-  AND a.event_team_id = sqlc.arg(event_team_id)
-  AND a.reviewed
-  AND NOT e.effective_correct
-  AND e.decision = 0
-  AND NOT EXISTS (SELECT 1 FROM challenge_attempts newer WHERE newer.team_challenge_id = a.team_challenge_id AND newer.reviewed AND (newer.received_at, newer.id) > (a.received_at, a.id));
+-- name: ListTeamReviewState :many
+-- Where the newest reviewed answer of each task of one team stands when a person has not accepted it: it waits for a
+-- verdict (pending) or was returned with a reason the team reads. An older answer the team replaced with a new one counts
+-- for nothing: only the newest answer of a task says where it stands. A rejection of an answer that was accepted before
+-- (an annulment) is the organizers' own business: its words never reach the team, and the answer says nothing new.
+SELECT s.event_challenge_id, (s.decision = 0)::boolean AS pending, s.reason::text AS reason
+FROM (SELECT DISTINCT ON (tc.event_challenge_id)
+             tc.event_challenge_id, e.effective_correct, e.decision, e.decision_reason AS reason, a.correct AS automatic_correct,
+             EXISTS (SELECT 1 FROM challenge_attempt_decisions earlier WHERE earlier.challenge_attempt_id = a.id AND earlier.decision = 1) AS was_accepted
+      FROM challenge_attempts a
+      JOIN effective_challenge_attempts e ON e.id = a.id
+      JOIN team_challenges tc ON tc.id = a.team_challenge_id
+      WHERE a.event_id = sqlc.arg(event_id)
+        AND a.event_team_id = sqlc.arg(event_team_id)
+        AND a.reviewed
+      ORDER BY tc.event_challenge_id, a.received_at DESC, a.id DESC) s
+WHERE NOT s.effective_correct
+  AND (s.decision = 0 OR (s.decision = 2 AND NOT s.automatic_correct AND NOT s.was_accepted));
 
 -- name: ListTeamChallengeAttempts :many
 -- The answers of one team to one task, newest first (the caller asks for one row more than it shows).
 SELECT ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
-       ca.practice,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
@@ -324,12 +339,6 @@ CROSS JOIN LATERAL (
 ) s
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
   AND COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) IS NOT NULL;
-
--- name: UpsertTeamChallengePracticeSolve :exec
--- A correct answer after a returnable stage closed: shown to the team, never rated.
-INSERT INTO team_challenge_practice_solves (team_challenge_id, solved_at)
-VALUES (sqlc.arg(team_challenge_id), sqlc.arg(solved_at))
-ON CONFLICT (team_challenge_id) DO NOTHING;
 
 -- name: GetEventSolutionAttemptIdentity :one
 SELECT ca.event_team_id,tc.event_challenge_id

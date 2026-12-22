@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -91,7 +92,19 @@ type PreviewChallenge struct {
 	PreviewCorrectAttempts int        `json:"PreviewCorrectAttempts"`
 	PreviewCanStart        bool       `json:"PreviewCanStart"`
 }
+
+// PreviewBigTask is the big task of a selection as the participants read it: its name, story and cover (a download path
+// of the preview, nothing before the preview shows the task).
+type PreviewBigTask struct {
+	// ID is the selection, the same id the questions of the preview carry as EventExerciseID.
+	ID       uuid.UUID       `json:"ID"`
+	Name     string          `json:"Name"`
+	Story    json.RawMessage `json:"Story" swaggertype:"object"`
+	CoverURL *string         `json:"CoverURL"`
+}
+
 type PreviewBoard struct {
+	BigTasks     []PreviewBigTask      `json:"BigTasks"`
 	Challenges   []PreviewChallenge    `json:"Challenges"`
 	Availability ChallengeAvailability `json:"Availability"`
 	Stages       []BoardStageView      `json:"Stages"`
@@ -791,14 +804,14 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 	}
 	items := settings.EffectiveSelections
 	groupID := uuid.NewV5(uuid.NamespaceURL, "cybericebox:participant-preview-group:"+event.String())
-	out := PreviewBoard{Challenges: []PreviewChallenge{}, Stages: []BoardStageView{}, ServerNow: time.Now()}
+	out := PreviewBoard{BigTasks: []PreviewBigTask{}, Challenges: []PreviewChallenge{}, Stages: []BoardStageView{}, ServerNow: time.Now()}
 	store := participantPreviewRepo.New(u.repo)
 	for _, item := range items {
 		// A task that cannot run now is listed on the settings page only, never on the board.
 		if item.Reason != "" {
 			continue
 		}
-		_, _, variant, e := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+		version, entry, variant, e := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
 		if e != nil {
 			continue
 		}
@@ -806,6 +819,12 @@ func (u *EventUseCase) PreviewBoard(ctx context.Context, event, user uuid.UUID) 
 			continue
 		}
 		selection := selectionIdentity(item.ExerciseVersionID, item.VariantID)
+		bigTask := PreviewBigTask{ID: selection, Name: entry.Name, Story: version.Narrative.Story}
+		if version.Narrative.CoverFileID != nil {
+			cover := fmt.Sprintf("/api/events/%s/manage/participant-preview/selections/%s/cover", event, selection)
+			bigTask.CoverURL = &cover
+		}
+		out.BigTasks = append(out.BigTasks, bigTask)
 		run, e := store.Get(ctx, event, user, selection)
 		var active *preview.Run
 		if e == nil {
@@ -981,6 +1000,31 @@ func (u *EventUseCase) StreamPreviewFile(ctx context.Context, event, user, selec
 		return nil, mediaModel.File{}, previewUnavailable()
 	}
 	return u.brandMedia.StreamFile(ctx, fileID)
+}
+
+// StreamPreviewCover opens the cover of the big task of a selection of the preview, for a person who may preview.
+func (u *EventUseCase) StreamPreviewCover(ctx context.Context, event, user, selection uuid.UUID) (io.ReadCloser, mediaModel.File, error) {
+	if err := u.RequireManageEventFor(ctx, event, user, authz.EventPreviewParticipant); err != nil {
+		return nil, mediaModel.File{}, err
+	}
+	items, _, err := u.previewSelections(ctx, event)
+	if err != nil {
+		return nil, mediaModel.File{}, previewFailure(err)
+	}
+	for _, item := range items {
+		if selectionIdentity(item.ExerciseVersionID, item.VariantID) != selection {
+			continue
+		}
+		version, _, _, versionErr := u.previewVersion(ctx, event, item.ExerciseVersionID, item.VariantID)
+		if versionErr != nil {
+			return nil, mediaModel.File{}, versionErr
+		}
+		if version.Narrative.CoverFileID == nil || u.brandMedia == nil {
+			return nil, mediaModel.File{}, previewUnavailable()
+		}
+		return u.brandMedia.StreamFile(ctx, *version.Narrative.CoverFileID)
+	}
+	return nil, mediaModel.File{}, previewUnavailable()
 }
 
 // EndPreviewRuns also cleans removed selections; the owner lock prevents racing starts.

@@ -1,15 +1,22 @@
 # Owner and review decisions the access spec does not show yet (tools/routekeys reads them over Appendix A.3).
 # METHOD /api/path | keys: <declaration> | data: <key,key> | reason; "+METHOD /api/path" adds a mounted route A.3 lacks.
 # The spec commit these overrides were last read against; routes.expected-keys must name the same one.
-# spec: f9690b57175cccafc612b57e33cccb290c06d5ba
+# spec: 35f9d1ce82af9d89fb87fe9e82914bc2de581ad2
 +GET /api/admin/fairplay/findings | keys: platform.addresses.read @ platform | fair play address findings of one event for the platform admin (the staff part, no address); owner decision 2026-11-28: findings are recorded, staff are not told yet
 +GET /api/admin/fairplay/findings/:findingID/evidence | keys: platform.addresses.read @ platform | the addresses behind one fair play finding; owner decision 2026-11-28 Q7: platform.addresses.read
 +PUT /api/events/:id/manage/exercises/:exerciseID/placement | keys: event.tasks.update @ event(:id) | the place of a big task in the event: order, opening, closing time and the big tasks it comes after (wave 1 of the event redesign)
 +POST /api/auth/second-factor/confirm | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +POST /api/auth/second-factor/resend | keys: self @ self | owner decision 2026-11-28 option A: the first second factor of a super administrator is confirmed from the mailbox of the account
 +PUT /api/events/:id/manage/teams/:teamID/members/:userID/replace | keys: event.participants.update @ event(:id) | replace a person in a team in one step (people on the event day, backend); the legacy gate is event.requireManage
++GET /api/events/:id/content/pages/:slug/results/:blockID | keys: - @ public(pages) | owner decision 2026-12-22: results are screens a page shows through a results block; the screen of the block is read like the page that holds it, and what the block reads is cut by the screen's own blocks
 +POST /api/events/:id/unarchive | keys: allOf(events.archived.update,events.archived.read) @ event(:id) | restore an archived event (A.3.14 N30 names the route and the keys; the row is not in a declarable form, bulk restore is not built); the legacy gate stays events.write
 +GET /api/admin/client-addresses | keys: platform.addresses.read @ platform | admin API for the stored client addresses (no UI yet); owner decision 2026-11-28 Q7: platform.addresses.read
++GET /api/access/groups | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, spec A.3.14 N9): the platform keys that pick a group to grant; event.staff.update at any event is not declarable yet (no scope source)
++GET /api/access/groups/:id | keys: anyOf(access.groups.manage,access.grants.create,events.staff.update) @ platform | access groups (P9, A.3.14 N9; event.staff.update at any event is not declarable yet): the members only with access.groups.manage
++DELETE /api/access/groups/:id | keys: access.groups.manage @ platform | access groups (P9, A.3.14 N12): archives; never a group the caller is in
++GET /api/access/groups/:id/grants | keys: anyOf(access.groups.manage,access.grants.read) @ platform | grants of a group (P9)
++POST /api/access/groups/:id/grants | keys: access.groups.manage @ platform | grants of a group (P9): the delegation rule and the grant keys of the scope are checked by the use case against the body
++DELETE /api/access/groups/:id/grants/:grantID | keys: access.groups.manage @ platform | grants of a group (P9): the revoke keys of the scope are checked by the use case
 GET /api/admin/audit-log | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
 GET /api/admin/audit-log/export | keys: platform.audit.read @ platform | data: platform.addresses.read | owner decision 2026-11-28 Q7: the recorded client address is a platform.addresses.read answer field, masked without the key
 GET /api/exercises | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog | owner decision 2026-11-28 Q3: every route declares its keys; scope source and relation added for the routes A.3 left open

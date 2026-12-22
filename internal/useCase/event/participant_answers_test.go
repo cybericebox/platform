@@ -33,6 +33,7 @@ type answersFixture struct {
 func newAnswersFixture(t *testing.T, status participantModel.Status, finished bool) answersFixture {
 	t.Helper()
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	f := answersFixture{q: q, uc: newUC(q), eventID: uuid.Must(uuid.NewV7()), userID: uuid.Must(uuid.NewV7()), versionID: uuid.Must(uuid.NewV7())}
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: f.eventID, UserID: f.userID}).
 		Return(postgres.EventParticipant{EventID: f.eventID, UserID: f.userID, Status: int16(status)}, nil)
@@ -68,6 +69,7 @@ func TestGetOwnParticipantAnswersRequiresApprovalAndForm(t *testing.T) {
 		t.Fatalf("pending participant: %v", err)
 	}
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{Status: int16(participantModel.StatusApproved)}, nil)
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(postgres.EventFormVersion{}, pgx.ErrNoRows)

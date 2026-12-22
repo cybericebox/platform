@@ -34,6 +34,7 @@ func TestRequireFieldsFilledBlocksOnlyUnderTheBlockingPolicy(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+			allowJournal(q)
 			q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), postgres.GetEventParticipantFieldsMissingParams{EventID: eventID, UserID: userID}).Return(tc.missing, nil)
 			if tc.expectFormRead {
 				q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(postgres.EventFormVersion{
@@ -57,6 +58,7 @@ func TestRequireFieldsFilledBlocksOnlyUnderTheBlockingPolicy(t *testing.T) {
 func TestRequireFieldsFilledBlocksOnTeamFieldsToo(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), nil)
 	q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), postgres.GetEventTeamFieldsMissingParams{EventID: eventID, TeamID: teamID}).Return(int32(2), nil)
 	q.EXPECT().GetEventTeamFieldConfig(gomock.Any(), eventID).Return(postgres.EventTeamFieldConfig{
@@ -71,6 +73,7 @@ func TestRequireFieldsFilledBlocksOnTeamFieldsToo(t *testing.T) {
 func TestRequireFieldsFilledIgnoresEventsWithoutFields(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	q.EXPECT().GetEventParticipantFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), pgx.ErrNoRows)
 	q.EXPECT().GetEventTeamFieldsMissing(gomock.Any(), gomock.Any()).Return(int32(0), pgx.ErrNoRows)
 	if err := requireFieldsFilled(context.Background(), eventFormRepo.New(q), eventTeamRepo.New(q), eventID, userID, teamID); err != nil {

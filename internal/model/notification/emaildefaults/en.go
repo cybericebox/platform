@@ -244,5 +244,40 @@ func enTemplates() []Template {
 				rich(heading("Results are open"), para("The results of «", variable("event_name"), "» are now available on the event site.")),
 				button("View results", "{{event_url}}")),
 		},
+		{
+			Type: "participant.fair_play.decision", Participant: true,
+			Subject: "A message from the jury of «{{.event_name}}»", Preheader: "A decision of the jury",
+			Body: blocks(logo(),
+				rich(heading("A message from the jury"), para(variable("message"))),
+				button("Go to the event", "{{event_url}}")),
+		},
+		{
+			Type: "participant.fair_play.answer", Participant: true,
+			Subject: "The answer to your report to «{{.event_name}}»", Preheader: "The answer of the organisers",
+			Body: blocks(logo(),
+				rich(heading("The answer to your report"), para(variable("message"))),
+				button("Go to the event", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.reminder", Participant: true,
+			Subject: "Please fill in the form «{{.form_title}}»", Preheader: "The organisers are waiting for your answer",
+			Body: blocks(logo(),
+				rich(heading("Please fill in the form"), para("Event «", variable("event_name"), "»: the form «", variable("form_title"), "» is waiting for your answer.")),
+				button("Fill in the form", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.deadline_near", Participant: true,
+			Subject: "The deadline of the form «{{.form_title}}» is near", Preheader: "Please answer by {{.deadline_at}}",
+			Body: blocks(logo(),
+				rich(heading("The deadline is near"), para("The form «", variable("form_title"), "» of the event «", variable("event_name"), "»: please answer by ", variable("deadline_at"), ".")),
+				button("Fill in the form", "{{event_url}}")),
+		},
+		{
+			Type: "participant.requirement.overdue", Participant: true,
+			Subject: "The deadline of the form «{{.form_title}}» has passed", Preheader: "There is no answer yet",
+			Body: blocks(logo(),
+				rich(heading("The deadline has passed"), para("The form «", variable("form_title"), "» of the event «", variable("event_name"), "»: the deadline (", variable("deadline_at"), ") has passed and there is no answer yet.")),
+				button("Fill in the form", "{{event_url}}")),
+		},
 	}
 }

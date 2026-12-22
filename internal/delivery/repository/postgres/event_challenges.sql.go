@@ -173,7 +173,7 @@ func (q *Queries) DeleteTeamChallengesForChallenges(ctx context.Context, ids []u
 const getEventChallengeAccess = `-- name: GetEventChallengeAccess :one
 SELECT ec.published,
        ee.stage_id,
-       event_stage_phase(stage.opens_at, stage.closes_at, stage.returnable, $1::timestamptz) AS phase
+       event_part_phase(stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, $1::timestamptz) AS phase
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id

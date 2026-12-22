@@ -11,14 +11,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventFormRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventTeamRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/participantRepo"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/delivery/repository/userRepo"
 	"github.com/cybericebox/backend/internal/model"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	userModel "github.com/cybericebox/backend/internal/model/user"
@@ -29,52 +28,6 @@ import (
 //
 // The rule behind it: an organiser never gets into an existing account. The participation is moved and nothing about the
 // account changes (no address, no session). Nothing here answers whether an address that is not yet in the event has an account.
-
-// PeopleLogEntry is one line of the log of the organiser's actions about people. Facts never hold a name or an address: a
-// person and a team are named by id only.
-type PeopleLogEntry struct {
-	Action      string
-	ObjectType  string
-	ObjectID    uuid.UUID
-	ObjectLabel string
-	Before      map[string]any
-	After       map[string]any
-	Reason      string
-}
-
-// Actions this file writes. The event journal's list is the contract (add, never rename); this one is new.
-const (
-	PeopleActionReplaced = "participant.replaced"
-)
-
-// SetPeopleLog wires the log of actions. It is called with the transaction's context from inside the unit of work, so an
-// implementation that writes to the event journal joins the transaction of the change it records. Nil keeps only the admin
-// audit entry the route writes.
-func (u *EventUseCase) SetPeopleLog(fn func(ctx context.Context, eventID uuid.UUID, entry PeopleLogEntry) error) {
-	u.peopleLog = fn
-}
-
-func (u *EventUseCase) logPeople(ctx context.Context, eventID uuid.UUID, entry PeopleLogEntry) error {
-	if u.peopleLog == nil {
-		return nil
-	}
-	if err := u.peopleLog(ctx, eventID, entry); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to write the log of actions").Err()
-	}
-	return nil
-}
-
-// staffInTransaction says whether the person is event staff, looking on the repository of the transaction.
-func staffInTransaction(ctx context.Context, repo IRepository, eventID, userID uuid.UUID) (bool, error) {
-	_, err := eventManagerRepo.New(repo).Get(ctx, eventID, userID)
-	if err == nil {
-		return true, nil
-	}
-	if errors.Is(err, eventManagerModel.ErrEventManagerNotFound.Err()) || repositoryTools.IsObjectNotFoundError(err) || errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	return false, model.ErrPlatform.WithError(err).WithMessage("Failed to check event staff membership").Err()
-}
 
 // ReplaceMemberInput is the person who takes the place: the account is found or made by the address, as in an invitation.
 type ReplaceMemberInput struct {
@@ -201,7 +154,7 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 	if user.Status != userModel.UserStatusActive && user.Status != userModel.UserStatusIncomplete {
 		return ReplaceMemberResult{}, participantModel.ErrInvitationRequired.Err()
 	}
-	if staff, staffErr := staffInTransaction(txCtx, txRepo, eventID, user.ID); staffErr != nil {
+	if staff, staffErr := lockedIsStaff(txCtx, txRepo, eventID, user.ID); staffErr != nil {
 		return ReplaceMemberResult{}, staffErr
 	} else if staff {
 		return ReplaceMemberResult{}, registerError(ReasonStaff)
@@ -234,10 +187,11 @@ func (u *EventUseCase) ReplaceTeamMember(ctx context.Context, eventID, teamID, o
 	if err = u.requestLabAccessSyncInTransaction(txCtx, txRepo, teamID, time.Now()); err != nil {
 		return ReplaceMemberResult{}, err
 	}
-	if err = u.logPeople(txCtx, eventID, PeopleLogEntry{
-		Action: PeopleActionReplaced, ObjectType: "participant", ObjectID: oldUserID,
-		Before: map[string]any{"team_id": teamID.String(), "captain": wasCaptain},
-		After:  map[string]any{"replaced_by": user.ID.String(), "left_event": formed},
+	// Ids only: never a name or an address.
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, ActorID: by, Action: eventJournalModel.ActionParticipantReplaced,
+		ObjectType: eventJournalModel.ObjectParticipant, ObjectID: oldUserID,
+		Before: eventJournalModel.Facts{"user_id": oldUserID.String(), "team_id": teamID.String(), "captain": wasCaptain},
+		After:  eventJournalModel.Facts{"user_id": user.ID.String(), "captain": wasCaptain, "left_event": formed, "accept_now": in.AcceptNow},
 	}); err != nil {
 		return ReplaceMemberResult{}, err
 	}

@@ -119,8 +119,10 @@ type solutionAttemptResponse struct {
 	DecisionReason   *string    `json:"DecisionReason"`
 	DecidedBy        *uuid.UUID `json:"DecidedBy"`
 	DecidedAt        *time.Time `json:"DecidedAt"`
-	Correct          bool       `json:"Correct"`
-	ReceivedAt       time.Time  `json:"ReceivedAt"`
+	// DecisionID is the latest verdict (null while there is none): send it back as SeenDecisionID when deciding.
+	DecisionID *uuid.UUID `json:"DecisionID"`
+	Correct    bool       `json:"Correct"`
+	ReceivedAt time.Time  `json:"ReceivedAt"`
 	// Points the attempt brought: set only on the attempt that solved the task.
 	Points *int32 `json:"Points"`
 	// AttemptsAllowed is the task's flag attempt limit for the team (null = unlimited); AttemptsUsed its wrong
@@ -131,12 +133,23 @@ type solutionAttemptResponse struct {
 	// reviewer: filter reviewPending=true). Accept or reject it with the decision of the attempt.
 	Reviewed      bool `json:"Reviewed"`
 	ReviewPending bool `json:"ReviewPending"`
+	// QuestionText is, for a reviewed answer, the text of the question as the participant reads it (an editor document, no
+	// answers) and BigTaskName the name of its big task; both are null for other answers.
+	QuestionText json.RawMessage `json:"QuestionText" swaggertype:"object"`
+	BigTaskName  *string         `json:"BigTaskName"`
 }
 
 // toSolutionAttemptResponse leaves Answer and ExpectedFlag null for callers
 // who may not see them (event viewers).
 func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers bool) solutionAttemptResponse {
-	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
+	out := solutionAttemptResponse{ID: v.ID, EventTeamID: v.EventTeamID, TeamName: v.TeamName, TeamChallengeID: v.TeamChallengeID, EventChallengeID: v.EventChallengeID, ChallengeName: v.ChallengeName, EventExerciseID: v.EventExerciseID, UserID: v.UserID, ParticipantName: v.ParticipantName, AutomaticCorrect: v.AutomaticCorrect, Decision: v.Decision.String(), DecisionReason: v.DecisionReason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, DecisionID: v.DecisionID, Correct: v.Correct, ReceivedAt: v.ReceivedAt, Points: v.Points, AttemptsAllowed: v.AttemptsAllowed, AttemptsUsed: v.AttemptsUsed, Reviewed: v.Reviewed, ReviewPending: v.ReviewPending}
+	if v.Reviewed {
+		if v.QuestionText != "" {
+			out.QuestionText = json.RawMessage(v.QuestionText)
+		}
+		name := v.BigTaskName
+		out.BigTaskName = &name
+	}
 	if withAnswers {
 		answer, expected := v.Answer, v.ExpectedFlag
 		out.Answer, out.ExpectedFlag = &answer, &expected
@@ -149,20 +162,29 @@ func toSolutionAttemptResponse(v eventUseCase.SolutionAttemptView, withAnswers b
 
 type decideSolutionAttemptRequest struct {
 	Decision string `json:"Decision"`
-	Reason   string `json:"Reason"`
+	// Reason is required, at most 1000 characters. When a reviewed answer is returned (Decision rejected) the team reads it
+	// on its board (ReviewReturnReason), so the form says so; for an answer that was accepted before (an annulment) it
+	// stays internal.
+	Reason string `json:"Reason" maxLength:"1000"`
+	// SeenDecisionID is the DecisionID of the answer as the person saw it (the nil id when it had none). Another verdict
+	// now makes the request fail with 409 ("already decided"; the error says by whom and when). Left out, a reviewed
+	// answer must still have no verdict and any other answer is not checked.
+	SeenDecisionID *uuid.UUID `json:"SeenDecisionID"`
 }
 
 type solutionAttemptDecisionResponse struct {
 	AttemptID uuid.UUID `json:"AttemptID"`
-	Decision  string    `json:"Decision"`
-	Reason    string    `json:"Reason"`
-	DecidedBy uuid.UUID `json:"DecidedBy"`
-	DecidedAt time.Time `json:"DecidedAt"`
-	Correct   bool      `json:"Correct"`
+	// DecisionID is the verdict just given: the next decision of the answer says it saw this one.
+	DecisionID uuid.UUID `json:"DecisionID"`
+	Decision   string    `json:"Decision"`
+	Reason     string    `json:"Reason"`
+	DecidedBy  uuid.UUID `json:"DecidedBy"`
+	DecidedAt  time.Time `json:"DecidedAt"`
+	Correct    bool      `json:"Correct"`
 }
 
 func toSolutionAttemptDecisionResponse(v eventUseCase.SolutionAttemptDecisionView) solutionAttemptDecisionResponse {
-	return solutionAttemptDecisionResponse{AttemptID: v.AttemptID, Decision: v.Decision.String(), Reason: v.Reason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct}
+	return solutionAttemptDecisionResponse{AttemptID: v.AttemptID, DecisionID: v.DecisionID, Decision: v.Decision.String(), Reason: v.Reason, DecidedBy: v.DecidedBy, DecidedAt: v.DecidedAt, Correct: v.Correct}
 }
 
 func toEventManagerResponse(v eventUseCase.EventManagerView) eventManagerResponse {
@@ -179,6 +201,14 @@ type lifecycleResponse struct {
 	Status         string                     `json:"Status"`
 	UpdatedAt      time.Time                  `json:"UpdatedAt"`
 	Infrastructure infrastructurePlanResponse `json:"Infrastructure"`
+	// StartMode: 0 by the schedule, 1 by the button. StartAt is the real start once StartedAt is set (the press); the
+	// plan is kept in PlannedStartAt / PlannedFinishAt. ReadyBy is when the machines must be ready (null: the start).
+	StartMode        int16      `json:"StartMode"`
+	StartedAt        *time.Time `json:"StartedAt"`
+	PlannedStartAt   *time.Time `json:"PlannedStartAt"`
+	PlannedFinishAt  *time.Time `json:"PlannedFinishAt"`
+	CountdownSeconds int        `json:"CountdownSeconds"`
+	ReadyBy          *time.Time `json:"ReadyBy"`
 	// ReservationShortenedTo is set only in the answer to a schedule change that ended the event's reservation
 	// earlier (the withdrawal is before the old end): the new end of the reservation, where the labs are stopped and
 	// deleted. RunningLabs is how many labs ran at that moment. The UI confirms before saving.
@@ -200,6 +230,10 @@ type updateLifecycleRequest struct {
 	StartAt    time.Time  `json:"StartAt"`
 	FinishAt   *time.Time `json:"FinishAt"`
 	WithdrawAt *time.Time `json:"WithdrawAt"`
+	// StartMode, CountdownSeconds and ReadyBy are optional: left out they keep their value; ReadyBy null clears it.
+	StartMode        *int16                    `json:"StartMode"`
+	CountdownSeconds *int                      `json:"CountdownSeconds"`
+	ReadyBy          eventUseCase.OptionalTime `json:"ReadyBy" swaggertype:"string"`
 }
 
 type participantFormResponse struct {
@@ -209,9 +243,11 @@ type participantFormResponse struct {
 	Document eventContentModel.Document `json:"Document"`
 	// RequireExisting/BlockSubmissions: the policy for people who answered
 	// before a required field was added; Answered counts them.
-	RequireExisting  bool  `json:"RequireExisting"`
-	BlockSubmissions bool  `json:"BlockSubmissions"`
-	Answered         int64 `json:"Answered"`
+	// SensitiveRetentionDays: the days after the event the answers to sensitive questions are kept (0: none asked).
+	SensitiveRetentionDays int   `json:"SensitiveRetentionDays"`
+	RequireExisting        bool  `json:"RequireExisting"`
+	BlockSubmissions       bool  `json:"BlockSubmissions"`
+	Answered               int64 `json:"Answered"`
 }
 type configureParticipantFormRequest struct {
 	Enabled  bool                       `json:"Enabled"`
@@ -253,6 +289,11 @@ type assignEventFormRequest struct {
 	Rule          eventFormModel.Assignment `json:"Rule"`
 	IncludeFuture bool                      `json:"IncludeFuture"`
 	Enabled       bool                      `json:"Enabled"`
+	// BlocksEnabled: omitted means by the state of the event (not while it runs).
+	BlocksEnabled *bool `json:"BlocksEnabled"`
+	// ForExisting: the people who have already passed the moment of a rule of a signal trigger get it now; omitted means yes,
+	// false reaches only those who come later.
+	ForExisting *bool `json:"ForExisting"`
 }
 
 // eventFormAssignmentSwaggerRequest keeps selector/gate polymorphism opaque
@@ -261,6 +302,19 @@ type eventFormAssignmentSwaggerRequest struct {
 	Rule          any  `json:"Rule"`
 	IncludeFuture bool `json:"IncludeFuture"`
 	Enabled       bool `json:"Enabled"`
+}
+
+type setFormAssignmentBlocksRequest struct {
+	Enabled        bool `json:"Enabled"`
+	ExpectedPeople int  `json:"ExpectedPeople"`
+}
+
+type setFormAssignmentRemindRequest struct {
+	Enabled bool `json:"Enabled"`
+}
+
+type reviewFormDeliveryRequest struct {
+	Reason string `json:"Reason"`
 }
 
 type scoringProfileResponse struct {
@@ -339,6 +393,8 @@ func toLifecycleResponse(v eventUseCase.EventLifecycleView) lifecycleResponse {
 
 		ReservationShortenedTo: v.ReservationShortenedTo,
 		RunningLabs:            v.RunningLabs,
+		StartMode:              int16(v.StartMode), StartedAt: v.StartedAt, PlannedStartAt: v.PlannedStartAt, PlannedFinishAt: v.PlannedFinishAt,
+		CountdownSeconds: v.CountdownSeconds, ReadyBy: v.ReadyBy,
 	}
 	if v.Configured {
 		result.PublishAt = &v.PublishAt
@@ -358,6 +414,7 @@ func (r updateLifecycleRequest) toInput() eventUseCase.UpdateLifecycleInput {
 		StartAt:    r.StartAt,
 		FinishAt:   r.FinishAt,
 		WithdrawAt: r.WithdrawAt,
+		StartMode:  startModePtr(r.StartMode), CountdownSeconds: r.CountdownSeconds, ReadyBy: r.ReadyBy,
 	}
 }
 
@@ -367,7 +424,7 @@ func (r configureParticipantFormRequest) toInput() eventUseCase.ConfigurePartici
 }
 func toParticipantFormResponse(v eventUseCase.ParticipantFormView) participantFormResponse {
 	return participantFormResponse{Version: v.Version, Enabled: v.Enabled, Required: v.Required, Document: v.Document,
-		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered}
+		RequireExisting: v.RequireExisting, BlockSubmissions: v.BlockSubmissions, Answered: v.Answered, SensitiveRetentionDays: v.SensitiveRetentionDays}
 }
 func toParticipantFormAnswerResponse(v eventUseCase.ParticipantFormAnswerView) participantFormAnswerResponse {
 	return participantFormAnswerResponse{UserID: v.UserID, Name: v.Name, Email: v.Email, FormVersion: v.FormVersion, Answers: v.Answers, Document: v.Document, SubmittedAt: v.SubmittedAt}
@@ -377,7 +434,7 @@ func (r createEventFormRequest) toInput() eventUseCase.CreateEventFormInput {
 	return eventUseCase.CreateEventFormInput{Title: r.Title, Enabled: r.Enabled, Required: r.Required, Document: r.Document}
 }
 func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignmentInput {
-	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled}
+	return eventUseCase.CreateEventFormAssignmentInput{Rule: r.Rule, IncludeFuture: r.IncludeFuture, Enabled: r.Enabled, BlocksEnabled: r.BlocksEnabled, ForExisting: r.ForExisting}
 }
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {
@@ -436,7 +493,9 @@ type configResponse struct {
 	MaxTeams               *int32          `json:"MaxTeams"`
 	AllowPseudonyms        bool            `json:"AllowPseudonyms"`
 	ShowDifficulty         bool            `json:"ShowDifficulty"`
-	HintsDisabled          bool            `json:"HintsDisabled"`
+	// BoardView: how the participant board is drawn: list | tiles.
+	BoardView     string `json:"BoardView"`
+	HintsDisabled bool   `json:"HintsDisabled"`
 	// HintChargeMode: reward (A, default) | balance (B).
 	HintChargeMode string `json:"HintChargeMode"`
 	// MaxFlagAttempts: wrong flag submissions allowed per team and task; null = unlimited. A task may override it.
@@ -475,6 +534,8 @@ type updateConfigRequest struct {
 	MaxTeams               *int32 `json:"MaxTeams"`
 	// AllowPseudonyms omitted keeps the current value.
 	AllowPseudonyms *bool `json:"AllowPseudonyms"`
+	// BoardView omitted keeps the current value: list | tiles.
+	BoardView *string `json:"BoardView"`
 	// ShowDifficulty / HintsDisabled omitted keep the current value.
 	ShowDifficulty *bool `json:"ShowDifficulty"`
 	HintsDisabled  *bool `json:"HintsDisabled"`
@@ -517,12 +578,17 @@ type participantResponse struct {
 	DecidedAt                     *time.Time     `json:"DecidedAt"`
 	Answers                       map[string]any `json:"Answers"`
 	FieldsMissing                 int32          `json:"FieldsMissing"`
+	// InvitationMail: none, waiting, accepted (our mail server took it), deferred, failed or unknown (the record of the mail is gone); "" when the row is not a pending invitation.
+	InvitationMail string `json:"InvitationMail"`
 }
 
 type participantCountsResponse struct {
 	Participants int64 `json:"Participants"`
 	Applications int64 `json:"Applications"`
 	Invitations  int64 `json:"Invitations"`
+	// NotRegistered: invited people whose account was never set up; MailFailed: invitations whose mail failed.
+	NotRegistered int64 `json:"NotRegistered"`
+	MailFailed    int64 `json:"MailFailed"`
 }
 
 // participantsPageResponse is the cursor page plus the moderation tab counters.
@@ -575,6 +641,8 @@ type teamResponse struct {
 	// Formed: the roster is closed for good (FormedAt says when).
 	Formed   bool       `json:"Formed"`
 	FormedAt *time.Time `json:"FormedAt"`
+	// Standing: "suspended" or "excluded" when the jury decided so; empty otherwise. Organisers only.
+	Standing string `json:"Standing"`
 }
 
 type teamProfileResponse struct {
@@ -584,6 +652,8 @@ type teamProfileResponse struct {
 
 type setTeamHiddenRequest struct {
 	Hidden bool `json:"Hidden"`
+	// Reason is optional and kept in the event journal (up to 1000 characters).
+	Reason string `json:"Reason"`
 }
 
 type setTeamAdmissionRequest struct {
@@ -640,11 +710,13 @@ type eventExerciseResponse struct {
 	StageID *uuid.UUID `json:"StageID"`
 	// SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
 	// comes after) are the place of the big task in the event.
-	SortOrder int32       `json:"SortOrder"`
-	OpenMode  int16       `json:"OpenMode"`
-	OpenAt    *time.Time  `json:"OpenAt"`
-	CloseAt   *time.Time  `json:"CloseAt"`
-	After     []uuid.UUID `json:"After"`
+	SortOrder int32      `json:"SortOrder"`
+	OpenMode  int16      `json:"OpenMode"`
+	OpenAt    *time.Time `json:"OpenAt"`
+	CloseAt   *time.Time `json:"CloseAt"`
+	// OpenedAt is the moment the button of the big task was pressed (by the clock of the database); null until then.
+	OpenedAt *time.Time  `json:"OpenedAt" extensions:"x-nullable"`
+	After    []uuid.UUID `json:"After"`
 	// Narrative is the cover and the story of the pinned version.
 	Narrative eventNarrativeResponse `json:"Narrative"`
 	// W4: version N is the catalog version ordinal, not the event revision.
@@ -934,6 +1006,7 @@ func toConfigResponse(v eventUseCase.EventConfigView) configResponse {
 		MaxTeams:               v.MaxTeams,
 		AllowPseudonyms:        v.AllowPseudonyms,
 		ShowDifficulty:         v.ShowDifficulty,
+		BoardView:              v.BoardView.String(),
 		HintsDisabled:          v.HintsDisabled,
 		HintChargeMode:         HintChargeModeName(v.HintChargeMode),
 		MaxFlagAttempts:        v.MaxFlagAttempts,
@@ -967,6 +1040,7 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		AllowPseudonyms:        r.AllowPseudonyms,
 		ShowDifficulty:         r.ShowDifficulty,
 		HintsDisabled:          r.HintsDisabled,
+		BoardView:              parseBoardView(r.BoardView),
 		HintChargeMode:         parseHintChargeMode(r.HintChargeMode),
 		MaxFlagAttempts:        r.MaxFlagAttempts,
 		ShowStartCountdown:     r.ShowStartCountdown,
@@ -976,6 +1050,18 @@ func (r updateConfigRequest) toInput() eventUseCase.UpdateConfigInput {
 		TaskRevealMode:         parseTaskRevealMode(r.TaskRevealMode),
 		LabPolicy:              r.LabPolicy.toInput(),
 	}
+}
+
+// parseBoardView: nil keeps the current view; an unknown name becomes an invalid view the domain rejects.
+func parseBoardView(name *string) *eventConfigModel.BoardView {
+	if name == nil {
+		return nil
+	}
+	view, ok := eventConfigModel.ParseBoardView(*name)
+	if !ok {
+		view = eventConfigModel.BoardView(-1)
+	}
+	return &view
 }
 
 // parseTaskRevealMode: nil keeps the current mode; an unknown name is passed on for the domain to reject.
@@ -1033,6 +1119,7 @@ func toParticipantResponse(v eventUseCase.ParticipantView) participantResponse {
 		DecidedAt:                     v.DecidedAt,
 		Answers:                       v.Answers,
 		FieldsMissing:                 v.FieldsMissing,
+		InvitationMail:                v.InvitationMail,
 	}
 }
 
@@ -1063,7 +1150,7 @@ func toTeamResponse(v eventUseCase.TeamView) teamResponse {
 	return teamResponse{
 		ID: v.ID, Name: v.Name, CaptainID: v.CaptainID, Hidden: v.Hidden, MemberCount: v.MemberCount, ExtraFields: extra, FieldsMissing: v.FieldsMissing, CreatedAt: v.CreatedAt,
 		Members: members, PendingInvitations: invitations, Admitted: v.Admitted, AdmittedManually: v.AdmittedManually, MinTeamSize: v.MinTeamSize,
-		CaptainPending: v.CaptainPending, Formed: v.Formed, FormedAt: v.FormedAt,
+		CaptainPending: v.CaptainPending, Formed: v.Formed, FormedAt: v.FormedAt, Standing: v.Standing,
 	}
 }
 
@@ -1113,7 +1200,7 @@ func (r updateEventChallengeRelationsRequest) toInput() eventUseCase.UpdateEvent
 
 func toEventExerciseResponse(v eventUseCase.EventExerciseView) eventExerciseResponse {
 	out := eventExerciseResponse{ID: v.ID, ExerciseID: v.ExerciseID, ExerciseName: v.ExerciseName, ExerciseVersionID: v.ExerciseVersionID, VariantMode: int16(v.VariantMode), FixedVariantIndex: v.FixedVariantIndex, Revision: v.Revision, Status: int16(v.Status), ReplacesID: v.ReplacesID, SupersededAt: v.SupersededAt, DetachedAt: v.DetachedAt, CreatedAt: v.CreatedAt, StageID: v.StageID,
-		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, After: append([]uuid.UUID{}, v.After...),
+		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, OpenedAt: v.OpenedAt, After: append([]uuid.UUID{}, v.After...),
 		Narrative: eventNarrativeResponse{CoverFileID: v.Narrative.CoverFileID, Story: v.Narrative.Story},
 		Scope:     v.Scope, VersionNumber: v.VersionNumber, LatestVersionID: v.LatestVersionID, LatestVersionNumber: v.LatestVersionNumber, UpdateAvailable: v.UpdateAvailable,
 		Infrastructure: v.Infrastructure, UsesConsole: v.UsesConsole, VariantCount: v.VariantCount, ChallengeCount: v.ChallengeCount, PublishedCount: v.PublishedCount, HasAttempts: v.HasAttempts,

@@ -45,6 +45,10 @@ type UpdateLifecycleInput struct {
 	StartAt    time.Time
 	FinishAt   *time.Time
 	WithdrawAt *time.Time
+	// StartMode, CountdownSeconds and ReadyBy are the start by the button: left out they keep their value.
+	StartMode        *eventModel.StartMode
+	CountdownSeconds *int
+	ReadyBy          OptionalTime
 }
 
 type ConfigureParticipantFormInput struct {
@@ -76,9 +80,17 @@ type CreateEventFormInput struct {
 }
 
 type CreateEventFormAssignmentInput struct {
-	Rule          eventFormModel.Assignment
+	Rule eventFormModel.Assignment
+	// IncludeFuture: a manual or timed rule also reaches the people who come in after it was made (a rule of a signal trigger
+	// always does: it fires for each person who passes its moment).
 	IncludeFuture bool
 	Enabled       bool
+	// ForExisting: the people who have already passed the moment of a rule of a signal trigger (registered, applied, approved)
+	// get it when it is made. Nil means yes; false is the wish to reach only those who come later.
+	ForExisting *bool
+	// BlocksEnabled: nil means by the state of the event: a requirement made while the event runs does not block until the
+	// organizer switches it on (see SetEventFormAssignmentBlocks); before that it blocks from the start.
+	BlocksEnabled *bool
 }
 
 type SubmitEventFormResponseInput struct {
@@ -129,6 +141,8 @@ type UpdateConfigInput struct {
 	MaxTeams               *int32
 	// AllowPseudonyms nil keeps the current value (older clients omit it).
 	AllowPseudonyms *bool
+	// BoardView nil keeps the current value: how the participant board is drawn (list or tiles).
+	BoardView *eventConfigModel.BoardView
 	// ShowDifficulty / HintsDisabled nil keep the current value.
 	ShowDifficulty *bool
 	HintsDisabled  *bool
@@ -254,6 +268,10 @@ type DecideSolutionAttemptInput struct {
 	Decision  challengeAttemptModel.Decision
 	Reason    string
 	DecidedBy uuid.UUID
+	// SeenDecisionID is the latest verdict the person saw when he decided (uuid.Nil: he saw none). When another verdict
+	// stands now, the decision is refused with ErrAttemptAlreadyDecided. Left out (nil), a reviewed answer is expected to
+	// have no verdict yet and any other answer is not checked.
+	SeenDecisionID *uuid.UUID
 }
 
 type AttachExerciseInput struct {
@@ -294,6 +312,18 @@ func (o OptionalLimit) Or(fallback *int32) *int32 {
 		return fallback
 	}
 	return o.Value
+}
+
+// OptionalTime is a nullable time that tells "not sent" from "sent as null".
+type OptionalTime struct {
+	Set   bool
+	Value *time.Time
+}
+
+// UnmarshalJSON marks the value as sent; null leaves Value nil.
+func (o *OptionalTime) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	return json.Unmarshal(data, &o.Value)
 }
 
 // HintCostInput overrides (Cost) or resets (nil) one hint's cost.

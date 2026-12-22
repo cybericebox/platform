@@ -62,8 +62,40 @@ func (h *Handler) publicPage(ctx *gin.Context) {
 		response.AbortWithError(ctx, err)
 		return
 	}
-	if page.Page.Visibility != eventContentModel.PageVisibilityPublic {
+	// The answer carries a personal field (AwaitsConfirmation): a signed-in caller's answer is never shared, and a shared
+	// cache must not hand a guest's answer to a signed-in person.
+	ctx.Writer.Header().Add("Vary", "Cookie, Authorization")
+	if page.Page.Visibility != eventContentModel.PageVisibilityPublic || contentAccess(ctx).UserID != nil {
 		ctx.Header("Cache-Control", "private, no-store")
 	}
 	response.AbortWithData(ctx, toPublicEventPageResponse(page))
+}
+
+// resultsBlock godoc
+// @Summary Read the screen a results block of a visible page shows
+// @Description The event identity, the published layout of the block's screen and the stages: what draws it. The results themselves are read with GET /events/{id}/results?page={slug}&block={blockID}. A page or a block the reader may not see is a plain not-found; the screen link is never part of the answer.
+// @Tags events-self
+// @Produce json
+// @Param id path string true "event ID"
+// @Param slug path string true "page slug"
+// @Param blockID path string true "results block ID"
+// @Success 200 {object} response.Response{data=liveScreenResponse}
+// @Router /events/{id}/content/pages/{slug}/results/{blockID} [get]
+func (h *Handler) resultsBlock(ctx *gin.Context) {
+	eventID, ok := eventIDFromPath(ctx)
+	if !ok {
+		return
+	}
+	view, err := h.useCase.ResultsBlockScreen(ctx, eventID, eventUseCase.ResultsBlockRef{Slug: ctx.Param("slug"), BlockID: ctx.Param("blockID")}, resultsAccess(ctx, eventID))
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	out, err := toLiveScreenResponse(view)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	response.AbortWithData(ctx, out)
 }

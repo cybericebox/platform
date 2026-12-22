@@ -9,6 +9,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // SetEventInfrastructure lets a platform administrator change the event's
@@ -37,6 +38,9 @@ func (u *EventUseCase) SetEventInfrastructure(ctx context.Context, id uuid.UUID,
 			return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to count infrastructure sets").Err()
 		}
 	}
+	if err = eventModel.CheckExpectedVersion(ctx, e.UpdatedAt); err != nil {
+		return EventView{}, err
+	}
 	expected := e.UpdatedAt
 	if err = e.SetInfrastructureAllowed(allowed, attached, by, now); err != nil {
 		return EventView{}, err
@@ -44,9 +48,20 @@ func (u *EventUseCase) SetEventInfrastructure(ctx context.Context, id uuid.UUID,
 	if e.UpdatedAt.Equal(expected) {
 		return toEventView(e, now), nil
 	}
-	affected, err := u.events.UpdateInfrastructure(ctx, e, expected)
-	if err != nil {
-		return EventView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to update event infrastructure").Err()
+	var affected int64
+	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
+		var updateErr error
+		if affected, updateErr = tx.events.UpdateInfrastructure(txCtx, e, expected); updateErr != nil {
+			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event infrastructure").Err()
+		}
+		if affected == 0 {
+			return nil
+		}
+		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: id, ActorID: by, Action: eventJournalModel.ActionInfrastructureAllowed,
+			ObjectType: eventJournalModel.ObjectEvent, ObjectID: id,
+			Before: eventJournalModel.Facts{"infrastructure_allowed": !allowed}, After: eventJournalModel.Facts{"infrastructure_allowed": allowed}})
+	}); err != nil {
+		return EventView{}, err
 	}
 	if affected == 0 {
 		if _, err = u.events.GetByID(ctx, id); err != nil {

@@ -57,11 +57,10 @@ const exportUserFlagAttempts = `-- name: ExportUserFlagAttempts :many
 SELECT a.id,
        e.id                                            AS event_id,
        e.name                                          AS event_name,
-       COALESCE(t.name, '')::text                      AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        COALESCE(ec.snapshot ->> 'name', '')::text      AS challenge_name,
        a.answer,
        a.correct,
-       a.practice,
        a.received_at,
        a.ip
 FROM challenge_attempts a
@@ -82,7 +81,6 @@ type ExportUserFlagAttemptsRow struct {
 	ChallengeName string      `json:"challenge_name"`
 	Answer        string      `json:"answer"`
 	Correct       bool        `json:"correct"`
-	Practice      bool        `json:"practice"`
 	ReceivedAt    time.Time   `json:"received_at"`
 	Ip            pgtype.Text `json:"ip"`
 }
@@ -104,7 +102,6 @@ func (q *Queries) ExportUserFlagAttempts(ctx context.Context, userID uuid.UUID) 
 			&i.ChallengeName,
 			&i.Answer,
 			&i.Correct,
-			&i.Practice,
 			&i.ReceivedAt,
 			&i.Ip,
 		); err != nil {
@@ -255,7 +252,7 @@ SELECT e.id                                  AS event_id,
        p.invited,
        p.invited_to_team,
        p.invitation_sent_at,
-       COALESCE(t.name, '')::text            AS team_name,
+       COALESCE(event_team_public_name(t.individual, t.event_id, t.captain_id, t.name), '')::text AS team_name,
        COALESCE(it.name, '')::text           AS invited_team_name,
        p.team_role,
        COALESCE(t.captain_id = p.user_id, false)::boolean AS is_captain,

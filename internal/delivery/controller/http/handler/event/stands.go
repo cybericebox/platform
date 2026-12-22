@@ -252,6 +252,7 @@ func (h *Handler) getStands(ctx *gin.Context) {
 // @Param id path string true "event ID"
 // @Param body body standSettingsRequest true "stand schedule"
 // @Success 200 {object} response.Response{data=standsResponse}
+// @Param If-Match header string false "The version read: the ETag of the matching read. Another version answers 409 (the event was modified); without it nothing is checked."
 // @Router /events/{id}/manage/labs/settings [put]
 func (h *Handler) updateStandSettings(ctx *gin.Context) {
 	eventID, ok := parseEventID(ctx)

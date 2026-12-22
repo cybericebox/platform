@@ -17,6 +17,7 @@ import (
 // L17: the event id is the caller's; only someone who has a participant row on that event leaves a trace on it.
 func TestTouchParticipantPresence_OnlyForParticipantsOfTheEvent(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 

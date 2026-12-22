@@ -22,6 +22,16 @@ type readinessResponse struct {
 	StandsReady      int  `json:"StandsReady"`
 	// Stands are the stands that are not ready, with their labs (Status, Reason, WaitReason, WaitSince).
 	Stands []standTeamResponse `json:"Stands"`
+	// ShortFlags are the sets with a flag drawn from fewer than 2^40 values: the fair play rule of the foreign flag does not judge them. A note, not a blocker.
+	ShortFlags []readinessShortFlagResponse `json:"ShortFlags"`
+}
+
+type readinessShortFlagResponse struct {
+	EventExerciseID uuid.UUID `json:"EventExerciseID"`
+	ExerciseID      uuid.UUID `json:"ExerciseID"`
+	Name            string    `json:"Name"`
+	// Bits is the bit length of the smallest flag space of the set (below 41 means fewer than 2^40 values).
+	Bits int `json:"Bits"`
 }
 
 type readinessTaskResponse struct {
@@ -58,6 +68,10 @@ func (h *Handler) getReadiness(ctx *gin.Context) {
 		StandsTotal:      view.StandsTotal,
 		StandsReady:      view.StandsReady,
 		Stands:           make([]standTeamResponse, 0, len(view.Stands)),
+		ShortFlags:       make([]readinessShortFlagResponse, 0, len(view.ShortFlags)),
+	}
+	for _, item := range view.ShortFlags {
+		out.ShortFlags = append(out.ShortFlags, readinessShortFlagResponse{EventExerciseID: item.EventExerciseID, ExerciseID: item.ExerciseID, Name: item.Name, Bits: item.Bits})
 	}
 	for _, task := range view.UnpublishedTasks {
 		out.UnpublishedTasks = append(

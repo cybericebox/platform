@@ -55,7 +55,7 @@ WITH scoped AS (
                 WHEN NOT e.lifecycle_configured THEN 0
                 WHEN e.withdraw_at IS NOT NULL AND e.withdraw_at <= sqlc.arg(as_of)::timestamptz THEN 4
                 WHEN sqlc.arg(as_of)::timestamptz < e.publish_at THEN 0
-                WHEN sqlc.arg(as_of)::timestamptz < e.start_at THEN 1
+                WHEN NOT event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(as_of)::timestamptz) THEN 1
                 WHEN (e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)
                      OR (e.finish_at IS NOT NULL AND e.finish_at <= sqlc.arg(as_of)::timestamptz) THEN 3
                 ELSE 2

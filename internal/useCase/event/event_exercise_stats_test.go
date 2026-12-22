@@ -17,6 +17,7 @@ import (
 // without a variant has no count and no names, one without a difficulty no average.
 func TestListEventExercises_PinnedStats(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q})
 	eventID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().ListEventExerciseDetails(gomock.Any(), eventID).Return([]postgres.ListEventExerciseDetailsRow{

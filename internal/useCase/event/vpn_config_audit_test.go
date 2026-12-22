@@ -31,7 +31,7 @@ func TestParticipantVPNDownloadIsLogged(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "cfg"}, Infra: &earlyVPNInfra{}})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetEventParticipant(gomock.Any(), postgres.GetEventParticipantParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventParticipant{EventID: eventID, UserID: userID, Status: int16(participantModel.StatusApproved), TeamID: uuid.NullUUID{UUID: teamID, Valid: true}}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
@@ -45,7 +45,7 @@ func TestModeratorVPNDownloadIsLogged(t *testing.T) {
 	q := newFormGateMock(gomock.NewController(t))
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, VPN: &recordingVPNStore{config: "cfg"}, Infra: &earlyVPNInfra{}})
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
-	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, InfrastructureAllowed: true}, nil)
+	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(vpnEvent(eventID, true), nil)
 	q.EXPECT().GetModeratorsTeam(gomock.Any(), eventID).Return(postgres.EventTeam{ID: teamID, EventID: eventID, Moderators: true}, nil)
 	q.EXPECT().GetEventTeamLabGroup(gomock.Any(), teamID).Return(readyVPNGroup(eventID, teamID), nil)
 	expectVPNDownloadLogged(q, eventID, userID, "moderator")
@@ -136,7 +136,9 @@ func TestDemotingAModeratorToViewerDropsTheLabClient(t *testing.T) {
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
 	q.EXPECT().GetUserByID(gomock.Any(), userID).Return(postgres.User{ID: userID, Role: "user"}, nil)
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
+	// Looked at before the transaction and again inside it, under the lock of the person.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
+	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventManager(gomock.Any(), postgres.GetEventManagerParams{EventID: eventID, UserID: userID}).
 		Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleManager), CreatedAt: now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "t", Name: "n", AvailableFrom: now}, nil)
@@ -158,7 +160,9 @@ func TestPromotingOrKeepingARoleKeepsTheLabClient(t *testing.T) {
 	})
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	now := time.Now()
-	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows)
+	// Looked at before the transaction and again inside it, under the lock of the person.
+	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)
+	q.EXPECT().LockEventUserAccess(gomock.Any(), gomock.Any()).Return(nil)
 	q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{EventID: eventID, UserID: userID, Role: int16(eventManagerModel.RoleViewer), CreatedAt: now}, nil)
 	q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(postgres.Event{ID: eventID, Tag: "t", Name: "n", AvailableFrom: now}, nil)
 	q.EXPECT().UpsertEventManager(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, a postgres.UpsertEventManagerParams) (postgres.EventManager, error) {

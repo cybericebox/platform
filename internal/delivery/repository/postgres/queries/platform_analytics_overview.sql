@@ -54,7 +54,7 @@ FROM (SELECT created_at,
                   WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
                   WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
                   WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-                  WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+                  WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
                   WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
                     OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
                   ELSE 'started' END AS st

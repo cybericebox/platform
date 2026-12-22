@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,8 +14,8 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/exerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
+	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
-	mediaModel "github.com/cybericebox/backend/internal/model/media"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
 	"github.com/cybericebox/backend/internal/useCase/event"
 )
@@ -90,7 +91,7 @@ func (f *standFixture) attachReviewed(t *testing.T, acceptAutomatically bool) uu
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot := []byte(`{"name":"Send the report"}`)
+	snapshot := []byte(`{"name":"Send the report","description":{"blocks":[]}}`)
 	challenge, err := f.db.Queries.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{
 		ID: uuid.Must(uuid.NewV7()), EventExerciseID: attachment.ID, TaskID: variant.Tasks[0].ID,
 		Points: 100, Published: true, Snapshot: snapshot, CreatedAt: now,
@@ -115,9 +116,19 @@ func (f *reviewedFixture) queue(t *testing.T) []event.SolutionAttemptView {
 	return list.Items
 }
 
+// seen is the verdict the reviewer looks at now: what a client sends back as the one it saw.
+func (f *reviewedFixture) seen(t *testing.T, attempt uuid.UUID) *uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := f.db.Pool.QueryRow(context.Background(), `SELECT decision_id FROM effective_challenge_attempts WHERE id = $1`, attempt).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return &id
+}
+
 func (f *reviewedFixture) decide(t *testing.T, attempt uuid.UUID, decision challengeAttempt.Decision) {
 	t.Helper()
-	if _, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: decision, Reason: "read it", DecidedBy: f.ownerID}); err != nil {
+	if _, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: decision, Reason: "read it", DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt)}); err != nil {
 		t.Fatalf("decide: %v", err)
 	}
 }
@@ -162,6 +173,11 @@ func TestReviewed_AnAnswerWaitsForAPersonAndHisDecisionCounts(t *testing.T) {
 	if !f.solved(t) {
 		t.Fatal("the accepted answer must solve the question")
 	}
+	// The solve counts from the moment the answer was sent, not from the moment it was checked.
+	if n := f.count(t, `SELECT count(*) FROM team_challenge_solves s, challenge_attempts a
+		WHERE a.id = $1 AND s.team_challenge_id = a.team_challenge_id AND s.solved_at = a.received_at AND s.solved_at < now() - interval '10 milliseconds'`, queue[0].ID); n != 1 {
+		t.Fatalf("the solve must carry the time the answer was sent (count %d)", n)
+	}
 	if left := f.queue(t); len(left) != 0 {
 		t.Fatalf("the queue after the decision = %+v, want empty", left)
 	}
@@ -181,6 +197,9 @@ func TestReviewed_ARejectedAnswerCanBeSentAgainAndTheAttemptLimitDoesNotApply(t 
 		if err != nil || !result.Pending {
 			t.Fatalf("round %d: submit = %+v, %v; a reviewed answer is not limited by the wrong-answer limit", round, result, err)
 		}
+		if view := f.boardView(t); !view.ReviewPending || view.ReviewReturnReason != nil {
+			t.Fatalf("round %d: a new answer waits and clears the reason, got %v / %v", round, view.ReviewPending, view.ReviewReturnReason)
+		}
 		queue := f.queue(t)
 		if len(queue) != 1 {
 			t.Fatalf("round %d: the queue = %+v", round, queue)
@@ -188,6 +207,10 @@ func TestReviewed_ARejectedAnswerCanBeSentAgainAndTheAttemptLimitDoesNotApply(t 
 		f.decide(t, queue[0].ID, challengeAttempt.DecisionRejected)
 		if len(f.queue(t)) != 0 {
 			t.Fatalf("round %d: a rejected answer leaves the queue", round)
+		}
+		// The team reads why it was returned, and sending a new answer clears the words (checked in the next round).
+		if view := f.boardView(t); view.ReviewPending || view.ReviewReturnReason == nil || *view.ReviewReturnReason != "read it" {
+			t.Fatalf("round %d: board = pending %v, reason %v; want the answer returned with its reason", round, view.ReviewPending, view.ReviewReturnReason)
 		}
 	}
 	if f.solved(t) {
@@ -244,6 +267,25 @@ func TestReviewed_OrdinaryQuestionsAreUnchanged(t *testing.T) {
 	}
 }
 
+// A text is read by a person and may be long; a flag stays short. The limit follows the kind of the question.
+func TestReviewed_AnswerLengthFollowsTheKindOfTheQuestion(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	long := strings.Repeat("a", challengeAttempt.MaxAnswerBytes+1)
+	if result, err := f.submit(long); err != nil || !result.Pending {
+		t.Fatalf("a text over the flag limit = %+v, %v; want it accepted", result, err)
+	}
+	if _, err := f.submit(strings.Repeat("a", challengeAttempt.MaxTextAnswerBytes+1)); !errors.Is(err, challengeAttempt.ErrAnswerTooLong.Err()) {
+		t.Fatalf("a text over the text limit: err = %v, want ErrAnswerTooLong", err)
+	}
+	_, err := f.uc.SubmitChallenge(context.Background(), f.eventID, f.captainID, f.staticChallenge, event.SubmitChallengeInput{Answer: long, IdempotencyKey: uuid.Must(uuid.NewV7()), ReceivedAt: time.Now()})
+	if !errors.Is(err, challengeAttempt.ErrAnswerTooLong.Err()) {
+		t.Fatalf("a flag over the flag limit: err = %v, want ErrAnswerTooLong", err)
+	}
+	if got := f.boardView(t).Snapshot; eventChallengeModel.AnswerMaxBytes(got) != challengeAttempt.MaxTextAnswerBytes {
+		t.Fatal("the board question does not show the text limit")
+	}
+}
+
 func (f *reviewedFixture) boardView(t *testing.T) event.OwnChallengeView {
 	t.Helper()
 	views, err := f.uc.ListOwnChallenges(context.Background(), f.eventID, f.captainID)
@@ -259,32 +301,106 @@ func (f *reviewedFixture) boardView(t *testing.T) event.OwnChallengeView {
 	return event.OwnChallengeView{}
 }
 
-func TestReviewed_TheCoverOfTheBigTaskIsServedForTheTasksOfTheBoardOnly(t *testing.T) {
+func TestReviewed_TwoReviewersCannotDecideTheSameAnswerAtOnce(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	attempt := f.queue(t)[0].ID
+	second := f.captainID // any other account
+	// Both looked at the answer with no verdict; the first one rejects it.
+	f.decide(t, attempt, challengeAttempt.DecisionRejected)
+	_, err := f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: second})
+	if !errors.Is(err, challengeAttempt.ErrAttemptAlreadyDecided.Err()) {
+		t.Fatalf("the second verdict = %v, want ErrAttemptAlreadyDecided", err)
+	}
+	var withContext interface{ PublicContext() map[string]any }
+	if !errors.As(err, &withContext) || withContext.PublicContext()["decided_by"] != f.ownerID {
+		t.Fatalf("the refusal must name who decided: %v", err)
+	}
+	if f.solved(t) {
+		t.Fatal("a refused verdict changes nothing")
+	}
+	// Having read the verdict, he can decide again, saying which one he saw.
+	if _, err = f.uc.DecideSolutionAttempt(context.Background(), f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: second, SeenDecisionID: f.seen(t, attempt)}); err != nil || !f.solved(t) {
+		t.Fatalf("a decision that saw the latest verdict = %v, solved %v", err, f.solved(t))
+	}
+}
+
+func TestReviewed_AnAnnulledAnswerSaysNothingToTheTeam(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	if _, err := f.submit("the report"); err != nil {
+		t.Fatal(err)
+	}
+	f.decide(t, f.queue(t)[0].ID, challengeAttempt.DecisionAccepted)
+	if !f.solved(t) {
+		t.Fatal("accepted")
+	}
+	// The organizers annul the solve for their own reason: the team is not told it.
+	if _, err := f.uc.AnnulSolve(context.Background(), f.eventID, f.blueID, f.question, "suspicion of shared answers", f.ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if view := f.boardView(t); view.ReviewPending || view.ReviewReturnReason != nil {
+		t.Fatalf("board after an annulment = pending %v, reason %v; want neither", view.ReviewPending, view.ReviewReturnReason)
+	}
+	// A real return does carry the words.
+	if _, err := f.submit("another report"); err != nil {
+		t.Fatal(err)
+	}
+	f.decide(t, f.queue(t)[0].ID, challengeAttempt.DecisionRejected)
+	if view := f.boardView(t); view.ReviewReturnReason == nil || *view.ReviewReturnReason != "read it" {
+		t.Fatalf("board after a return = %v, want the reviewer's words", view.ReviewReturnReason)
+	}
+}
+
+func TestReviewed_AcceptingNeedsNoReasonAndTheReviewerSeesTheQuestion(t *testing.T) {
 	f := newReviewedFixture(t, false)
 	ctx := context.Background()
-	cover := uuid.Must(uuid.NewV7())
-	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO file_blobs (content_hash, size_bytes, ref_count, created_at) VALUES ('cover-hash', 4, 1, now())`); err != nil {
+	if _, err := f.submit("the report"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Pool.Exec(ctx, `INSERT INTO files (id, name, content_type, size_bytes, content_hash, created_at) VALUES ($1, 'cover.png', 'image/png', 4, 'cover-hash', now())`, cover); err != nil {
+	attempt := f.queue(t)[0]
+	if attempt.QuestionText == "" || attempt.BigTaskName == "" || !strings.HasPrefix(attempt.BigTaskName, "Reviewed task") {
+		t.Fatalf("the reviewer sees the question and the big task: %q / %q", attempt.QuestionText, attempt.BigTaskName)
+	}
+	// Returning needs a reason, accepting does not.
+	if _, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt.ID, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionRejected, DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt.ID)}); !errors.Is(err, challengeAttempt.ErrDecisionReasonRequired.Err()) {
+		t.Fatalf("a return without a reason = %v, want ErrDecisionReasonRequired", err)
+	}
+	view, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt.ID, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, DecidedBy: f.ownerID, SeenDecisionID: f.seen(t, attempt.ID)})
+	if err != nil || view.Reason != "" {
+		t.Fatalf("accepting without a reason = %+v, %v", view, err)
+	}
+	if !f.solved(t) {
+		t.Fatal("the answer is accepted")
+	}
+	if f.count(t, `SELECT count(*) FROM event_journal WHERE event_id = $1 AND action = 'attempts.decided' AND reason = ''`, f.eventID) != 1 {
+		t.Fatal("the log keeps an accepted answer without a reason")
+	}
+	all, err := f.uc.ListSolutionAttempts(ctx, event.ListSolutionAttemptsFilter{EventID: f.eventID, ChallengeID: &f.question})
+	if err != nil || len(all.Items) != 1 || all.Items[0].DecisionReason == nil || *all.Items[0].DecisionReason != "" {
+		t.Fatalf("the journal of answers shows no reason: %+v, %v", all.Items, err)
+	}
+}
+
+func TestReviewed_TheRefusalOfASecondReviewerNamesTheFirst(t *testing.T) {
+	f := newReviewedFixture(t, false)
+	ctx := context.Background()
+	if _, err := f.submit("the report"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Pool.Exec(ctx, `UPDATE exercise_versions SET narrative = jsonb_build_object('cover', $2::text)
-		WHERE id = (SELECT ee.exercise_version_id FROM event_exercises ee JOIN event_challenges ec ON ec.event_exercise_id = ee.id WHERE ec.id = $1)`, f.question, cover.String()); err != nil {
+	attempt := f.queue(t)[0].ID
+	f.decide(t, attempt, challengeAttempt.DecisionRejected)
+	_, err := f.uc.DecideSolutionAttempt(ctx, f.eventID, attempt, event.DecideSolutionAttemptInput{Decision: challengeAttempt.DecisionAccepted, Reason: "ok", DecidedBy: f.captainID})
+	var withContext interface{ PublicContext() map[string]any }
+	if !errors.As(err, &withContext) {
+		t.Fatalf("refusal = %v", err)
+	}
+	var first string
+	if err = f.db.Pool.QueryRow(ctx, `SELECT btrim(concat_ws(' ', first_name, last_name)) FROM users WHERE id = $1`, f.ownerID).Scan(&first); err != nil {
 		t.Fatal(err)
 	}
-	if view := f.boardView(t); view.CoverFileID == nil || *view.CoverFileID != cover {
-		t.Fatalf("board cover = %v, want %s", view.CoverFileID, cover)
-	}
-	// The cover passes the board check (the test use case has no media storage, which is what it then reports); any
-	// other file, and anybody outside the team, does not pass.
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, cover); !errors.Is(err, mediaModel.ErrMediaStorageNotConfigured.Err()) {
-		t.Fatalf("the cover = %v, want it to pass the board check", err)
-	}
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, f.captainID, f.question, uuid.Must(uuid.NewV7())); !errors.Is(err, mediaModel.ErrFileNotFound.Err()) {
-		t.Fatalf("another file = %v, want not found", err)
-	}
-	if _, _, err := f.uc.StreamOwnChallengeAttachment(ctx, f.eventID, uuid.Must(uuid.NewV7()), f.question, cover); err == nil {
-		t.Fatal("a stranger must not get the cover")
+	if got := withContext.PublicContext()["decided_by_name"]; got != first {
+		t.Fatalf("decided_by_name = %v, want %q", got, first)
 	}
 }

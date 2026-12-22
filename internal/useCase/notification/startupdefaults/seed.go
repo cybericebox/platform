@@ -34,9 +34,11 @@ type Queries interface {
 // inAppLook is the icon and tone the in-app templates of the startup-seeded types get (the migration-seeded
 // types of the same kind use the same ones).
 var inAppLook = map[string][2]string{
-	"exercise.elevation.requested": {"mail", "info"},
-	"exercise.elevation.approved":  {"success", "success"},
-	"exercise.elevation.rejected":  {"warning", "warning"},
+	"exercise.elevation.requested":   {"mail", "info"},
+	"exercise.elevation.approved":    {"success", "success"},
+	"exercise.elevation.rejected":    {"warning", "warning"},
+	"participant.fair_play.decision": {"info", "info"},
+	"participant.fair_play.answer":   {"mail", "info"},
 }
 
 // Seed makes sure every startup-seeded type is delivered by email (a security

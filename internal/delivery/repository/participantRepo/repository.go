@@ -25,6 +25,7 @@ type Queries interface {
 	GetEventParticipant(ctx context.Context, arg postgres.GetEventParticipantParams) (postgres.EventParticipant, error)
 	InviteEventParticipant(ctx context.Context, arg postgres.InviteEventParticipantParams) (postgres.EventParticipant, error)
 	RemoveEventParticipantFromEvent(ctx context.Context, arg postgres.RemoveEventParticipantFromEventParams) (int64, error)
+	ReinstateEventParticipant(ctx context.Context, arg postgres.ReinstateEventParticipantParams) (int64, error)
 	UpdateEventParticipant(ctx context.Context, arg postgres.UpdateEventParticipantParams) (int64, error)
 	AssignEventParticipantTeam(ctx context.Context, arg postgres.AssignEventParticipantTeamParams) (int64, error)
 	ClearEventParticipantTeam(ctx context.Context, arg postgres.ClearEventParticipantTeamParams) (int64, error)
@@ -79,6 +80,9 @@ type Listed struct {
 	InvitedTeamName string
 	// FieldsMissing is how many required registration fields are unfilled.
 	FieldsMissing int32
+	// InvitationMail is what became of the mail of a pending invitation: none, waiting, accepted, deferred, failed or unknown
+	// ("" for a row that is not a pending invitation).
+	InvitationMail string
 	// LastSeenAt is the last request on the event (nil: never online);
 	// LastLabAt the last laboratory access over the VPN or the proxy (nil: never).
 	LastSeenAt *time.Time
@@ -87,6 +91,8 @@ type Listed struct {
 
 type KindCounts struct {
 	Participants, Applications, Invitations int64
+	// NotRegistered: pending invitations whose account was never set up; MailFailed: pending invitations whose mail failed.
+	NotRegistered, MailFailed int64
 }
 
 type TeamMember struct {
@@ -282,8 +288,8 @@ func listedFromRow(row postgres.ListEventParticipantsDetailedRow) Listed {
 		}),
 		FirstName: row.FirstName, LastName: row.LastName, Email: row.Email, DisplayName: row.DisplayName,
 		TeamName: row.TeamName, TeamHidden: row.TeamHidden, InvitedTeamName: row.InvitedTeamName,
-		FieldsMissing: row.FieldsMissing,
-		LastSeenAt:    timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
+		FieldsMissing: row.FieldsMissing, InvitationMail: row.InvitationMail,
+		LastSeenAt: timePtr(row.LastSeenAt), LastLabAt: labAtPtr(row.LastLabAt),
 	}
 }
 
@@ -317,7 +323,7 @@ func (r *Repository) CountKinds(ctx context.Context, eventID uuid.UUID) (KindCou
 	if err != nil {
 		return KindCounts{}, err
 	}
-	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations}, nil
+	return KindCounts{Participants: row.Participants, Applications: row.Applications, Invitations: row.Invitations, NotRegistered: row.NotRegistered, MailFailed: row.MailFailed}, nil
 }
 
 // SetPseudonym is a narrow column write: the pseudonym is independent of the
@@ -529,6 +535,11 @@ func (r *Repository) CountTable(ctx context.Context, q TableQuery) (int64, error
 // Participant.RemoveFromEvent).
 func (r *Repository) RemoveFromEvent(ctx context.Context, p participantModel.Participant) (int64, error) {
 	return r.q.RemoveEventParticipantFromEvent(ctx, postgres.RemoveEventParticipantFromEventParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt)})
+}
+
+// Reinstate stores the return of an excluded participant (see Participant.Reinstate).
+func (r *Repository) Reinstate(ctx context.Context, p participantModel.Participant) (int64, error) {
+	return r.q.ReinstateEventParticipant(ctx, postgres.ReinstateEventParticipantParams{EventID: p.EventID, UserID: p.UserID, DecidedAt: decidedAtToDB(p.DecidedAt), DecidedBy: p.DecidedBy})
 }
 
 // labAtPtr maps the epoch the queries use for "never in a laboratory" to nil.

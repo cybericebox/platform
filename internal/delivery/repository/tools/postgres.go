@@ -120,4 +120,10 @@ func IsForeignKeyViolation(err error) bool {
 	return ok && pgErr.Code == pgerrcode.ForeignKeyViolation
 }
 
+// IsLockNotAvailable reports whether err is a lock wait that hit lock_timeout (55P03).
+func IsLockNotAvailable(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == pgerrcode.LockNotAvailable
+}
+
 // IntegrityConstraintViolation, RestrictViolation, NotNullViolation, ForeignKeyViolationError, UniqueViolation, CheckViolation, ExclusionViolation

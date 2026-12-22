@@ -61,6 +61,9 @@ type Queries interface {
 	PurgeEventLabTouches(context.Context, postgres.PurgeEventLabTouchesParams) (int64, error)
 	PurgeEventLabTrafficCoverage(context.Context, postgres.PurgeEventLabTrafficCoverageParams) (int64, error)
 	PurgeEventFormAnswers(context.Context, postgres.PurgeEventFormAnswersParams) (int64, error)
+	PurgeSensitiveFormAnswers(context.Context, postgres.PurgeSensitiveFormAnswersParams) (int64, error)
+	PurgeSensitiveTeamFields(context.Context, postgres.PurgeSensitiveTeamFieldsParams) (int64, error)
+	PurgeSensitiveAnswerFiles(context.Context, postgres.PurgeSensitiveAnswerFilesParams) (int64, error)
 	PurgeEventAnswerFiles(context.Context, postgres.PurgeEventAnswerFilesParams) (int64, error)
 	PurgeDeletedAccountsPersonalData(context.Context, postgres.PurgeDeletedAccountsPersonalDataParams) (int64, error)
 	ClearReturnedInactivityWarnings(context.Context) (int64, error)
@@ -226,6 +229,22 @@ func (r *Repository) PurgeEventLabTelemetry(ctx context.Context, closedBefore, p
 
 func (r *Repository) PurgeEventFormAnswers(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error) {
 	return r.q.PurgeEventFormAnswers(ctx, postgres.PurgeEventFormAnswersParams{EndedBefore: endedBefore, BatchSize: batchSize})
+}
+
+// PurgeSensitiveFormAnswers removes the answers to sensitive questions of events that ended, and of applications rejected,
+// before the cutoff; the rest of the answer stays.
+func (r *Repository) PurgeSensitiveFormAnswers(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveFormAnswers(ctx, postgres.PurgeSensitiveFormAnswersParams{Before: before, BatchSize: batchSize})
+}
+
+// PurgeSensitiveTeamFields does the same for the answers of the team fields.
+func (r *Repository) PurgeSensitiveTeamFields(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveTeamFields(ctx, postgres.PurgeSensitiveTeamFieldsParams{Before: before, BatchSize: batchSize})
+}
+
+// PurgeSensitiveAnswerFiles releases the files uploaded to sensitive questions on the same terms.
+func (r *Repository) PurgeSensitiveAnswerFiles(ctx context.Context, before time.Time, batchSize int32) (int64, error) {
+	return r.q.PurgeSensitiveAnswerFiles(ctx, postgres.PurgeSensitiveAnswerFilesParams{Before: before, BatchSize: batchSize})
 }
 
 // PurgeEventAnswerFiles releases the answer files of events that ended

@@ -8,6 +8,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventLabAllocationRepo"
+	eventModel "github.com/cybericebox/backend/internal/model/event"
 )
 
 // reservationEnder is the optional part of the resource gate that tells when the event's reservation window ends.
@@ -18,6 +19,20 @@ type reservationEnder interface {
 // reservationShortener is the optional part of the resource gate that ends the event's reservation window earlier.
 type reservationShortener interface {
 	ShortenEventReservation(ctx context.Context, eventID uuid.UUID, newEnd time.Time, by uuid.UUID) (oldEnd time.Time, err error)
+}
+
+// reservationRunner is the optional part of the resource gate that writes a run on the transaction of the calendar decision
+// that moves the reservation window (see ResourceCalendarUseCase.RunWithReservation).
+type reservationRunner interface {
+	RunWithReservation(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID, write func(ctx context.Context, tx any) error) (handled bool, err error)
+}
+
+// reservationFitter is the optional part of the resource gate that moves the reservation window to the schedule the event
+// has now (a start pressed earlier, an end extended).
+type reservationFitter interface {
+	FitEventReservation(ctx context.Context, eventID uuid.UUID, by uuid.UUID) (changed bool, err error)
+	// CheckEventReservationFit judges, without saving, the schedule the event is about to have.
+	CheckEventReservationFit(ctx context.Context, eventID uuid.UUID, lifecycle eventModel.Lifecycle, by uuid.UUID) error
 }
 
 // shortenReservationToWithdrawal ends the event's reservation window at the new withdrawal when it ends later (owner,

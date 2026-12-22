@@ -28,6 +28,7 @@ const (
 	EventObserver       RoleName = "event_observer"
 	EventTaskAuthor     RoleName = "event_task_author"
 	EventAnalyst        RoleName = "event_analyst"
+	EventJury           RoleName = "event_jury"
 	EventContent        RoleName = "event_content"
 	EventTeams          RoleName = "event_teams"
 	EventLabOperator    RoleName = "event_lab_operator"
@@ -163,7 +164,7 @@ var adminViewerEventKeys = []Key{
 // it archives through events.archive (A.2, owner 2026-11-23).
 var adminEventKeys = append(slices.Clone(adminViewerEventKeys),
 	EventParticipantsUpdate, EventParticipantsDelete, EventAttemptsUpdate, EventStatsSensitiveRead,
-	EventStatsSensitiveUpdate, EventExport,
+	EventStatsSensitiveUpdate, EventExport, EventJournalRead,
 )
 
 func concat(parts ...[]Key) []Key { return slices.Concat(parts...) }
@@ -214,22 +215,25 @@ var builtinRoleDefs = []roleDef{
 	}},
 
 	{EventOwner, "The event's one owner: every in-event key except archiving", ScopeEvent, concat(
-		eventKeysExcept(EventArchive), []Key{ExercisesTestlabStart},
+		eventKeysExcept(EventArchive, EventVerdictsDecide), []Key{ExercisesTestlabStart},
 	)},
 	{EventManager, "Full rights in the event except ownership transfer and archiving", ScopeEvent, concat(
-		eventKeysExcept(EventOwnerTransfer, EventArchive), []Key{ExercisesTestlabStart},
+		eventKeysExcept(EventOwnerTransfer, EventArchive, EventVerdictsDecide), []Key{ExercisesTestlabStart},
 	)},
 	{EventModerator, "Today's moderator: works in every section, does not manage staff", ScopeEvent, concat(
-		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventArchive),
+		eventKeysExcept(EventStaffUpdate, EventStaffDelete, EventOwnerTransfer, EventAccessAuditRead, EventExercisesRequest, EventRequirementsReview, EventArchive, EventVerdictsDecide),
 		[]Key{ExercisesTestlabStart},
 	)},
 	{EventObserver, "Today's observer: reads the event without flags, answers, personal data, secret names, sensitive or per-person analytics and the task library", ScopeEvent, observerKeys(
 		EventExercisesList, EventExercisesRead, EventFlagsRead, EventAttemptsAnswersRead, EventPersonalDataRead,
-		EventRegistryRead, EventStatsSensitiveRead, EventStatsPeopleRead, EventAccessAuditRead,
+		EventRegistryRead, EventStatsSensitiveRead, EventStatsPeopleRead, EventAccessAuditRead, EventJournalRead,
 	)},
 	{EventTaskAuthor, "Creates and attaches the event's tasks", ScopeEvent, []Key{
 		EventRead, EventExercisesList, EventExercisesRead, EventExercisesCreate, EventExercisesUpdate,
 		EventTasksList, EventTasksRead, EventTasksUpdate, EventTasksDelete, EventRegistryImagesRead, ExercisesTestlabStart,
+	}},
+	{EventJury, "Decides the cases of fair play and the appeals; sees results, answers and cases, not the settings, the machines or the addresses", ScopeEvent, []Key{
+		EventRead, EventScoreboardRead, EventAttemptsRead, EventAttemptsAnswersRead, EventStatsSensitiveRead, EventArchivedRead, EventVerdictsDecide,
 	}},
 	{EventAnalyst, "Reads the analytics counts, also after the event is archived", ScopeEvent, []Key{
 		EventRead, EventStatsRead, EventArchivedRead,
@@ -238,7 +242,7 @@ var builtinRoleDefs = []roleDef{
 		EventRead, "event.settings.*", "event.pages.*", "event.forms.*",
 	}},
 	{EventTeams, "Participants, their personal data and teams", ScopeEvent, []Key{
-		EventRead, "event.participants.*", EventPersonalDataRead, "event.teams.*",
+		EventRead, "event.participants.*", EventPersonalDataRead, "event.teams.*", EventRequirementsReview,
 	}},
 	{EventLabOperator, "Stands and the moderators' team", ScopeEvent, []Key{
 		EventRead, "event.labs.*", EventTasksList, EventTasksRead, EventRegistryImagesRead,

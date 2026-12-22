@@ -58,24 +58,25 @@ func (q *Queries) AttachEventAnswerFiles(ctx context.Context, arg AttachEventAns
 
 const createEventAnswerFile = `-- name: CreateEventAnswerFile :exec
 WITH answer_file AS (
-    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at)
+    INSERT INTO event_answer_files (file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, created_at, form_id)
     VALUES ($1, $2, $3, $4, $5,
-            $6, $7, $8, $9)
+            $6, $7, $8, $9, $10)
     RETURNING file_id)
 INSERT INTO file_references (ref_type, ref_id, file_id)
 SELECT 'event_answer_file', file_id, file_id FROM answer_file
 `
 
 type CreateEventAnswerFileParams struct {
-	FileID      uuid.UUID `json:"file_id"`
-	EventID     uuid.UUID `json:"event_id"`
-	Scope       string    `json:"scope"`
-	FieldKey    string    `json:"field_key"`
-	Name        string    `json:"name"`
-	SizeBytes   int64     `json:"size_bytes"`
-	ContentType string    `json:"content_type"`
-	UploadedBy  uuid.UUID `json:"uploaded_by"`
-	CreatedAt   time.Time `json:"created_at"`
+	FileID      uuid.UUID     `json:"file_id"`
+	EventID     uuid.UUID     `json:"event_id"`
+	Scope       string        `json:"scope"`
+	FieldKey    string        `json:"field_key"`
+	Name        string        `json:"name"`
+	SizeBytes   int64         `json:"size_bytes"`
+	ContentType string        `json:"content_type"`
+	UploadedBy  uuid.UUID     `json:"uploaded_by"`
+	CreatedAt   time.Time     `json:"created_at"`
+	FormID      uuid.NullUUID `json:"form_id"`
 }
 
 // One statement for the row and the reference that keeps the blob alive, so
@@ -91,12 +92,13 @@ func (q *Queries) CreateEventAnswerFile(ctx context.Context, arg CreateEventAnsw
 		arg.ContentType,
 		arg.UploadedBy,
 		arg.CreatedAt,
+		arg.FormID,
 	)
 	return err
 }
 
 const getEventAnswerFile = `-- name: GetEventAnswerFile :one
-SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at FROM event_answer_files WHERE file_id = $1
+SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at, form_id FROM event_answer_files WHERE file_id = $1
 `
 
 func (q *Queries) GetEventAnswerFile(ctx context.Context, fileID uuid.UUID) (EventAnswerFile, error) {
@@ -114,6 +116,7 @@ func (q *Queries) GetEventAnswerFile(ctx context.Context, fileID uuid.UUID) (Eve
 		&i.OwnerID,
 		&i.AttachedAt,
 		&i.CreatedAt,
+		&i.FormID,
 	)
 	return i, err
 }
@@ -157,7 +160,7 @@ func (q *Queries) GetEventAnswerFileUsage(ctx context.Context, arg GetEventAnswe
 }
 
 const listEventAnswerFiles = `-- name: ListEventAnswerFiles :many
-SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at FROM event_answer_files WHERE file_id = ANY($1::uuid[])
+SELECT file_id, event_id, scope, field_key, name, size_bytes, content_type, uploaded_by, owner_id, attached_at, created_at, form_id FROM event_answer_files WHERE file_id = ANY($1::uuid[])
 `
 
 func (q *Queries) ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID) ([]EventAnswerFile, error) {
@@ -181,6 +184,7 @@ func (q *Queries) ListEventAnswerFiles(ctx context.Context, fileIds []uuid.UUID)
 			&i.OwnerID,
 			&i.AttachedAt,
 			&i.CreatedAt,
+			&i.FormID,
 		); err != nil {
 			return nil, err
 		}

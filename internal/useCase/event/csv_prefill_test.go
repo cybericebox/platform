@@ -36,6 +36,7 @@ func expectNoStoredAnswers(q *postgresMocks.MockQuerier) {
 
 func TestInviteParticipantsPrefillsAnswersAndReportsBadValues(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	allowNonStaff(q)
 	stubParticipationModelReads(q)
 	unit := &testUoW{}
@@ -67,6 +68,7 @@ func TestInviteParticipantsPrefillsAnswersAndReportsBadValues(t *testing.T) {
 
 func TestSubmitParticipantFormKeepsPrefilledLockedAnswers(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, nil).AnyTimes() // an unfinished event
@@ -93,6 +95,7 @@ func TestSubmitParticipantFormKeepsPrefilledLockedAnswers(t *testing.T) {
 
 func TestAcceptInvitationNeedsPrefilledFormCompleted(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, SignalPublishers: func(event.IRepository) event.SignalPublisher { return &recordingSignalPublisher{} }})
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetLatestEventFormVersion(gomock.Any(), eventID).Return(prefillFormVersion(eventID, versionID), nil)
@@ -110,6 +113,7 @@ func TestAcceptInvitationNeedsPrefilledFormCompleted(t *testing.T) {
 // tests that serve their own participant form; teams may have one member.
 func batchMockWithMinSize(t *testing.T, eventID uuid.UUID) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	stubParticipationModelReads(q)
 	allowNonStaff(q)
 	q.EXPECT().LockEventForTeamChange(gomock.Any(), eventID).Return(eventID, nil)
@@ -193,6 +197,7 @@ func TestCreateManagedTeamsImportSavesPartialTeamAndMemberFields(t *testing.T) {
 
 func TestGetOwnParticipantFormAnswersHidesStaffOnlyFields(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	version := prefillFormVersion(eventID, uuid.Must(uuid.NewV7()))
@@ -208,6 +213,7 @@ func TestGetOwnParticipantFormAnswersHidesStaffOnlyFields(t *testing.T) {
 
 func TestInviteParticipantsPrefillCountsMissingRequiredFields(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	allowNonStaff(q)
 	stubParticipationModelReads(q)
 	uc := event.NewEventUseCase(event.Dependencies{Repo: q, UoW: testUnitOfWorker{repo: q, unit: &testUoW{}}, EventDomain: "example.test", IDHost: "id.example.test", SetupTokens: invitationTokens{}})
@@ -249,6 +255,7 @@ func TestInviteParticipantsPrefillCountsMissingRequiredFields(t *testing.T) {
 // L16: a participant the organizers rejected does not keep writing into the event's data.
 func TestSubmitParticipantFormIsRefusedToARejectedParticipant(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
+	allowJournal(q)
 	uc := newUC(q)
 	eventID, userID, versionID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventByID(gomock.Any(), gomock.Any()).Return(postgres.Event{}, nil).AnyTimes()

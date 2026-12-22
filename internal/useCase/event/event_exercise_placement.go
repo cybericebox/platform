@@ -10,6 +10,7 @@ import (
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
+	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
 
 // SetEventExercisePlacementInput is the new place of a big task: the whole of it, as the organizer sees it.
@@ -54,6 +55,10 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 	if err = link.EnsureActive(); err != nil {
 		return EventExerciseView{}, err
 	}
+	edges, edgesErr := sets.After(txCtx, eventID)
+	if edgesErr != nil {
+		return EventExerciseView{}, model.ErrPlatform.WithError(edgesErr).WithMessage("Failed to read the order of the big tasks").Err()
+	}
 	if len(placement.After) > 0 {
 		all, listErr := sets.List(txCtx, eventID)
 		if listErr != nil {
@@ -70,12 +75,16 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 				return EventExerciseView{}, eventExerciseModel.ErrEventExerciseAfterInvalid.Err()
 			}
 		}
-		edges, edgesErr := sets.After(txCtx, eventID)
-		if edgesErr != nil {
-			return EventExerciseView{}, model.ErrPlatform.WithError(edgesErr).WithMessage("Failed to read the order of the big tasks").Err()
-		}
 		if eventExerciseModel.AfterCycle(edges, eventExerciseID, placement.After) {
 			return EventExerciseView{}, eventExerciseModel.ErrEventExerciseAfterCycle.Err()
+		}
+		world, worldErr := u.loadAfterWorld(txCtx, txRepo, eventID)
+		if worldErr != nil {
+			return EventExerciseView{}, worldErr
+		}
+		world.edges = map[uuid.UUID][]uuid.UUID{eventExerciseID: placement.After}
+		if err = world.check(nil); err != nil {
+			return EventExerciseView{}, err
 		}
 	}
 	updated, err := sets.SetPlacement(txCtx, eventID, eventExerciseID, placement)
@@ -88,10 +97,25 @@ func (u *EventUseCase) SetEventExercisePlacement(ctx context.Context, eventID, e
 	if err = sets.ReplaceAfter(txCtx, eventID, eventExerciseID, placement.After); err != nil {
 		return EventExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to set the big tasks it comes after").Err()
 	}
+	if err = u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionPlacementUpdated,
+		ObjectType: eventJournalModel.ObjectTask, ObjectID: eventExerciseID,
+		Before: placementFacts(link.SortOrder, int(link.OpenMode), link.OpenAt, link.CloseAt, len(edges[eventExerciseID])),
+		After:  placementFacts(placement.SortOrder, int(placement.OpenMode), placement.OpenAt, placement.CloseAt, len(placement.After))}); err != nil {
+		return EventExerciseView{}, err
+	}
 	if err = unit.Save(); err != nil {
 		return EventExerciseView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to save the place of the big task").Err()
 	}
 	view := toEventExerciseView(updated)
 	view.After = append([]uuid.UUID{}, placement.After...)
 	return view, nil
+}
+
+// placementFacts is the short form of the place of a big task for the journal.
+func placementFacts(order int32, mode int, openAt, closeAt *time.Time, after ...int) eventJournalModel.Facts {
+	f := eventJournalModel.Facts{"sort_order": int(order), "open_mode": mode, "open_at": timeFact(openAt), "close_at": timeFact(closeAt)}
+	if len(after) > 0 {
+		f["after_count"] = after[0]
+	}
+	return f
 }
