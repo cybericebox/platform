@@ -13,14 +13,14 @@ const gridLine = {lineStyle: {color: "var(--ib-chart-grid)"}};
 const clip = (name: string, max = 22) => name.length > max ? `${name.slice(0, max - 1)}…` : name;
 
 // A step this frontend has no name for (a newer backend) gets a neutral name, never its i18n key.
-function funnelStepLabel(group: "participants" | "teams", key: string): string {
+function funnelStepLabel(group: "teams", key: string): string {
     const id = `manage.analytics.report.funnel.${group}.${key}`;
     const label = t(id);
     return label === id ? t("manage.analytics.report.funnel.otherStep") : label;
 }
 
 // Horizontal bars, first step on top.
-export function funnelOption(steps: FunnelStep[], group: "participants" | "teams") {
+export function funnelOption(steps: FunnelStep[], group: "teams") {
     const rows = steps.map(step => ({name: funnelStepLabel(group, step.Key), value: step.Count}));
     return {
         grid: {left: 8, right: 48, top: 8, bottom: 8, containLabel: true},
@@ -54,48 +54,5 @@ export function taskRatesOption(report: AnalyticsReport) {
         yAxis: {type: "value", min: 0, max: 100, axisLabel: {color: axisText, formatter: "{value}%"}, splitLine: gridLine},
         dataZoom: many ? [{type: "inside", filterMode: "none"}, {type: "slider", height: 18, bottom: 8, filterMode: "none"}] : [],
         series: [{name: t("manage.analytics.report.col.solveRate"), type: "bar", color: palette.ok, barMaxWidth: 32, data: rows.map(row => Math.round(row.SolveRate * 100))}],
-    };
-}
-
-const HOUR = 3_600_000;
-
-// The 5-minute series folded into buckets: 5 minutes up to half a day, then hours.
-export function bucketedActivity(report: AnalyticsReport): {at: number; attempts: number; solves: number}[] {
-    const points = report.Series;
-    if (points.length === 0) return [];
-    const span = Date.parse(points[points.length - 1].At) - Date.parse(points[0].At);
-    const size = span > 12 * HOUR ? HOUR : 300_000;
-    const buckets = new Map<number, {at: number; attempts: number; solves: number}>();
-    for (const point of points) {
-        const at = Math.floor(Date.parse(point.At) / size) * size;
-        const bucket = buckets.get(at) ?? {at, attempts: 0, solves: 0};
-        bucket.attempts += point.Attempts;
-        bucket.solves += point.Solves;
-        buckets.set(at, bucket);
-    }
-    return [...buckets.values()].sort((a, b) => a.at - b.at);
-}
-
-export function reportHasActivity(report: AnalyticsReport): boolean {
-    return report.Series.some(point => point.Attempts + point.Solves > 0);
-}
-
-export function reportActivityOption(report: AnalyticsReport) {
-    const buckets = bucketedActivity(report);
-    const line = (name: string, color: string, pick: (bucket: (typeof buckets)[number]) => number) => ({
-        name, type: "line" as const, smooth: true, showSymbol: false, color, lineStyle: {width: 2}, emphasis: {focus: "series"},
-        data: buckets.map(bucket => [bucket.at, pick(bucket)]),
-    });
-    return {
-        grid: {left: 44, right: 16, top: 36, bottom: 64},
-        legend: {type: "scroll", top: 0, textStyle: {color: "var(--ib-chart-legend)"}},
-        tooltip: {trigger: "axis"},
-        xAxis: {type: "time", axisLine, axisLabel: {color: axisText}, splitLine: {show: false}},
-        yAxis: {type: "value", min: 0, minInterval: 1, axisLabel: {color: axisText}, splitLine: gridLine},
-        dataZoom: [{type: "inside", filterMode: "none"}, {type: "slider", height: 18, bottom: 8, filterMode: "none"}],
-        series: [
-            line(t("manage.analytics.series.attempts"), palette.primary, bucket => bucket.attempts),
-            line(t("manage.analytics.series.solves"), palette.ok, bucket => bucket.solves),
-        ],
     };
 }

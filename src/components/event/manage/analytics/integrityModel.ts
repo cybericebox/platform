@@ -1,6 +1,7 @@
 import type {IntegrityFlag, IntegrityLevel, IntegritySignal} from "@/api/manageAnalyticsIntegrity";
 import {integrityKinds} from "@/api/manageAnalyticsIntegrity";
 import {t} from "@/i18n/t";
+import {modeKey} from "./modeText";
 import {formatDateTime, formatDuration, noValue} from "./analyticsFormat";
 
 // Pure helpers of “Integrity”: kind labels, the one-sentence evidence of a
@@ -10,13 +11,13 @@ export const integrityKey = (eventID: string) => ["event-analytics-integrity", e
 export const integrityFlagsKey = (eventID: string) => ["event-analytics-integrity-flags", eventID] as const;
 export const integrityDismissalsKey = (eventID: string) => ["event-analytics-integrity-dismissals", eventID] as const;
 
-export const kindLabel = (kind: string) => (integrityKinds as readonly string[]).includes(kind) ? t(`manage.analytics.integrity.kind.${kind}`) : kind;
+export const kindLabel = (kind: string, teamMode = true) => (integrityKinds as readonly string[]).includes(kind) ? t(modeKey(teamMode, `manage.analytics.integrity.kind.${kind}`)) : kind;
 
 // The participant-facing level name of the task board (“Easy”, “Warm-up”).
 export const levelLabel = (level: IntegrityLevel) => t(`challenges.difficulty.${level}`);
 
 // The precise reason of a kind, one short phrase (chip titles, journal tooltip).
-export const kindReason = (kind: string) => (integrityKinds as readonly string[]).includes(kind) ? t(`manage.analytics.integrity.reason.${kind}`) : kind;
+export const kindReason = (kind: string, teamMode = true) => (integrityKinds as readonly string[]).includes(kind) ? t(modeKey(teamMode, `manage.analytics.integrity.reason.${kind}`)) : kind;
 
 const clock = new Intl.DateTimeFormat("uk-UA", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
 export const formatClock = (iso: string) => clock.format(new Date(iso));
@@ -25,17 +26,18 @@ const teamNames = (signal: IntegritySignal) => signal.Teams.map(team => team.Nam
 
 // One short human sentence per signal. `level` is the solve's task level, used
 // by the floor sentence of too_fast (the signal carries the floor as Baseline).
-export function signalEvidence(signal: IntegritySignal, level: IntegrityLevel): string {
+export function signalEvidence(signal: IntegritySignal, level: IntegrityLevel, teamMode = true): string {
+    const said = (key: string, vars?: Record<string, string | number>) => t(modeKey(teamMode, key), vars);
     switch (signal.Kind) {
-        case "no_access": return t("manage.analytics.integrity.evidence.no_access");
-        case "no_lab": return signal.Extra === 1 ? t("manage.analytics.integrity.evidence.no_lab_knock", {time: formatDateTime(signal.At)}) : t("manage.analytics.integrity.evidence.no_lab");
-        case "too_fast": return t("manage.analytics.integrity.evidence.too_fast", {time: formatDuration(signal.Seconds), level: levelLabel(level), floor: formatDuration(signal.Baseline)});
-        case "first_try_hard": return t("manage.analytics.integrity.evidence.first_try_hard", {teams: signal.Count, attempts: signal.Baseline});
-        case "shared_wrong": return t(signal.Answers.length > 0 ? "manage.analytics.integrity.evidence.shared_wrong" : "manage.analytics.integrity.evidence.shared_wrong_teams", {count: signal.Count, teams: teamNames(signal)});
-        case "cross_flag": return t(signal.Owner?.SameTask ? "manage.analytics.integrity.evidence.cross_flag_same" : "manage.analytics.integrity.evidence.cross_flag", {team: signal.Owner?.TeamName ?? noValue, task: signal.Owner?.ChallengeName ?? noValue, count: signal.Count, time: formatDateTime(signal.At)});
-        case "burst": return t("manage.analytics.integrity.evidence.burst", {count: signal.Count, window: formatDuration(signal.Seconds), gap: formatDuration(signal.Baseline)});
-        case "brute_force": return t("manage.analytics.integrity.evidence.brute_force", {count: signal.Count, window: formatDuration(signal.Seconds), rejected: signal.Extra});
-        case "follows_solve": return t("manage.analytics.integrity.evidence.follows_solve", {gap: formatDuration(signal.Seconds), team: teamNames(signal), attempts: signal.Count});
+        case "no_access": return said("manage.analytics.integrity.evidence.no_access");
+        case "no_lab": return signal.Extra === 1 ? said("manage.analytics.integrity.evidence.no_lab_knock", {time: formatDateTime(signal.At)}) : said("manage.analytics.integrity.evidence.no_lab");
+        case "too_fast": return said("manage.analytics.integrity.evidence.too_fast", {time: formatDuration(signal.Seconds), level: levelLabel(level), floor: formatDuration(signal.Baseline)});
+        case "first_try_hard": return said("manage.analytics.integrity.evidence.first_try_hard", {teams: signal.Count, attempts: signal.Baseline});
+        case "shared_wrong": return said(signal.Answers.length > 0 ? "manage.analytics.integrity.evidence.shared_wrong" : "manage.analytics.integrity.evidence.shared_wrong_teams", {count: signal.Count, teams: teamNames(signal)});
+        case "cross_flag": return said(signal.Owner?.SameTask ? "manage.analytics.integrity.evidence.cross_flag_same" : "manage.analytics.integrity.evidence.cross_flag", {team: signal.Owner?.TeamName ?? noValue, task: signal.Owner?.ChallengeName ?? noValue, count: signal.Count, time: formatDateTime(signal.At)});
+        case "burst": return said("manage.analytics.integrity.evidence.burst", {count: signal.Count, window: formatDuration(signal.Seconds), gap: formatDuration(signal.Baseline)});
+        case "brute_force": return said("manage.analytics.integrity.evidence.brute_force", {count: signal.Count, window: formatDuration(signal.Seconds), rejected: signal.Extra});
+        case "follows_solve": return said("manage.analytics.integrity.evidence.follows_solve", {gap: formatDuration(signal.Seconds), team: teamNames(signal), attempts: signal.Count});
     }
 }
 
@@ -69,4 +71,4 @@ export function attemptMarker(index: FlagIndex, attempt: FlagAttempt): {flag: In
     return flag.CrossFlagTimes.some(time => Date.parse(time) === received) ? {flag, kinds: ["cross_flag"]} : null;
 }
 
-export const markerTooltip = (kinds: string[]) => t("manage.analytics.integrity.marker.tooltip", {kinds: kinds.map(kindReason).join("; ")});
+export const markerTooltip = (kinds: string[], teamMode = true) => t("manage.analytics.integrity.marker.tooltip", {kinds: kinds.map(kind => kindReason(kind, teamMode)).join("; ")});

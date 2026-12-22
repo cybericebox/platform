@@ -1,5 +1,5 @@
 import type {
-    AnalyticsBucket, AnalyticsCommsType, AnalyticsParticipants, AnalyticsQuestion, FunnelStage,
+    AnalyticsBucket, AnalyticsParticipants, AnalyticsQuestion, FunnelStage,
 } from "@/api/manageAnalyticsPeople";
 import {t} from "@/i18n/t";
 import {percent} from "./analyticsModel";
@@ -133,37 +133,3 @@ export type QuestionShape = "chart" | "list";
 export const questionShape = (question: AnalyticsQuestion): QuestionShape => listInputs.has(question.Input) ? "list" : "chart";
 
 export const formatRate = (rate: number | null) => rate === null ? "—" : `${Math.round(rate * 100)}%`;
-
-export const commsHasData = (totals: AnalyticsCommsType) =>
-    totals.EmailSent + totals.EmailErrors + totals.InAppSent + totals.InAppErrors + totals.InAppCreated > 0;
-
-// The label of a notification type: the settings-page title when there is one,
-// else the raw code.
-export function notificationTypeLabel(type: string): string {
-    if (!type) return t("manage.analytics.comms.type.none");
-    const key = `manage.notifications.signal.${type}.title`;
-    const label = t(key);
-    return label === key ? type : label;
-}
-
-// Sent and failed per type, mail and in-app stacked side by side.
-export function commsChartOption(types: AnalyticsCommsType[]) {
-    const top = types.slice(0, 12);
-    const names = top.map(type => notificationTypeLabel(type.Type));
-    const bars = (name: string, color: string, stack: string, pick: (type: AnalyticsCommsType) => number) => ({
-        name, type: "bar", stack, color, emphasis: {focus: "series"}, barMaxWidth: 28, data: top.map(pick),
-    });
-    return {
-        grid: {...baseGrid, bottom: 40},
-        legend: {type: "scroll", top: 0, textStyle: {color: "var(--ib-chart-legend)"}},
-        tooltip: {trigger: "axis", axisPointer: {type: "line"}},
-        xAxis: {type: "category", data: names, axisLine, axisLabel: {color: axisText, interval: 0, width: 96, overflow: "truncate"}},
-        yAxis: {type: "value", min: 0, minInterval: 1, axisLabel: {color: axisText}, splitLine: {lineStyle: {color: gridLine}}},
-        series: [
-            bars(t("manage.analytics.comms.series.emailSent"), palette.main, "email", type => type.EmailSent),
-            bars(t("manage.analytics.comms.series.emailErrors"), palette.red, "email", type => type.EmailErrors),
-            bars(t("manage.analytics.comms.series.inAppSent"), palette.green, "inApp", type => type.InAppSent),
-            bars(t("manage.analytics.comms.series.inAppErrors"), palette.amber, "inApp", type => type.InAppErrors),
-        ],
-    };
-}

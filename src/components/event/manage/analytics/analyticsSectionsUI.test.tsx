@@ -13,8 +13,7 @@ vi.mock("@/utils/origins", async original => ({...(await original() as object), 
 vi.mock("@/api/csvDownload", async original => ({...(await original() as object), downloadManageFile: download}));
 
 import {AnalyticsIntegrity} from "./AnalyticsIntegrity";
-import {AnalyticsReport} from "./AnalyticsReport";
-import {AnalyticsStands} from "./AnalyticsStands";
+import {AnalyticsSummary} from "./AnalyticsSummary";
 
 // jsdom has no modal dialogs.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -44,57 +43,7 @@ function renderWith(node: React.ReactElement) {
     return render(<ManagerContext.Provider value={{event: event as never, canManage: manager.canManage, canExport: manager.canManage}}><QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider></ManagerContext.Provider>);
 }
 
-const summary = {Teams: 2, Ready: 1, Creating: 0, Failed: 1, NotDeployed: 0, DeployAvgSeconds: 90, DeployMedianSeconds: 90, DeployMaxSeconds: 120,
-    Failures: 1, Unresolved: 1, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null, Restarts: 3, VPNTeams: 1, VPNSessions: 2, VPNRxBytes: 1024, VPNTxBytes: 2048};
 
-function stands(extra: Record<string, unknown> = {}) {
-    return {
-        Available: true, Summary: summary, Period: {From: past, To: past},
-        Teams: [
-            {TeamID: blue, TeamName: "Blue", Status: "ready", Reason: "", StatusChangedAt: past, DeploySeconds: 90, Generations: 1, FailureCount: 0, Unresolved: 0, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null, Failures: [],
-                Resources: {Devices: 2, PeakCPUMillicores: 1500, PeakMemoryBytes: 3 * 1024 ** 3, Restarts: 3, RestartedDevices: 1}, VPN: {Sessions: 2, Users: 2, Members: 3, Seconds: 600, RxBytes: 1024, TxBytes: 2048, LastAt: past}},
-            {TeamID: red, TeamName: "Red", Status: "failed", Reason: "no capacity", StatusChangedAt: past, DeploySeconds: null, Generations: 1, FailureCount: 1, Unresolved: 1, RecoveryAvgSeconds: null, RecoveryMaxSeconds: null,
-                Failures: [{Source: "stand", Task: "", At: past, Reason: "no capacity", RecoveredAt: null, RecoverySeconds: null}],
-                Resources: {Devices: 0, PeakCPUMillicores: 0, PeakMemoryBytes: 0, Restarts: 0, RestartedDevices: 0}, VPN: {Sessions: 0, Users: 0, Members: 2, Seconds: 0, RxBytes: 0, TxBytes: 0, LastAt: null}},
-        ],
-        ...extra,
-    };
-}
-
-describe("Stands", () => {
-    it("says so, in a block, when the event has no infrastructure", async () => {
-        mockApi({stands: stands({Available: false, Teams: []})});
-        renderWith(<AnalyticsStands />);
-        expect(await screen.findByText("У цьому заході немає інфраструктури, тож стендів немає")).toBeTruthy();
-        expect(screen.queryByRole("table")).toBeNull();
-    });
-
-    it("shows the summary, the deploy chart and a row per team", async () => {
-        mockApi({stands: stands()});
-        renderWith(<AnalyticsStands />);
-        const numbers = await screen.findByRole("region", {name: "Ключові числа стендів"});
-        expect(within(numbers).getByText("1 / 2")).toBeTruthy();
-        expect(within(numbers).getByText("Середнє 1 хв 30 с, найдовше 2 хв")).toBeTruthy();
-        expect(screen.getByTestId("chart").getAttribute("data-series")).toBe("1");
-        const table = screen.getByRole("table");
-        const blueRow = within(table).getByText("Blue").closest("tr")!;
-        expect(within(blueRow).getByText("Готовий")).toBeTruthy();
-        expect(within(blueRow).getByText("1,5 vCPU")).toBeTruthy();
-        expect(within(blueRow).getByText("2 з 3 учасників")).toBeTruthy();
-        const redRow = within(table).getByText("Red").closest("tr")!;
-        expect(within(redRow).getByText("Збій")).toBeTruthy();
-        expect(within(redRow).getByText("не усунено: 1")).toBeTruthy();
-        expect(within(redRow).getByText("Не підключалися")).toBeTruthy();
-    });
-
-    it("filters teams by status and says so when none match", async () => {
-        mockApi({stands: stands()});
-        renderWith(<AnalyticsStands />);
-        await screen.findByRole("table");
-        fireEvent.change(screen.getByRole("searchbox", {name: "Пошук за командою"}), {target: {value: "nobody"}});
-        expect(await screen.findByText("Немає команд за цими умовами")).toBeTruthy();
-    });
-});
 
 const thresholds = {FloorSeconds: {elementary: 0, trivial: 5, easy: 20, medium: 60, hard: 120, insane: 240}, BruteForceAttempts: 15, BruteForceWindowSeconds: 60, FollowGapSeconds: 30};
 const counts = {cross_flag: 1, no_access: 1, no_lab: 0, too_fast: 2, first_try_hard: 0, shared_wrong: 1, burst: 0, brute_force: 0, follows_solve: 0};
@@ -180,6 +129,17 @@ describe("Integrity", () => {
         const journal = new URL(within(blueRow).getByRole("link", {name: "Журнал спроб"}).getAttribute("href")!, "https://event.test").searchParams;
         expect(journal.get("teamId")).toBe(blue);
         expect(journal.get("challengeId")).toBe(challenge);
+    });
+
+    it("speaks of participants, not teams, in an individual event", async () => {
+        event.Participation = 0;
+        mockIntegrity();
+        renderWith(<AnalyticsIntegrity />);
+        await screen.findByRole("table");
+        for (const button of screen.getAllByRole("button", {expanded: false})) fireEvent.click(button);
+        expect(screen.getByRole("columnheader", {name: "Учасник"})).toBeTruthy();
+        expect(document.body.innerHTML.toLocaleLowerCase("uk")).not.toMatch(/команд/);
+        event.Participation = 1;
     });
 
     it("shows the evidence of every signal, and the review, when a row is expanded", async () => {
@@ -435,23 +395,24 @@ function report(extra: Record<string, unknown> = {}) {
     };
 }
 
-describe("Event report", () => {
+describe("Summary", () => {
     it("waits for the finish and offers nothing to print or download", async () => {
         mockApi({report: {Available: false, EventName: "Cyber Cup", StartAt: past, FinishAt: null, GeneratedAt: past, Participants: {Registered: 0, Approved: 0, Pending: 0, Invited: 0, Active: 0}, Teams: {Total: 0, Admitted: 0, Incomplete: 0},
             Tasks: 0, Attempts: 0, Correct: 0, Solves: 0, HintsOpened: 0, HintPoints: 0}});
-        renderWith(<AnalyticsReport />);
-        expect(await screen.findByText("Звіт буде доступний після завершення заходу")).toBeTruthy();
+        renderWith(<AnalyticsSummary />);
+        expect(await screen.findByRole("region", {name: "Воронка участі"})).toBeTruthy();
+        expect(screen.queryByRole("region", {name: "Підсумковий рейтинг"})).toBeNull();
         expect((screen.getByRole("button", {name: /Друк/}) as HTMLButtonElement).disabled).toBe(true);
         expect((screen.getByRole("button", {name: /Таблиці/}) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it("shows the numbers, funnels, ranking and tasks of a finished event", async () => {
         mockApi({report: report()});
-        renderWith(<AnalyticsReport />);
+        renderWith(<AnalyticsSummary />);
         expect(await screen.findByRole("heading", {name: "Cyber Cup"})).toBeTruthy();
         const numbers = screen.getByRole("region", {name: "Ключові числа заходу"});
         expect(within(numbers).getByText("Правильних: 10 (25%)")).toBeTruthy();
-        expect(screen.getAllByTestId("chart").length).toBeGreaterThanOrEqual(4);
+        expect(screen.getAllByTestId("chart").length).toBeGreaterThanOrEqual(3);
         const ranking = screen.getByRole("region", {name: "Підсумковий рейтинг"});
         expect(within(ranking).getByText("Blue")).toBeTruthy();
         expect(within(ranking).getByText("Учасників: 3")).toBeTruthy();
@@ -462,7 +423,7 @@ describe("Event report", () => {
     it("prints and downloads the ZIP of tables", async () => {
         mockApi({report: report()});
         const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
-        renderWith(<AnalyticsReport />);
+        renderWith(<AnalyticsSummary />);
         await screen.findByRole("heading", {name: "Cyber Cup"});
         fireEvent.click(screen.getByRole("button", {name: /Друк/}));
         expect(print).toHaveBeenCalledTimes(1);
