@@ -51,13 +51,16 @@ const detail = {
     Period: {From: past, To: future}, RefreshedAt: null, Final: false,
 };
 
-function mockApi({sensitive}: {sensitive: boolean}) {
+const noChoices = {Type: "", Variants: [], Period: list.Period};
+
+function mockApi({sensitive, choices = noChoices}: {sensitive: boolean; choices?: unknown}) {
     const calls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         calls.push(url);
         const reply = (data: unknown) => new Response(JSON.stringify({Status: {Code: 0}, Data: data}), {status: 200});
         if (url.endsWith("/analytics/access")) return reply({Sections: true, Sensitive: sensitive});
+        if (url.includes("/choices")) return reply(choices);
         if (url.includes("/wrong-answers")) return reply({Answers: [{Answer: "ICE{wrong}", Attempts: 5, Teams: 3, LastAt: past}], Period: list.Period});
         if (url.includes("/analytics/tasks/c1")) return reply(detail);
         return reply(list);
@@ -156,7 +159,7 @@ describe("Tasks", () => {
         expect(within(drawer).getByText("Підказку відкрили команди: 2, з них розвʼязали: 1, медіана від підказки до розвʼязання: 5 хв")).toBeTruthy();
         expect(within(drawer).queryByText("Найчастіші неправильні відповіді")).toBeNull();
         await waitFor(() => expect(calls.some(url => url.endsWith("/analytics/access"))).toBe(true));
-        expect(calls.some(url => url.includes("/wrong-answers"))).toBe(false);
+        expect(calls.some(url => url.includes("/wrong-answers") || url.includes("/choices"))).toBe(false);
     });
 
     it("shows the wrong answers to the sensitive access", async () => {
@@ -166,6 +169,19 @@ describe("Tasks", () => {
         const drawer = await screen.findByRole("dialog");
         expect(await within(drawer).findByText("ICE{wrong}")).toBeTruthy();
         expect(calls.some(url => url.includes("/tasks/c1/wrong-answers"))).toBe(true);
+    });
+
+    it("shows what was chosen, per variant, in place of the wrong answers of a choice task", async () => {
+        const variant = (index: number) => ({VariantIndex: index, Teams: 3 + index, Pairs: [], Options: [{ID: `o${index}`, Text: `Option ${index}`, Teams: 2, Correct: true}, {ID: `x${index}`, Text: `Other ${index}`, Teams: 1, Correct: false}]});
+        mockApi({sensitive: true, choices: {Type: "one", Variants: [variant(0), variant(1)], Period: list.Period}});
+        renderTasks();
+        fireEvent.click((await screen.findAllByRole("button", {name: /Web 1/}))[0]);
+        const drawer = await screen.findByRole("dialog");
+        const block = await within(drawer).findByRole("region", {name: "Що обирали"});
+        expect(within(block).getByText("Варіант 2, команд: 4")).toBeTruthy();
+        expect(within(block).getByText("Option 1")).toBeTruthy();
+        expect(within(block).getAllByRole("img", {name: "Правильна"})).toHaveLength(2);
+        expect(within(drawer).queryByRole("region", {name: "Найчастіші неправильні відповіді"})).toBeNull();
     });
 
     it("shows a load error inside the table block", async () => {

@@ -24,6 +24,7 @@ import {t} from "@/i18n/t";
 import {attachmentActionError, hintCostChanges, hintCostDraftValid} from "./attachmentModel";
 import {descriptionFirstLine} from "./challengeOrder";
 import {DEFAULT_PROFILE, MAX_TASK_POINTS, decayOptions, decayProblem, dynamicErrors, dynamicValid, numberOf, scoringSummary, staticPointsValid, type DynamicProfile, type ScoringMode} from "./scoringModel";
+import {ScoringChangeConfirm, recomputesResults} from "./ScoringChangeConfirm";
 import {hintIndicator, isChoiceKind, taskBadges, taskKind, type HintIndicator, type StandReadiness} from "./taskRowModel";
 
 type ScoringKind = "event" | "static" | "dynamic";
@@ -61,6 +62,9 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
     const draft = edit ?? scoringDraftOf(challenge);
     const [saving, setSaving] = useState(false);
     const [resetting, setResetting] = useState(false);
+    // The change that waits for the answer to «change the scoring?».
+    const [asking, setAsking] = useState<"save" | "table" | null>(null);
+    const ask = (change: "save" | "table", run: () => void) => recomputesResults(lifecycle) ? setAsking(change) : run();
     const original = scoringDraftOf(challenge);
     // Only a flag task can score dynamically; every other one has its own points.
     const flag = taskKind(challenge) === "flag";
@@ -130,8 +134,9 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
             </>}
         </div>
         {problem && <p className="event-manage-feedback event-manage-feedback--error" role="alert">{problem}</p>}
-        {challenge.PointsManual && <EventButton busy={resetting} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm event-task__save" type="button" disabled={disabled} onClick={() => void takeFromTable()}>{t("manage.challenges.task.pointsFromTable")}</EventButton>}
-        <EventButton saveDirty={changed} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={disabled || !valid || !!problem} onClick={() => void save()}>{t("common.save")}</EventButton>
+        {challenge.PointsManual && <EventButton busy={resetting} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm event-task__save" type="button" disabled={disabled} onClick={() => ask("table", () => void takeFromTable())}>{t("manage.challenges.task.pointsFromTable")}</EventButton>}
+        <EventButton saveDirty={changed} busy={saving} busyLabel={t("common.busy.saving")} className="ib-btn ib-btn--sm ib-btn--primary event-task__save" type="button" disabled={disabled || !valid || !!problem} onClick={() => ask("save", () => void save())}>{t("common.save")}</EventButton>
+        <ScoringChangeConfirm open={asking !== null} onCancel={() => setAsking(null)} onConfirm={() => {const change = asking; setAsking(null); void (change === "table" ? takeFromTable() : save());}} />
     </section>;
 }
 

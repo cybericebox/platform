@@ -5,10 +5,15 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {toast} from "react-hot-toast";
 import {ManageApiError} from "@/api/manage";
 import {apiErrorText} from "@/api/apiErrors";
-import {applyCorrection, correctionError, listCorrections, MAX_CORRECTION_REASON, previewCorrection, type Correction, type CorrectionKind, type CorrectionMode, type CorrectionPreview, type CorrectionRequest} from "@/api/manageCorrections";
+import {applyCorrection, correctionError, listCorrections, listQuestionChoices, MAX_CORRECTION_REASON, previewCorrection, type Correction, type CorrectionChoice, type CorrectionKind, type CorrectionMode, type CorrectionPreview, type CorrectionRequest, type QuestionChoiceVariant} from "@/api/manageCorrections";
 import {DialogModal} from "@/components/event/DialogModal";
+import {EventLoadError} from "@/components/event/EventLoadError";
+import {EventLoading} from "@/components/event/EventLoading";
+import {choiceInput, noChoice, type Choice} from "@/components/event/challenges/answerChoice";
 import {EventButton} from "@/components/ui/EventButton";
 import {t} from "@/i18n/t";
+import {ChoiceCorrection, choiceAnswerOf} from "./ChoiceCorrection";
+import {choiceWords} from "./choiceWords";
 import {CorrectionTable, previewFacts} from "./CorrectionTable";
 import "./corrections.css";
 
@@ -24,6 +29,8 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const queryClient = useQueryClient();
     const [kind, setKind] = useState<CorrectionKind>("answer");
     const [answer, setAnswer] = useState("");
+    const [variantIndex, setVariantIndex] = useState<number | null>(null);
+    const [choice, setChoice] = useState<Choice>(noChoice);
     const [mode, setMode] = useState<CorrectionMode>("keep");
     const [undoID, setUndoID] = useState("");
     const [reason, setReason] = useState("");
@@ -37,10 +44,16 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     const [waiting, setWaiting] = useState("");
     const closedRef = useRef(false);
     const history = useQuery({queryKey: ["event-question-corrections", eventID, challengeID], queryFn: () => listCorrections(eventID, challengeID), enabled: open, retry: false, refetchOnWindowFocus: false});
+    // A choice or a matching question answers with its items; the server refuses them for a typed one, which takes text.
+    const choices = useQuery({queryKey: ["event-question-choices", eventID, challengeID], queryFn: () => listQuestionChoices(eventID, challengeID), enabled: open, retry: false, refetchOnWindowFocus: false});
+    const typed = codeOf(choices.error) === correctionError.notApplicable;
+    const variants = choices.data?.Variants ?? [];
+    const variant = variants.find(item => item.VariantIndex === variantIndex) ?? variants[0];
+    const picked = choices.data && variant ? choiceInput(choiceAnswerOf(choices.data.Type, variant), choice) as CorrectionChoice | null : null;
     // Only a correction that still stands can be undone.
     const earlier = (history.data ?? []).filter(item => item.Kind !== "undo" && item.Standing);
 
-    const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind === "answer" ? {Answer: answer.trim()} : {}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undoID} : {})});
+    const request = (): CorrectionRequest => ({ChallengeID: challengeID, Kind: kind, ...(kind !== "answer" ? {} : picked && variant ? {Choice: picked, VariantIndex: variant.VariantIndex} : {Answer: answer.trim()}), ...(kind === "withdraw" ? {Mode: mode} : {}), ...(kind === "undo" ? {CorrectionID: undoID} : {})});
 
     // The preview is the heavy read of the server: it answers 429 when another one runs or when it takes too long. Ask once more after
     // the time the server names; a second refusal goes to the caller as the error it is.
@@ -66,7 +79,12 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
         event?.preventDefault();
         if (busy) return;
         const next: Fields = {};
-        if (kind === "answer" && !answer.trim()) next.answer = t("manage.corrections.answerRequired");
+        if (kind === "answer" && typed && !answer.trim()) next.answer = t("manage.corrections.answerRequired");
+        if (kind === "answer" && !typed) {
+            // The answers are still loading, or did not load: the field says so itself.
+            if (!choices.data || !variant) return;
+            if (!picked) next.answer = t(choices.data.Type === "match" ? "challenges.answers.emptyMatch" : choices.data.Type === "many" ? "challenges.answers.emptyMany" : "challenges.answers.emptyOne");
+        }
         if (kind === "undo" && !undoID) next.answer = t("manage.corrections.pickOne");
         setErrors(next); setNotice("");
         if (Object.keys(next).length) return;
@@ -86,7 +104,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
         setErrors({}); setNotice(""); setBusy("apply");
         try {
             await applyCorrection(eventID, {...request(), Reason: reason.trim(), Fingerprint: preview.Fingerprint, Notify: notify});
-            await Promise.all([queryClient.invalidateQueries({queryKey: ["event-manage-attempts", eventID]}), queryClient.invalidateQueries({queryKey: ["event-question-corrections", eventID]}), queryClient.invalidateQueries({queryKey: ["event-management-moderator-results", eventID]})]);
+            await Promise.all([queryClient.invalidateQueries({queryKey: ["event-manage-attempts", eventID]}), queryClient.invalidateQueries({queryKey: ["event-question-corrections", eventID]}), queryClient.invalidateQueries({queryKey: ["event-question-choices", eventID]}), queryClient.invalidateQueries({queryKey: ["event-management-moderator-results", eventID]})]);
             toast.success(t("manage.corrections.done"));
             close();
         } catch (failure) {
@@ -102,7 +120,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     function close() {
         if (busy) return;
         closedRef.current = true;
-        setPreview(null); setReason(""); setAnswer(""); setErrors({}); setNotice(""); setKind("answer"); setMode("keep"); setUndoID(""); setNotify(true);
+        setPreview(null); setReason(""); setAnswer(""); setVariantIndex(null); setChoice(noChoice); setErrors({}); setNotice(""); setKind("answer"); setMode("keep"); setUndoID(""); setNotify(true);
         onClose();
     }
 
@@ -125,7 +143,11 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.title")}</legend>
                 <div className="event-manage-choice-group">{kinds.map(item => <label key={item.value}><input type="radio" name="correction-kind" checked={kind === item.value} onChange={() => {setKind(item.value); setErrors({});}} /><span><strong>{item.label}</strong><small>{item.note}</small></span></label>)}</div>
             </fieldset>
-            {kind === "answer" && <div className={`ib-field${errors.answer ? " is-invalid" : ""}`}>
+            {kind === "answer" && choices.isPending && <EventLoading compact />}
+            {kind === "answer" && choices.isError && !typed && <EventLoadError compact message={t("manage.corrections.choicesFailed")} error={choices.error} onRetry={() => void choices.refetch()} />}
+            {kind === "answer" && choices.data && variant && <ChoiceCorrection type={choices.data.Type} variants={variants} variant={variant} value={choice} error={errors.answer}
+                onVariant={index => {setVariantIndex(index); setChoice(noChoice); setErrors({});}} onChange={next => {setChoice(next); setErrors({});}} />}
+            {kind === "answer" && typed && <div className={`ib-field${errors.answer ? " is-invalid" : ""}`}>
                 <label className="ib-field__label" htmlFor="correction-answer">{t("manage.corrections.answer")}</label>
                 <input id="correction-answer" className="ib-input" value={answer} maxLength={500} aria-invalid={!!errors.answer} aria-describedby={errors.answer ? "correction-answer-error" : undefined} onChange={event => {setAnswer(event.target.value); setErrors({});}} />
                 {errors.answer && <p className="ib-field__error" id="correction-answer-error" role="alert">{errors.answer}</p>}
@@ -140,7 +162,7 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
             </fieldset>}
             {kind === "undo" && <fieldset className={`event-correction__undo${errors.answer ? " is-invalid" : ""}`}>
                 <legend className="event-manage-visually-hidden">{t("manage.corrections.kind.undo")}</legend>
-                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undoID === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{correctionLine(item)}</strong><small>{[new Date(item.CreatedAt).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
+                <div className="event-manage-choice-group">{earlier.map(item => <label key={item.ID}><input type="radio" name="correction-undo" checked={undoID === item.ID} onChange={() => {setUndoID(item.ID); setErrors({});}} /><span><strong>{correctionLine(item, variants)}</strong><small>{[new Date(item.CreatedAt).toLocaleString("uk-UA", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}), item.Reason].filter(Boolean).join(" · ")}</small></span></label>)}</div>
                 {errors.answer && <p className="ib-field__error" role="alert">{errors.answer}</p>}
             </fieldset>}
         </form> : <form id="correction-confirm" className="event-correction" onSubmit={event => void confirm(event)} noValidate>
@@ -155,7 +177,11 @@ export function QuestionCorrectionDialog({eventID, challengeID, challengeName, o
     </DialogModal>;
 }
 
-export function correctionLine(item: Pick<Correction, "Kind" | "Answer" | "Mode">): string {
+export function correctionLine(item: Pick<Correction, "Kind" | "Answer" | "Choice" | "VariantIndex" | "Mode">, variants: QuestionChoiceVariant[] = []): string {
+    if (item.Kind === "answer" && item.Choice) {
+        const words = choiceWords(variants.find(variant => variant.VariantIndex === item.VariantIndex), item.Choice);
+        return words ? t("manage.corrections.line.answer", {answer: words}) : t("manage.corrections.line.choice");
+    }
     if (item.Kind === "answer") return t("manage.corrections.line.answer", {answer: item.Answer ?? ""});
     if (item.Kind === "withdraw") return item.Mode === "void" ? t("manage.corrections.line.withdrawVoid") : t("manage.corrections.line.withdrawKeep");
     return t("manage.corrections.line.undo");

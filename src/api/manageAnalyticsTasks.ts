@@ -70,6 +70,18 @@ export const AnalyticsWrongAnswersSchema = z.object({
 });
 export type AnalyticsWrongAnswers = z.infer<typeof AnalyticsWrongAnswersSchema>;
 
+// How many teams chose each option or pair of a choice or a matching task, per variant; a typed task has no variants.
+export const AnalyticsChoicesSchema = z.object({
+    Type: z.string().nullish().transform(value => value ?? ""),
+    Variants: list(z.object({
+        VariantIndex: count, Teams: count,
+        Options: list(z.object({ID: z.string(), Text: z.string(), Teams: count, Correct: z.boolean()})),
+        Pairs: list(z.object({LeftText: z.string(), RightText: z.string(), Teams: count, Correct: z.boolean()})),
+    })),
+    Period: periodSchema,
+});
+export type AnalyticsChoices = z.infer<typeof AnalyticsChoicesSchema>;
+
 export const AnalyticsScoresSchema = z.object({
     Teams: list(z.object({TeamID: z.string(), Name: z.string(), Points: count, Solved: count, Rank: count, Hidden: z.boolean(), Admitted: z.boolean(), Selected: z.boolean()})),
     Series: list(z.object({TeamID: z.string(), Name: z.string(), Points: list(z.object({At: z.string(), Score: count}))})),
@@ -103,6 +115,10 @@ export const getAnalyticsTaskDetail = (eventID: string, challengeID: string, per
 // Answer texts: only for the owner, write moderators and platform admins (a 403 otherwise).
 export const getAnalyticsWrongAnswers = (eventID: string, challengeID: string, period: AnalyticsPeriod = wholeEvent) =>
     analyticsRequest(eventID, `tasks/${encodeURIComponent(challengeID)}/wrong-answers${periodQuery(period)}`, AnalyticsWrongAnswersSchema);
+
+// The same access as the answer texts: it says which items are right.
+export const getAnalyticsChoices = (eventID: string, challengeID: string, period: AnalyticsPeriod = wholeEvent) =>
+    analyticsRequest(eventID, `tasks/${encodeURIComponent(challengeID)}/choices${periodQuery(period)}`, AnalyticsChoicesSchema);
 
 // `top` leading ranked teams plus the chosen ones.
 export function scoresQuery(period: AnalyticsPeriod, top: number, teamIDs: string[]): string {

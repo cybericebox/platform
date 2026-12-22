@@ -148,7 +148,8 @@ export function ProfileTab({event, info, team, finished, preview, now, onOpenTea
         </Card> : <>
             <StatTiles label={t("participation.stats.title")} tiles={shownTiles} />
             <div className="event-pp-charts">
-                <PointsChartCard event={event} title={t("participation.chart.points.title")} state={scopeState} error={stats.error} onRetry={stats.retry} window={window}
+                {/* Partly credited answers are points without a solve: the chart has them while the lists stay empty. */}
+                <PointsChartCard event={event} title={t("participation.chart.points.title")} state={series.length ? "ready" : scopeState} error={stats.error} onRetry={stats.retry} window={window}
                     series={[{name: t("participation.chart.points.mine"), points: series, color: accent}]} />
                 <CategoryChartCard event={event} state={scopeState} solves={mine} color={accent} error={stats.error} onRetry={stats.retry} />
             </div>

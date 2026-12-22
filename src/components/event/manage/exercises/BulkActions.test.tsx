@@ -5,7 +5,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
 
 const api = vi.hoisted(() => ({visibility: vi.fn(), scoring: vi.fn(), detach: vi.fn(), board: vi.fn(), attachments: vi.fn()}));
-const manager = vi.hoisted(() => ({canManage: true}));
+const manager = vi.hoisted(() => ({canManage: true, status: "not_published"}));
 vi.mock("@/api/manageChallenges", () => ({
     bulkSetEventExerciseVisibility: api.visibility, bulkSetEventExerciseScoring: api.scoring, bulkDetachEventExercises: api.detach,
     getEventBoardChallenges: api.board, getEventExerciseAttachments: api.attachments,
@@ -14,7 +14,7 @@ vi.mock("@/api/manageChallenges", () => ({
 vi.mock("@/api/manage", async () => ({
     ...(await vi.importActual<typeof import("@/api/manage")>("@/api/manage")),
     getManageConfig: async () => ({HintsDisabled: false, InfrastructureAllowed: true, MaxFlagAttempts: null}),
-    getManageLifecycle: async () => ({Status: "not_published", JoinPolicy: 0, FinishAt: null}),
+    getManageLifecycle: async () => ({Status: manager.status, JoinPolicy: 0, FinishAt: null}),
     getManageScoring: async () => ({ForceEventScoring: false}),
 }));
 vi.mock("@/api/manageLabs", () => ({getManageLabs: async () => ({})}));
@@ -40,7 +40,7 @@ beforeAll(() => {
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
     HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
 });
-afterEach(() => {cleanup(); vi.resetAllMocks(); manager.canManage = true;});
+afterEach(() => {cleanup(); vi.resetAllMocks(); manager.canManage = true; manager.status = "not_published";});
 
 const ok = (ids: string[]) => ({Changed: ids.length, Skipped: 0, Results: ids.map(id => ({ID: id, Changed: true}))});
 function setup() {
@@ -143,4 +143,16 @@ it("rejects a minimum over 100 percent without sending scoring writes", async ()
     expect(within(dialog).getByText("Ціле число від 0 до 100.")).toBeTruthy();
     const apply = within(dialog).getByRole("button", {name: "Застосувати"});
     expect(apply).toHaveProperty("disabled", true); fireEvent.click(apply); expect(api.scoring).not.toHaveBeenCalled();
+});
+
+it("asks before changing the scoring of a started event", async () => {
+    manager.status = "started";
+    api.scoring.mockImplementation(async (_: string, ids: string[]) => ok(ids));
+    api.board.mockResolvedValue([]);
+    const bar = await selectAll(); fireEvent.click(within(bar).getByRole("button", {name: "Система оцінювання…"}));
+    const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 модулів"});
+    fireEvent.click(within(dialog).getByRole("button", {name: "Застосувати"}));
+    expect(api.scoring).not.toHaveBeenCalled();
+    await act(async () => {fireEvent.click(within(screen.getByRole("alertdialog", {name: "Змінити оцінювання?"})).getByRole("button", {name: "Змінити"}));});
+    expect(api.scoring).toHaveBeenCalledWith("e1", [ID(1), ID(2), ID(3)], null);
 });
