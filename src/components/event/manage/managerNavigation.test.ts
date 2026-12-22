@@ -13,7 +13,7 @@ describe("manager location titles", () => {
     });
 
     it("shows the section and the page as a trail", () => {
-        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Завдання", "Вигляд і порядок"]);
+        expect(managerCrumbs("/manage/exercise-groups", [])?.map(crumb => crumb.label)).toEqual(["Модулі", "Вигляд і порядок"]);
         expect(managerCrumbs("/manage/analytics/tasks", [])?.[0].label).toBe("Аналітика");
         expect(managerCrumbs("/manage/broadcasts/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/broadcasts", undefined]);
         expect(managerCrumbs("/manage/email/custom/new", [])?.map(crumb => crumb.href)).toEqual([undefined, "/manage/email", undefined]);
@@ -25,7 +25,7 @@ describe("manager location titles", () => {
     it("names the analytics pages after the participation mode, and integrity under the tasks", () => {
         expect(managerCrumbs("/manage/analytics/teams", [])?.map(crumb => crumb.label)).toEqual(["Аналітика", "Команди"]);
         expect(managerCrumbs("/manage/analytics/teams", [], false)?.map(crumb => crumb.label)).toEqual(["Аналітика", "Учасники"]);
-        expect(managerCrumbs("/manage/analytics/integrity", [])?.map(crumb => crumb.label)).toEqual(["Завдання", "Доброчесність"]);
+        expect(managerCrumbs("/manage/analytics/integrity", [])?.map(crumb => crumb.label)).toEqual(["Модулі", "Доброчесність"]);
     });
 
     it("shows a top-level page as a single name", () => {

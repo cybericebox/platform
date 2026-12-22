@@ -49,23 +49,23 @@ function setup() {
 async function selectAll() {
     setup();
     fireEvent.click(await screen.findByRole("checkbox", {name: "Вибрати всі"}));
-    return screen.getByRole("region", {name: "Дії з вибраними завданнями"});
+    return screen.getByRole("region", {name: "Дії з вибраними модулями"});
 }
 
 describe("bulk actions on the event's tasks", () => {
     it("selects rows one by one, shows «select all» as indeterminate, then selects every set", async () => {
         setup();
         const all = await screen.findByRole("checkbox", {name: "Вибрати всі"}) as HTMLInputElement;
-        expect(screen.queryByRole("region", {name: "Дії з вибраними завданнями"})).toBeNull();
+        expect(screen.queryByRole("region", {name: "Дії з вибраними модулями"})).toBeNull();
         fireEvent.click(screen.getByRole("checkbox", {name: "Вибрати «Set 1»"}));
         expect(all.indeterminate).toBe(true);
-        expect(screen.getByText("Вибрано 1 завдання")).toBeTruthy();
+        expect(screen.getByText("Вибрано 1 модуль")).toBeTruthy();
         fireEvent.click(all);
         expect(all.checked).toBe(true);
         expect(all.indeterminate).toBe(false);
-        expect(screen.getByText("Вибрано 3 завдання")).toBeTruthy();
+        expect(screen.getByText("Вибрано 3 модулі")).toBeTruthy();
         fireEvent.click(all);
-        expect(screen.queryByRole("region", {name: "Дії з вибраними завданнями"})).toBeNull();
+        expect(screen.queryByRole("region", {name: "Дії з вибраними модулями"})).toBeNull();
     });
 
     it("shows and hides every selected set and reports the totals", async () => {
@@ -103,7 +103,7 @@ describe("bulk actions on the event's tasks", () => {
         api.board.mockResolvedValue([]);
         const bar = await selectAll();
         fireEvent.click(within(bar).getByRole("button", {name: "Система оцінювання…"}));
-        const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 завдань"});
+        const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 модулів"});
         await act(async () => {fireEvent.click(within(dialog).getByRole("button", {name: "Застосувати"}));});
         expect(api.scoring).toHaveBeenCalledWith("e1", [ID(1), ID(2), ID(3)], null);
         expect(await within(bar).findByText("Змінено 3. Пропущено 0.")).toBeTruthy();
@@ -114,7 +114,7 @@ describe("bulk actions on the event's tasks", () => {
         api.attachments.mockResolvedValue([]);
         const bar = await selectAll();
         fireEvent.click(within(bar).getByRole("button", {name: /Прибрати із заходу/}));
-        expect(screen.getByText("Прибрати 3 завдання із заходу?")).toBeTruthy();
+        expect(screen.getByText("Прибрати 3 модулі із заходу?")).toBeTruthy();
         const attempted = document.querySelector("[data-bulk-attempted]")!;
         expect(attempted.textContent).toContain("їхні результати буде втрачено");
         expect(within(attempted as HTMLElement).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Set 2"]);
@@ -128,14 +128,14 @@ describe("bulk actions on the event's tasks", () => {
         setup();
         await screen.findByRole("heading", {name: "Set 1"});
         expect(screen.queryByRole("checkbox")).toBeNull();
-        expect(screen.queryByRole("region", {name: "Дії з вибраними завданнями"})).toBeNull();
+        expect(screen.queryByRole("region", {name: "Дії з вибраними модулями"})).toBeNull();
     });
 });
 
 it("rejects a minimum over 100 percent without sending scoring writes", async () => {
     const bar = await selectAll(); fireEvent.click(within(bar).getByRole("button", {name: "Система оцінювання…"}));
-    const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 завдань"});
-    fireEvent.pointerDown(within(dialog).getByRole("button", {name: "Оцінювання підзавдання"}), {button: 0, ctrlKey: false});
+    const dialog = await screen.findByRole("dialog", {name: "Система оцінювання для 3 модулів"});
+    fireEvent.pointerDown(within(dialog).getByRole("button", {name: "Оцінювання завдання"}), {button: 0, ctrlKey: false});
     fireEvent.click(screen.getByRole("menuitemradio", {name: "Динамічне"}));
     const min = within(dialog).getByRole("spinbutton", {name: /^Мінімум, % від максимуму/}) as HTMLInputElement;
     expect(min.value).toBe("20"); expect(min.max).toBe("100");

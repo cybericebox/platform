@@ -40,7 +40,7 @@ describe("a task that waits for another one", () => {
         fireEvent.pointerDown(trigger(), {button: 0, ctrlKey: false});
         fireEvent.click(await screen.findByRole("menuitemradio", {name: "Частина 1"}));
         const alert = await screen.findByRole("alert");
-        expect(alert.textContent).toContain("Велике завдання може чекати");
+        expect(alert.textContent).toContain("Модуль може чекати");
         expect(trigger().getAttribute("aria-invalid")).toBe("true");
         expect(trigger().getAttribute("aria-describedby")).toBe(alert.id);
         expect(api.toastError).not.toHaveBeenCalled();
@@ -75,9 +75,9 @@ describe("the stage of a set", () => {
     it("is locked once the set's stage has opened: nothing leaves an opened stage", () => {
         renderField(attachment({StageID: id(1)}), [stage(1, {State: "open"})]);
         expect((trigger() as HTMLButtonElement).disabled).toBe(true);
-        expect(screen.getByText("Завдання в частині, що вже почалася: прибрати його звідти не можна.")).toBeTruthy();
+        expect(screen.getByText("Модуль у частині, що вже почалася: прибрати його звідти не можна.")).toBeTruthy();
         // the open stage's note: the labs deploy now
-        expect(screen.getByText("Лаби розгорнуться зараз; завдання зʼявляться за правилом показу заходу.")).toBeTruthy();
+        expect(screen.getByText("Лаби розгорнуться зараз; модуль зʼявиться за правилом показу заходу.")).toBeTruthy();
     });
 
     it("keeps a set of an upcoming stage free to move", () => {

@@ -55,29 +55,29 @@ describe("ChallengeGroupsManager group sidebar", () => {
     });
 
     it.each([null, "deleted-group"])("shows actual ungrouped tasks without a contradictory empty state (GroupID: %s)", groupID => {
-        const left = renderGroups([], [{attachment, challenges: [task("Перше підзавдання", groupID)]}]);
+        const left = renderGroups([], [{attachment, challenges: [task("Перше завдання", groupID)]}]);
         expect(left.querySelector("[data-empty-state]")).toBeNull();
         expect(within(left).queryByText(t("manage.exercises.groups.empty"))).toBeNull();
-        expect(within(left).getByRole("button", {name: /^Без групи\s*1 підзавдання$/}).getAttribute("aria-pressed")).toBe("true");
-        expect(screen.getByText("Перше підзавдання")).toBeTruthy();
+        expect(within(left).getByRole("button", {name: /^Без групи\s*1 завдання$/}).getAttribute("aria-pressed")).toBe("true");
+        expect(screen.getByText("Перше завдання")).toBeTruthy();
     });
 
     it("keeps an empty ungrouped destination beside named groups and can navigate back to their tasks", async () => {
         const groups = [{ID: "g1", Name: "Крипто", Order: 0, CreatedAt: ""}];
-        const left = renderGroups(groups, [{attachment, challenges: [task("Перше підзавдання", "g1"), {...task("Друге підзавдання", "g1"), Order: 1}]}]);
+        const left = renderGroups(groups, [{attachment, challenges: [task("Перше завдання", "g1"), {...task("Друге завдання", "g1"), Order: 1}]}]);
         expect(left.querySelector("[data-empty-state]")).toBeNull();
-        const ungrouped = within(left).getByRole("button", {name: /^Без групи\s*0 підзавдань$/});
+        const ungrouped = within(left).getByRole("button", {name: /^Без групи\s*0 завдань$/});
         fireEvent.click(ungrouped);
         expect(ungrouped.getAttribute("aria-pressed")).toBe("true");
-        expect(screen.getByText("У цій групі немає підзавдань.")).toBeTruthy();
-        expect(screen.queryByText("Перше підзавдання")).toBeNull();
+        expect(screen.getByText("У цій групі немає завдань.")).toBeTruthy();
+        expect(screen.queryByText("Перше завдання")).toBeNull();
 
-        fireEvent.click(within(left).getByRole("button", {name: /^Крипто\s*2 підзавдання$/}));
+        fireEvent.click(within(left).getByRole("button", {name: /^Крипто\s*2 завдання$/}));
         expect(ungrouped.getAttribute("aria-pressed")).toBe("false");
-        expect(screen.getByText("Перше підзавдання")).toBeTruthy();
-        expect((screen.getByRole("button", {name: "Опустити Перше підзавдання"}) as HTMLButtonElement).disabled).toBe(false);
-        expect((screen.getByRole("button", {name: "Підняти Друге підзавдання"}) as HTMLButtonElement).disabled).toBe(false);
-        const actions = screen.getByRole("group", {name: "Дії з підзавданням Перше підзавдання"});
+        expect(screen.getByText("Перше завдання")).toBeTruthy();
+        expect((screen.getByRole("button", {name: "Опустити Перше завдання"}) as HTMLButtonElement).disabled).toBe(false);
+        expect((screen.getByRole("button", {name: "Підняти Друге завдання"}) as HTMLButtonElement).disabled).toBe(false);
+        const actions = screen.getByRole("group", {name: "Дії з завданням Перше завдання"});
         fireEvent.click(within(actions).getByRole("button", {name: "Перемістити до групи…"}));
         expect(screen.getByRole("dialog", {name: "Перемістити до групи"})).toBeTruthy();
         const target = screen.getByRole("button", {name: "Група"});

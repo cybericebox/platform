@@ -80,7 +80,7 @@ it.each([false,true])("uses the approved guide and matching config filename in p
   const file=preview?"cybericebox.conf":"autumnctf.conf";
   expect(screen.getByText(`sudo wg-quick up ./${file}`)).toBeTruthy();
   expect(screen.getByText(`sudo wg-quick down ./${file}`)).toBeTruthy();
-  expect(!!screen.queryByText(/той самий, що й у студії завдань/)).toBe(preview);
+  expect(!!screen.queryByText(/той самий, що й у студії модулів/)).toBe(preview);
   expect(screen.queryByText(/pkill|ip link delete/)).toBeNull();
   expect(screen.getByText("Не забудьте вимкнути VPN, коли закінчите, і не видаляйте файл до цього.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Завантажити файл"}));
