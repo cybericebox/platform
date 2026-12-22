@@ -33,7 +33,7 @@ export function TheoryContent({blocks, mediaUrl, fileUrl, onSeen}: {
         {block.type === "video" && <video className="event-theory__video" controls preload="metadata" src={mediaUrl(block.file_id)} aria-label={block.title || t("challenges.theory.video")}
             onTimeUpdate={event => {if (playedShare(event.currentTarget.played, event.currentTarget.duration) >= VIDEO_SEEN_SHARE) see(index);}} />}
         {block.type === "embed" && <Embed block={block} />}
-        {block.type === "file" && <AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} />}
+        {block.type === "file" && <ul className="ib-cmodal__files"><li><AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} /></li></ul>}
         {block.type !== "video" && <SeenMark onSeen={() => see(index)} />}
     </div>)}</div>;
 }
