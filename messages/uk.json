@@ -6348,5 +6348,17 @@
   "manage.fairplay.openCase": "Відкрити випадок",
   "manage.fairplay.opening": "Відкриваємо…",
   "manage.fairplay.goToCase": "До випадку",
-  "manage.fairplay.caseOpenFailed": "Не вдалося відкрити випадок"
+  "manage.fairplay.caseOpenFailed": "Не вдалося відкрити випадок",
+  "forms.state.submitted": "Чекає на перевірку",
+  "forms.state.returned": "Повернено на доопрацювання",
+  "forms.state.overdue": "Прострочено",
+  "forms.deadline": "До {date}",
+  "forms.blocksNow": "Обмежує доступ, доки не буде виконано",
+  "forms.returnedBy": "Повернув організатор:",
+  "forms.waits.title": "Відповідь на перевірці",
+  "forms.waits.body": "Організатор перевіряє вашу відповідь. Якщо потрібно, її повернуть із поясненням.",
+  "forms.alreadySent": "Відповідь уже надіслано або прийнято.",
+  "forms.sensitiveRetention.one": "Видалимо через {count} день після заходу",
+  "forms.sensitiveRetention.few": "Видалимо через {count} дні після заходу",
+  "forms.sensitiveRetention.many": "Видалимо через {count} днів після заходу"
 }

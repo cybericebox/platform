@@ -185,3 +185,6 @@ fieldset.event-join-question>legend{margin-bottom:6px;padding:0}
    matrix, which makes the modal the containing block of every fixed child: a toast rendered in an open modal then sat at
    the modal's top instead of the screen's. Without the forward fill the modal ends with no transform at all. */
 html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
+.event-forms-page__returned{margin:0 0 var(--ib-4);padding:var(--ib-3) var(--ib-4);border:1px solid var(--ib-line);border-radius:var(--ib-r-md);background:var(--ib-surface-2, var(--ib-surface));overflow-wrap:anywhere}
+.event-forms-page__stateline{display:flex;align-items:center;gap:var(--ib-2)}
+.event-forms-page__lock{flex:none}
