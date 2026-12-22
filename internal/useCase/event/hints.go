@@ -67,7 +67,7 @@ func (u *EventUseCase) UnlockHint(ctx context.Context, eventID, userID, challeng
 	if !found || !hasText {
 		return OwnHintView{}, eventChallengeModel.ErrEventChallengeHintNotFound.Err()
 	}
-	if state.Solved || status == eventModel.LifecycleFinished || state.StagePhase == eventModel.StagePhaseEndedReturnable {
+	if state.Solved || status == eventModel.LifecycleFinished {
 		cost = 0
 	}
 	unlock, err := teamChallenges.Unlock(txCtx, state, hintID, userID, now, cost)

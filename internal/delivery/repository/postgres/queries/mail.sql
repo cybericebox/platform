@@ -250,7 +250,7 @@ WHERE p.invited
   AND p.status = 1
   AND p.invitation_expired_notified_at IS NULL
   AND e.lifecycle_configured
-  AND e.start_at <= sqlc.arg(now_at)
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(now_at))
 ORDER BY p.event_id
 LIMIT 500;
 

@@ -839,6 +839,7 @@ definitions:
     - event.tasks.update
     - event.tasks.delete
     - event.tasks.export
+    - event.run.control
     - event.exercises.list
     - event.exercises.read
     - event.exercises.create
@@ -972,6 +973,7 @@ definitions:
     - EventTasksUpdate
     - EventTasksDelete
     - EventTasksExport
+    - EventRunControl
     - EventExercisesList
     - EventExercisesRead
     - EventExercisesCreate
@@ -1862,10 +1864,6 @@ definitions:
         description: 'Pending: the question is reviewed by a person and has no verdict
           yet; the answer is kept, not wrong.'
         type: boolean
-      practice:
-        description: 'Practice: the answer came after a returnable stage closed; it
-          was verified but is not rated.'
-        type: boolean
     type: object
   event.annulSolveRequest:
     properties:
@@ -2212,6 +2210,19 @@ definitions:
       Required:
         type: boolean
     type: object
+  event.copyStageTeamsRequest:
+    properties:
+      Confirm:
+        type: boolean
+      FromPartID:
+        type: string
+      Note:
+        type: string
+      TookPartOnly:
+        description: 'TookPartOnly: only the teams that sent an answer in the source
+          part; otherwise every team it includes.'
+        type: boolean
+    type: object
   event.createChallengeGroupRequest:
     properties:
       Name:
@@ -2244,6 +2255,14 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
+      KeepReadable:
+        type: boolean
+      Kind:
+        description: Kind, StartMode, CountdownSeconds and KeepReadable are optional
+          (see the stage response).
+        type: integer
       LabRetentionMinutes:
         type: integer
       Name:
@@ -2252,8 +2271,8 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      StartMode:
+        type: integer
     type: object
   event.createLiveScreenSwaggerRequest:
     properties:
@@ -2932,6 +2951,8 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
       DeployLeadMinutes:
         description: |-
           DeployLeadMinutes is the lead the platform computes for the labs that open with this stage: their deploy
@@ -2943,6 +2964,12 @@ definitions:
         type: boolean
       ID:
         type: string
+      KeepReadable:
+        type: boolean
+      Kind:
+        description: 'Kind: 0 tasks, 1 attack-defense (not playable yet). StartMode:
+          0 by the schedule, 1 by the button.'
+        type: integer
       LabRetentionMinutes:
         type: integer
         x-nullable: true
@@ -2954,10 +2981,23 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      PlannedClosesAt:
+        type: string
+      PlannedOpensAt:
+        type: string
+      StartMode:
+        type: integer
+      StartedAt:
+        type: string
       State:
         description: 'State is computed from time: upcoming | open | closed.'
+        type: string
+    type: object
+  event.extendRunRequest:
+    properties:
+      Minutes:
+        type: integer
+      PartID:
         type: string
     type: object
   event.facetResponse:
@@ -3142,13 +3182,21 @@ definitions:
     properties:
       Configured:
         type: boolean
+      CountdownSeconds:
+        type: integer
       FinishAt:
         type: string
       Infrastructure:
         $ref: '#/definitions/event.infrastructurePlanResponse'
       JoinPolicy:
         type: integer
+      PlannedFinishAt:
+        type: string
+      PlannedStartAt:
+        type: string
       PublishAt:
+        type: string
+      ReadyBy:
         type: string
       ReservationShortenedTo:
         description: |-
@@ -3160,6 +3208,13 @@ definitions:
       RunningLabs:
         type: integer
       StartAt:
+        type: string
+      StartMode:
+        description: |-
+          StartMode: 0 by the schedule, 1 by the button. StartAt is the real start once StartedAt is set (the press); the
+          plan is kept in PlannedStartAt / PlannedFinishAt. ReadyBy is when the machines must be ready (null: the start).
+        type: integer
+      StartedAt:
         type: string
       Status:
         type: string
@@ -3733,6 +3788,17 @@ definitions:
       UserID:
         type: string
     type: object
+  event.pressRunRequest:
+    properties:
+      KeepEnd:
+        description: KeepEnd keeps the end time; the default keeps the duration.
+        type: boolean
+      PartID:
+        type: string
+      StartAnyway:
+        description: StartAnyway starts although machines are not ready (logged).
+        type: boolean
+    type: object
   event.previewAvailabilityResponse:
     properties:
       Available:
@@ -3799,8 +3865,6 @@ definitions:
         type: integer
       Points:
         type: integer
-      Practice:
-        type: boolean
       Prerequisites:
         items:
           $ref: '#/definitions/event.boardPrerequisiteResponse'
@@ -4276,6 +4340,108 @@ definitions:
         - full
         type: string
     type: object
+  event.runPartRequest:
+    properties:
+      PartID:
+        type: string
+    type: object
+  event.runPartResponse:
+    properties:
+      CanCancel:
+        description: 'CanCancel: pressed, and more than a second is left before T0
+          by the database clock.'
+        type: boolean
+      CountdownSeconds:
+        type: integer
+      EndAt:
+        type: string
+        x-nullable: true
+      Kind:
+        type: integer
+      Name:
+        type: string
+      PartID:
+        description: PartID is null for the event itself.
+        type: string
+        x-nullable: true
+      Phase:
+        description: 'Phase: waiting (by the button, not pressed) | upcoming | countdown
+          | open | closed.'
+        type: string
+      PlannedEndAt:
+        type: string
+        x-nullable: true
+      PlannedStartAt:
+        type: string
+        x-nullable: true
+      Press:
+        allOf:
+        - $ref: '#/definitions/event.runPressPreviewResponse'
+        description: Press is set while the button can be pressed.
+        x-nullable: true
+      StartAt:
+        type: string
+      StartMode:
+        type: integer
+      StartedAt:
+        type: string
+        x-nullable: true
+    type: object
+  event.runPressPreviewResponse:
+    properties:
+      EndKeepDuration:
+        description: EndKeepDuration is the end when the duration is kept (the default);
+          EndKeepEnd when the end time is kept.
+        type: string
+        x-nullable: true
+      EndKeepEnd:
+        type: string
+        x-nullable: true
+      ShiftSeconds:
+        description: 'ShiftSeconds is how far the start moves against the plan (negative:
+          earlier).'
+        type: integer
+      T0:
+        description: T0 is when everything would open if the button were pressed now.
+        type: string
+    type: object
+  event.runReadinessResponse:
+    properties:
+      Ready:
+        type: boolean
+      StandsNotReady:
+        type: integer
+      Teams:
+        items:
+          type: string
+        type: array
+      UnpublishedTaskNames:
+        description: UnpublishedTaskNames are the names of those tasks (at most 20).
+        items:
+          type: string
+        type: array
+      UnpublishedTasks:
+        type: integer
+    type: object
+  event.runStateResponse:
+    properties:
+      Event:
+        $ref: '#/definitions/event.runPartResponse'
+      Now:
+        description: Now is the clock of the database; the page counts the countdown
+          by it.
+        type: string
+      Parts:
+        items:
+          $ref: '#/definitions/event.runPartResponse'
+        type: array
+      Readiness:
+        $ref: '#/definitions/event.runReadinessResponse'
+      ReservationConflict:
+        description: 'ReservationConflict: the laboratory has no room for the schedule
+          the event has now (a start the sync could not repair).'
+        type: boolean
+    type: object
   event.scheduleChangeResponse:
     properties:
       After:
@@ -4382,6 +4548,21 @@ definitions:
     properties:
       InfrastructureAllowed:
         type: boolean
+    type: object
+  event.setStageTeamsRequest:
+    properties:
+      Confirm:
+        description: Confirm accepts that teams lose a part that is open now; without
+          it the answer is 409 stage_teams_confirm with the teams.
+        type: boolean
+      Mode:
+        type: integer
+      Note:
+        type: string
+      TeamIDs:
+        items:
+          type: string
+        type: array
     type: object
   event.setTeamAdmissionRequest:
     properties:
@@ -4504,6 +4685,37 @@ definitions:
       Values:
         additionalProperties: {}
         type: object
+    type: object
+  event.stageTeamResponse:
+    properties:
+      AddedAt:
+        type: string
+      AddedBy:
+        type: string
+        x-nullable: true
+      Name:
+        type: string
+      Note:
+        type: string
+      ReasonCode:
+        description: 'ReasonCode: manual | took_part | all_of_part (translated by
+          the screen); Note is the organizer''s own text.'
+        type: string
+      TeamID:
+        type: string
+    type: object
+  event.stageTeamsResponse:
+    properties:
+      Count:
+        description: Count is how many teams the part includes now.
+        type: integer
+      Mode:
+        description: 'Mode: 0 everybody, 1 the chosen teams.'
+        type: integer
+      Teams:
+        items:
+          $ref: '#/definitions/event.stageTeamResponse'
+        type: array
     type: object
   event.standLabAccessResponse:
     properties:
@@ -4959,6 +5171,12 @@ definitions:
         type: string
       ClosesWithEvent:
         type: boolean
+      CountdownSeconds:
+        type: integer
+      KeepReadable:
+        type: boolean
+      Kind:
+        type: integer
       LabRetentionMinutes:
         type: integer
       Name:
@@ -4967,8 +5185,8 @@ definitions:
         type: string
       OpensWithEvent:
         type: boolean
-      Returnable:
-        type: boolean
+      StartMode:
+        type: integer
     type: object
   event.updateHintCostsRequest:
     properties:
@@ -4983,14 +5201,22 @@ definitions:
     type: object
   event.updateLifecycleRequest:
     properties:
+      CountdownSeconds:
+        type: integer
       FinishAt:
         type: string
       JoinPolicy:
         type: integer
       PublishAt:
         type: string
+      ReadyBy:
+        type: string
       StartAt:
         type: string
+      StartMode:
+        description: 'StartMode, CountdownSeconds and ReadyBy are optional: left out
+          they keep their value; ReadyBy null clears it.'
+        type: integer
       WithdrawAt:
         type: string
     type: object
@@ -6984,6 +7210,11 @@ definitions:
       Title:
         type: string
     type: object
+  eventself.boardCountdownResponse:
+    properties:
+      StartsAt:
+        type: string
+    type: object
   eventself.boardStageResponse:
     properties:
       ClosesAt:
@@ -6994,8 +7225,6 @@ definitions:
         type: string
       OpensAt:
         type: string
-      Returnable:
-        type: boolean
       State:
         description: 'State: open | closed (upcoming stages are never sent).'
         type: string
@@ -7380,6 +7609,13 @@ definitions:
         items:
           $ref: '#/definitions/eventself.ownChallengeResponse'
         type: array
+      Countdown:
+        allOf:
+        - $ref: '#/definitions/eventself.boardCountdownResponse'
+        description: |-
+          Countdown is set between the press of the button of a part and T0, and carries the moment only: no name, no task, no
+          number of tasks is sent before T0. Waiting: a part is open and the team is not in it.
+        x-nullable: true
       CurrentStage:
         $ref: '#/definitions/eventself.currentStageResponse'
       NextChangeAt:
@@ -7393,6 +7629,8 @@ definitions:
         items:
           $ref: '#/definitions/eventself.boardStageResponse'
         type: array
+      Waiting:
+        type: boolean
     type: object
   eventself.ownChallengeResponse:
     properties:
@@ -7406,7 +7644,7 @@ definitions:
       AwardedPoints:
         description: |-
           AwardedPoints, HintPenalty and SolvedBy are null while the task is unsolved: the points the team holds for
-          it now (after the hint penalty, the current value under dynamic scoring, 0 for a practice solve), the hint
+          it now (after the hint penalty, the current value under dynamic scoring), the hint
           cost charged to the solve and the team member who submitted the accepted answer.
         type: integer
       Closed:
@@ -7470,8 +7708,6 @@ definitions:
         type: integer
       Points:
         type: integer
-      Practice:
-        type: boolean
       Prerequisites:
         items:
           $ref: '#/definitions/eventself.challengePrerequisiteResponse'
@@ -7499,9 +7735,8 @@ definitions:
         $ref: '#/definitions/eventself.solverResponse'
       StageID:
         description: |-
-          StageID is the stage of the task's set (null: the whole event). Closed: the stage closed and is not
-          returnable (visible, no submissions or hints). Practice: solved after a returnable stage closed; the rating
-          does not count it.
+          StageID is the stage of the task's set (null: the whole event). Closed: the part closed
+          (visible, no submissions or hints).
         type: string
     type: object
   eventself.ownHintResponse:
@@ -8012,10 +8247,6 @@ definitions:
         description: 'Pending: the question is reviewed by a person and the answer
           waits for the verdict (not wrong, not accepted yet).'
         type: boolean
-      Practice:
-        description: 'Practice: the answer came after a returnable stage closed; verified,
-          not rated.'
-        type: boolean
     type: object
   eventself.submitEventFormResponseRequest:
     properties:
@@ -8034,8 +8265,6 @@ definitions:
       ByName:
         type: string
       Correct:
-        type: boolean
-      Practice:
         type: boolean
     type: object
   eventself.teamAttemptsResponse:
@@ -15925,8 +16154,6 @@ definitions:
         type: string
       ip:
         type: string
-      practice:
-        type: boolean
       receivedAt:
         type: string
       teamName:
@@ -26102,6 +26329,155 @@ paths:
       summary: Open the results (Open results) or restore the freeze
       tags:
       - events
+  /events/{id}/manage/run:
+    get:
+      description: The event and each part with their phase, the clock of the database,
+        the readiness of machines and tasks, and, while the button can be pressed,
+        both ends the press would give (keeping the duration or keeping the end time).
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: 'Run state of the event: the start by the button and the parts'
+      tags:
+      - events
+  /events/{id}/manage/run/extend:
+    post:
+      consumes:
+      - application/json
+      description: Minutes 1..720. A longer window the laboratory cannot hold is refused
+        (run_no_capacity) and nothing changes.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: extension
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.extendRunRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Move the end of the event or of a part later
+      tags:
+      - events
+  /events/{id}/manage/run/live:
+    get:
+      description: 'A signal only: "run-changed" with a revision and the clock of
+        the database, at once and then each time the run changes. Read the run state
+        again when it comes. One poller per event reads the revision; a client never
+        polls the database.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE run-changed events
+          schema:
+            type: string
+      summary: Stream the changes of the run of the event
+      tags:
+      - events
+  /events/{id}/manage/run/start:
+    post:
+      consumes:
+      - application/json
+      description: T0 is the database clock plus the countdown; it overwrites the
+        planned start, which is kept. The end keeps the duration unless KeepEnd. A
+        second press while T0 is set returns the same T0. Machines or tasks that are
+        not ready refuse the press with the list (run_not_ready) unless StartAnyway.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: press
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.pressRunRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Press the start button of the event or of a part
+      tags:
+      - events
+  /events/{id}/manage/run/start/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Allowed only while more than a second is left before T0 by the
+        database clock; the planned start and end come back.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: event or part
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.runPartRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.runStateResponse'
+              type: object
+      summary: Take the press back
+      tags:
+      - events
   /events/{id}/manage/scoring:
     get:
       parameters:
@@ -26399,7 +26775,7 @@ paths:
     put:
       consumes:
       - application/json
-      description: 'Upcoming: everything. Open: name, Returnable and ClosesAt (in
+      description: 'Upcoming: everything. Open: name, KeepReadable and ClosesAt (in
         the future), or CloseNow. Closed: only the name. Errors: stage_closed_locked,
         stage_opened_locked.'
       parameters:
@@ -26437,6 +26813,110 @@ paths:
                   $ref: '#/definitions/event.eventStageResponse'
               type: object
       summary: Update a stage by what its state allows
+      tags:
+      - events
+  /events/{id}/manage/stages/{stageID}/teams:
+    get:
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Who takes part in a part
+      tags:
+      - events
+    put:
+      consumes:
+      - application/json
+      description: 'Mode 0 is everybody (the list is cleared), mode 1 the given teams
+        only: the others never see the part open and have no machines of it. A closed
+        part keeps its list.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      - description: teams
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.setStageTeamsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Choose who takes part in a part
+      tags:
+      - events
+  /events/{id}/manage/stages/{stageID}/teams/copy:
+    post:
+      consumes:
+      - application/json
+      description: The list becomes the teams that took part in the source part (or
+        every team it includes) and the part takes the chosen teams mode.
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID
+        in: path
+        name: stageID
+        required: true
+        type: string
+      - description: source
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/event.copyStageTeamsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.stageTeamsResponse'
+              type: object
+      summary: Fill the teams of a part from another part
       tags:
       - events
   /events/{id}/manage/team-fields:
@@ -27388,6 +27868,23 @@ paths:
                   $ref: '#/definitions/eventself.ownResultsResponse'
               type: object
       summary: Get the caller's current team results
+      tags:
+      - events-self
+  /events/{id}/run/live:
+    get:
+      description: 'A signal only: "run-changed" with a revision and the clock of
+        the database, at once and then each time the run changes. Read the board or
+        the run state again when it comes. One poller per event reads the revision;
+        a client never polls the database.'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE run-changed events
+          schema:
+            type: string
+      summary: Stream the changes of the run of the event (the button, the countdown,
+        the parts)
       tags:
       - events-self
   /events/{id}/solution-attempts:

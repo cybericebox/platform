@@ -32,7 +32,6 @@ func TestDecide(t *testing.T) {
 		{"part closed and event finished: no hints", func(f *Facts) {
 			f.Stage, f.Event = eventModel.StagePhaseClosed, eventModel.LifecycleFinished
 		}, StateOver, ReasonTime, CauseStageClosed, true, false, false, false},
-		{"returnable part ended: practice", func(f *Facts) { f.Stage = eventModel.StagePhaseEndedReturnable }, StatePractice, ReasonNone, CauseNone, true, true, true, true},
 		{"waits for another task", func(f *Facts) { f.PrerequisitesSolved = false }, StateClosed, ReasonDependency, CauseDependency, false, false, false, false},
 		{"waits and part closed: over, still locked text", func(f *Facts) {
 			f.PrerequisitesSolved, f.Stage = false, eventModel.StagePhaseClosed
@@ -92,10 +91,6 @@ func TestDecideListedAndRated(t *testing.T) {
 	f := running()
 	if d := Decide(f); !d.Listed() || !d.Rated() {
 		t.Fatalf("an open task is listed and rated: %+v", d)
-	}
-	f.Stage = eventModel.StagePhaseEndedReturnable
-	if d := Decide(f); !d.Listed() || d.Rated() {
-		t.Fatalf("practice is listed and never rated: %+v", d)
 	}
 	f.Published = false
 	if d := Decide(f); d.Listed() {

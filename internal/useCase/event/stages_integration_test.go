@@ -53,7 +53,7 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	if !one.OpensAt.Equal(start.Add(time.Minute).Truncate(time.Microsecond)) || !one.ClosesAt.Equal(start.Add(2*time.Minute).Truncate(time.Microsecond)) || !one.First || !one.Last || one.State != eventModel.StageUpcoming {
 		t.Fatalf("the first stage keeps its explicit window: %+v", one)
 	}
-	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: start.Add(90 * time.Minute), Returnable: true})
+	two, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Two", OpensAt: start.Add(time.Hour), ClosesAt: start.Add(90 * time.Minute)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,9 +140,9 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 		t.Fatalf("an opened stage's opens_at is locked: %v", err)
 	}
 	renamed := "Warm-up"
-	returnable := true
-	if got, updateErr := f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{Name: &renamed, Returnable: &returnable}); updateErr != nil || got.Name != renamed || !got.Returnable {
-		t.Fatalf("an open stage's name and returnable are editable: %+v err=%v", got, updateErr)
+	keep := false
+	if got, updateErr := f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{Name: &renamed, KeepReadable: &keep}); updateErr != nil || got.Name != renamed || got.KeepReadable {
+		t.Fatalf("an open stage's name and keep-readable are editable: %+v err=%v", got, updateErr)
 	}
 
 	// "close now": the stage ends now, the next one does not start earlier; a closed stage is locked
@@ -158,9 +158,9 @@ func TestEventStages_CreateEditDeleteWithIndependentWindows(t *testing.T) {
 	if !stages[1].OpensAt.Equal(now.Add(10 * time.Minute).Truncate(time.Microsecond)) {
 		t.Fatalf("the next stage must not start earlier: %+v", stages[1])
 	}
-	notReturnable := false
-	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{Returnable: &notReturnable}); !f.is(err, eventModel.ErrEventStageClosedLocked.Err()) {
-		t.Fatalf("returnable is locked once the stage closed: %v", err)
+	button := eventModel.StartByButton
+	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{StartMode: &button}); !f.is(err, eventModel.ErrEventStageClosedLocked.Err()) {
+		t.Fatalf("the start mode is locked once the stage closed: %v", err)
 	}
 	if _, err = f.uc.UpdateEventStage(ctx, f.eventID, one.ID, event.UpdateStageInput{Name: &renamed}); err != nil {
 		t.Fatalf("a closed stage keeps its name editable: %v", err)

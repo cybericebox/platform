@@ -229,7 +229,7 @@ SELECT e.id,
 FROM events e
          LEFT JOIN fairplay_scan_state s ON s.event_id = e.id
 WHERE e.lifecycle_configured
-  AND e.start_at <= $1::timestamptz
+  AND event_started(e.start_at, e.start_mode, e.started_at, $1::timestamptz)
   AND (LEAST(e.manual_finished_at, e.finish_at) IS NULL
     OR LEAST(e.manual_finished_at, e.finish_at) > $1::timestamptz
     OR (LEAST(e.manual_finished_at, e.finish_at) > $2::timestamptz

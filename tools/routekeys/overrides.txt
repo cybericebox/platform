@@ -80,3 +80,12 @@ PATCH /api/events/:id/solution-attempts/:attemptID/decision | keys: event.attemp
 +POST /api/events/:id/manage/page-gates/:pageID/waive | keys: event.pages.update @ event(:id) | the organizer waives a confirmation for one person with a reason (nobody confirms for another); event redesign wave 1
 +POST /api/events/:id/pages/:slug/confirm | keys: self @ event(:id) | a person confirms a page of the event for themself; event redesign wave 1
 +GET /api/events/:id/teams/exercises/:exerciseID/cover | keys: (participant) @ event(:id) | a participant downloads the cover of a big task they may see on their board; event redesign wave 1
++GET /api/events/:id/manage/run | keys: event.read @ event(:id) | the run state of the event and its parts (wave 2, parts of an event); not in A.3 yet
++POST /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) | the start button of the event or a part (wave 2); not in A.3 yet
++POST /api/events/:id/manage/run/start/cancel | keys: event.run.control @ event(:id) | takes the press back (wave 2); not in A.3 yet
++POST /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | moves the end later (wave 2); not in A.3 yet
++GET /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.read @ event(:id) | who takes part in a part (wave 2); not in A.3 yet
++PUT /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.update @ event(:id) | chooses who takes part in a part (wave 2); not in A.3 yet
++POST /api/events/:id/manage/stages/:stageID/teams/copy | keys: event.teams.update @ event(:id) | fills the teams of a part from another part (wave 2); not in A.3 yet
++GET /api/events/:id/run/live | keys: (participant) @ event(:id) | the stream of the run for a participant (wave 2); not in A.3 yet
++GET /api/events/:id/manage/run/live | keys: event.read @ event(:id) | the stream of the run for staff (wave 2); not in A.3 yet

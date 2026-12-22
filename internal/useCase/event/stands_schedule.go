@@ -113,15 +113,15 @@ func (u *EventUseCase) standSchedule(ctx context.Context, e eventModel.Event, no
 	stages, err := u.stages.List(ctx, e.ID)
 	if err != nil {
 		log.Warn().Err(err).Str("event_id", e.ID.String()).Msg("Stand schedule: cannot read the stages, deploying everything")
-		return standSchedule{InitialDeployAt: e.Lifecycle.StartAt.Add(-lead(0))}
+		return standSchedule{InitialDeployAt: e.Lifecycle.DeployAnchor().Add(-lead(0))}
 	}
 	sets, extra, err := u.setLoads(ctx, e, now)
 	if err != nil {
 		log.Warn().Err(err).Str("event_id", e.ID.String()).Msg("Stand schedule: cannot read the workload, using the shortest lead")
-		return standSchedule{InitialDeployAt: e.Lifecycle.StartAt.Add(-lead(0))}
+		return standSchedule{InitialDeployAt: e.Lifecycle.DeployAnchor().Add(-lead(0))}
 	}
-	plan := eventModel.PlanStageDeploy(e.Lifecycle.StartAt, stages, sets, extra, lead)
-	schedule := standSchedule{InitialDeployAt: e.Lifecycle.StartAt.Add(-plan.InitialLead), NotDue: plan.NotDue(now, stages, sets)}
+	plan := eventModel.PlanStageDeploy(e.Lifecycle.DeployAnchor(), stages, sets, extra, lead)
+	schedule := standSchedule{InitialDeployAt: e.Lifecycle.DeployAnchor().Add(-plan.InitialLead), NotDue: plan.NotDue(now, stages, sets)}
 	if len(schedule.NotDue) > 0 {
 		due := make([]time.Time, 0, len(schedule.NotDue))
 		for _, id := range schedule.NotDue {

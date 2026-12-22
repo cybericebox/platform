@@ -201,6 +201,7 @@ var legacy = map[Key]Legacy{
 	EventTasksRead:            perm(CheckRequireRead, rbac.PermEventsRead),
 	EventTasksUpdate:          perm(CheckRequireManage),
 	EventTasksDelete:          perm(CheckRequireManage),
+	EventRunControl:           perm(CheckRequireManage),
 	EventTasksExport:          perm(CheckExportExercise, rbac.PermExercisesExport).carriedBy(ExercisesExport),
 	EventExercisesList:        perm(CheckRequireRead, rbac.PermEventsRead),
 	EventExercisesRead:        perm(CheckRequireRead, rbac.PermEventsRead),

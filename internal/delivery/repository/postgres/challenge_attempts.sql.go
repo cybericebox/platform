@@ -59,11 +59,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip, reviewed)
+                                ip, reviewed)
 VALUES ($1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, $11,
-        $12::boolean)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, practice, ip, reviewed
+        $6, $7, $8, $9, $10,
+        $11::boolean)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed
 `
 
 type CreateChallengeAttemptParams struct {
@@ -76,7 +76,6 @@ type CreateChallengeAttemptParams struct {
 	Correct         bool        `json:"correct"`
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
-	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
 }
@@ -92,7 +91,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.Correct,
 		arg.ReceivedAt,
 		arg.CreatedAt,
-		arg.Practice,
 		arg.Ip,
 		arg.Reviewed,
 	)
@@ -107,7 +105,6 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.Correct,
 		&i.ReceivedAt,
 		&i.CreatedAt,
-		&i.Practice,
 		&i.Ip,
 		&i.Reviewed,
 	)
@@ -162,7 +159,7 @@ func (q *Queries) DeleteTeamChallengeSolve(ctx context.Context, teamChallengeID 
 
 const getAttemptCurrentDecision = `-- name: GetAttemptCurrentDecision :one
 SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
-FROM effective_challenge_attempts_all e
+FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 WHERE e.id = $1
 `
@@ -769,9 +766,8 @@ const listTeamChallengeAttempts = `-- name: ListTeamChallengeAttempts :many
 SELECT ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
-       ca.practice,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = $1
   AND ca.event_team_id = $2
@@ -791,7 +787,6 @@ type ListTeamChallengeAttemptsRow struct {
 	Answer          string    `json:"answer"`
 	Correct         bool      `json:"correct"`
 	ReceivedAt      time.Time `json:"received_at"`
-	Practice        bool      `json:"practice"`
 	ParticipantName string    `json:"participant_name"`
 }
 
@@ -814,7 +809,6 @@ func (q *Queries) ListTeamChallengeAttempts(ctx context.Context, arg ListTeamCha
 			&i.Answer,
 			&i.Correct,
 			&i.ReceivedAt,
-			&i.Practice,
 			&i.ParticipantName,
 		); err != nil {
 			return nil, err
@@ -834,7 +828,7 @@ SELECT DISTINCT ON (tc.event_challenge_id)
        ca.effective_correct AS correct,
        ca.received_at,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = $1
   AND ca.event_team_id = $2
@@ -854,7 +848,7 @@ type ListTeamLastAnswersRow struct {
 	ParticipantName  string    `json:"participant_name"`
 }
 
-// The newest answer of one team to each of its tasks (all attempts, practice ones included).
+// The newest answer of one team to each of its tasks.
 func (q *Queries) ListTeamLastAnswers(ctx context.Context, arg ListTeamLastAnswersParams) ([]ListTeamLastAnswersRow, error) {
 	rows, err := q.db.Query(ctx, listTeamLastAnswers, arg.EventID, arg.EventTeamID)
 	if err != nil {
@@ -895,9 +889,8 @@ SELECT ca.id,
        ca.decision_reason,
        ca.decided_by,
        ca.decided_at,
-       ca.received_at,
-       ca.practice
-FROM effective_challenge_attempts_all ca
+       ca.received_at
+FROM effective_challenge_attempts ca
 JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -926,7 +919,6 @@ type ListTeamResultAttemptsRow struct {
 	DecidedBy        uuid.UUID `json:"decided_by"`
 	DecidedAt        time.Time `json:"decided_at"`
 	ReceivedAt       time.Time `json:"received_at"`
-	Practice         bool      `json:"practice"`
 }
 
 func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResultAttemptsParams) ([]ListTeamResultAttemptsRow, error) {
@@ -953,7 +945,6 @@ func (q *Queries) ListTeamResultAttempts(ctx context.Context, arg ListTeamResult
 			&i.DecidedBy,
 			&i.DecidedAt,
 			&i.ReceivedAt,
-			&i.Practice,
 		); err != nil {
 			return nil, err
 		}
@@ -1038,23 +1029,6 @@ func (q *Queries) LockEventTeamChallenge(ctx context.Context, arg LockEventTeamC
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const upsertTeamChallengePracticeSolve = `-- name: UpsertTeamChallengePracticeSolve :exec
-INSERT INTO team_challenge_practice_solves (team_challenge_id, solved_at)
-VALUES ($1, $2)
-ON CONFLICT (team_challenge_id) DO NOTHING
-`
-
-type UpsertTeamChallengePracticeSolveParams struct {
-	TeamChallengeID uuid.UUID `json:"team_challenge_id"`
-	SolvedAt        time.Time `json:"solved_at"`
-}
-
-// A correct answer after a returnable stage closed: shown to the team, never rated.
-func (q *Queries) UpsertTeamChallengePracticeSolve(ctx context.Context, arg UpsertTeamChallengePracticeSolveParams) error {
-	_, err := q.db.Exec(ctx, upsertTeamChallengePracticeSolve, arg.TeamChallengeID, arg.SolvedAt)
-	return err
 }
 
 const upsertTeamChallengeSolve = `-- name: UpsertTeamChallengeSolve :exec

@@ -89,6 +89,7 @@ func (u *EventUseCase) reconcileEventStands(ctx context.Context, eventID uuid.UU
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand event").Err()
 	}
+	u.repairRunReservation(ctx, e)
 	config, err := u.configs.Get(ctx, eventID)
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to get stand timing").Err()

@@ -27,11 +27,11 @@ var stT0 = anStart
 
 func stH(h float64) time.Time { return stT0.Add(time.Duration(h * float64(time.Hour))) }
 
-func stMustStage(t *testing.T, db *testhelpers.TestDB, event uuid.UUID, name string, open, close float64, returnable bool) uuid.UUID {
+func stMustStage(t *testing.T, db *testhelpers.TestDB, event uuid.UUID, name string, open, close float64) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $4, $4)`,
-		id, event, name, stH(open), stH(close), returnable)
+	rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $4, $4)`,
+		id, event, name, stH(open), stH(close))
 	return id
 }
 
@@ -44,24 +44,34 @@ func stPgCode(err error) string {
 }
 
 // The SQL phase function is the single definition every query uses; it must agree with the Go mirror at every
-// boundary, for both values of returnable and for a set without a stage.
-func TestEventStagePhaseSQLMatchesGo(t *testing.T) {
+// boundary, for both start modes, pressed and not, and for a set without a stage.
+func TestEventPartPhaseSQLMatchesGo(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	opens, closes := stH(2), stH(4)
-	for _, returnable := range []bool{false, true} {
-		for _, at := range []time.Time{opens.Add(-time.Nanosecond * 1000), opens, stH(3), closes.Add(-time.Microsecond), closes, closes.Add(time.Microsecond), stH(40)} {
-			var phase int16
-			if err := db.Pool.QueryRow(ctx, `SELECT event_stage_phase($1, $2, $3, $4)`, opens, closes, returnable, at).Scan(&phase); err != nil {
-				t.Fatal(err)
+	pressed := stH(0)
+	for _, mode := range []eventModel.StartMode{eventModel.StartBySchedule, eventModel.StartByButton} {
+		for _, started := range []*time.Time{nil, &pressed} {
+			if mode == eventModel.StartBySchedule && started != nil {
+				continue
 			}
-			if want := eventModel.PhaseOf(opens, closes, returnable, at); phase != int16(want) {
-				t.Errorf("returnable=%v at=%v: sql=%d go=%d", returnable, at, phase, want)
+			for _, at := range []time.Time{opens.Add(-time.Microsecond), opens, stH(3), closes.Add(-time.Microsecond), closes, closes.Add(time.Microsecond), stH(40)} {
+				var phase int16
+				var arg any
+				if started != nil {
+					arg = *started
+				}
+				if err := db.Pool.QueryRow(ctx, `SELECT event_part_phase($1, $2, $3::smallint, $4, $5)`, opens, closes, int16(mode), arg, at).Scan(&phase); err != nil {
+					t.Fatal(err)
+				}
+				if want := eventModel.PhaseOf(opens, closes, mode, started, at); phase != int16(want) {
+					t.Errorf("mode=%d pressed=%v at=%v: sql=%d go=%d", mode, started != nil, at, phase, want)
+				}
 			}
 		}
 	}
 	var phase int16
-	if err := db.Pool.QueryRow(ctx, `SELECT event_stage_phase(NULL, NULL, NULL, $1)`, stH(1)).Scan(&phase); err != nil || phase != int16(eventModel.StagePhaseOpen) {
+	if err := db.Pool.QueryRow(ctx, `SELECT event_part_phase(NULL, NULL, NULL, NULL, $1)`, stH(1)).Scan(&phase); err != nil || phase != int16(eventModel.StagePhaseOpen) {
 		t.Fatalf("a set without a stage is open: phase=%d err=%v", phase, err)
 	}
 }
@@ -72,25 +82,25 @@ func TestEventStageConstraintsAndEpoch(t *testing.T) {
 	f := anSeed(t, db, "stageschema")
 	other := mustSeedEventForParticipants(t, db, "stageother")
 
-	one := stMustStage(t, db, f.event, "One", 0, 1, true)
-	stMustStage(t, db, f.event, "Two", 1, 2, false) // adjacent is allowed
-	_, err := db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, 'Clash', $3, $4, false, $3, $3)`,
+	one := stMustStage(t, db, f.event, "One", 0, 1)
+	stMustStage(t, db, f.event, "Two", 1, 2) // adjacent is allowed
+	_, err := db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, 'Clash', $3, $4, $3, $3)`,
 		uuid.Must(uuid.NewV7()), f.event, stH(1.5), stH(3))
 	if stPgCode(err) != pgerrcode.ExclusionViolation {
 		t.Fatalf("overlap must be refused by the exclusion constraint: %v", err)
 	}
-	_, err = db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, ' one ', $3, $4, false, $3, $3)`,
+	_, err = db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, ' one ', $3, $4, $3, $3)`,
 		uuid.Must(uuid.NewV7()), f.event, stH(5), stH(6))
 	if stPgCode(err) != pgerrcode.UniqueViolation {
 		t.Fatalf("the name is unique per event, case and space insensitive: %v", err)
 	}
-	_, err = db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, 'Backwards', $3, $3, false, $3, $3)`,
+	_, err = db.Pool.Exec(ctx, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, 'Backwards', $3, $3, $3, $3)`,
 		uuid.Must(uuid.NewV7()), f.event, stH(5))
 	if stPgCode(err) != pgerrcode.CheckViolation {
 		t.Fatalf("opens_at < closes_at: %v", err)
 	}
 	// the same window is fine for another event
-	stMustStage(t, db, other.ID, "One", 0, 1, false)
+	stMustStage(t, db, other.ID, "One", 0, 1)
 
 	// a set can only use a stage of its own event
 	set := uuid.Nil
@@ -116,7 +126,7 @@ func TestEventStageConstraintsAndEpoch(t *testing.T) {
 		t.Fatalf("sets of the stage = %d err=%v", n, err)
 	}
 
-	// the epoch counts every opens_at and the closes_at of the stages that are not returnable
+	// the epoch counts every started opens_at and closes_at
 	epoch := func(at time.Time) int32 {
 		var n int32
 		if err := db.Pool.QueryRow(ctx, `SELECT event_stage_epoch($1, $2)`, f.event, at).Scan(&n); err != nil {
@@ -124,8 +134,8 @@ func TestEventStageConstraintsAndEpoch(t *testing.T) {
 		}
 		return n
 	}
-	for at, want := range map[time.Time]int32{stH(-1): 0, stH(0): 1, stH(1): 2, stH(1.5): 2, stH(2): 3, stH(9): 3} {
-		// One (returnable): its close changes nothing; Two (not returnable): opens at 1, closes at 2
+	for at, want := range map[time.Time]int32{stH(-1): 0, stH(0): 1, stH(1): 3, stH(1.5): 3, stH(2): 4, stH(9): 4} {
+		// One opens at 0 and closes at 1; Two opens at 1 and closes at 2
 		if got := epoch(at); got != want {
 			t.Errorf("epoch(%v) = %d, want %d", at, got, want)
 		}
@@ -173,20 +183,19 @@ func TestStagePhaseGatesBoardAccessAndHints(t *testing.T) {
 	f := anSeed(t, db, "stagegates")
 	rtExec(t, db, `UPDATE event_challenges SET published = true`)
 	set := stSetOf(t, db, f.challenge)
-	stage := stMustStage(t, db, f.event, "Gate", 1, 2, false)
+	stage := stMustStage(t, db, f.event, "Gate", 1, 2)
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, set, stage)
 
 	cases := []struct {
-		name        string
-		at          time.Time
-		visible     bool
-		phase       int16
-		closed      bool
-		stageReturn bool
+		name    string
+		at      time.Time
+		visible bool
+		phase   int16
+		closed  bool
 	}{
-		{"upcoming", stH(0.5), false, 0, false, false},
-		{"open", stH(1.5), true, 1, false, false},
-		{"closed", stH(3), true, 3, true, false},
+		{"upcoming", stH(0.5), false, 0, false},
+		{"open", stH(1.5), true, 1, false},
+		{"closed", stH(3), true, 3, true},
 	}
 	for _, c := range cases {
 		board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: c.at, OtherGroupName: usertext.UngroupedChallenges})
@@ -217,15 +226,9 @@ func TestStagePhaseGatesBoardAccessAndHints(t *testing.T) {
 		}
 	}
 
-	// returnable: after the close the task stays open (phase 2)
-	rtExec(t, db, `UPDATE event_stages SET returnable = true WHERE id = $1`, stage)
-	access, err := db.Queries.GetEventChallengeAccess(ctx, postgres.GetEventChallengeAccessParams{ID: f.challenge, At: stH(3)})
-	if err != nil || access.Phase != int16(eventModel.StagePhaseEndedReturnable) {
-		t.Fatalf("returnable after close: %+v err=%v", access, err)
-	}
 	// no stage: always open
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = NULL WHERE id = $1`, set)
-	if access, err = db.Queries.GetEventChallengeAccess(ctx, postgres.GetEventChallengeAccessParams{ID: f.challenge, At: stH(0.1)}); err != nil || access.Phase != 1 {
+	if access, err := db.Queries.GetEventChallengeAccess(ctx, postgres.GetEventChallengeAccessParams{ID: f.challenge, At: stH(0.1)}); err != nil || access.Phase != 1 {
 		t.Fatalf("no stage: %+v err=%v", access, err)
 	}
 }
@@ -239,7 +242,7 @@ func TestEmptyCategoriesAbsentFromBoard(t *testing.T) {
 	group := uuid.Must(uuid.NewV7())
 	rtExec(t, db, `INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at) VALUES ($1, $2, 'Hidden group', 0, $3)`, group, f.event, stT0)
 	rtExec(t, db, `UPDATE event_challenges SET group_id = $2 WHERE id = $1`, f.challenge, group)
-	stage := stMustStage(t, db, f.event, "Later", 2, 3, false)
+	stage := stMustStage(t, db, f.event, "Later", 2, 3)
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, stSetOf(t, db, f.challenge), stage)
 	board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(1), OtherGroupName: usertext.UngroupedChallenges})
 	if err != nil || len(board) != 0 {
@@ -251,7 +254,7 @@ func TestEmptyCategoriesAbsentFromBoard(t *testing.T) {
 	}
 }
 
-// Lab access: the allowed list follows the phase (upcoming and closed are out, returnable keeps access, the
+// Lab access: the allowed list follows the phase (upcoming and closed are out, the
 // moderators team is never gated), and the sync wakes at a stage boundary through the epoch alone.
 func TestLabAccessFollowsStagesAndWakesAtBoundaries(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
@@ -273,32 +276,28 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 	}
 	now := time.Now()
 	// the policy uses now(): put the stage windows around the real now
-	window := func(open, close time.Duration, returnable bool) {
+	window := func(open, close time.Duration) {
 		rtExec(t, db, `UPDATE event_exercises SET stage_id = NULL WHERE id = $1`, set)
 		rtExec(t, db, `DELETE FROM event_stages WHERE event_id = $1 AND true`, f.event)
 		id := uuid.Must(uuid.NewV7())
-		rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, 'Lab', $3, $4, $5, $3, $3)`,
-			id, f.event, now.Add(open), now.Add(close), returnable)
+		rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, 'Lab', $3, $4, $3, $3)`,
+			id, f.event, now.Add(open), now.Add(close))
 		rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, set, id)
 	}
-	window(time.Hour, 2*time.Hour, false)
+	window(time.Hour, 2*time.Hour)
 	if available(f.team) {
 		t.Fatal("an upcoming stage's lab must be closed")
 	}
 	if !available(f.moderators) {
 		t.Fatal("the moderators team is never gated by a stage")
 	}
-	window(-time.Hour, time.Hour, false)
+	window(-time.Hour, time.Hour)
 	if !available(f.team) {
 		t.Fatal("an open stage's lab is open")
 	}
-	window(-2*time.Hour, -time.Hour, false)
+	window(-2*time.Hour, -time.Hour)
 	if available(f.team) {
-		t.Fatal("a closed (not returnable) stage's lab access goes to zero")
-	}
-	window(-2*time.Hour, -time.Hour, true)
-	if !available(f.team) {
-		t.Fatal("a returnable stage keeps lab access after it closes")
+		t.Fatal("a closed stage's lab access goes to zero")
 	}
 
 	// the sync: once applied it is clean; a stage boundary alone makes it dirty
@@ -340,7 +339,7 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 		t.Fatal("an applied sync with no stages is clean")
 	}
 	// a stage that has already opened changes the epoch: the sync is dirty with no revision or runtime change
-	stMustStageAt(t, db, f.event, "Boundary", now.Add(-time.Minute), now.Add(time.Hour), false)
+	stMustStageAt(t, db, f.event, "Boundary", now.Add(-time.Minute), now.Add(time.Hour))
 	rows, err := db.Queries.ListDirtyEventLabAccessSyncs(ctx, 100)
 	if err != nil || len(rows) != 1 || rows[0].StageEpoch != 1 || rows[0].DesiredRevision != rows[0].AppliedRevision {
 		t.Fatalf("the sync must wake on the epoch alone: %+v err=%v", rows, err)
@@ -349,22 +348,22 @@ VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)`, uuid.Must(uuid.NewV7()), f.event, f
 	if dirty() != 0 {
 		t.Fatal("applying the epoch cleans the sync")
 	}
-	// a returnable stage closing changes no access: its close is not an epoch boundary
+	// the close of a started stage is an epoch boundary too: it wakes the sync
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = NULL WHERE id = $1`, set)
 	rtExec(t, db, `DELETE FROM event_stages WHERE event_id = $1 AND true`, f.event)
-	stMustStageAt(t, db, f.event, "Returnable", now.Add(-2*time.Hour), now.Add(-time.Hour), true)
+	stMustStageAt(t, db, f.event, "Closing", now.Add(-2*time.Hour), now.Add(time.Hour))
 	apply()
 	rtExec(t, db, `UPDATE event_stages SET closes_at = $2 WHERE event_id = $1`, f.event, now.Add(-30*time.Minute))
-	if dirty() != 0 {
-		t.Fatal("the close of a returnable stage must not wake the sync")
+	if dirty() != 1 {
+		t.Fatal("the close of a started stage must wake the sync")
 	}
 }
 
-func stMustStageAt(t *testing.T, db *testhelpers.TestDB, event uuid.UUID, name string, opens, closes time.Time, returnable bool) uuid.UUID {
+func stMustStageAt(t *testing.T, db *testhelpers.TestDB, event uuid.UUID, name string, opens, closes time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
-	rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, returnable, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $4, $4)`,
-		id, event, name, opens, closes, returnable)
+	rtExec(t, db, `INSERT INTO event_stages (id, event_id, name, opens_at, closes_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $4, $4)`,
+		id, event, name, opens, closes)
 	return id
 }
 
@@ -381,7 +380,7 @@ func TestScoringContextUsesTheStageWindow(t *testing.T) {
 	if !row.StartAt.Equal(stT0) {
 		t.Fatalf("the event window start = %v", row.StartAt)
 	}
-	stage := stMustStage(t, db, f.event, "Window", 1, 2, false)
+	stage := stMustStage(t, db, f.event, "Window", 1, 2)
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, set, stage)
 	row, err = db.Queries.GetTeamChallengeScoringContext(ctx, f.teamChallenge)
 	if err != nil || !row.StageOpensAt.Valid || !row.StageOpensAt.Time.Equal(stH(1)) || !row.StageClosesAt.Valid || !row.StageClosesAt.Time.Equal(stH(2)) {
@@ -396,90 +395,6 @@ func TestScoringContextUsesTheStageWindow(t *testing.T) {
 	scoring, err = challengeAttemptRepo.New(db.Queries).GetScoringContext(ctx, f.teamChallenge)
 	if err != nil || !scoring.StartAt.Equal(stT0) || scoring.FinishAt == nil || !scoring.FinishAt.Equal(stH(4)) {
 		t.Fatalf("an unstaged set keeps the event window: %+v err=%v", scoring, err)
-	}
-}
-
-// Practice attempts never reach a rating read: the effective view the results, scoring, attempt limits,
-// integrity and analytics read skips them, practice solves live in their own table, and the team still sees
-// its own practice attempts in its history.
-func TestPracticeAttemptsNeverReachTheRating(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	f := anSeed(t, db, "stagepractice")
-	attempt := func(correct, practice bool, at time.Time) {
-		t.Helper()
-		if _, err := db.Queries.CreateChallengeAttempt(ctx, postgres.CreateChallengeAttemptParams{
-			ID: uuid.Must(uuid.NewV7()), EventID: f.event, EventTeamID: f.team, TeamChallengeID: f.teamChallenge, UserID: f.user,
-			Answer: "ICE{x}", Correct: correct, ReceivedAt: at, CreatedAt: at, Practice: practice}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	attempt(false, false, stH(0.1))
-	attempt(false, true, stH(0.2))
-	attempt(true, true, stH(0.3)) // a correct practice answer
-	if err := db.Queries.UpsertTeamChallengePracticeSolve(ctx, postgres.UpsertTeamChallengePracticeSolveParams{TeamChallengeID: f.teamChallenge, SolvedAt: stH(0.3)}); err != nil {
-		t.Fatal(err)
-	}
-
-	solved, err := db.Queries.GetEffectiveTeamChallengeSolvedAt(ctx, f.teamChallenge)
-	if err != nil || solved.Solved {
-		t.Fatalf("a practice solve must not be a solve: %+v err=%v", solved, err)
-	}
-	limit, err := db.Queries.GetTeamChallengeAttemptLimit(ctx, f.teamChallenge)
-	if err != nil || limit.Wrong != 1 || limit.Solved {
-		t.Fatalf("practice attempts do not count against the attempt limit: %+v err=%v", limit, err)
-	}
-	var counted, all int
-	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM effective_challenge_attempts WHERE team_challenge_id = $1`, f.teamChallenge).Scan(&counted); err != nil || counted != 1 {
-		t.Fatalf("effective attempts = %d err=%v", counted, err)
-	}
-	if err = db.Pool.QueryRow(ctx, `SELECT count(*) FROM effective_challenge_attempts_all WHERE team_challenge_id = $1`, f.teamChallenge).Scan(&all); err != nil || all != 3 {
-		t.Fatalf("all attempts = %d err=%v", all, err)
-	}
-	if n := rtCount(t, db, `SELECT count(*) FROM team_challenge_solves WHERE team_challenge_id = $1`, f.teamChallenge); n != 0 {
-		t.Fatalf("no rated solve exists, found %d", n)
-	}
-	if n := rtCount(t, db, `SELECT count(*) FROM team_challenge_practice_solves WHERE team_challenge_id = $1`, f.teamChallenge); n != 1 {
-		t.Fatalf("practice solve rows = %d", n)
-	}
-	history, err := db.Queries.ListTeamResultAttempts(ctx, postgres.ListTeamResultAttemptsParams{EventID: f.event, EventTeamID: f.team})
-	if err != nil || len(history) != 3 {
-		t.Fatalf("the team's own history shows practice attempts: %d err=%v", len(history), err)
-	}
-	practice := 0
-	for _, row := range history {
-		if row.Practice {
-			practice++
-		}
-	}
-	if practice != 2 {
-		t.Fatalf("practice flags in the history = %d", practice)
-	}
-	if n, err := db.Queries.CountEventSolutionAttempts(ctx, postgres.CountEventSolutionAttemptsParams{EventID: f.event}); err != nil || n != 1 {
-		t.Fatalf("the moderators journal counts only rated attempts: %d err=%v", n, err)
-	}
-	// the practice solve does not satisfy a prerequisite (prerequisites read the rated solves)
-	dependent := uuid.Must(uuid.NewV7())
-	rtExec(t, db, `INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at)
-SELECT $1, event_exercise_id, $2, order_index + 1, points, hints_enabled, true, snapshot, created_at FROM event_challenges WHERE id = $3`, dependent, uuid.Must(uuid.NewV7()), f.challenge)
-	rtExec(t, db, `INSERT INTO event_challenge_prerequisites (challenge_id, prerequisite_challenge_id) VALUES ($1, $2)`, dependent, f.challenge)
-	if _, err = db.Queries.CreateTeamChallenge(ctx, postgres.CreateTeamChallengeParams{ID: uuid.Must(uuid.NewV7()), EventID: f.event, EventTeamID: f.team, EventChallengeID: dependent,
-		Snapshot: []byte(`{}`), ExpectedFlag: "ICE{d}", Readiness: 2, CreatedAt: stT0}); err != nil {
-		t.Fatal(err)
-	}
-	prerequisites, err := db.Queries.ListTeamChallengePrerequisites(ctx, f.team)
-	if err != nil || len(prerequisites) != 1 || prerequisites[0].Solved {
-		t.Fatalf("a practice solve must not satisfy a prerequisite: %+v err=%v", prerequisites, err)
-	}
-	// the board shows the practice solve to the team
-	rtExec(t, db, `UPDATE event_challenges SET published = true`)
-	board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(1), OtherGroupName: usertext.UngroupedChallenges})
-	if err != nil {
-		t.Fatal(err)
-	}
-	row, ok := stRowByChallenge(t, board, f.challenge)
-	if !ok || !row.PracticeSolved || row.SolvedAt.Valid {
-		t.Fatalf("board row = %+v ok=%v", row, ok)
 	}
 }
 
@@ -536,42 +451,13 @@ VALUES ($1, $2, $3, $4, $5, $6, 0, $7)`, uuid.Must(uuid.NewV7()), f.event, f.tea
 	}
 }
 
-// 0156 rolls back and applies again cleanly (the view, the columns, the tables and the functions).
-func TestEventStagesMigrationDownThenUp(t *testing.T) {
-	db := testhelpers.SetupTestDB(t)
-	ctx := context.Background()
-	run := func(name string) {
-		t.Helper()
-		sql, err := os.ReadFile(filepath.Join("migrations", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err = db.Pool.Exec(ctx, string(sql)); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-	run("0156_event_stages.down.sql")
-	for _, table := range []string{"event_stages", "team_challenge_practice_solves"} {
-		if n := rtCount(t, db, `SELECT count(*) FROM information_schema.tables WHERE table_name = $1`, table); n != 0 {
-			t.Fatalf("%s after down", table)
-		}
-	}
-	if n := rtCount(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_configs' AND column_name = 'stand_deploy_lead_minutes'`); n != 1 {
-		t.Fatal("the deploy lead column must come back on down")
-	}
-	run("0156_event_stages.up.sql")
-	if n := rtCount(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'event_configs' AND column_name = 'stand_deploy_lead_minutes'`); n != 0 {
-		t.Fatal("the deploy lead column is dropped on up")
-	}
-}
-
 func TestStageDateSourceMigrationPreservesKnownLegacyBindingsAndActualTimes(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	f := anSeed(t, db, "stagesourcemigration")
-	first := stMustStage(t, db, f.event, "First", 0, 1, false)
-	middle := stMustStage(t, db, f.event, "Middle", 1, 2, false)
-	last := stMustStage(t, db, f.event, "Last", 2, 4, false)
+	first := stMustStage(t, db, f.event, "First", 0, 1)
+	middle := stMustStage(t, db, f.event, "Middle", 1, 2)
+	last := stMustStage(t, db, f.event, "Last", 2, 4)
 	get := func(id uuid.UUID) postgres.EventStage {
 		row, err := db.Queries.GetEventStage(ctx, postgres.GetEventStageParams{ID: id, EventID: f.event})
 		if err != nil {
@@ -614,5 +500,105 @@ func TestStageDateSourceMigrationPreservesKnownLegacyBindingsAndActualTimes(t *t
 	}
 	if row := get(last); row.ClosesWithEvent || !row.ClosesAt.Equal(stH(3)) {
 		t.Fatalf("early-closed legacy last stage must stay custom: %+v", row)
+	}
+}
+
+// 0273 rolls back and applies again cleanly (the columns, the table and the functions).
+func TestEventPartsMigrationDownThenUp(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	ctx := context.Background()
+	run := func(name string) {
+		t.Helper()
+		sql, err := os.ReadFile(filepath.Join("migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.Pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	column := func(table, name string) int {
+		return rtCount(t, db, `SELECT count(*) FROM information_schema.columns WHERE table_name = $1 AND column_name = $2`, table, name)
+	}
+	run("0273_event_parts.down.sql")
+	if column("events", "start_mode") != 0 || column("event_stages", "kind") != 0 || column("event_stages", "returnable") != 1 {
+		t.Fatal("the down migration must restore the old shape")
+	}
+	if n := rtCount(t, db, `SELECT count(*) FROM information_schema.tables WHERE table_name = 'event_stage_teams'`); n != 0 {
+		t.Fatal("event_stage_teams after down")
+	}
+	run("0273_event_parts.up.sql")
+	if column("events", "start_mode") != 1 || column("event_stages", "kind") != 1 || column("event_stages", "returnable") != 0 {
+		t.Fatal("the up migration must apply again")
+	}
+	if column("challenge_attempts", "practice") != 0 {
+		t.Fatal("practice is gone")
+	}
+}
+
+// Between parts and after the end the VPN stays connected: a boundary of a part only changes the reach (the stage epoch of
+// the policy); the sync keeps its revision, so no profile or group is recreated, and vpn_enabled does not move.
+func TestVPNStaysConnectedAcrossPartBoundariesAndTheEnd(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	ctx := context.Background()
+	f := ltSeed(t, db, "stagevpn")
+	rtExec(t, db, `UPDATE event_challenges SET published = true`)
+	now := time.Now()
+	rtExec(t, db, `UPDATE events SET lifecycle_configured = true, publish_at = $2, start_at = $3, finish_at = $4, withdraw_at = $5 WHERE id = $1`,
+		f.event, now.Add(-48*time.Hour), now.Add(-24*time.Hour), now.Add(48*time.Hour), now.Add(72*time.Hour))
+	rtExec(t, db, `UPDATE events SET infrastructure_allowed = true, available_from = publish_at - interval '1 hour', archive_at = NULL WHERE id = $1`, f.event)
+	if _, err := db.Queries.RequestEventLabAccessSync(ctx, postgres.RequestEventLabAccessSyncParams{EventTeamID: f.team, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	apply := func() {
+		t.Helper()
+		dirty, err := db.Queries.ListDirtyEventLabAccessSyncs(ctx, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range dirty {
+			operation := uuid.Must(uuid.NewV7())
+			target, materializeErr := db.Queries.MaterializeEventLabAccessPolicy(ctx, postgres.MaterializeEventLabAccessPolicyParams{EventTeamID: row.EventTeamID, ExpectedRevision: row.DesiredRevision, OperationID: uuid.NullUUID{UUID: operation, Valid: true}, PolicyFingerprint: fmt.Sprintf("%t/%t/%d", row.RuntimeOpen, row.VpnEnabled, row.StageEpoch), ExpectedGroupUid: "group-uid", UpdatedAt: now})
+			if materializeErr != nil {
+				t.Fatal(materializeErr)
+			}
+			seedACLMonitoringCertificate(t, db, f.event, row.EventTeamID, "group", operation, target.DesiredRevision, now)
+			if _, err = db.Queries.MarkEventLabAccessSyncApplied(ctx, postgres.MarkEventLabAccessSyncAppliedParams{LabGroupName: "group", EventTeamID: row.EventTeamID, DesiredRevision: target.DesiredRevision, OperationID: operation, PolicyFingerprint: target.PolicyFingerprint, ExpectedGroupUid: "group-uid", AccessFenceVpnBootID: "boot",
+				RuntimeOpen: row.RuntimeOpen, VpnEnabled: row.VpnEnabled, StageEpoch: row.StageEpoch, UpdatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	apply()
+	dirty := func() []postgres.ListDirtyEventLabAccessSyncsRow {
+		rows, err := db.Queries.ListDirtyEventLabAccessSyncs(ctx, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	if len(dirty()) != 0 {
+		t.Fatal("an applied sync is clean")
+	}
+	// part one opens (a boundary), then closes (a boundary) and a break follows: every boundary wakes the sync, none
+	// disconnects the VPN or asks for a new revision
+	stage := stMustStageAt(t, db, f.event, "One", now.Add(-time.Hour), now.Add(time.Hour))
+	for _, step := range []string{"part open", "part closed, break"} {
+		rows := dirty()
+		if len(rows) != 1 || !rows[0].VpnEnabled || rows[0].DesiredRevision != rows[0].AppliedRevision {
+			t.Fatalf("%s: the VPN stays on and the revision stays: %+v", step, rows)
+		}
+		apply()
+		if step == "part open" {
+			rtExec(t, db, `UPDATE event_stages SET closes_at = $2 WHERE id = $1`, stage, now.Add(-time.Minute))
+		}
+	}
+	// the event ends: the runtime closes, the VPN is still connected (teardown is the only thing that ends it)
+	rtExec(t, db, `UPDATE events SET finish_at = $2 WHERE id = $1`, f.event, now.Add(-30*time.Second))
+	var applied bool
+	_ = db.Pool.QueryRow(ctx, `SELECT runtime_open FROM event_lab_access_syncs WHERE event_team_id = $1`, f.team).Scan(&applied)
+	rows := dirty()
+	if len(rows) != 1 || rows[0].RuntimeOpen || !rows[0].VpnEnabled || rows[0].DesiredRevision != rows[0].AppliedRevision {
+		t.Fatalf("after the end the reach closes and the VPN stays on, no new revision: %+v (applied runtime_open=%v)", rows, applied)
 	}
 }

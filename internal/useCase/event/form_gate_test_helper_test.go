@@ -5,6 +5,7 @@ import (
 	"github.com/gofrs/uuid"
 	"github.com/jackc/pgx/v5"
 	"sync"
+	"time"
 
 	"go.uber.org/mock/gomock"
 
@@ -38,6 +39,8 @@ func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	// The board reads the clock of the database (the start by the button counts by it).
+	q.EXPECT().GetEventClock(gomock.Any()).DoAndReturn(func(context.Context) (time.Time, error) { return time.Now(), nil }).AnyTimes()
 	// Existing unrelated source-change fixtures have no canonical Lab rows;
 	// actual lock/terminal behavior is tested against PostgreSQL.
 	q.EXPECT().LockEventForLabSourceChange(gomock.Any(), gomock.Any()).Return(uuid.Nil, nil).AnyTimes()

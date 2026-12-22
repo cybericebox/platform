@@ -26,7 +26,6 @@ import (
 	eventTeamModel "github.com/cybericebox/backend/internal/model/eventTeam"
 	exerciseModel "github.com/cybericebox/backend/internal/model/exercise"
 	participantModel "github.com/cybericebox/backend/internal/model/participant"
-	taskAccessModel "github.com/cybericebox/backend/internal/model/taskAccess"
 	teamChallengeModel "github.com/cybericebox/backend/internal/model/teamChallenge"
 )
 
@@ -36,7 +35,6 @@ type storedChallengeSubmissionResult struct {
 	Lab        *ParticipantLabView `json:"lab"`
 	Correct    bool                `json:"correct"`
 	FirstSolve bool                `json:"firstSolve"`
-	Practice   bool                `json:"practice,omitempty"`
 	Pending    bool                `json:"pending,omitempty"`
 }
 
@@ -119,11 +117,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 			view := participantLabView(lab)
 			stored.Lab = &view
 		}
-		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Practice: stored.Practice, Pending: stored.Pending, Lab: stored.Lab}, nil
+		return SubmitChallengeResult{Correct: stored.Correct, FirstSolve: stored.FirstSolve, Pending: stored.Pending, Lab: stored.Lab}, nil
 	}
 	var teamID uuid.UUID
-	// practice: the stage closed but is returnable, so the answer is verified and shown, never rated.
-	practice := false
 	var submitAccess teamAccess
 	if moderators {
 		if teamID, err = u.moderatorsSubmitTeam(txCtx, txRepo, eventID, in.ReceivedAt); err != nil {
@@ -137,6 +133,9 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		teamID = submitAccess.TeamID
 		// One rule for every path, judged at the request time: a submission received before a part closes is rated
 		// even when it is processed after, and one received after the event finished is refused before any lock.
+		// ReceivedAt is stamped when the request arrived on this process while the board shows the part by the clock of the
+		// database: the two hosts keep time by NTP, so a part opens for the answer and for the display within a second of
+		// each other (not enforced here).
 		decision, _, decideErr := submitAccess.task(txCtx, challengeID)
 		if decideErr != nil {
 			return SubmitChallengeResult{}, decideErr
@@ -144,7 +143,6 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		if refuseErr := refusal(decision, actionSubmit); refuseErr != nil {
 			return SubmitChallengeResult{}, refuseErr
 		}
-		practice = decision.State == taskAccessModel.StatePractice
 	}
 	if _, err = lockChallengeLabInTransaction(txCtx, txRepo, teamID, challengeID); err != nil {
 		return SubmitChallengeResult{}, err
@@ -172,7 +170,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	pending := answerKind.Reviewed && !correct
 	var before *time.Time
 	wasSolved := false
-	if correct && !practice {
+	if correct {
 		beforeAt, solved, refreshErr := challengeAttemptRepo.New(txRepo).RefreshSolvedProjection(txCtx, tc.ID, nil)
 		if refreshErr != nil {
 			err = refreshErr
@@ -187,21 +185,13 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	a.Practice = practice
 	a.Reviewed = answerKind.Reviewed
 	a.IP = clientip.Public(in.ClientIP)
 	if _, err = challengeAttemptRepo.New(txRepo).Create(txCtx, a); err != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to create challenge attempt").Err()
 	}
 	first := false
-	if correct && practice {
-		// Practice solve: never a solve of the rating (no award, first blood, result change or unlocked prerequisite).
-		if tc.SolvedAt == nil {
-			if err = challengeAttemptRepo.New(txRepo).RecordPracticeSolve(txCtx, tc.ID, in.ReceivedAt); err != nil {
-				return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to record practice solve").Err()
-			}
-		}
-	} else if correct {
+	if correct {
 		attempts := challengeAttemptRepo.New(txRepo)
 		effective, refreshErr := attempts.EffectiveSolvedAt(txCtx, tc.ID)
 		if refreshErr != nil {
@@ -251,7 +241,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 	if err != nil {
 		return SubmitChallengeResult{}, err
 	}
-	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Practice: practice, Pending: pending, Lab: labView})
+	body, marshalErr := json.Marshal(storedChallengeSubmissionResult{Correct: correct, FirstSolve: first, Pending: pending, Lab: labView})
 	if marshalErr != nil {
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(marshalErr).WithMessage("Failed to encode idempotent response").Err()
 	}
@@ -266,7 +256,7 @@ func (u *EventUseCase) submitChallenge(ctx context.Context, eventID, userID, cha
 		return SubmitChallengeResult{}, model.ErrPlatform.WithError(err).WithMessage("Failed to submit challenge").Err()
 	}
 	u.wakeLabLifecycle(ctx)
-	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Practice: practice, Pending: pending, Lab: labView}, nil
+	return SubmitChallengeResult{Correct: correct, FirstSolve: first, Pending: pending, Lab: labView}, nil
 }
 
 // throttleSubmission enforces the flag rate limits on the attempts already

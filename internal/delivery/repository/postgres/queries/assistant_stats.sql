@@ -55,7 +55,7 @@ WITH eligible AS (
     SELECT e.id
     FROM events e
              LEFT JOIN event_assistant_stats m ON m.event_id = e.id
-    WHERE e.start_at <= sqlc.arg(as_of)::timestamptz
+    WHERE event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(as_of)::timestamptz)
       AND (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 3
         OR (COALESCE(m.mode, sqlc.arg(default_mode)::smallint) = 2
             AND ((e.manual_finished_at IS NOT NULL AND e.manual_finished_at <= sqlc.arg(as_of)::timestamptz)

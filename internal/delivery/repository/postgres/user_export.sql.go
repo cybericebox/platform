@@ -61,7 +61,6 @@ SELECT a.id,
        COALESCE(ec.snapshot ->> 'name', '')::text      AS challenge_name,
        a.answer,
        a.correct,
-       a.practice,
        a.received_at,
        a.ip
 FROM challenge_attempts a
@@ -82,7 +81,6 @@ type ExportUserFlagAttemptsRow struct {
 	ChallengeName string      `json:"challenge_name"`
 	Answer        string      `json:"answer"`
 	Correct       bool        `json:"correct"`
-	Practice      bool        `json:"practice"`
 	ReceivedAt    time.Time   `json:"received_at"`
 	Ip            pgtype.Text `json:"ip"`
 }
@@ -104,7 +102,6 @@ func (q *Queries) ExportUserFlagAttempts(ctx context.Context, userID uuid.UUID) 
 			&i.ChallengeName,
 			&i.Answer,
 			&i.Correct,
-			&i.Practice,
 			&i.ReceivedAt,
 			&i.Ip,
 		); err != nil {

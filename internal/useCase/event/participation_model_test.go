@@ -94,6 +94,7 @@ func TestSetOwnPseudonymRefusesAnotherRealName(t *testing.T) {
 func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	allowJournal(q)
+	q.EXPECT().GetEventClock(gomock.Any()).Return(time.Now(), nil).AnyTimes()
 	uc := newUC(q)
 	eventID, userID, teamID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{
@@ -109,6 +110,7 @@ func TestListOwnChallengesRejectsTeamBelowMinimum(t *testing.T) {
 func TestListOwnChallengesForANonParticipantIsForbidden(t *testing.T) {
 	q := postgresMocks.NewMockQuerier(gomock.NewController(t))
 	allowJournal(q)
+	q.EXPECT().GetEventClock(gomock.Any()).Return(time.Now(), nil).AnyTimes()
 	uc := newUC(q)
 	eventID, userID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	q.EXPECT().GetEventParticipant(gomock.Any(), gomock.Any()).Return(postgres.EventParticipant{}, pgx.ErrNoRows).Times(2)

@@ -41,6 +41,14 @@ type EventReservationInput struct {
 	ForceShrink bool
 	// DryRun only reports what would happen.
 	DryRun bool
+	// Lifecycle is the schedule the event is about to have; the window and its bounds are judged against it instead of the
+	// stored one (a press or an extension is checked before it is written).
+	Lifecycle *eventModel.Lifecycle
+	// LockWait bounds the wait for the calendar lock (0: no bound); a lock not free in time is ErrCalendarBusy.
+	LockWait time.Duration
+	// OnSaved runs inside the transaction, after the reservation is saved and before it commits, with the handle of the
+	// transaction (the same queries): a caller's write that must commit with the window or not at all.
+	OnSaved func(ctx context.Context, tx any) error
 }
 
 // eventWindow is the window of an event. By default it is relative to the event: StartLead before the start (the
@@ -50,7 +58,7 @@ type EventReservationInput struct {
 func (u *ResourceCalendarUseCase) eventWindow(e eventModel.Event, in EventReservationInput, lead, tail time.Duration) (calModel.Window, time.Duration, error) {
 	var start, end, eventEnd time.Time
 	if e.Lifecycle.Configured {
-		start = e.Lifecycle.StartAt.Add(-lead)
+		start = e.Lifecycle.DeployAnchor().Add(-lead)
 		if finish := e.Lifecycle.EffectiveFinishAt(); finish != nil {
 			eventEnd = *finish
 			// The tail is only the default end; the end may be as early as the event end.
@@ -94,7 +102,7 @@ func startLead(e eventModel.Event, r *calModel.Reservation) time.Duration {
 	if !e.Lifecycle.Configured {
 		return 0
 	}
-	return max(e.Lifecycle.StartAt.Sub(r.Window.Start), 0)
+	return max(e.Lifecycle.DeployAnchor().Sub(r.Window.Start), 0)
 }
 
 // SetEventReservation creates or updates the reservation of an event (a platform admin only). Size = the plan
@@ -111,6 +119,9 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 		}
 		return ReservationResult{}, platformErr(err, "Failed to get the event for its reservation")
 	}
+	if in.Lifecycle != nil {
+		e.Lifecycle = *in.Lifecycle
+	}
 	need, err := u.planner.ReservationNeed(ctx, eventID)
 	if err != nil {
 		return ReservationResult{}, err
@@ -123,7 +134,7 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 		result ReservationResult
 		raised []alarmEvent
 	)
-	err = u.inTx(ctx, func(ctx context.Context, s Store) error {
+	err = u.inTxWait(ctx, in.LockWait, func(ctx context.Context, s Store) error {
 		existing, getErr := s.GetEventReservation(ctx, eventID)
 		if getErr != nil && !notFound(getErr) {
 			return platformErr(getErr, "Failed to read the event reservation")
@@ -245,6 +256,15 @@ func (u *ResourceCalendarUseCase) SetEventResourceReservation(ctx context.Contex
 			}
 		}
 		result.Saved = true
+		if in.OnSaved != nil {
+			var handle any
+			if h, ok := s.(interface{ Underlying() any }); ok {
+				handle = h.Underlying()
+			}
+			if err = in.OnSaved(ctx, handle); err != nil {
+				return err
+			}
+		}
 		if err = u.splitParts(ctx, s, r, in.ForceShrink, now); err != nil {
 			return err
 		}

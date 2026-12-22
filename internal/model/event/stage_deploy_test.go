@@ -12,7 +12,7 @@ import (
 func lead(pods int) time.Duration { return time.Duration(10+pods) * time.Minute }
 
 func TestPlanStageDeployDueTimes(t *testing.T) {
-	a, b := stage("A", 0, 4, false), stage("B", 6, 10, false)
+	a, b := stage("A", 0, 4), stage("B", 6, 10)
 	unstaged, inA, inB := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	sets := []eventModel.SetLoad{
 		{ExerciseID: unstaged, Pods: 5},
@@ -47,7 +47,7 @@ func TestPlanStageDeployDueTimes(t *testing.T) {
 }
 
 func TestPlanStageDeployShortBreakStartsWhenThePreviousStageOpens(t *testing.T) {
-	a, b := stage("A", 0, 4, false), stage("B", 4, 10, false) // no break at all
+	a, b := stage("A", 0, 4), stage("B", 4, 10) // no break at all
 	inB := uuid.Must(uuid.NewV7())
 	sets := []eventModel.SetLoad{{ExerciseID: inB, StageID: &b.ID, Pods: 500}}
 	plan := eventModel.PlanStageDeploy(at(0), []eventModel.Stage{a, b}, sets, 0, func(int) time.Duration { return 6 * time.Hour })
@@ -57,7 +57,7 @@ func TestPlanStageDeployShortBreakStartsWhenThePreviousStageOpens(t *testing.T) 
 }
 
 func TestSetAddedToAnOpenStageIsDueAtOnce(t *testing.T) {
-	a, b := stage("A", 0, 4, false), stage("B", 6, 10, false)
+	a, b := stage("A", 0, 4), stage("B", 6, 10)
 	added := uuid.Must(uuid.NewV7())
 	sets := []eventModel.SetLoad{{ExerciseID: added, StageID: &a.ID, Pods: 500}}
 	plan := eventModel.PlanStageDeploy(at(0), []eventModel.Stage{a, b}, sets, 0, func(int) time.Duration { return 6 * time.Hour })
@@ -81,7 +81,7 @@ func TestPlanStageDeployWithoutStages(t *testing.T) {
 }
 
 func TestPlanStageDeployFirstStageAfterEventStartUsesItsOwnOpening(t *testing.T) {
-	a := stage("Later first", 4, 6, false)
+	a := stage("Later first", 4, 6)
 	unstaged, staged := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	sets := []eventModel.SetLoad{{ExerciseID: unstaged, Pods: 5}, {ExerciseID: staged, StageID: &a.ID, Pods: 20}}
 	plan := eventModel.PlanStageDeploy(at(0), []eventModel.Stage{a}, sets, 2, lead)

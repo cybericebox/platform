@@ -361,8 +361,7 @@ SELECT lab.materialized AND lab.objective_count>0
   LEFT JOIN lab_bindings b ON b.lab_id=o.lab_id AND b.event_challenge_id=o.event_challenge_id AND b.event_team_id=lab.event_team_id
   LEFT JOIN team_challenges tc ON tc.event_team_id=lab.event_team_id AND tc.event_challenge_id=o.event_challenge_id
   LEFT JOIN team_challenge_solves s ON s.team_challenge_id=tc.id
-  LEFT JOIN team_challenge_practice_solves p ON p.team_challenge_id=tc.id
-  WHERE o.lab_id=lab.id AND (b.id IS NULL OR b.generation<>lab.generation OR b.lab_group_name<>lab.lab_group_name OR b.lab_name<>lab.lab_name OR tc.id IS NULL OR tc.variant_index<>lab.variant_index OR (s.team_challenge_id IS NULL AND p.team_challenge_id IS NULL))
+  WHERE o.lab_id=lab.id AND (b.id IS NULL OR b.generation<>lab.generation OR b.lab_group_name<>lab.lab_group_name OR b.lab_name<>lab.lab_name OR tc.id IS NULL OR tc.variant_index<>lab.variant_index OR s.team_challenge_id IS NULL)
  ) AS complete FROM event_team_labs lab WHERE lab.id=$1
 `
 

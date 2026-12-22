@@ -118,8 +118,6 @@ type TeamAttemptView struct {
 	Correct bool
 	At      time.Time
 	ByName  string
-	// Practice: given after a returnable stage closed; verified, not rated.
-	Practice bool
 }
 
 // TeamAttemptsPage is the history of the own team's answers to one task, newest first. Detail tells the caller what the
@@ -161,7 +159,7 @@ func (u *EventUseCase) teamAttempts(ctx context.Context, eventID, teamID, challe
 		rows, page.Truncated = rows[:maxAttemptHistory], true
 	}
 	for _, row := range rows {
-		page.Items = append(page.Items, TeamAttemptView{Answer: row.Answer, Correct: row.Correct, At: row.ReceivedAt, ByName: row.ParticipantName, Practice: row.Practice})
+		page.Items = append(page.Items, TeamAttemptView{Answer: row.Answer, Correct: row.Correct, At: row.ReceivedAt, ByName: row.ParticipantName})
 	}
 	return page, nil
 }

@@ -18,6 +18,7 @@ import (
 type Queries interface {
 	clusterReservationRepo.Queries
 	LockResourceCalendar(context.Context) error
+	LimitLockWait(context.Context, int32) error
 	CreateResourceReservation(context.Context, postgres.CreateResourceReservationParams) error
 	UpdateResourceReservation(context.Context, postgres.UpdateResourceReservationParams) (int64, error)
 	GetResourceReservation(context.Context, uuid.UUID) (postgres.ResourceReservation, error)
@@ -57,6 +58,15 @@ func New(q Queries) *Repository { return &Repository{Repository: clusterReservat
 
 // Lock serializes everything that decides on the calendar until the transaction ends.
 func (r *Repository) Lock(ctx context.Context) error { return r.q.LockResourceCalendar(ctx) }
+
+// LimitLockWait bounds the waits for locks of this transaction (a lock not free in time fails with lock_not_available).
+func (r *Repository) LimitLockWait(ctx context.Context, wait time.Duration) error {
+	return r.q.LimitLockWait(ctx, int32(wait.Milliseconds()))
+}
+
+// Underlying is the queries of the transaction, for a caller that must write on the same transaction (a start of an
+// event that moves its reservation window commits with it).
+func (r *Repository) Underlying() any { return r.q }
 
 type shareJSON struct {
 	AgentID uuid.UUID `json:"agent_id"`

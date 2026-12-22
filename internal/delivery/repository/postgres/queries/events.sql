@@ -112,10 +112,56 @@ SET join_policy        = sqlc.arg(join_policy),
     finish_at          = sqlc.arg(finish_at),
     withdraw_at        = sqlc.arg(withdraw_at),
     manual_finished_at = sqlc.arg(manual_finished_at),
+    start_mode         = sqlc.arg(start_mode),
+    started_at         = sqlc.narg(started_at),
+    planned_start_at   = sqlc.narg(planned_start_at),
+    planned_finish_at  = sqlc.narg(planned_finish_at),
+    countdown_seconds  = sqlc.arg(countdown_seconds),
+    ready_by           = sqlc.narg(ready_by),
     updated_at         = sqlc.arg(updated_at),
     updated_by         = sqlc.arg(updated_by)
 WHERE id = sqlc.arg(id)
   AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at);
+
+-- name: UpdateEventRun :execrows
+-- The button: a press, taking it back, or an extension of the end. Only the run columns change. Taking it back
+-- (cancel) is a part of the statement: it writes only while more than a second is left before T0 by the clock of the
+-- database, in the same statement that holds the row, so a cancel and T0 cannot both happen.
+UPDATE events
+SET start_at          = sqlc.arg(start_at),
+    finish_at         = sqlc.arg(finish_at),
+    withdraw_at       = sqlc.arg(withdraw_at),
+    started_at        = sqlc.narg(started_at),
+    planned_start_at  = sqlc.narg(planned_start_at),
+    planned_finish_at = sqlc.narg(planned_finish_at),
+    updated_at        = sqlc.arg(updated_at),
+    updated_by        = sqlc.arg(updated_by)
+WHERE id = sqlc.arg(id)
+  AND updated_at IS NOT DISTINCT FROM sqlc.arg(expected_updated_at)
+  AND (NOT sqlc.arg(cancel)::boolean
+       OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
+  -- An extension of what is over writes nothing: the end must be ahead by the same clock.
+  AND (NOT sqlc.arg(require_open)::boolean
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()));
+
+-- name: GetEventRunRevision :one
+-- One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
+-- stream of the run polls it once per event and process, never per client.
+SELECT clock_timestamp()::timestamptz AS now,
+       e.updated_at                   AS event_updated_at,
+       COALESCE((SELECT max(s.updated_at) FROM event_stages s WHERE s.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS stages_updated_at,
+       (SELECT count(*) FROM event_stages s WHERE s.event_id = e.id)::bigint AS stages,
+       -- A big task opened by the button (event_exercises.opened_at) and its place (mode, opens, closes): the participants learn
+       -- of it through the same stream.
+       COALESCE((SELECT max(x.opened_at) FROM event_exercises x WHERE x.event_id = e.id), 'epoch'::timestamptz)::timestamptz AS exercises_opened_at,
+       md5(COALESCE((SELECT string_agg(x.id::text || ':' || x.open_mode::text || ':' || COALESCE(x.open_at::text, '') || ':' || COALESCE(x.close_at::text, ''), ',' ORDER BY x.id)
+                     FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
+FROM events e
+WHERE e.id = sqlc.arg(id);
+
+-- name: GetEventClock :one
+-- The clock of the database: the start by the button counts by it, never by the clock of a process.
+SELECT clock_timestamp()::timestamptz AS now;
 
 -- name: UpdateEventPublicName :execrows
 -- Event managers may change only the participant-visible name.
@@ -156,7 +202,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END = sqlc.arg(status)::text)
@@ -179,7 +225,7 @@ ORDER BY
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 5
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 4
          ELSE 3 END END ASC,
@@ -188,7 +234,7 @@ ORDER BY
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 0
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 1
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 5
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 2
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 2
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 4
          ELSE 3 END END DESC,
@@ -219,7 +265,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END = sqlc.arg(status)::text)
@@ -277,7 +323,7 @@ LEFT JOIN event_scoring_populations p ON p.event_id = e.id
 WHERE p.event_id IS NULL
   AND e.lifecycle_configured
   AND e.join_policy = 0
-  AND e.start_at <= sqlc.arg(now)
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(now))
   AND c.participation IS NOT NULL
 ORDER BY e.start_at ASC;
 
@@ -320,7 +366,7 @@ CROSS JOIN LATERAL (
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END]
@@ -334,7 +380,7 @@ WHERE (sqlc.arg(search)::text = '' OR tag ILIKE '%' || sqlc.arg(search)::text ||
          WHEN available_from > sqlc.arg(now)::timestamptz THEN 'not_available'
          WHEN NOT lifecycle_configured OR publish_at > sqlc.arg(now)::timestamptz THEN 'not_published'
          WHEN withdraw_at IS NOT NULL AND withdraw_at <= sqlc.arg(now)::timestamptz THEN 'withdrawn'
-         WHEN start_at > sqlc.arg(now)::timestamptz THEN 'published'
+         WHEN NOT event_started(start_at, start_mode, started_at, sqlc.arg(now)::timestamptz) THEN 'published'
          WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= sqlc.arg(now)::timestamptz)
            OR (finish_at IS NOT NULL AND finish_at <= sqlc.arg(now)::timestamptz) THEN 'finished'
          ELSE 'started' END = sqlc.arg(status)::text)

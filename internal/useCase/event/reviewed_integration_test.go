@@ -120,7 +120,7 @@ func (f *reviewedFixture) queue(t *testing.T) []event.SolutionAttemptView {
 func (f *reviewedFixture) seen(t *testing.T, attempt uuid.UUID) *uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
-	if err := f.db.Pool.QueryRow(context.Background(), `SELECT decision_id FROM effective_challenge_attempts_all WHERE id = $1`, attempt).Scan(&id); err != nil {
+	if err := f.db.Pool.QueryRow(context.Background(), `SELECT decision_id FROM effective_challenge_attempts WHERE id = $1`, attempt).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return &id

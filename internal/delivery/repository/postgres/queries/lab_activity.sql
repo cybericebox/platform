@@ -6,7 +6,7 @@ FROM events e
          LEFT JOIN event_assistant_stats m ON m.event_id = e.id
          JOIN lab_bindings lb ON lb.event_id = e.id
 WHERE COALESCE(m.mode, sqlc.arg(default_mode)::smallint) >= 2
-  AND e.start_at <= sqlc.arg(now)::timestamptz
+  AND event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(now)::timestamptz)
   AND COALESCE(e.manual_finished_at, e.finish_at, 'infinity'::timestamptz) + interval '1 hour' > sqlc.arg(now)::timestamptz
 ORDER BY 1;
 
@@ -141,7 +141,7 @@ WHERE k.updated_at < sqlc.arg(before)::timestamptz
 SELECT DISTINCT lb.lab_group_name
 FROM events e
          JOIN lab_bindings lb ON lb.event_id = e.id
-WHERE e.start_at <= sqlc.arg(now)::timestamptz
+WHERE event_started(e.start_at, e.start_mode, e.started_at, sqlc.arg(now)::timestamptz)
   AND COALESCE(e.manual_finished_at, e.finish_at, 'infinity'::timestamptz) + interval '1 hour' > sqlc.arg(now)::timestamptz
 ORDER BY 1;
 

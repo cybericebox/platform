@@ -9,8 +9,10 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-// Event stages (docs/specs/event-stages.md). A stage only controls the availability window of the exercise sets
-// attached to it; everything else stays event-level. Order is time: stages never overlap, so opens_at is the order.
+// Parts of an event (the table is still called event_stages, the participant never sees the word). A part controls the
+// availability window of the exercise sets attached to it, may start by the button, and decides who takes part;
+// everything else stays event-level. Order is time: parts never overlap, so opens_at is the order. After the press of the
+// button opens_at / closes_at are the real window and planned_opens_at / planned_closes_at the plan.
 
 const stageNameMaxLen = 100
 
@@ -23,15 +25,13 @@ const (
 	StagePhaseUpcoming StagePhase = iota
 	// StagePhaseOpen: inside the window (also every set without a stage).
 	StagePhaseOpen
-	// StagePhaseEndedReturnable: after closes_at of a returnable stage: reachable until the event finishes, but
-	// no longer rated.
-	StagePhaseEndedReturnable
-	// StagePhaseClosed: after closes_at of a stage that is not returnable: visible, no submissions, hints or labs.
+	_ // 2 was the phase of a returnable stage; it is never produced any more
+	// StagePhaseClosed: after closes_at: visible, no submissions, hints or labs.
 	StagePhaseClosed
 )
 
 // Reachable says a team may submit, unlock hints and use the lab in this phase.
-func (p StagePhase) Reachable() bool { return p == StagePhaseOpen || p == StagePhaseEndedReturnable }
+func (p StagePhase) Reachable() bool { return p == StagePhaseOpen }
 
 // Hidden says the task is not shown to participants at all.
 func (p StagePhase) Hidden() bool { return p == StagePhaseUpcoming }
@@ -39,19 +39,46 @@ func (p StagePhase) Hidden() bool { return p == StagePhaseUpcoming }
 // Rated says a solve in this phase counts for the rating.
 func (p StagePhase) Rated() bool { return p == StagePhaseOpen }
 
-// PhaseOf is the phase of a stage window at a moment.
-func PhaseOf(opensAt, closesAt time.Time, returnable bool, at time.Time) StagePhase {
+// PhaseOf is the phase of a part window at a moment. A part in the button mode that was not pressed has not opened,
+// whatever its planned time says.
+func PhaseOf(opensAt, closesAt time.Time, mode StartMode, startedAt *time.Time, at time.Time) StagePhase {
 	switch {
+	case mode == StartByButton && startedAt == nil:
+		return StagePhaseUpcoming
 	case at.Before(opensAt):
 		return StagePhaseUpcoming
 	case at.Before(closesAt):
 		return StagePhaseOpen
-	case returnable:
-		return StagePhaseEndedReturnable
 	default:
 		return StagePhaseClosed
 	}
 }
+
+// StageKind is the type of a part: it decides its page and its dashboard.
+type StageKind int16
+
+const (
+	// StageKindTasks: ordinary tasks (also an investigation or a training).
+	StageKindTasks StageKind = iota
+	// StageKindAttackDefense: the type exists and may be stored; the game does not, so the use case refuses it for now.
+	StageKindAttackDefense
+)
+
+// Valid reports a known type.
+func (k StageKind) Valid() bool { return k == StageKindTasks || k == StageKindAttackDefense }
+
+// ParticipantsMode says who takes part in a part.
+type ParticipantsMode int16
+
+const (
+	// ParticipantsEverybody: every admitted team.
+	ParticipantsEverybody ParticipantsMode = iota
+	// ParticipantsChosen: the teams of the list of the part (event_stage_teams).
+	ParticipantsChosen
+)
+
+// Valid reports a known mode.
+func (m ParticipantsMode) Valid() bool { return m == ParticipantsEverybody || m == ParticipantsChosen }
 
 // StageState is the computed state of a stage itself (never stored).
 type StageState string
@@ -67,27 +94,68 @@ type Stage struct {
 	LabRetentionMinutes *int32
 	ID                  uuid.UUID
 	EventID             uuid.UUID
-	Name                string
-	OpensAt             time.Time
-	ClosesAt            time.Time
-	Returnable          bool
-	OpensWithEvent      bool
-	ClosesWithEvent     bool
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	// Name is the organizer's text and the only name of the part anyone sees.
+	Name     string
+	OpensAt  time.Time
+	ClosesAt time.Time
+	// Kind is the type of the part.
+	Kind StageKind
+	// StartMode / StartedAt / PlannedOpensAt / PlannedClosesAt / CountdownSeconds: the start by the button, as on the event.
+	StartMode        StartMode
+	StartedAt        *time.Time
+	PlannedOpensAt   *time.Time
+	PlannedClosesAt  *time.Time
+	CountdownSeconds int
+	// ParticipantsMode: everybody, or the chosen teams (event_stage_teams).
+	ParticipantsMode ParticipantsMode
+	// KeepReadable: the tasks of a closed part stay readable (no answers, no machines).
+	KeepReadable bool
+	// SolvesVisibility / ShowOwnPoints / TeamDetail override the event's visibility settings in this part; nil inherits.
+	SolvesVisibility *string
+	ShowOwnPoints    *bool
+	TeamDetail       *string
+	OpensWithEvent   bool
+	ClosesWithEvent  bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
+
+// Window is the part as a start and an end for the start by the button.
+func (s Stage) Window() RunWindow {
+	end := s.ClosesAt
+	return RunWindow{StartMode: s.StartMode, StartAt: s.OpensAt, EndAt: &end, StartedAt: s.StartedAt,
+		PlannedStartAt: s.PlannedOpensAt, PlannedEndAt: s.PlannedClosesAt, CountdownSeconds: s.CountdownSeconds}
+}
+
+// WithWindow returns the part with the window of a press, a cancel or an extension written in.
+func (s Stage) WithWindow(w RunWindow, now time.Time) Stage {
+	s.OpensAt, s.StartedAt, s.PlannedOpensAt, s.PlannedClosesAt = w.StartAt, w.StartedAt, w.PlannedStartAt, w.PlannedEndAt
+	if w.EndAt != nil {
+		s.ClosesAt = *w.EndAt
+	}
+	s.UpdatedAt = now
+	return s
+}
+
+// Pressed says the button has been pressed (T0 may still be ahead).
+func (s Stage) Pressed() bool { return s.StartMode == StartByButton && s.StartedAt != nil }
+
+// Countdown says the button was pressed and T0 has not come yet.
+func (s Stage) Countdown(now time.Time) bool { return s.Pressed() && now.Before(s.OpensAt) }
 
 // StagePhaseAt is the phase of a set at a moment: a set without a stage is always open.
 func StagePhaseAt(stage *Stage, at time.Time) StagePhase {
 	if stage == nil {
 		return StagePhaseOpen
 	}
-	return PhaseOf(stage.OpensAt, stage.ClosesAt, stage.Returnable, at)
+	return PhaseOf(stage.OpensAt, stage.ClosesAt, stage.StartMode, stage.StartedAt, at)
 }
 
 // State is upcoming before opens_at, open until closes_at, closed after.
 func (s Stage) State(now time.Time) StageState {
 	switch {
+	case s.StartMode == StartByButton && s.StartedAt == nil:
+		return StageUpcoming
 	case now.Before(s.OpensAt):
 		return StageUpcoming
 	case now.Before(s.ClosesAt):
@@ -98,12 +166,15 @@ func (s Stage) State(now time.Time) StageState {
 }
 
 // Opened says the stage is open or closed (it has been opened once).
-func (s Stage) Opened(now time.Time) bool { return !now.Before(s.OpensAt) }
+func (s Stage) Opened(now time.Time) bool { return s.State(now) != StageUpcoming }
 
 // NextChangeAt is the nearest boundary of the stage after now, nil when it has none.
 func (s Stage) NextChangeAt(now time.Time) *time.Time {
 	switch s.State(now) {
 	case StageUpcoming:
+		if s.StartMode == StartByButton && s.StartedAt == nil {
+			return nil // nobody knows: the organizer presses the button
+		}
 		at := s.OpensAt
 		return &at
 	case StageOpen:
@@ -147,8 +218,9 @@ func resolveStageDates(dates StageDates, startAt time.Time, finishAt *time.Time)
 	return dates, nil
 }
 
-// NewStage resolves explicitly selected sources, then builds the stage without changing its neighbors.
-func NewStage(eventID uuid.UUID, name string, dates StageDates, returnable bool, startAt time.Time, finishAt *time.Time, now time.Time) (Stage, error) {
+// NewStage resolves explicitly selected sources, then builds the stage without changing its neighbors. A new part
+// starts on the schedule, with the default countdown, and its finished tasks stay readable.
+func NewStage(eventID uuid.UUID, name string, dates StageDates, startAt time.Time, finishAt *time.Time, now time.Time) (Stage, error) {
 	name, err := cleanStageName(name)
 	if err != nil {
 		return Stage{}, err
@@ -161,7 +233,18 @@ func NewStage(eventID uuid.UUID, name string, dates StageDates, returnable bool,
 		return Stage{}, ErrEventStageInvalid.Err()
 	}
 	return Stage{ID: uuid.Must(uuid.NewV7()), EventID: eventID, Name: name, OpensAt: dates.OpensAt, ClosesAt: dates.ClosesAt,
-		OpensWithEvent: dates.OpensWithEvent, ClosesWithEvent: dates.ClosesWithEvent, Returnable: returnable, CreatedAt: now, UpdatedAt: now}, nil
+		OpensWithEvent: dates.OpensWithEvent, ClosesWithEvent: dates.ClosesWithEvent, CountdownSeconds: DefaultCountdownSeconds,
+		KeepReadable: true, CreatedAt: now, UpdatedAt: now}, nil
+}
+
+// SetRun sets the type, the start mode and the countdown of a part that has not been pressed. The type Attack-Defense is
+// valid here (it may be stored); the use case refuses it until the game exists.
+func (s *Stage) SetRun(kind StageKind, mode StartMode, countdownSeconds int) error {
+	if !kind.Valid() || !mode.Valid() || countdownSeconds < 0 || countdownSeconds > MaxCountdownSeconds {
+		return ErrEventStageInvalid.Err()
+	}
+	s.Kind, s.StartMode, s.CountdownSeconds = kind, mode, countdownSeconds
+	return nil
 }
 
 func sortedStages(stages []Stage) []Stage {
@@ -218,20 +301,23 @@ func PlanCreateStage(existing []Stage, candidate Stage, startAt time.Time, finis
 
 // StageEdit is a partial update of a stage.
 type StageEdit struct {
-	Name            *string
-	OpensAt         *time.Time
-	ClosesAt        *time.Time
-	Returnable      *bool
-	OpensWithEvent  *bool
-	ClosesWithEvent *bool
+	Name             *string
+	OpensAt          *time.Time
+	ClosesAt         *time.Time
+	Kind             *StageKind
+	StartMode        *StartMode
+	CountdownSeconds *int
+	KeepReadable     *bool
+	OpensWithEvent   *bool
+	ClosesWithEvent  *bool
 	// CloseNow is "Close now" on an open stage: closes_at becomes now.
 	CloseNow bool
 }
 
 // Apply returns the stage after the edit, by what its state allows:
 //   - upcoming: everything; a changed opens_at must be now or in the future;
-//   - open: name, returnable and closes_at (which stays in the future); opens_at is locked;
-//   - closed: only the name; times and returnable are locked for good.
+//   - open: name, keep-readable and closes_at (which stays in the future); opens_at, type and start mode are locked;
+//   - closed: name and keep-readable; times, type and start mode are locked for good.
 //
 // Overlap with the neighbours is checked by ValidateStages on the whole list.
 func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt *time.Time) (Stage, error) {
@@ -277,10 +363,17 @@ func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt 
 	dates.OpensAt, dates.ClosesAt = resolved.OpensAt, resolved.ClosesAt
 	changesOpens := !sameInstant(dates.OpensAt, s.OpensAt)
 	changesCloses := !sameInstant(dates.ClosesAt, s.ClosesAt)
-	changesReturnable := edit.Returnable != nil && *edit.Returnable != s.Returnable
+	changesRun := (edit.Kind != nil && *edit.Kind != s.Kind) || (edit.StartMode != nil && *edit.StartMode != s.StartMode) ||
+		(edit.CountdownSeconds != nil && *edit.CountdownSeconds != s.CountdownSeconds)
+	if changesRun && state == StageClosed {
+		return Stage{}, ErrEventStageClosedLocked.Err()
+	}
+	if changesRun && (state != StageUpcoming || s.StartedAt != nil) {
+		return Stage{}, ErrEventStageOpenedLocked.Err()
+	}
 	switch s.State(now) {
 	case StageClosed:
-		if changesOpens || changesCloses || changesOpenSource || changesCloseSource || changesReturnable || edit.CloseNow {
+		if changesOpens || changesCloses || changesOpenSource || changesCloseSource || edit.CloseNow {
 			return Stage{}, ErrEventStageClosedLocked.Err()
 		}
 		return next, nil
@@ -313,8 +406,23 @@ func (s Stage) Apply(edit StageEdit, now time.Time, startAt time.Time, finishAt 
 		}
 	}
 	next.OpensWithEvent, next.ClosesWithEvent = dates.OpensWithEvent, dates.ClosesWithEvent
-	if changesReturnable {
-		next.Returnable = *edit.Returnable
+	if changesRun {
+		kind, mode, countdown := s.Kind, s.StartMode, s.CountdownSeconds
+		if edit.Kind != nil {
+			kind = *edit.Kind
+		}
+		if edit.StartMode != nil {
+			mode = *edit.StartMode
+		}
+		if edit.CountdownSeconds != nil {
+			countdown = *edit.CountdownSeconds
+		}
+		if err = next.SetRun(kind, mode, countdown); err != nil {
+			return Stage{}, err
+		}
+	}
+	if edit.KeepReadable != nil {
+		next.KeepReadable = *edit.KeepReadable
 	}
 	if !next.OpensAt.Before(next.ClosesAt) {
 		return Stage{}, ErrEventStageInvalid.Err()

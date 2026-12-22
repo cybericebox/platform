@@ -386,6 +386,11 @@ GET    /api/events/:id/manage/results-settings | keys: event.scoreboard.read @ e
 PUT    /api/events/:id/manage/results-settings | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #359
 GET    /api/events/:id/manage/results/export.csv | keys: event.export @ event(:id) | data: event.attempts.answers.read | A.3 #360
 PUT    /api/events/:id/manage/results/opened | keys: event.scoreboard.update @ event(:id) | data: - | A.3 #361
+GET    /api/events/:id/manage/run/live | keys: event.read @ event(:id) | data: - | not in A.3; override: the stream of the run for staff (wave 2); not in A.3 yet
+GET    /api/events/:id/manage/run | keys: event.read @ event(:id) | data: - | not in A.3; override: the run state of the event and its parts (wave 2, parts of an event); not in A.3 yet
+POST   /api/events/:id/manage/run/extend | keys: event.run.control @ event(:id) | data: - | not in A.3; override: moves the end later (wave 2); not in A.3 yet
+POST   /api/events/:id/manage/run/start | keys: event.run.control @ event(:id) | data: - | not in A.3; override: the start button of the event or a part (wave 2); not in A.3 yet
+POST   /api/events/:id/manage/run/start/cancel | keys: event.run.control @ event(:id) | data: - | not in A.3; override: takes the press back (wave 2); not in A.3 yet
 GET    /api/events/:id/manage/scoring | keys: event.settings.read @ event(:id) | data: - | A.3 #362
 PUT    /api/events/:id/manage/scoring | keys: event.settings.update @ event(:id) | data: - | A.3 #363
 GET    /api/events/:id/manage/solution-attempts | keys: event.attempts.read @ event(:id) | data: event.attempts.answers.read | A.3 #364
@@ -397,6 +402,9 @@ GET    /api/events/:id/manage/stages | keys: event.read @ event(:id) | data: - |
 POST   /api/events/:id/manage/stages | keys: event.tasks.update @ event(:id) | data: - | A.3 #370
 DELETE /api/events/:id/manage/stages/:stageID | keys: event.tasks.delete @ event(:id) | data: - | A.3 #371
 PUT    /api/events/:id/manage/stages/:stageID | keys: event.tasks.update @ event(:id) | data: - | A.3 #372
+GET    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.read @ event(:id) | data: - | not in A.3; override: who takes part in a part (wave 2); not in A.3 yet
+POST   /api/events/:id/manage/stages/:stageID/teams/copy | keys: event.teams.update @ event(:id) | data: - | not in A.3; override: fills the teams of a part from another part (wave 2); not in A.3 yet
+PUT    /api/events/:id/manage/stages/:stageID/teams | keys: event.teams.update @ event(:id) | data: - | not in A.3; override: chooses who takes part in a part (wave 2); not in A.3 yet
 GET    /api/events/:id/manage/team-fields | keys: event.forms.read @ event(:id) | data: - | A.3 #373
 PUT    /api/events/:id/manage/team-fields | keys: event.forms.update @ event(:id) | data: - | A.3 #374
 GET    /api/events/:id/manage/teams | keys: event.teams.read @ event(:id) | data: - | A.3 #375
@@ -431,6 +439,7 @@ GET    /api/events/:id/results/changes | keys: - @ public(scoreboard,results) | 
 GET    /api/events/:id/results/live | keys: - @ public(scoreboard,results) | data: event.scoreboard.read | A.3 #112
 GET    /api/events/:id/results/participation | keys: anyOf(event.labs.moderator-team.use,(participant)) @ event(:id) | data: - | A.3 #398
 GET    /api/events/:id/results/team | keys: (participant) @ event(:id) | data: - | A.3 #399
+GET    /api/events/:id/run/live | keys: (participant) @ event(:id) | data: - | not in A.3; override: the stream of the run for a participant (wave 2); not in A.3 yet
 GET    /api/events/:id/solution-attempts | keys: event.attempts.read @ platform | data: event.attempts.answers.read | A.3 #113; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 PATCH  /api/events/:id/solution-attempts/:attemptID/decision | keys: event.attempts.update @ platform | data: - | A.3 #114; override: review of PR 356: platform-side event route; only a platform grant admits, event staff use /manage
 POST   /api/events/:id/teams | keys: (participant) @ event(:id) | data: - | A.3 #400

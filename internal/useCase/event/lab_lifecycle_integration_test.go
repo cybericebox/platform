@@ -196,38 +196,6 @@ func TestLabLifecycleSolvedIsTerminalAcrossAnnulAndRecreate(t *testing.T) {
 		}
 	}
 }
-func TestLabLifecyclePracticeCompletesWithoutRating(t *testing.T) {
-	f, set, user, at := prepareLifecycle(t)
-	ctx := context.Background()
-	stage, err := f.uc.CreateEventStage(ctx, f.eventID, event.CreateStageInput{Name: "Practice", OpensAt: at.Add(time.Minute), ClosesAt: at.Add(2 * time.Minute), Returnable: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_stages SET opens_at=$2,closes_at=$3 WHERE id=$1`, stage.ID, at.Add(-time.Hour), at.Add(-time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = f.db.Pool.Exec(ctx, `UPDATE event_exercises SET stage_id=$2 WHERE id=$1`, set.exerciseID, stage.ID); err != nil {
-		t.Fatal(err)
-	}
-	var revision int64
-	if err = f.db.Pool.QueryRow(ctx, `SELECT COALESCE((SELECT revision FROM event_result_revisions WHERE event_id=$1),0)`, f.eventID).Scan(&revision); err != nil {
-		t.Fatal(err)
-	}
-	for i, ch := range set.challenges {
-		out := submitStoredFlag(t, f, user, ch, at.Add(time.Duration(i)*time.Second))
-		if !out.Practice || out.FirstSolve || out.Lab.LogicalClosed != (i == 2) {
-			t.Fatal(out)
-		}
-	}
-	var solves int
-	var after int64
-	if err = f.db.Pool.QueryRow(ctx, `SELECT count(*) FROM team_challenge_solves s JOIN team_challenges tc ON tc.id=s.team_challenge_id WHERE tc.event_team_id=$1 AND tc.event_challenge_id=ANY($2)`, f.blueID, set.challenges).Scan(&solves); err != nil || solves != 0 {
-		t.Fatal(solves, err)
-	}
-	if err = f.db.Pool.QueryRow(ctx, `SELECT COALESCE((SELECT revision FROM event_result_revisions WHERE event_id=$1),0)`, f.eventID).Scan(&after); err != nil || after != revision {
-		t.Fatal(after, revision, err)
-	}
-}
 func TestLabLifecycleMissingObjectiveNeverCloses(t *testing.T) {
 	f, set, user, at := prepareLifecycle(t)
 	ctx := context.Background()

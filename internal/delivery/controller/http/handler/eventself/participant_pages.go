@@ -80,7 +80,7 @@ func (h *Handler) challengeAttempts(ctx *gin.Context) {
 	}
 	out := teamAttemptsResponse{Items: make([]teamAttemptResponse, 0, len(page.Items)), Detail: string(page.Detail), Truncated: page.Truncated}
 	for _, item := range page.Items {
-		out.Items = append(out.Items, teamAttemptResponse{Answer: item.Answer, Correct: item.Correct, At: item.At, ByName: item.ByName, Practice: item.Practice})
+		out.Items = append(out.Items, teamAttemptResponse{Answer: item.Answer, Correct: item.Correct, At: item.At, ByName: item.ByName})
 	}
 	ctx.Header("Cache-Control", "private, no-store")
 	response.AbortWithData(ctx, out)

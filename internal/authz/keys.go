@@ -140,6 +140,7 @@ const (
 	EventTasksUpdate             Key = "event.tasks.update"
 	EventTasksDelete             Key = "event.tasks.delete"
 	EventTasksExport             Key = "event.tasks.export"
+	EventRunControl              Key = "event.run.control"
 	EventExercisesList           Key = "event.exercises.list"
 	EventExercisesRead           Key = "event.exercises.read"
 	EventExercisesCreate         Key = "event.exercises.create"
@@ -281,6 +282,7 @@ var catalogue = []KeySpec{
 	{EventTasksRead, "Their challenges and team copies, without flags", event, true, false, false},
 	{EventTasksUpdate, "Attach, replace, fork, visibility, scoring, hints, order, stages", event, false, false, false},
 	{EventTasksDelete, "Detach tasks, delete challenge groups and stages", event, false, false, false},
+	{EventRunControl, "Start the event or a part by the button, take the start back, extend the end", event, false, false, false},
 	{EventTasksExport, "Export the event's own tasks with flags", event, false, false, false},
 	{EventExercisesList, "The event's task library (tasks whose audience includes this event)", event, true, false, false},
 	{EventExercisesRead, "Read a task of the library", event, true, false, false},

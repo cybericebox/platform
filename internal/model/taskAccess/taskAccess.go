@@ -21,8 +21,6 @@ const (
 	StateClosed State = "closed"
 	// StateOpen: the team works on it.
 	StateOpen State = "open"
-	// StatePractice: the part is over but returnable: answers are checked and shown, never rated.
-	StatePractice State = "practice"
 	// StateOver: the time is gone for good; the text and the team's own work stay readable.
 	StateOver State = "over"
 )
@@ -182,8 +180,6 @@ func Decide(f Facts) Decision {
 		return d.with(StateClosed, ReasonDependency, CauseAfter)
 	case !f.PrerequisitesSolved:
 		return d.with(StateClosed, ReasonDependency, CauseDependency)
-	case f.Stage == eventModel.StagePhaseEndedReturnable:
-		return d.with(StatePractice, ReasonNone, CauseNone)
 	}
 	return d.with(StateOpen, ReasonNone, CauseNone)
 }
@@ -236,7 +232,7 @@ func DecideBigTask(f Facts) BigTask {
 	d := Decide(f)
 	out := BigTask{Listed: d.Listed(), Reason: d.Reason, Cause: d.Cause}
 	switch d.State {
-	case StateOpen, StatePractice:
+	case StateOpen:
 		out.State = BigTaskOpen
 	case StateClosed:
 		out.State = BigTaskClosed
@@ -253,7 +249,7 @@ func (d Decision) ReadsText() bool {
 		return false
 	}
 	switch d.State {
-	case StateOpen, StatePractice, StateOver:
+	case StateOpen, StateOver:
 		return true
 	}
 	return false
@@ -262,7 +258,7 @@ func (d Decision) ReadsText() bool {
 // ReadsFiles says the files of the task may be downloaded: whoever reads the text may.
 func (d Decision) ReadsFiles() bool { return d.ReadsText() }
 
-// CanSubmit says an answer is checked: open or practice, nothing it waits for, nothing to confirm first.
+// CanSubmit says an answer is checked: the task is open, nothing it waits for, nothing to confirm first.
 func (d Decision) CanSubmit() bool {
 	return d.working() && !d.Gates.Submit
 }
@@ -285,7 +281,7 @@ func (d Decision) CanUseMachine() bool {
 func (d Decision) Rated() bool { return d.State == StateOpen }
 
 func (d Decision) working() bool {
-	return (d.State == StateOpen || d.State == StatePractice) && !d.Locked && !d.Gates.View
+	return d.State == StateOpen && !d.Locked && !d.Gates.View
 }
 
 // Window is the part of the rule that does not depend on a task: what the event clock allows.

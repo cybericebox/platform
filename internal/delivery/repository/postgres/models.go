@@ -85,7 +85,6 @@ type ChallengeAttempt struct {
 	Correct         bool        `json:"correct"`
 	ReceivedAt      time.Time   `json:"received_at"`
 	CreatedAt       time.Time   `json:"created_at"`
-	Practice        bool        `json:"practice"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
 }
@@ -241,6 +240,12 @@ type Event struct {
 	InfrastructureAllowed bool               `json:"infrastructure_allowed"`
 	LandingDraft          []byte             `json:"landing_draft"`
 	StaticPoints          pgtype.Int4        `json:"static_points"`
+	StartMode             int16              `json:"start_mode"`
+	StartedAt             pgtype.Timestamptz `json:"started_at"`
+	PlannedStartAt        pgtype.Timestamptz `json:"planned_start_at"`
+	PlannedFinishAt       pgtype.Timestamptz `json:"planned_finish_at"`
+	CountdownSeconds      int32              `json:"countdown_seconds"`
+	ReadyBy               pgtype.Timestamptz `json:"ready_by"`
 }
 
 type EventAnswerFile struct {
@@ -616,17 +621,27 @@ type EventScoringPopulation struct {
 }
 
 type EventStage struct {
-	ID                  uuid.UUID   `json:"id"`
-	EventID             uuid.UUID   `json:"event_id"`
-	Name                string      `json:"name"`
-	OpensAt             time.Time   `json:"opens_at"`
-	ClosesAt            time.Time   `json:"closes_at"`
-	Returnable          bool        `json:"returnable"`
-	CreatedAt           time.Time   `json:"created_at"`
-	UpdatedAt           time.Time   `json:"updated_at"`
-	LabRetentionMinutes pgtype.Int4 `json:"lab_retention_minutes"`
-	OpensWithEvent      bool        `json:"opens_with_event"`
-	ClosesWithEvent     bool        `json:"closes_with_event"`
+	ID                  uuid.UUID          `json:"id"`
+	EventID             uuid.UUID          `json:"event_id"`
+	Name                string             `json:"name"`
+	OpensAt             time.Time          `json:"opens_at"`
+	ClosesAt            time.Time          `json:"closes_at"`
+	CreatedAt           time.Time          `json:"created_at"`
+	UpdatedAt           time.Time          `json:"updated_at"`
+	LabRetentionMinutes pgtype.Int4        `json:"lab_retention_minutes"`
+	OpensWithEvent      bool               `json:"opens_with_event"`
+	ClosesWithEvent     bool               `json:"closes_with_event"`
+	Kind                int16              `json:"kind"`
+	StartMode           int16              `json:"start_mode"`
+	StartedAt           pgtype.Timestamptz `json:"started_at"`
+	PlannedOpensAt      pgtype.Timestamptz `json:"planned_opens_at"`
+	PlannedClosesAt     pgtype.Timestamptz `json:"planned_closes_at"`
+	CountdownSeconds    int32              `json:"countdown_seconds"`
+	ParticipantsMode    int16              `json:"participants_mode"`
+	KeepReadable        bool               `json:"keep_readable"`
+	SolvesVisibility    pgtype.Text        `json:"solves_visibility"`
+	ShowOwnPoints       pgtype.Bool        `json:"show_own_points"`
+	TeamDetail          pgtype.Text        `json:"team_detail"`
 }
 
 type EventStageLabRuntimeMembership struct {

@@ -122,7 +122,7 @@ FROM (SELECT created_at,
                   WHEN available_from > $5::timestamptz THEN 'not_available'
                   WHEN NOT lifecycle_configured OR publish_at > $5::timestamptz THEN 'not_published'
                   WHEN withdraw_at IS NOT NULL AND withdraw_at <= $5::timestamptz THEN 'withdrawn'
-                  WHEN start_at > $5::timestamptz THEN 'published'
+                  WHEN NOT event_started(start_at, start_mode, started_at, $5::timestamptz) THEN 'published'
                   WHEN (manual_finished_at IS NOT NULL AND manual_finished_at <= $5::timestamptz)
                     OR (finish_at IS NOT NULL AND finish_at <= $5::timestamptz) THEN 'finished'
                   ELSE 'started' END AS st

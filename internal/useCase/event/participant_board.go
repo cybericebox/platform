@@ -87,7 +87,7 @@ func (u *EventUseCase) decorateOwnBoard(ctx context.Context, eventID, userID uui
 // ListOwnBoard is the participant board with its stage context: the stages that have opened, the one that is open
 // now with its countdown, the break countdown and the next boundary to refetch at.
 func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UUID) (OwnBoardView, error) {
-	now := time.Now()
+	now := u.dbNow(ctx)
 	challenges, board, err := u.listOwnChallenges(ctx, eventID, userID)
 	if err != nil {
 		return OwnBoardView{}, err
@@ -100,24 +100,70 @@ func (u *EventUseCase) ListOwnBoard(ctx context.Context, eventID, userID uuid.UU
 	if err != nil {
 		return OwnBoardView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event config").Err()
 	}
-	view := buildOwnBoard(challenges, stages, config.Countdown, now)
+	excluded, err := u.excludedParts(ctx, eventID, userID)
+	if err != nil {
+		return OwnBoardView{}, err
+	}
+	view := buildOwnBoard(challenges, stages, config.Countdown, now, excluded)
 	view.Blocking, view.BigTasks = board.Blocking, board.BigTasks
 	return view, nil
 }
 
+// excludedParts is the parts the participant's team is not in (a part with chosen teams that does not list it).
+func (u *EventUseCase) excludedParts(ctx context.Context, eventID, userID uuid.UUID) (map[uuid.UUID]bool, error) {
+	p, err := u.participants.Get(ctx, eventID, userID)
+	if err != nil {
+		// Not "excluded from nothing": a failed read must not open the names of the parts to a team that may not see them.
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to get event participant").Err()
+	}
+	if p.TeamID == nil {
+		return nil, nil // no team, no list of parts it is not in (the board has refused such a caller already)
+	}
+	ids, err := u.stages.Excluding(ctx, eventID, *p.TeamID)
+	if err != nil {
+		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list the parts the team is not in").Err()
+	}
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// dbNow is the clock of the database (the one the start by the button counts by); the process clock when it cannot be read.
+func (u *EventUseCase) dbNow(ctx context.Context) time.Time {
+	if u.events != nil {
+		if now, err := u.events.DatabaseNow(ctx); err == nil {
+			return now
+		}
+	}
+	return time.Now()
+}
+
 // buildOwnBoard derives the stage context of the board at a moment (see OwnBoardView).
-func buildOwnBoard(challenges []OwnChallengeView, stages []eventModel.Stage, countdown eventConfigModel.CountdownSettings, now time.Time) OwnBoardView {
+func buildOwnBoard(challenges []OwnChallengeView, stages []eventModel.Stage, countdown eventConfigModel.CountdownSettings, now time.Time, excluded map[uuid.UUID]bool) OwnBoardView {
 	view := OwnBoardView{Challenges: challenges, ServerNow: now, Stages: make([]BoardStageView, 0, len(stages))}
 	opened := 0
 	for i, stage := range stages {
 		if boundary := stage.NextChangeAt(now); boundary != nil && (view.NextChangeAt == nil || boundary.Before(*view.NextChangeAt)) {
 			view.NextChangeAt = boundary
 		}
+		if stage.Countdown(now) && !excluded[stage.ID] {
+			// The button of the part was pressed and T0 is ahead: only the moment, never the name, the tasks or their number.
+			view.Countdown = &BoardCountdownView{StartsAt: stage.OpensAt}
+		}
 		if !stage.Opened(now) {
 			continue
 		}
+		if excluded[stage.ID] {
+			// A part the team is not in: nothing of it, only the fact that the team waits for the next one.
+			if stage.State(now) == eventModel.StageOpen {
+				view.Waiting = true
+			}
+			continue
+		}
 		opened++
-		view.Stages = append(view.Stages, BoardStageView{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, Returnable: stage.Returnable, State: stage.State(now)})
+		view.Stages = append(view.Stages, BoardStageView{ID: stage.ID, Name: stage.Name, OpensAt: stage.OpensAt, ClosesAt: stage.ClosesAt, State: stage.State(now)})
 		if stage.State(now) != eventModel.StageOpen {
 			continue
 		}
@@ -131,6 +177,9 @@ func buildOwnBoard(challenges []OwnChallengeView, stages []eventModel.Stage, cou
 	}
 	if view.CurrentStage == nil && opened > 0 {
 		for _, stage := range stages {
+			if stage.StartMode == eventModel.StartByButton && stage.StartedAt == nil {
+				continue // the plan of a part started by the button is not a promise
+			}
 			if stage.OpensAt.After(now) {
 				next := stage.OpensAt
 				view.NextOpensAt = &next
@@ -474,7 +523,8 @@ type ownBoardResult struct {
 }
 
 func (u *EventUseCase) ownBoardAccess(ctx context.Context, eventID, userID uuid.UUID, withHints bool) (ownBoardResult, error) {
-	now := time.Now()
+	// by the clock of the database: the start by the button counts by it
+	now := u.dbNow(ctx)
 	// Not a participant of this event: the same refusal the lab routes give, not a server error.
 	access, err := u.loadTeamAccess(ctx, u.accessRepos(), eventID, userID, now, participantModel.ErrParticipantAccessForbidden.Err())
 	if err != nil {
@@ -578,7 +628,7 @@ func boardViews(rows []teamChallengeRepo.PublishedChallenge, prerequisites map[u
 			EventExerciseID: row.EventExerciseID, ID: challenge.ID, EventChallengeID: challenge.EventChallengeID, Snapshot: challenge.Snapshot, Readiness: challenge.Readiness,
 			SolvedAt: challenge.SolvedAt, Points: row.Points, Order: row.Order, GroupID: row.GroupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
 			ContentUpdatedAt: row.ContentUpdatedAt, Infrastructure: row.Infrastructure, HintsEnabled: row.HintsEnabled, BoardPublished: row.Published,
-			StageID: row.StageID, Closed: row.StagePhase == eventModel.StagePhaseClosed, Practice: row.PracticeSolved,
+			StageID: row.StageID, Closed: row.StagePhase == eventModel.StagePhaseClosed,
 			Prerequisites: make([]ChallengePrerequisiteView, 0), Files: make([]ChallengeFileView, 0),
 		}
 		solved := make([]bool, 0, len(prerequisites[challenge.EventChallengeID]))

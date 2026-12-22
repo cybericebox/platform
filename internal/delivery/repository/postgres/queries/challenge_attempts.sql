@@ -1,8 +1,8 @@
 -- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                practice, ip, reviewed)
+                                ip, reviewed)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(team_challenge_id), sqlc.arg(user_id),
-        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.arg(practice), sqlc.narg(ip),
+        sqlc.arg(answer), sqlc.arg(correct), sqlc.arg(received_at), sqlc.arg(created_at), sqlc.narg(ip),
         sqlc.arg(reviewed)::boolean)
 RETURNING *;
 
@@ -16,7 +16,7 @@ WHERE id = sqlc.arg(id)
 -- The latest verdict on one attempt (the nil id and the epoch while it has none) and whether the answer is to a
 -- reviewed question.
 SELECT e.decision_id, e.decided_by, e.decided_at, a.reviewed
-FROM effective_challenge_attempts_all e
+FROM effective_challenge_attempts e
 JOIN challenge_attempts a ON a.id = e.id
 WHERE e.id = sqlc.arg(id);
 
@@ -134,9 +134,8 @@ SELECT ca.id,
        ca.decision_reason,
        ca.decided_by,
        ca.decided_at,
-       ca.received_at,
-       ca.practice
-FROM effective_challenge_attempts_all ca
+       ca.received_at
+FROM effective_challenge_attempts ca
 JOIN users u ON u.id = ca.user_id
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
@@ -145,14 +144,14 @@ WHERE ca.event_id = sqlc.arg(event_id)
 ORDER BY ca.received_at DESC, ca.id DESC;
 
 -- name: ListTeamLastAnswers :many
--- The newest answer of one team to each of its tasks (all attempts, practice ones included).
+-- The newest answer of one team to each of its tasks.
 SELECT DISTINCT ON (tc.event_challenge_id)
        tc.event_challenge_id,
        ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
@@ -182,9 +181,8 @@ WHERE NOT s.effective_correct
 SELECT ca.answer,
        ca.effective_correct AS correct,
        ca.received_at,
-       ca.practice,
        event_participant_public_name(ca.event_id, ca.user_id)::text AS participant_name
-FROM effective_challenge_attempts_all ca
+FROM effective_challenge_attempts ca
 JOIN team_challenges tc ON tc.id = ca.team_challenge_id
 WHERE ca.event_id = sqlc.arg(event_id)
   AND ca.event_team_id = sqlc.arg(event_team_id)
@@ -341,12 +339,6 @@ CROSS JOIN LATERAL (
 ) s
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
   AND COALESCE(ec.max_flag_attempts, cfg.max_flag_attempts) IS NOT NULL;
-
--- name: UpsertTeamChallengePracticeSolve :exec
--- A correct answer after a returnable stage closed: shown to the team, never rated.
-INSERT INTO team_challenge_practice_solves (team_challenge_id, solved_at)
-VALUES (sqlc.arg(team_challenge_id), sqlc.arg(solved_at))
-ON CONFLICT (team_challenge_id) DO NOTHING;
 
 -- name: GetEventSolutionAttemptIdentity :one
 SELECT ca.event_team_id,tc.event_challenge_id

@@ -162,10 +162,9 @@ type PublishedChallenge struct {
 	// Infrastructure: the assignment has a Lab binding.
 	Infrastructure bool
 	// StageID/StagePhase: the stage of the task's set and its phase at the time the board was read (open without a
-	// stage). PracticeSolved: a correct answer given after a returnable stage closed (never rated).
-	StageID        *uuid.UUID
-	StagePhase     eventModel.StagePhase
-	PracticeSolved bool
+	// stage).
+	StageID    *uuid.UUID
+	StagePhase eventModel.StagePhase
 	// BoardHints/HintCosts: the event challenge's hints and cost overrides;
 	// the team's own texts are in Challenge.Hints.
 	BoardHints []eventChallengeModel.Hint
@@ -267,7 +266,7 @@ func (r *Repository) listBoard(ctx context.Context, teamID uuid.UUID, publishedO
 			stageID = &id
 		}
 		out = append(out, PublishedChallenge{
-			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase), PracticeSolved: row.PracticeSolved,
+			EventExerciseID: row.EventExerciseID, LabID: row.LabID, StageID: stageID, StagePhase: eventModel.StagePhase(row.StagePhase),
 			Challenge: challenge, BoardHints: boardHints, HintCosts: costs,
 			Points: row.Points, Order: row.BoardPosition, GroupID: groupID, GroupName: row.GroupName, GroupOrder: row.GroupOrder,
 			ContentUpdatedAt: contentUpdatedAt, HintsEnabled: row.HintsEnabled, Published: row.Published, Infrastructure: row.Infrastructure,
@@ -290,7 +289,7 @@ func (r *Repository) Prerequisites(ctx context.Context, teamID uuid.UUID) (map[u
 	return out, nil
 }
 
-// SolveAward is what a team holds for one solved task: the points awarded now (0 for a practice solve), the hint
+// SolveAward is what a team holds for one solved task: the points awarded now, the hint
 // cost charged to the solve and the member who submitted the first accepted answer.
 type SolveAward struct {
 	AwardedPoints, HintPenalty int32
