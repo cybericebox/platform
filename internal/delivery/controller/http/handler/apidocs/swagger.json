@@ -18164,6 +18164,72 @@
                 }
             }
         },
+        "/events/{id}/manage/stages/{stageID}/teams/preview": {
+            "get": {
+                "description": "The first N places of the overall rating of the event (from empty or \"event\") or of one part (from = the part ID), or the teams from a minimal rating. Places are unambiguous (equal rating: the earlier last solve first); the teams just outside the cut with a rating equal to the last one inside are only named in TiedAtBoundary. Reads the live rating and writes nothing: apply the list through PUT with ReasonCode top_of_rating.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "events"
+                ],
+                "summary": "Preview who goes on from the rating",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "event ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "part ID (the part that will take the teams)",
+                        "name": "stageID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "event (default) or the ID of a part",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "the first N places",
+                        "name": "top",
+                        "in": "query"
+                    },
+                    {
+                        "type": "number",
+                        "description": "every team with this rating or more (0..100)",
+                        "name": "min_rating",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/event.ratingPreviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/events/{id}/manage/team-fields": {
             "get": {
                 "produces": [
@@ -39080,6 +39146,54 @@
                 }
             }
         },
+        "event.ratingPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "FromPartID": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "Teams": {
+                    "description": "Teams are the first places asked for (or every team from the minimal rating).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.ratingPreviewTeamResponse"
+                    }
+                },
+                "TiedAtBoundary": {
+                    "description": "TiedAtBoundary names the teams just outside the first places with a rating equal to the last team inside; nothing is decided for them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/event.ratingPreviewTeamResponse"
+                    }
+                },
+                "Total": {
+                    "description": "Total is how many counted teams the source ranks.",
+                    "type": "integer"
+                }
+            }
+        },
+        "event.ratingPreviewTeamResponse": {
+            "type": "object",
+            "properties": {
+                "Name": {
+                    "type": "string"
+                },
+                "Place": {
+                    "type": "integer"
+                },
+                "Points": {
+                    "description": "Points are the points of the team in the source part (0 for the rating of the whole event).",
+                    "type": "integer"
+                },
+                "Rating": {
+                    "type": "number"
+                },
+                "TeamID": {
+                    "type": "string"
+                }
+            }
+        },
         "event.readinessResponse": {
             "type": "object",
             "properties": {
@@ -40036,6 +40150,10 @@
                 "Note": {
                     "type": "string"
                 },
+                "ReasonCode": {
+                    "description": "ReasonCode: manual (default) | top_of_rating (the teams come from the preview of the rating).",
+                    "type": "string"
+                },
                 "TeamIDs": {
                     "type": "array",
                     "items": {
@@ -40228,7 +40346,7 @@
                     "type": "string"
                 },
                 "ReasonCode": {
-                    "description": "ReasonCode: manual | took_part | all_of_part (translated by the screen); Note is the organizer's own text.",
+                    "description": "ReasonCode: manual | took_part | all_of_part | top_of_rating (translated by the screen); Note is the organizer's own text.",
                     "type": "string"
                 },
                 "TeamID": {

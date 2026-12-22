@@ -4282,6 +4282,42 @@ definitions:
       Preview:
         $ref: '#/definitions/event.questionCorrectionPreviewResponse'
     type: object
+  event.ratingPreviewResponse:
+    properties:
+      FromPartID:
+        type: string
+        x-nullable: true
+      Teams:
+        description: Teams are the first places asked for (or every team from the
+          minimal rating).
+        items:
+          $ref: '#/definitions/event.ratingPreviewTeamResponse'
+        type: array
+      TiedAtBoundary:
+        description: TiedAtBoundary names the teams just outside the first places
+          with a rating equal to the last team inside; nothing is decided for them.
+        items:
+          $ref: '#/definitions/event.ratingPreviewTeamResponse'
+        type: array
+      Total:
+        description: Total is how many counted teams the source ranks.
+        type: integer
+    type: object
+  event.ratingPreviewTeamResponse:
+    properties:
+      Name:
+        type: string
+      Place:
+        type: integer
+      Points:
+        description: Points are the points of the team in the source part (0 for the
+          rating of the whole event).
+        type: integer
+      Rating:
+        type: number
+      TeamID:
+        type: string
+    type: object
   event.readinessResponse:
     properties:
       Ready:
@@ -4975,6 +5011,10 @@ definitions:
         type: integer
       Note:
         type: string
+      ReasonCode:
+        description: 'ReasonCode: manual (default) | top_of_rating (the teams come
+          from the preview of the rating).'
+        type: string
       TeamIDs:
         items:
           type: string
@@ -5114,8 +5154,8 @@ definitions:
       Note:
         type: string
       ReasonCode:
-        description: 'ReasonCode: manual | took_part | all_of_part (translated by
-          the screen); Note is the organizer''s own text.'
+        description: 'ReasonCode: manual | took_part | all_of_part | top_of_rating
+          (translated by the screen); Note is the organizer''s own text.'
         type: string
       TeamID:
         type: string
@@ -28007,6 +28047,52 @@ paths:
                   $ref: '#/definitions/event.stageTeamsResponse'
               type: object
       summary: Fill the teams of a part from another part
+      tags:
+      - events
+  /events/{id}/manage/stages/{stageID}/teams/preview:
+    get:
+      description: 'The first N places of the overall rating of the event (from empty
+        or "event") or of one part (from = the part ID), or the teams from a minimal
+        rating. Places are unambiguous (equal rating: the earlier last solve first);
+        the teams just outside the cut with a rating equal to the last one inside
+        are only named in TiedAtBoundary. Reads the live rating and writes nothing:
+        apply the list through PUT with ReasonCode top_of_rating.'
+      parameters:
+      - description: event ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: part ID (the part that will take the teams)
+        in: path
+        name: stageID
+        required: true
+        type: string
+      - description: event (default) or the ID of a part
+        in: query
+        name: from
+        type: string
+      - description: the first N places
+        in: query
+        name: top
+        type: integer
+      - description: every team with this rating or more (0..100)
+        in: query
+        name: min_rating
+        type: number
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/event.ratingPreviewResponse'
+              type: object
+      summary: Preview who goes on from the rating
       tags:
       - events
   /events/{id}/manage/team-fields:

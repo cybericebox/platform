@@ -1,6 +1,9 @@
 package event
 
 import (
+	"errors"
+	"math"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -17,7 +20,7 @@ type stageTeamResponse struct {
 	Name    string     `json:"Name"`
 	AddedAt time.Time  `json:"AddedAt"`
 	AddedBy *uuid.UUID `json:"AddedBy" extensions:"x-nullable"`
-	// ReasonCode: manual | took_part | all_of_part (translated by the screen); Note is the organizer's own text.
+	// ReasonCode: manual | took_part | all_of_part | top_of_rating (translated by the screen); Note is the organizer's own text.
 	ReasonCode string `json:"ReasonCode"`
 	Note       string `json:"Note"`
 }
@@ -34,6 +37,8 @@ type setStageTeamsRequest struct {
 	Mode    int16       `json:"Mode"`
 	TeamIDs []uuid.UUID `json:"TeamIDs"`
 	Note    string      `json:"Note"`
+	// ReasonCode: manual (default) | top_of_rating (the teams come from the preview of the rating).
+	ReasonCode string `json:"ReasonCode"`
 	// Confirm accepts that teams lose a part that is open now; without it the answer is 409 stage_teams_confirm with the teams.
 	Confirm bool `json:"Confirm"`
 }
@@ -52,6 +57,83 @@ func toStageTeamsResponse(v eventUseCase.StageTeamsView) stageTeamsResponse {
 		out.Teams = append(out.Teams, stageTeamResponse{TeamID: t.TeamID, Name: t.Name, AddedAt: t.AddedAt, AddedBy: t.AddedBy, ReasonCode: t.ReasonCode, Note: t.Note})
 	}
 	return out
+}
+
+type ratingPreviewTeamResponse struct {
+	Place  int32     `json:"Place"`
+	TeamID uuid.UUID `json:"TeamID"`
+	Name   string    `json:"Name"`
+	Rating float64   `json:"Rating"`
+	// Points are the points of the team in the source part (0 for the rating of the whole event).
+	Points int64 `json:"Points"`
+}
+
+type ratingPreviewResponse struct {
+	FromPartID *uuid.UUID `json:"FromPartID" extensions:"x-nullable"`
+	// Teams are the first places asked for (or every team from the minimal rating).
+	Teams []ratingPreviewTeamResponse `json:"Teams"`
+	// TiedAtBoundary names the teams just outside the first places with a rating equal to the last team inside; nothing is decided for them.
+	TiedAtBoundary []ratingPreviewTeamResponse `json:"TiedAtBoundary"`
+	// Total is how many counted teams the source ranks.
+	Total int `json:"Total"`
+}
+
+func toRatingPreviewTeams(items []eventUseCase.RatingPreviewTeamView) []ratingPreviewTeamResponse {
+	out := make([]ratingPreviewTeamResponse, 0, len(items))
+	for _, item := range items {
+		out = append(out, ratingPreviewTeamResponse{Place: item.Place, TeamID: item.TeamID, Name: item.Name, Rating: item.Rating, Points: item.Points})
+	}
+	return out
+}
+
+// previewStageTeams godoc
+// @Summary Preview who goes on from the rating
+// @Description The first N places of the overall rating of the event (from empty or "event") or of one part (from = the part ID), or the teams from a minimal rating. Places are unambiguous (equal rating: the earlier last solve first); the teams just outside the cut with a rating equal to the last one inside are only named in TiedAtBoundary. Reads the live rating and writes nothing: apply the list through PUT with ReasonCode top_of_rating.
+// @Tags events
+// @Produce json
+// @Param id path string true "event ID"
+// @Param stageID path string true "part ID (the part that will take the teams)"
+// @Param from query string false "event (default) or the ID of a part"
+// @Param top query int false "the first N places"
+// @Param min_rating query number false "every team with this rating or more (0..100)"
+// @Success 200 {object} response.Response{data=ratingPreviewResponse}
+// @Router /events/{id}/manage/stages/{stageID}/teams/preview [get]
+func (h *Handler) previewStageTeams(ctx *gin.Context) {
+	eventID, stageID, ok := parseStageParams(ctx)
+	if !ok {
+		return
+	}
+	in := eventUseCase.RatingPreviewInput{}
+	if from := ctx.Query("from"); from != "" && from != "event" {
+		id, err := uuid.FromString(from)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		in.FromPartID = &id
+	}
+	if raw := ctx.Query("top"); raw != "" {
+		top, err := strconv.Atoi(raw)
+		if err != nil {
+			response.AbortWithBadRequest(ctx, err)
+			return
+		}
+		in.Top = top
+	}
+	if raw := ctx.Query("min_rating"); raw != "" {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil || math.IsNaN(value) {
+			response.AbortWithBadRequest(ctx, errors.New("min_rating is not a number"))
+			return
+		}
+		in.MinRating = &value
+	}
+	v, err := h.useCase.PreviewStageTeamsFromRating(ctx, eventID, stageID, in)
+	if err != nil {
+		response.AbortWithError(ctx, err)
+		return
+	}
+	response.AbortWithData(ctx, ratingPreviewResponse{FromPartID: v.FromPartID, Teams: toRatingPreviewTeams(v.Teams), TiedAtBoundary: toRatingPreviewTeams(v.TiedAtBoundary), Total: v.Total})
 }
 
 // getStageTeams godoc
@@ -101,7 +183,7 @@ func (h *Handler) setStageTeams(ctx *gin.Context) {
 		response.AbortWithBadRequest(ctx, err)
 		return
 	}
-	v, err := h.useCase.SetStageTeams(ctx, eventID, stageID, eventUseCase.SetStageTeamsInput{Mode: eventModel.ParticipantsMode(req.Mode), TeamIDs: req.TeamIDs, Note: req.Note, Confirm: req.Confirm}, claims.UserID)
+	v, err := h.useCase.SetStageTeams(ctx, eventID, stageID, eventUseCase.SetStageTeamsInput{Mode: eventModel.ParticipantsMode(req.Mode), TeamIDs: req.TeamIDs, Note: req.Note, Confirm: req.Confirm, ReasonCode: req.ReasonCode}, claims.UserID)
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

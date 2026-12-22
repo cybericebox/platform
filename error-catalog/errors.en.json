@@ -152,6 +152,8 @@
   "21184": "The extension must be between 1 and 720 minutes",
   "21192": "Some of the teams are not teams of this event",
   "21194": "The weight of a part is a whole number from 0 to 100",
+  "21196": "The reason of the list of teams is not valid",
+  "21197": "The preview needs the number of places or a minimal rating, and a part of this event",
   "21202": "Participation type is invalid",
   "21203": "Registration type is invalid",
   "21204": "Visibility value is invalid",

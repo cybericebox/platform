@@ -112,3 +112,8 @@ FROM placed
 LEFT JOIN part_placed pp ON pp.team_id = placed.team_id
 ORDER BY placed.place ASC, pp.stage_id ASC
 $$;
+
+-- A list of the teams of a part may come from the first places of the rating (the preview "who goes on").
+ALTER TABLE event_stage_teams
+    DROP CONSTRAINT event_stage_teams_reason_code_check,
+    ADD CONSTRAINT event_stage_teams_reason_code_check CHECK (reason_code IN ('manual', 'took_part', 'all_of_part', 'top_of_rating'));

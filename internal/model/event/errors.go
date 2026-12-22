@@ -190,6 +190,12 @@ var (
 	// ErrEventStageRatingConfirm: the part has begun; a new weight changes the places of the teams, so it is sent again with the confirmation.
 	ErrEventStageRatingConfirm = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 					WithMessage("The places will change: confirm the new weight of the part").WithDetailCode(95)
+	// ErrEventStageTeamsReason: the reason code of a list of teams is not one the organizer may give.
+	ErrEventStageTeamsReason = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The reason of the list of teams is not valid").WithDetailCode(96)
+	// ErrEventRatingPreview: the preview needs the first N places or a minimal rating, and a known part as the source.
+	ErrEventRatingPreview = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+				WithMessage("The preview needs the number of places or a minimal rating, and a part of this event").WithDetailCode(97)
 	ErrEventRunBusy = err.ErrConflict.WithObjectCode(model.EventObjectCode).
 			WithMessage("The calendar is busy with another start: try again").WithDetailCode(91)
 	// ErrEventRunNoCapacity: the laboratory cannot hold the machines for the longer window.
