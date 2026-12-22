@@ -1,9 +1,9 @@
 -- name: CreateEventChallenge :one
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              hints, hint_costs)
+                              hints, hint_costs, task_type)
 VALUES (sqlc.arg(id), sqlc.arg(event_exercise_id), sqlc.arg(task_id), sqlc.arg(order_index), sqlc.arg(points),
         sqlc.arg(hints_enabled), sqlc.arg(published), sqlc.arg(snapshot), sqlc.arg(created_at),
-        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), COALESCE(sqlc.narg(hint_costs)::jsonb, '{}'::jsonb))
+        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), COALESCE(sqlc.narg(hint_costs)::jsonb, '{}'::jsonb), sqlc.arg(task_type))
 RETURNING *;
 
 -- name: ListEventChallenges :many
@@ -125,7 +125,8 @@ CROSS JOIN solves;
 -- event's overrides (points, publish, order, group, scoring, costs) stay.
 UPDATE event_challenges
 SET snapshot = sqlc.arg(snapshot),
-    hints    = sqlc.arg(hints)
+    hints     = sqlc.arg(hints),
+    task_type = sqlc.arg(task_type)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id);
 
@@ -224,10 +225,10 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 -- copy is not published and has no team copies, attempts or solves.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
                               group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
-                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts)
+                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type)
 SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
        sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
-       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts
+       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type
 FROM event_challenges src
 WHERE src.id = sqlc.arg(source_id);
 

@@ -79,7 +79,7 @@ func (r *Repository) Create(ctx context.Context, value eventChallengeModel.Event
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
-	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs})
+	row, err := r.q.CreateEventChallenge(ctx, postgres.CreateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, TaskID: value.TaskID, OrderIndex: value.Order, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, Snapshot: value.Snapshot, CreatedAt: value.CreatedAt, Hints: hints, HintCosts: costs, TaskType: int16(value.TaskType)})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
@@ -265,7 +265,7 @@ func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
 		boardOrder = &value
 	}
 	hints, costs := UnmarshalHints(row.Hints, row.HintCosts)
-	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
+	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
 }
 
 func marshalHints(value eventChallengeModel.EventChallenge) ([]byte, []byte, error) {
@@ -315,7 +315,7 @@ func (r *Repository) UpdateContent(ctx context.Context, value eventChallengeMode
 	if err != nil {
 		return 0, err
 	}
-	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints})
+	affected, err := r.q.UpdateEventChallengeContent(ctx, postgres.UpdateEventChallengeContentParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Snapshot: value.Snapshot, Hints: hints, TaskType: int16(value.TaskType)})
 	if err != nil || affected == 0 {
 		return affected, err
 	}

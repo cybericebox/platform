@@ -59,11 +59,11 @@ func (q *Queries) CountEventSolutionAttempts(ctx context.Context, arg CountEvent
 
 const createChallengeAttempt = `-- name: CreateChallengeAttempt :one
 INSERT INTO challenge_attempts (id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at,
-                                ip, reviewed)
+                                ip, reviewed, credit)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
-        $11::boolean)
-RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed
+        $11::boolean, $12)
+RETURNING id, event_id, event_team_id, team_challenge_id, user_id, answer, correct, received_at, created_at, ip, reviewed, credit
 `
 
 type CreateChallengeAttemptParams struct {
@@ -78,6 +78,7 @@ type CreateChallengeAttemptParams struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
+	Credit          int16       `json:"credit"`
 }
 
 func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error) {
@@ -93,6 +94,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		arg.CreatedAt,
 		arg.Ip,
 		arg.Reviewed,
+		arg.Credit,
 	)
 	var i ChallengeAttempt
 	err := row.Scan(
@@ -107,6 +109,7 @@ func (q *Queries) CreateChallengeAttempt(ctx context.Context, arg CreateChalleng
 		&i.CreatedAt,
 		&i.Ip,
 		&i.Reviewed,
+		&i.Credit,
 	)
 	return i, err
 }

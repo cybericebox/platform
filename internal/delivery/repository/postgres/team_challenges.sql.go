@@ -163,11 +163,11 @@ func (q *Queries) CreateHintUnlock(ctx context.Context, arg CreateHintUnlockPara
 
 const createTeamChallenge = `-- name: CreateTeamChallenge :one
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at,
-                             hints)
+                             hints, answer_key)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
-        COALESCE($10::jsonb, '[]'::jsonb))
-RETURNING id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at, content_updated_at, hints
+        COALESCE($10::jsonb, '[]'::jsonb), $11)
+RETURNING id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at, content_updated_at, hints, answer_key
 `
 
 type CreateTeamChallengeParams struct {
@@ -181,6 +181,7 @@ type CreateTeamChallengeParams struct {
 	Readiness        int16     `json:"readiness"`
 	CreatedAt        time.Time `json:"created_at"`
 	Hints            []byte    `json:"hints"`
+	AnswerKey        []byte    `json:"answer_key"`
 }
 
 func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallengeParams) (TeamChallenge, error) {
@@ -195,6 +196,7 @@ func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallen
 		arg.Readiness,
 		arg.CreatedAt,
 		arg.Hints,
+		arg.AnswerKey,
 	)
 	var i TeamChallenge
 	err := row.Scan(
@@ -209,13 +211,14 @@ func (q *Queries) CreateTeamChallenge(ctx context.Context, arg CreateTeamChallen
 		&i.CreatedAt,
 		&i.ContentUpdatedAt,
 		&i.Hints,
+		&i.AnswerKey,
 	)
 	return i, err
 }
 
 const getTeamChallenge = `-- name: GetTeamChallenge :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
-       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at
+       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at, tc.answer_key
 FROM team_challenges tc
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 WHERE tc.event_team_id = $1
@@ -239,6 +242,7 @@ type GetTeamChallengeRow struct {
 	Readiness        int16              `json:"readiness"`
 	SolvedAt         pgtype.Timestamptz `json:"solved_at"`
 	CreatedAt        time.Time          `json:"created_at"`
+	AnswerKey        []byte             `json:"answer_key"`
 }
 
 func (q *Queries) GetTeamChallenge(ctx context.Context, arg GetTeamChallengeParams) (GetTeamChallengeRow, error) {
@@ -255,6 +259,7 @@ func (q *Queries) GetTeamChallenge(ctx context.Context, arg GetTeamChallengePara
 		&i.Readiness,
 		&i.SolvedAt,
 		&i.CreatedAt,
+		&i.AnswerKey,
 	)
 	return i, err
 }
@@ -1101,7 +1106,7 @@ func (q *Queries) ListTeamChallenges(ctx context.Context, eventTeamID uuid.UUID)
 
 const listTeamChallengesForRefresh = `-- name: ListTeamChallengesForRefresh :many
 SELECT tc.id, tc.event_team_id, tc.event_challenge_id, tc.variant_index, tc.snapshot, tc.hints,
-       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators
+       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators, tc.answer_key
 FROM team_challenges tc
 JOIN event_teams team ON team.id = tc.event_team_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
@@ -1120,6 +1125,7 @@ type ListTeamChallengesForRefreshRow struct {
 	ExpectedFlag     string    `json:"expected_flag"`
 	Solved           bool      `json:"solved"`
 	Moderators       bool      `json:"moderators"`
+	AnswerKey        []byte    `json:"answer_key"`
 }
 
 // Team assignments of board challenges whose source content is switched.
@@ -1142,6 +1148,7 @@ func (q *Queries) ListTeamChallengesForRefresh(ctx context.Context, ids []uuid.U
 			&i.ExpectedFlag,
 			&i.Solved,
 			&i.Moderators,
+			&i.AnswerKey,
 		); err != nil {
 			return nil, err
 		}
@@ -1389,9 +1396,10 @@ SET variant_index      = $1,
     snapshot           = $2,
     hints              = $3,
     expected_flag      = $4,
-    content_updated_at = CASE WHEN $5::boolean THEN $6::timestamptz
+    answer_key         = $5,
+    content_updated_at = CASE WHEN $6::boolean THEN $7::timestamptz
                               ELSE content_updated_at END
-WHERE id = $7
+WHERE id = $8
 `
 
 type UpdateTeamChallengeContentParams struct {
@@ -1399,6 +1407,7 @@ type UpdateTeamChallengeContentParams struct {
 	Snapshot       []byte    `json:"snapshot"`
 	Hints          []byte    `json:"hints"`
 	ExpectedFlag   string    `json:"expected_flag"`
+	AnswerKey      []byte    `json:"answer_key"`
 	ContentChanged bool      `json:"content_changed"`
 	Now            time.Time `json:"now"`
 	ID             uuid.UUID `json:"id"`
@@ -1411,6 +1420,7 @@ func (q *Queries) UpdateTeamChallengeContent(ctx context.Context, arg UpdateTeam
 		arg.Snapshot,
 		arg.Hints,
 		arg.ExpectedFlag,
+		arg.AnswerKey,
 		arg.ContentChanged,
 		arg.Now,
 		arg.ID,

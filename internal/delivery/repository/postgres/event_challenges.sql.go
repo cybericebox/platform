@@ -16,10 +16,10 @@ import (
 const copyEventChallenge = `-- name: CopyEventChallenge :exec
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
                               group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
-                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts)
+                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type)
 SELECT $1, $2, src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, $3,
        $4::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
-       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts
+       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type
 FROM event_challenges src
 WHERE src.id = $5
 `
@@ -71,11 +71,11 @@ func (q *Queries) CreateCopiedEventChallengeGroup(ctx context.Context, arg Creat
 
 const createEventChallenge = `-- name: CreateEventChallenge :one
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              hints, hint_costs)
+                              hints, hint_costs, task_type)
 VALUES ($1, $2, $3, $4, $5,
         $6, $7, $8, $9,
-        COALESCE($10::jsonb, '[]'::jsonb), COALESCE($11::jsonb, '{}'::jsonb))
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts
+        COALESCE($10::jsonb, '[]'::jsonb), COALESCE($11::jsonb, '{}'::jsonb), $12)
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type
 `
 
 type CreateEventChallengeParams struct {
@@ -90,6 +90,7 @@ type CreateEventChallengeParams struct {
 	CreatedAt       time.Time `json:"created_at"`
 	Hints           []byte    `json:"hints"`
 	HintCosts       []byte    `json:"hint_costs"`
+	TaskType        int16     `json:"task_type"`
 }
 
 func (q *Queries) CreateEventChallenge(ctx context.Context, arg CreateEventChallengeParams) (EventChallenge, error) {
@@ -105,6 +106,7 @@ func (q *Queries) CreateEventChallenge(ctx context.Context, arg CreateEventChall
 		arg.CreatedAt,
 		arg.Hints,
 		arg.HintCosts,
+		arg.TaskType,
 	)
 	var i EventChallenge
 	err := row.Scan(
@@ -127,6 +129,7 @@ func (q *Queries) CreateEventChallenge(ctx context.Context, arg CreateEventChall
 		&i.HintCosts,
 		&i.BoardOrder,
 		&i.MaxFlagAttempts,
+		&i.TaskType,
 	)
 	return i, err
 }
@@ -200,7 +203,7 @@ func (q *Queries) GetEventChallengeAccess(ctx context.Context, arg GetEventChall
 }
 
 const getEventChallengeByID = `-- name: GetEventChallengeByID :one
-SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts
+SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type
 FROM event_challenges
 WHERE id = $1
   AND event_exercise_id = $2
@@ -234,12 +237,13 @@ func (q *Queries) GetEventChallengeByID(ctx context.Context, arg GetEventChallen
 		&i.HintCosts,
 		&i.BoardOrder,
 		&i.MaxFlagAttempts,
+		&i.TaskType,
 	)
 	return i, err
 }
 
 const getEventChallengeForEvent = `-- name: GetEventChallengeForEvent :one
-SELECT ec.id, ec.event_exercise_id, ec.task_id, ec.order_index, ec.points, ec.hints_enabled, ec.published, ec.snapshot, ec.created_at, ec.group_id, ec.scoring_mode, ec.dynamic_algorithm, ec.dynamic_min_points, ec.dynamic_max_points, ec.dynamic_floor_at_percent, ec.hints, ec.hint_costs, ec.board_order, ec.max_flag_attempts
+SELECT ec.id, ec.event_exercise_id, ec.task_id, ec.order_index, ec.points, ec.hints_enabled, ec.published, ec.snapshot, ec.created_at, ec.group_id, ec.scoring_mode, ec.dynamic_algorithm, ec.dynamic_min_points, ec.dynamic_max_points, ec.dynamic_floor_at_percent, ec.hints, ec.hint_costs, ec.board_order, ec.max_flag_attempts, ec.task_type
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id
 WHERE ec.id = $1
@@ -274,6 +278,7 @@ func (q *Queries) GetEventChallengeForEvent(ctx context.Context, arg GetEventCha
 		&i.HintCosts,
 		&i.BoardOrder,
 		&i.MaxFlagAttempts,
+		&i.TaskType,
 	)
 	return i, err
 }
@@ -421,7 +426,7 @@ func (q *Queries) ListEventChallengePrerequisitePairs(ctx context.Context, event
 }
 
 const listEventChallenges = `-- name: ListEventChallenges :many
-SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts
+SELECT id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type
 FROM event_challenges
 WHERE event_exercise_id = $1
 ORDER BY order_index ASC
@@ -456,6 +461,7 @@ func (q *Queries) ListEventChallenges(ctx context.Context, eventExerciseID uuid.
 			&i.HintCosts,
 			&i.BoardOrder,
 			&i.MaxFlagAttempts,
+			&i.TaskType,
 		); err != nil {
 			return nil, err
 		}
@@ -742,7 +748,7 @@ SET points = $1,
     max_flag_attempts = $4
 WHERE id = $5
   AND event_exercise_id = $6
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type
 `
 
 type UpdateEventChallengeParams struct {
@@ -784,6 +790,7 @@ func (q *Queries) UpdateEventChallenge(ctx context.Context, arg UpdateEventChall
 		&i.HintCosts,
 		&i.BoardOrder,
 		&i.MaxFlagAttempts,
+		&i.TaskType,
 	)
 	return i, err
 }
@@ -791,14 +798,16 @@ func (q *Queries) UpdateEventChallenge(ctx context.Context, arg UpdateEventChall
 const updateEventChallengeContent = `-- name: UpdateEventChallengeContent :execrows
 UPDATE event_challenges
 SET snapshot = $1,
-    hints    = $2
-WHERE id = $3
-  AND event_exercise_id = $4
+    hints     = $2,
+    task_type = $3
+WHERE id = $4
+  AND event_exercise_id = $5
 `
 
 type UpdateEventChallengeContentParams struct {
 	Snapshot        []byte    `json:"snapshot"`
 	Hints           []byte    `json:"hints"`
+	TaskType        int16     `json:"task_type"`
 	ID              uuid.UUID `json:"id"`
 	EventExerciseID uuid.UUID `json:"event_exercise_id"`
 }
@@ -809,6 +818,7 @@ func (q *Queries) UpdateEventChallengeContent(ctx context.Context, arg UpdateEve
 	result, err := q.db.Exec(ctx, updateEventChallengeContent,
 		arg.Snapshot,
 		arg.Hints,
+		arg.TaskType,
 		arg.ID,
 		arg.EventExerciseID,
 	)
@@ -827,7 +837,7 @@ SET scoring_mode = $1,
     dynamic_floor_at_percent = $5
 WHERE id = $6
   AND event_exercise_id = $7
-RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts
+RETURNING id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at, group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type
 `
 
 type UpdateEventChallengeScoringParams struct {
@@ -871,6 +881,7 @@ func (q *Queries) UpdateEventChallengeScoring(ctx context.Context, arg UpdateEve
 		&i.HintCosts,
 		&i.BoardOrder,
 		&i.MaxFlagAttempts,
+		&i.TaskType,
 	)
 	return i, err
 }

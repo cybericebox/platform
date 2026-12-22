@@ -33,6 +33,8 @@ type EventChallenge struct {
 	MaxFlagAttempts *int32
 	Published       bool
 	Snapshot        json.RawMessage
+	// TaskType is how the task is answered, kept beside the snapshot for queries.
+	TaskType TaskType
 	// Hints is the canonical hint list of the task (text and level of the
 	// canonical variant); HintCosts are the event's per-hint prices.
 	Hints     []Hint
@@ -115,6 +117,7 @@ func (c *EventChallenge) RefreshContent(task exerciseModel.Task) error {
 		return err
 	}
 	c.Snapshot = snapshot
+	c.TaskType = TaskTypeOf(task)
 	c.Hints = HintsForTask(task)
 	kept := make(map[uuid.UUID]int32, len(c.HintCosts))
 	for id, cost := range c.HintCosts {
@@ -138,7 +141,7 @@ func New(eventExerciseID uuid.UUID, task exerciseModel.Task, order int32, now ti
 	if err != nil {
 		return EventChallenge{}, err
 	}
-	return EventChallenge{ID: uuid.Must(uuid.NewV7()), EventExerciseID: eventExerciseID, TaskID: task.ID, Order: order, Points: defaultPoints, Snapshot: snapshot,
+	return EventChallenge{ID: uuid.Must(uuid.NewV7()), EventExerciseID: eventExerciseID, TaskID: task.ID, Order: order, Points: defaultPoints, Snapshot: snapshot, TaskType: TaskTypeOf(task),
 		Hints: HintsForTask(task), HintCosts: map[uuid.UUID]int32{}, CreatedAt: now}, nil
 }
 
@@ -215,6 +218,10 @@ type SnapshotAnswer struct {
 	// once (the type is text).
 	Reviewed            bool `json:"reviewed,omitempty"`
 	AcceptAutomatically bool `json:"accept_automatically,omitempty"`
+	// Options of a choice; Left and Right of a matching table. Texts and ids only: nothing says what is right.
+	Options []exerciseModel.AnswerItem `json:"options,omitempty"`
+	Left    []exerciseModel.AnswerItem `json:"left,omitempty"`
+	Right   []exerciseModel.AnswerItem `json:"right,omitempty"`
 }
 
 // SnapshotAnswerFor is the answer options of a task as a pinned snapshot would carry them (a flag when it has none).
@@ -238,11 +245,15 @@ func snapshotAnswerOf(task exerciseModel.Task) *SnapshotAnswer {
 	if answer == nil {
 		return nil
 	}
+	options, left, right := answer.Items()
 	return &SnapshotAnswer{
 		Type:       answer.Type,
 		InputHint:  answer.InputHint,
 		IgnoreCase: answer.IgnoreCase,
 		NoTrim:     !answer.TrimEffective(),
+		Options:    options,
+		Left:       left,
+		Right:      right,
 	}
 }
 

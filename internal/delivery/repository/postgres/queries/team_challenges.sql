@@ -1,14 +1,14 @@
 -- name: CreateTeamChallenge :one
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at,
-                             hints)
+                             hints, answer_key)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(event_team_id), sqlc.arg(event_challenge_id), sqlc.arg(variant_index),
         sqlc.arg(snapshot), sqlc.arg(expected_flag), sqlc.arg(readiness), sqlc.arg(created_at),
-        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb))
+        COALESCE(sqlc.narg(hints)::jsonb, '[]'::jsonb), sqlc.narg(answer_key))
 RETURNING *;
 
 -- name: GetTeamChallenge :one
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
-       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at
+       tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at, tc.answer_key
 FROM team_challenges tc
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 WHERE tc.event_team_id = sqlc.arg(event_team_id)
@@ -234,7 +234,7 @@ WHERE tc.event_team_id = sqlc.arg(event_team_id)
 -- name: ListTeamChallengesForRefresh :many
 -- Team assignments of board challenges whose source content is switched.
 SELECT tc.id, tc.event_team_id, tc.event_challenge_id, tc.variant_index, tc.snapshot, tc.hints,
-       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators
+       tc.expected_flag, (solved.solved_at IS NOT NULL)::boolean AS solved, team.moderators, tc.answer_key
 FROM team_challenges tc
 JOIN event_teams team ON team.id = tc.event_team_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
@@ -249,6 +249,7 @@ SET variant_index      = sqlc.arg(variant_index),
     snapshot           = sqlc.arg(snapshot),
     hints              = sqlc.arg(hints),
     expected_flag      = sqlc.arg(expected_flag),
+    answer_key         = sqlc.narg(answer_key),
     content_updated_at = CASE WHEN sqlc.arg(content_changed)::boolean THEN sqlc.arg(now)::timestamptz
                               ELSE content_updated_at END
 WHERE id = sqlc.arg(id);

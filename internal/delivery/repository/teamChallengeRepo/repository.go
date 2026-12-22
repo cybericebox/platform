@@ -202,12 +202,13 @@ func (r *Repository) Create(ctx context.Context, v teamChallengeModel.TeamChalle
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
-	row, err := r.q.CreateTeamChallenge(ctx, postgres.CreateTeamChallengeParams{ID: v.ID, EventID: v.EventID, EventTeamID: v.EventTeamID, EventChallengeID: v.EventChallengeID, VariantIndex: v.VariantIndex, Snapshot: v.Snapshot, ExpectedFlag: v.ExpectedFlag, Readiness: int16(v.Readiness), CreatedAt: v.CreatedAt, Hints: hints})
+	row, err := r.q.CreateTeamChallenge(ctx, postgres.CreateTeamChallengeParams{ID: v.ID, EventID: v.EventID, EventTeamID: v.EventTeamID, EventChallengeID: v.EventChallengeID, VariantIndex: v.VariantIndex, Snapshot: v.Snapshot, ExpectedFlag: v.ExpectedFlag, Readiness: int16(v.Readiness), CreatedAt: v.CreatedAt, Hints: hints, AnswerKey: v.AnswerKey})
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
 	created := toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, pgtype.Timestamptz{}, row.CreatedAt)
 	created.Hints = UnmarshalHints(row.Hints)
+	created.AnswerKey = row.AnswerKey
 	return created, nil
 }
 func (r *Repository) Get(ctx context.Context, teamID, challengeID uuid.UUID) (teamChallengeModel.TeamChallenge, error) {
@@ -215,7 +216,9 @@ func (r *Repository) Get(ctx context.Context, teamID, challengeID uuid.UUID) (te
 	if err != nil {
 		return teamChallengeModel.TeamChallenge{}, err
 	}
-	return toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, row.SolvedAt, row.CreatedAt), nil
+	value := toDomain(row.ID, row.EventID, row.EventTeamID, row.EventChallengeID, row.VariantIndex, row.Snapshot, row.ExpectedFlag, row.Readiness, row.SolvedAt, row.CreatedAt)
+	value.AnswerKey = row.AnswerKey
+	return value, nil
 }
 
 func (r *Repository) List(ctx context.Context, teamID uuid.UUID) ([]teamChallengeModel.TeamChallenge, error) {
@@ -444,6 +447,7 @@ type RefreshRow struct {
 	Snapshot         json.RawMessage
 	Hints            []teamChallengeModel.Hint
 	ExpectedFlag     string
+	AnswerKey        json.RawMessage
 	Solved           bool
 	Moderators       bool // the hidden moderators team takes no variant slot
 }
@@ -498,7 +502,7 @@ func (r *Repository) ForRefresh(ctx context.Context, challengeIDs []uuid.UUID) (
 	out := make([]RefreshRow, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, RefreshRow{ID: row.ID, EventTeamID: row.EventTeamID, EventChallengeID: row.EventChallengeID, VariantIndex: row.VariantIndex,
-			Snapshot: row.Snapshot, Hints: UnmarshalHints(row.Hints), ExpectedFlag: row.ExpectedFlag, Solved: row.Solved, Moderators: row.Moderators})
+			Snapshot: row.Snapshot, Hints: UnmarshalHints(row.Hints), ExpectedFlag: row.ExpectedFlag, AnswerKey: row.AnswerKey, Solved: row.Solved, Moderators: row.Moderators})
 	}
 	return out, nil
 }
@@ -543,7 +547,7 @@ func (r *Repository) UpdateContent(ctx context.Context, row RefreshRow, changed 
 		return 0, err
 	}
 	return r.q.UpdateTeamChallengeContent(ctx, postgres.UpdateTeamChallengeContentParams{ID: row.ID, VariantIndex: row.VariantIndex, Snapshot: row.Snapshot,
-		Hints: hints, ExpectedFlag: row.ExpectedFlag, ContentChanged: changed, Now: now})
+		Hints: hints, ExpectedFlag: row.ExpectedFlag, AnswerKey: row.AnswerKey, ContentChanged: changed, Now: now})
 }
 
 // HintState is one assignment with what an unlock needs, locked for update.

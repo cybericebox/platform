@@ -59,6 +59,19 @@ func shuffled(items []AnswerItem) []AnswerItem {
 	return items
 }
 
+// Items are the options of a choice and the two columns of a matching table as a reader who may not see the solution
+// gets them: ids and texts only, in an order that says nothing about what is right.
+func (a AnswerCheck) Items() (options, left, right []AnswerItem) {
+	out := a.redacted()
+	for _, option := range out.Options {
+		options = append(options, AnswerItem{ID: option.ID, Text: option.Text})
+	}
+	if len(out.Left) > 0 {
+		left, right = out.Left, out.Right
+	}
+	return options, left, right
+}
+
 // redacted is the answer as a reader who may not see the solution gets it: no value, spelling, pattern, mark or pairing;
 // the options and the two columns of a matching table in an order of their own.
 func (a AnswerCheck) redacted() AnswerCheck {

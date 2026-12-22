@@ -87,6 +87,7 @@ type ChallengeAttempt struct {
 	CreatedAt       time.Time   `json:"created_at"`
 	Ip              pgtype.Text `json:"ip"`
 	Reviewed        bool        `json:"reviewed"`
+	Credit          int16       `json:"credit"`
 }
 
 type ChallengeAttemptDecision struct {
@@ -298,6 +299,7 @@ type EventChallenge struct {
 	HintCosts             []byte        `json:"hint_costs"`
 	BoardOrder            pgtype.Int4   `json:"board_order"`
 	MaxFlagAttempts       pgtype.Int4   `json:"max_flag_attempts"`
+	TaskType              int16         `json:"task_type"`
 }
 
 type EventChallengeGroup struct {
@@ -367,6 +369,7 @@ type EventConfig struct {
 	SignInCodeEnabled            bool               `json:"sign_in_code_enabled"`
 	ResultsNoticeSentAt          pgtype.Timestamptz `json:"results_notice_sent_at"`
 	ResultsNoticeSentBy          uuid.NullUUID      `json:"results_notice_sent_by"`
+	MaxChoiceAttempts            pgtype.Int4        `json:"max_choice_attempts"`
 }
 
 type EventExercise struct {
@@ -1459,6 +1462,7 @@ type TeamChallenge struct {
 	CreatedAt        time.Time          `json:"created_at"`
 	ContentUpdatedAt pgtype.Timestamptz `json:"content_updated_at"`
 	Hints            []byte             `json:"hints"`
+	AnswerKey        []byte             `json:"answer_key"`
 }
 
 type TemporalCode struct {
