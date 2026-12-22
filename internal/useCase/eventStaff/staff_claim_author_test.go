@@ -21,7 +21,6 @@ func TestClaim_AnInvitationOfABlockedAuthorIsRefused(t *testing.T) {
 	require.False(t, f.holds(late, authz.EventVerdictsDecide), "a blocked person's invitation made a juror")
 }
 
-
 // The same for an author whose account was deleted (the tombstone row stays, its grants too).
 func TestClaim_AnInvitationOfADeletedAuthorIsRefused(t *testing.T) {
 	f := newFixture(t)
@@ -33,4 +32,3 @@ func TestClaim_AnInvitationOfADeletedAuthorIsRefused(t *testing.T) {
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), late))
 	require.False(t, f.holds(late, authz.EventVerdictsDecide), "a deleted person's invitation made a juror")
 }
-
