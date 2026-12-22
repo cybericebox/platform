@@ -178,6 +178,11 @@ describe("who a task may open after", () => {
     expect(eligibleRequires(tasks, 3)).toEqual([0, 1, 2])
   })
 
+  it("never a theory task: it is not done, so nothing can wait for it", () => {
+    const tasks = [{ Key: "intro", Requires: [], Kind: "theory" as const }, { Key: "a", Requires: [] }, { Key: "b", Requires: [] }]
+    expect(eligibleRequires(tasks, 2)).toEqual([1])
+  })
+
   it("generates the next free task key", () => {
     expect(nextTaskKey([{ Key: "task_1" }, { Key: "task_3" }])).toBe("task_4")
     expect(nextTaskKey([])).toBe("task_1")

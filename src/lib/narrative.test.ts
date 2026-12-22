@@ -27,6 +27,16 @@ describe("the module's cover and story in the draft", () => {
     expect(issues.map((issue) => issue.path.join("."))).toContain("Narrative.Story")
   })
 
+  it("places a text that is not a document of the editor on its field", () => {
+    const task = { Key: "a", Name: "A" }
+    const form = { Variants: [{ LinkedTo: "", Tasks: [task] }] } as never
+    const at = (field: string, named: boolean) => serverFieldTargets(new ApiError(400, { Status: { Code: 23546, Context: { field, ...(named ? { task: "a", variant: 1 } : {}) } } }), form)
+    expect(at("story", false)).toEqual([["Narrative", "Story"]])
+    expect(at("description", true)).toEqual([["Variants", 0, "Tasks", 0, "Description"]])
+    expect(at("hints[2].text", true)).toEqual([["Variants", 0, "Tasks", 0, "Hints", 1, "Text"]])
+    expect(at("content[1].doc", true)).toEqual([["Variants", 0, "Tasks", 0, "Content", 0, "Doc"]])
+  })
+
   it("places the server's error on the story or the cover", () => {
     for (const [field, path] of [["story", "Story"], ["cover", "Cover"]]) {
       const error = new ApiError(400, { Status: { Code: 23540, Context: { field } } })
