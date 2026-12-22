@@ -570,6 +570,17 @@ describe("big task progress columns", () => {
         expect((await mount(only({type: "table", w: 12, h: 4, props: {showTasks: true}}), false, {results: bare})).container.querySelector("th.live-table__task")).toBeNull();
     });
 
+    it("draws sample columns in the editor, and none on a screen that has no tasks to tell", async () => {
+        stubBoxes(1600, 500);
+        vi.useFakeTimers({now});
+        const layout = only({type: "table", w: 12, h: 4, props: {showTasks: true}});
+        const editor = render(<LiveCanvas layout={layout} event={event} results={board(3)} edit />);
+        await act(async () => {vi.advanceTimersByTime(1000);});
+        expect(editor.container.querySelectorAll("th.live-table__task")).toHaveLength(3);
+        cleanup();
+        expect((await mount(layout, false, {results: board(3)})).container.querySelector("th.live-table__task")).toBeNull();
+    });
+
     it("keeps only the columns that fit the width", () => {
         expect(liveTaskColumns(1000, 20, 5)).toBe(4);
         expect(liveTaskColumns(300, 20, 5)).toBe(1);

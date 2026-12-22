@@ -16,7 +16,7 @@ import {chartCutX, chartLines, chartMax, chartStop, curvePath, spreadLabels} fro
 import {useChartMotion, useCountTo, useRowMotion} from "./useLiveMotion";
 import type {ChartTarget} from "./liveMotion";
 import {teamChartSlots, teamColors} from "@/components/event/charts/teamColors";
-import {liveSampleSpan} from "./liveSample";
+import {liveSampleBigTasks, liveSampleSpan, liveSampleTaskDone} from "./liveSample";
 import {LiveQR} from "./LiveQR";
 import {LiveList, measureName, useElementSize, type LiveMetrics} from "./LiveParts";
 import {liveAlign, LiveClock, LiveFactsBlock, LivePodium, LiveStagesBlock} from "./LiveBlocks";
@@ -378,7 +378,12 @@ function liveTableEmptyKey(teamEvent: boolean, onPodium: boolean): string {
 }
 
 function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, paint}: {widget: LiveWidget; event: PublicEventInfo; results?: ManageResultsSnapshot; now: number; metrics: LiveMetrics; edit: boolean; suffix: string; legend: Map<string, string> | null; paint: Map<string, string>}) {
-    const teams = results?.Scoreboard ?? [];
+    // The editor draws the columns of big tasks from sample tasks: a screen being laid out is not told the real ones.
+    const sampleTasks = edit && widget.props.showTasks === true && !results?.BigTasks?.length;
+    const teams = useMemo(() => {
+        const board = results?.Scoreboard ?? [];
+        return sampleTasks ? board.map(team => ({...team, TaskDone: liveSampleTaskDone(team.Rank)})) : board;
+    }, [results?.Scoreboard, sampleTasks]);
     const {rows: source, offset} = liveTableSource(teams, widget.props);
     // A reader of a page turns the pages by hand and finds the own team; a phone shows the whole list.
     const reader = useContext(LiveReaderContext);
@@ -427,7 +432,7 @@ function LiveTable({widget, event, results, now, metrics, edit, suffix, legend, 
         bars: barMax === null ? null : widget.props.barsAt === "points" ? "points" : "name",
         flagsTasks: widget.props.showFlags === true ? Math.max(0, results?.Tasks ?? 0) : 0,
         initials: widget.props.showInitials === true,
-        tasks: widget.props.showTasks === true ? results?.BigTasks ?? [] : [],
+        tasks: widget.props.showTasks !== true ? [] : sampleTasks ? liveSampleBigTasks(teams[0]?.TeamID ?? null) : results?.BigTasks ?? [],
     };
     return <LiveList caption={caption} rows={pageSize + (ownRoom ? 1 : 0)} header metrics={metrics} empty={source.length ? null : t(liveTableEmptyKey(event.Participation === 1, teams.length > 0))} progress={paged && !edit && !manual ? {page, seconds: pageSeconds, elapsed} : null}>
         {(geometry, width) => {
