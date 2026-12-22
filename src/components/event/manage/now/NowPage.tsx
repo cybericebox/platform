@@ -17,6 +17,7 @@ import {t} from "@/i18n/t";
 import {AnnounceDialog} from "./AnnounceDialog";
 import {ExtendDialog} from "./ExtendDialog";
 import {RunningBlocks} from "./RunningBlocks";
+import {useRunPulse} from "./useRunPulse";
 import {clockText, effectivePhase, nowParts, secondsUntil, timeLabel} from "./nowModel";
 
 export const runKey = (eventID: string) => ["event-management-run", eventID];
@@ -48,6 +49,7 @@ export function NowPage() {
     const part: RunPart | null = state.data ? nowParts(state.data).current : null;
     const phase = part ? effectivePhase(part, now + offset) : null;
     const ticking = phase === "countdown" || phase === "open";
+    const pulse = useRunPulse(eventID, phase === "open").data;
     useEffect(() => {
         if (!ticking) return;
         const id = setInterval(() => setNow(Date.now()), 1000);
@@ -115,6 +117,10 @@ export function NowPage() {
         {phase === "open" && <>
             <section className="event-now__strip" aria-label={t("manage.now.untilEnd")}>
                 <div><small>{t("manage.now.untilEnd")}</small><b className="ib-num" role="timer" aria-live="off">{clockText(secondsUntil(part.EndAt, serverNow))}</b>{part.EndAt && <small className="ib-num">{timeLabel(part.StartedAt ?? part.StartAt, serverNow)} – {timeLabel(part.EndAt, serverNow)}</small>}</div>
+                {pulse && <>
+                    <div><small>{t("manage.now.teamsActive")}</small><b className="ib-num">{pulse.Teams.Active} / {pulse.Teams.Total}</b></div>
+                    <div><small>{t("manage.now.solves")}</small><b className="ib-num">{pulse.Solves}</b>{pulse.LastSolveAt && <small className="ib-num">{t("manage.now.lastSolve", {time: timeLabel(pulse.LastSolveAt, serverNow)})}</small>}</div>
+                </>}
             </section>
             <div className="event-now__bar">
                 <EventButton className="ib-btn" disabled={!canManage || !part.EndAt} onClick={() => setExtending(true)}><Clock aria-hidden="true" />{t("manage.now.extend")}</EventButton>

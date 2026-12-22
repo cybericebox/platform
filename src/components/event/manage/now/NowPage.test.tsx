@@ -2,11 +2,11 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {cleanup, fireEvent, render, screen, waitFor} from "@testing-library/react";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {RunStateSchema, type RunState} from "@/api/manageRun";
+import {RunPulseSchema, RunStateSchema, type RunState} from "@/api/manageRun";
 
-const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn()}));
+const api = vi.hoisted(() => ({get: vi.fn(), press: vi.fn(), cancel: vi.fn(), extend: vi.fn(), banner: vi.fn(), pulse: vi.fn()}));
 vi.mock("@/api/manageRun", async importOriginal => ({...await importOriginal<typeof import("@/api/manageRun")>(),
-    getRunState: () => api.get(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args)}));
+    getRunState: () => api.get(), getRunPulse: () => api.pulse(), pressRun: (...args: unknown[]) => api.press(...args), cancelRun: (...args: unknown[]) => api.cancel(...args), extendRun: (...args: unknown[]) => api.extend(...args)}));
 vi.mock("@/api/manageBanners", async importOriginal => ({...await importOriginal<typeof import("@/api/manageBanners")>(), createManageBanner: (...args: unknown[]) => api.banner(...args)}));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup"}, canManage: true, canExport: true})}));
 vi.mock("./RunningBlocks", () => ({RunningBlocks: () => <p>blocks</p>}));
@@ -109,6 +109,14 @@ describe("the countdown, the running event and the end", () => {
         expect(screen.getByText("blocks")).toBeTruthy();
         expect(screen.queryByText("Триває")).toBeNull();
         expect(screen.getByText(/–/).textContent).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+    });
+    it("shows the teams at work and the solves beside the time to the end", async () => {
+        api.pulse.mockResolvedValue(RunPulseSchema.parse({AsOf: "2026-10-01T10:00:00Z", Teams: {Active: 12, Total: 40}, Solves: 85, LastSolveAt: "2026-10-01T09:58:00Z"}));
+        mount(state({Phase: "open", StartAt: "2026-10-01T09:00:00Z", EndAt: "2026-10-01T15:34:00Z", Press: null}));
+        expect((await screen.findByText("12 / 40"))).toBeTruthy();
+        expect(screen.getByText("Команди в роботі")).toBeTruthy();
+        expect(screen.getByText("85")).toBeTruthy();
+        expect(screen.getByText(/^останнє о \d{2}:\d{2}$/)).toBeTruthy();
     });
     it("says the event is over, once", async () => {
         mount(state({Phase: "closed", EndAt: "2026-10-01T09:30:00Z", Press: null}));

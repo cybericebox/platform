@@ -50,6 +50,39 @@ export const RunStateSchema = z.object({
 });
 export type RunState = z.infer<typeof RunStateSchema>;
 
+// The reason of a failed machine is a code of a closed list; the texts are ours.
+export const PULSE_REASONS = ["image_unavailable", "status_unavailable", "topology_unavailable", "bootstrap_failed", "deploy_failed", "lab_failed"] as const;
+export type PulseReason = (typeof PULSE_REASONS)[number];
+
+const list = <T extends z.ZodTypeAny>(item: T) => z.array(item).nullish().transform(value => value ?? []);
+
+// GET /events/{id}/manage/run/pulse: what happens in the running event, one read for every organizer (the server shares it for 10 s).
+export const RunPulseSchema = z.object({
+    AsOf: z.string(),
+    // Active: a sign of life in the last 30 minutes; Total: all counted teams.
+    Teams: z.object({Active: z.number().int().default(0), Total: z.number().int().default(0)}),
+    Solves: z.number().int().default(0),
+    LastSolveAt: optionalTime,
+    FailedStands: list(z.object({
+        TeamID: id, TeamName: z.string().default(""), ChallengeID: id.nullish(), ChallengeName: z.string().default(""),
+        ReasonCode: z.enum(PULSE_REASONS).catch("lab_failed"), Device: z.string().default(""),
+    })),
+    FailedStandsTotal: z.number().int().default(0),
+    // Without the right to read answers the server sends no texts and AnswersAllowed is false.
+    AnswersAllowed: z.boolean().default(false),
+    SameWrongAnswers: list(z.object({ChallengeID: id, Name: z.string().default(""), Answer: z.string(), Teams: z.number().int(), Attempts: z.number().int()})),
+    Stuck: list(z.object({TeamID: id, Name: z.string().default(""), WrongAttempts: z.number().int().default(0), MinutesWithoutSolve: z.number().int().default(0), LastActivityAt: optionalTime})),
+    StuckTotal: z.number().int().default(0),
+    Unopened: list(z.object({ChallengeID: id, Name: z.string().default(""), OpenedForMinutes: z.number().int().default(0)})),
+});
+export type RunPulse = z.infer<typeof RunPulseSchema>;
+
+export async function getRunPulse(eventID: string): Promise<RunPulse> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/run/pulse`, {credentials: "include", cache: "no-store", headers: {Accept: "application/json"}});
+    if (!response.ok) throw await manageApiError(response);
+    return z.object({Data: RunPulseSchema}).parse(await response.json()).Data;
+}
+
 async function request(eventID: string, path: string, method = "GET", payload?: unknown): Promise<RunState> {
     const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/${path}`, {
         method, credentials: "include", cache: "no-store",

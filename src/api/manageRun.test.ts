@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 vi.mock("@/utils/origins", async importOriginal => ({...await importOriginal<typeof import("@/utils/origins")>(), requireApiOrigin: () => "https://api.test"}));
 
-const {cancelRun, extendRun, getRunState, pressRun} = await import("./manageRun");
+const {cancelRun, extendRun, getRunPulse, getRunState, pressRun} = await import("./manageRun");
 
 const part = {PartID: null, Name: "Cup", Kind: 0, StartMode: 1, Phase: "waiting", StartAt: "2026-10-01T11:00:00Z", EndAt: "2026-10-01T18:00:00Z", CountdownSeconds: 10, CanCancel: false,
     Press: {T0: "2026-10-01T10:00:10Z", EndKeepDuration: "2026-10-01T17:00:10Z", EndKeepEnd: "2026-10-01T18:00:00Z", ShiftSeconds: -3590}};
@@ -14,6 +14,17 @@ afterEach(() => { fetchMock.mockReset(); vi.unstubAllGlobals(); });
 
 const base = "https://api.test/api/events/e1/manage";
 const call = (index = 0) => ({url: fetchMock.mock.calls[index][0] as string, init: fetchMock.mock.calls[index][1] as RequestInit});
+
+describe("the run pulse client", () => {
+    it("reads the pulse, fills the lists and takes an unknown reason as a failed stand", async () => {
+        fetchMock.mockResolvedValue(reply({AsOf: "2026-10-01T10:00:00Z", Teams: {Active: 2, Total: 5}, Solves: 3, LastSolveAt: null, FailedStands: [{TeamID: "00000000-0000-4000-8000-000000000001", TeamName: "A", ChallengeID: "00000000-0000-4000-8000-000000000002", ChallengeName: "Web", ReasonCode: "something_new", Device: ""}], SameWrongAnswers: null, Stuck: null, Unopened: null}));
+        const pulse = await getRunPulse("e1");
+        expect(call().url).toBe(`${base}/run/pulse`);
+        expect(pulse.Teams).toEqual({Active: 2, Total: 5});
+        expect(pulse.FailedStands[0].ReasonCode).toBe("lab_failed");
+        expect(pulse).toMatchObject({SameWrongAnswers: [], Stuck: [], Unopened: [], AnswersAllowed: false, LastSolveAt: null});
+    });
+});
 
 describe("the run client", () => {
     it("reads the event, its parts and the readiness", async () => {
