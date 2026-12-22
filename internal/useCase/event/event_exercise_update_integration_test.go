@@ -149,7 +149,7 @@ func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_challenge_groups(id,event_id,name,order_index,created_at) VALUES($1,$2,'Web',0,now())`, groupID, f.eventID)
 	require.NoError(t, err)
 	for i, challenge := range set.challenges {
-		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
+		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, points_manual=true, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
 		require.NoError(t, err)
 	}
 	copiesBefore := f.count(t, `SELECT count(*) FROM team_challenges WHERE event_challenge_id=ANY($1)`, set.challenges)

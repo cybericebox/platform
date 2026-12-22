@@ -25,8 +25,10 @@ type EventChallenge struct {
 	Order           int32
 	// BoardOrder is the place inside the group across the event's sets; nil
 	// sorts after the ordered ones (by set attach time, then Order).
-	BoardOrder      *int32
-	Points          int32
+	BoardOrder *int32
+	Points     int32
+	// PointsManual: the value was set by hand and the event's points table leaves it.
+	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile
 	HintsEnabled    bool
 	// MaxFlagAttempts overrides the event's limit of wrong submissions per team for this task; nil uses the event's.

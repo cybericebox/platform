@@ -41,6 +41,8 @@ func newFormGateMock(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 // newFormGateMockWithoutJournal is newFormGateMock for a test that asserts the journal entry itself.
 func newFormGateMockWithoutJournal(ctrl *gomock.Controller) *postgresMocks.MockQuerier {
 	q := postgresMocks.NewMockQuerier(ctrl)
+	// An attach or a version switch gives the tasks their value from the event's table.
+	q.EXPECT().ApplyEventPointsTable(gomock.Any(), gomock.Any()).Return(int64(0), nil).AnyTimes()
 	q.EXPECT().ListEventPreviewResourceHolds(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	// The results view says whether the notice was sent and counts who gets it.
 	q.EXPECT().GetResultsNotice(gomock.Any(), gomock.Any()).Return(postgres.GetResultsNoticeRow{}, pgx.ErrNoRows).AnyTimes()

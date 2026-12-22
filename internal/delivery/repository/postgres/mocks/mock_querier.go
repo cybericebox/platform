@@ -354,6 +354,21 @@ func (mr *MockQuerierMockRecorder) AnswerFairPlayReport(ctx, arg any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AnswerFairPlayReport", reflect.TypeOf((*MockQuerier)(nil).AnswerFairPlayReport), ctx, arg)
 }
 
+// ApplyEventPointsTable mocks base method.
+func (m *MockQuerier) ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApplyEventPointsTable", ctx, eventID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ApplyEventPointsTable indicates an expected call of ApplyEventPointsTable.
+func (mr *MockQuerierMockRecorder) ApplyEventPointsTable(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyEventPointsTable", reflect.TypeOf((*MockQuerier)(nil).ApplyEventPointsTable), ctx, eventID)
+}
+
 // ApplyLabActivity mocks base method.
 func (m *MockQuerier) ApplyLabActivity(ctx context.Context, arg postgres.ApplyLabActivityParams) error {
 	m.ctrl.T.Helper()

@@ -36,6 +36,20 @@ func ResolveScoringProfile(eventProfile ScoringProfile, localProfile *ScoringPro
 	return *localProfile
 }
 
+// TaskScoringProfile is the profile one task scores by. Only a task answered by a flag scores dynamically: every other
+// one has its own value. Under the event's profile the maximum of a task is its own value (the points table's or the one
+// set by hand); a profile of the task's own keeps its numbers.
+func TaskScoringProfile(eventProfile ScoringProfile, localProfile *ScoringProfile, forceEvent, flag bool, points int32) ScoringProfile {
+	profile := ResolveScoringProfile(eventProfile, localProfile, forceEvent)
+	if !flag {
+		return ScoringProfile{Mode: ScoringStatic}
+	}
+	if profile.Mode != ScoringStatic && (forceEvent || localProfile == nil) {
+		profile.MaxPoints, profile.MinPoints = points, min(profile.MinPoints, points)
+	}
+	return profile
+}
+
 // EffectiveStaticPoints is the static value teams see and score for a task
 // with the given own points and local override: the event's one when the event
 // scores statically and the task follows it (no override, or forced event

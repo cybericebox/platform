@@ -150,8 +150,14 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 		return EventChallengeView{}, model.ErrPlatform.WithError(err).WithMessage("Failed to get event challenge").Err()
 	}
 	previous := challenge
-	if err = challenge.SetPoints(in.Points); err != nil {
-		return EventChallengeView{}, err
+	if in.PointsFromTable {
+		challenge.PointsManual = false
+	} else {
+		if err = challenge.SetPoints(in.Points); err != nil {
+			return EventChallengeView{}, err
+		}
+		// The editor sends the value with every save: only a changed one is set by hand.
+		challenge.PointsManual = challenge.PointsManual || challenge.Points != previous.Points
 	}
 	challenge.SetHintsEnabled(in.HintsEnabled)
 	if err = challenge.SetMaxFlagAttempts(in.MaxFlagAttempts.Or(challenge.MaxFlagAttempts)); err != nil {
@@ -166,6 +172,14 @@ func (u *EventUseCase) UpdateEventChallenge(ctx context.Context, eventID, eventE
 				return eventChallengeModel.ErrEventChallengeNotFound.Err()
 			}
 			return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to update event challenge").Err()
+		}
+		if in.PointsFromTable {
+			if _, updateErr = tx.eventChallenges.ApplyPointsTable(txCtx, eventID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
+			}
+			if updated, updateErr = tx.eventChallenges.GetByID(txCtx, eventExerciseID, challengeID); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to get event challenge").Err()
+			}
 		}
 		return u.journalEntry(txCtx, eventJournalModel.Entry{EventID: eventID, Action: eventJournalModel.ActionChallengeUpdated,
 			ObjectType: eventJournalModel.ObjectChallenge, ObjectID: challengeID,
@@ -476,7 +490,7 @@ func prerequisiteReachesTarget(edges map[uuid.UUID][]uuid.UUID, current, target 
 }
 
 func toEventChallengeView(value eventChallengeModel.EventChallenge, prerequisiteIDs ...[]uuid.UUID) EventChallengeView {
-	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
+	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, PointsManual: value.PointsManual, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
 		Hints: make([]ChallengeHintView, 0, len(value.Hints))}
 	for _, hint := range value.Hints {
 		cost, _ := value.HintCost(hint.ID)

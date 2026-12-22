@@ -173,6 +173,8 @@ func TestFirstSolveBonusModes(t *testing.T) {
 	x.solve(t, x.teams[0].board, anStart.Add(10*time.Minute))
 	got := func() fsRow { return x.rows(t, nil, nil)[x.teams[0].id] }
 	dynamic := func(mode int) {
+		// The maximum of a task under the event profile is its own value.
+		rtExec(t, x.db, `UPDATE event_challenges SET points = 500 WHERE id = $1`, x.f.challenge)
 		rtExec(t, x.db, `UPDATE events SET scoring_mode = $2, dynamic_min_points = 100, dynamic_max_points = 500, dynamic_floor_at_percent = 100 WHERE id = $1`, x.f.event, mode)
 	}
 

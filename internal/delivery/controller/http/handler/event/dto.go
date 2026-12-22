@@ -328,8 +328,10 @@ type scoringProfileResponse struct {
 	StaticPoints      *int32 `json:"StaticPoints"` // static scoring's one value; null = each task's own points
 	// FirstSolveBonus is the percent of the maximum of a task for the first, second and third solve; all zero is off.
 	// It counts in static scoring and in scoring by the number of solves.
-	FirstSolveBonus [3]int32  `json:"FirstSolveBonus"`
-	UpdatedAt       time.Time `json:"UpdatedAt"`
+	FirstSolveBonus [3]int32 `json:"FirstSolveBonus"`
+	// PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).
+	PointsByDifficulty eventModel.PointsTable `json:"PointsByDifficulty"`
+	UpdatedAt          time.Time              `json:"UpdatedAt"`
 }
 
 type updateScoringProfileRequest struct {
@@ -346,6 +348,8 @@ type updateEventScoringProfileRequest struct {
 	StaticPoints *int32 `json:"StaticPoints"`
 	// Absent: the saved percents stay.
 	FirstSolveBonus *[3]int32 `json:"FirstSolveBonus"`
+	// Absent: the saved table stays. All six difficulties, 1..999 each.
+	PointsByDifficulty *eventModel.PointsTable `json:"PointsByDifficulty"`
 }
 
 type bulkUpdateChallengeScoringRequest struct {
@@ -447,7 +451,7 @@ func (r assignEventFormRequest) toInput() eventUseCase.CreateEventFormAssignment
 
 func toScoringProfileResponse(v eventUseCase.EventScoringProfileView) scoringProfileResponse {
 	p := v.Profile
-	return scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, StaticPoints: v.StaticPoints, FirstSolveBonus: v.FirstSolveBonus, UpdatedAt: v.UpdatedAt}
+	return scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent, ForceEventScoring: v.ForceEventScoring, StaticPoints: v.StaticPoints, FirstSolveBonus: v.FirstSolveBonus, PointsByDifficulty: v.PointsByDifficulty, UpdatedAt: v.UpdatedAt}
 }
 
 func (r updateScoringProfileRequest) profile() eventModel.ScoringProfile {
@@ -455,7 +459,7 @@ func (r updateScoringProfileRequest) profile() eventModel.ScoringProfile {
 }
 
 func (r updateEventScoringProfileRequest) toInput() eventUseCase.UpdateEventScoringProfileInput {
-	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, StaticPoints: r.StaticPoints, FirstSolveBonus: r.FirstSolveBonus}
+	return eventUseCase.UpdateEventScoringProfileInput{Profile: r.profile(), ForceEventScoring: r.ForceEventScoring, StaticPoints: r.StaticPoints, FirstSolveBonus: r.FirstSolveBonus, PointsByDifficulty: r.PointsByDifficulty}
 }
 
 func toResponse(v eventUseCase.EventView) eventResponse {
@@ -937,7 +941,9 @@ type eventChallengeResponse struct {
 	// EffectivePoints is what teams see and score: the event's static value when the task follows a static event, else Points.
 	EffectivePoints int32                   `json:"EffectivePoints"`
 	ScoringOverride *scoringProfileResponse `json:"ScoringOverride"`
-	HintsEnabled    bool                    `json:"HintsEnabled"`
+	// PointsManual: Points was set by hand and the event's points table leaves it.
+	PointsManual bool `json:"PointsManual"`
+	HintsEnabled bool `json:"HintsEnabled"`
 	// MaxFlagAttempts is the task's own limit of wrong submissions per team; null = the event's value.
 	MaxFlagAttempts *int32                        `json:"MaxFlagAttempts"`
 	Published       bool                          `json:"Published"`
@@ -956,8 +962,10 @@ type challengeAvailabilityResponse struct {
 
 // updateEventChallengeRequest: visibility is per set (PUT …/visibility).
 type updateEventChallengeRequest struct {
-	Points       int32 `json:"Points"`
-	HintsEnabled bool  `json:"HintsEnabled"`
+	Points int32 `json:"Points"`
+	// PointsFromTable gives the task back to the event's points table; Points is then not read.
+	PointsFromTable bool `json:"PointsFromTable"`
+	HintsEnabled    bool `json:"HintsEnabled"`
 	// MaxFlagAttempts omitted keeps the current override; null clears it (the event value applies); otherwise 1..1000.
 	MaxFlagAttempts eventUseCase.OptionalLimit `json:"MaxFlagAttempts" swaggertype:"integer"`
 }
@@ -1188,7 +1196,7 @@ func (r replaceEventExerciseRequest) toInput() eventUseCase.ReplaceEventExercise
 }
 
 func (r updateEventChallengeRequest) toInput() eventUseCase.UpdateEventChallengeInput {
-	return eventUseCase.UpdateEventChallengeInput{Points: r.Points, HintsEnabled: r.HintsEnabled, MaxFlagAttempts: r.MaxFlagAttempts}
+	return eventUseCase.UpdateEventChallengeInput{Points: r.Points, PointsFromTable: r.PointsFromTable, HintsEnabled: r.HintsEnabled, MaxFlagAttempts: r.MaxFlagAttempts}
 }
 
 func (r reorderEventChallengesRequest) toInput() eventUseCase.ReorderEventChallengesInput {
@@ -1243,7 +1251,7 @@ func toEventChallengeResponse(v eventUseCase.EventChallengeView) eventChallengeR
 		override = &scoringProfileResponse{Mode: int16(p.Mode), MinPoints: p.MinPoints, MaxPoints: p.MaxPoints, FloorAtPercent: p.FloorAtPercent}
 	}
 	availability := v.Availability
-	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, GroupID: v.GroupID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, BoardOrder: v.BoardOrder, Points: v.Points, EffectivePoints: v.EffectivePoints, ScoringOverride: override, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
+	return eventChallengeResponse{ID: v.ID, TaskID: v.TaskID, GroupID: v.GroupID, PrerequisiteIDs: v.PrerequisiteIDs, Order: v.Order, BoardOrder: v.BoardOrder, Points: v.Points, EffectivePoints: v.EffectivePoints, ScoringOverride: override, PointsManual: v.PointsManual, HintsEnabled: v.HintsEnabled, MaxFlagAttempts: v.MaxFlagAttempts, Published: v.Published, Availability: challengeAvailabilityResponse{Preparing: availability.Preparing, Ready: availability.Ready, Available: availability.Available, Failed: availability.Failed, Total: availability.Total}, Snapshot: v.Snapshot, Hints: toChallengeHintResponses(v.Hints)}
 }
 
 func toChallengeHintResponses(hints []eventUseCase.ChallengeHintView) []challengeHintResponse {

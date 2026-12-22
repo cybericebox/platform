@@ -48,6 +48,8 @@ var (
 
 	ErrEventScoringProfileInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("Event scoring profile is invalid").WithDetailCode(9)
+	ErrEventPointsTableInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
+					WithMessage("The points table needs a value from 1 to 999 for every difficulty").WithDetailCode(99)
 	ErrEventStaticPointsInvalid = err.ErrInvalidData.WithObjectCode(model.EventObjectCode).
 					WithMessage("Static scoring needs points per task from 1 to 999").WithDetailCode(33)
 	// multi-site: platform and public names must both be nonempty.

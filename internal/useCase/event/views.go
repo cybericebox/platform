@@ -89,7 +89,9 @@ type EventScoringProfileView struct {
 	ForceEventScoring bool
 	StaticPoints      *int32
 	FirstSolveBonus   [3]int32
-	UpdatedAt         time.Time
+	// PointsByDifficulty is what an attached task is worth.
+	PointsByDifficulty eventModel.PointsTable
+	UpdatedAt          time.Time
 }
 
 func toEventLifecycleView(e eventModel.Event, now time.Time, infrastructure EventInfrastructurePlan) EventLifecycleView {
@@ -736,6 +738,8 @@ type EventChallengeView struct {
 	// score: the event's static value when the task follows a static event.
 	Points          int32
 	EffectivePoints int32
+	// PointsManual: Points was set by hand and the event's table leaves it.
+	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile
 	HintsEnabled    bool
 	// MaxFlagAttempts is the task's own limit; nil uses the event's.

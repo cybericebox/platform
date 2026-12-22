@@ -43,7 +43,8 @@ UPDATE event_challenges
 SET points = sqlc.arg(points),
     hints_enabled = sqlc.arg(hints_enabled),
     published = sqlc.arg(published),
-    max_flag_attempts = sqlc.narg(max_flag_attempts)
+    max_flag_attempts = sqlc.narg(max_flag_attempts),
+    points_manual     = sqlc.arg(points_manual)
 WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id)
 RETURNING *;
@@ -91,11 +92,12 @@ WITH challenges AS (
     SELECT count(*)::bigint AS challenge_count,
            count(*) FILTER (WHERE ec.published)::bigint AS published_challenge_count,
            COALESCE(sum(
-               CASE WHEN (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
+               CASE WHEN ec.task_type <> 0
+                         OR (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.scoring_mode ELSE ec.scoring_mode END) = 0
                     THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                                     AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
                                THEN e.static_points ELSE ec.points END)
-                    ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END)
+                    ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
                END
                -- plus the bonus of the first place, where the task can give it
                + CASE WHEN e.scoring_mode IN (0, 1) AND event_answer_is_flag(ec.snapshot)
@@ -104,7 +106,7 @@ WITH challenges AS (
                                        THEN (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                                                        AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
                                                   THEN e.static_points ELSE ec.points END)
-                                       ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN e.dynamic_max_points ELSE ec.dynamic_max_points END)
+                                       ELSE (CASE WHEN e.force_event_scoring OR ec.scoring_mode IS NULL THEN ec.points ELSE ec.dynamic_max_points END)
                                   END) * e.first_solve_bonus_1 / 100.0)::integer
                       ELSE 0 END) FILTER (WHERE ec.published), 0)::bigint AS published_max_points
     FROM event_challenges ec
@@ -236,10 +238,10 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 -- copy is not published and has no team copies, attempts or solves.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
                               group_id, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points,
-                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type)
+                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual)
 SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
        sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_points, src.dynamic_max_points,
-       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type
+       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
 WHERE src.id = sqlc.arg(source_id);
 
@@ -261,3 +263,15 @@ ORDER BY g.order_index, g.id;
 -- name: CreateCopiedEventChallengeGroup :exec
 INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(order_index), sqlc.arg(now));
+
+-- name: ApplyEventPointsTable :execrows
+-- Every task whose value was not set by hand takes the value its difficulty has in the event's table.
+UPDATE event_challenges ec
+SET points = (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty'))::integer
+FROM event_exercises ee
+         JOIN events e ON e.id = ee.event_id
+WHERE ec.event_exercise_id = ee.id
+  AND ee.event_id = sqlc.arg(event_id)
+  AND ee.status <> 2
+  AND NOT ec.points_manual
+  AND (e.points_by_difficulty ->> (ec.snapshot ->> 'difficulty')) IS NOT NULL;

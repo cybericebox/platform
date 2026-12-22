@@ -45,6 +45,13 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 			return EventScoringProfileView{}, err
 		}
 	}
+	table := e.PointsByDifficulty
+	if in.PointsByDifficulty != nil {
+		if err = e.UpdatePointsTable(*in.PointsByDifficulty); err != nil {
+			return EventScoringProfileView{}, err
+		}
+	}
+	tableChanged := table != e.PointsByDifficulty
 	var affected int64
 	if err = u.inUnit(ctx, func(txCtx context.Context, tx *EventUseCase) error {
 		var updateErr error
@@ -54,8 +61,13 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 		if affected == 0 {
 			return nil
 		}
-		// The bonus is part of every table: its readers load the results again.
-		if e.FirstSolveBonus != bonusBefore {
+		if tableChanged {
+			if _, updateErr = tx.eventChallenges.ApplyPointsTable(txCtx, id); updateErr != nil {
+				return model.ErrPlatform.WithError(updateErr).WithMessage("Failed to apply the points table").Err()
+			}
+		}
+		// The bonus and the values of the tasks are part of every table: its readers load the results again.
+		if e.FirstSolveBonus != bonusBefore || tableChanged {
 			if err := tx.announceScoreboardReload(txCtx, id, now); err != nil {
 				return err
 			}
@@ -77,7 +89,7 @@ func (u *EventUseCase) UpdateEventScoringProfile(ctx context.Context, id uuid.UU
 
 func scoringProfileView(e eventModel.Event) EventScoringProfileView {
 	return EventScoringProfileView{Profile: e.ScoringProfile, ForceEventScoring: e.ForceEventScoring, StaticPoints: e.StaticPoints,
-		FirstSolveBonus: e.FirstSolveBonus, UpdatedAt: e.UpdatedAt}
+		FirstSolveBonus: e.FirstSolveBonus, PointsByDifficulty: e.PointsByDifficulty, UpdatedAt: e.UpdatedAt}
 }
 
 func scoringFacts(p eventModel.ScoringProfile, forced bool, bonus [3]int32) eventJournalModel.Facts {

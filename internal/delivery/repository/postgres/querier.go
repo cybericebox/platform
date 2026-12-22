@@ -54,6 +54,8 @@ type Querier interface {
 	AdvanceMediaUpload(ctx context.Context, arg AdvanceMediaUploadParams) (int64, error)
 	// One answer; no row when it is answered already.
 	AnswerFairPlayReport(ctx context.Context, arg AnswerFairPlayReportParams) (uuid.UUID, error)
+	// Every task whose value was not set by hand takes the value its difficulty has in the event's table.
+	ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error)
 	// Folds one page of a group's activity into the running figures and moves the group's cursor, in one statement, so the page
 	// is counted exactly once. batch is {labs:[{lab,egress}], clients:[{lab,client,bytes}], dsts:[{lab,client,dst}],
 	// sessions:[{lab,session_id,client,opened_ms,closed_ms}]}, each list holding one entry per key.

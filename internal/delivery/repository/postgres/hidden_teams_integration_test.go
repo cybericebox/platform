@@ -35,6 +35,8 @@ func newHiddenFixture(t *testing.T, tag string) *hiddenFixture {
 		dynamic_max_points = 500, dynamic_floor_at_percent = 100 WHERE id = $1`, event.ID); err != nil {
 		t.Fatal(err)
 	}
+	// The maximum of a task under the event profile is its own value.
+	rtExec(t, db, `UPDATE event_challenges SET points = 500 WHERE id = $1`, challenge.ID)
 	if _, err := db.Queries.InsertEventScoringPopulation(ctx, postgres.InsertEventScoringPopulationParams{EventID: event.ID, UnitsCount: 4, CapturedAt: itNow}); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func TestHiddenToggleRecomputesEverythingFromStoredSolves(t *testing.T) {
 	if len(rows) != 4 || rows[0].TeamName != "alpha" || !rows[0].FirstBlood || rows[1].FirstBlood {
 		t.Fatalf("hidden team must not be in the list and first blood is alpha's: %+v", rows)
 	}
-	if got := f.points(t, "tester"); got != 100 {
+	if got := f.points(t, "tester"); got != 500 {
 		t.Fatalf("a hidden team scores the fixed challenge points, got %d", got)
 	}
 

@@ -89,6 +89,7 @@ SET scoring_mode             = sqlc.arg(scoring_mode),
     first_solve_bonus_1      = sqlc.arg(first_solve_bonus_1),
     first_solve_bonus_2      = sqlc.arg(first_solve_bonus_2),
     first_solve_bonus_3      = sqlc.arg(first_solve_bonus_3),
+    points_by_difficulty     = sqlc.arg(points_by_difficulty),
     updated_at               = sqlc.arg(updated_at),
     updated_by               = sqlc.arg(updated_by)
 WHERE id = sqlc.arg(id)

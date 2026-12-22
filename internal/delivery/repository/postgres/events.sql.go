@@ -256,7 +256,7 @@ VALUES ($1, $2, $3, $4,
         false,
         $7, $8, $9, $10,
         $5::timestamptz, $5::timestamptz,
-        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3
+        NULL, NULL, $11) RETURNING id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 `
 
 type CreateEventParams struct {
@@ -328,6 +328,7 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.FirstSolveBonus1,
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
 	)
 	return i, err
 }
@@ -360,7 +361,7 @@ func (q *Queries) EventTagExists(ctx context.Context, tag string) (bool, error) 
 }
 
 const getEventByID = `-- name: GetEventByID :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE id = $1
 `
@@ -405,6 +406,7 @@ func (q *Queries) GetEventByID(ctx context.Context, id uuid.UUID) (Event, error)
 		&i.FirstSolveBonus1,
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
 	)
 	return i, err
 }
@@ -515,7 +517,7 @@ func (q *Queries) GetEventScoringPopulation(ctx context.Context, eventID uuid.UU
 }
 
 const getLiveEventByTag = `-- name: GetLiveEventByTag :one
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE tag = $1
   AND available_from <= $2::timestamptz
@@ -571,6 +573,7 @@ func (q *Queries) GetLiveEventByTag(ctx context.Context, arg GetLiveEventByTagPa
 		&i.FirstSolveBonus1,
 		&i.FirstSolveBonus2,
 		&i.FirstSolveBonus3,
+		&i.PointsByDifficulty,
 	)
 	return i, err
 }
@@ -755,7 +758,7 @@ func (q *Queries) ListEventScheduleChanges(ctx context.Context, eventID uuid.UUI
 }
 
 const listEventsCursor = `-- name: ListEventsCursor :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -822,6 +825,7 @@ func (q *Queries) ListEventsCursor(ctx context.Context, arg ListEventsCursorPara
 			&i.FirstSolveBonus1,
 			&i.FirstSolveBonus2,
 			&i.FirstSolveBonus3,
+			&i.PointsByDifficulty,
 		); err != nil {
 			return nil, err
 		}
@@ -872,7 +876,7 @@ func (q *Queries) ListEventsDueForScoringPopulation(ctx context.Context, now tim
 }
 
 const listEventsPage = `-- name: ListEventsPage :many
-SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3
+SELECT id, tag, name, available_from, archive_at, updated_at, updated_by, created_at, created_by, join_policy, publish_at, start_at, finish_at, withdraw_at, manual_finished_at, scoring_mode, dynamic_algorithm, dynamic_min_points, dynamic_max_points, dynamic_floor_at_percent, force_event_scoring, landing_document, internal_name, lifecycle_configured, infrastructure_allowed, landing_draft, static_points, start_mode, started_at, planned_start_at, planned_finish_at, countdown_seconds, ready_by, first_solve_bonus_1, first_solve_bonus_2, first_solve_bonus_3, points_by_difficulty
 FROM events
 WHERE ($1::text = '' OR tag ILIKE '%' || $1::text || '%'
     OR internal_name ILIKE '%' || $1::text || '%')
@@ -1009,6 +1013,7 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.FirstSolveBonus1,
 			&i.FirstSolveBonus2,
 			&i.FirstSolveBonus3,
+			&i.PointsByDifficulty,
 		); err != nil {
 			return nil, err
 		}
@@ -1363,10 +1368,11 @@ SET scoring_mode             = $1,
     first_solve_bonus_1      = $8,
     first_solve_bonus_2      = $9,
     first_solve_bonus_3      = $10,
-    updated_at               = $11,
-    updated_by               = $12
-WHERE id = $13
-  AND updated_at IS NOT DISTINCT FROM $14
+    points_by_difficulty     = $11,
+    updated_at               = $12,
+    updated_by               = $13
+WHERE id = $14
+  AND updated_at IS NOT DISTINCT FROM $15
 `
 
 type UpdateEventScoringProfileParams struct {
@@ -1380,6 +1386,7 @@ type UpdateEventScoringProfileParams struct {
 	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
 	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
 	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
+	PointsByDifficulty    []byte             `json:"points_by_difficulty"`
 	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy             uuid.NullUUID      `json:"updated_by"`
 	ID                    uuid.UUID          `json:"id"`
@@ -1398,6 +1405,7 @@ func (q *Queries) UpdateEventScoringProfile(ctx context.Context, arg UpdateEvent
 		arg.FirstSolveBonus1,
 		arg.FirstSolveBonus2,
 		arg.FirstSolveBonus3,
+		arg.PointsByDifficulty,
 		arg.UpdatedAt,
 		arg.UpdatedBy,
 		arg.ID,

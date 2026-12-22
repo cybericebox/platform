@@ -260,6 +260,8 @@ SELECT tc.event_id,
        (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                   AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
              THEN e.static_points ELSE ec.points END)::integer AS static_points,
+       ec.points AS task_points,
+       (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
        ec.dynamic_min_points AS local_min_points,
        ec.dynamic_max_points AS local_max_points,

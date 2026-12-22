@@ -9,9 +9,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
-	"github.com/cybericebox/backend/pkg/pagination"
 	challengeAttempt "github.com/cybericebox/backend/internal/model/challengeAttempt"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
+	"github.com/cybericebox/backend/pkg/pagination"
 )
 
 type Queries interface {
@@ -125,12 +125,15 @@ func (r *Repository) Stamp(ctx context.Context, eventID uuid.UUID) (Stamp, error
 type ScoringContext struct {
 	EventID, EventChallengeID uuid.UUID
 	StaticPoints              int32
-	EventProfile              eventModel.ScoringProfile
-	LocalProfile              *eventModel.ScoringProfile
-	ForceEventScoring         bool
-	Population                int32
-	StartAt                   time.Time
-	FinishAt                  *time.Time
+	// TaskPoints is the task's own value (its maximum under the event's dynamic profile); Flag: it is answered by a flag.
+	TaskPoints        int32
+	Flag              bool
+	EventProfile      eventModel.ScoringProfile
+	LocalProfile      *eventModel.ScoringProfile
+	ForceEventScoring bool
+	Population        int32
+	StartAt           time.Time
+	FinishAt          *time.Time
 }
 
 func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid.UUID) (ScoringContext, error) {
@@ -139,6 +142,8 @@ func (r *Repository) GetScoringContext(ctx context.Context, teamChallengeID uuid
 		return ScoringContext{}, err
 	}
 	value := ScoringContext{EventID: row.EventID, EventChallengeID: row.EventChallengeID, StaticPoints: row.StaticPoints,
+		TaskPoints:        row.TaskPoints,
+		Flag:              row.FlagAnswer,
 		EventProfile:      eventModel.ScoringProfile{Mode: eventModel.ScoringMode(row.EventScoringMode), MinPoints: row.EventMinPoints, MaxPoints: row.EventMaxPoints, FloorAtPercent: row.EventFloorAtPercent},
 		ForceEventScoring: row.ForceEventScoring, StartAt: row.StartAt}
 	if row.LocalScoringMode.Valid {

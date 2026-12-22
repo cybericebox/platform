@@ -700,6 +700,10 @@ func (u *EventUseCase) switchSource(ctx context.Context, repo IRepository, event
 	}); err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}
+	// Added tasks and changed difficulties take their value from the event's table.
+	if _, err = challenges.ApplyPointsTable(ctx, eventID); err != nil {
+		return eventExerciseModel.EventExercise{}, model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
+	}
 	if err = u.refreshTeamAssignments(ctx, repo, link, previous, version, board, match.Repointed, terminalLabs, now); err != nil {
 		return eventExerciseModel.EventExercise{}, err
 	}
@@ -1056,6 +1060,9 @@ func materializeChallenges(ctx context.Context, repo IRepository, link eventExer
 		if _, err = challenges.Create(ctx, challenge); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to materialize event challenge").Err()
 		}
+	}
+	if _, err := challenges.ApplyPointsTable(ctx, link.EventID); err != nil {
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to apply the points table").Err()
 	}
 	// The `requires` of the document become the prerequisites of the board.
 	return applyDocumentRequires(ctx, challenges, link.ID, version.Variants[link.CanonicalVariant(len(version.Variants))].Tasks, nil)

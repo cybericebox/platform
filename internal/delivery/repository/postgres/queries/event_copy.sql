@@ -12,6 +12,7 @@ SET scoring_mode             = src.scoring_mode,
     first_solve_bonus_1      = src.first_solve_bonus_1,
     first_solve_bonus_2      = src.first_solve_bonus_2,
     first_solve_bonus_3      = src.first_solve_bonus_3,
+    points_by_difficulty     = src.points_by_difficulty,
     landing_document         = src.landing_document,
     landing_draft            = src.landing_draft
 FROM events src

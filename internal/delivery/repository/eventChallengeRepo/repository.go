@@ -24,6 +24,7 @@ type Queries interface {
 	GetEventChallengeByID(ctx context.Context, arg postgres.GetEventChallengeByIDParams) (postgres.EventChallenge, error)
 	GetEventChallengeForEvent(ctx context.Context, arg postgres.GetEventChallengeForEventParams) (postgres.EventChallenge, error)
 	IsEventChallengePublished(ctx context.Context, id uuid.UUID) (bool, error)
+	ApplyEventPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error)
 	GetEventChallengeAccess(ctx context.Context, arg postgres.GetEventChallengeAccessParams) (postgres.GetEventChallengeAccessRow, error)
 	UpdateEventChallenge(ctx context.Context, arg postgres.UpdateEventChallengeParams) (postgres.EventChallenge, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg postgres.UpdateEventChallengeScoringParams) (postgres.EventChallenge, error)
@@ -191,12 +192,17 @@ func (r *Repository) Access(ctx context.Context, id uuid.UUID, at time.Time) (Ac
 	return Access{Published: row.Published, Phase: eventModel.StagePhase(row.Phase)}, nil
 }
 
+// ApplyPointsTable gives every task of the event whose value was not set by hand the value of its difficulty.
+func (r *Repository) ApplyPointsTable(ctx context.Context, eventID uuid.UUID) (int64, error) {
+	return r.q.ApplyEventPointsTable(ctx, eventID)
+}
+
 func (r *Repository) Published(ctx context.Context, id uuid.UUID) (bool, error) {
 	return r.q.IsEventChallengePublished(ctx, id)
 }
 
 func (r *Repository) Update(ctx context.Context, value eventChallengeModel.EventChallenge) (eventChallengeModel.EventChallenge, error) {
-	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts)})
+	row, err := r.q.UpdateEventChallenge(ctx, postgres.UpdateEventChallengeParams{ID: value.ID, EventExerciseID: value.EventExerciseID, Points: value.Points, HintsEnabled: value.HintsEnabled, Published: value.Published, MaxFlagAttempts: nullableInt32(value.MaxFlagAttempts), PointsManual: value.PointsManual})
 	if err != nil {
 		return eventChallengeModel.EventChallenge{}, err
 	}
@@ -265,7 +271,7 @@ func ToDomain(row postgres.EventChallenge) eventChallengeModel.EventChallenge {
 		boardOrder = &value
 	}
 	hints, costs := UnmarshalHints(row.Hints, row.HintCosts)
-	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
+	return eventChallengeModel.EventChallenge{ID: row.ID, EventExerciseID: row.EventExerciseID, TaskID: row.TaskID, GroupID: groupID, Order: row.OrderIndex, BoardOrder: boardOrder, Points: row.Points, PointsManual: row.PointsManual, ScoringOverride: override, HintsEnabled: row.HintsEnabled, MaxFlagAttempts: limitFromDB(row.MaxFlagAttempts), Published: row.Published, Snapshot: row.Snapshot, TaskType: eventChallengeModel.TaskType(row.TaskType), Hints: hints, HintCosts: costs, CreatedAt: row.CreatedAt}
 }
 
 func marshalHints(value eventChallengeModel.EventChallenge) ([]byte, []byte, error) {

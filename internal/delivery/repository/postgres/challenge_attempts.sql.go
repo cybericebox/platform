@@ -448,6 +448,8 @@ SELECT tc.event_id,
        (CASE WHEN e.static_points IS NOT NULL AND e.scoring_mode = 0
                   AND (e.force_event_scoring OR ec.scoring_mode IS NULL)
              THEN e.static_points ELSE ec.points END)::integer AS static_points,
+       ec.points AS task_points,
+       (ec.task_type = 0)::boolean AS flag_answer,
        ec.scoring_mode AS local_scoring_mode,
        ec.dynamic_min_points AS local_min_points,
        ec.dynamic_max_points AS local_max_points,
@@ -475,6 +477,8 @@ type GetTeamChallengeScoringContextRow struct {
 	EventID             uuid.UUID          `json:"event_id"`
 	EventChallengeID    uuid.UUID          `json:"event_challenge_id"`
 	StaticPoints        int32              `json:"static_points"`
+	TaskPoints          int32              `json:"task_points"`
+	FlagAnswer          bool               `json:"flag_answer"`
 	LocalScoringMode    pgtype.Int2        `json:"local_scoring_mode"`
 	LocalMinPoints      pgtype.Int4        `json:"local_min_points"`
 	LocalMaxPoints      pgtype.Int4        `json:"local_max_points"`
@@ -498,6 +502,8 @@ func (q *Queries) GetTeamChallengeScoringContext(ctx context.Context, teamChalle
 		&i.EventID,
 		&i.EventChallengeID,
 		&i.StaticPoints,
+		&i.TaskPoints,
+		&i.FlagAnswer,
 		&i.LocalScoringMode,
 		&i.LocalMinPoints,
 		&i.LocalMaxPoints,

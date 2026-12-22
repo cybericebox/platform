@@ -8,6 +8,7 @@ package eventRepo
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -413,8 +414,9 @@ func (r *Repository) UpdateScoringProfile(ctx context.Context, e eventModel.Even
 		DynamicMaxPoints: p.MaxPoints, DynamicFloorAtPercent: p.FloorAtPercent,
 		ForceEventScoring: e.ForceEventScoring, StaticPoints: staticPoints(e.StaticPoints),
 		FirstSolveBonus1: int16(e.FirstSolveBonus[0]), FirstSolveBonus2: int16(e.FirstSolveBonus[1]), FirstSolveBonus3: int16(e.FirstSolveBonus[2]),
-		UpdatedAt: pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
-		UpdatedBy: e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
+		PointsByDifficulty: pointsTableToDB(e.PointsByDifficulty),
+		UpdatedAt:          pgtype.Timestamptz{Time: e.UpdatedAt, Valid: true},
+		UpdatedBy:          e.UpdatedBy, ID: e.ID, ExpectedUpdatedAt: pgtype.Timestamptz{Time: expectedUpdatedAt, Valid: true},
 	})
 }
 
@@ -446,6 +448,26 @@ func staticPoints(value *int32) pgtype.Int4 {
 		return pgtype.Int4{}
 	}
 	return pgtype.Int4{Int32: *value, Valid: true}
+}
+
+// pointsTableToDB stores a table; an event without one keeps the default.
+func pointsTableToDB(table eventModel.PointsTable) []byte {
+	if table == (eventModel.PointsTable{}) {
+		table = eventModel.DefaultPointsTable()
+	}
+	raw, err := json.Marshal(table)
+	if err != nil {
+		return []byte("{}")
+	}
+	return raw
+}
+
+func pointsTableFromDB(raw []byte) eventModel.PointsTable {
+	table := eventModel.PointsTable{}
+	if json.Unmarshal(raw, &table) != nil {
+		return eventModel.DefaultPointsTable()
+	}
+	return table
 }
 
 func ToDomain(row postgres.Event) eventModel.Event {
@@ -495,6 +517,7 @@ func ToDomain(row postgres.Event) eventModel.Event {
 		ForceEventScoring:     row.ForceEventScoring,
 		StaticPoints:          static,
 		FirstSolveBonus:       [3]int32{int32(row.FirstSolveBonus1), int32(row.FirstSolveBonus2), int32(row.FirstSolveBonus3)},
+		PointsByDifficulty:    pointsTableFromDB(row.PointsByDifficulty),
 		InfrastructureAllowed: row.InfrastructureAllowed,
 		AvailableFrom:         row.AvailableFrom,
 		ArchiveAt:             archiveAt,

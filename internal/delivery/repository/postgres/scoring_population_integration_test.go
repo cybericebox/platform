@@ -98,6 +98,10 @@ force_event_scoring = $7, static_points = $8 WHERE id = $1`, event, mode, rnd.In
 		}
 		rtExec(t, db, `UPDATE event_challenges SET published = true WHERE id = $1`, id)
 	}
+	// Under a dynamic event profile a task's maximum is now its own value: with both the same the two functions agree.
+	rtExec(t, db, `UPDATE event_challenges ec SET points = e.dynamic_max_points FROM events e, event_exercises ee
+WHERE ee.id = ec.event_exercise_id AND e.id = ee.event_id AND e.id = $1 AND e.scoring_mode IN (1, 2)
+  AND (e.force_event_scoring OR ec.scoring_mode IS NULL)`, event)
 	// boards, solves (some with their own award), hints
 	rtExec(t, db, `
 INSERT INTO team_challenges (id, event_id, event_team_id, event_challenge_id, variant_index, snapshot, expected_flag, readiness, created_at)

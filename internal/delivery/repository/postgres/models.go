@@ -251,6 +251,7 @@ type Event struct {
 	FirstSolveBonus1      int16              `json:"first_solve_bonus_1"`
 	FirstSolveBonus2      int16              `json:"first_solve_bonus_2"`
 	FirstSolveBonus3      int16              `json:"first_solve_bonus_3"`
+	PointsByDifficulty    []byte             `json:"points_by_difficulty"`
 }
 
 type EventAnswerFile struct {
@@ -303,6 +304,7 @@ type EventChallenge struct {
 	BoardOrder            pgtype.Int4   `json:"board_order"`
 	MaxFlagAttempts       pgtype.Int4   `json:"max_flag_attempts"`
 	TaskType              int16         `json:"task_type"`
+	PointsManual          bool          `json:"points_manual"`
 }
 
 type EventChallengeGroup struct {

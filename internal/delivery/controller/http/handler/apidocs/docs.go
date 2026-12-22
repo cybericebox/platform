@@ -38024,6 +38024,10 @@ const docTemplate = `{
                 "Points": {
                     "type": "integer"
                 },
+                "PointsManual": {
+                    "description": "PointsManual: Points was set by hand and the event's points table leaves it.",
+                    "type": "boolean"
+                },
                 "PrerequisiteIDs": {
                     "type": "array",
                     "items": {
@@ -41725,6 +41729,14 @@ const docTemplate = `{
                 "Mode": {
                     "type": "integer"
                 },
+                "PointsByDifficulty": {
+                    "description": "PointsByDifficulty is what an attached task is worth (elementary, trivial, easy, medium, hard, insane).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventModel.PointsTable"
+                        }
+                    ]
+                },
                 "StaticPoints": {
                     "description": "static scoring's one value; null = each task's own points",
                     "type": "integer"
@@ -42692,6 +42704,10 @@ const docTemplate = `{
                 },
                 "Points": {
                     "type": "integer"
+                },
+                "PointsFromTable": {
+                    "description": "PointsFromTable gives the task back to the event's points table; Points is then not read.",
+                    "type": "boolean"
                 }
             }
         },
@@ -42749,6 +42765,14 @@ const docTemplate = `{
                 },
                 "Mode": {
                     "type": "integer"
+                },
+                "PointsByDifficulty": {
+                    "description": "Absent: the saved table stays. All six difficulties, 1..999 each.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/eventModel.PointsTable"
+                        }
+                    ]
                 },
                 "StaticPoints": {
                     "type": "integer"
@@ -45696,6 +45720,29 @@ const docTemplate = `{
                 "value": {},
                 "variable": {
                     "type": "string"
+                }
+            }
+        },
+        "eventModel.PointsTable": {
+            "type": "object",
+            "properties": {
+                "easy": {
+                    "type": "integer"
+                },
+                "elementary": {
+                    "type": "integer"
+                },
+                "hard": {
+                    "type": "integer"
+                },
+                "insane": {
+                    "type": "integer"
+                },
+                "medium": {
+                    "type": "integer"
+                },
+                "trivial": {
+                    "type": "integer"
                 }
             }
         },
