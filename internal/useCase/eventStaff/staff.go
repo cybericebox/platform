@@ -51,6 +51,10 @@ const (
 	// InvitationValidity is how long an invitation waits for its address to sign in.
 	InvitationValidity = 14 * 24 * time.Hour
 	maxReasonLength    = 500
+	// DefaultMaxOpenInvitations is how many invitations may wait in one event: the route writes to any address.
+	DefaultMaxOpenInvitations = 100
+	// DefaultInvitationPause is how long the same address waits for a second letter in one event.
+	DefaultInvitationPause = 10 * time.Minute
 )
 
 // Repository is what the use case reads and writes: a part of the sqlc queries. A transaction hands out the same
@@ -74,6 +78,7 @@ type Repository interface {
 	GetStaffInvitation(ctx context.Context, arg postgres.GetStaffInvitationParams) (postgres.GetStaffInvitationRow, error)
 	UpdateStaffInvitationExpiry(ctx context.Context, arg postgres.UpdateStaffInvitationExpiryParams) (int64, error)
 	MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) error
+	StaffInvitationLimits(ctx context.Context, arg postgres.StaffInvitationLimitsParams) (postgres.StaffInvitationLimitsRow, error)
 	CloseStaffInvitation(ctx context.Context, arg postgres.CloseStaffInvitationParams) (int64, error)
 	ListClaimableStaffInvitations(ctx context.Context, userID uuid.UUID) ([]postgres.ListClaimableStaffInvitationsRow, error)
 	InsertAccessGroupLog(ctx context.Context, arg postgres.InsertAccessGroupLogParams) error
@@ -111,6 +116,10 @@ type Dependencies struct {
 	Mode        authz.Mode
 	EventDomain string
 	Now         func() time.Time
+	// MaxOpenInvitations caps the invitations that wait in one event (0: DefaultMaxOpenInvitations).
+	MaxOpenInvitations int
+	// InvitationPause is how long the same address waits for a second letter in one event (0: DefaultInvitationPause; negative: none).
+	InvitationPause time.Duration
 }
 
 // Staff serves the staff page.
@@ -123,6 +132,8 @@ type Staff struct {
 	mode        authz.Mode
 	eventDomain string
 	now         func() time.Time
+	maxOpen     int
+	pause       time.Duration
 }
 
 // New builds the use case.
@@ -135,7 +146,14 @@ func New(d Dependencies) *Staff {
 	if mode == "" {
 		mode = authz.ModeGate
 	}
-	return &Staff{repo: d.Repo, uow: d.UoW, authz: d.Authz, old: d.Old, mail: d.Mail, mode: mode, eventDomain: d.EventDomain, now: now}
+	maxOpen, pause := d.MaxOpenInvitations, d.InvitationPause
+	if maxOpen <= 0 {
+		maxOpen = DefaultMaxOpenInvitations
+	}
+	if pause == 0 {
+		pause = DefaultInvitationPause
+	}
+	return &Staff{repo: d.Repo, uow: d.UoW, authz: d.Authz, old: d.Old, mail: d.Mail, mode: mode, eventDomain: d.EventDomain, now: now, maxOpen: maxOpen, pause: pause}
 }
 
 // The kinds of a row.
@@ -704,6 +722,9 @@ func (u *Staff) authorize(ctx context.Context, s authz.Subject, eventID uuid.UUI
 
 // invite stores the invitation of an address with no account that can hold access, and sends the letter after the commit.
 func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interface{ Save() error }, e postgres.GetStaffEventRow, actor uuid.UUID, addr string, in GrantInput, role authz.Role) error {
+	if err := u.checkInvitationLimits(txCtx, repo, e.ID, addr, in.Role); err != nil {
+		return err
+	}
 	id, err := repo.UpsertStaffInvitation(txCtx, postgres.UpsertStaffInvitationParams{EventID: e.ID, Email: addr, RoleKey: string(in.Role),
 		ExpiresAt: tstz(in.Until), InvitedBy: nullID(actor), ValidUntil: u.now().Add(InvitationValidity)})
 	if err != nil {
@@ -720,6 +741,22 @@ func (u *Staff) invite(txCtx, ctx context.Context, repo Repository, unit interfa
 		return platformErr(err, "Failed to save the invitation")
 	}
 	u.sendInvitation(ctx, e, id, addr, in)
+	return nil
+}
+
+// checkInvitationLimits refuses an invitation that would pass the cap of the invitations that wait in the event, or that would
+// write to the same address again within the pause (whatever the role, and also after the first invitation was withdrawn).
+func (u *Staff) checkInvitationLimits(ctx context.Context, repo Repository, eventID uuid.UUID, addr string, role authz.RoleName) error {
+	l, err := repo.StaffInvitationLimits(ctx, postgres.StaffInvitationLimitsParams{EventID: eventID, Email: addr, RoleKey: string(role)})
+	if err != nil {
+		return platformErr(err, "Failed to read the limits of the invitations")
+	}
+	if u.pause > 0 && l.LastMailed.Year() > 1970 && u.now().Sub(l.LastMailed) < u.pause {
+		return eventStaffModel.ErrInvitationTooSoon.Err()
+	}
+	if !l.Renews && l.Waiting >= int64(u.maxOpen) {
+		return eventStaffModel.ErrTooManyInvitations.Err()
+	}
 	return nil
 }
 

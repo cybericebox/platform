@@ -94,7 +94,7 @@ func (d denyKeys) Check(ctx context.Context, s authz.Subject, k authz.Key, sc au
 func (f *fixture) build(a authz.Authorizer) *eventStaff.Staff {
 	return eventStaff.New(eventStaff.Dependencies{
 		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)),
-		Authz: a, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test",
+		Authz: a, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
 	})
 }
 
@@ -112,7 +112,7 @@ func newFixture(t *testing.T) *fixture {
 	f.ev = authz.NewEvaluator(f.cache, nil)
 	f.uc = eventStaff.New(eventStaff.Dependencies{
 		Repo: db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(db.Pool)),
-		Authz: f.ev, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test",
+		Authz: f.ev, Old: f.old, Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", InvitationPause: -1,
 	})
 	f.owner = f.user("owner@x.test", "active", "user")
 	created, err := eventRepo.New(db.Queries).Create(context.Background(), mustEvent(t, "cup", f.owner))

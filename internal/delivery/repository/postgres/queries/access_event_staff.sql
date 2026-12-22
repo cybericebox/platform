@@ -160,3 +160,11 @@ SELECT (EXISTS (SELECT 1
                  AND g.role_key = 'event_jury'
                  AND g.subject_type = 'group'
                  AND (g.expires_at IS NULL OR g.expires_at > now())))::boolean AS held;
+
+-- name: StaffInvitationLimits :one
+-- What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
+-- invitation (address and role) is one of them, and when this address was last written to in this event, by any
+-- invitation, open or closed.
+SELECT (SELECT count(*) FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.closed_at IS NULL AND i.valid_until > now())::bigint AS waiting,
+       EXISTS (SELECT 1 FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.email = sqlc.arg(email)::text AND i.role_key = sqlc.arg(role_key)::text AND i.closed_at IS NULL AND i.valid_until > now())::boolean AS renews,
+       coalesce((SELECT max(i.mailed_at) FROM event_staff_invitations i WHERE i.event_id = sqlc.arg(event_id)::uuid AND i.email = sqlc.arg(email)::text AND i.mailed_at IS NOT NULL), 'epoch'::timestamptz)::timestamptz AS last_mailed;

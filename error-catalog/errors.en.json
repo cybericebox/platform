@@ -710,5 +710,7 @@
   "74009": "The report is answered already",
   "74010": "There is no decision about the team to appeal against",
   "74011": "An appeal is answered by someone other than the person who decided",
-  "74107": "This access comes through a group and is changed in the group"
+  "74107": "This access comes through a group and is changed in the group",
+  "74110": "Too many invitations are waiting in this event, withdraw some first",
+  "74111": "This address was written to a moment ago, try again later"
 }

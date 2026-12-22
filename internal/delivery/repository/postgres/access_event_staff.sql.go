@@ -482,6 +482,34 @@ func (q *Queries) MarkStaffInvitationMailed(ctx context.Context, id uuid.UUID) e
 	return err
 }
 
+const staffInvitationLimits = `-- name: StaffInvitationLimits :one
+SELECT (SELECT count(*) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.closed_at IS NULL AND i.valid_until > now())::bigint AS waiting,
+       EXISTS (SELECT 1 FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text AND i.role_key = $3::text AND i.closed_at IS NULL AND i.valid_until > now())::boolean AS renews,
+       coalesce((SELECT max(i.mailed_at) FROM event_staff_invitations i WHERE i.event_id = $1::uuid AND i.email = $2::text AND i.mailed_at IS NOT NULL), 'epoch'::timestamptz)::timestamptz AS last_mailed
+`
+
+type StaffInvitationLimitsParams struct {
+	EventID uuid.UUID `json:"event_id"`
+	Email   string    `json:"email"`
+	RoleKey string    `json:"role_key"`
+}
+
+type StaffInvitationLimitsRow struct {
+	Waiting    int64     `json:"waiting"`
+	Renews     bool      `json:"renews"`
+	LastMailed time.Time `json:"last_mailed"`
+}
+
+// What the limits of the invitations of one event look at: how many wait (open, not past their days), whether this very
+// invitation (address and role) is one of them, and when this address was last written to in this event, by any
+// invitation, open or closed.
+func (q *Queries) StaffInvitationLimits(ctx context.Context, arg StaffInvitationLimitsParams) (StaffInvitationLimitsRow, error) {
+	row := q.db.QueryRow(ctx, staffInvitationLimits, arg.EventID, arg.Email, arg.RoleKey)
+	var i StaffInvitationLimitsRow
+	err := row.Scan(&i.Waiting, &i.Renews, &i.LastMailed)
+	return i, err
+}
+
 const updateEventStaffGrantExpiry = `-- name: UpdateEventStaffGrantExpiry :execrows
 UPDATE event_access_grants
 SET expires_at = $1

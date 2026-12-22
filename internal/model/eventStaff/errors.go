@@ -3,12 +3,14 @@
 package eventStaffModel
 
 import (
+	"net/http"
+
 	"github.com/cybericebox/backend/pkg/err"
 
 	"github.com/cybericebox/backend/internal/model"
 )
 
-// EventStaffObjectCode: the detail codes start at 1 and stay below 100. Next free detail code: 10 (8 is unused).
+// EventStaffObjectCode: the detail codes start at 1 and stay below 100. Next free detail code: 12 (8 is unused).
 //
 //nolint:gochecknoglobals,mnd // the error registry: one var per code, parsed by tools/errorcatalog
 var (
@@ -36,4 +38,12 @@ var (
 	// ErrEventNotFound: no such event.
 	ErrEventNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventStaffObjectCode).
 				WithMessage("The event was not found").WithDetailCode(9)
+	// ErrTooManyInvitations: the invitations that wait in one event are capped; the route writes to any address (HTTP 429).
+	ErrTooManyInvitations = err.ErrConflict.WithObjectCode(model.EventStaffObjectCode).
+				WithMessage("Too many invitations are waiting in this event, withdraw some first").WithDetailCode(10).
+				WithHTTPCode(http.StatusTooManyRequests)
+	// ErrInvitationTooSoon: the same address was written to a moment ago; a second letter waits for the pause (HTTP 429).
+	ErrInvitationTooSoon = err.ErrConflict.WithObjectCode(model.EventStaffObjectCode).
+				WithMessage("This address was written to a moment ago, try again later").WithDetailCode(11).
+				WithHTTPCode(http.StatusTooManyRequests)
 )

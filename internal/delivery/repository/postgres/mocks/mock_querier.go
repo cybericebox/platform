@@ -18971,6 +18971,21 @@ func (mr *MockQuerierMockRecorder) SettleSupersededEventFormDeliveries(ctx, arg 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SettleSupersededEventFormDeliveries", reflect.TypeOf((*MockQuerier)(nil).SettleSupersededEventFormDeliveries), ctx, arg)
 }
 
+// StaffInvitationLimits mocks base method.
+func (m *MockQuerier) StaffInvitationLimits(ctx context.Context, arg postgres.StaffInvitationLimitsParams) (postgres.StaffInvitationLimitsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StaffInvitationLimits", ctx, arg)
+	ret0, _ := ret[0].(postgres.StaffInvitationLimitsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StaffInvitationLimits indicates an expected call of StaffInvitationLimits.
+func (mr *MockQuerierMockRecorder) StaffInvitationLimits(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StaffInvitationLimits", reflect.TypeOf((*MockQuerier)(nil).StaffInvitationLimits), ctx, arg)
+}
+
 // StartErrorNotification mocks base method.
 func (m *MockQuerier) StartErrorNotification(ctx context.Context, arg postgres.StartErrorNotificationParams) error {
 	m.ctrl.T.Helper()

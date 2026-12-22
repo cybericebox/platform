@@ -2,6 +2,7 @@ package eventStaff_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	accessGroupModel "github.com/cybericebox/backend/internal/model/accessGroup"
 	eventStaffModel "github.com/cybericebox/backend/internal/model/eventStaff"
 	"github.com/cybericebox/backend/internal/useCase/eventStaff"
@@ -258,4 +260,44 @@ func TestClaim_AnInvitationDoesNotOutliveItsAuthor(t *testing.T) {
 	four := f.user("four@x.test", "active", "user")
 	require.NoError(t, f.uc.ClaimInvitations(context.Background(), four))
 	require.True(t, f.roles(four)["event_jury"])
+}
+
+// The route writes to any address, so it is limited: a cap of invitations that wait in one event, and a pause before the
+// same address gets a second letter. Both answer with a clear 429.
+func TestInvite_TheLimits(t *testing.T) {
+	f := newFixture(t)
+	uc := eventStaff.New(eventStaff.Dependencies{
+		Repo: f.db.Queries, UoW: postgres.NewUnitOfWorker[eventStaff.Repository](postgres.NewUoWFactory(f.db.Pool)), Authz: f.ev, Old: f.old,
+		Mail: f.mail, Mode: authz.ModeGate, EventDomain: "events.test", MaxOpenInvitations: 3, InvitationPause: time.Hour,
+	})
+	ctx := f.as(f.owner)
+	invite := func(addr string, role authz.RoleName) error {
+		_, err := uc.GrantStaff(ctx, f.event.ID, eventStaff.GrantInput{Email: addr, Role: role})
+		return err
+	}
+	require.NoError(t, invite("a@x.test", authz.EventJury))
+	// The same address again, within the pause, for any role: no second letter.
+	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
+	requireErr(t, invite("a@x.test", authz.EventAnalyst), eventStaffModel.ErrInvitationTooSoon)
+	require.Len(t, f.mail.sent, 1)
+	// Withdrawing and inviting at once does not get round the pause.
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "a@x.test").ID))
+	requireErr(t, invite("a@x.test", authz.EventJury), eventStaffModel.ErrInvitationTooSoon)
+	require.Len(t, f.mail.sent, 1)
+	// The pause passes.
+	f.exec(`UPDATE event_staff_invitations SET mailed_at = now() - interval '2 hours', created_at = now() - interval '2 hours' WHERE email = 'a@x.test'`)
+	require.NoError(t, invite("a@x.test", authz.EventJury))
+	require.Len(t, f.mail.sent, 2)
+	// The cap: three wait, a fourth address is refused until one is withdrawn.
+	require.NoError(t, invite("b@x.test", authz.EventJury))
+	require.NoError(t, invite("c@x.test", authz.EventJury))
+	requireErr(t, invite("d@x.test", authz.EventJury), eventStaffModel.ErrTooManyInvitations)
+	require.Len(t, f.mail.sent, 4)
+	require.NoError(t, uc.RemoveStaff(ctx, f.event.ID, f.itemFor(ctx, authz.EventJury, "c@x.test").ID))
+	require.NoError(t, invite("d@x.test", authz.EventJury))
+	// A person with an account is not a letter and is not limited.
+	for i := 0; i < 5; i++ {
+		f.user(fmt.Sprintf("p%d@x.test", i), "active", "user")
+		require.NoError(t, invite(fmt.Sprintf("p%d@x.test", i), authz.EventAnalyst))
+	}
 }
