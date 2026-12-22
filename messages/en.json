@@ -6447,6 +6447,7 @@
   "forms.waits.title": "The answer is being reviewed",
   "forms.waits.body": "The organiser is checking your answer. If needed, it will be returned with an explanation.",
   "forms.alreadySent": "The answer is already sent or accepted.",
+  "forms.erased": "Deleted",
   "forms.sensitiveRetention.one": "Deleted {count} day after the event",
   "forms.sensitiveRetention.few": "Deleted {count} days after the event",
   "forms.sensitiveRetention.many": "Deleted {count} days after the event",

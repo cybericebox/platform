@@ -67,7 +67,7 @@ function AnswerDialog({eventID, formID, row, name, onClose}: {eventID: string; f
     return <ManageDialog open onOpenChange={next => {if (!next) onClose();}} title={t("manage.requirements.answers.title", {name})} footer={<button type="button" className="ib-btn" onClick={onClose}>{t("common.close")}</button>}>
         {answers.isPending ? <EventLoading compact />
             : answers.isError ? <EventLoadError compact message={t("manage.requirements.answers.loadFailed")} error={answers.error} onRetry={() => void answers.refetch()} />
-            : answer ? <AnswersList fields={formFields(answer.Document.blocks)} answers={answer.Answers} /> : <p className="event-stage__lead">{t("manage.requirements.answers.none")}</p>}
+            : answer ? <AnswersList fields={formFields(answer.Document.blocks)} answers={answer.Answers} erased={answer.ErasedAnswers ?? []} /> : <p className="event-stage__lead">{t("manage.requirements.answers.none")}</p>}
     </ManageDialog>;
 }
 

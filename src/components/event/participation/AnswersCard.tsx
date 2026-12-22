@@ -46,8 +46,8 @@ function Control({field, id, value, onChange, disabled, upload, invalid}: {field
 
 const groupedInput = (input: FormField["input"]) => ["checkbox", "multi_select", "file", "date", "select"].includes(input);
 
-function AnswersForm({form, saved, fillable, scope, error, onCancel, onSave}: {
-    form: ParticipantForm; saved: ParticipantAnswers; fillable: readonly string[]; scope: "participant" | "team"; error: string;
+function AnswersForm({form, saved, fillable, erased, scope, error, onCancel, onSave}: {
+    form: ParticipantForm; saved: ParticipantAnswers; fillable: readonly string[]; erased: readonly string[]; scope: "participant" | "team"; error: string;
     onCancel: () => void; onSave: (draft: ParticipantAnswers) => Promise<void>;
 }) {
     const [edited, setEdited] = useSessionDraftState<ParticipantAnswers | null>(`participation-answers-${scope}`, null);
@@ -69,7 +69,7 @@ function AnswersForm({form, saved, fillable, scope, error, onCancel, onSave}: {
     const submit = async (event: FormEvent) => {
         event.preventDefault();
         if (!dirty || busy) return;
-        const missing = missingRequired(form, draft, fillable);
+        const missing = missingRequired(form, draft, fillable, erased);
         setInvalid(missing);
         if (missing.length) return;
         setBusy(true);
@@ -85,6 +85,7 @@ function AnswersForm({form, saved, fillable, scope, error, onCancel, onSave}: {
                 const editable = isChangeable(block, fillable);
                 const wide = block.input === "long_text" || block.input === "multi_select" || block.input === "file";
                 const failed = invalid.includes(block.key);
+                const gone = erased.includes(block.key) && isEmptyAnswer(draft[block.key]);
                 return <div key={block.id} className={`event-pp-field${wide ? " is-wide" : ""}${failed ? " is-invalid" : ""}`} role={groupedInput(block.input) ? "group" : undefined} aria-label={groupedInput(block.input) ? block.label : undefined} aria-invalid={failed || undefined} aria-describedby={failed ? `${id}-error` : undefined}>
                     <span className="event-pp-field__label">
                         <label htmlFor={id}>{block.label}</label>
@@ -93,7 +94,8 @@ function AnswersForm({form, saved, fillable, scope, error, onCancel, onSave}: {
                         {!editable && <EventTooltip help content={t("participation.form.locked")}>{tip => <button type="button" className="event-pp-field__lock" aria-label={t("participation.form.lockedAria", {title: block.label})} aria-describedby={tip}><Lock aria-hidden="true" /></button>}</EventTooltip>}
                     </span>
                     {editable ? <Control invalid={failed} field={block} id={id} value={draft[block.key]} onChange={value => change(block.key, value)} disabled={false} upload={upload} />
-                        : <div className="event-pp-field__value" id={id}><AnswerValue field={block} value={saved[block.key]} /></div>}
+                        : <div className="event-pp-field__value" id={id}>{gone ? t("forms.erased") : <AnswerValue field={block} value={saved[block.key]} />}</div>}
+                    {gone && editable && <small className="event-part__note">{t("forms.erased")}</small>}
                     {failed && <span id={`${id}-error`} className="event-pp-field__error" role="alert">{t("participation.form.required", {title: block.label})}</span>}
                 </div>;
             })}</div>
@@ -111,10 +113,10 @@ function AnswersForm({form, saved, fillable, scope, error, onCancel, onSave}: {
 }
 
 // The read view of the answers: groups, labels and values; a required field still owed is marked “Fill in”.
-function AnswersRead({form, answers, missing}: {form: ParticipantForm; answers: ParticipantAnswers; missing: readonly string[]}) {
+function AnswersRead({form, answers, missing, erased}: {form: ParticipantForm; answers: ParticipantAnswers; missing: readonly string[]; erased: readonly string[]}) {
     const shown = visibleFieldKeys(form.Document.blocks, answers);
     return <dl className="event-pp-answers">{answerGroups(form).map(group => <GroupRows key={group.id} title={group.title}>
-        {group.blocks.filter(isFormField).filter(field => shown.has(field.key)).map(field => <FieldRowRead key={field.key} field={field} value={answers[field.key]} owed={missing.includes(field.key)} />)}
+        {group.blocks.filter(isFormField).filter(field => shown.has(field.key)).map(field => <FieldRowRead key={field.key} field={field} value={answers[field.key]} owed={missing.includes(field.key)} erased={erased.includes(field.key)} />)}
     </GroupRows>)}</dl>;
 }
 
@@ -122,17 +124,17 @@ function GroupRows({title, children}: {title: string | null; children: ReactNode
     return <>{title && <h3 className="event-pp-answers__group">{title}</h3>}{children}</>;
 }
 
-function FieldRowRead({field, value, owed}: {field: FormField; value: ParticipantAnswer | undefined; owed: boolean}) {
+function FieldRowRead({field, value, owed, erased}: {field: FormField; value: ParticipantAnswer | undefined; owed: boolean; erased: boolean}) {
     return <>
         <dt>{field.label}{field.help && <EventTooltip help content={field.help}>{tip => <button type="button" className="event-brand-help" aria-label={t("manage.fields.aboutField", {title: field.label})} aria-describedby={tip}><CircleHelp size={14} /></button>}</EventTooltip>}</dt>
-        <dd>{owed && isEmptyAnswer(value) ? <span className="ib-tag ib-tag--warn">{t("participation.missing.badge")}</span> : <AnswerValue field={field} value={value} />}</dd>
+        <dd>{erased && isEmptyAnswer(value) ? t("forms.erased") : owed && isEmptyAnswer(value) ? <span className="ib-tag ib-tag--warn">{t("participation.missing.badge")}</span> : <AnswerValue field={field} value={value} />}</dd>
     </>;
 }
 
 // “Questionnaire” / “Team questionnaire”: the answers read-only with “Edit”, which opens the form. `canEdit` is false for
 // a member reading the team's card or once the event is over; `whyReadOnly` says why.
-export function AnswersCard({title, note, form, answers, missing, canEdit, whyReadOnly, scope, onSave}: {
-    title: string; note?: string; form: ParticipantForm; answers: ParticipantAnswers; missing: readonly string[]; canEdit: boolean; whyReadOnly?: string; scope: "participant" | "team";
+export function AnswersCard({title, note, form, answers, missing, erased, canEdit, whyReadOnly, scope, onSave}: {
+    title: string; note?: string; form: ParticipantForm; answers: ParticipantAnswers; missing: readonly string[]; erased?: readonly string[] | null; canEdit: boolean; whyReadOnly?: string; scope: "participant" | "team";
     onSave: (draft: ParticipantAnswers) => Promise<void>;
 }) {
     const [editing, setEditing] = useSessionDraftState(`answers-editing-${scope}`, false, {dirty: () => false});
@@ -145,8 +147,8 @@ export function AnswersCard({title, note, form, answers, missing, canEdit, whyRe
     const action = editable && !editing ? <button type="button" className="ib-btn ib-btn--sm" onClick={() => { setError(""); setEditing(true); }}>{t("participation.form.edit")}</button> : undefined;
     return <Card title={title} note={note} actions={action}>
         {missing.length > 0 && !editing && <p className="event-pp-invite__note"><span className="ib-tag ib-tag--warn">{t("participation.missing.badge")}</span> {t("participation.form.missingNote")}</p>}
-        {editing ? <AnswersForm form={form} saved={answers} fillable={missing} scope={scope} error={error} onCancel={() => setEditing(false)} onSave={save} />
-            : <AnswersRead form={form} answers={answers} missing={missing} />}
+        {editing ? <AnswersForm form={form} saved={answers} fillable={missing} erased={erased ?? []} scope={scope} error={error} onCancel={() => setEditing(false)} onSave={save} />
+            : <AnswersRead form={form} answers={answers} missing={missing} erased={erased ?? []} />}
         {!editable && !editing && whyReadOnly && <p className="event-part__note">{whyReadOnly}</p>}
     </Card>;
 }

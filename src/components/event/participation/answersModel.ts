@@ -30,10 +30,11 @@ export const isEmptyAnswer = (value: ParticipantAnswer | undefined): boolean =>
 export const isChangeable = (field: FormField, fillable: readonly string[]) => !!field.editable || fillable.includes(field.key);
 
 // Visible required fields the person can change and left empty; `key` → error kind.
-export function missingRequired(form: ParticipantForm, answers: ParticipantAnswers, fillable: readonly string[]): string[] {
+// An answer removed after its retention period (`erased`) is not asked again.
+export function missingRequired(form: ParticipantForm, answers: ParticipantAnswers, fillable: readonly string[], erased: readonly string[] = []): string[] {
     const shown = visibleFieldKeys(form.Document.blocks, answers);
     return form.Document.blocks.filter(isFormField)
-        .filter(field => field.required && shown.has(field.key) && isChangeable(field, fillable) && isEmptyAnswer(answers[field.key]))
+        .filter(field => field.required && shown.has(field.key) && isChangeable(field, fillable) && !erased.includes(field.key) && isEmptyAnswer(answers[field.key]))
         .map(field => field.key);
 }
 

@@ -74,6 +74,8 @@ const ownAnswersSchema = z.object({
     Form: participantFormSchema,
     Answers: z.record(z.string(), z.unknown()).nullish().transform(value => (value ?? {}) as ParticipantAnswers),
     Editable: z.boolean(),
+    // ErasedAnswers: questions whose answers were removed after their retention period; they read «deleted» and are not asked again.
+    ErasedAnswers: z.array(z.string()).nullish(),
     // Required fields the organizer asked everyone for and the caller has not filled.
     Missing: z.array(z.string()).nullish(),
     Blocking: z.boolean().optional(),

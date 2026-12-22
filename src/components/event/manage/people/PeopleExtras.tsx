@@ -25,21 +25,21 @@ export function PersonAnswers({eventID, person}: {eventID: string; person: Perso
     const form = useQuery({queryKey: ["event-management-participant-form", eventID], queryFn: () => getManageParticipantForm(eventID), refetchOnWindowFocus: false});
     const fields = formFields(form.data?.Document.blocks);
     if (fields.filter(field => !field.staffOnly).length === 0) return null;
-    return <div className="people-panel__block"><h3>{t("manage.people.panel.answers")}</h3><AnswersList fields={fields} answers={person.answers} /></div>;
+    return <div className="people-panel__block"><h3>{t("manage.people.panel.answers")}</h3><AnswersList fields={fields} answers={person.answers} erased={person.erased} /></div>;
 }
 
 // The staff-only fields of one person: filled by the organisers, never shown to the participant.
 export function PersonStaffFields({eventID, person, canManage, onSaved}: {eventID: string; person: Person; canManage: boolean; onSaved: () => Promise<void>}) {
     const form = useQuery({queryKey: ["event-management-participant-form", eventID], queryFn: () => getManageParticipantForm(eventID), refetchOnWindowFocus: false});
     if (!form.data || !hasStaffFields(form.data)) return null;
-    return <div className="people-panel__block"><StaffFieldsPanel key={person.id} eventID={eventID} scope="participant" subjectID={person.id} form={form.data} answers={person.answers} canManage={canManage} onSaved={onSaved} /></div>;
+    return <div className="people-panel__block"><StaffFieldsPanel key={person.id} eventID={eventID} scope="participant" subjectID={person.id} form={form.data} answers={person.answers} erased={person.erased} canManage={canManage} onSaved={onSaved} /></div>;
 }
 
 // The staff-only fields of one team.
 export function TeamStaffFields({eventID, team, canManage, onSaved}: {eventID: string; team: Team; canManage: boolean; onSaved: () => Promise<void>}) {
     const form = useQuery({queryKey: ["event-management-team-fields", eventID], queryFn: () => getManageTeamFields(eventID), refetchOnWindowFocus: false});
     if (!form.data || !hasStaffFields(form.data)) return null;
-    return <div className="people-panel__block"><StaffFieldsPanel key={team.id} eventID={eventID} scope="team" subjectID={team.id} form={form.data} answers={team.fields} canManage={canManage} onSaved={onSaved} /></div>;
+    return <div className="people-panel__block"><StaffFieldsPanel key={team.id} eventID={eventID} scope="team" subjectID={team.id} form={form.data} answers={team.fields} erased={team.erasedFields} canManage={canManage} onSaved={onSaved} /></div>;
 }
 
 // The result of the team in one line with the link to the results.
@@ -84,7 +84,7 @@ export function TeamEditor({eventID, team, onHidden, onSaved}: {eventID: string;
         <div className="ib-field"><label className="ib-field__label" htmlFor={`team-name-${team.id}`}>{t("manage.people.team.name")}</label>
             <input id={`team-name-${team.id}`} className="ib-input" value={name} minLength={3} maxLength={64} aria-invalid={!!error} onChange={event => {setName(event.target.value); setError("");}} /></div>
         {formQuery.data && fields.length > 0 && <TeamFieldsInputs form={{...formQuery.data, Document: {blocks: formQuery.data.Document.blocks.filter(block => !(isFormField(block) && block.staffOnly))}}}
-            answers={answers} onChange={(key, value) => {setAnswers(current => ({...current, [key]: value})); setError("");}} />}
+            erased={team.erasedFields} answers={answers} onChange={(key, value) => {setAnswers(current => ({...current, [key]: value})); setError("");}} />}
         {error && <p className="ib-field__error" role="alert">{error}</p>}
         <div className="people-acts">
             <EventButton className="ib-btn ib-btn--primary" type="button" saveDirty={dirty} busy={busy} busyLabel={t("common.busy.saving")} disabled={name.trim().length < 3} onClick={() => void save()}>{t("common.save")}</EventButton>
