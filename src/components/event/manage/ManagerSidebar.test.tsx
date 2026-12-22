@@ -114,21 +114,29 @@ describe("participation navigation", () => {
             expect(screen.queryByRole("button", {name: "Аналітика"})).toBeNull();
         });
 
-        it("lists the sections in order and leaves out stands and integrity without the right", () => {
+        it("lists the four pages in order", () => {
             renderAnalytics({Sections: true, Sensitive: false, People: false});
             expect(items()).toEqual([
-                ["Огляд", "/manage/analytics"],
-                ["Учасники", "/manage/analytics/participants"],
+                ["Хід заходу", "/manage/analytics"],
                 ["Завдання", "/manage/analytics/tasks"],
-                ["Прогрес", "/manage/analytics/progress"],
-                ["Комунікації", "/manage/analytics/communications"],
-                ["Звіт", "/manage/analytics/report"],
+                ["Команди", "/manage/analytics/teams"],
+                ["Підсумки", "/manage/analytics/summary"],
             ]);
         });
 
-        it("adds stands for infrastructure events and integrity for the sensitive level", () => {
-            renderAnalytics({Sections: true, Sensitive: true, People: true}, true);
-            expect(items().map(([label]) => label)).toEqual(["Огляд", "Учасники", "Завдання", "Прогрес", "Стенди", "Використання", "Доброчесність", "Комунікації", "Звіт"]);
+        it("keeps integrity beside fair play, for the sensitive level of an analytics viewer only", () => {
+            const challenges = () => {
+                fireEvent.click(screen.getByRole("button", {name: "Завдання"}));
+                return Array.from(document.getElementById("event-manage-group-challenges")!.querySelectorAll("a")).map(link => link.getAttribute("href"));
+            };
+            renderAnalytics({Sections: true, Sensitive: true, People: true});
+            expect(challenges().slice(-2)).toEqual(["/manage/fairplay", "/manage/analytics/integrity"]);
+            cleanup();
+            renderAnalytics({Sections: true, Sensitive: false, People: true});
+            expect(challenges()).not.toContain("/manage/analytics/integrity");
+            cleanup();
+            renderAnalytics({Sections: false, Sensitive: true, People: false});
+            expect(challenges().slice(-1)).toEqual(["/manage/fairplay"]);
         });
     });
 
@@ -167,9 +175,9 @@ describe("participation navigation", () => {
             return Array.from(document.querySelectorAll("a[aria-current=page]")).map(link => link.getAttribute("href"));
         };
         it("marks only the best matching item on a sub-page", () => {
-            expect(current("/manage/analytics/participants")).toEqual(["/manage/analytics/participants"]);
+            expect(current("/manage/analytics/teams")).toEqual(["/manage/analytics/teams"]);
         });
-        it("marks the analytics overview only on its own address", () => {
+        it("marks the first analytics page only on its own address", () => {
             expect(current("/manage/analytics")).toEqual(["/manage/analytics"]);
         });
         it("marks the overview only on /manage", () => {

@@ -58,7 +58,7 @@ describe("RunningBlocks", () => {
         expect(screen.getByText("55 хв без розвʼязків")).toBeTruthy();
         expect(screen.getByText("40 хв без розвʼязків · хибних спроб: 14")).toBeTruthy();
         expect(screen.getByText("17")).toBeTruthy();
-        expect(screen.getByRole("link", {name: "Усі"}).getAttribute("href")).toBe("/manage/analytics/progress");
+        expect(screen.getByRole("link", {name: "Усі"}).getAttribute("href")).toBe("/manage/analytics");
     });
     it("shows a wrong answer that several teams sent, and only with the right to read answers", async () => {
         const answers = [{ChallengeID: ID(5), Name: "Redirect", Answer: "ICE{admin}", Teams: 11, Attempts: 14}];

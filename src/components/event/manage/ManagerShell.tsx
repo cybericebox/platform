@@ -97,7 +97,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
     useEffect(() => {
         if (juryEntry) router.replace(JURY_HOME);
     }, [juryEntry, router]);
-    const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? []) : null;
+    const crumbs = access.data ? managerCrumbs(pathname, pages.data ?? [], event.Participation === 1) : null;
     const section = crumbs ? crumbs[crumbs.length - 1].label : null;
     useEffect(() => {
         onSection?.(section);

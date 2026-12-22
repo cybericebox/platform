@@ -11,7 +11,7 @@ import {managerCrumbs} from "./managerNavigation";
 
 afterEach(cleanup);
 
-// Every page of the menu outside analytics: the file that draws its title and the key it draws it with.
+// Every page of the menu: the file that draws its title and the key it draws it with.
 const pages: Record<string, [string, string]> = {
     "/manage/now": ["now/NowPage.tsx", "manage.now.title"],
     "/manage/settings": ["../../../app/manage/settings/page.tsx", "manage.settings.title"],
@@ -32,6 +32,11 @@ const pages: Record<string, [string, string]> = {
     "/manage/answer-review": ["review/AnswerReview.tsx", "manage.nav.answerReview"],
     "/manage/submissions": ["AttemptsManager.tsx", "manage.journal.title"],
     "/manage/fairplay": ["fairplay/FairPlayPage.tsx", "manage.fairplay.title"],
+    "/manage/analytics": ["analytics/run/AnalyticsRun.tsx", "manage.analytics.run.title"],
+    "/manage/analytics/tasks": ["analytics/tasks/AnalyticsTasks.tsx", "manage.analytics.section.tasks.title"],
+    "/manage/analytics/teams": ["analytics/teams/AnalyticsTeams.tsx", "manage.analytics.teams.title"],
+    "/manage/analytics/summary": ["analytics/AnalyticsSummary.tsx", "manage.analytics.summary.title"],
+    "/manage/analytics/integrity": ["analytics/AnalyticsIntegrity.tsx", "manage.analytics.section.integrity.title"],
     "/manage/content/landing": ["../../../app/manage/content/landing/page.tsx", "manage.content.landing.title"],
     "/manage/results": ["../../../app/manage/results/page.tsx", "manage.results.title"],
     "/manage/results-settings": ["../../../app/manage/results-settings/page.tsx", "manage.nav.resultsSettings"],
@@ -45,8 +50,8 @@ const pages: Record<string, [string, string]> = {
 };
 const ukrainian = uk as Record<string, string>, english = en as Record<string, string>;
 
-function menu(): {href: string; label: string}[] {
-    render(<ManagerSidebar event={{EventID: "e1", Name: "Cup", Participation: 1} as PublicEventInfo} pathname="/manage" pages={[]} pagesError={false} canManage infrastructureAllowed analytics={{Sections: false, Sensitive: true} as never} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
+function menu(participation = 1): {href: string; label: string}[] {
+    render(<ManagerSidebar event={{EventID: "e1", Name: "Cup", Participation: participation} as PublicEventInfo} pathname="/manage" pages={[]} pagesError={false} canManage infrastructureAllowed analytics={{Sections: true, Sensitive: true} as never} onRetryPages={vi.fn()} onNavigate={vi.fn()} />);
     const found: {href: string; label: string}[] = [];
     for (const heading of screen.getAllByRole("button").filter(button => button.hasAttribute("aria-controls"))) {
         if (heading.getAttribute("aria-expanded") === "false") fireEvent.click(heading);
@@ -63,9 +68,14 @@ describe("the names of the panel", () => {
             const [file, key] = pages[href];
             expect(managerCrumbs(href, [])?.at(-1)?.label, href).toBe(label);
             expect(ukrainian[key], href).toBe(label);
-            expect(readFileSync(resolve(__dirname, file), "utf8"), file).toContain(`t("${key}")`);
+            expect(readFileSync(resolve(__dirname, file), "utf8"), file).toMatch(new RegExp(`\\btm?\\("${key.replaceAll(".", "\\.")}"\\)`));
             expect(Object.keys(ukrainian).some(name => name.startsWith("manage.nav.") && ukrainian[name] === label && english[name] === english[key]), `${href} in English`).toBe(true);
         }
+    });
+    it("names the analytics page of an individual event after its people", () => {
+        const label = menu(0).find(item => item.href === "/manage/analytics/teams")?.label;
+        expect(label).toBe(ukrainian["manage.analytics.teams.titleSolo"]);
+        expect(managerCrumbs("/manage/analytics/teams", [], false)?.at(-1)?.label).toBe(label);
     });
     it("repeat in no two items of the menu", () => {
         const labels = menu().map(item => item.label);
