@@ -1,10 +1,14 @@
 "use client"
 
+import { useId, useState } from "react"
 import { ArrowRight } from "lucide-react"
 import { useFormContext, useWatch } from "react-hook-form"
 import { t } from "@/i18n/t"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { checkAnswer } from "@/api/exercises/answerCheck"
+import { exerciseErrorMessage } from "@/lib/exerciseErrors"
 import { FieldLabel } from "@/components/ui/field-label"
 import { RemoveAction } from "@/components/exercises/RemoveAction"
 import { SectionAddButton } from "@/components/exercises/SectionAddButton"
@@ -135,5 +139,38 @@ export function AcceptedSpellings(props: Props) {
       <TextControl path={`${path}.Pattern`} disabled={disabled} mono maxLength={MAX_PATTERN} />
       <FieldError path={`${path}.Pattern`} />
     </div>}
+    {!inherited && !disabled && <SpellingTester answer={answer} />}
+  </div>
+}
+
+/** «Check a spelling»: the server judges it as it will judge a participant's answer. Nothing is saved. */
+function SpellingTester({ answer }: { answer: AnswerFormValues }) {
+  const id = useId()
+  const [value, setValue] = useState("")
+  const [busy, setBusy] = useState(false)
+  // The verdict is about exactly this typed value and these rules: a change of either hides it.
+  const rules = JSON.stringify([answer.Accept, answer.Pattern, answer.IgnoreCase, answer.Trim, value])
+  const [result, setResult] = useState<{ rules: string; match?: boolean; error?: string } | null>(null)
+  const shown = result?.rules === rules ? result : null
+  async function check() {
+    if (busy || !value) return
+    setBusy(true)
+    try {
+      const { Match } = await checkAnswer({ Accept: answer.Accept.filter((item) => item.trim()), Pattern: answer.Pattern, IgnoreCase: answer.IgnoreCase, Trim: answer.Trim, Value: value })
+      setResult({ rules, match: Match })
+    } catch (failure) {
+      setResult({ rules, error: exerciseErrorMessage(failure) })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <div className="space-y-1">
+    <FieldLabel text={t("ed.b.tester.title")} htmlFor={id} help={{ intro: t("ed.b.tester.help"), default: t("ed.b.tester.default") }} />
+    <div className="flex flex-wrap items-center gap-2">
+      <Input id={id} className="min-w-0 flex-1" value={value} autoComplete="off" spellCheck={false} aria-describedby={shown ? `${id}-result` : undefined} aria-invalid={shown?.error ? true : undefined}
+        onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void check() } }} />
+      <Button type="button" variant="outline" size="sm" busy={busy} busyLabel={t("ed.b.tester.checking")} disabled={!value || busy} onClick={() => void check()}>{t("ed.b.tester.check")}</Button>
+    </div>
+    {shown && <p id={`${id}-result`} role="status" className={shown.error ? "text-xs font-medium text-destructive" : "text-xs font-medium"}>{shown.error ?? t(shown.match ? "ed.b.tester.match" : "ed.b.tester.noMatch")}</p>}
   </div>
 }

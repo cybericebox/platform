@@ -538,5 +538,16 @@
   "ed.b.val.correctOne": "Позначте один правильний варіант",
   "ed.b.val.correctMany": "Позначте правильні варіанти, але не всі",
   "ed.b.val.acceptRequired": "Додайте написання або регулярний вираз",
-  "ed.b.block.linkPlaceholder": "https://"
+  "ed.b.block.linkPlaceholder": "https://",
+  "ed.b.tester.title": "Перевірити написання",
+  "ed.b.tester.help": "Введіть відповідь так, як її ввів би учасник: перевірка така сама.",
+  "ed.b.tester.default": "Нічого не зберігається.",
+  "ed.b.tester.check": "Перевірити",
+  "ed.b.tester.checking": "Перевіряємо…",
+  "ed.b.tester.match": "Зараховується",
+  "ed.b.tester.noMatch": "Не зараховується",
+  "ed.b.block.alt": "Опис зображення",
+  "ed.b.block.imageType": "Потрібне зображення PNG, JPEG або WebP",
+  "ed.b.block.videoType": "Потрібне відео MP4 або WebM",
+  "ed.b.block.tooBig": "Файл понад {max} МБ"
 }

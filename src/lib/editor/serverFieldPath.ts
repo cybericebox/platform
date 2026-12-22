@@ -36,6 +36,15 @@ function segments(field: string): Segment[] | null {
   return out
 }
 
+/** `options[n]` and its likes: the text of that row (the left side of a pair) holds the message. */
+function answerPath(list: string, index: Segment | undefined, key: Segment | undefined): Segment[] {
+  const path: Segment[] = ["Check", "Answer", pascal(list)]
+  if (typeof index !== "number") return path
+  const row = list === "pairs" ? "Left" : list === "accept" ? undefined : "Text"
+  const leaf = typeof key === "string" ? pascal(key) : row
+  return leaf === undefined ? [...path, index] : [...path, index, leaf]
+}
+
 /** Path below a task (`Check.State.Conditions.2.Port.Port`), or null. */
 export function taskFieldPath(field: string): Segment[] | null {
   const parts = segments(field)
@@ -48,7 +57,7 @@ export function taskFieldPath(field: string): Segment[] | null {
     if (typeof rest[0] !== "number") return ["Content"]
     const key = rest[1] === undefined ? undefined : String(rest[1])
     if (key === undefined) return ["Content", rest[0]]
-    if (key === "file_id") return ["Content", rest[0], "FileID"]
+    if (key === "file_id" || key === "file") return ["Content", rest[0], "FileID"]
     return ["Content", rest[0], key === "video_id" || key === "provider" || key === "id" ? "Url" : pascal(key)]
   }
   // `hints[N].text`, N from 1 on the wire
@@ -56,7 +65,7 @@ export function taskFieldPath(field: string): Segment[] | null {
   if (head !== "check") return null
   if (rest[0] === "reviewed") return ["Check", "Answer"]
   if (rest[0] === "answer") return rest.length === 1 ? ["Check", "Answer"]
-    : ["Check", "Answer", pascal(String(rest[1])), ...(typeof rest[2] === "number" ? [rest[2], ...(typeof rest[3] === "string" ? [pascal(rest[3])] : [])] : [])]
+    : answerPath(String(rest[1]), rest[2], rest[3])
   if (rest[0] !== "state") return null
   if (rest[1] === "conditions") {
     const index = rest[2]

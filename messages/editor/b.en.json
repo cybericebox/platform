@@ -538,5 +538,16 @@
   "ed.b.val.correctOne": "Mark one right option",
   "ed.b.val.correctMany": "Mark the right options, but not all of them",
   "ed.b.val.acceptRequired": "Add a spelling or a regular expression",
-  "ed.b.block.linkPlaceholder": "https://"
+  "ed.b.block.linkPlaceholder": "https://",
+  "ed.b.tester.title": "Try a spelling",
+  "ed.b.tester.help": "Type an answer the way a participant would: it is judged the same way.",
+  "ed.b.tester.default": "Nothing is saved.",
+  "ed.b.tester.check": "Check",
+  "ed.b.tester.checking": "Checking…",
+  "ed.b.tester.match": "Accepted",
+  "ed.b.tester.noMatch": "Not accepted",
+  "ed.b.block.alt": "Picture description",
+  "ed.b.block.imageType": "Choose a PNG, JPEG or WebP picture",
+  "ed.b.block.videoType": "Choose an MP4 or WebM video",
+  "ed.b.block.tooBig": "The file is over {max} MB"
 }

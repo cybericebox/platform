@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest"
-import { fireEvent, screen } from "@testing-library/react"
+import { fireEvent, screen, waitFor } from "@testing-library/react"
+
+const api = vi.hoisted(() => ({ upload: vi.fn(), check: vi.fn() }))
+vi.mock("@/api/exercises/files", async (original) => ({ ...await original<typeof import("@/api/exercises/files")>(), uploadExerciseAttachment: api.upload }))
+vi.mock("@/api/exercises/answerCheck", () => ({ checkAnswer: api.check }))
 
 vi.mock("@/i18n/t", () => ({ t: (key: string, vars?: Record<string, unknown>) => (vars ? `${key}${JSON.stringify(vars)}` : key) }))
 vi.mock("@/api/exercises/flagPolicy", () => ({ getFlagPolicy: () => Promise.resolve({ WarningBits: 20, RandomBits: 64, RandomHexLength: 16 }) }))
@@ -39,5 +43,39 @@ describe("a choice", () => {
     fireEvent.click(rights[0])
     fireEvent.click(rights[1])
     expect(values().Variants[0].Tasks[0].Check.Answer.Options.map((option) => option.Correct)).toEqual([false, true])
+  })
+})
+
+describe("a picture of the theory", () => {
+  it("refuses another kind of file before it goes up, and shows the stored one from the API", async () => {
+    api.upload.mockResolvedValue({ FileID: "f1", Name: "arp.png", Size: 1 })
+    const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    addTheory()
+    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.block.add" }), { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.block.image" }))
+    const input = screen.getByTestId("block-file-input")
+    fireEvent.change(input, { target: { files: [new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })] } })
+    expect(screen.getByRole("alert")).toHaveTextContent("ed.b.block.imageType")
+    expect(api.upload).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { files: [new File(["png"], "arp.png", { type: "image/png" })] } })
+    await waitFor(() => expect(values().Variants[0].Tasks[1].Content[0].FileID).toBe("f1"))
+    expect(document.querySelector("img[src$='/api/exercises/files/f1/inline']")).not.toBeNull()
+  })
+})
+
+describe("trying a spelling", () => {
+  it("asks the server with the unsaved rules and hides the verdict once the answer changes", async () => {
+    api.check.mockResolvedValue({ Match: true })
+    renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }] })
+    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.check.kindAria" }), { button: 0, ctrlKey: false })
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "ed.b.kind.text" }))
+    fireEvent.change(screen.getByRole("textbox", { name: 'ed.b.accept.item{"n":1}' }), { target: { value: "ARP" } })
+    const field = screen.getByLabelText("ed.b.tester.title")
+    fireEvent.change(field, { target: { value: "arp" } })
+    fireEvent.click(screen.getByRole("button", { name: "ed.b.tester.check" }))
+    expect(await screen.findByText("ed.b.tester.match")).toBeInTheDocument()
+    expect(api.check).toHaveBeenCalledWith({ Accept: ["ARP"], Pattern: "", IgnoreCase: false, Trim: true, Value: "arp" })
+    fireEvent.change(field, { target: { value: "rarp" } })
+    expect(screen.queryByText("ed.b.tester.match")).toBeNull()
   })
 })

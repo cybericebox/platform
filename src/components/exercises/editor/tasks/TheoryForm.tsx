@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { FieldLabel } from "@/components/ui/field-label"
 import { Spinner } from "@/components/ui/spinner"
 import { RemoveAction } from "@/components/exercises/RemoveAction"
-import { uploadExerciseAttachment } from "@/api/exercises/files"
+import { exerciseInlineURL, uploadExerciseAttachment } from "@/api/exercises/files"
 import { MAX_CONTENT_BLOCKS, type ContentType } from "@/api/exercises/model"
 import { emptyBlock, parseVideoLink } from "@/lib/editor/content"
 import { exerciseErrorMessage } from "@/lib/exerciseErrors"
@@ -24,8 +24,13 @@ import { Separator } from "./Separator"
 import { Field, TextControl } from "./fields"
 import { setSharedTaskValue, updateSharedTask } from "./taskShared"
 
-/** The block kinds the author can add; pictures and uploaded films wait for the server to show them inline. */
-const ADDABLE: ContentType[] = ["text", "embed", "file"]
+const ADDABLE: ContentType[] = ["text", "image", "video", "embed", "file"]
+
+/** What the server takes as a picture or a film of a theory task (it looks at the content, not the name). */
+export const MEDIA = {
+  image: { accept: ["image/png", "image/jpeg", "image/webp"], max: 5 * 1024 * 1024 },
+  video: { accept: ["video/mp4", "video/webm"], max: 50 * 1024 * 1024 },
+} as const
 
 /** “Theory”: a name, the content in blocks, files and what it opens after. Nothing is answered. */
 export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; taskIndex: number }) {
@@ -88,7 +93,17 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
               <FileBlock name={block.Name} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID, Name: file.Name } : item)))} />
               <FieldError path={`${at}.FileID`} />
             </>}
-            {(block.Type === "image" || block.Type === "video") && <p className="break-all text-sm text-muted-foreground">{block.Alt || block.Title || block.FileID}</p>}
+            {(block.Type === "image" || block.Type === "video") && <>
+              {block.FileID && (block.Type === "image"
+                // eslint-disable-next-line @next/next/no-img-element -- a stored file of the API, not a static asset.
+                ? <img src={exerciseInlineURL(block.FileID)} alt={block.Alt} className="max-h-64 max-w-full rounded-md border border-border" />
+                : <video src={exerciseInlineURL(block.FileID)} controls preload="metadata" className="max-h-64 w-full rounded-md border border-border" />)}
+              <FileBlock name="" picked={Boolean(block.FileID)} media={MEDIA[block.Type]} disabled={lock} onFile={(file) => change((list) => list.map((item, i) => (i === index ? { ...item, FileID: file.FileID } : item)))} />
+              <FieldError path={`${at}.FileID`} />
+              {block.Type === "image"
+                ? <Field path={`${at}.Alt`} label={t("ed.b.block.alt")}><TextControl path={`${at}.Alt`} ariaLabel={t("ed.b.block.alt")} disabled={lock} maxLength={200} onValue={(value) => setSharedTaskValue(form, taskIndex, `Content.${index}.Alt`, value)} /></Field>
+                : <Field path={`${at}.Title`} label={t("ed.b.block.title")}><TextControl path={`${at}.Title`} ariaLabel={t("ed.b.block.title")} disabled={lock} maxLength={120} onValue={(value) => setSharedTaskValue(form, taskIndex, `Content.${index}.Title`, value)} /></Field>}
+            </>}
           </div>
         })}
       </div>
@@ -106,7 +121,7 @@ export function TheoryForm({ variantIndex, taskIndex }: { variantIndex: number; 
   </div>
 }
 
-function FileBlock({ name, disabled, onFile }: { name: string; disabled: boolean; onFile: (file: { FileID: string; Name: string }) => void }) {
+function FileBlock({ name, picked: has = Boolean(name), media, disabled, onFile }: { name: string; picked?: boolean; media?: (typeof MEDIA)[keyof typeof MEDIA]; disabled: boolean; onFile: (file: { FileID: string; Name: string }) => void }) {
   const exerciseId = useExerciseId()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<number | null>(null)
@@ -115,8 +130,11 @@ function FileBlock({ name, disabled, onFile }: { name: string; disabled: boolean
     const file = event.target.files?.[0]
     event.target.value = ""
     if (!file) return
-    setBusy(0)
     setError("")
+    // Refused before the bytes go up; the server checks the content again on save.
+    if (media && !(media.accept as readonly string[]).includes(file.type)) return setError(t(media === MEDIA.image ? "ed.b.block.imageType" : "ed.b.block.videoType"))
+    if (media && file.size > media.max) return setError(t("ed.b.block.tooBig", { max: media.max / 1024 / 1024 }))
+    setBusy(0)
     try {
       onFile(await uploadExerciseAttachment(exerciseId, file, setBusy))
     } catch (failure) {
@@ -129,9 +147,9 @@ function FileBlock({ name, disabled, onFile }: { name: string; disabled: boolean
     <div className="flex flex-wrap items-center gap-2">
       {name && <span className="min-w-0 break-all text-sm">{name}</span>}
       {!disabled && <>
-        <input ref={input} type="file" className="hidden" data-testid="block-file-input" onChange={picked} />
+        <input ref={input} type="file" className="hidden" data-testid="block-file-input" accept={media?.accept.join(",")} onChange={picked} />
         <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => input.current?.click()}>
-          {busy !== null ? <><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</> : <><Upload aria-hidden="true" className="mr-1 h-4 w-4" />{t(name ? "ed.b.block.replaceFile" : "ed.b.block.pickFile")}</>}
+          {busy !== null ? <><Spinner size="sm" />{t("admin.exFiles.uploadingProgress", { percent: busy })}</> : <><Upload aria-hidden="true" className="mr-1 h-4 w-4" />{t(has ? "ed.b.block.replaceFile" : "ed.b.block.pickFile")}</>}
         </Button>
       </>}
     </div>
