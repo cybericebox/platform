@@ -25,7 +25,8 @@ export const participantSchema = z.object({
     LastSeenAt: z.string().nullish().transform(value => value ?? null),
     LastLabAt: z.string().nullish().transform(value => value ?? null),
 });
-const countsSchema = z.object({Participants: z.number().int(), Applications: z.number().int(), Invitations: z.number().int()});
+// NotRegistered: invited, the account is not created yet; MailFailed: the letter did not go out.
+const countsSchema = z.object({Participants: z.number().int(), Applications: z.number().int(), Invitations: z.number().int(), NotRegistered: z.number().int().default(0), MailFailed: z.number().int().default(0)});
 const pageSchema = z.object({Items: z.array(participantSchema), Total: z.number().int(), NextCursor: id.optional(), Counts: countsSchema.optional()});
 export type ManageParticipant = z.infer<typeof participantSchema>;
 export type ManageParticipantsPage = z.infer<typeof pageSchema>;

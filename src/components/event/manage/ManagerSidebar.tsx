@@ -19,6 +19,7 @@ import {
   Target,
   UserSearch,
   CalendarDays,
+  Clock,
   ChartNoAxesCombined,
   ClipboardList,
   Gauge,
@@ -67,6 +68,7 @@ type Group = {id: string; label: string; icon: LucideIcon; items: Item[]};
 // Pause: return it to the navigation once an event pause mechanism exists.
 const groups: Group[] = [
     {id: "event", label: t("manage.nav.group.event"), icon: Flag, items: [
+        {href: "/manage/now", label: t("manage.nav.now"), icon: Clock},
         {href: "/manage/settings", label: t("manage.nav.settings"), icon: Settings2},
         {href: "/manage/appearance", label: t("manage.nav.appearance"), icon: Palette},
         {href: "/manage/participation-settings", label: t("manage.nav.participationSettings"), icon: UsersRound},
