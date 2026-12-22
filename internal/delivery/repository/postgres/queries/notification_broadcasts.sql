@@ -17,7 +17,16 @@ SELECT b.*,
         WHERE d.broadcast_id = b.id
           AND d.status = 'done'
           AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                          WHERE t.dispatch_id = d.id AND t.status = 'error'))::bigint AS sent_count
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> ''))::bigint AS sent_count,
+       (SELECT count(*) FROM notification_dispatches d
+        WHERE d.broadcast_id = b.id
+          AND d.status = 'done'
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> ''))::bigint AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -30,7 +39,8 @@ SELECT b.*,
        COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email, '')::text AS created_by_name,
        COALESCE(e.name, '')::text                                                          AS event_name,
        c.failed::bigint                                                                    AS failed_count,
-       c.sent::bigint                                                                      AS sent_count
+       c.sent::bigint                                                                      AS sent_count,
+       c.skipped::bigint                                                                   AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -39,7 +49,15 @@ LEFT JOIN LATERAL (
                                           WHERE t.dispatch_id = d.id AND t.status = 'error'))      AS failed,
            count(*) FILTER (WHERE d.status = 'done'
                               AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                                              WHERE t.dispatch_id = d.id AND t.status = 'error')) AS sent
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> '')) AS sent,
+           -- A target that is done with a text was deliberately not sent (a reserved domain, a deleted event).
+           count(*) FILTER (WHERE d.status = 'done'
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                          WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> '')) AS skipped
     FROM notification_dispatches d
     WHERE d.broadcast_id = b.id) c ON true
 WHERE (sqlc.arg(scope_filter)::text = ''

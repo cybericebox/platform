@@ -296,12 +296,11 @@ func (u *EventUseCase) AnswerFairPlayReport(ctx context.Context, eventID, report
 		return FairPlayReportView{}, err
 	}
 	if tx.signalPublishers != nil {
-		if marked, markErr := txRepo.MarkFairPlayReportNotified(txCtx, postgres.MarkFairPlayReportNotifiedParams{ID: reportID, Now: pgtype.Timestamptz{Time: now, Valid: true}}); markErr != nil {
-			return FairPlayReportView{}, model.ErrPlatform.WithError(markErr).WithMessage("Failed to mark the report as told").Err()
-		} else if marked > 0 {
-			if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayAnswer, []uuid.UUID{r.TeamID}, nil, answer, by); err != nil {
-				return FairPlayReportView{}, err
-			}
+		mark := func() (int64, error) {
+			return txRepo.MarkFairPlayReportNotified(txCtx, postgres.MarkFairPlayReportNotifiedParams{ID: reportID, Now: pgtype.Timestamptz{Time: now, Valid: true}})
+		}
+		if err = tx.queueFairPlayNotice(txCtx, txRepo, eventID, signalModel.TypeParticipantFairPlayAnswer, []uuid.UUID{r.TeamID}, nil, answer, by, mark); err != nil {
+			return FairPlayReportView{}, err
 		}
 	}
 	if err = unit.Save(); err != nil {

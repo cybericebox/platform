@@ -163,19 +163,32 @@ func TestBroadcast_DispatchesLinkAndCounters(t *testing.T) {
 	rtExec(t, db, `INSERT INTO notification_dispatch_targets (dispatch_id, channel, status) VALUES ($1, 'email', 'done'), ($2, 'email', 'error')`, da, db2)
 	rtExec(t, db, `UPDATE notification_dispatch_targets SET error = 'mailbox full' WHERE dispatch_id = $1`, db2)
 
+	// c's letter was deliberately not sent (a reserved domain): done with the reason, neither sent nor failed.
+	c := mustSeedUser(t, db, "bc-link-c@test.test")
+	dc := uuid.Must(uuid.NewV7())
+	if err := dispatches.CreateForBroadcast(ctx, dc, "broadcast", c, nil, &bc.ID); err != nil {
+		t.Fatal(err)
+	}
+	rtExec(t, db, `UPDATE notification_dispatches SET status = 'done' WHERE id = $1`, dc)
+	rtExec(t, db, `INSERT INTO notification_dispatch_targets (dispatch_id, channel, status, error) VALUES ($1, 'email', 'done', 'skipped')`, dc)
+
 	got, err := repo.Get(ctx, bc.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SentCount != 1 || got.FailedCount != 1 || got.Status != broadcastModel.StatusSending {
-		t.Fatalf("counters = sent %d failed %d status %s", got.SentCount, got.FailedCount, got.Status)
+	if got.SentCount != 1 || got.FailedCount != 1 || got.SkippedCount != 1 || got.Status != broadcastModel.StatusSending {
+		t.Fatalf("counters = sent %d failed %d skipped %d status %s", got.SentCount, got.FailedCount, got.SkippedCount, got.Status)
+	}
+	list, err := repo.List(ctx, broadcastModel.ListFilter{Limit: 10})
+	if err != nil || len(list) != 1 || list[0].SentCount != 1 || list[0].FailedCount != 1 || list[0].SkippedCount != 1 {
+		t.Fatalf("history counters = %+v err %v", list, err)
 	}
 	queued, err := repo.QueuedUserIDs(ctx, bc.ID)
 	if err != nil || !queued[a] || !queued[b] {
 		t.Fatalf("queued = %v err %v", queued, err)
 	}
 	deliveries, err := repo.Deliveries(ctx, bc.ID, "", 10, 0)
-	if err != nil || len(deliveries) != 2 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
+	if err != nil || len(deliveries) != 3 || deliveries[0].TargetStatus != "error" || deliveries[0].Error != "mailbox full" {
 		t.Fatalf("deliveries = %+v err %v (failures must come first)", deliveries, err)
 	}
 	info, err := dispatches.Get(ctx, da)

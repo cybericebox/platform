@@ -27,7 +27,7 @@ type NotificationSubscriptionView struct {
 	// Config holds the per-signal options, e.g. days_before_start.
 	Config json.RawMessage
 	Source string
-	// Required marks invitation emails: always sent, not switchable (M3).
+	// Required marks what is always sent and cannot be switched: the invitation email (M3) and the bell of a jury message.
 	Required bool
 }
 
@@ -69,6 +69,9 @@ func (u *EventUseCase) ListNotificationSubscriptions(ctx context.Context, eventI
 			}
 			view.Enabled, view.Required = true, true
 		}
+		if notificationTypes.IsRequiredInApp(typ) && item.Channel == string(notificationTypes.NotificationChannelInApp) {
+			view.Enabled, view.Required = true, true
+		}
 		out = append(out, view)
 	}
 	return out, nil
@@ -88,6 +91,9 @@ func (u *EventUseCase) UpsertNotificationSubscription(ctx context.Context, event
 		return NotificationSubscriptionView{}, eventModel.ErrEventLifecycleInvalid.WithMessage("Notification type is not configurable per event").Err()
 	}
 	if notificationTypes.IsRequiredEmail(notificationTypes.NotificationType(in.SignalType)) {
+		return NotificationSubscriptionView{}, mailModel.ErrRequiredNotification.Err()
+	}
+	if notificationTypes.IsRequiredInApp(notificationTypes.NotificationType(in.SignalType)) && in.Channel == string(notificationTypes.NotificationChannelInApp) {
 		return NotificationSubscriptionView{}, mailModel.ErrRequiredNotification.Err()
 	}
 	if !notificationTypes.Supports(notificationTypes.NotificationType(in.SignalType), notificationTypes.NotificationChannel(in.Channel)) {

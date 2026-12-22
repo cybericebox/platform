@@ -172,7 +172,16 @@ SELECT b.id, b.scope_event_id, b.created_by, b.channels, b.subject, b.preheader,
         WHERE d.broadcast_id = b.id
           AND d.status = 'done'
           AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                          WHERE t.dispatch_id = d.id AND t.status = 'error'))::bigint AS sent_count
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> ''))::bigint AS sent_count,
+       (SELECT count(*) FROM notification_dispatches d
+        WHERE d.broadcast_id = b.id
+          AND d.status = 'done'
+          AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                          WHERE t.dispatch_id = d.id AND t.status = 'error')
+          AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                      WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> ''))::bigint AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -200,6 +209,7 @@ type GetNotificationBroadcastRow struct {
 	EventName      string             `json:"event_name"`
 	FailedCount    int64              `json:"failed_count"`
 	SentCount      int64              `json:"sent_count"`
+	SkippedCount   int64              `json:"skipped_count"`
 }
 
 func (q *Queries) GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (GetNotificationBroadcastRow, error) {
@@ -226,6 +236,7 @@ func (q *Queries) GetNotificationBroadcast(ctx context.Context, id uuid.UUID) (G
 		&i.EventName,
 		&i.FailedCount,
 		&i.SentCount,
+		&i.SkippedCount,
 	)
 	return i, err
 }
@@ -404,7 +415,8 @@ SELECT b.id, b.scope_event_id, b.created_by, b.channels, b.subject, b.preheader,
        COALESCE(NULLIF(btrim(u.first_name || ' ' || u.last_name), ''), u.email, '')::text AS created_by_name,
        COALESCE(e.name, '')::text                                                          AS event_name,
        c.failed::bigint                                                                    AS failed_count,
-       c.sent::bigint                                                                      AS sent_count
+       c.sent::bigint                                                                      AS sent_count,
+       c.skipped::bigint                                                                   AS skipped_count
 FROM notification_broadcasts b
 LEFT JOIN users u ON u.id = b.created_by
 LEFT JOIN events e ON e.id = b.scope_event_id
@@ -413,7 +425,15 @@ LEFT JOIN LATERAL (
                                           WHERE t.dispatch_id = d.id AND t.status = 'error'))      AS failed,
            count(*) FILTER (WHERE d.status = 'done'
                               AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
-                                              WHERE t.dispatch_id = d.id AND t.status = 'error')) AS sent
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> '')) AS sent,
+           -- A target that is done with a text was deliberately not sent (a reserved domain, a deleted event).
+           count(*) FILTER (WHERE d.status = 'done'
+                              AND NOT EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                              WHERE t.dispatch_id = d.id AND t.status = 'error')
+                              AND EXISTS (SELECT 1 FROM notification_dispatch_targets t
+                                          WHERE t.dispatch_id = d.id AND t.status = 'done' AND t.error <> '')) AS skipped
     FROM notification_dispatches d
     WHERE d.broadcast_id = b.id) c ON true
 WHERE ($1::text = ''
@@ -481,6 +501,7 @@ type ListNotificationBroadcastsRow struct {
 	EventName      string             `json:"event_name"`
 	FailedCount    int64              `json:"failed_count"`
 	SentCount      int64              `json:"sent_count"`
+	SkippedCount   int64              `json:"skipped_count"`
 }
 
 // scope_filter: ” = every scope, 'platform' = platform broadcasts only,
@@ -524,6 +545,7 @@ func (q *Queries) ListNotificationBroadcasts(ctx context.Context, arg ListNotifi
 			&i.EventName,
 			&i.FailedCount,
 			&i.SentCount,
+			&i.SkippedCount,
 		); err != nil {
 			return nil, err
 		}

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+#MISE description="Fail when the committed sqlc code or mocks differ from a fresh generation (fix: mise run sqlc, then go generate of the package)"
+# Writes nothing into the tree. Needs no database; the modules of go.mod must be downloaded, as for a build.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+export GOWORK=off
+
+(cd internal/delivery/repository/postgres && sqlc diff) || {
+  echo "the sqlc code is stale: run 'mise run sqlc' and commit the result" >&2
+  exit 1
+}
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+# Every mockgen directive of the repository, so a new mock is checked without touching this file.
+found=0
+stale=0
+while IFS=: read -r source directive; do
+  found=1
+  args="${directive#//go:generate go run go.uber.org/mock/mockgen }"
+  destination="${args#*-destination }"
+  destination="${destination%% *}"
+  dir="$(dirname "$source")"
+  fresh="$tmp/$dir/$destination"
+  # shellcheck disable=SC2086 # the arguments of the directive are words
+  # mockgen logs a note about a destination outside the module on every run: show its output only when it fails.
+  (cd "$dir" && go run go.uber.org/mock/mockgen ${args/"$destination"/"$fresh"}) 2>"$tmp/log" || {
+    cat "$tmp/log" >&2
+    exit 1
+  }
+  # The header repeats the command, which names the destination.
+  if ! diff -u -I '^//.*mockgen ' "$dir/$destination" "$fresh"; then
+    echo "$dir/$destination is stale: run 'go generate ./$dir' and commit the result" >&2
+    stale=1
+  fi
+done < <(git grep '^//go:generate go run go.uber.org/mock/mockgen ' -- '*.go')
+
+if [ "$found" = 0 ]; then
+  echo "no mockgen directive found" >&2
+  exit 1
+fi
+exit "$stale"

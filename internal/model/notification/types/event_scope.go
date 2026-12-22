@@ -1,6 +1,10 @@
 package notificationTypes
 
-import signalModel "github.com/cybericebox/backend/internal/model/signal"
+import (
+	"slices"
+
+	signalModel "github.com/cybericebox/backend/internal/model/signal"
+)
 
 // eventScopedSignals are the participant-facing signals an Event may list,
 // preview and override. Everything else (account flows, manager assignment,
@@ -47,6 +51,17 @@ func IsRequiredEmail(t NotificationType) bool {
 		}
 	}
 	return false
+}
+
+// requiredInAppSignals are messages of the jury to a team: they always reach the bell. The letter follows the usual rules.
+var requiredInAppSignals = []signalModel.Type{
+	signalModel.TypeParticipantFairPlayDecision,
+	signalModel.TypeParticipantFairPlayAnswer,
+}
+
+// IsRequiredInApp reports whether the in-app copy of t cannot be switched off.
+func IsRequiredInApp(t NotificationType) bool {
+	return slices.Contains(requiredInAppSignals, signalModel.Type(t))
 }
 
 // EventScopedTypes returns the notification types an Event may list, preview

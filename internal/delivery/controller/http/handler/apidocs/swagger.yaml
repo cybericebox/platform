@@ -3930,7 +3930,8 @@ definitions:
       Enabled:
         type: boolean
       Required:
-        description: 'Required: invitation email, always sent; PUT is rejected (72103).'
+        description: 'Required: always sent (the invitation email, the bell of a jury
+          message); PUT is rejected (72103).'
         type: boolean
       SignalType:
         type: string
@@ -14727,6 +14728,10 @@ definitions:
       ScopeEventID:
         type: string
       SentCount:
+        type: integer
+      SkippedCount:
+        description: 'SkippedCount: recipients whose message was deliberately not
+          sent (a reserved domain); not in SentCount.'
         type: integer
       Status:
         type: string
