@@ -110,7 +110,7 @@ VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(rule), sqlc.arg(level), sqlc.
 -- name: RefreshFairPlayCase :exec
 -- An open case is refreshed; a withdrawn one whose facts came back is open again. A decided case is never touched.
 UPDATE fair_play_cases
-SET level = sqlc.arg(level), updated_at = sqlc.arg(now), status = 'open'
+SET level = sqlc.arg(level), updated_at = sqlc.arg(now), status = 'open', texts_erased_at = NULL
 WHERE id = sqlc.arg(id) AND status IN ('open', 'withdrawn');
 
 -- name: WithdrawFairPlayCases :execrows
@@ -154,7 +154,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: GetFairPlayCase :one
 SELECT c.id, c.event_id, c.rule, c.level, c.case_key, c.status, c.sequence, c.previous_case_id, c.opened_at, c.updated_at, c.outcome, c.outcome_reason,
-       c.decided_by, c.decided_at, c.team_message, c.team_notified_at,
+       c.decided_by, c.decided_at, c.team_message, c.team_notified_at, c.texts_erased_at,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ct.team_id, 'role', ct.role,
                                                      'name', event_team_public_name(t.individual, t.event_id, t.captain_id, t.name))
                                  ORDER BY ct.role DESC, ct.team_id)
@@ -221,6 +221,7 @@ SET outcome        = sqlc.arg(outcome),
     decided_at     = sqlc.arg(now),
     updated_at     = sqlc.arg(now),
     team_message   = sqlc.arg(team_message),
-    team_notified_at = NULL
+    team_notified_at = NULL,
+    texts_erased_at = NULL
 WHERE id = sqlc.arg(id) AND event_id = sqlc.arg(event_id) AND status = 'decided'
 RETURNING id;

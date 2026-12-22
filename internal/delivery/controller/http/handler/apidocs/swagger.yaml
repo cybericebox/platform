@@ -3192,6 +3192,11 @@ definitions:
         items:
           $ref: '#/definitions/event.fairPlayTeamResponse'
         type: array
+      TextsErased:
+        description: |-
+          TextsErased: the retention period is over; Reason, TeamMessage, the Reason of every decision and the Payload of
+          every fact are empty.
+        type: boolean
       UpdatedAt:
         type: string
     type: object

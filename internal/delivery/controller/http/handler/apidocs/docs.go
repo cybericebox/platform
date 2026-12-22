@@ -39131,6 +39131,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.fairPlayTeamResponse"
                     }
                 },
+                "TextsErased": {
+                    "description": "TextsErased: the retention period is over; Reason, TeamMessage, the Reason of every decision and the Payload of\nevery fact are empty.",
+                    "type": "boolean"
+                },
                 "UpdatedAt": {
                     "type": "string"
                 }

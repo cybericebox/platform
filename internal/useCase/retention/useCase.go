@@ -71,6 +71,11 @@ type (
 		PurgeExpiredEventInvitations(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
 		PurgeExpiredEventSignInCodes(ctx context.Context, expiredBefore time.Time, batchSize int32) (int64, error)
 		PurgeEventSignInFailures(ctx context.Context, createdBefore time.Time, batchSize int32) (int64, error)
+		EraseFairPlayCaseTexts(ctx context.Context, cut retentionModel.Cutoffs, now time.Time, batchSize int32) (int64, error)
+		EraseFairPlayReportTexts(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseDeletedAuthorsReportBodies(ctx context.Context, batchSize int32) (int64, error)
+		DeleteOldFairPlayNotifications(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
+		EraseFairPlaySignalMessages(ctx context.Context, cut retentionModel.Cutoffs, batchSize int32) (int64, error)
 		PurgeFairplayScanState(ctx context.Context, finishedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffLetterAttempts(ctx context.Context, attemptedBefore time.Time, batchSize int32) (int64, error)
 		PurgeStaffInvitations(ctx context.Context, endedBefore time.Time, batchSize int32) (int64, error)
@@ -168,6 +173,22 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 	})
 	fairplayAddresses := step(func(ctx context.Context) (int64, error) {
 		return u.store.PurgeFairplayAddresses(ctx, cut.ClientAddressesBefore, batch)
+	})
+	// Fair play: the texts and facts, with their copies, go as long after the event as sensitive answers do.
+	fairPlayCases := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlayCaseTexts(ctx, cut, started, batch)
+	})
+	fairPlayReports := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlayReportTexts(ctx, cut, batch)
+	})
+	authorBodies := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseDeletedAuthorsReportBodies(ctx, batch)
+	})
+	fairPlayNotices := step(func(ctx context.Context) (int64, error) {
+		return u.store.DeleteOldFairPlayNotifications(ctx, cut, batch)
+	})
+	fairPlaySignals := step(func(ctx context.Context) (int64, error) {
+		return u.store.EraseFairPlaySignalMessages(ctx, cut, batch)
 	})
 	// The bookkeeping of the scan goes once nothing it read is left.
 	fairplayScans := step(func(ctx context.Context) (int64, error) {
@@ -280,6 +301,11 @@ func (u *RetentionUseCase) EnforceDataRetention(ctx context.Context) error {
 		Int64("lab_client_addresses", labAddresses).
 		Int64("fairplay_address_rows", fairplayAddresses).
 		Int64("fairplay_scan_states", fairplayScans).
+		Int64("fair_play_cases_erased", fairPlayCases).
+		Int64("fair_play_reports_erased", fairPlayReports).
+		Int64("fair_play_report_bodies_of_deleted", authorBodies).
+		Int64("fair_play_notifications", fairPlayNotices).
+		Int64("fair_play_signal_messages", fairPlaySignals).
 		Int64("event_sign_in_codes", entryCodes).
 		Int64("event_sign_in_failures", entryFailures).
 		Int64("lab_observations", labObservations).

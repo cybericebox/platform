@@ -281,9 +281,11 @@ type FairPlayCaseFactView struct {
 // FairPlayCaseDetailView is the page of a case.
 type FairPlayCaseDetailView struct {
 	FairPlayCaseView
-	Reason         string
-	DecidedBy      *uuid.UUID
-	TeamMessage    string
+	Reason      string
+	DecidedBy   *uuid.UUID
+	TeamMessage string
+	// TextsErased: the retention job erased the reason, the messages and the facts.
+	TextsErased    bool
 	TeamNotifiedAt *time.Time
 	Facts          []FairPlayCaseFactView
 	// Decisions is the history: the first decision and every revision, oldest first.
@@ -402,7 +404,7 @@ func (u *EventUseCase) GetFairPlayCase(ctx context.Context, eventID, caseID uuid
 	view := FairPlayCaseDetailView{
 		FairPlayCaseView: FairPlayCaseView{ID: r.ID, Rule: r.Rule, Level: r.Level, Status: r.Status, Sequence: int(r.Sequence), PreviousID: nullableUUID(r.PreviousCaseID), OpenedAt: r.OpenedAt, UpdatedAt: r.UpdatedAt,
 			Outcome: intPtr(r.Outcome), DecidedAt: timePtr(r.DecidedAt), Teams: teams, FactCount: len(facts)},
-		Reason: r.OutcomeReason, TeamMessage: r.TeamMessage, TeamNotifiedAt: timePtr(r.TeamNotifiedAt), Facts: facts, Decisions: decisions,
+		Reason: r.OutcomeReason, TeamMessage: r.TeamMessage, TextsErased: r.TextsErasedAt.Valid, TeamNotifiedAt: timePtr(r.TeamNotifiedAt), Facts: facts, Decisions: decisions,
 	}
 	if r.DecidedBy.Valid {
 		by := r.DecidedBy.UUID
