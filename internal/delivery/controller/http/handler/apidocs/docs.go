@@ -36791,6 +36791,11 @@ const docTemplate = `{
                 "OpenMode": {
                     "type": "integer"
                 },
+                "OpenedAt": {
+                    "description": "OpenedAt is the moment the button of the big task was pressed (by the clock of the database); null until then.",
+                    "type": "string",
+                    "x-nullable": true
+                },
                 "PublishedCount": {
                     "type": "integer"
                 },

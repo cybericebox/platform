@@ -701,11 +701,13 @@ type eventExerciseResponse struct {
 	StageID *uuid.UUID `json:"StageID"`
 	// SortOrder, OpenMode (0 with its part, 1 at OpenAt, 2 by the button), OpenAt, CloseAt and After (the big tasks it
 	// comes after) are the place of the big task in the event.
-	SortOrder int32       `json:"SortOrder"`
-	OpenMode  int16       `json:"OpenMode"`
-	OpenAt    *time.Time  `json:"OpenAt"`
-	CloseAt   *time.Time  `json:"CloseAt"`
-	After     []uuid.UUID `json:"After"`
+	SortOrder int32      `json:"SortOrder"`
+	OpenMode  int16      `json:"OpenMode"`
+	OpenAt    *time.Time `json:"OpenAt"`
+	CloseAt   *time.Time `json:"CloseAt"`
+	// OpenedAt is the moment the button of the big task was pressed (by the clock of the database); null until then.
+	OpenedAt *time.Time  `json:"OpenedAt" extensions:"x-nullable"`
+	After    []uuid.UUID `json:"After"`
 	// Narrative is the cover and the story of the pinned version.
 	Narrative eventNarrativeResponse `json:"Narrative"`
 	// W4: version N is the catalog version ordinal, not the event revision.
@@ -1189,7 +1191,7 @@ func (r updateEventChallengeRelationsRequest) toInput() eventUseCase.UpdateEvent
 
 func toEventExerciseResponse(v eventUseCase.EventExerciseView) eventExerciseResponse {
 	out := eventExerciseResponse{ID: v.ID, ExerciseID: v.ExerciseID, ExerciseName: v.ExerciseName, ExerciseVersionID: v.ExerciseVersionID, VariantMode: int16(v.VariantMode), FixedVariantIndex: v.FixedVariantIndex, Revision: v.Revision, Status: int16(v.Status), ReplacesID: v.ReplacesID, SupersededAt: v.SupersededAt, DetachedAt: v.DetachedAt, CreatedAt: v.CreatedAt, StageID: v.StageID,
-		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, After: append([]uuid.UUID{}, v.After...),
+		SortOrder: v.SortOrder, OpenMode: int16(v.OpenMode), OpenAt: v.OpenAt, CloseAt: v.CloseAt, OpenedAt: v.OpenedAt, After: append([]uuid.UUID{}, v.After...),
 		Narrative: eventNarrativeResponse{CoverFileID: v.Narrative.CoverFileID, Story: v.Narrative.Story},
 		Scope:     v.Scope, VersionNumber: v.VersionNumber, LatestVersionID: v.LatestVersionID, LatestVersionNumber: v.LatestVersionNumber, UpdateAvailable: v.UpdateAvailable,
 		Infrastructure: v.Infrastructure, UsesConsole: v.UsesConsole, VariantCount: v.VariantCount, ChallengeCount: v.ChallengeCount, PublishedCount: v.PublishedCount, HasAttempts: v.HasAttempts,
