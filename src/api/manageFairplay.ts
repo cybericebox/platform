@@ -75,6 +75,9 @@ export function getCases(eventID: string, filters: CaseFilters = {}) {
     if (filters.teamID) params.set("teamId", filters.teamID);
     return call(eventID, `/cases?${params}`, list(caseItemSchema));
 }
+// The names of the tasks of the event: a case names a task by its id; this is the page's own route for the names.
+const taskRow = z.object({ID: id, Name: z.string().nullish().transform(value => value ?? "")});
+export const getTasks = (eventID: string) => call(eventID, "/tasks", list(taskRow));
 export const getCase = (eventID: string, caseID: string) => call(eventID, `/cases/${encodeURIComponent(caseID)}`, caseDetailSchema);
 export const getTimeline = (eventID: string, teamA: string, teamB: string) =>
     call(eventID, `/timeline?teamA=${encodeURIComponent(teamA)}&teamB=${encodeURIComponent(teamB)}`, z.object({Rows: list(timelineRow)})).then(result => result.Rows);
