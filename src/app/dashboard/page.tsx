@@ -90,7 +90,7 @@ export default function Page() {
 
         {trends && <Section id="dash-trends" title={t("admin.dashboard.trends")}>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {([["signups", trends.Signups], ["activeUsers", trends.ActiveUsers], ["solves", trends.Solves]] as const).map(([key, values]) => (
+            {([["signups", trends.Signups], ["activeUsers", trends.ActiveUsers], ["solves", trends.Solves]] as const).filter(([, values]) => values.length > 0).map(([key, values]) => (
               <div key={key} className="flex items-end justify-between gap-3">
                 <Stat label={t(`admin.dashboard.trend.${key}`)} value={dash(values.reduce((sum, value) => sum + value, 0))} />
                 <Sparkline values={values} label={t("admin.dashboard.trendLabel", { name: t(`admin.dashboard.trend.${key}`), values: values.join(", ") })} />
