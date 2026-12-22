@@ -3,7 +3,8 @@
 import {useDraftDirty, useSessionDraftState} from "@/components/event/manage/manualDraft";
 
 import {useState} from "react";
-import {ChevronRight, Lightbulb, LightbulbOff} from "lucide-react";
+import {ChevronRight, FilePenLine, Lightbulb, LightbulbOff} from "lucide-react";
+import {QuestionCorrectionDialog} from "@/components/event/manage/corrections/QuestionCorrectionDialog";
 import {toast} from "react-hot-toast";
 import {toastFailure} from "@/components/ui/toastApiError";
 import {
@@ -207,6 +208,7 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hin
     const hints = hintIndicator(challenge, hintsDisabled);
     const line = descriptionFirstLine(challenge.Snapshot.description, challenge.Snapshot.placeholders);
     const panelID = `task-panel-${challenge.ID}`;
+    const [correcting, setCorrecting] = useState(false);
     return <li className={`event-task${open ? " is-open" : ""}`}>
         {/* The row toggles the task; its buttons and links keep their own action. */}
         <div className="event-task__row" onClick={clickEvent => { if (!(clickEvent.target as HTMLElement).closest("button, a")) toggle(); }}>
@@ -219,7 +221,11 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hin
                 {hints && <HintMark hints={hints} />}
                 {taskBadges(challenge, stand).map(badge => <span key={badge.key} className={`ib-tag ib-tag--sm${badge.tone ? ` ib-tag--${badge.tone}` : ""}`}>{badge.label}</span>)}
             </span>
+            {canManage && <EventTooltip content={t("manage.corrections.open")} silent>{() => <button type="button" className="ib-icon-btn ib-icon-btn--sm event-task__correct" aria-label={t("manage.corrections.openFor", {name: challenge.Snapshot.name})} onClick={() => setCorrecting(true)}>
+                <FilePenLine size={16} aria-hidden="true" />
+            </button>}</EventTooltip>}
         </div>
+        {correcting && <QuestionCorrectionDialog eventID={eventID} challengeID={challenge.ID} challengeName={challenge.Snapshot.name} open onClose={() => setCorrecting(false)} />}
         {open && <div className="event-task__panel" id={panelID}>
             <TaskScoring eventID={eventID} attachmentID={attachment.ID} challenge={challenge} scoring={scoring} lifecycle={lifecycle} disabled={!canManage} onSaved={onSaved} />
             <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} hintsDisabled={hintsDisabled} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />

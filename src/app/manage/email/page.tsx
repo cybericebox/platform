@@ -22,7 +22,7 @@ export default function ManageEmailPage() {
 
     const state = subscriptions.isPending || templates.isPending || custom.query.isPending ? "loading" : subscriptions.isError || templates.isError || custom.query.isError ? "error" : "ready";
     return <div className="event-manage-settings event-journal">
-        <header className="event-manage-heading"><div><h1>{t("manage.email.title")}</h1><p>{t("manage.email.intro")}</p></div><CustomTemplateCreate basePath="/manage/email" canManage={canManage} /></header>
+        <header className="event-manage-heading"><div><h1>{t("manage.nav.emailTemplates")}</h1><p>{t("manage.email.intro")}</p></div><CustomTemplateCreate basePath="/manage/email" canManage={canManage} /></header>
         <TemplateList event={event} state={state} onRetry={() => {void subscriptions.refetch(); void templates.refetch(); void custom.query.refetch();}} error={subscriptions.error ?? templates.error ?? custom.query.error} loadingLabel={t("manage.email.loading")} errorMessage={t("manage.email.loadError")} emptyMessage={t("manage.email.none")}
             signals={channelSignals(rows, "email")} rows={rows} templates={templates.data ?? []} basePath="/manage/email" canManage={canManage} custom={custom.rows} onToggle={(signal, enabled) => toggle(signal, "email", enabled)} />
     </div>;

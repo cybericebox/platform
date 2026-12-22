@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import {useQuery} from "@tanstack/react-query";
+import {getManageLifecycle} from "@/api/manage";
 import {t} from "@/i18n/t";
 import {useSetup} from "./useSetup";
 import "./setup.css";
@@ -8,6 +10,13 @@ import "./setup.css";
 // The setup progress in the top bar of every /manage page. It turns to a warning
 // on a blocker, links to the wizard, and goes quiet once all is done and published.
 export function SetupChip({eventID}: {eventID: string}) {
+    // Preparation ends at the start: from then on the chip is gone (the checklist stays in the menu).
+    const lifecycle = useQuery({queryKey: ["event-management-lifecycle", eventID], queryFn: () => getManageLifecycle(eventID), refetchOnWindowFocus: false, refetchInterval: 60000});
+    const status = lifecycle.data?.Status;
+    return status === "not_published" || status === "published" ? <PreparationChip eventID={eventID} /> : null;
+}
+
+function PreparationChip({eventID}: {eventID: string}) {
     const setup = useSetup(eventID);
     if (!setup) return null;
     const {done, total, blocked, complete} = setup.summary;
