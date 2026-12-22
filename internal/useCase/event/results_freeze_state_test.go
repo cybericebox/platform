@@ -62,7 +62,7 @@ func TestResultsFreezeReadUsesCommonGatesWithoutScoreQueries(t *testing.T) {
 			q.EXPECT().GetEventConfig(gomock.Any(), eventID).Return(cfg, nil)
 			q.EXPECT().GetEventByID(gomock.Any(), eventID).Return(row, nil)
 			q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 7, UpdatedAt: now}, nil)
-			access := event.ResultsAccess{Role: rbac.RolePublic}
+			access := resultsViaBlock(q, eventID, event.ResultsAccess{Role: rbac.RolePublic})
 			if tc.audience == "staff" {
 				access.Role = rbac.RoleAdmin
 			}

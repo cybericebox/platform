@@ -46,16 +46,16 @@ func TestFrozenResultsVersionDescribesOnlyVisibleProjection(t *testing.T) {
 	)
 	q.EXPECT().ListEventScoreTimeline(gomock.Any(), postgres.ListEventScoreTimelineParams{EventID: eventID, Cutoff: cutoff}).Return(nil, nil).Times(3)
 	ctx := context.Background()
-	first, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	first, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.Revision <= 0 || first.Revision > 1<<53-1 {
 		t.Fatalf("version must be an exact positive JavaScript integer: %d", first.Revision)
 	}
-	stream := uc.OpenLiveResults(eventID, event.ResultsAccess{}, false)
+	stream := uc.OpenLiveResults(eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	clock.advance(2 * time.Second)
-	second, err := uc.GetResultsSnapshot(ctx, eventID, event.ResultsAccess{}, false)
+	second, err := uc.GetResultsSnapshot(ctx, eventID, resultsViaBlock(q, eventID, event.ResultsAccess{}), false)
 	if err != nil || second.Revision != first.Revision {
 		t.Fatalf("hidden changes altered frozen version: %d -> %d, %v", first.Revision, second.Revision, err)
 	}

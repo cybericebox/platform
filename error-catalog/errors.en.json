@@ -513,6 +513,7 @@
   "71157": "The only live screen of the event cannot be deleted",
   "71162": "A published event that has not finished cannot be deleted: finish or archive it first",
   "71164": "Only an archived event can be restored",
+  "71165": "The live screen is shown by a results block of a page",
   "71201": "Participation type cannot be changed after publication",
   "71211": "Team size cannot be changed after publication",
   "71301": "Registration is closed for this event",

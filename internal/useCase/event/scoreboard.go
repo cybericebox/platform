@@ -25,6 +25,12 @@ type ResultsAccess struct {
 	// Screen: a live screen opened with this event's screen link — the
 	// read-only staff view of this event's results and nothing else.
 	Screen bool
+	// ScreenToken is that link's token: the results a screen gets are cut to
+	// the blocks of its own layout.
+	ScreenToken string
+	// Block is the results block a page reader reads through; without it a
+	// reader who is not staff reads no results.
+	Block *ResultsBlockRef
 }
 
 // GetResultsSnapshot is the public results read. liveScreen marks the live
@@ -42,7 +48,21 @@ func (u *EventUseCase) GetResultsSnapshot(ctx context.Context, eventID uuid.UUID
 	if err = policy.readErr(now, liveScreen); err != nil {
 		return ResultsSnapshotView{}, err
 	}
-	return u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
+	scope, err := u.resultsScope(ctx, eventID, access, policy)
+	if err != nil {
+		return ResultsSnapshotView{}, err
+	}
+	view, err := u.resultsSnapshot(ctx, eventID, shared, policy, now, liveScreen)
+	if err != nil || !scope.cut {
+		return view, err
+	}
+	needs, scene := scope.needsAt(policy, now, liveScreen)
+	view = cutResultsForScreen(view, needs)
+	view.Scene = scene
+	if needs.Tasks && view.Tasks == nil {
+		u.attachTaskFacts(ctx, eventID, &view)
+	}
+	return view, nil
 }
 
 // resultsSnapshot uses the already-authorized policy for both snapshots and

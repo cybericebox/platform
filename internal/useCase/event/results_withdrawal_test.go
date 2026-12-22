@@ -42,9 +42,9 @@ func TestWithdrawnEventResultsAreStaffOnly(t *testing.T) {
 				q.EXPECT().GetEventResultRevision(gomock.Any(), eventID).Return(postgres.GetEventResultRevisionRow{Revision: 7, UpdatedAt: now}, nil).Times(reads)
 				q.EXPECT().ListEventScoreboard(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 				q.EXPECT().ListEventScoreTimeline(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
-				access := event.ResultsAccess{}
+				access := resultsViaBlock(q, eventID, event.ResultsAccess{})
 				if audience != "anonymous" {
-					access = event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser}
+					access = resultsViaBlock(q, eventID, event.ResultsAccess{UserID: &userID, Role: rbac.RoleUser})
 					if audience == "manager" {
 						q.EXPECT().GetEventManager(gomock.Any(), gomock.Any()).Return(postgres.EventManager{}, nil)
 					} else {
