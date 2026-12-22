@@ -173,6 +173,25 @@ func (l Lifecycle) EffectiveFinishAt() *time.Time {
 	return cloneTime(l.ManualFinishAt)
 }
 
+// FinishNow is the lifecycle of a running event finished by hand at now (the clock of the database). The scheduled finish
+// stays; the effective one is this moment. An event that is over is ErrEventRunEnded, one that does not run (not published,
+// before the start, withdrawn) is ErrEventRunNotRunning.
+func (l Lifecycle) FinishNow(now time.Time) (Lifecycle, error) {
+	switch l.Status(now) {
+	case LifecycleStarted:
+	case LifecycleFinished:
+		return Lifecycle{}, ErrEventRunEnded.Err()
+	default:
+		return Lifecycle{}, ErrEventRunNotRunning.Err()
+	}
+	at := micro(now)
+	l.ManualFinishAt = &at
+	if !l.valid() {
+		return Lifecycle{}, ErrEventLifecycleInvalid.Err()
+	}
+	return l, nil
+}
+
 // HasStarted reports whether the event start has been reached. It stays true
 // after finish and withdrawal; an unscheduled event has not started.
 func (l Lifecycle) HasStarted(now time.Time) bool {

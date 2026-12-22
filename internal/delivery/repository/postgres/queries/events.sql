@@ -142,7 +142,7 @@ WHERE id = sqlc.arg(id)
        OR (started_at IS NOT NULL AND started_at > clock_timestamp() + interval '1 second'))
   -- An extension of what is over writes nothing: the end must be ahead by the same clock.
   AND (NOT sqlc.arg(require_open)::boolean
-       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp()));
+       OR (finish_at IS NOT NULL AND finish_at > clock_timestamp() AND manual_finished_at IS NULL));
 
 -- name: GetEventRunRevision :one
 -- One cheap read that changes whenever the run of an event changes: the event row, a part, a part added or removed. The
@@ -175,6 +175,16 @@ SELECT clock_timestamp()::timestamptz AS now,
                      FROM event_exercises x WHERE x.event_id = e.id), ''))::text AS placement
 FROM events e
 WHERE e.id = sqlc.arg(id);
+
+-- name: TryLockEventAnswersShared :one
+-- Taken first by an answer or a hint. Finishing the event by hand takes the same lock exclusively: it waits for the answers
+-- in flight, and those after it read the finish. An advisory lock, so no autosave of the event waits for them. A try, so
+-- that an answer which has to wait holds no connection meanwhile; it fails also while a finish is only queued, so a stream
+-- of answers cannot starve the finish.
+SELECT pg_try_advisory_xact_lock_shared(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0))::boolean AS locked;
+
+-- name: LockEventFinish :exec
+SELECT pg_advisory_xact_lock(hashtextextended('event-finish:' || sqlc.arg(event_id)::uuid::text, 0));
 
 -- name: GetEventClock :one
 -- The clock of the database: the start by the button counts by it, never by the clock of a process.

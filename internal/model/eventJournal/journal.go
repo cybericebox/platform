@@ -84,6 +84,7 @@ const (
 	ActionRunStarted                = "run.started"
 	ActionRunCancelled              = "run.cancelled"
 	ActionRunExtended               = "run.extended"
+	ActionRunFinished               = "run.finished"
 	ActionStageTeamsChanged         = "stage.teams_changed"
 	ActionStaffSet                  = "staff.set"
 	ActionStaffRemoved              = "staff.removed"
