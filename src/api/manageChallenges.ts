@@ -45,6 +45,10 @@ const attachmentSchema = z.object({
     OpenMode: z.number().int().nullish().transform(value => value ?? 0),
     OpenAt: z.string().nullish().transform(value => value ?? null),
     OpenedAt: z.string().nullish().transform(value => value ?? null),
+    // The rest of the place of the big task: its order on the participant list, its closing time and what it comes after.
+    SortOrder: z.number().int().optional(),
+    CloseAt: z.string().nullable().optional(),
+    After: z.array(id).nullable().optional(),
     Scope: z.enum(["catalog", "event"]).catch("catalog"),
     // Catalog version ordinal: the “version N” label (Revision is the event's own counter).
     VersionNumber: z.number().int().nullish().transform(value => value ?? 0),
@@ -168,6 +172,27 @@ export const updateEventChallengeGroup = (eventID: string, groupID: string, Name
 // Full ordered list of every group ID; the server reorders in one transaction.
 export const reorderEventChallengeGroups = (eventID: string, groupIDs: string[]) => request(eventID, "challenge-groups/order", z.null(), "PUT", {GroupIDs: groupIDs});
 export const deleteEventChallengeGroup = (eventID: string, groupID: string) => request(eventID, `challenge-groups/${groupID}`, z.null(), "DELETE");
+// The big tasks with the version of their order (the ETag of the list), which the order write sends back in If-Match.
+export type EventExerciseOrder = {Items: EventExerciseAttachment[]; Version: string};
+
+export async function getEventExerciseOrder(eventID: string): Promise<EventExerciseOrder> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/exercises`, {
+        credentials: "include", cache: "no-store", headers: {Accept: "application/json"},
+    });
+    if (!response.ok) throw await manageApiError(response);
+    return {Items: z.object({Data: list(attachmentSchema)}).parse(await response.json()).Data, Version: response.headers.get("ETag") ?? ""};
+}
+
+// Every attached big task in its new order, in one write. 409: the tasks or their order changed since the list was read.
+export async function putEventExerciseOrder(eventID: string, ids: string[], version: string): Promise<string> {
+    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/exercises/order`, {
+        method: "PUT", credentials: "include", cache: "no-store",
+        headers: {Accept: "application/json", "Content-Type": "application/json", ...(version ? {"If-Match": version} : {})},
+        body: JSON.stringify({IDs: ids}),
+    });
+    if (!response.ok) throw await manageApiError(response);
+    return response.headers.get("ETag") ?? "";
+}
 export const getEventExerciseAttachments = (eventID: string) => request(eventID, "exercises", list(attachmentSchema));
 // The button of a big task: opens it for its teams once; nothing takes it back. A second press returns the same moment.
 export const openEventExercise = (eventID: string, attachmentID: string) => request(eventID, `exercises/${attachmentID}/open`, z.object({OpenedAt: z.string().nullish().transform(value => value ?? null)}), "POST");

@@ -71,6 +71,11 @@ export const ApiErrorCode = {
     BannerInvalid: 224,
     TemplateLinkInvalid: 225,
     AuthTooManyRequests: 428,
+    // Sign-in with an organizer's code.
+    EventCodeOff: 445,
+    EventCodeWrong: 446,
+    // An unfinished account: the event opens only after its step.
+    EventStepRequired: 448,
     NameInvalidCharacters: 304,
     AnswerTooLong: 1937,
     AttemptLimitInvalid: 1938,
@@ -110,6 +115,9 @@ export const ApiErrorCode = {
 } as const;
 
 export type ApiErrorCodeValue = typeof ApiErrorCode[keyof typeof ApiErrorCode];
+
+// The account signed in with a code and still has to give its name or accept the documents.
+export const isProfileStepRequired = (error: unknown) => (error as {code?: unknown} | null | undefined)?.code === ApiErrorCode.EventStepRequired;
 
 export function errorDetailCode(code: number | undefined): number | undefined {
     return code === undefined ? undefined : code % 10000;

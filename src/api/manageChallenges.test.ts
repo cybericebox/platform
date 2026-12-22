@@ -177,3 +177,26 @@ describe("hints", () => {
         expect(await api.getHintUnlocks(eventID)).toEqual([]);
     });
 });
+
+describe("the order of the big tasks", () => {
+    const answer = (body: unknown, etag: string) => {
+        const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), {status: 200, headers: {ETag: etag}}));
+        vi.stubGlobal("fetch", fetchMock);
+        return fetchMock;
+    };
+
+    it("reads the list with the version of its order", async () => {
+        answer({Data: []}, '"7"');
+        expect(await api.getEventExerciseOrder(eventID)).toEqual({Items: [], Version: '"7"'});
+    });
+
+    it("writes every task in one request with the version in If-Match and returns the new one", async () => {
+        const fetchMock = answer({Data: null}, '"8"');
+        expect(await api.putEventExerciseOrder(eventID, [uid(2), uid(1)], '"7"')).toBe('"8"');
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`${base}/exercises/order`);
+        expect(init.method).toBe("PUT");
+        expect(init.headers["If-Match"]).toBe('"7"');
+        expect(JSON.parse(init.body)).toEqual({IDs: [uid(2), uid(1)]});
+    });
+});

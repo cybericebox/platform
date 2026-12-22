@@ -23,7 +23,8 @@ function ChipRow<K>({label, buckets, name}: {label: string; buckets: StatBucket<
 
 // “Main challenges”: the event-wide figures of its tasks, above the resource plan. It renders from the same board
 // data as the sets (no loader of its own; a refetch keeps the previous figures) and stays hidden without sets.
-export function TaskStatsSummary({sets, scoring, stages, groups}: {sets: BoardSet[]; scoring: ManageScoring; stages: ManageStage[]; groups: EventChallengeGroup[]}) {
+// `categories`: the tiles view has groups and categories; the list view shows neither.
+export function TaskStatsSummary({sets, scoring, stages, groups, categories = true}: {sets: BoardSet[]; scoring: ManageScoring; stages: ManageStage[]; groups: EventChallengeGroup[]; categories?: boolean}) {
     if (sets.length === 0) return null;
     const stageNames = new Map(stages.map(stage => [stage.ID, stage.Name]));
     const groupNames = new Map(groups.map(group => [group.ID, group.Name]));
@@ -44,10 +45,10 @@ export function TaskStatsSummary({sets, scoring, stages, groups}: {sets: BoardSe
         </AnalyticsStatGrid>
         <ChipRow label={t("manage.exercises.stats.byDifficulty")} buckets={stats.byDifficulty}
             name={key => key === null ? t("manage.exercises.stats.difficultyNone") : t(`manage.exercises.difficulty.${key}`)} />
-        <ChipRow label={t("manage.exercises.stats.byCategory")} buckets={stats.byCategory} name={key => key ?? t("manage.exercises.stats.categoryNone")} />
+        {categories && <ChipRow label={t("manage.exercises.stats.byCategory")} buckets={stats.byCategory} name={key => key ?? t("manage.exercises.stats.categoryNone")} />}
         {stages.length > 0 && <ChipRow label={t("manage.exercises.stats.byStage")} buckets={stats.byStage}
             name={key => (key !== null && stageNames.get(key)) || t("manage.exercises.stats.stageNone")} />}
-        {groups.length > 0 && <ChipRow label={t("manage.exercises.stats.byGroup")} buckets={stats.byGroup}
+        {categories && groups.length > 0 && <ChipRow label={t("manage.exercises.stats.byGroup")} buckets={stats.byGroup}
             name={key => (key !== null && groupNames.get(key)) || t("manage.exercises.stats.groupNone")} />}
     </div>;
 }

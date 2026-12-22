@@ -42,7 +42,7 @@ export function NoAccessScreen({title = t("auth.noAccess.title"), homeHref, home
     if (!user.data) return <SignInRedirect />;
     return <ErrorPage mode="page" role="alert" code={403} title={title} homeHref={homeHref} platformHome
         text={<>
-            {t("auth.noAccess.body", {email: user.data?.Email ?? ""})}
+            {t("auth.noAccess.body", {email: user.data.Email || `${user.data.FirstName} ${user.data.LastName}`.trim()})}
             {failed && <><br />{t("account.signOutFailed")}</>}
         </>}>
         {!noSwitch && <EventButton className="ib-btn ib-btn--primary" type="button" disabled={working} busy={working} busyLabel={t("common.busy.switching")} onClick={() => void switchAccount()}>{t("auth.noAccess.switch")}</EventButton>}

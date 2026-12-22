@@ -151,6 +151,13 @@ describe("AttachExerciseDialog", () => {
         expect(screen.getByRole("checkbox", {name: /Tagged/})).toBeTruthy();
     });
 
+    it("shows no categories while the list view is chosen", async () => {
+        api.choices.mockResolvedValue([{...choice("c", "Tagged", false), Tags: ["web"]}]);
+        render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><AttachExerciseDialog eventID="e" infrastructureAllowed categories={false} open onClose={vi.fn()} onAttached={vi.fn(async () => undefined)} /></QueryClientProvider>);
+        expect(await screen.findByText("Tagged")).toBeTruthy();
+        expect(screen.queryByText("web")).toBeNull();
+        expect(api.tags).not.toHaveBeenCalled();
+    });
     it("shows each row's tags, average difficulty and subtask count; the count opens the names", async () => {
         const web = {...choice("33333333-3333-4333-8333-333333333333", "Web", false), Description: "A long description", Tags: ["web", "sqli", "auth"],
             AvgDifficulty: 3.33, TaskCount: 3, TaskNames: ["Recon", "Exploit", "Report"]};
