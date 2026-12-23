@@ -46,3 +46,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* One line per item here, taller than its text: the dot of the chosen item is centred on it. */
+.account-menu [role="menuitemradio"] > span[aria-hidden="true"]:first-child { top: 0; bottom: 0; height: auto; }
