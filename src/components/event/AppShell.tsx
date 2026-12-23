@@ -15,6 +15,7 @@ import {ManagerShell} from "./manage/ManagerShell";
 import {ManagerBootstrap} from "./manage/ManagerBootstrap";
 import {PrivateEventBootstrap} from "./PrivateEventBootstrap";
 import {EventLoading} from "./EventLoading";
+import {ParticipantFramePending} from "./ParticipantFramePending";
 import {EventServiceStatusGate, APP_ROOT_ID} from "./EventServiceStatusGate";
 import {OutageShell} from "./OutageShell";
 import {reservedPageSlugs} from "./content/pageSlugs";
@@ -37,7 +38,12 @@ type Props = {
     failure?: {status: number; requestId?: string};
     // The «view as participant» cookie as the server read it: the first render already hides the staff UI.
     previewCookie?: string | null;
+    // The sign-in hint cookie as the server read it: it grants nothing, it only picks the frame drawn while the person loads.
+    signedIn?: boolean;
 };
+
+// The addresses only a participant reads: a signed-in person on one of them is most likely in the participant's frame.
+const participantPaths = new Set(["/challenges", "/participation", "/vpn"]);
 
 // The outage modal is mounted once over every shell state; the page stays underneath.
 export function AppShell(props: Props) {
@@ -53,7 +59,7 @@ export function AppShell(props: Props) {
     </ParticipantPreviewProvider>;
 }
 
-function ShellContent({children, event, privateEvent, unavailable, failure}: Props) {
+function ShellContent({children, event, privateEvent, unavailable, failure, signedIn = false}: Props) {
     const preview = useParticipantPreview(event?.EventID ?? privateEvent?.EventID);
     const pathname = usePathname();
     const router = useRouter();
@@ -122,6 +128,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
         return draftFrame(<GuestShell event={liveEvent ?? event} authenticated={!!currentUser.data} joinStatus={joinStatus.data} pending={identityPending}>{children}</GuestShell>);
     }
     if (identityPending) {
+        if (signedIn && participantPaths.has(pathname)) return <ParticipantFramePending event={liveEvent ?? event} />;
         return <EventLoading event={event} full label={t("shell.loadingEventFull")} />;
     }
     if (currentUser.isError || joinStatus.isError || (approved && (participantInfo.isLoadingError || ownTeam.isLoadingError))) {

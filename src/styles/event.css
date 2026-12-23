@@ -179,3 +179,9 @@ html .ib-modal,html .ib-cmodal[open]{animation-fill-mode:backwards}
 .event-route-wait{position:fixed;top:calc(var(--ib-navbar-h, 56px) + var(--ib-3));left:50%;z-index:45;transform:translateX(-50%);pointer-events:none;border:1px solid var(--ib-line);border-radius:999px;background:var(--ib-surface)}
 .event-route-wait .event-block-state{--event-block-state-h:0;padding:var(--ib-2)}
 .event-route-wait .event-loading-logo{width:28px;height:28px}
+/* The participant frame before the person is known (ParticipantFramePending): a folded tower stays folded. */
+@container ib-event-shell (min-width: 768px){
+  html[data-tower-collapsed] .event-frame-pending .ib-event-shell__layout{grid-template-columns:var(--ib-tower-rail-w) minmax(0,1fr)}
+  html[data-tower-collapsed] .event-frame-pending .ib-tower__head{justify-content:center;padding:var(--ib-3) 0}
+  html[data-tower-collapsed] .event-frame-pending .ib-tower__title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
