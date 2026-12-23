@@ -13,6 +13,7 @@ import { setImportActor } from "@/lib/importJobs"
 import { t } from "@/i18n/t"
 import { ErrorPage } from "@/components/ErrorPage"
 import { PageLoader } from "@/components/ui/spinner"
+import { ShellFrame } from "./ShellFrame"
 import { NoAccessScreen } from "./NoAccessScreen"
 import { SignInRedirect } from "./SignInRedirect"
 import { hasCatalogAccess } from "@/lib/exerciseRights"
@@ -21,10 +22,9 @@ import { AccessProvider, useExerciseAccess } from "./AccessContext"
 export function ExercisesShell({ children }: { children: React.ReactNode }) {
   const { role, me, isLoading, error, retry } = useRole()
   useLayoutEffect(() => { setImportActor(isLoading ? null : me?.ID ?? null) }, [isLoading, me?.ID])
+  const pathname = usePathname()
 
-  if (isLoading) {
-    return <PageLoader label={t("admin.loading")} />
-  }
+  if (isLoading) return <Waiting pathname={pathname} />
 
   // The session check failed (5xx / network): the error page with the reference, never an endless loader.
   if (error) {
@@ -37,6 +37,12 @@ export function ExercisesShell({ children }: { children: React.ReactNode }) {
   }
 
   return <AccessProvider><AccessGate>{children}</AccessGate></AccessProvider>
+}
+
+// The session and the rights are read one after the other: the same frame stands through both. The lab testing page
+// has no shell of its own, so it keeps the full loader.
+function Waiting({ pathname }: { pathname: string }) {
+  return pathname.startsWith("/test") ? <PageLoader label={t("admin.loading")} /> : <ShellFrame />
 }
 
 // First focusable element of every shell: jumps past the top bar to <main id="main">.
@@ -52,7 +58,7 @@ function AccessGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   // The rights did not load (5xx, network): an error with a retry, not the no-access screen.
   if (error) return <ErrorPage mode="page" status={500} error={error} onRetry={retry} />
-  if (loading || !access) return <PageLoader label={t("admin.loading")} />
+  if (loading || !access) return <Waiting pathname={pathname} />
 
   // Neither admin nor an event member (403) → the no-access screen (do NOT loop to sign-in).
   if (!hasCatalogAccess(access)) return <NoAccessScreen />
