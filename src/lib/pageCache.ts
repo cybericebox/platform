@@ -5,6 +5,8 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from "react
 /** Fired on window by the API client when the server refuses a request (403): the rights may have changed. */
 export const ACCESS_REFUSED_EVENT = "cib:access-refused"
 
+// The newest ones are kept: a day of searching must not grow the tab without end.
+export const MAX_ENTRIES = 150
 const entries = new Map<string, unknown>()
 // Bumped by clearPageCache: a screen that was mounted before the clear can no longer write into the cache.
 let generation = 0
@@ -24,7 +26,10 @@ export function recall<T>(key: string): T | undefined {
 
 /** For code that keeps its own state: stores the value unless the cache was cleared since `since` (see cacheGeneration). */
 export function remember(key: string, value: unknown, since: number): void {
-  if (since === generation) entries.set(key, value)
+  if (since !== generation) return
+  entries.delete(key)
+  entries.set(key, value)
+  if (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value!)
 }
 
 export function cacheGeneration(): number {
