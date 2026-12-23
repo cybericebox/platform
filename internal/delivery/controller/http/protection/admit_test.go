@@ -1,0 +1,83 @@
+package protection_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
+	"github.com/cybericebox/backend/internal/config"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
+	authModel "github.com/cybericebox/backend/internal/model/auth"
+	authUseCase "github.com/cybericebox/backend/internal/useCase/auth"
+)
+
+type eventStore struct {
+	event uuid.UUID
+	role  rights.Grant
+}
+
+func (s eventStore) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	return rights.Grants{Events: map[uuid.UUID][]rights.Grant{s.event: {s.role}}}, nil
+}
+func (eventStore) ModuleOwner(context.Context, uuid.UUID) (uuid.UUID, error)   { return uuid.Nil, nil }
+func (eventStore) FileModules(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// A route with a line in the table of rights opens by the rights at its event, and a right that needs a second factor
+// waits for one.
+func TestARouteOpensByTheRightsOfItsObject(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const signIn = "/events/:id/manage/participants/:userID/sign-in-code"
+	own, foreign := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	observer := rights.Grant{Rights: []rights.Right{rights.EventSee, rights.EventOpen}}
+	for name, tc := range map[string]struct {
+		role    rights.Grant
+		event   uuid.UUID
+		factors rights.Factors
+		route   string
+		want    int
+	}{
+		"held at the event":         {observer, own, rights.FactorsOff, "/events/:id/manage/name", http.StatusOK},
+		"a foreign event":           {observer, foreign, rights.FactorsOff, "/events/:id/manage/name", http.StatusForbidden},
+		"another right":             {rights.Grant{Rights: []rights.Right{rights.EventSee}}, own, rights.FactorsOff, "/events/:id/manage/name", http.StatusForbidden},
+		"a route without a line":    {rights.Grant{}, own, rights.FactorsOff, "/events/:id/manage/nothing", http.StatusOK},
+		"sleeps without a factor":   {rights.Grant{Full: true}, own, nil, signIn, http.StatusForbidden},
+		"acts with a second factor": {rights.Grant{Full: true}, own, rights.FactorsOff, signIn, http.StatusOK},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := protection.New(protection.Dependencies{
+				UseCase: &fakeUseCase{sessionResult: &authUseCase.SessionAuthResult{Claims: authModel.AuthClaims{
+					SessionID: uuid.Must(uuid.NewV7()), UserID: uuid.Must(uuid.NewV7())}}},
+				Config:  config.AuthConfig{},
+				Rights:  eventStore{event: own, role: tc.role},
+				Factors: tc.factors,
+			})
+			r := gin.New()
+			r.Use(response.WithErrorHandler)
+			method := http.MethodGet
+			if tc.route == signIn {
+				method = http.MethodPost
+			}
+			r.Handle(method, tc.route, p.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventRead), p.RequirePermission("self")),
+				func(c *gin.Context) { c.Status(http.StatusOK) })
+			req := httptest.NewRequest(method, replaceID(tc.route, tc.event), nil)
+			req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != tc.want {
+				t.Fatalf("got %d, want %d; %s", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}
+
+func replaceID(route string, id uuid.UUID) string {
+	return strings.Replace(route, ":id", id.String(), 1)
+}

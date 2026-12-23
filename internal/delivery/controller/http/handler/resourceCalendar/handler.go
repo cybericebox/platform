@@ -17,7 +17,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
 	"github.com/cybericebox/backend/internal/model/rbac"
 	calModel "github.com/cybericebox/backend/internal/model/resourceCalendar"
-	exerciseUseCase "github.com/cybericebox/backend/internal/useCase/exercise"
 	calUseCase "github.com/cybericebox/backend/internal/useCase/resourceCalendar"
 )
 
@@ -35,7 +34,6 @@ type (
 	IUseCase interface {
 		RequireManageEvent(ctx context.Context, eventID, userID uuid.UUID) error
 		RequireReadEvent(ctx context.Context, eventID, userID uuid.UUID) error
-		RequireTestLabAuthor(ctx context.Context, actor exerciseUseCase.Actor) error
 
 		GetResourceCalendarTimeline(ctx context.Context, from, to time.Time) (calUseCase.TimelineView, error)
 		GetResourceCalendarCapacity(ctx context.Context) (calUseCase.CapacityView, error)
@@ -94,7 +92,7 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 		manage.POST("change-requests", h.prot.Route(authz.AnyOf(authz.SourceEventParam("id"), authz.EventLabsUpdate), nil), h.requireManage, h.requestChange)
 	}
 
-	labs := router.Group("exercises/test-labs", self, h.requireTestLabAuthor)
+	labs := router.Group("exercises/test-labs", self)
 	{
 		labs.GET("room", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate).And(authz.ExercisesTestlabStart), nil), h.testLabRoom)
 		labs.GET("bookings", h.prot.Route(authz.AnyOf(authz.SourceCatalog, authz.ExercisesCreate, authz.ExercisesUpdate, authz.EventExercisesCreate, authz.EventExercisesUpdate), nil), h.listBookings)
@@ -104,17 +102,6 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 }
 
 // requireTestLabAuthor: the room check and the bookings are for those who may run a test deploy.
-func (h *Handler) requireTestLabAuthor(ctx *gin.Context) {
-	claims, ok := rbac.CurrentUserSessionFromContext(ctx.Request.Context())
-	if !ok {
-		response.AbortWithUnauthenticated(ctx)
-		return
-	}
-	if err := h.useCase.RequireTestLabAuthor(ctx, exerciseUseCase.Actor{UserID: claims.UserID, Role: claims.Role}); err != nil {
-		response.AbortWithError(ctx, err)
-	}
-}
-
 func (h *Handler) requireManage(ctx *gin.Context) {
 	h.requireEvent(ctx, func(c context.Context, eventID, userID uuid.UUID) error {
 		if err := h.useCase.RequireManageEvent(c, eventID, userID); err != nil {

@@ -25,7 +25,7 @@ PUT    /api/admin/assistant/statistics/events/:eventID | gate: platform.settings
 GET    /api/admin/audit-log | gate: platform.audit.read | layers: - | keys: platform.audit.read @ platform data(platform.addresses.read)
 GET    /api/admin/audit-log/export | gate: platform.audit.read | layers: - | keys: platform.audit.read @ platform data(platform.addresses.read)
 GET    /api/admin/client-addresses | gate: platform.audit.read | layers: - | keys: platform.addresses.read @ platform
-GET    /api/admin/dashboard | gate: self | layers: dashboard.requireAdminTier | keys: anyOf(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list) @ platform data(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list)
+GET    /api/admin/dashboard | gate: self | layers: - | keys: anyOf(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list) @ platform data(events.list,infrastructure.read,exercises.elevations.read,platform.errors.read,analytics.read,users.list)
 GET    /api/admin/errors | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
 GET    /api/admin/errors/:groupID | gate: platform.errors.read | layers: - | keys: platform.errors.read @ platform
 PATCH  /api/admin/errors/:groupID/status | gate: platform.errors.write | layers: - | keys: platform.errors.update @ platform
@@ -640,10 +640,10 @@ GET    /api/exercises/proposals | gate: exercises.read | layers: - | keys: exerc
 POST   /api/exercises/proposals/:proposalID/approve | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
 POST   /api/exercises/proposals/:proposalID/reject | gate: exercises.publish | layers: - | keys: exercises.publish @ platform
 GET    /api/exercises/tags | gate: self | layers: - | keys: anyOf(exercises.list,event.exercises.list,(author)) @ catalog
-GET    /api/exercises/test-labs/bookings | gate: self | layers: resourceCalendar.requireTestLabAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
-POST   /api/exercises/test-labs/bookings | gate: self | layers: resourceCalendar.requireTestLabAuthor | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
-DELETE /api/exercises/test-labs/bookings/:bookingID | gate: self | layers: resourceCalendar.requireTestLabAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
-GET    /api/exercises/test-labs/room | gate: self | layers: resourceCalendar.requireTestLabAuthor | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/test-labs/bookings | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+POST   /api/exercises/test-labs/bookings | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+DELETE /api/exercises/test-labs/bookings/:bookingID | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
+GET    /api/exercises/test-labs/room | gate: self | layers: - | keys: allOf(exercises.testlab.start) + anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 GET    /api/exercises/test-runs/lengths | gate: self | layers: exercise.requireAuthor | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 POST   /api/exercises/uploads | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog
 DELETE /api/exercises/uploads/:uploadID | gate: self | layers: - | keys: anyOf(exercises.create,exercises.update,event.exercises.create,event.exercises.update) @ catalog

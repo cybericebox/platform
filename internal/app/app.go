@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"github.com/cybericebox/backend/internal/delivery/repository/accessGrantRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/rightsRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
 	"github.com/cybericebox/backend/internal/useCase/keyrotation"
 	"github.com/cybericebox/backend/internal/useCase/notification/startupdefaults"
@@ -320,10 +321,6 @@ func Run(cfg *config.Config) {
 	}()
 
 	// ── delivery ──
-	// Only compare and keys let the key check decide a route.
-	if mode, _ := authz.ParseMode(cfg.Auth.Authz.Mode); mode != authz.ModeGate {
-		log.Info().Str("mode", string(mode)).Msg("Access control: key check on")
-	}
 	ctrl := controller.NewController(
 		controller.Dependencies{
 			UseCase:              ucs,
@@ -333,6 +330,8 @@ func Run(cfg *config.Config) {
 			Inflight:             cfg.Inflight,
 			ErrorJournal:         ucs.Journal,
 			Authorizer:           authorizer,
+			Rights:               rightsRepo.New(repo.Queries),
+			Factors:              ucs,
 		},
 	)
 	ctrl.Start()

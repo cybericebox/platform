@@ -19,6 +19,7 @@ import (
 	"github.com/cybericebox/backend/internal/authz"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/middleware"
+	"github.com/cybericebox/backend/internal/delivery/controller/http/routerights"
 	"github.com/cybericebox/backend/internal/model/rbac"
 )
 
@@ -406,7 +407,8 @@ func TestRouteInvariants(t *testing.T) {
 		// (tenant / manager / per-resource policy) unless the area is
 		// self-service by design.
 		onlySelf := len(real) == 1 && real[0] == rbac.PermSelf
-		if onlySelf && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
+		_, byRight := routerights.Of(s.method, s.path)
+		if onlySelf && !byRight && len(authzLayers(s)) == 0 && !hasPrefix(s.path, selfWithoutLayerPrefixes) {
 			t.Errorf("%s: PermSelf is the only gate: add a second layer or list its area in selfWithoutLayerPrefixes", id)
 		}
 

@@ -96,8 +96,7 @@ func New(
 }
 
 func (h *Handler) Init(router *gin.RouterGroup) {
-	// The admin tier passes the gate; each block then checks its own permission. Declared (Appendix A.3.3 #54 of the
-	// access spec) as any-of the block keys, which replaces the admin-tier check at the switch.
+	// Any right of a block opens the dashboard (routerights); each block then checks its own.
 	router.GET(
 		"admin/dashboard",
 		h.prot.Route(
@@ -105,18 +104,8 @@ func (h *Handler) Init(router *gin.RouterGroup) {
 				authz.PlatformErrorsRead, authz.AnalyticsRead, authz.UsersList).WithData(authz.EventsList, authz.InfrastructureRead, authz.ExercisesElevationsRead, authz.PlatformErrorsRead, authz.AnalyticsRead, authz.UsersList),
 			h.prot.RequirePermission(rbac.PermSelf),
 		),
-		h.requireAdminTier,
 		h.get,
 	)
-}
-
-// requireAdminTier lets only the admin roles in: an ordinary account has no dashboard.
-func (h *Handler) requireAdminTier(ctx *gin.Context) {
-	if !adminDashboard.SeesAny(ctx.Request.Context()) {
-		response.AbortWithForbidden(ctx)
-		return
-	}
-	ctx.Next()
 }
 
 // get godoc

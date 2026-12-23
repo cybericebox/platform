@@ -15,6 +15,8 @@ import (
 	"github.com/gofrs/uuid"
 	"go.uber.org/mock/gomock"
 
+	"github.com/cybericebox/backend/internal/authz"
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/config"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/audit"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/protection"
@@ -88,10 +90,25 @@ func (f *fakeUseCase) RecordAdminAction(ctx context.Context, entry adminAuditUse
 	return nil
 }
 
+// roleStore gives full access to the fake caller when their role is an administrator's.
+type roleStore struct{ uc protection.IUseCase }
+
+func (s roleStore) Grants(context.Context, uuid.UUID) (rights.Grants, error) {
+	f, ok := s.uc.(*fakeUseCase)
+	if !ok || f.sessionResult == nil || f.sessionResult.Claims.Role == rbac.RoleUser {
+		return rights.Grants{}, nil
+	}
+	return rights.Grants{All: []rights.Grant{{Full: true}}}, nil
+}
+func (roleStore) ModuleOwner(context.Context, uuid.UUID) (uuid.UUID, error)   { return uuid.Nil, nil }
+func (roleStore) FileModules(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 func newProt(uc protection.IUseCase) *protection.Protection {
 	return protection.New(
 		protection.Dependencies{
 			UseCase: uc,
+			Rights:  roleStore{uc},
+			Factors: rights.FactorsOff,
 			Config:  config.AuthConfig{Hosts: config.HostsConfig{Root: "example.test", API: "api.example.test", ID: "id.example.test", Admin: "admin.example.test", Exercises: "exercises.example.test", EventDomain: "example.test"}},
 		},
 	)
@@ -329,9 +346,10 @@ func TestRequirePermission(t *testing.T) {
 		)
 		r := gin.New()
 		r.Use(response.WithErrorHandler)
-		r.GET("/x", p.RequirePermission(rbac.PermUsersRead), func(c *gin.Context) { c.Status(http.StatusOK) })
+		r.GET("/users", p.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), p.RequirePermission(rbac.PermUsersRead)),
+			func(c *gin.Context) { c.Status(http.StatusOK) })
 
-		req := httptest.NewRequest(http.MethodGet, "/x", nil)
+		req := httptest.NewRequest(http.MethodGet, "/users", nil)
 		req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "whatever"})
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
@@ -499,7 +517,7 @@ func auditRun(t *testing.T, role rbac.Role, perm rbac.Permission, method, route,
 	p := newProt(uc)
 	r := gin.New()
 	r.Use(response.WithErrorHandler)
-	r.Handle(method, route, p.RequirePermission(perm), handler)
+	r.Handle(method, route, p.Route(authz.AnyOf(authz.SourcePlatform, authz.UsersList), p.RequirePermission(perm)), handler)
 	req := httptest.NewRequest(method, url, nil)
 	req.AddCookie(&http.Cookie{Name: authModel.SessionCookie, Value: "session"})
 	w := httptest.NewRecorder()
