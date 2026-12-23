@@ -5,12 +5,12 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ManageApiError} from "@/api/manage";
 import {staffListSchema} from "@/api/manageStaff";
 
-const api = vi.hoisted(() => ({list: vi.fn(), add: vi.fn(), until: vi.fn(), remove: vi.fn(), toast: vi.fn()}));
+const api = vi.hoisted(() => ({list: vi.fn(), add: vi.fn(), until: vi.fn(), remove: vi.fn(), pass: vi.fn(), toast: vi.fn()}));
 vi.mock("react-hot-toast", () => ({toast: {error: api.toast, success: api.toast}}));
 vi.mock("@/api/manageStaff", async importOriginal => ({
     ...await importOriginal<typeof import("@/api/manageStaff")>(),
     getStaff: (...a: unknown[]) => api.list(...a), addStaff: (...a: unknown[]) => api.add(...a),
-    changeStaffUntil: (...a: unknown[]) => api.until(...a), removeStaff: (...a: unknown[]) => api.remove(...a),
+    changeStaffUntil: (...a: unknown[]) => api.until(...a), removeStaff: (...a: unknown[]) => api.remove(...a), passHead: (...a: unknown[]) => api.pass(...a),
 }));
 vi.mock("@/components/event/manage/ManagerShell", () => ({useManager: () => ({event: {EventID: "e1", Name: "Cup", Participation: 1}, canManage: true, canExport: true, keys: undefined})}));
 
@@ -38,6 +38,26 @@ const list = (extra: Record<string, unknown> = {}) => staffListSchema.parse({Mod
 const mount = () => render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}><StaffPage /></QueryClientProvider>);
 
 describe("StaffPage", () => {
+    it("lets the owner pass the event on, saying they leave the team; an invited address changes nothing", async () => {
+        api.list.mockResolvedValue(list({CanTransferHead: true, Items: [{...owner, Self: true}, jury]})); api.pass.mockResolvedValue({Pending: true});
+        mount();
+        await screen.findByText("Олена К");
+        fireEvent.keyDown(screen.getByRole("button", {name: "Дії для Олена К"}), {key: "Enter"});
+        fireEvent.click(await screen.findByRole("menuitem", {name: "Передати захід"}));
+        const dialog = await screen.findByRole("alertdialog");
+        expect(within(dialog).queryByRole("switch")).toBeNull();
+        expect(within(dialog).getByText(/owner@x\.test покине команду/)).toBeTruthy();
+        fireEvent.change(within(dialog).getByLabelText("Пошта нового власника"), {target: {value: " next@x.test "}});
+        fireEvent.click(within(dialog).getByRole("button", {name: "Передати захід"}));
+        await waitFor(() => expect(api.pass).toHaveBeenCalledWith("e1", {Email: "next@x.test"}));
+        await waitFor(() => expect(api.toast).toHaveBeenCalledWith(expect.stringContaining("next@x.test")));
+    });
+    it("offers passing the event on to nobody but the owner", async () => {
+        api.list.mockResolvedValue(list({CanTransferHead: true}));
+        mount();
+        await screen.findByText("Олена К");
+        expect(screen.queryByRole("button", {name: "Дії для Олена К"})).toBeNull();
+    });
     it("lists who, the role and the end; an invitation says it was sent or not; a group is a group", async () => {
         api.list.mockResolvedValue(list());
         mount();
