@@ -1588,8 +1588,8 @@ type Querier interface {
 	// The parts of the event the team is not in (a part with chosen teams that does not list it).
 	ListEventStagesExcludingTeam(ctx context.Context, arg ListEventStagesExcludingTeamParams) ([]uuid.UUID, error)
 	ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]ListEventStandLabsRow, error)
-	// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and the active
-	// accounts that operate the infrastructure.
+	// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+	// operate the infrastructure.
 	ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error)
 	// Resource usage per team from the lab telemetry (the minute buckets of
 	// event_lab_usage_minutes). A device is one container of one lab; its peak is
@@ -2156,7 +2156,7 @@ type Querier interface {
 	ListRevealSetLabs(ctx context.Context, arg ListRevealSetLabsParams) ([]EventTeamLab, error)
 	// The addresses of active accounts that hold the right on everything.
 	ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error)
-	// Active accounts that hold the right on everything: who is told about what that right decides.
+	// Accounts in use that hold the right on everything: who is told about what that right decides.
 	ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error)
 	// The failed machines of the counted teams: one row per failed lab (the rule of the stand list: failed, or failed and
 	// being retried; a lab recreated by itself does not count yet).

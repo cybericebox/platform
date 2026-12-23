@@ -200,7 +200,7 @@ SELECT e.id, e.name, e.tag, NULL::uuid, ''::text,
             WHEN bool_or(h.role_key <> 'event_observer') THEN 'manager'
             ELSE 'viewer' END::text,
        2::smallint, e.start_at
-FROM access_holdings h
+FROM access_granted h
 JOIN events e ON e.id = h.event_id
 WHERE h.user_id = sqlc.arg(user_id)
 GROUP BY e.id

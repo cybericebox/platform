@@ -94,6 +94,7 @@ func TestSiteBannerOrderingAndTargetingRespectWindowAndAudience(t *testing.T) {
 	participant := mustSeedUser(t, db, "target-participant@test.test")
 	manager := mustSeedUser(t, db, "target-manager@test.test")
 	outsider := mustSeedUser(t, db, "target-outsider@test.test")
+	agExec(t, db, `UPDATE users SET status = 'active'`)
 	rtExec(t, db, `INSERT INTO event_participants(event_id,user_id,status,created_at) VALUES($1,$2,2,$3)`, event.ID, participant, rtNow)
 	rtExec(t, db, `INSERT INTO event_managers(event_id,user_id,role,created_at) VALUES($1,$2,1,$3)`, event.ID, manager, rtNow)
 	add := func(text, level, audience string, scope *uuid.UUID, offset int) {

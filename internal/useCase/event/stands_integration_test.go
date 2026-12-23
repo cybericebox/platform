@@ -563,6 +563,10 @@ func newStandFixture(t *testing.T) *standFixture {
 		return u.ID
 	}
 	f.ownerID = newUser("owner@stands.test")
+	// Only an account in use is told about its stands.
+	if _, err := db.Pool.Exec(ctx, `UPDATE users SET status = 'active' WHERE id = $1`, f.ownerID); err != nil {
+		t.Fatal(err)
+	}
 	e, err := eventModel.NewEvent("stands", "Stands", now.Add(-24*time.Hour), time.Time{}, f.ownerID, now)
 	if err != nil {
 		t.Fatal(err)

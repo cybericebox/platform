@@ -34,4 +34,4 @@ FROM users u
 WHERE sqlc.arg(with_people)::boolean
   AND u.id = ANY (sqlc.arg(person_ids)::uuid[])
   AND (EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = sqlc.arg(event_id) AND p.user_id = u.id)
-    OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = sqlc.arg(event_id)::uuid AND h.user_id = u.id));
+    OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = sqlc.arg(event_id)::uuid AND h.user_id = u.id));

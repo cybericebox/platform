@@ -62,7 +62,7 @@ ORDER BY participant.team_role ASC, display_name ASC, participant.user_id ASC;
 WITH manager AS (SELECT h.user_id,
                         (CASE WHEN bool_or(h.role_key = 'event_owner') THEN 0 ELSE 1 END)::smallint AS team_role,
                         min(h.granted_at)::timestamptz                                             AS joined_at
-                 FROM access_holdings h
+                 FROM access_granted h
                  WHERE h.event_id = sqlc.arg(event_id)::uuid
                    AND access_role_has(h.role_key, 'event.labs.modteam')
                  GROUP BY h.user_id)

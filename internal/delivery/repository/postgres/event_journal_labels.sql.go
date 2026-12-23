@@ -44,7 +44,7 @@ FROM users u
 WHERE $8::boolean
   AND u.id = ANY ($9::uuid[])
   AND (EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = $1 AND p.user_id = u.id)
-    OR EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = $1::uuid AND h.user_id = u.id))
+    OR EXISTS (SELECT 1 FROM access_granted h WHERE h.event_id = $1::uuid AND h.user_id = u.id))
 `
 
 type ListEventJournalLabelsParams struct {
