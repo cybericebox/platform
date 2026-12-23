@@ -4,14 +4,15 @@ import React, { useEffect, useRef, useState } from "react"
 import { Download } from "lucide-react"
 
 import { ApiError } from "@/api/client"
-import { downloadMyData } from "@/api/exportData"
+import { downloadMyData, type ExportFile } from "@/api/exportData"
 import { REAUTH_REQUIRED, getSecondFactorStatus, type ConfirmMethod } from "@/api/secondFactor"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { FormError } from "@/components/ui/form-error"
-import { localizedError } from "@/i18n/apiError"
+import { localizedError, waitText } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
+import { inlineLinkClass } from "@/components/auth/parts"
 import { redirectToSignInAgain } from "@/lib/auth"
 import { rememberExport, takeExport } from "@/lib/exportAfterSignIn"
 import { passkeysSupported } from "@/lib/passkey"
@@ -23,6 +24,12 @@ import type { Account } from "./types"
 type Ask =
   | { kind: "confirm"; methods: ConfirmMethod[]; signInUrl?: string }
   | { kind: "sign-in"; signInUrl?: string; refused?: boolean }
+
+// The limit of this very download (70428): the general "too many attempts" reads as if the person did something wrong.
+const EXPORT_LIMIT = 70428
+const exportError = (err: unknown): string => err instanceof ApiError && err.code === EXPORT_LIMIT && err.retryAfter
+  ? t("profile.privacy.exportLimit", { wait: waitText(err.retryAfter) })
+  : localizedError(err)
 
 const needsNewSignIn = (err: unknown): err is ApiError => err instanceof ApiError && err.code === REAUTH_REQUIRED
 
@@ -36,6 +43,10 @@ function privacyUrl(): string {
 export function DataExportCard({ account }: { account: Account }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The received file stays at hand: a browser may drop a download that no click started (after a passkey prompt or a
+  // new sign-in), and the page cannot tell.
+  const [file, setFile] = useState<ExportFile | null>(null)
+  useEffect(() => () => { if (file) URL.revokeObjectURL(file.url) }, [file])
   const [ask, setAsk] = useState<Ask | null>(null)
   const [working, setWorking] = useState<"confirm" | "file" | "leave" | null>(null)
   const [dialogError, setDialogError] = useState("")
@@ -58,13 +69,13 @@ export function DataExportCard({ account }: { account: Account }) {
     setError(null)
     try {
       try {
-        await downloadMyData()
+        setFile(await downloadMyData())
       } catch (err) {
         if (!needsNewSignIn(err)) throw err
         await askToConfirm(err.signInUrl)
       }
     } catch (err) {
-      setError(localizedError(err))
+      setError(exportError(err))
     } finally {
       setBusy(false)
     }
@@ -89,13 +100,13 @@ export function DataExportCard({ account }: { account: Account }) {
     // Confirmed: the file comes at once, no second press.
     setWorking("file")
     try {
-      await downloadMyData()
+      setFile(await downloadMyData())
       close()
     } catch (err) {
       setWorking(null)
       // Refused all the same (a server that does not count the confirmation): say so, do not ask again in a circle.
       if (needsNewSignIn(err)) setAsk({ kind: "sign-in", signInUrl: err.signInUrl, refused: true })
-      else setDialogError(localizedError(err))
+      else setDialogError(exportError(err))
     }
   }
 
@@ -131,6 +142,9 @@ export function DataExportCard({ account }: { account: Account }) {
           <Download aria-hidden="true" />
           {t("profile.privacy.exportButton")}
         </Button>
+        <p role="status" className="text-sm text-dim empty:hidden">
+          {file && <>{t("profile.privacy.exportReady")} <a href={file.url} download={file.name} className={inlineLinkClass}>{t("profile.privacy.exportSaveAgain")}</a></>}
+        </p>
         <ConfirmDialog
           open={ask !== null}
           onCancel={close}

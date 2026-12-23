@@ -16,7 +16,10 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined
 }
 
-export async function downloadMyData(): Promise<void> {
+/** The received file; its address lives until the holder revokes it, so it can be saved again without the server. */
+export type ExportFile = { url: string; name: string }
+
+export async function downloadMyData(): Promise<ExportFile> {
   const res = await fetch(apiUrl(EXPORT_PATH), { credentials: "include" })
   if (!res.ok) {
     let body: unknown
@@ -29,12 +32,12 @@ export async function downloadMyData(): Promise<void> {
     }
     throw err
   }
-  const url = URL.createObjectURL(await res.blob())
+  const file = { url: URL.createObjectURL(await res.blob()), name: fileNameOf(res) }
   const link = document.createElement("a")
-  link.href = url
-  link.download = fileNameOf(res)
+  link.href = file.url
+  link.download = file.name
   document.body.appendChild(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  return file
 }

@@ -34,6 +34,7 @@ describe("DataExportCard", () => {
   let root: ReturnType<typeof createRoot>
   let fetch: ReturnType<typeof vi.fn>
   let saved: string[]
+  let revoked: string[]
   beforeEach(() => {
     vi.clearAllMocks()
     sessionStorage.clear()
@@ -42,7 +43,8 @@ describe("DataExportCard", () => {
     vi.stubGlobal("fetch", fetch)
     vi.stubGlobal("location", { ...window.location, href: HERE, origin: "https://id.cybericebox.local" })
     URL.createObjectURL = () => "blob:x"
-    URL.revokeObjectURL = () => {}
+    revoked = []
+    URL.revokeObjectURL = (url) => { revoked.push(url) }
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { if (this.download) saved.push(this.download) })
     get.mockResolvedValue(factors)
     host = document.body.appendChild(document.createElement("div"))
@@ -70,6 +72,30 @@ describe("DataExportCard", () => {
     await press("Завантажити мої дані")
     expect(saved).toEqual(["mine.json"])
     expect(dialog()).toBeNull()
+  })
+
+  it("keeps the received file at hand, for a browser that dropped the download", async () => {
+    fetch.mockResolvedValueOnce(file())
+    await render()
+    expect(host.querySelector("a[download]")).toBeNull()
+    await press("Завантажити мої дані")
+    const link = host.querySelector<HTMLAnchorElement>("[role=status] a[download]")!
+    expect(link.getAttribute("href")).toBe("blob:x")
+    expect(link.download).toBe("mine.json")
+    expect(revoked).toEqual([])
+    await act(async () => { link.click() })
+    expect(saved).toEqual(["mine.json", "mine.json"])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    act(() => root.unmount())
+    expect(revoked).toEqual(["blob:x"])
+    root = createRoot(host)
+  })
+
+  it("explains the limit of the download and when the next file is possible", async () => {
+    fetch.mockResolvedValueOnce(new Response(JSON.stringify({ Status: { Code: 70428, Message: "x" } }), { status: 429, headers: { "Retry-After": "540" } }))
+    await render()
+    await press("Завантажити мої дані")
+    expect(host.textContent).toContain("Файл уже видано кілька разів поспіль. Новий можна отримати через 9 хв.")
   })
 
   it("asks to confirm here and downloads with no second press", async () => {
