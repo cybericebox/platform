@@ -305,61 +305,30 @@ describe("SecondFactorCard", () => {
     vi.unstubAllGlobals()
   })
 
-  describe("the confirmation runs out while the app is being set up", () => {
-    const byKey: SecondFactorStatus = { ...off, Passkeys: 1, HasSecondFactor: true, RecoveryCodesLeft: 10, StepUpMethod: "passkey" }
-    const STEP_UP = () => new ApiError(401, null, undefined, undefined, 53801)
-    const finishCalls = () => post.mock.calls.filter(([path]) => path === "/api/auth/totp/finish").length
-    // answers by address: the order of the calls is what the tests look at
-    let finish: (() => unknown)[]
-    beforeEach(() => {
-      passkey.supported = true
-      passkey.get.mockResolvedValue({ id: "key" })
-      finish = []
-      post.mockImplementation(async (path: string) => {
-        if (path === "/api/auth/totp/begin") return { Secret: "JBSWY3DPEHPK3PXP", URI }
-        if (path === "/api/auth/step-up/passkey/begin") return { CeremonyID: "c1", Options: {} }
-        if (path === "/api/auth/totp/finish") return (finish.shift() ?? (() => ({ RecoveryCodes: [] })))()
-        return undefined
-      })
+  // The common dialog (api/client) asks again; the card only sees the refusal when the person cancelled it, and it must
+  // not ask on its own a second time.
+  it("a cancelled confirmation of the first code leaves the setup open and asks nothing else", async () => {
+    passkey.supported = true
+    await render({ ...off, Passkeys: 1, HasSecondFactor: true, RecoveryCodesLeft: 10, StepUpMethod: "passkey", StepUpExpiresAt: new Date(Date.now() - 1000).toISOString() })
+    post.mockResolvedValue({ Secret: "JBSWY3DPEHPK3PXP", URI })
+    passkey.get.mockResolvedValue({ id: "key" })
+    post.mockImplementation(async (path: string) => {
+      if (path === "/api/auth/totp/begin") return { Secret: "JBSWY3DPEHPK3PXP", URI }
+      if (path === "/api/auth/step-up/passkey/begin") return { CeremonyID: "c1", Options: {} }
+      if (path === "/api/auth/totp/finish") throw new ApiError(401, null, undefined, undefined, 53801)
+      return undefined
     })
-    afterEach(() => { vi.useRealTimers(); post.mockReset(); passkey.get.mockReset() })
-    const openScan = async (left: number) => {
-      await render({ ...byKey, StepUpExpiresAt: new Date(Date.now() + left).toISOString() })
-      await click(button("Налаштувати"))
-      await submit(button("Продовжити"))
-      await type(input("totp-code"), "123456")
-    }
-
-    it("asks for the passkey again and finishes with the same press", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] })
-      await openScan(60_000)
-      expect(passkey.get).not.toHaveBeenCalled()
-      vi.setSystemTime(Date.now() + 61_000)
-      await submit(button("Підтвердити"))
-      expect(passkey.get).toHaveBeenCalledTimes(1)
-      expect(finishCalls()).toBe(1)
-      expect(body().querySelector("#totp-code")).toBeNull()
-      expect(host.textContent).toContain("· налаштовано")
-    })
-
-    it("does the same when only the server knows that it ran out", async () => {
-      finish = [() => { throw STEP_UP() }]
-      await openScan(60_000)
-      await submit(button("Підтвердити"))
-      expect(passkey.get).toHaveBeenCalledTimes(1)
-      expect(finishCalls()).toBe(2)
-      expect(host.textContent).toContain("· налаштовано")
-    })
-
-    it("keeps the setup open when the passkey prompt is closed", async () => {
-      finish = [() => { throw STEP_UP() }]
-      passkey.get.mockRejectedValueOnce(new DOMException("closed", "NotAllowedError"))
-      await openScan(60_000)
-      await submit(button("Підтвердити"))
-      expect(input("totp-code").value).toBe("123456")
-      expect(body().querySelector('[role="dialog"] [role="alert"]')).not.toBeNull()
-      await submit(button("Підтвердити"))
-      expect(host.textContent).toContain("· налаштовано")
-    })
+    await click(button("Налаштувати"))
+    await submit(button("Продовжити"))
+    passkey.get.mockClear()
+    post.mockClear()
+    await type(input("totp-code"), "123456")
+    await submit(button("Підтвердити"))
+    expect(passkey.get).not.toHaveBeenCalled()
+    expect(post.mock.calls.map(([path]) => path)).toEqual(["/api/auth/totp/finish"])
+    expect(input("totp-code").value).toBe("123456")
+    expect(body().querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain("Підтвердьте, що це ви")
+    post.mockReset()
+    passkey.get.mockReset()
   })
 })
