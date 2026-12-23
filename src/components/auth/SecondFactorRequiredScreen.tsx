@@ -19,6 +19,7 @@ import {
   type SecondFactorStatus,
   type TotpEnrolment,
 } from "@/api/secondFactor"
+import { KeyGroups } from "@/components/KeyGroups"
 import { QrCode } from "@/components/QrCode"
 import { ReauthPasswordField } from "@/components/profile/ReauthPasswordField"
 import { RecoveryCodesDialog } from "@/components/profile/RecoveryCodesDialog"
@@ -33,7 +34,7 @@ import { localizedError } from "@/i18n/apiError"
 import { t } from "@/i18n/t"
 import { redirectToSignIn, safeReturnTo, type Me } from "@/lib/auth"
 import { isPasskeyDismissed, passkeysSupported } from "@/lib/passkey"
-import { cleanTotpCode, groupSecret, TOTP_DIGITS } from "@/lib/stepUp"
+import { cleanTotpCode, TOTP_DIGITS } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
 import { AuthLayout } from "./AuthLayout"
 import { AuthDivider, AuthHeading, AuthPane, inlineLinkClass } from "./parts"
@@ -230,7 +231,7 @@ export function SecondFactorRequiredScreen() {
               <div className="space-y-2">
                 <p className="text-sm text-dim">{t("totp.manual")}</p>
                 <div className="flex items-center gap-2">
-                  <code className="min-w-0 flex-1 select-all break-all rounded-md border bg-paper px-3 py-2 font-mono text-sm text-ink">{groupSecret(enrolment.Secret)}</code>
+                  <div className="min-w-0 flex-1"><KeyGroups secret={enrolment.Secret} /></div>
                   <Button type="button" variant="outline" size="sm" aria-label={t("totp.copySecret")} onClick={() => void copySecret()}>
                     <Copy aria-hidden="true" />
                   </Button>

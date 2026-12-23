@@ -21,6 +21,8 @@ const buttonVariants = cva(
         secondary:
           "border-control bg-transparent text-ink hover:bg-hover",
         ghost: "border-transparent text-ink hover:bg-hover",
+        // a quiet control that removes something: red on hover and focus
+        "danger-ghost": "border-transparent text-ink hover:bg-danger-bg hover:text-danger focus-visible:bg-danger-bg focus-visible:text-danger",
         link: "border-transparent text-action underline-offset-4 hover:underline",
       },
       size: {
@@ -28,6 +30,7 @@ const buttonVariants = cva(
         sm: "ib-tap h-8 px-3 text-xs",
         lg: "h-10 px-4",
         icon: "h-10 w-10",
+        "icon-sm": "ib-tap h-8 w-8 px-0 text-xs",
       },
     },
     defaultVariants: {

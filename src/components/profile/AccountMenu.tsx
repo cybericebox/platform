@@ -131,7 +131,7 @@ export function AccountMenu({ account }: { account: Account }) {
             // so the menu still sees the select and closes); the panel opens once focus is back on the trigger.
             return (
               <Fragment key={i}>
-                {/* the profile pages have no footer, so "Send feedback" is a normal menu item here */}
+                {/* "Send feedback" is a normal menu item here, as in the other apps */}
                 <DropdownMenuItem asChild className="group gap-2">
                   <FeedbackLink><MessageSquare {...ACCOUNT_MENU_ICON_PROPS} className={ICON_CLASS} /><span className="account-menu__label">{t("feedback.link")}</span></FeedbackLink>
                 </DropdownMenuItem>

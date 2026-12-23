@@ -23,8 +23,8 @@ const scale = Object.fromEntries(
 )
 
 describe("layer scale", () => {
-  it("orders the layers: popovers < cookie bar < pop-ins < dialogs < tooltip < toasts", () => {
-    const order = ["popover", "consent", "popin", "dialog", "tooltip", "toast", "skip", "service-down"]
+  it("orders the layers: top bar < popovers < cookie bar < pop-ins < dialogs < tooltip < toasts", () => {
+    const order = ["topbar", "popover", "consent", "popin", "dialog", "tooltip", "toast", "skip", "service-down"]
     expect(Object.keys(scale).sort()).toEqual([...order].sort())
     for (let i = 1; i < order.length; i++) expect(scale[order[i]], order[i]).toBeGreaterThan(scale[order[i - 1]])
   })

@@ -4,12 +4,12 @@ import React, { useState, useRef, useEffect } from "react"
 import { useForm, useWatch, type SubmitHandler } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
+import { CircleHelp } from "lucide-react"
 
 import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from "@/components/ui/card"
 import {
@@ -21,6 +21,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { Tooltip } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -28,13 +29,23 @@ import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
 import { localizedError, localizedResponseError } from "@/i18n/apiError"
-import { t } from "@/i18n/t"
+import { t, locale } from "@/i18n/t"
 import { initials } from "@/lib/initials"
 import type { Account } from "./types"
 
 import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
+
+// The join date for "With us since": the day with the month, and the year apart (the message words the year itself);
+// null for a missing or invalid input.
+function memberSince(createdAt: string): { day: string; year: number } | null {
+  if (!createdAt) return null
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime())) return null
+  // A day with the month puts the month into the genitive in Ukrainian.
+  return { day: d.toLocaleDateString(locale, { day: "numeric", month: "long" }), year: d.getFullYear() }
+}
 
 const ProfileSchema = z.object({
   FirstName: z.string().min(1, { message: t("validation.required") }).max(255),
@@ -112,6 +123,8 @@ export function ProfileTab({
     setBaseline(next)
     form.reset(next, { keepValues })
   }, [account.FirstName, account.LastName, form])
+
+  const since = memberSince(account.CreatedAt)
 
   const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
@@ -230,7 +243,6 @@ export function ProfileTab({
     <Card>
       <CardHeader>
         <CardTitle>{t("profile.profile.title")}</CardTitle>
-        <CardDescription>{t("profile.profile.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center gap-4 border-b border-line pb-4">
@@ -250,7 +262,14 @@ export function ProfileTab({
             )}
           </span>
           <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-medium">{t("profile.profile.photo")}</p>
+              <Tooltip content={t("profile.images.autoShrink", { side: fitImageMaxSide })} side="bottom" align="end" className="[&>.ib-tip\_\_bubble]:max-w-60!">
+                <button type="button" className="ib-help ib-tap" aria-label={t("profile.images.help")}>
+                  <CircleHelp aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -280,7 +299,7 @@ export function ProfileTab({
               {account.Picture && (
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="danger-ghost"
                   size="sm"
                   onClick={() => { setRemoveError(""); setRemoveOpen(true) }}
                   disabled={isPhotoBusy}
@@ -289,7 +308,6 @@ export function ProfileTab({
                 </Button>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t("profile.images.autoShrink", { side: fitImageMaxSide })}</p>
             {photoError && <p id="profile-photo-error" role="alert" className="text-xs font-medium text-destructive">{photoError}</p>}
           </div>
         </div>
@@ -318,6 +336,7 @@ export function ProfileTab({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
             <FormField
               control={form.control}
               name="FirstName"
@@ -345,6 +364,8 @@ export function ProfileTab({
               )}
             />
 
+            </div>
+
             <div className="flex min-h-10 flex-wrap gap-2">
               <Button
                 type="submit"
@@ -366,6 +387,7 @@ export function ProfileTab({
             </div>
           </form>
         </Form>
+        {since && <p className="text-xs text-dim">{t("profile.memberSinceDate", since)}</p>}
       </CardContent>
     </Card>
   )

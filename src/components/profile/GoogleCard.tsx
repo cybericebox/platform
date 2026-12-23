@@ -2,13 +2,6 @@
 
 import React, { useState } from "react"
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -16,11 +9,11 @@ import { fieldErrorMessage } from "@/components/ui/form-error"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { apiDelete } from "@/api/client"
 import { startGoogleLink } from "@/api/googleLink"
-import { GoogleIcon } from "@/components/auth/parts"
 import { t } from "@/i18n/t"
 import type { Account } from "./types"
 import { extractError } from "./ProfileTab"
 import { ReauthPasswordField } from "./ReauthPasswordField"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 
 export function GoogleCard({
   account,
@@ -99,69 +92,54 @@ export function GoogleCard({
     }
   }
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.connections.title")}</CardTitle>
-        <CardDescription>
-          {t("profile.connections.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {errorMsg && (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMsg}</AlertDescription>
-          </Alert>
-        )}
+  useRowInfo("google", { state: hasGoogle ? t("profile.rows.connected") : t("profile.rows.notConnected") })
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
-          <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink [&_svg]:shrink-0">
-            <GoogleIcon />
-            {hasGoogle
-              ? t("profile.connections.googleConnected")
-              : t("profile.connections.googleNotConnected")}
-          </span>
-          {hasGoogle ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => { setConfirmError(""); setPasswordError(null); setPassword(""); setConfirmOpen(true) }}
-              disabled={isBusy || onlyMethod}
-              aria-describedby={onlyMethod ? "unlink-only-method" : undefined}
-            >
-              {t("profile.connections.unlink")}
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-describedby={emailMismatch ? "connect-google-mismatch" : undefined}
-              busy={isConnecting && !account.HasPassword}
-              busyLabel={t("common.busy.connecting")}
-              disabled={isConnecting}
-              onClick={() => {
-                if (account.HasPassword) {
-                  setConnectError("")
-                  setConnectPasswordError(null)
-                  setConnectPassword("")
-                  setConnectOpen(true)
-                } else {
-                  void connect()
-                }
-              }}
-            >
-              {t("profile.connections.connect")}
-            </Button>
-          )}
-        </div>
-        {!hasGoogle && emailMismatch && (
-          <p id="connect-google-mismatch" role="alert" className="text-sm font-medium text-destructive">
-            {t("profile.connections.emailMismatch", { email: account.Email })}
-          </p>
-        )}
-        {hasGoogle && onlyMethod && (
-          <p id="unlink-only-method" className="text-sm text-dim">{t("profile.connections.unlinkOnlyMethod")}</p>
-        )}
+  return (
+    <SecurityPage section="google" title={t("profile.rows.google")}>
+      {errorMsg && (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      )}
+      <p className="text-sm text-ink">{hasGoogle ? t("profile.connections.googleConnected") : t("profile.connections.googleNotConnected")}</p>
+      {hasGoogle ? (
+        <Button
+          variant="outline"
+          onClick={() => { setConfirmError(""); setPasswordError(null); setPassword(""); setConfirmOpen(true) }}
+          disabled={isBusy || onlyMethod}
+          aria-describedby={onlyMethod ? "unlink-only-method" : undefined}
+        >
+          {t("profile.connections.unlink")}
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          aria-describedby={emailMismatch ? "connect-google-mismatch" : undefined}
+          busy={isConnecting && !account.HasPassword}
+          busyLabel={t("common.busy.connecting")}
+          disabled={isConnecting}
+          onClick={() => {
+            if (account.HasPassword) {
+              setConnectError("")
+              setConnectPasswordError(null)
+              setConnectPassword("")
+              setConnectOpen(true)
+            } else {
+              void connect()
+            }
+          }}
+        >
+          {t("profile.connections.connect")}
+        </Button>
+      )}
+      {!hasGoogle && emailMismatch && (
+        <p id="connect-google-mismatch" role="alert" className="text-sm font-medium text-destructive">
+          {t("profile.connections.emailMismatch", { email: account.Email })}
+        </p>
+      )}
+      {hasGoogle && onlyMethod && (
+        <p id="unlink-only-method" className="text-sm text-dim">{t("profile.connections.unlinkOnlyMethod")}</p>
+      )}
         <ConfirmDialog
           open={connectOpen}
           onCancel={() => setConnectOpen(false)}
@@ -207,7 +185,6 @@ export function GoogleCard({
             />
           )}
         </ConfirmDialog>
-      </CardContent>
-    </Card>
+    </SecurityPage>
   )
 }

@@ -3,13 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { KeyRound, Trash2 } from "lucide-react"
 
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { LoadingArea } from "@/components/ui/spinner"
-import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { fieldErrorMessage } from "@/components/ui/form-error"
 import { toast } from "@/components/ui/toast"
@@ -17,9 +15,10 @@ import { apiGet, apiPost, apiDelete, ApiError } from "@/api/client"
 import { enrolmentUrl, type FactorResult } from "@/api/secondFactor"
 import { redirectToSignIn } from "@/lib/auth"
 import { localizedError } from "@/i18n/apiError"
-import { t, locale } from "@/i18n/t"
+import { t, plural, locale } from "@/i18n/t"
 import { createPasskey, isPasskeyDismissed, passkeysSupported, type PasskeyCeremony } from "@/lib/passkey"
 import type { Account } from "./types"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { ReauthPasswordField } from "./ReauthPasswordField"
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog"
 
@@ -143,23 +142,25 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
     }
   }
 
+  const compromised = items?.some((p) => p.Compromised)
+  useRowInfo("passkeys", {
+    state: loadError ? t("profile.rows.loadError") : items === null ? undefined : items.length === 0 ? t("profile.rows.none") : plural("profile.rows.keys", items.length),
+    note: compromised ? t("profile.passkeys.compromised") : undefined,
+    noteTone: "danger",
+  })
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.passkeys.title")}</CardTitle>
-        <CardDescription>{t("profile.passkeys.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SecurityPage section="passkeys" title={t("profile.passkeys.title")} hint={t("profile.passkeys.description")}>
         {items === null && !loadError ? (
           <LoadingArea label={t("common.loading")} />
         ) : loadError ? (
           <LoadError message={t("profile.passkeys.loadError")} error={loadError} onRetry={() => { setLoadError(null); void load() }} />
         ) : items && items.length === 0 ? (
-          <EmptyState message={t("profile.passkeys.empty")} />
+          <p className="text-sm text-ink">{t("profile.passkeys.empty")}</p>
         ) : (
           <ul aria-label={t("profile.passkeys.list")} className="space-y-3">
             {(items ?? []).map((p) => (
-              <li key={p.ID} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 rounded-md border p-3">
+              <li key={p.ID} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md border p-3">
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                     <KeyRound className="h-4 w-4 shrink-0 text-dim" aria-hidden="true" />
@@ -178,17 +179,17 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
                     </div>
                   )}
                   <p className="mt-1 text-xs text-dim">
+                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
+                    {" · "}
                     {p.LastUsedAt
                       ? t("profile.passkeys.lastUsed", { date: formatDate(p.LastUsedAt) })
                       : t("profile.passkeys.neverUsed")}
-                    {" · "}
-                    {t("profile.passkeys.created", { date: formatDate(p.CreatedAt) })}
                   </p>
                 </div>
                 <div className="flex gap-1">
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="danger-ghost"
+                    size="icon-sm"
                     aria-label={t("profile.passkeys.removeLabel", { name: p.Name })}
                     onClick={() => { setRemoveError(""); setRemovePasswordError(null); setRemovePassword(""); setRemoveTarget(p) }}
                   >
@@ -275,7 +276,6 @@ export function PasskeysCard({ account, onChanged }: { account: Account; onChang
         </ConfirmDialog>
 
         <RecoveryCodesDialog codes={codes} email={account.Email} onDone={() => setCodes(null)} />
-      </CardContent>
-    </Card>
+    </SecurityPage>
   )
 }

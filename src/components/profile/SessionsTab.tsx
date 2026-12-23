@@ -2,13 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react"
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "@/components/ui/toast"
@@ -17,8 +10,9 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { LoadError } from "@/components/ui/load-error"
 import { apiGet, apiDelete } from "@/api/client"
 import { BRAND } from "@/i18n/brand"
-import { t, locale } from "@/i18n/t"
+import { t, plural, locale } from "@/i18n/t"
 import type { SessionInfo } from "./types"
+import { SecurityPage, useRowInfo } from "./SecurityPage"
 import { extractError } from "./ProfileTab"
 import { lastActivityContent } from "./sessionMeta"
 import { createSessionsStore, type SessionsState } from "./sessionsStore"
@@ -117,14 +111,12 @@ export function SessionsTab() {
   }
 
   const hasOthers = sessions.some((s) => !s.IsCurrent)
+  useRowInfo("sessions", {
+    state: loadError ? t("profile.rows.loadError") : isLoading ? undefined : plural("profile.rows.devices", sessions.length),
+  })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("profile.sessions.title")}</CardTitle>
-        <CardDescription>{t("profile.sessions.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SecurityPage section="sessions" title={t("profile.sessions.title")} hint={t("profile.sessions.description")}>
         {/* One block for loading / error / empty / list: same min height, states centered. */}
         {isLoading ? (
           <LoadingArea label={t("common.loading")} />
@@ -204,7 +196,6 @@ export function SessionsTab() {
           confirmLabel={t("profile.sessions.revokeAllConfirm")}
           onConfirm={() => void revokeAll()}
         />
-      </CardContent>
-    </Card>
+    </SecurityPage>
   )
 }
