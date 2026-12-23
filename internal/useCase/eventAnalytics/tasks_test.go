@@ -110,10 +110,10 @@ func TestGetEventAnalyticsTasks_CalibratesAndSumsGroups(t *testing.T) {
 	web, misc := id(100), id(101)
 	store := &taskStore{
 		challenges: []eventAnalyticsRepo.Challenge{
-			{ID: id(1), Name: "Easy web", Difficulty: "easy", GroupID: web, GroupName: "Web"},
-			{ID: id(2), Name: "Hard web", Difficulty: "hard", GroupID: web, GroupName: "Web"},
+			{ID: id(1), Name: "Easy web", Difficulty: "easy", ModuleID: web, ModuleName: "Web"},
+			{ID: id(2), Name: "Hard web", Difficulty: "hard", ModuleID: web, ModuleName: "Web"},
 			{ID: id(3), Name: "Misc", Difficulty: "medium"},
-			{ID: id(4), Name: "Rare", Difficulty: "medium", GroupID: misc, GroupName: "Misc"},
+			{ID: id(4), Name: "Rare", Difficulty: "medium", ModuleID: misc, ModuleName: "Misc"},
 		},
 		stats: []eventAnalyticsRepo.TaskStats{
 			{ChallengeID: id(1), Attempts: 20, TeamsTried: 10, Solves: 2, MedianSinceStart: ptr(int64(600)), FirstBloodTeam: "Blue"},
@@ -139,8 +139,8 @@ func TestGetEventAnalyticsTasks_CalibratesAndSumsGroups(t *testing.T) {
 		t.Fatalf("row: %+v", v.Tasks[0])
 	}
 	// Web (2 tasks, 20 team-task pairs, 11 solves), then no group, then Misc.
-	if len(v.Groups) != 3 || v.Groups[0].GroupName != "Web" || v.Groups[0].Tasks != 2 || v.Groups[0].TeamsTried != 20 || v.Groups[0].Solves != 11 || v.Groups[0].SolveRate != 0.55 {
-		t.Fatalf("groups: %+v", v.Groups)
+	if len(v.Modules) != 3 || v.Modules[0].ModuleName != "Web" || v.Modules[0].Tasks != 2 || v.Modules[0].TeamsTried != 20 || v.Modules[0].Solves != 11 || v.Modules[0].SolveRate != 0.55 {
+		t.Fatalf("groups: %+v", v.Modules)
 	}
 }
 

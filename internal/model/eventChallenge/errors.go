@@ -13,16 +13,12 @@ var (
 					WithMessage("Event task points must be from 1 to 999").WithDetailCode(2)
 	ErrEventChallengeNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("Event task not found").WithDetailCode(3)
-	ErrEventChallengeOrderInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-					WithMessage("Task order must contain every board task exactly once").WithDetailCode(4)
 	ErrEventChallengeHintCostsInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 						WithMessage("Hint costs must name hints of this task and be 0-10000").WithDetailCode(31)
 	ErrEventChallengeHintNotFound = err.ErrObjectNotFound.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("Hint not found").WithDetailCode(32)
 	ErrEventChallengeHintsDisabled = err.ErrConflict.WithObjectCode(model.EventChallengeObjectCode).
 					WithMessage("Hints are not enabled for this task").WithDetailCode(33)
-	ErrEventChallengeBoardOrderInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
-						WithMessage("Group order must contain every task of the group exactly once").WithDetailCode(35)
 	ErrEventChallengePrerequisitesInvalid = err.ErrInvalidData.WithObjectCode(model.EventChallengeObjectCode).
 						WithMessage("Task prerequisites must be distinct tasks from the same board revision").WithDetailCode(8)
 	// ErrEventChallengeStageClosed: the task's stage has closed.

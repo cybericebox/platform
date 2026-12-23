@@ -61,7 +61,7 @@ func periodView(period eventAnalyticsModel.Period) PeriodView {
 }
 
 // GetEventAnalyticsTasks is the "Tasks" report (§6.3): the per-task
-// table, the difficulty calibration and the group summary.
+// table, the difficulty calibration and the module summary.
 func (u *EventAnalyticsUseCase) GetEventAnalyticsTasks(ctx context.Context, eventID uuid.UUID, from, to *time.Time) (TasksView, error) {
 	_, _, period, err := u.reportPeriod(ctx, eventID, from, to)
 	if err != nil {
@@ -84,14 +84,14 @@ func (u *EventAnalyticsUseCase) GetEventAnalyticsTasks(ctx context.Context, even
 		for _, c := range challenges {
 			rows = append(rows, taskRow(c, byID[c.ID]))
 		}
-		return TasksView{Tasks: rows, Groups: groupRows(rows), Period: periodView(period)}, nil
+		return TasksView{Tasks: rows, Modules: moduleRows(rows), Period: periodView(period)}, nil
 	})
 }
 
 func taskRow(c eventAnalyticsRepo.Challenge, s eventAnalyticsRepo.TaskStats) TaskRowView {
 	cal := eventAnalyticsModel.Calibrate(c.Difficulty, s.TeamsTried, s.Solves)
 	return TaskRowView{
-		ChallengeID: c.ID, Name: c.Name, Difficulty: c.Difficulty, Points: c.Points, GroupID: c.GroupID, GroupName: c.GroupName,
+		ChallengeID: c.ID, Name: c.Name, Difficulty: c.Difficulty, Points: c.Points, ModuleID: c.ModuleID, ModuleName: c.ModuleName,
 		Attempts: s.Attempts, Correct: s.AttemptsCorrect, TeamsTried: s.TeamsTried, TeamsOpened: s.TeamsOpened, Solves: s.Solves,
 		SolveRate:        eventAnalyticsModel.SolveRate(s.TeamsTried, s.Solves),
 		MedianSinceStart: s.MedianSinceStart, MedianSinceOpen: s.MedianSinceOpen,
@@ -101,17 +101,17 @@ func taskRow(c eventAnalyticsRepo.Challenge, s eventAnalyticsRepo.TaskStats) Tas
 	}
 }
 
-// groupRows sums the task rows per group, in the order the groups first
+// moduleRows sums the task rows per module, in the order the modules first
 // appear (board order).
-func groupRows(rows []TaskRowView) []GroupRowView {
+func moduleRows(rows []TaskRowView) []ModuleRowView {
 	index := map[uuid.UUID]int{}
-	out := []GroupRowView{}
+	out := []ModuleRowView{}
 	for _, r := range rows {
-		i, ok := index[r.GroupID]
+		i, ok := index[r.ModuleID]
 		if !ok {
 			i = len(out)
-			index[r.GroupID] = i
-			out = append(out, GroupRowView{GroupID: r.GroupID, GroupName: r.GroupName})
+			index[r.ModuleID] = i
+			out = append(out, ModuleRowView{ModuleID: r.ModuleID, ModuleName: r.ModuleName})
 		}
 		g := &out[i]
 		g.Tasks++

@@ -278,7 +278,6 @@ type Querier interface {
 	CreateBrainConnection(ctx context.Context, arg CreateBrainConnectionParams) (int64, error)
 	CreateChallengeAttempt(ctx context.Context, arg CreateChallengeAttemptParams) (ChallengeAttempt, error)
 	CreateChallengeAttemptDecision(ctx context.Context, arg CreateChallengeAttemptDecisionParams) (ChallengeAttemptDecision, error)
-	CreateCopiedEventChallengeGroup(ctx context.Context, arg CreateCopiedEventChallengeGroupParams) error
 	// The points every solver of a question holds now (what the scoring reads), kept for the question being withdrawn.
 	CreateCorrectionFrozenPoints(ctx context.Context, arg CreateCorrectionFrozenPointsParams) error
 	CreateCorrectionHintRefund(ctx context.Context, arg CreateCorrectionHintRefundParams) error
@@ -304,7 +303,6 @@ type Querier interface {
 	// retention never sees one without the other.
 	CreateEventAnswerFile(ctx context.Context, arg CreateEventAnswerFileParams) error
 	CreateEventChallenge(ctx context.Context, arg CreateEventChallengeParams) (EventChallenge, error)
-	CreateEventChallengeGroup(ctx context.Context, arg CreateEventChallengeGroupParams) (EventChallengeGroup, error)
 	CreateEventChallengePrerequisite(ctx context.Context, arg CreateEventChallengePrerequisiteParams) error
 	// Timestamps come from the domain factory. participation is null at creation.
 	CreateEventConfig(ctx context.Context, arg CreateEventConfigParams) (EventConfig, error)
@@ -440,7 +438,6 @@ type Querier interface {
 	DeleteErrorTelegramChatsNotIn(ctx context.Context, keep []string) error
 	DeleteEvent(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteEventArchiveSnapshot(ctx context.Context, eventID uuid.UUID) error
-	DeleteEventChallengeGroup(ctx context.Context, arg DeleteEventChallengeGroupParams) (int64, error)
 	DeleteEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) error
 	DeleteEventChallengesByIDs(ctx context.Context, arg DeleteEventChallengesByIDsParams) error
 	// Resets an Event override: every Event row (any status) of the type goes, so
@@ -806,7 +803,7 @@ type Querier interface {
 	GetEventParticipantProfile(ctx context.Context, arg GetEventParticipantProfileParams) (GetEventParticipantProfileRow, error)
 	GetEventPlannedMaxUsers(ctx context.Context, eventID uuid.UUID) (int64, error)
 	GetEventPreviewRun(ctx context.Context, arg GetEventPreviewRunParams) (EventPreviewRun, error)
-	GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) (GetEventPreviewSettingsRow, error)
+	GetEventPreviewSettings(ctx context.Context, eventID uuid.UUID) ([]byte, error)
 	// Scoped by event: a secret of another event is simply not found.
 	GetEventRegistrySecret(ctx context.Context, arg GetEventRegistrySecretParams) (EventRegistrySecret, error)
 	// Revision and document come from the same snapshot, so concurrent publication
@@ -1269,7 +1266,7 @@ type Querier interface {
 	// Event analytics "Tasks" and "Progress" (docs/EVENT-ANALYTICS.md §6.3, §6.4).
 	// Only the competing teams count (event_team_visible: not hidden, not the moderators
 	// team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
-	// The published challenges of the event in board order, with the declared
+	// The published challenges of the event in board order (module by module), with the declared
 	// difficulty from the snapshot. A NULL challenge_id lists them all.
 	ListEventAnalyticsChallenges(ctx context.Context, arg ListEventAnalyticsChallengesParams) ([]ListEventAnalyticsChallengesRow, error)
 	// The newest notable moments of an event (§6.1): first bloods (the first
@@ -1357,8 +1354,6 @@ type Querier interface {
 	// Board configuration and preparation state are distinct: every configured
 	// challenge is returned, including those with no materialized team rows yet.
 	ListEventChallengeAvailability(ctx context.Context, eventExerciseID uuid.UUID) ([]ListEventChallengeAvailabilityRow, error)
-	ListEventChallengeGroups(ctx context.Context, eventID uuid.UUID) ([]EventChallengeGroup, error)
-	ListEventChallengeGroupsOf(ctx context.Context, eventID uuid.UUID) ([]ListEventChallengeGroupsOfRow, error)
 	// Every prerequisite pair among the challenges of an event.
 	ListEventChallengePrerequisitePairs(ctx context.Context, eventID uuid.UUID) ([]EventChallengePrerequisite, error)
 	ListEventChallengePrerequisites(ctx context.Context, challengeID uuid.UUID) ([]uuid.UUID, error)
@@ -1411,8 +1406,6 @@ type Querier interface {
 	ListEventFormWaitingChecks(ctx context.Context, eventID uuid.UUID) ([]ListEventFormWaitingChecksRow, error)
 	ListEventForms(ctx context.Context, eventID uuid.UUID) ([]ListEventFormsRow, error)
 	ListEventGroupAllocations(ctx context.Context, eventID uuid.UUID) ([]EventTeamGroupAllocation, error)
-	// Every challenge of the event's active sets in one group (NULL = no group).
-	ListEventGroupChallengeIDs(ctx context.Context, arg ListEventGroupChallengeIDsParams) ([]uuid.UUID, error)
 	// Every role 0 row of the event, the holder of the grant last: removing in this order promotes nobody in passing.
 	ListEventHeadRows(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// The head of each of the events that has one, and the invitation of a head that waits.
@@ -1914,7 +1907,7 @@ type Querier interface {
 	// counts, never the answers), correct attempts and opened hints.
 	ListParticipationMembers(ctx context.Context, arg ListParticipationMembersParams) ([]ListParticipationMembersRow, error)
 	// The solves of one team for its participation page, live: the task, its
-	// category (the task group), the points, who solved it (the earliest effective
+	// category (the module), the points, who solved it (the earliest effective
 	// correct attempt) and whether it was the first solve among ranked teams.
 	// Answers are never read here.
 	ListParticipationSolves(ctx context.Context, arg ListParticipationSolvesParams) ([]ListParticipationSolvesRow, error)
@@ -2205,8 +2198,8 @@ type Querier interface {
 	// published_only keeps the participant board to board-published challenges;
 	// the moderators board passes false to also see unpublished ones.
 	// infrastructure: the assignment has a Lab binding (a stand challenge).
-	// points: the task's own value; board_position: the place inside the group, the order the
-	// manage page sets (board_order), then by set attach time and set order.
+	// points: the task's own value. The rows come module by module in the organiser's order of modules, the tasks of a
+	// module in the order of its author.
 	ListTeamBoardChallenges(ctx context.Context, arg ListTeamBoardChallengesParams) ([]ListTeamBoardChallengesRow, error)
 	// GetTeamChallengeAttemptLimit for every limited team challenge of one team (the participant board).
 	ListTeamChallengeAttemptLimits(ctx context.Context, eventTeamID uuid.UUID) ([]ListTeamChallengeAttemptLimitsRow, error)
@@ -2873,13 +2866,7 @@ type Querier interface {
 	// Sets the event's own mode (0 rows: no such event).
 	SetEventAssistantStatsMode(ctx context.Context, arg SetEventAssistantStatsModeParams) (int64, error)
 	SetEventCapacityEstimate(ctx context.Context, arg SetEventCapacityEstimateParams) (int64, error)
-	SetEventChallengeBoardOrder(ctx context.Context, arg SetEventChallengeBoardOrderParams) (int64, error)
-	// A move to another group places the challenge after that group's ordered
-	// challenges (board_order NULL); staying in the group keeps its position.
-	SetEventChallengeGroup(ctx context.Context, arg SetEventChallengeGroupParams) (int64, error)
-	SetEventChallengeGroupOrder(ctx context.Context, arg SetEventChallengeGroupOrderParams) (int64, error)
 	SetEventChallengeHintCosts(ctx context.Context, arg SetEventChallengeHintCostsParams) (int64, error)
-	SetEventChallengeOrder(ctx context.Context, arg SetEventChallengeOrderParams) (int64, error)
 	// A set is shown or hidden as a whole: its tasks share one infrastructure.
 	SetEventExerciseChallengesPublished(ctx context.Context, arg SetEventExerciseChallengesPublishedParams) error
 	// The "show" setting of active modules, one or many at once. A press of the button stays while the mode stays
@@ -3016,7 +3003,6 @@ type Querier interface {
 	// A source switch refreshes the canonical snapshot and hints in place; the
 	// event's overrides (points, publish, order, group, scoring, costs) stay.
 	UpdateEventChallengeContent(ctx context.Context, arg UpdateEventChallengeContentParams) (int64, error)
-	UpdateEventChallengeGroup(ctx context.Context, arg UpdateEventChallengeGroupParams) (EventChallengeGroup, error)
 	UpdateEventChallengeScoring(ctx context.Context, arg UpdateEventChallengeScoringParams) (EventChallenge, error)
 	// A source switch whose version re-issued the task ids (a re-import) keeps the board row and points it at the
 	// task of the new version that replaces the old one.
@@ -3189,8 +3175,6 @@ type Querier interface {
 	// Takes the step of an accepted code. No row when that step or a later one was already used: the code is refused.
 	UseUserTOTPStep(ctx context.Context, arg UseUserTOTPStepParams) (int64, error)
 	UserTOTPExists(ctx context.Context) (bool, error)
-	VacateEventChallengeGroupOrders(ctx context.Context, eventID uuid.UUID) error
-	VacateEventChallengeOrders(ctx context.Context, eventExerciseID uuid.UUID) error
 	WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error)
 	// An organiser waives the page for one person at the current version: who, when and why stay.
 	WaiveEventPage(ctx context.Context, arg WaiveEventPageParams) (EventPageConfirmation, error)

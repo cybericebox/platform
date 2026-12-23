@@ -41,7 +41,7 @@ const (
 // ModeratorsTeamName is the team name shown for the moderators' own team.
 const ModeratorsTeamName = "Команда модераторів"
 
-// UngroupedChallenges is the group name of a task that is in no group (board and participation page).
+// UngroupedChallenges is the category of a solve whose module is gone (participation page).
 const UngroupedChallenges = "Інші"
 
 // ForkNameSuffix marks the copy of an event exercise.

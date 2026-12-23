@@ -36,9 +36,9 @@ type (
 		Name       string
 		Difficulty string
 		Points     int32
-		// GroupID is uuid.Nil for a task outside every group.
-		GroupID   uuid.UUID
-		GroupName string
+		// ModuleID and ModuleName are the module of the task.
+		ModuleID   uuid.UUID
+		ModuleName string
 	}
 
 	// ChoiceAnswer is one different choice a team sent.
@@ -152,7 +152,7 @@ func (r *Repository) challenges(ctx context.Context, eventID uuid.UUID, challeng
 	for _, row := range rows {
 		out = append(out, Challenge{
 			ID: row.ChallengeID, Name: row.Name, Difficulty: row.Difficulty, Points: row.Points,
-			GroupID: row.GroupID, GroupName: row.GroupName,
+			ModuleID: row.ModuleID, ModuleName: row.ModuleName,
 		})
 	}
 	return out, nil

@@ -21,12 +21,8 @@ type EventChallenge struct {
 	ID              uuid.UUID
 	EventExerciseID uuid.UUID
 	TaskID          uuid.UUID
-	GroupID         *uuid.UUID
 	Order           int32
-	// BoardOrder is the place inside the group across the event's sets; nil
-	// sorts after the ordered ones (by set attach time, then Order).
-	BoardOrder *int32
-	Points     int32
+	Points          int32
 	// PointsManual: the value was set by hand and the event's points table leaves it.
 	PointsManual    bool
 	ScoringOverride *eventModel.ScoringProfile

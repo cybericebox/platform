@@ -7436,7 +7436,7 @@ const docTemplate = `{
                 "tags": [
                     "event-analytics"
                 ],
-                "summary": "Per-task analytics with the difficulty calibration and group summary",
+                "summary": "Per-task analytics with the difficulty calibration and module summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -8410,271 +8410,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "type": "file"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/challenge-groups": {
-            "get": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "List event-local challenge groups",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/definitions/event.challengeGroupResponse"
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Create an event-local challenge group",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "challenge group",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.createChallengeGroupRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.challengeGroupResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/challenge-groups/order": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Replace the display order of all event-local challenge groups",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "complete ordered group IDs",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.reorderChallengeGroupsRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/challenge-groups/{groupID}": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Rename or move an event-local challenge group",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "challenge group ID",
-                        "name": "groupID",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "challenge group",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.updateChallengeGroupRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/event.challengeGroupResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "delete": {
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Delete an event-local challenge group",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "challenge group ID",
-                        "name": "groupID",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/challenge-order": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Replace the board order of every challenge in one group (across sets)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "group (null = no group) and its complete ordered challenge IDs",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.reorderGroupChallengesRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -10327,53 +10062,6 @@ const docTemplate = `{
                                     }
                                 }
                             ]
-                        }
-                    }
-                }
-            }
-        },
-        "/events/{id}/manage/exercises/{exerciseID}/challenges/order": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "events"
-                ],
-                "summary": "Replace the display order of all challenges in an active bundle",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "event ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "event exercise attachment ID",
-                        "name": "exerciseID",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "complete ordered challenge IDs",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/event.reorderEventChallengesRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -37656,9 +37344,6 @@ const docTemplate = `{
         "event.PreviewSettings": {
             "type": "object",
             "properties": {
-                "DefaultGroupName": {
-                    "type": "string"
-                },
                 "DefaultSelections": {
                     "type": "array",
                     "items": {
@@ -37674,12 +37359,6 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.PreviewSelection"
                     }
                 },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupNameOverride": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },
@@ -37694,9 +37373,6 @@ const docTemplate = `{
         "event.PreviewSettingsInput": {
             "type": "object",
             "properties": {
-                "GroupName": {
-                    "type": "string"
-                },
                 "Inherit": {
                     "type": "boolean"
                 },
@@ -38138,23 +37814,6 @@ const docTemplate = `{
                 }
             }
         },
-        "event.challengeGroupResponse": {
-            "type": "object",
-            "properties": {
-                "CreatedAt": {
-                    "type": "string"
-                },
-                "ID": {
-                    "type": "string"
-                },
-                "Name": {
-                    "type": "string"
-                },
-                "Order": {
-                    "type": "integer"
-                }
-            }
-        },
         "event.challengeHintResponse": {
             "type": "object",
             "properties": {
@@ -38436,17 +38095,6 @@ const docTemplate = `{
                 }
             }
         },
-        "event.createChallengeGroupRequest": {
-            "type": "object",
-            "properties": {
-                "Name": {
-                    "type": "string"
-                },
-                "Order": {
-                    "type": "integer"
-                }
-            }
-        },
         "event.createEventRequest": {
             "type": "object",
             "required": [
@@ -38654,12 +38302,6 @@ const docTemplate = `{
             "properties": {
                 "Availability": {
                     "$ref": "#/definitions/event.challengeAvailabilityResponse"
-                },
-                "BoardOrder": {
-                    "type": "integer"
-                },
-                "GroupID": {
-                    "type": "string"
                 },
                 "Hints": {
                     "type": "array",
@@ -40504,15 +40146,6 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.boardFileResponse"
                     }
                 },
-                "GroupID": {
-                    "type": "string"
-                },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupOrder": {
-                    "type": "integer"
-                },
                 "HintPenalty": {
                     "type": "integer"
                 },
@@ -40537,6 +40170,9 @@ const docTemplate = `{
                 },
                 "Locked": {
                     "type": "boolean"
+                },
+                "ModuleName": {
+                    "type": "string"
                 },
                 "Order": {
                     "type": "integer"
@@ -41177,15 +40813,6 @@ const docTemplate = `{
                         "$ref": "#/definitions/event.boardFileResponse"
                     }
                 },
-                "GroupID": {
-                    "type": "string"
-                },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupOrder": {
-                    "type": "integer"
-                },
                 "HintCostTotal": {
                     "type": "integer"
                 },
@@ -41219,6 +40846,9 @@ const docTemplate = `{
                 },
                 "MaxAttempts": {
                     "type": "integer"
+                },
+                "ModuleName": {
+                    "type": "string"
                 },
                 "Order": {
                     "type": "integer"
@@ -41724,42 +41354,6 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "Name": {
-                    "type": "string"
-                }
-            }
-        },
-        "event.reorderChallengeGroupsRequest": {
-            "type": "object",
-            "properties": {
-                "GroupIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "event.reorderEventChallengesRequest": {
-            "type": "object",
-            "properties": {
-                "ChallengeIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "event.reorderGroupChallengesRequest": {
-            "type": "object",
-            "properties": {
-                "ChallengeIDs": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "GroupID": {
                     "type": "string"
                 }
             }
@@ -43424,17 +43018,6 @@ const docTemplate = `{
                 }
             }
         },
-        "event.updateChallengeGroupRequest": {
-            "type": "object",
-            "properties": {
-                "Name": {
-                    "type": "string"
-                },
-                "Order": {
-                    "type": "integer"
-                }
-            }
-        },
         "event.updateConfigRequest": {
             "type": "object",
             "properties": {
@@ -43511,9 +43094,6 @@ const docTemplate = `{
         "event.updateEventChallengeRelationsRequest": {
             "type": "object",
             "properties": {
-                "GroupID": {
-                    "type": "string"
-                },
                 "PrerequisiteIDs": {
                     "type": "array",
                     "items": {
@@ -44257,32 +43837,6 @@ const docTemplate = `{
                 }
             }
         },
-        "eventAnalytics.groupRowResponse": {
-            "type": "object",
-            "properties": {
-                "Attempts": {
-                    "type": "integer"
-                },
-                "GroupID": {
-                    "type": "string"
-                },
-                "GroupName": {
-                    "type": "string"
-                },
-                "SolveRate": {
-                    "type": "number"
-                },
-                "Solves": {
-                    "type": "integer"
-                },
-                "Tasks": {
-                    "type": "integer"
-                },
-                "TeamsTried": {
-                    "type": "integer"
-                }
-            }
-        },
         "eventAnalytics.heatCellResponse": {
             "type": "object",
             "properties": {
@@ -44899,7 +44453,7 @@ const docTemplate = `{
                 "ChallengeID": {
                     "type": "string"
                 },
-                "GroupName": {
+                "ModuleName": {
                     "type": "string"
                 },
                 "Name": {
@@ -44921,6 +44475,32 @@ const docTemplate = `{
                 },
                 "TeamID": {
                     "type": "string"
+                }
+            }
+        },
+        "eventAnalytics.moduleRowResponse": {
+            "type": "object",
+            "properties": {
+                "Attempts": {
+                    "type": "integer"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ModuleName": {
+                    "type": "string"
+                },
+                "SolveRate": {
+                    "type": "number"
+                },
+                "Solves": {
+                    "type": "integer"
+                },
+                "Tasks": {
+                    "type": "integer"
+                },
+                "TeamsTried": {
+                    "type": "integer"
                 }
             }
         },
@@ -45762,12 +45342,6 @@ const docTemplate = `{
                 "FirstBloodTeam": {
                     "type": "string"
                 },
-                "GroupID": {
-                    "type": "string"
-                },
-                "GroupName": {
-                    "type": "string"
-                },
                 "HintPoints": {
                     "type": "integer"
                 },
@@ -45779,6 +45353,12 @@ const docTemplate = `{
                 },
                 "MedianSinceStartSeconds": {
                     "type": "integer"
+                },
+                "ModuleID": {
+                    "type": "string"
+                },
+                "ModuleName": {
+                    "type": "string"
                 },
                 "Name": {
                     "type": "string"
@@ -45817,10 +45397,10 @@ const docTemplate = `{
         "eventAnalytics.tasksResponse": {
             "type": "object",
             "properties": {
-                "Groups": {
+                "Modules": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/eventAnalytics.groupRowResponse"
+                        "$ref": "#/definitions/eventAnalytics.moduleRowResponse"
                     }
                 },
                 "Period": {
@@ -47656,15 +47236,6 @@ const docTemplate = `{
                     "description": "FirstSolveBonus is the part of AwardedPoints for being among the first three solves; 0 without one.",
                     "type": "integer"
                 },
-                "GroupID": {
-                    "type": "string"
-                },
-                "GroupName": {
-                    "type": "string"
-                },
-                "GroupOrder": {
-                    "type": "integer"
-                },
                 "HintCostTotal": {
                     "type": "integer"
                 },
@@ -47710,6 +47281,9 @@ const docTemplate = `{
                 "MaxAttempts": {
                     "description": "MaxAttempts / AttemptsLeft: the team's wrong flag submissions allowed on this task and what remains; both\nnull when unlimited or already solved. At AttemptsLeft 0 submissions are refused.",
                     "type": "integer"
+                },
+                "ModuleName": {
+                    "type": "string"
                 },
                 "Order": {
                     "type": "integer"

@@ -46,8 +46,6 @@ type (
 		Description string
 		Tags        []string
 		Variants    []variantSpec
-		// Group is the event challenge group the exercise's tasks go to.
-		Group string
 		// Chain makes each task require the previous one on the event board.
 		Chain bool
 	}
@@ -259,7 +257,7 @@ func catalog() []exerciseSpec {
 	)
 	return []exerciseSpec{
 		{
-			Key: "crypto-warmup", Name: NamePrefix + "Crypto Warm-up", Tags: []string{MarkerTag, "crypto"}, Group: "Warm-up",
+			Key: "crypto-warmup", Name: NamePrefix + "Crypto Warm-up", Tags: []string{MarkerTag, "crypto"},
 			Description: "Two short ciphers to get started.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "caesar", Name: "Caesar shift", Difficulty: exerciseModel.DifficultyTrivial, Flag: "ICE{seed_caesar_shift}",
@@ -271,7 +269,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "forensics-quiz", Name: NamePrefix + "Forensics Quiz", Tags: []string{MarkerTag, "forensics"}, Group: "Forensics",
+			Key: "forensics-quiz", Name: NamePrefix + "Forensics Quiz", Tags: []string{MarkerTag, "forensics"},
 			Description: "Questions about a seized disk image.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "metadata", Name: "Hidden metadata", Difficulty: exerciseModel.DifficultyEasy, Flag: "ICE{seed_hidden_metadata}",
@@ -283,7 +281,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "osint-trivia", Name: NamePrefix + "OSINT Trivia", Tags: []string{MarkerTag, "osint"}, Group: "Warm-up",
+			Key: "osint-trivia", Name: NamePrefix + "OSINT Trivia", Tags: []string{MarkerTag, "osint"},
 			Description: "One question that needs a search engine.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "landmark", Name: "Find the landmark", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_find_landmark}",
@@ -295,7 +293,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "logic-puzzle", Name: NamePrefix + "Logic Puzzle", Tags: []string{MarkerTag, "misc"}, Group: "Warm-up", Chain: true,
+			Key: "logic-puzzle", Name: NamePrefix + "Logic Puzzle", Tags: []string{MarkerTag, "misc"}, Chain: true,
 			Description: "Three puzzles, each one needs the previous answer.",
 			Variants: []variantSpec{{Tasks: []taskSpec{
 				{Key: "one", Name: "Puzzle one", Difficulty: exerciseModel.DifficultyElementary, Flag: "ICE{seed_puzzle_one}",
@@ -308,7 +306,7 @@ func catalog() []exerciseSpec {
 			}}},
 		},
 		{
-			Key: "web-basics", Name: NamePrefix + "Web Basics", Tags: []string{MarkerTag, "web"}, Group: "Web",
+			Key: "web-basics", Name: NamePrefix + "Web Basics", Tags: []string{MarkerTag, "web"},
 			Description: "A single web server with a flag in its environment.",
 			Variants: []variantSpec{{
 				Devices: []deviceSpec{{Key: "web", Name: "web", Image: imageWeb, Web: true, Host: 10, Preset: exerciseModel.SecurityPresetStandard}},
@@ -318,7 +316,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "web-cache", Name: NamePrefix + "Web Plus Cache", Tags: []string{MarkerTag, "web", "net"}, Group: "Web",
+			Key: "web-cache", Name: NamePrefix + "Web Plus Cache", Tags: []string{MarkerTag, "web", "net"},
 			Description: "A web server and a cache behind one switch; the web box keeps its state.",
 			Variants: []variantSpec{{
 				Switch: true,
@@ -336,7 +334,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "net-recon", Name: NamePrefix + "Network Recon", Tags: []string{MarkerTag, "net"}, Group: "Network",
+			Key: "net-recon", Name: NamePrefix + "Network Recon", Tags: []string{MarkerTag, "net"},
 			Description: "Map the segment: two services and a client that leases its address.",
 			Variants: []variantSpec{{
 				Switch: true, DHCP: true,
@@ -361,7 +359,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "variant-roulette", Name: NamePrefix + "Variant Roulette", Tags: []string{MarkerTag, "web", "crypto"}, Group: "Web",
+			Key: "variant-roulette", Name: NamePrefix + "Variant Roulette", Tags: []string{MarkerTag, "web", "crypto"},
 			Description: "Every team gets its own variant: another server, another flag.",
 			Variants: []variantSpec{
 				{Note: "nginx", Devices: []deviceSpec{{Key: "web", Name: "web", Image: imageWeb, Web: true, Host: 10, Preset: exerciseModel.SecurityPresetStandard}},
@@ -373,7 +371,7 @@ func catalog() []exerciseSpec {
 			},
 		},
 		{
-			Key: "persistent-box", Name: NamePrefix + "Persistent Box", Tags: []string{MarkerTag, "forensics", "persistence"}, Group: "Forensics", Chain: true,
+			Key: "persistent-box", Name: NamePrefix + "Persistent Box", Tags: []string{MarkerTag, "forensics", "persistence"}, Chain: true,
 			Description: "Two boxes that keep their state across a restart; the tasks go one after another.",
 			Variants: []variantSpec{{
 				Switch: true,
@@ -393,7 +391,7 @@ func catalog() []exerciseSpec {
 			}},
 		},
 		{
-			Key: "edge-services", Name: NamePrefix + "Edge Services", Tags: []string{MarkerTag, "net", "web"}, Group: "Network",
+			Key: "edge-services", Name: NamePrefix + "Edge Services", Tags: []string{MarkerTag, "net", "web"},
 			Description: "Three public services on one switch.",
 			Variants: []variantSpec{{
 				Switch: true,

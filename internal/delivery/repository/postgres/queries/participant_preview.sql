@@ -1,8 +1,8 @@
 -- name: GetEventPreviewSettings :one
-SELECT selections,group_name FROM event_preview_settings WHERE event_id = $1;
+SELECT selections FROM event_preview_settings WHERE event_id = $1;
 -- name: UpsertEventPreviewSettings :exec
-INSERT INTO event_preview_settings(event_id,selections,group_name,updated_at) VALUES(sqlc.arg(event_id),sqlc.narg(selections),sqlc.narg(group_name),sqlc.arg(updated_at))
-ON CONFLICT(event_id) DO UPDATE SET selections=EXCLUDED.selections,group_name=EXCLUDED.group_name,updated_at=EXCLUDED.updated_at;
+INSERT INTO event_preview_settings(event_id,selections,updated_at) VALUES(sqlc.arg(event_id),sqlc.narg(selections),sqlc.arg(updated_at))
+ON CONFLICT(event_id) DO UPDATE SET selections=EXCLUDED.selections,updated_at=EXCLUDED.updated_at;
 -- name: DeleteEventPreviewSettings :exec
 DELETE FROM event_preview_settings WHERE event_id=$1;
 -- name: LockEventPreviewOwner :exec

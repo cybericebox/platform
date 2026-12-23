@@ -87,9 +87,7 @@ func (r *Run) RecordAttempt(task uuid.UUID, correct bool) {
 type Settings struct {
 	Selections []Selection
 	Inherit    bool
-	GroupName  *string
 }
 type Defaults struct {
-	GroupName  string
 	Selections []Selection
 }

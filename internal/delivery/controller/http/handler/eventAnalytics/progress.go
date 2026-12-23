@@ -80,7 +80,7 @@ type (
 	matrixTaskResponse struct {
 		ChallengeID uuid.UUID `json:"ChallengeID"`
 		Name        string    `json:"Name"`
-		GroupName   string    `json:"GroupName"`
+		ModuleName  string    `json:"ModuleName"`
 	}
 
 	matrixTeamResponse struct {
@@ -241,7 +241,7 @@ func (h *Handler) progressMatrix(ctx *gin.Context) {
 func toMatrixResponse(v eventAnalyticsUseCase.MatrixView) matrixResponse {
 	tasks := make([]matrixTaskResponse, 0, len(v.Tasks))
 	for _, t := range v.Tasks {
-		tasks = append(tasks, matrixTaskResponse{ChallengeID: t.ChallengeID, Name: t.Name, GroupName: t.GroupName})
+		tasks = append(tasks, matrixTaskResponse{ChallengeID: t.ChallengeID, Name: t.Name, ModuleName: t.ModuleName})
 	}
 	cells := make([]matrixCellResponse, 0, len(v.Cells))
 	for _, c := range v.Cells {

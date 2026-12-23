@@ -1832,8 +1832,6 @@ definitions:
     type: object
   event.PreviewSettings:
     properties:
-      DefaultGroupName:
-        type: string
       DefaultSelections:
         items:
           $ref: '#/definitions/event.PreviewSelection'
@@ -1844,10 +1842,6 @@ definitions:
         items:
           $ref: '#/definitions/event.PreviewSelection'
         type: array
-      GroupName:
-        type: string
-      GroupNameOverride:
-        type: string
       Inherit:
         type: boolean
       Selections:
@@ -1857,8 +1851,6 @@ definitions:
     type: object
   event.PreviewSettingsInput:
     properties:
-      GroupName:
-        type: string
       Inherit:
         type: boolean
       Selections:
@@ -2154,17 +2146,6 @@ definitions:
       Total:
         type: integer
     type: object
-  event.challengeGroupResponse:
-    properties:
-      CreatedAt:
-        type: string
-      ID:
-        type: string
-      Name:
-        type: string
-      Order:
-        type: integer
-    type: object
   event.challengeHintResponse:
     properties:
       Cost:
@@ -2365,13 +2346,6 @@ definitions:
       TeamName:
         type: string
     type: object
-  event.createChallengeGroupRequest:
-    properties:
-      Name:
-        type: string
-      Order:
-        type: integer
-    type: object
   event.createEventRequest:
     properties:
       ArchiveAt:
@@ -2526,10 +2500,6 @@ definitions:
     properties:
       Availability:
         $ref: '#/definitions/event.challengeAvailabilityResponse'
-      BoardOrder:
-        type: integer
-      GroupID:
-        type: string
       Hints:
         items:
           $ref: '#/definitions/event.challengeHintResponse'
@@ -3817,12 +3787,6 @@ definitions:
         items:
           $ref: '#/definitions/event.boardFileResponse'
         type: array
-      GroupID:
-        type: string
-      GroupName:
-        type: string
-      GroupOrder:
-        type: integer
       HintPenalty:
         type: integer
       Hints:
@@ -3840,6 +3804,8 @@ definitions:
         $ref: '#/definitions/event.moderatorsLastAnswerResponse'
       Locked:
         type: boolean
+      ModuleName:
+        type: string
       Order:
         type: integer
       Points:
@@ -4293,12 +4259,6 @@ definitions:
         items:
           $ref: '#/definitions/event.boardFileResponse'
         type: array
-      GroupID:
-        type: string
-      GroupName:
-        type: string
-      GroupOrder:
-        type: integer
       HintCostTotal:
         type: integer
       HintPenalty:
@@ -4322,6 +4282,8 @@ definitions:
         type: boolean
       MaxAttempts:
         type: integer
+      ModuleName:
+        type: string
       Order:
         type: integer
       Points:
@@ -4688,29 +4650,6 @@ definitions:
   event.renameLiveScreenRequest:
     properties:
       Name:
-        type: string
-    type: object
-  event.reorderChallengeGroupsRequest:
-    properties:
-      GroupIDs:
-        items:
-          type: string
-        type: array
-    type: object
-  event.reorderEventChallengesRequest:
-    properties:
-      ChallengeIDs:
-        items:
-          type: string
-        type: array
-    type: object
-  event.reorderGroupChallengesRequest:
-    properties:
-      ChallengeIDs:
-        items:
-          type: string
-        type: array
-      GroupID:
         type: string
     type: object
   event.reorderLiveScreensRequest:
@@ -5905,13 +5844,6 @@ definitions:
       Recipient:
         type: string
     type: object
-  event.updateChallengeGroupRequest:
-    properties:
-      Name:
-        type: string
-      Order:
-        type: integer
-    type: object
   event.updateConfigRequest:
     properties:
       AllowPseudonyms:
@@ -5969,8 +5901,6 @@ definitions:
     type: object
   event.updateEventChallengeRelationsRequest:
     properties:
-      GroupID:
-        type: string
       PrerequisiteIDs:
         items:
           type: string
@@ -6471,23 +6401,6 @@ definitions:
       Key:
         type: string
     type: object
-  eventAnalytics.groupRowResponse:
-    properties:
-      Attempts:
-        type: integer
-      GroupID:
-        type: string
-      GroupName:
-        type: string
-      SolveRate:
-        type: number
-      Solves:
-        type: integer
-      Tasks:
-        type: integer
-      TeamsTried:
-        type: integer
-    type: object
   eventAnalytics.heatCellResponse:
     properties:
       Activity:
@@ -6903,7 +6816,7 @@ definitions:
     properties:
       ChallengeID:
         type: string
-      GroupName:
+      ModuleName:
         type: string
       Name:
         type: string
@@ -6918,6 +6831,23 @@ definitions:
         type: integer
       TeamID:
         type: string
+    type: object
+  eventAnalytics.moduleRowResponse:
+    properties:
+      Attempts:
+        type: integer
+      ModuleID:
+        type: string
+      ModuleName:
+        type: string
+      SolveRate:
+        type: number
+      Solves:
+        type: integer
+      Tasks:
+        type: integer
+      TeamsTried:
+        type: integer
     type: object
   eventAnalytics.optionalPeriodResponse:
     properties:
@@ -7486,10 +7416,6 @@ definitions:
         type: string
       FirstBloodTeam:
         type: string
-      GroupID:
-        type: string
-      GroupName:
-        type: string
       HintPoints:
         type: integer
       HintsOpened:
@@ -7498,6 +7424,10 @@ definitions:
         type: integer
       MedianSinceStartSeconds:
         type: integer
+      ModuleID:
+        type: string
+      ModuleName:
+        type: string
       Name:
         type: string
       Points:
@@ -7522,9 +7452,9 @@ definitions:
     type: object
   eventAnalytics.tasksResponse:
     properties:
-      Groups:
+      Modules:
         items:
-          $ref: '#/definitions/eventAnalytics.groupRowResponse'
+          $ref: '#/definitions/eventAnalytics.moduleRowResponse'
         type: array
       Period:
         $ref: '#/definitions/eventAnalytics.periodResponse'
@@ -8801,12 +8731,6 @@ definitions:
         description: FirstSolveBonus is the part of AwardedPoints for being among
           the first three solves; 0 without one.
         type: integer
-      GroupID:
-        type: string
-      GroupName:
-        type: string
-      GroupOrder:
-        type: integer
       HintCostTotal:
         type: integer
       HintPenalty:
@@ -8842,6 +8766,8 @@ definitions:
           MaxAttempts / AttemptsLeft: the team's wrong flag submissions allowed on this task and what remains; both
           null when unlimited or already solved. At AttemptsLeft 0 submissions are refused.
         type: integer
+      ModuleName:
+        type: string
       Order:
         type: integer
       Points:
@@ -22277,7 +22203,7 @@ paths:
                 data:
                   $ref: '#/definitions/eventAnalytics.tasksResponse'
               type: object
-      summary: Per-task analytics with the difficulty calibration and group summary
+      summary: Per-task analytics with the difficulty calibration and module summary
       tags:
       - event-analytics
   /events/{id}/manage/analytics/tasks/{challengeID}:
@@ -22864,171 +22790,6 @@ paths:
       summary: Count the recipients of a broadcast audience
       tags:
       - notification-broadcasts
-  /events/{id}/manage/challenge-groups:
-    get:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  items:
-                    $ref: '#/definitions/event.challengeGroupResponse'
-                  type: array
-              type: object
-      summary: List event-local challenge groups
-      tags:
-      - events
-    post:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: challenge group
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.createChallengeGroupRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.challengeGroupResponse'
-              type: object
-      summary: Create an event-local challenge group
-      tags:
-      - events
-  /events/{id}/manage/challenge-groups/{groupID}:
-    delete:
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: challenge group ID
-        in: path
-        name: groupID
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Delete an event-local challenge group
-      tags:
-      - events
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: challenge group ID
-        in: path
-        name: groupID
-        required: true
-        type: string
-      - description: challenge group
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.updateChallengeGroupRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/event.challengeGroupResponse'
-              type: object
-      summary: Rename or move an event-local challenge group
-      tags:
-      - events
-  /events/{id}/manage/challenge-groups/order:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: complete ordered group IDs
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.reorderChallengeGroupsRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Replace the display order of all event-local challenge groups
-      tags:
-      - events
-  /events/{id}/manage/challenge-order:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: group (null = no group) and its complete ordered challenge IDs
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.reorderGroupChallengesRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Replace the board order of every challenge in one group (across sets)
-      tags:
-      - events
   /events/{id}/manage/content:
     get:
       parameters:
@@ -24056,37 +23817,6 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: Set a challenge group and prerequisites for an active board task
-      tags:
-      - events
-  /events/{id}/manage/exercises/{exerciseID}/challenges/order:
-    put:
-      consumes:
-      - application/json
-      parameters:
-      - description: event ID
-        in: path
-        name: id
-        required: true
-        type: string
-      - description: event exercise attachment ID
-        in: path
-        name: exerciseID
-        required: true
-        type: string
-      - description: complete ordered challenge IDs
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/event.reorderEventChallengesRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: Replace the display order of all challenges in an active bundle
       tags:
       - events
   /events/{id}/manage/exercises/{exerciseID}/challenges/scoring:

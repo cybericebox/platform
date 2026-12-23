@@ -28,20 +28,17 @@ ORDER BY tc.created_at ASC, tc.id ASC;
 -- published_only keeps the participant board to board-published challenges;
 -- the moderators board passes false to also see unpublished ones.
 -- infrastructure: the assignment has a Lab binding (a stand challenge).
--- points: the task's own value; board_position: the place inside the group, the order the
--- manage page sets (board_order), then by set attach time and set order.
+-- points: the task's own value. The rows come module by module in the organiser's order of modules, the tasks of a
+-- module in the order of its author.
 SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_index,
        tc.snapshot, tc.expected_flag, tc.readiness, solved.solved_at, tc.created_at,
        tc.content_updated_at, tc.hints AS team_hints,
        ee.stage_id, ee.id AS event_exercise_id, board_binding.lab_id,
        event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) AS stage_phase,
        ec.points,
-       ec.order_index, ec.group_id, ec.hints_enabled, ec.published,
+       ec.order_index, ec.hints_enabled, ec.published,
        ec.hints AS board_hints, ec.hint_costs,
-       COALESCE(ecg.name, sqlc.arg(other_group_name)::text)::text AS group_name,
-       COALESCE(ecg.order_index, 2147483647)::integer AS group_order,
-       (row_number() OVER (PARTITION BY ec.group_id
-                           ORDER BY ec.board_order ASC NULLS LAST, ee.created_at ASC, ec.order_index ASC, tc.id ASC) - 1)::integer AS board_position,
+       pinned.name::text AS module_name,
        EXISTS (SELECT 1
                FROM lab_bindings lb
                WHERE lb.event_team_id = tc.event_team_id
@@ -49,7 +46,7 @@ SELECT tc.id, tc.event_id, tc.event_team_id, tc.event_challenge_id, tc.variant_i
 FROM team_challenges tc
 JOIN event_challenges ec ON ec.id = tc.event_challenge_id
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.status <> 2
-LEFT JOIN event_challenge_groups ecg ON ecg.id = ec.group_id
+JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 LEFT JOIN team_challenge_solves solved ON solved.team_challenge_id = tc.id
 LEFT JOIN event_stages stage ON stage.id = ee.stage_id
 LEFT JOIN lab_bindings board_binding ON board_binding.event_team_id=tc.event_team_id AND board_binding.event_challenge_id=tc.event_challenge_id
@@ -58,7 +55,7 @@ WHERE tc.event_team_id = sqlc.arg(event_team_id)
   -- A task of an upcoming stage is hidden from participants entirely; the moderators board keeps everything.
   AND (NOT sqlc.arg(published_only)::boolean
     OR event_team_part_phase(stage.id, tc.event_team_id, stage.opens_at, stage.closes_at, stage.start_mode, stage.started_at, sqlc.arg(at)::timestamptz) <> 0)
-ORDER BY group_order ASC, board_position ASC;
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.order_index, tc.id;
 
 -- name: ListTeamChallengePrerequisites :many
 -- Every prerequisite edge of the team's assigned challenges, named by the
