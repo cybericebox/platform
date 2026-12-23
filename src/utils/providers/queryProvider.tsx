@@ -2,6 +2,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type React from "react";
 import {useState} from "react";
 import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
+import {IdentityGuard} from "@/components/event/IdentityGuard";
 
 export default function QueryProvider({children}: {
     children: React.ReactNode;
@@ -25,6 +26,7 @@ export default function QueryProvider({children}: {
     }))
     return (
         <QueryClientProvider client={queryClient}>
+            <IdentityGuard />
             {children}
             <ReactQueryDevtools initialIsOpen={false}/>
         </QueryClientProvider>

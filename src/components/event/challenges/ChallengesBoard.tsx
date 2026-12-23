@@ -18,6 +18,7 @@ import {useGuestEvent} from "@/components/event/GuestShell";
 import {usePrivateEvent} from "@/components/event/PrivateEventBootstrap";
 import {EventCountdown} from "@/components/event/EventCountdown";
 import {eventStarted} from "@/components/event/useLiveSchedule";
+import {useAddressSearch} from "@/utils/useAddressSearch";
 import {boardPollMs, clockSpreadMs} from "./boardPoll";
 import {StageTimers} from "./StageTimers";
 import {TeamConfirmPrompt} from "@/components/event/participation/TeamConfirmPrompt";
@@ -60,7 +61,14 @@ function useClock(event: PublicEventInfo | null) {
 
 // The stage, status and group filters live in the URL (?stage=…&status=…&group=…), so a reload or a link keeps them.
 function useBoardFilters(): [BoardFilters, (next: BoardFilters) => void] {
+    const address = useAddressSearch();
     const [filters, setFilters] = useState<BoardFilters>(() => parseBoardFilters(typeof window === "undefined" ? "" : window.location.search));
+    // the address can change under the board (a link to this page, «back»): follow it
+    const [seen, setSeen] = useState(address);
+    if (seen !== address) {
+        setSeen(address);
+        setFilters(parseBoardFilters(address));
+    }
     const update = (next: BoardFilters) => {
         setFilters(next);
         if (typeof window === "undefined") return;
@@ -72,13 +80,13 @@ function useBoardFilters(): [BoardFilters, (next: BoardFilters) => void] {
 
 // The open big task lives in the URL (?task=…), so a reload or a link keeps it; the back button closes it.
 function useOpenTask(): [string | null, (key: string | null) => void] {
-    const read = () => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("task");
-    const [key, setKey] = useState<string | null>(read);
-    useEffect(() => {
-        const onPop = () => setKey(read());
-        window.addEventListener("popstate", onPop);
-        return () => window.removeEventListener("popstate", onPop);
-    }, []);
+    const address = useAddressSearch();
+    const [key, setKey] = useState<string | null>(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("task"));
+    const [seen, setSeen] = useState(address);
+    if (seen !== address) {
+        setSeen(address);
+        setKey(new URLSearchParams(address).get("task"));
+    }
     const open = useCallback((next: string | null) => {
         setKey(next);
         const params = new URLSearchParams(window.location.search);

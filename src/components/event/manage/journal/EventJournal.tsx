@@ -1,5 +1,6 @@
 "use client";
 
+import {useRememberedState} from "@/utils/rememberedState";
 import {useMemo, useState} from "react";
 import {useInfiniteQuery} from "@tanstack/react-query";
 import {emptyJournalFilters, getEventJournal, type JournalEntry, type JournalFilters} from "@/api/manageJournal";
@@ -29,7 +30,7 @@ function periodBounds(period: Exclude<Period, "custom">): {from: string; to: str
 export function EventJournal({fixed = {}, bar = true, initial = {}}: {fixed?: Partial<Pick<JournalFilters, "objectType" | "objectID" | "actorID" | "group">>; bar?: boolean; initial?: Partial<JournalFilters>}) {
     const {event} = useManager();
     const eventID = event.EventID;
-    const [chosen, setChosen] = useState<JournalFilters>(() => ({...emptyJournalFilters, ...initial}));
+    const [chosen, setChosen] = useRememberedState<JournalFilters>(`journal ${JSON.stringify([fixed, initial])}`, () => ({...emptyJournalFilters, ...initial}));
     const [period, setPeriod] = useState<Period>(initial.from || initial.to ? "custom" : "all");
     const filters = useMemo<JournalFilters>(() => ({...chosen, ...Object.fromEntries(Object.entries(fixed).filter(([, value]) => value))}), [chosen, fixed]);
     const query = useInfiniteQuery({

@@ -1,5 +1,6 @@
 "use client";
 
+import {useRememberedState} from "@/utils/rememberedState";
 import {useMemo, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {CASE_RULES, CASE_STATUSES, getCases, getReports, getTasks, type CaseItem, type CaseStatus, type Report} from "@/api/manageFairplay";
@@ -23,7 +24,7 @@ export function FairPlayPage() {
     const canDecide = keys ? keys.includes("event.verdicts.decide") : canManage;
     // A problem is answered with attempts.update, an appeal with the decision key; either of them opens a case from a report.
     const canProblem = keys ? keys.includes("event.attempts.update") : canManage;
-    const [tab, setTab] = useState<Tab>("cases");
+    const [tab, setTab] = useRememberedState<Tab>("fairplay.tab", "cases");
     const [openCase, setOpenCase] = useState<string | null>(null);
     const [openReport, setOpenReport] = useState<Report | null>(null);
     // The names of the tasks come from the page's own route, so the jury needs no other part of the panel to read a case.

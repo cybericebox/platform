@@ -1,6 +1,7 @@
 "use client";
 
-import {useState} from "react";
+import {useRememberedState} from "@/utils/rememberedState";
+
 import {EventLoading} from "@/components/event/EventLoading";
 import {RegistrationAnswers, useRegistrationAnswers} from "./analytics/RegistrationAnswers";
 import {ExtraFieldsEditor} from "./ExtraFieldsEditor";
@@ -14,7 +15,7 @@ import {t} from "@/i18n/t";
 export function RegistrationSection({initialTab}: {initialTab: string | undefined}) {
     const {event} = useManager();
     const teamMode = event.Participation === 1;
-    const [selected, setSelected] = useState<string | undefined>(initialTab);
+    const [selected, setSelected] = useRememberedState<string | undefined>(`registration ${initialTab ?? ""}`, initialTab);
     const answers = useRegistrationAnswers();
     const answered = !!answers.data?.Questions.length;
     // A link to the answers waits for them instead of opening another tab first.

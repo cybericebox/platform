@@ -1,5 +1,6 @@
 "use client";
 
+import {useRememberedState} from "@/utils/rememberedState";
 import {useState} from "react";
 import Link from "next/link";
 import {Info} from "lucide-react";
@@ -30,7 +31,7 @@ const typeTitle = (type: string) => mailJournalTypeLabel(type, value => signalLa
 export function MailJournal() {
     const {event} = useManager();
     const eventID = event.EventID;
-    const [filters, setFilters] = useState<MailJournalFilters>(emptyMailJournalFilters);
+    const [filters, setFilters] = useRememberedState<MailJournalFilters>("mail-journal.filters", emptyMailJournalFilters);
     const pages = useCursorPages();
     // The order lives in the address; the server sorts the whole log. Another order is another list: its first page.
     const table = useTableState([], newestFirst);

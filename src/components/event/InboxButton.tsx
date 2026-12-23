@@ -26,6 +26,8 @@ import {
 import { keepBrand } from "@/i18n/brand"
 import {STORAGE_INBOX_READ} from "@/utils/storageKeys";
 import {useDraftNavigation} from "./manage/manualDraft";
+import {useRouter} from "next/navigation";
+import {internalPath} from "@/utils/internalPath";
 import {functionalAllowed} from "@/utils/consent";
 
 // A link here with ?inbox opens the dropdown on arrival (the event site's “N more in other events”).
@@ -57,6 +59,7 @@ function resolvedLine(item: Message): string {
 
 export function InboxButton({defaultTab = "all", event, tower = false}: InboxButtonProps = {}) {
     const navigate = useDraftNavigation();
+    const router = useRouter();
     const eventId = event?.id;
     const [open, setOpen] = useState(false);
     const [tab, setTab] = useState<InboxTab>("all");
@@ -298,7 +301,10 @@ export function InboxButton({defaultTab = "all", event, tower = false}: InboxBut
     async function performFollowLink(item: Message, href: string) {
         if (!(await markRead(item))) return;
         openInbox(false);
-        window.location.assign(href);
+        // on this event's own site the page opens in place; anywhere else is a normal load
+        const path = internalPath(href);
+        if (path) router.push(path);
+        else window.location.assign(href);
     }
     function followLink(item: Message, href: string) {
         const target = new URL(href, window.location.href);
