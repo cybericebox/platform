@@ -47,15 +47,14 @@ func (q *Queries) ListEventRightHolderUserIDs(ctx context.Context, arg ListEvent
 }
 
 const listRightHolderUserIDs = `-- name: ListRightHolderUserIDs :many
-SELECT DISTINCT u.id
+SELECT DISTINCT h.user_id::uuid AS user_id
 FROM access_holdings h
-         JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.deleted_at IS NULL
 WHERE h.event_id IS NULL
   AND access_role_has(h.role_key, $1)
-ORDER BY u.id
+ORDER BY 1
 `
 
-// Active accounts that hold the right on everything: who is told about what that right decides.
+// Accounts in use that hold the right on everything: who is told about what that right decides.
 func (q *Queries) ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listRightHolderUserIDs, rightKey)
 	if err != nil {
@@ -64,11 +63,11 @@ func (q *Queries) ListRightHolderUserIDs(ctx context.Context, rightKey string) (
 	defer rows.Close()
 	items := []uuid.UUID{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

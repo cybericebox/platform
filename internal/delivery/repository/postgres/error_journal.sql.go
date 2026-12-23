@@ -364,7 +364,7 @@ func (q *Queries) ListErrorTelegramChats(ctx context.Context) ([]ErrorJournalTel
 const listRightHolderEmails = `-- name: ListRightHolderEmails :many
 SELECT DISTINCT u.email
 FROM access_holdings h
-         JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+         JOIN users u ON u.id = h.user_id
 WHERE h.event_id IS NULL
   AND access_role_has(h.role_key, $1)
 ORDER BY u.email

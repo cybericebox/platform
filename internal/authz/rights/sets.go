@@ -141,7 +141,7 @@ var roles = []Role{
 		Rights: []Right{ModuleList, ModuleOpenFull, ModuleFlagsView, ModuleExport}},
 	{Key: RoleModuleOwner, Name: "Module owner", Description: "Every right on one module; export with secrets is separate", Kind: KindModule, System: true,
 		Rights: ofClass(ClassModule, ModuleProposalsDecide, ModuleElevationDecide, ModuleExportSecrets)},
-	{Key: RoleCatalogManager, Name: "Catalog owner", Description: "Every right on every module", Kind: KindPlatform, Rights: ofClass(ClassModule)},
+	{Key: RoleCatalogManager, Name: "Catalog owner", Description: "Every right on every module", Kind: KindPlatform, Rights: ofClass(ClassModule, ModuleElevationDecide)},
 
 	{Key: RoleBrainUser, Name: "Cyber Brain", Description: "Cyber Brain chat and runs", Kind: KindPlatform, Rights: []Right{BrainUse}},
 }

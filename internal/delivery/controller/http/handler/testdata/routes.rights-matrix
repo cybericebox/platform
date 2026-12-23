@@ -15,7 +15,7 @@ PUT /admin/assistant/statistics/events/:eventID | brain.stats or event.stats_sou
 GET /admin/audit-log | audit.view | all: admin,admin_viewer,super_admin
 GET /admin/audit-log/export | audit.view | all: admin,admin_viewer,super_admin
 GET /admin/client-addresses | audit.addresses | all: super_admin | 2fa
-GET /admin/dashboard | event.see or infra.view or module.elevation.decide or errors.view or analytics.view or users.view | all: admin,admin_viewer,catalog_manager,super_admin,support,sysadmin
+GET /admin/dashboard | event.see or infra.view or module.elevation.decide or errors.view or analytics.view or users.view | all: admin,admin_viewer,super_admin,support,sysadmin
 GET /admin/errors | errors.view | all: admin_viewer,super_admin,sysadmin
 GET /admin/errors/:groupID | errors.view | all: admin_viewer,super_admin,sysadmin
 PATCH /admin/errors/:groupID/status | errors.manage | all: super_admin,sysadmin
@@ -447,11 +447,11 @@ PUT /exercises/bulk/access | module.access.grant | all: admin,catalog_manager,su
 POST /exercises/bulk/archive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
 POST /exercises/bulk/unarchive | module.archive | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: catalog_editor,module_owner
 GET /exercises/capabilities | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
-GET /exercises/elevations | module.elevation.decide | all: catalog_manager,super_admin,sysadmin
-GET /exercises/elevations/:elevationID | module.elevation.decide | all: catalog_manager,super_admin,sysadmin
-POST /exercises/elevations/:elevationID/approve | module.elevation.decide | all: catalog_manager,super_admin,sysadmin
-POST /exercises/elevations/:elevationID/reject | module.elevation.decide | all: catalog_manager,super_admin,sysadmin
-GET /exercises/elevations/pending-count | module.elevation.decide | all: catalog_manager,super_admin,sysadmin
+GET /exercises/elevations | module.elevation.decide | all: super_admin,sysadmin
+GET /exercises/elevations/:elevationID | module.elevation.decide | all: super_admin,sysadmin
+POST /exercises/elevations/:elevationID/approve | module.elevation.decide | all: super_admin,sysadmin
+POST /exercises/elevations/:elevationID/reject | module.elevation.decide | all: super_admin,sysadmin
+GET /exercises/elevations/pending-count | module.elevation.decide | all: super_admin,sysadmin
 POST /exercises/export | module.export | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner | module: module_export,module_owner
 POST /exercises/files | module.create or module.edit | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner,event_task_author | module: catalog_author,catalog_editor,module_owner
 GET /exercises/files/:fileID | module.files | all: admin,catalog_manager,super_admin | module: catalog_author,catalog_editor,module_owner

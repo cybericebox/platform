@@ -260,10 +260,8 @@ func (q *Queries) ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]
 const listEventStandRecipients = `-- name: ListEventStandRecipients :many
 SELECT DISTINCT h.user_id::uuid AS user_id
 FROM access_holdings h
-         LEFT JOIN users u ON u.id = h.user_id
 WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, $2))
-   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate')
-       AND u.status = 'active' AND u.deleted_at IS NULL)
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate'))
 ORDER BY 1
 `
 
@@ -272,8 +270,8 @@ type ListEventStandRecipientsParams struct {
 	EventRight string    `json:"event_right"`
 }
 
-// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and the active
-// accounts that operate the infrastructure.
+// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and those who
+// operate the infrastructure.
 func (q *Queries) ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventStandRecipients, arg.EventID, arg.EventRight)
 	if err != nil {

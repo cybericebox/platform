@@ -169,7 +169,7 @@ WHERE chat_id = sqlc.arg(chat_id);
 -- The addresses of active accounts that hold the right on everything.
 SELECT DISTINCT u.email
 FROM access_holdings h
-         JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+         JOIN users u ON u.id = h.user_id
 WHERE h.event_id IS NULL
   AND access_role_has(h.role_key, sqlc.arg(right_key))
 ORDER BY u.email;

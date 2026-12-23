@@ -25,7 +25,7 @@ ORDER BY p.created_at, e.id;
 
 -- name: ExportUserEventStaffRoles :many
 SELECT e.id AS event_id, e.name AS event_name, h.role_key, h.granted_at
-FROM access_holdings h
+FROM access_granted h
          JOIN events e ON e.id = h.event_id
 WHERE h.user_id = $1
 ORDER BY h.granted_at, e.id, h.role_key;

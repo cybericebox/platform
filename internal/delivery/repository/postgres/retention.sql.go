@@ -163,7 +163,7 @@ WHERE u.deleted_at IS NULL
   AND u.last_seen <= u.inactivity_warned_at
   -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
   AND NOT EXISTS (SELECT 1
-                  FROM access_holdings h
+                  FROM access_granted h
                            LEFT JOIN events held ON held.id = h.event_id
                   WHERE h.user_id = u.id
                     AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
@@ -217,7 +217,7 @@ WHERE u.deleted_at IS NULL
   AND u.last_seen < $1
   -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
   AND NOT EXISTS (SELECT 1
-                  FROM access_holdings h
+                  FROM access_granted h
                            LEFT JOIN events held ON held.id = h.event_id
                   WHERE h.user_id = u.id
                     AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
