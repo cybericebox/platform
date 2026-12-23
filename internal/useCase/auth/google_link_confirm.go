@@ -250,11 +250,11 @@ func (u *AuthUseCase) ConfirmGoogleLink(
 		}
 		return "", "", err
 	}
-	sessionCookie, err := u.createSession(ctx, account.ID, meta)
+	log.Info().Str("event", "google_link_confirmed").Str("user_id", account.ID.String()).Str("method", method).Msg("A Google account was linked after the owner's confirmation")
+	sessionCookie, err := u.firstStepPassed(ctx, account.ID, firstStepGoogle, u.resolveRedirect(ticket.ReturnTo), meta)
 	if err != nil {
 		return "", "", err
 	}
-	log.Info().Str("event", "google_link_confirmed").Str("user_id", account.ID.String()).Str("method", method).Msg("A Google account was linked after the owner's confirmation")
 	return sessionCookie, u.resolveRedirect(ticket.ReturnTo), nil
 }
 

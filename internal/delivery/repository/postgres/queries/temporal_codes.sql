@@ -19,3 +19,12 @@ DELETE
 FROM temporal_codes
 WHERE type = sqlc.arg(type)
   AND data ->> 'UserID' = sqlc.arg(user_id)::text;
+
+-- name: CountTemporalCodeAttempt :execrows
+-- Takes one of the answers a code allows before the answer is checked, so parallel guesses can not pass the limit.
+-- No row: the code is gone or its answers are spent.
+UPDATE temporal_codes
+SET data = jsonb_set(data, '{Attempts}', to_jsonb(COALESCE((data ->> 'Attempts')::int, 0) + 1))
+WHERE id = sqlc.arg(id)
+  AND type = sqlc.arg(type)
+  AND COALESCE((data ->> 'Attempts')::int, 0) < sqlc.arg(max_attempts)::int;

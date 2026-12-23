@@ -206,7 +206,7 @@ func (u *AuthUseCase) CompleteRegistration(
 		return "", "", err
 	}
 	safeRedirect := u.resolveRedirect(redirect)
-	cookie, err := u.createSession(ctx, user.ID, meta)
+	cookie, err := u.firstStepPassed(ctx, user.ID, firstStepSetup, safeRedirect, meta)
 	if err != nil {
 		return "", "", err
 	}

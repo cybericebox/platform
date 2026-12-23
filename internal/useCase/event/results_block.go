@@ -173,6 +173,6 @@ func (u *EventUseCase) attachTaskFacts(ctx context.Context, eventID uuid.UUID, v
 		log.Warn().Err(err).Stringer("event_id", eventID).Msg("results block: task count failed")
 		return
 	}
-	view.Tasks = &statistics.PublishedChallengeCount
+	view.Tasks = &statistics.PublishedFlagCount
 	view.MaxPoints = &statistics.PublishedMaxPoints
 }

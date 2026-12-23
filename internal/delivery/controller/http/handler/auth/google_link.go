@@ -99,6 +99,11 @@ func (h *Handler) googleLinkConfirm(ctx *gin.Context) {
 		return
 	}
 	cookie, redirect, err := h.useCase.ConfirmGoogleLink(ctx.Request.Context(), googleLinkTicket(ctx), req.Password, req.Code, sessionMetadata(ctx))
+	if awaitingSecondStep(ctx, err) {
+		clearGoogleLinkTicket(ctx)
+		response.AbortWithData(ctx, secondStepRequiredResponse{SecondStep: true})
+		return
+	}
 	if err != nil {
 		response.AbortWithError(ctx, err)
 		return

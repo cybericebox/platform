@@ -21,7 +21,7 @@ const StatusClientClosedRequest = 499
 //     ErrObjectNotFound→404, ...), so "the same fact" needing two statuses is
 //     two different error vars by definition.
 //
-// AuthObjectCode — next free detail code: 49.
+// AuthObjectCode — next free detail code: 50.
 var (
 	// 401
 	// multi-site (category A): sign-in must be timing- and error-
@@ -195,6 +195,10 @@ var (
 	// name and accepted the documents.
 	ErrAuthEventSessionStep = err.ErrForbidden.WithObjectCode(model.AuthObjectCode).
 				WithMessage("Finish your name and consent first").WithDetailCode(48)
+	// ErrAuthSecondStepExpired: there is no sign-in waiting for its second step in this browser (it expired, was
+	// finished, spent its answers or the password changed): sign in again.
+	ErrAuthSecondStepExpired = err.ErrUnauthenticated.WithObjectCode(model.AuthObjectCode).
+					WithMessage("Sign in again").WithDetailCode(49)
 )
 
 // AuthRecaptchaObjectCode — next free detail code: 5

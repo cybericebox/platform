@@ -225,6 +225,7 @@ func TestSignIn_EvictsTheOldestSessionsOverTheCap(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := postgresMocks.NewMockQuerier(ctrl)
 	pw := password.New(password.Config{HashCost: 4})
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo: repo, Token: token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}), Password: pw,
 		Config: config.AuthConfig{SessionIdleTTL: time.Hour, SessionMaxPerUser: 2, Hosts: testHosts("test")},

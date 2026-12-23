@@ -37,7 +37,7 @@ func TestTheoryTasksAreReadAndNotCounted(t *testing.T) {
 	require.NoError(t, err)
 	exec(`UPDATE team_challenges SET snapshot = '{"name":"Read me","kind":"theory","content":[]}', expected_flag = '' WHERE event_team_id = $1 AND event_challenge_id = $2`,
 		f.blueID, f.staticChallenge)
-	exec(`UPDATE event_challenges SET task_type = $2 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeTheory)
+	exec(`UPDATE event_challenges SET task_type = $2, points = 0 WHERE id = $1`, f.staticChallenge, eventChallengeModel.TaskTypeTheory)
 
 	f.shiftLifecycle(t, time.Hour, 2*time.Hour)
 	require.Error(t, uc.MarkTheoryRead(ctx, f.eventID, captain, f.staticChallenge), "before the start")

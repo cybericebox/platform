@@ -16,10 +16,10 @@ type (
 	// credentials with their values (show and copy controls). Forbidden is off_limits when the task names any, else every
 	// device with a console port the defender does not operate.
 	dossierResponse struct {
-		Declared      bool                        `json:"Declared"`
-		Links         []dossierLinkResponse       `json:"Links"`
-		Forbidden     []string                    `json:"Forbidden"`
-		Credentials   []dossierCredentialResponse `json:"Credentials"`
+		Declared    bool                        `json:"Declared"`
+		Links       []dossierLinkResponse       `json:"Links"`
+		Forbidden   []string                    `json:"Forbidden"`
+		Credentials []dossierCredentialResponse `json:"Credentials"`
 		// Topology is full (the schema view of the whole lab), operates (only Operates and their links) or none.
 		Topology string `json:"Topology"`
 		// Operates are the devices the defender operates (the subset of Topology operates).

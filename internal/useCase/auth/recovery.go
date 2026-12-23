@@ -10,9 +10,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/secondFactorRepo"
-	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
-	authModel "github.com/cybericebox/backend/internal/model/auth"
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	notificationTypes "github.com/cybericebox/backend/internal/model/notification/types"
 	notificationPayloads "github.com/cybericebox/backend/internal/model/notification/types/payloads"
@@ -64,93 +62,24 @@ func (u *AuthUseCase) RegenerateRecoveryCodes(ctx context.Context, userID uuid.U
 	return u.issueRecoveryCodes(ctx, u.factors, userID)
 }
 
-// SignInWithRecoveryCode signs in with a one-time recovery code when the second factor is lost. A recovery code is
-// never the only credential: the account needs a password, and the password is checked first (an account without a
-// password resets one by mail). It also needs a second factor, which the code stands in for: an account without one
-// has no codes worth anything (they are deleted with the last factor). The new session carries a step-up of the kind
-// "recovery-code", so the person can drop the lost factor, enrol a new one and get new codes, and nothing that needs a
-// real second factor. The use is journaled and mailed to the owner (a security notice no preference turns off).
-//
-// Every failure answers the same ErrRecoverySignInFailed, after the same password hashing, and counts against the same
-// per-account lockout as the password sign-in. A wrong password never uses a code up.
-func (u *AuthUseCase) SignInWithRecoveryCode(
-	ctx context.Context,
-	emailAddr, plainPassword, code, redirect string,
-	meta authModel.SessionMetadata,
-) (sessionCookie, safeRedirect string, err error) {
-	safeRedirect = u.resolveRedirect(redirect)
-	setAttemptUser, attemptDone := u.trackSignIn(attemptMethodRecoveryCode, meta)
-	defer func() { attemptDone(err) }()
-	account := normalizeEmail(emailAddr)
-	if wait := u.limits.signInAccount.Locked(account); wait > 0 {
-		return "", "", tooManyRequests(wait)
-	}
-	defer func() {
-		switch {
-		case err == nil:
-			u.limits.signInAccount.Reset(account)
-		case errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()):
-			u.limits.signInAccount.Fail(account)
-		}
-	}()
+// useRecoveryCode spends one unused recovery code of the person.
+func (u *AuthUseCase) useRecoveryCode(ctx context.Context, userID uuid.UUID, code string) error {
 	keys, err := u.recoveryKeys()
 	if err != nil {
-		return "", "", err
+		return err
 	}
-
-	user, dbErr := u.users.GetByEmail(ctx, account)
-	if dbErr != nil && !repositoryTools.IsObjectNotFoundError(dbErr) {
-		return "", "", model.ErrPlatform.WithError(dbErr).WithMessage("Failed to get user by email").Err()
-	}
-	if dbErr == nil {
-		setAttemptUser(user.ID)
-	}
-	if repositoryTools.IsObjectNotFoundError(dbErr) || !user.HasPassword() {
-		// timing-safe: the same bcrypt work whether the account exists or has a password.
-		_, _ = u.password.Matches(plainPassword, fakeHashedPassword)
-		return "", "", secondFactorModel.ErrRecoverySignInFailed.WithError(errors.New("recovery sign-in: no account with a password")).Err()
-	}
-	matches, mErr := u.password.Matches(plainPassword, user.HashedPassword)
-	if mErr != nil {
-		return "", "", model.ErrPlatform.WithError(mErr).WithMessage("Failed to check password").Err()
-	}
-	if !matches {
-		return "", "", secondFactorModel.ErrRecoverySignInFailed.WithError(errors.New("recovery sign-in: wrong password")).Err()
-	}
-	has, err := u.HasSecondFactor(ctx, user.ID)
-	if err != nil {
-		return "", "", err
-	}
-	if !has {
-		return "", "", secondFactorModel.ErrRecoverySignInFailed.WithError(errors.New("recovery sign-in: the account has no second factor")).Err()
-	}
-
-	now := time.Now()
 	hashes := make([][]byte, 0, len(keys))
 	for _, k := range keys {
-		hashes = append(hashes, secondFactorModel.HashRecoveryCode(k, user.ID, code))
+		hashes = append(hashes, secondFactorModel.HashRecoveryCode(k, userID, code))
 	}
-	used, err := u.factors.UseRecoveryCode(ctx, user.ID, hashes, now)
+	used, err := u.factors.UseRecoveryCode(ctx, userID, hashes, time.Now())
 	if err != nil {
-		return "", "", model.ErrPlatform.WithError(err).WithMessage("Failed to use the recovery code").Err()
+		return model.ErrPlatform.WithError(err).WithMessage("Failed to use the recovery code").Err()
 	}
 	if !used {
-		return "", "", secondFactorModel.ErrRecoverySignInFailed.WithError(errors.New("recovery sign-in: unknown or used code")).Err()
+		return secondFactorModel.ErrRecoverySignInFailed.WithError(errors.New("second step: unknown or used recovery code")).Err()
 	}
-	// Only after the credentials matched: revealing "blocked" earlier would let anyone probe account status.
-	if err = refuseBlocked(&user); err != nil {
-		return "", "", err
-	}
-
-	cookie, sessionID, err := u.createSessionWithID(ctx, user.ID, meta)
-	if err != nil {
-		return "", "", err
-	}
-	if _, err = u.factors.SetStepUp(ctx, sessionID, user.ID, secondFactorModel.StepUp{At: now, Method: secondFactorModel.MethodRecoveryCode}); err != nil {
-		return "", "", model.ErrPlatform.WithError(err).WithMessage("Failed to record the step-up").Err()
-	}
-	u.recoveryCodeUsed(ctx, user.ID, user.FirstName)
-	return cookie, safeRedirect, nil
+	return nil
 }
 
 // recoveryCodeUsed writes the journal row and mails the owner. The mail goes whatever the notification preferences say

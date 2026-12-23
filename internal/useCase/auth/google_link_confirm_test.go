@@ -53,6 +53,7 @@ func newLinkFixture(t *testing.T, gu *oauth.GoogleUser) *linkFixture {
 	allowSetupLinkIssue(repo)
 	pw := password.New(password.Config{HashCost: 4})
 	notifier := &fakeNotifier{}
+	noSecondFactor(repo)
 	uc := auth.NewAuthUseCase(auth.Dependencies{Sessions: testSessions(t),
 		Repo:     repo,
 		Token:    token.MustNew(token.Config{TokenSignature: "test-signing-key-that-is-long-enough"}),
