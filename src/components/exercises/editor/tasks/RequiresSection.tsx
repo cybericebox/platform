@@ -26,7 +26,7 @@ export function RequiresSection({ variantIndex, taskIndex, disabled }: { variant
     set(tasks.filter((candidate) => keys.has(candidate.Key)).map((candidate) => candidate.Key))
   }
   const previous = taskIndex > 0 && selected.length === 0 && eligible.includes(taskIndex - 1) ? tasks[taskIndex - 1] : null
-  return <section className="space-y-2" aria-labelledby={`${base}-title`}>
+  return <section className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-labelledby={`${base}-title`}>
     <FieldLabel as="h4" id={`${base}-title`} text={t("ed.b.requires.title")} help={{ intro: [t("ed.b.requires.help1"), t("ed.b.requires.help2")], default: t("ed.b.requires.default") }} labelClassName="text-sm" />
     <div className="flex flex-wrap items-center gap-1.5">
       {selected.map((key) => {

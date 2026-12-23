@@ -65,7 +65,7 @@ function AnswerPane({ variantIndex, taskIndex, choice, answer, taskKey }: { vari
   const hintPath = `${base}.Check.Answer.InputHint`
   const set = (key: string, value: unknown) => { for (const index of variantsLinkedFirst(form)) form.setValue(`Variants.${index}.Tasks.${taskIndex}.Check.Answer.${key}` as never, value as never, { shouldDirty: true }) }
   const byValue = choice === "flag" || answer.Mode === "values"
-  return <div className="space-y-4">
+  return <div className="space-y-3">
     {choice === "text" && <div className={lock ? "pointer-events-none opacity-60" : undefined} aria-disabled={lock || undefined}>
       <Segmented value={answer.Mode} ariaLabel={t("ed.b.answer.mode")} options={[{ value: "accept", label: t("ed.b.answer.mode.accept") }, { value: "values", label: t("ed.b.answer.mode.values") }]} onChange={(mode) => { if (!lock) set("Mode", mode) }} />
     </div>}

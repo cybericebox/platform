@@ -73,7 +73,7 @@ function PracticeForm({ variantIndex, taskIndex }: { variantIndex: number; taskI
         <FieldLabel as="span" id={`${base}-description-label`} text={t("admin.exTask.description")} required help={{ intro: t("ed.b.description.help"), default: t("ed.b.description.default") }} />
         {/* Lexical is the one controlled exception: JSON state lives in the form field via Controller. */}
         <Controller control={control} name={`${base}.Description`} render={({ field, fieldState }) => (
-          <RichTextEditor {...config} fieldName={field.name} invalid={Boolean(fieldState.error) || Boolean(placeholderError)} ariaLabel={t("admin.exTask.description")}
+          <RichTextEditor {...config} fieldName={field.name} invalid={Boolean(fieldState.error) || Boolean(placeholderError)} ariaLabel={t("admin.exTask.description")} minHeightClassName="min-h-24"
             ariaDescribedBy={[descriptionError ? `${fieldId(descriptionPath)}-error` : "", placeholderError ? `${fieldId(placeholderPath)}-error` : ""].filter(Boolean).join(" ") || undefined} value={field.value}
             onChange={(value) => { field.onChange(value); if (fieldState.error && richTextHasContent(value)) clearErrors(`${base}.Description`) }} disabled={lock} />
         )} />
