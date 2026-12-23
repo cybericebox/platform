@@ -7,6 +7,7 @@ import { t } from "@/i18n/t"
 import { tPlural } from "@/i18n/plural"
 import { errorOr } from "@/i18n/apiError"
 import { RoleBadge, StatusBadge } from "@/components/users/RoleStatusBadge"
+import { Badge } from "@/components/ui/badge"
 import { Avatar } from "@/components/ui/avatar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -27,7 +28,8 @@ import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
 import { PLATFORM_ROLES, roleLabel } from "@/lib/roles"
-import { canManageAccount } from "@/lib/assignableRoles"
+import { useAccess, useManagesAccounts } from "@/lib/access"
+import { roleName } from "@/lib/accessModel"
 import InviteUsersDialog from "@/components/users/InviteUsersDialog"
 import { LoadingArea } from "@/components/ui/spinner"
 import { TablePagination } from "@/components/ui/table-pagination"
@@ -93,14 +95,23 @@ function UsersList() {
   const sortDir: "asc" | "desc" = query.dir === "asc" ? "asc" : "desc"
   const debounced = query.q
 
+  const access = useAccess()
+  const manages = useManagesAccounts()
+  const byAccess = access.status === "ready"
+  const roleHeader = t(byAccess ? "admin.users.col.roles" : "admin.users.col.role")
+  // The roles of the list: those held on everything, «user» for who holds none.
+  const roleOptions = useMemo(() => byAccess && access.roles.length
+    ? ["user", ...access.roles.filter((r) => r.Kind === "platform").map((r) => r.Key)].map((value) => ({ value, label: value === "user" ? roleLabel(value) : roleName(value, access.roles.find((r) => r.Key === value)?.Name) }))
+    : PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })), [byAccess, access.roles])
+
   // The page declares its fields once; the operators are the ones the API understands.
   const defs = useMemo<FilterDef[]>(() => [
-    { key: "role", label: t("admin.users.col.role"), type: "choice", ops: ["in"], options: PLATFORM_ROLES.map((value) => ({ value, label: roleLabel(value) })) },
+    { key: "role", label: roleHeader, type: "choice", ops: ["in"], options: roleOptions },
     { key: "status", label: t("admin.users.col.status"), type: "choice", single: true, ops: ["in"], options: STATUSES.map((value) => ({ value, label: t(`admin.status.${value}`) })) },
     { key: "confirmed", label: t("admin.users.filterConfirmed"), type: "boolean", ops: ["is"] },
     { key: "signIn", label: t("admin.users.col.signIn"), type: "choice", single: true, ops: ["in"], options: SIGN_IN.map((value) => ({ value, label: t(`admin.method.${value === "password" ? "email" : value}`) })) },
     { key: "inactive", label: t("admin.users.filterInactive"), type: "number", ops: ["gte"] },
-  ], [])
+  ], [roleHeader, roleOptions])
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
@@ -110,7 +121,7 @@ function UsersList() {
   const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
 
-  const { can, me, role: callerRole } = useRole()
+  const { can, me } = useRole()
   // The dashboard's "Invite users" opens the list with the invitation dialog (?invite=1).
   const [inviteOpen, setInviteOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("invite"))
   const [reloadKey, setReloadKey] = useState(0)
@@ -182,7 +193,7 @@ function UsersList() {
   const stateKind = error ? "error" : firstLoad ? "loading" : users.length === 0 ? "empty" : null
 
   // The viewer and accounts of an equal or higher role cannot be selected (the server refuses them too).
-  const selectable = (u: UserRow) => u.ID !== me?.ID && canManageAccount(callerRole, u.Role)
+  const selectable = (u: UserRow) => u.ID !== me?.ID && manages(u)
   const selectableIds = users.filter(selectable).map((u) => u.ID)
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))
   useEffect(() => {
@@ -266,7 +277,11 @@ function UsersList() {
         <Link href={`/users/detail?id=${u.ID}`} data-overflow-tip={fullName(u)} className="ib-table__name block min-w-0 truncate py-1 hover:underline">{fullName(u)}</Link>
       </div>
       case "email": return u.Email
-      case "role": return <RoleBadge role={u.Role} size="sm" />
+      case "role": {
+        if (!byAccess) return <RoleBadge role={u.Role} size="sm" />
+        const held = (u.Roles ?? []).filter((key) => key !== "user")
+        return held.length ? <span className="inline-flex flex-wrap gap-1 align-middle">{held.map((key) => <Badge key={key} size="sm">{roleName(key, access.roles.find((r) => r.Key === key)?.Name)}</Badge>)}</span> : "—"
+      }
       case "status": return <StatusBadge status={u.Status} size="sm" />
       case "signIn": return u.SignInMethods?.length ? u.SignInMethods.map((m) => t(`admin.method.${m}`)).join(", ") : "—"
       case "lastSeen": return isUnsetDate(u.LastSeen) ? t("admin.users.never") : <HoverTooltip text={formatListDateTime(u.LastSeen)}><span><TimeText iso={u.LastSeen}>{relativeTime(u.LastSeen)}</TimeText></span></HoverTooltip>
@@ -319,7 +334,7 @@ function UsersList() {
               </th>}
               {cols.map((key) => {
                 const col = colOf(key)
-                return <SortTh key={key} className={key === IDENTITY ? "ib-table__pin" : undefined} label={t(col.label)} field={col.sort} activeField={sortBy} direction={sortDir} onSort={sort}>
+                return <SortTh key={key} className={key === IDENTITY ? "ib-table__pin" : undefined} label={key === "role" ? roleHeader : t(col.label)} field={col.sort} activeField={sortBy} direction={sortDir} onSort={sort}>
                   <ResizeHandle width={widthOf(key)} label={t(col.label)} onLive={(w) => setLive((current) => ({ ...current, [key]: w }))}
                     onCommit={(w) => { setLive((current) => { const next = { ...current }; delete next[key]; return next }); update({ widths: { ...view.widths, [key]: w } }) }} />
                 </SortTh>
@@ -340,7 +355,7 @@ function UsersList() {
                   </td>}
                   {cols.map((key) => key === IDENTITY
                     ? <td key={key} className="ib-table__primary ib-table__pin">{cell(key, u)}</td>
-                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={t(colOf(key).label)}>{cell(key, u)}</td>)}
+                    : <td key={key} className={key === "email" || key === "signIn" || key === "lastSeen" || key === "created" ? "ib-table__dim" : undefined} data-label={key === "role" ? roleHeader : t(colOf(key).label)}>{cell(key, u)}</td>)}
                   <td className="ib-table__actions">
                     {canResend && u.Status === "incomplete" && selectable(u) && (
                       <Button type="button" variant="outline" size="sm" className="min-w-max" busy={resending === u.ID} busyLabel={t("busy.sending")} onClick={() => void resend(u)}>

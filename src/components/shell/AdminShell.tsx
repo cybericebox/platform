@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import { Sidebar } from "./Sidebar"
 import { TopBar } from "./TopBar"
 import { useRole } from "@/lib/useRole"
+import { useAccess } from "@/lib/access"
 import { t } from "@/i18n/t"
 import { ShellFrame } from "./ShellFrame"
 import { ErrorPage } from "@/components/ErrorPage"
@@ -20,6 +21,7 @@ import { useScrollMemory } from "./useScrollMemory"
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { role, identity, isLoading, error, retry } = useRole()
   useScrollMemory()
+  const access = useAccess()
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
   // The phone menu opens under the header: its top is the bottom edge of the top bar (banners included), read when it
@@ -68,8 +70,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   // Authenticated but unprivileged (403) → the no-access screen (do NOT loop to sign-in).
-  if (role === "user") {
-    return <NoAccessScreen />
+  // By the new access model a role given on its own opens the panel too.
+  if (role === "user" && access.held.size === 0) {
+    return access.status === "loading" ? <ShellFrame /> : <NoAccessScreen />
   }
 
   return (

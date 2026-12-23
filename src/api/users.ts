@@ -17,6 +17,8 @@ export type UserRow = {
   Picture?: string
   SignInMethods?: string[]
   Role: string
+  /** Keys of the roles held on everything (a server with the new access model). */
+  Roles?: string[]
   Status: string
   LastSeen?: string
   CreatedAt: string
