@@ -247,8 +247,8 @@ function ProfileShell() {
         )}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-ink" title={name}>{name}</p>
-        <p className="truncate text-xs text-dim" title={account.Email}>{account.Email}</p>
+        <p className="truncate text-sm font-semibold text-ink" data-overflow-tip={name}>{name}</p>
+        <p className="truncate text-xs text-dim" data-overflow-tip={account.Email}>{account.Email}</p>
       </div>
     </div>
   )
