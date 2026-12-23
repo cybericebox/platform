@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 
 	authHandler "github.com/cybericebox/backend/internal/delivery/controller/http/handler/auth"
 	"github.com/cybericebox/backend/internal/delivery/controller/http/response"
@@ -99,6 +102,22 @@ func TestGoogleCallback_SignIn_Blocked_RedirectsToSignInBlocked(t *testing.T) {
 	}
 	if prot.capturedSessionCookie != "" {
 		t.Fatal("blocked user must not be authenticated")
+	}
+}
+
+// The page only says that Google failed; the reason is in the log.
+func TestGoogleCallback_FailureIsLogged(t *testing.T) {
+	var logged bytes.Buffer
+	prev := log.Logger
+	log.Logger = zerolog.New(&logged)
+	t.Cleanup(func() { log.Logger = prev })
+
+	w := registerCallback(t, &fakeUC{googleRegErr: errors.New("oauth: exchange code: invalid_client")}, &fakeProt{})
+	if loc := w.Header().Get("Location"); loc != "https://id.example.test/sign-up/?google_error=failed" {
+		t.Fatalf("got %q", loc)
+	}
+	if got := logged.String(); !strings.Contains(got, "invalid_client") || !strings.Contains(got, `"intent":"register"`) {
+		t.Fatalf("the reason is not logged: %q", got)
 	}
 }
 
