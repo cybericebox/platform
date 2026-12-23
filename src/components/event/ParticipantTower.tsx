@@ -22,6 +22,7 @@ import type {ParticipantContextValue} from "./ParticipantShell";
 import {resultsHref} from "./results/resultsEntry";
 import {eventStarted} from "./useLiveSchedule";
 import {useStaffAccess} from "./useStaffAccess";
+import {useAccountKey} from "./useAccountKey";
 import {functionalAllowed} from "@/utils/consent";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -70,6 +71,8 @@ function useCollapsed(): [boolean, (next: boolean) => void] {
 export function ParticipantFrame({event, participant, children}: {event: PublicEventInfo; participant: ParticipantContextValue; children: ReactNode}) {
     const path = usePathname() ?? "";
     const eventOnly = useEventOnly();
+    // another account starts its bell from nothing
+    const account = useAccountKey();
     const [open, setOpen] = useState(false);
     const [collapsed, setCollapsed] = useCollapsed();
     const towerRef = useRef<HTMLElement>(null);
@@ -136,7 +139,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
                     {link("/participation", t(teamMode ? "tower.team" : "nav.participation"), <UsersRound className="ib-icon" aria-hidden="true" />)}
                     {!!forms.data?.length && link("/forms", t("forms.title"), <ClipboardList className="ib-icon" aria-hidden="true" />, formsWaiting)}
                     {organizerPages.map(page => <span key={page.Slug} className="event-tower__page">{link(`/${page.Slug}`, page.Title, <FileText className="ib-icon" aria-hidden="true" />)}</span>)}
-                    <InboxButton side="right" align="start" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}}
+                    <InboxButton key={account} side="right" align="start" event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}}
                         trigger={(label, badge) => <button type="button" aria-label={label} className="ib-tower__item">
                             <Bell className="ib-icon" aria-hidden="true" />
                             <span className="ib-tower__label">{t("tower.notifications")}</span>
