@@ -3783,6 +3783,10 @@ definitions:
         type: boolean
       EventChallengeID:
         type: string
+      EventExerciseID:
+        description: 'EventExerciseID is the module of the task: the board groups
+          the tasks by it.'
+        type: string
       Files:
         items:
           $ref: '#/definitions/event.boardFileResponse'
@@ -4254,6 +4258,8 @@ definitions:
       EventChallengeID:
         type: string
       EventExerciseID:
+        description: 'EventExerciseID is the module of the task: the board groups
+          the tasks by it.'
         type: string
       Files:
         items:

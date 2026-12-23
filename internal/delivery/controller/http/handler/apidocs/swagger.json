@@ -40133,6 +40133,10 @@
                 "EventChallengeID": {
                     "type": "string"
                 },
+                "EventExerciseID": {
+                    "description": "EventExerciseID is the module of the task: the board groups the tasks by it.",
+                    "type": "string"
+                },
                 "Files": {
                     "type": "array",
                     "items": {
@@ -40798,6 +40802,7 @@
                     "type": "string"
                 },
                 "EventExerciseID": {
+                    "description": "EventExerciseID is the module of the task: the board groups the tasks by it.",
                     "type": "string"
                 },
                 "Files": {
