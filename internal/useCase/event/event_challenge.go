@@ -7,7 +7,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeGroupRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventExerciseRepo"
 	"github.com/cybericebox/backend/internal/delivery/repository/eventRepo"
@@ -15,7 +14,6 @@ import (
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventChallengeModel "github.com/cybericebox/backend/internal/model/eventChallenge"
-	eventChallengeGroupModel "github.com/cybericebox/backend/internal/model/eventChallengeGroup"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
 )
@@ -217,90 +215,6 @@ func (u *EventUseCase) publishReadyBoardChallenge(ctx context.Context, eventID, 
 	return u.publishAvailableChallenges(ctx, eventID)
 }
 
-// ReorderEventChallenges assigns a complete manager-provided order to an
-// active bundle. Orders are first moved to a disjoint negative range, then
-// written back sequentially in one transaction, so swaps cannot trip the
-// database uniqueness constraint midway through the operation.
-func (u *EventUseCase) ReorderEventChallenges(ctx context.Context, eventID, eventExerciseID uuid.UUID, in ReorderEventChallengesInput) error {
-	if u.uow == nil {
-		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
-	}
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer unit.Restore()
-	attachment, err := eventExerciseRepo.New(txRepo).GetByID(txCtx, eventID, eventExerciseID)
-	if err != nil {
-		if repositoryTools.IsObjectNotFoundError(err) {
-			return eventExerciseModel.ErrEventExerciseNotFound.Err()
-		}
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to get event exercise").Err()
-	}
-	if attachment.Status != eventExerciseModel.StatusActive {
-		return eventExerciseModel.ErrEventExerciseNotActive.Err()
-	}
-	challenges := eventChallengeRepo.New(txRepo)
-	current, err := challenges.List(txCtx, eventExerciseID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list event challenges").Err()
-	}
-	if !sameChallengeSet(current, in.ChallengeIDs) {
-		return eventChallengeModel.ErrEventChallengeOrderInvalid.Err()
-	}
-	if err = challenges.VacateOrders(txCtx, eventExerciseID); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to prepare event challenge order").Err()
-	}
-	for order, id := range in.ChallengeIDs {
-		affected, setErr := challenges.SetOrder(txCtx, eventExerciseID, id, int32(order))
-		if setErr != nil {
-			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to reorder event challenge").Err()
-		}
-		if affected != 1 {
-			return eventChallengeModel.ErrEventChallengeOrderInvalid.Err()
-		}
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to reorder event challenges").Err()
-	}
-	return nil
-}
-
-// ReorderGroupChallenges sets the board order inside one group across the
-// event's active sets: the list must name every challenge of the group once.
-// The participant board reads the same order.
-func (u *EventUseCase) ReorderGroupChallenges(ctx context.Context, eventID uuid.UUID, in ReorderGroupChallengesInput) error {
-	if u.uow == nil {
-		return model.ErrPlatform.WithMessage("Event transaction is not configured").Err()
-	}
-	txCtx, txRepo, unit, err := u.uow.UnitOfWork(ctx)
-	if err != nil {
-		return err
-	}
-	defer unit.Restore()
-	challenges := eventChallengeRepo.New(txRepo)
-	current, err := challenges.GroupChallengeIDs(txCtx, eventID, in.GroupID)
-	if err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to list group challenges").Err()
-	}
-	if !sameIDSet(current, in.ChallengeIDs) {
-		return eventChallengeModel.ErrEventChallengeBoardOrderInvalid.Err()
-	}
-	for order, id := range in.ChallengeIDs {
-		affected, setErr := challenges.SetBoardOrder(txCtx, eventID, id, int32(order))
-		if setErr != nil {
-			return model.ErrPlatform.WithError(setErr).WithMessage("Failed to reorder group challenge").Err()
-		}
-		if affected != 1 {
-			return eventChallengeModel.ErrEventChallengeBoardOrderInvalid.Err()
-		}
-	}
-	if err = unit.Save(); err != nil {
-		return model.ErrPlatform.WithError(err).WithMessage("Failed to reorder group challenges").Err()
-	}
-	return nil
-}
-
 func sameIDSet(current, proposed []uuid.UUID) bool {
 	if len(current) != len(proposed) {
 		return false
@@ -318,25 +232,7 @@ func sameIDSet(current, proposed []uuid.UUID) bool {
 	return len(known) == 0
 }
 
-func sameChallengeSet(current []eventChallengeModel.EventChallenge, proposed []uuid.UUID) bool {
-	if len(current) != len(proposed) {
-		return false
-	}
-	known := make(map[uuid.UUID]struct{}, len(current))
-	for _, challenge := range current {
-		known[challenge.ID] = struct{}{}
-	}
-	for _, id := range proposed {
-		if _, ok := known[id]; !ok {
-			return false
-		}
-		delete(known, id)
-	}
-	return len(known) == 0
-}
-
-// UpdateEventChallengeRelations atomically assigns an optional event-local
-// group and replaces prerequisites. Every referenced challenge must belong to
+// UpdateEventChallengeRelations atomically replaces the prerequisites of a task. Every referenced challenge must belong to
 // the same active bundle, preventing cross-event leakage through IDs.
 func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventID, eventExerciseID, challengeID uuid.UUID, in UpdateEventChallengeRelationsInput) error {
 	if u.uow == nil {
@@ -389,27 +285,6 @@ func (u *EventUseCase) UpdateEventChallengeRelations(ctx context.Context, eventI
 	}
 	if cyclic {
 		return eventChallengeModel.ErrEventChallengePrerequisitesCycle.Err()
-	}
-	if in.GroupID != nil {
-		groups, groupErr := eventChallengeGroupRepo.New(txRepo).List(txCtx, eventID)
-		if groupErr != nil {
-			return model.ErrPlatform.WithError(groupErr).WithMessage("Failed to list challenge groups").Err()
-		}
-		found := false
-		for _, group := range groups {
-			if group.ID == *in.GroupID {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return eventChallengeGroupModel.ErrChallengeGroupNotFound.Err()
-		}
-	}
-	if affected, setErr := challenges.SetGroup(txCtx, eventExerciseID, challengeID, in.GroupID); setErr != nil {
-		return model.ErrPlatform.WithError(setErr).WithMessage("Failed to assign challenge group").Err()
-	} else if affected != 1 {
-		return eventChallengeModel.ErrEventChallengeNotFound.Err()
 	}
 	if err = challenges.ReplacePrerequisites(txCtx, challengeID, in.PrerequisiteIDs); err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to replace challenge prerequisites").Err()
@@ -464,7 +339,7 @@ func prerequisiteReachesTarget(edges map[uuid.UUID][]uuid.UUID, current, target 
 }
 
 func toEventChallengeView(value eventChallengeModel.EventChallenge, prerequisiteIDs ...[]uuid.UUID) EventChallengeView {
-	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, GroupID: value.GroupID, Order: value.Order, BoardOrder: value.BoardOrder, Points: value.Points, PointsManual: value.PointsManual, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
+	view := EventChallengeView{ID: value.ID, TaskID: value.TaskID, Order: value.Order, Points: value.Points, PointsManual: value.PointsManual, ScoringOverride: value.ScoringOverride, HintsEnabled: value.HintsEnabled, MaxFlagAttempts: value.MaxFlagAttempts, Published: value.Published, Snapshot: value.Snapshot,
 		Hints: make([]ChallengeHintView, 0, len(value.Hints))}
 	for _, hint := range value.Hints {
 		cost, _ := value.HintCost(hint.ID)

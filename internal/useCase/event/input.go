@@ -339,38 +339,12 @@ type HintCostInput struct {
 	Cost   *int32
 }
 
-type ReorderEventChallengesInput struct {
-	ChallengeIDs []uuid.UUID
-}
-
-type ReorderChallengeGroupsInput struct {
-	GroupIDs []uuid.UUID
-}
-
-// ReorderGroupChallengesInput is the complete order of one group's
-// challenges across the event's sets (GroupID nil = no group).
-type ReorderGroupChallengesInput struct {
-	GroupID      *uuid.UUID
-	ChallengeIDs []uuid.UUID
-}
-
-type CreateChallengeGroupInput struct {
-	Name  string
-	Order int32
-}
-
-type UpdateChallengeGroupInput struct {
-	Name  string
-	Order int32
-}
-
 type SetEventManagerInput struct {
 	UserID uuid.UUID
 	Role   int16
 }
 
 type UpdateEventChallengeRelationsInput struct {
-	GroupID         *uuid.UUID
 	PrerequisiteIDs []uuid.UUID
 }
 

@@ -59,26 +59,6 @@ WHERE id = sqlc.arg(id)
   AND event_exercise_id = sqlc.arg(event_exercise_id)
 RETURNING *;
 
--- name: VacateEventChallengeOrders :exec
-UPDATE event_challenges
-SET order_index = -order_index - 1
-WHERE event_exercise_id = sqlc.arg(event_exercise_id);
-
--- name: SetEventChallengeOrder :execrows
-UPDATE event_challenges
-SET order_index = sqlc.arg(order_index)
-WHERE id = sqlc.arg(id)
-  AND event_exercise_id = sqlc.arg(event_exercise_id);
-
--- name: SetEventChallengeGroup :execrows
--- A move to another group places the challenge after that group's ordered
--- challenges (board_order NULL); staying in the group keeps its position.
-UPDATE event_challenges
-SET board_order = CASE WHEN group_id IS NOT DISTINCT FROM sqlc.narg(group_id)::uuid THEN board_order END,
-    group_id    = sqlc.narg(group_id)::uuid
-WHERE id = sqlc.arg(id)
-  AND event_exercise_id = sqlc.arg(event_exercise_id);
-
 -- name: GetEventContentStatistics :one
 -- Content counters intentionally read accepted solve projections, never raw
 -- attempts. A rejected or later-reversed submission therefore cannot inflate
@@ -182,23 +162,6 @@ SELECT COALESCE(max(order_index), -1)::integer
 FROM event_challenges
 WHERE event_exercise_id = sqlc.arg(event_exercise_id);
 
--- name: ListEventGroupChallengeIDs :many
--- Every challenge of the event's active sets in one group (NULL = no group).
-SELECT ec.id
-FROM event_challenges ec
-JOIN event_exercises ee ON ee.id = ec.event_exercise_id
-WHERE ee.event_id = sqlc.arg(event_id)
-  AND ee.status = 0
-  AND ec.group_id IS NOT DISTINCT FROM sqlc.narg(group_id)::uuid;
-
--- name: SetEventChallengeBoardOrder :execrows
-UPDATE event_challenges ec
-SET board_order = sqlc.arg(board_order)
-FROM event_exercises ee
-WHERE ec.id = sqlc.arg(id)
-  AND ee.id = ec.event_exercise_id
-  AND ee.event_id = sqlc.arg(event_id);
-
 -- name: SetEventExerciseChallengesPublished :exec
 -- A set is shown or hidden as a whole: its tasks share one infrastructure.
 UPDATE event_challenges
@@ -230,11 +193,11 @@ ORDER BY ee.created_at, ec.order_index, ec.id;
 -- A board challenge copied into another event's set: same task, order, points, scoring, hints and attempt limit; the
 -- copy is not published and has no team copies, attempts or solves.
 INSERT INTO event_challenges (id, event_exercise_id, task_id, order_index, points, hints_enabled, published, snapshot, created_at,
-                              group_id, scoring_mode, dynamic_algorithm, dynamic_min_percent,
-                              dynamic_floor_at_percent, hints, hint_costs, board_order, max_flag_attempts, task_type, points_manual)
+                              scoring_mode, dynamic_algorithm, dynamic_min_percent,
+                              dynamic_floor_at_percent, hints, hint_costs, max_flag_attempts, task_type, points_manual)
 SELECT sqlc.arg(new_id), sqlc.arg(new_event_exercise_id), src.task_id, src.order_index, src.points, src.hints_enabled, false, src.snapshot, sqlc.arg(now),
-       sqlc.narg(new_group_id)::uuid, src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
-       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.board_order, src.max_flag_attempts, src.task_type, src.points_manual
+       src.scoring_mode, src.dynamic_algorithm, src.dynamic_min_percent,
+       src.dynamic_floor_at_percent, src.hints, src.hint_costs, src.max_flag_attempts, src.task_type, src.points_manual
 FROM event_challenges src
 WHERE src.id = sqlc.arg(source_id);
 
@@ -246,16 +209,6 @@ JOIN event_challenges c ON c.id = p.challenge_id
 JOIN event_exercises e ON e.id = c.event_exercise_id
 WHERE e.event_id = sqlc.arg(event_id)
   AND e.status = 0;
-
--- name: ListEventChallengeGroupsOf :many
-SELECT g.id, g.name, g.order_index
-FROM event_challenge_groups g
-WHERE g.event_id = sqlc.arg(event_id)
-ORDER BY g.order_index, g.id;
-
--- name: CreateCopiedEventChallengeGroup :exec
-INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(event_id), sqlc.arg(name), sqlc.arg(order_index), sqlc.arg(now));
 
 -- name: ApplyEventPointsTable :execrows
 -- Every task whose value was not set by hand takes the value its difficulty has in the event's table.

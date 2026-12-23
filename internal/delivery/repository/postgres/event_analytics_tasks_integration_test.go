@@ -67,7 +67,7 @@ INSERT INTO team_challenge_hint_unlocks (team_challenge_id, hint_id, event_id, e
 VALUES ($1, $2, $3, $4, $5, $6, $7, 10)`, redBoard, uuid.Must(uuid.NewV7()), f.event, red, f.challenge, redUser, at(32))
 
 	challenges, err := repo.Challenges(ctx, f.event)
-	if err != nil || len(challenges) != 1 || challenges[0].Name != "Web 1" || challenges[0].Difficulty != "easy" || challenges[0].GroupID != uuid.Nil {
+	if err != nil || len(challenges) != 1 || challenges[0].Name != "Web 1" || challenges[0].Difficulty != "easy" || challenges[0].ModuleName == "" {
 		t.Fatalf("challenges = %+v err=%v", challenges, err)
 	}
 	if _, ok, err := repo.Challenge(ctx, f.event, uuid.Must(uuid.NewV7())); ok || err != nil {

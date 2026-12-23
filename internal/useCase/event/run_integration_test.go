@@ -447,7 +447,7 @@ func TestRun_AfterTheCommitNothingTurnsTheStartIntoAnError(t *testing.T) {
 
 func (f *standFixture) boardRows(t *testing.T, team uuid.UUID) int {
 	t.Helper()
-	rows, err := f.db.Queries.ListTeamBoardChallenges(context.Background(), postgres.ListTeamBoardChallengesParams{EventTeamID: team, PublishedOnly: true, At: time.Now(), OtherGroupName: "other"})
+	rows, err := f.db.Queries.ListTeamBoardChallenges(context.Background(), postgres.ListTeamBoardChallengesParams{EventTeamID: team, PublishedOnly: true, At: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}

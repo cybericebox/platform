@@ -41,9 +41,9 @@ func (h *Handler) initTasks(router *gin.RouterGroup) {
 
 type (
 	tasksResponse struct {
-		Tasks  []taskRowResponse  `json:"Tasks"`
-		Groups []groupRowResponse `json:"Groups"`
-		Period periodResponse     `json:"Period"`
+		Tasks   []taskRowResponse   `json:"Tasks"`
+		Modules []moduleRowResponse `json:"Modules"`
+		Period  periodResponse      `json:"Period"`
 	}
 
 	// taskRowResponse: the durations are seconds, null while nobody solved
@@ -53,8 +53,8 @@ type (
 		Name             string              `json:"Name"`
 		Difficulty       string              `json:"Difficulty"`
 		Points           int32               `json:"Points"`
-		GroupID          uuid.UUID           `json:"GroupID"`
-		GroupName        string              `json:"GroupName"`
+		ModuleID         uuid.UUID           `json:"ModuleID"`
+		ModuleName       string              `json:"ModuleName"`
 		Attempts         int64               `json:"Attempts"`
 		Correct          int64               `json:"Correct"`
 		TeamsTried       int64               `json:"TeamsTried"`
@@ -78,9 +78,9 @@ type (
 		ExpectedMax float64 `json:"ExpectedMax"`
 	}
 
-	groupRowResponse struct {
-		GroupID    uuid.UUID `json:"GroupID"`
-		GroupName  string    `json:"GroupName"`
+	moduleRowResponse struct {
+		ModuleID   uuid.UUID `json:"ModuleID"`
+		ModuleName string    `json:"ModuleName"`
 		Tasks      int64     `json:"Tasks"`
 		Attempts   int64     `json:"Attempts"`
 		TeamsTried int64     `json:"TeamsTried"`
@@ -165,7 +165,7 @@ type (
 )
 
 // tasks godoc
-// @Summary Per-task analytics with the difficulty calibration and group summary
+// @Summary Per-task analytics with the difficulty calibration and module summary
 // @Description §6.3 Tasks. Attempts, solves, solve rate (solvers ÷ teams that tried), median time to solve from the start and from the first open, first blood, hints and points spent, over the period (default: the event's window).
 // @Tags event-analytics
 // @Produce json
@@ -215,10 +215,10 @@ func (h *Handler) exportTasks(ctx *gin.Context) {
 		return
 	}
 	w := startAnalyticsCSV(ctx, "tasks")
-	_ = w.Write([]string{usertext.ColTask, usertext.ColGroup, usertext.ColDifficulty, usertext.ColPoints, usertext.ColAttempts, usertext.ColCorrectAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpened, usertext.ColSolveCount,
+	_ = w.Write([]string{usertext.ColTask, usertext.ColModule, usertext.ColDifficulty, usertext.ColPoints, usertext.ColAttempts, usertext.ColCorrectAttempts, usertext.ColTeamsTried, usertext.ColTeamsOpened, usertext.ColSolveCount,
 		usertext.ColSolveShare, usertext.ColMedianFromStartSeconds, usertext.ColMedianFromOpenSeconds, usertext.ColFirstBlood, usertext.ColFirstBloodTimeUTC, usertext.ColHints, usertext.ColPointsSpent, usertext.ColCalibration})
 	for _, t := range v.Tasks {
-		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.GroupName), t.Difficulty, strconv.Itoa(int(t.Points)),
+		_ = w.Write([]string{csvCellText(t.Name), csvCellText(t.ModuleName), t.Difficulty, strconv.Itoa(int(t.Points)),
 			strconv.FormatInt(t.Attempts, 10), strconv.FormatInt(t.Correct, 10), strconv.FormatInt(t.TeamsTried, 10), strconv.FormatInt(t.TeamsOpened, 10),
 			strconv.FormatInt(t.Solves, 10), csvRate(t.SolveRate), csvSeconds(t.MedianSinceStart), csvSeconds(t.MedianSinceOpen),
 			csvCellText(t.FirstBloodTeam), csvTimePtr(t.FirstBloodAt), strconv.FormatInt(t.HintsOpened, 10), strconv.FormatInt(t.HintPoints, 10),
@@ -345,16 +345,16 @@ func toTasksResponse(v eventAnalyticsUseCase.TasksView) tasksResponse {
 	for _, t := range v.Tasks {
 		tasks = append(tasks, toTaskRowResponse(t))
 	}
-	groups := make([]groupRowResponse, 0, len(v.Groups))
-	for _, g := range v.Groups {
-		groups = append(groups, groupRowResponse{GroupID: g.GroupID, GroupName: g.GroupName, Tasks: g.Tasks, Attempts: g.Attempts, TeamsTried: g.TeamsTried, Solves: g.Solves, SolveRate: g.SolveRate})
+	modules := make([]moduleRowResponse, 0, len(v.Modules))
+	for _, g := range v.Modules {
+		modules = append(modules, moduleRowResponse{ModuleID: g.ModuleID, ModuleName: g.ModuleName, Tasks: g.Tasks, Attempts: g.Attempts, TeamsTried: g.TeamsTried, Solves: g.Solves, SolveRate: g.SolveRate})
 	}
-	return tasksResponse{Tasks: tasks, Groups: groups, Period: periodResponse{From: v.Period.From, To: v.Period.To}}
+	return tasksResponse{Tasks: tasks, Modules: modules, Period: periodResponse{From: v.Period.From, To: v.Period.To}}
 }
 
 func toTaskRowResponse(t eventAnalyticsUseCase.TaskRowView) taskRowResponse {
 	return taskRowResponse{
-		ChallengeID: t.ChallengeID, Name: t.Name, Difficulty: t.Difficulty, Points: t.Points, GroupID: t.GroupID, GroupName: t.GroupName,
+		ChallengeID: t.ChallengeID, Name: t.Name, Difficulty: t.Difficulty, Points: t.Points, ModuleID: t.ModuleID, ModuleName: t.ModuleName,
 		Attempts: t.Attempts, Correct: t.Correct, TeamsTried: t.TeamsTried, TeamsOpened: t.TeamsOpened, Solves: t.Solves, SolveRate: t.SolveRate,
 		MedianSinceStart: t.MedianSinceStart, MedianSinceOpen: t.MedianSinceOpen,
 		FirstBloodTeam: t.FirstBloodTeam, FirstBloodAt: t.FirstBloodAt, HintsOpened: t.HintsOpened, HintPoints: t.HintPoints,

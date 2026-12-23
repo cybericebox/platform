@@ -141,16 +141,13 @@ func TestUpdateEventExercise_LabsNotStartedAreResetInPlace(t *testing.T) {
 	require.NotZero(t, updated, "the labs were deployed from the new version")
 }
 
-// khctf 2026-10-26: the update recreated 20 event_challenges without their group. A version whose tasks have new
+// khctf 2026-10-26: the update recreated 20 event_challenges. A version whose tasks have new
 // ids but the same names keeps every board row.
 func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 	f, set := readySetFixture(t)
 	ctx := context.Background()
-	groupID := uuid.Must(uuid.NewV7())
-	_, err := f.db.Pool.Exec(ctx, `INSERT INTO event_challenge_groups(id,event_id,name,order_index,created_at) VALUES($1,$2,'Web',0,now())`, groupID, f.eventID)
-	require.NoError(t, err)
 	for i, challenge := range set.challenges {
-		_, err = f.db.Pool.Exec(ctx, `UPDATE event_challenges SET group_id=$2, points=$3, points_manual=true, snapshot=jsonb_build_object('name', $4::text) WHERE id=$1`, challenge, groupID, 100+int32(i)*50, "Task "+set.vars[i])
+		_, err := f.db.Pool.Exec(ctx, `UPDATE event_challenges SET points=$2, points_manual=true, snapshot=jsonb_build_object('name', $3::text) WHERE id=$1`, challenge, 100+int32(i)*50, "Task "+set.vars[i])
 		require.NoError(t, err)
 	}
 	copiesBefore := f.count(t, `SELECT count(*) FROM team_challenges WHERE event_challenge_id=ANY($1)`, set.challenges)
@@ -162,17 +159,15 @@ func TestUpdateEventExercise_ReissuedTaskIdsKeepTheBoardRows(t *testing.T) {
 		}
 		changeText(v)
 	})
-	_, err = f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, false)
+	_, err := f.uc.UpdateEventExercise(ctx, f.eventID, set.exerciseID, &next, f.ownerID, false)
 	require.NoError(t, err)
 
 	for i, challenge := range set.challenges {
-		var group uuid.NullUUID
 		var points int32
 		var published bool
 		var task uuid.UUID
-		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT group_id, points, published, task_id FROM event_challenges WHERE id=$1`, challenge).Scan(&group, &points, &published, &task),
+		require.NoError(t, f.db.Pool.QueryRow(ctx, `SELECT points, published, task_id FROM event_challenges WHERE id=$1`, challenge).Scan(&points, &published, &task),
 			"the board row of the task survived the update")
-		require.True(t, group.Valid && group.UUID == groupID, "the group is kept")
 		require.Equal(t, 100+int32(i)*50, points)
 		require.True(t, published)
 		require.NotEqual(t, set.tasks[i], task, "the row points at the new task")

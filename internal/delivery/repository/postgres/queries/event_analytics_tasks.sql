@@ -3,21 +3,21 @@
 -- team, admitted; see the head of event_analytics.sql). Period bounds are [from_at, to_at).
 
 -- name: ListEventAnalyticsChallenges :many
--- The published challenges of the event in board order, with the declared
+-- The published challenges of the event in board order (module by module), with the declared
 -- difficulty from the snapshot. A NULL challenge_id lists them all.
 SELECT ec.id                                            AS challenge_id,
        COALESCE(ec.snapshot ->> 'name', '')::text       AS name,
        COALESCE(ec.snapshot ->> 'difficulty', '')::text AS difficulty,
        ec.points::integer                               AS points,
-       COALESCE(g.id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS group_id,
-       COALESCE(g.name, '')::text                       AS group_name
+       ee.id                                            AS module_id,
+       pinned.name::text                                AS module_name
 FROM event_challenges ec
 JOIN event_exercises ee ON ee.id = ec.event_exercise_id AND ee.event_id = sqlc.arg(event_id) AND ee.status <> 2
-LEFT JOIN event_challenge_groups g ON g.id = ec.group_id
+JOIN exercise_versions pinned ON pinned.id = ee.exercise_version_id
 WHERE ec.published AND ee.open_mode <> 4
   AND ec.task_type <> 6
   AND (sqlc.narg(challenge_id)::uuid IS NULL OR ec.id = sqlc.narg(challenge_id)::uuid)
-ORDER BY (g.id IS NULL), g.order_index, COALESCE(ec.board_order, ec.order_index), ec.order_index, ec.id;
+ORDER BY ee.sort_order, ee.created_at, ee.id, ec.order_index, ec.id;
 
 -- name: ListEventAnalyticsTaskStats :many
 -- Per-task figures over the period. Times are seconds; -1 means "no solves".

@@ -18,7 +18,6 @@ import (
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventLabModel "github.com/cybericebox/backend/internal/model/eventLab"
-	"github.com/cybericebox/backend/internal/model/usertext"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
 
@@ -198,7 +197,7 @@ func TestStagePhaseGatesBoardAccessAndHints(t *testing.T) {
 		{"closed", stH(3), true, 3, true},
 	}
 	for _, c := range cases {
-		board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: c.at, OtherGroupName: usertext.UngroupedChallenges})
+		board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: c.at})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +208,7 @@ func TestStagePhaseGatesBoardAccessAndHints(t *testing.T) {
 		if found && (row.StagePhase != c.phase || !row.StageID.Valid || row.StageID.UUID != stage) {
 			t.Fatalf("%s: row phase=%d stage=%v", c.name, row.StagePhase, row.StageID)
 		}
-		moderators, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.moderators, PublishedOnly: false, At: c.at, OtherGroupName: usertext.UngroupedChallenges})
+		moderators, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.moderators, PublishedOnly: false, At: c.at})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -233,24 +232,21 @@ func TestStagePhaseGatesBoardAccessAndHints(t *testing.T) {
 	}
 }
 
-// Categories are derived from the tasks the board returns, so a group with only hidden tasks never appears.
+// Categories are derived from the tasks the board returns, so a module with only hidden tasks never appears.
 func TestEmptyCategoriesAbsentFromBoard(t *testing.T) {
 	db := testhelpers.SetupTestDB(t)
 	ctx := context.Background()
 	f := anSeed(t, db, "stagegroups")
 	rtExec(t, db, `UPDATE event_challenges SET published = true`)
-	group := uuid.Must(uuid.NewV7())
-	rtExec(t, db, `INSERT INTO event_challenge_groups (id, event_id, name, order_index, created_at) VALUES ($1, $2, 'Hidden group', 0, $3)`, group, f.event, stT0)
-	rtExec(t, db, `UPDATE event_challenges SET group_id = $2 WHERE id = $1`, f.challenge, group)
 	stage := stMustStage(t, db, f.event, "Later", 2, 3)
 	rtExec(t, db, `UPDATE event_exercises SET stage_id = $2 WHERE id = $1`, stSetOf(t, db, f.challenge), stage)
-	board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(1), OtherGroupName: usertext.UngroupedChallenges})
+	board, err := db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(1)})
 	if err != nil || len(board) != 0 {
-		t.Fatalf("an upcoming stage's task must not reach the board, so its group is absent: %d rows err=%v", len(board), err)
+		t.Fatalf("an upcoming stage's task must not reach the board, so its module is absent: %d rows err=%v", len(board), err)
 	}
-	board, err = db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(2.5), OtherGroupName: usertext.UngroupedChallenges})
-	if err != nil || len(board) != 1 || board[0].GroupName != "Hidden group" {
-		t.Fatalf("once the stage opens the group shows with its task: %+v err=%v", board, err)
+	board, err = db.Queries.ListTeamBoardChallenges(ctx, postgres.ListTeamBoardChallengesParams{EventTeamID: f.team, PublishedOnly: true, At: stH(2.5)})
+	if err != nil || len(board) != 1 || board[0].ModuleName == "" {
+		t.Fatalf("once the stage opens the module shows with its task: %+v err=%v", board, err)
 	}
 }
 

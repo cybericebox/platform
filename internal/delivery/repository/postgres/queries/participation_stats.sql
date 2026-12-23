@@ -1,11 +1,11 @@
 -- name: ListParticipationSolves :many
 -- The solves of one team for its participation page, live: the task, its
--- category (the task group), the points, who solved it (the earliest effective
+-- category (the module), the points, who solved it (the earliest effective
 -- correct attempt) and whether it was the first solve among ranked teams.
 -- Answers are never read here.
 SELECT ranked.event_challenge_id::uuid AS event_challenge_id,
        COALESCE(challenge.snapshot->>'name', '')::text AS challenge_name,
-       COALESCE(grp.name, sqlc.arg(other_category)::text)::text AS category,
+       COALESCE(pinned.name, sqlc.arg(other_category)::text)::text AS category,
        ranked.points::integer AS points,
        ranked.solved_at::timestamptz AS solved_at,
        COALESCE(solver.user_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS solved_by,
@@ -24,7 +24,8 @@ FROM (
     WHERE s.solve
 ) ranked
 LEFT JOIN event_challenges challenge ON challenge.id = ranked.event_challenge_id
-LEFT JOIN event_challenge_groups grp ON grp.id = challenge.group_id
+LEFT JOIN event_exercises module ON module.id = challenge.event_exercise_id
+LEFT JOIN exercise_versions pinned ON pinned.id = module.exercise_version_id
 LEFT JOIN LATERAL (
     SELECT a.user_id, person.first_name, person.last_name
     FROM effective_challenge_attempts a

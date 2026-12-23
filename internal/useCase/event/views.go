@@ -755,10 +755,8 @@ type OwnHintView struct {
 type EventChallengeView struct {
 	ID              uuid.UUID
 	TaskID          uuid.UUID
-	GroupID         *uuid.UUID
 	PrerequisiteIDs []uuid.UUID
 	Order           int32
-	BoardOrder      *int32
 	// Points is what the task is worth: the maximum of a task that scores dynamically.
 	Points int32
 	// PointsManual: Points was set by hand and the event's table leaves it.
@@ -802,9 +800,7 @@ type OwnChallengeView struct {
 	SolvedAt         *time.Time
 	Points           int32
 	Order            int32
-	GroupID          *uuid.UUID
-	GroupName        string
-	GroupOrder       int32
+	ModuleName       string
 	ContentUpdatedAt *time.Time
 	Infrastructure   bool
 	HintsEnabled     bool
@@ -1186,13 +1182,6 @@ type OwnTeamResultsView struct {
 	Entry    ScoreboardEntryView
 	Timeline []OwnScoreTimelineEntryView
 	Attempts []TeamResultAttemptView
-}
-
-type ChallengeGroupView struct {
-	ID        uuid.UUID
-	Name      string
-	Order     int32
-	CreatedAt time.Time
 }
 
 // ParticipantView is the moderation-facing read model for a single
