@@ -24,7 +24,7 @@ const lifecycle: ManageLifecycle = {
 const config: ManageConfig = {
     EventID: "event-a", Participation: 0, Registration: 0, ScoreboardVisibility: 0, ParticipantsVisibility: 0,
     PreviewDescription: "", PreviewPicture: "", MaxTeamSize: 3, MinTeamSize: null, MaxTeams: null, InfrastructureAllowed: false,
-    AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: "reward", MaxFlagAttempts: null, MaxChoiceAttempts: 1, TaskRevealMode: "all_ready",
+    AllowPseudonyms: false, ShowDifficulty: true, HintChargeMode: "reward", MaxFlagAttempts: null, TaskRevealMode: "all_ready",
     ShowStartCountdown: true, ShowFinishCountdown: true, FinishCountdownMinutes: 30, FinishCountdownMode: "before_end", LabPolicy: null,
     Theme: {Brand: "#211A52", Accent: "", AccentLight: "#211A52", AccentDark: "#E6E6EE", AccentLive: "#FFFFFF", Version: 1}, UpdatedAt: "2026-10-11T08:00:00.000Z",
 };

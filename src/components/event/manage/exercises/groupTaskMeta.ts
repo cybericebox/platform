@@ -1,7 +1,7 @@
 import type {ManageScoring} from "@/api/manage";
 import type {EventBoardChallenge} from "@/api/manageChallenges";
 import {t, tPlural} from "@/i18n/t";
-import {taskKind} from "./taskRowModel";
+import {isUnscoredKind, taskKind} from "./taskRowModel";
 
 const difficulties = new Set(["elementary", "trivial", "easy", "medium", "hard", "insane"]);
 
@@ -17,7 +17,9 @@ export function groupTaskDifficulty(task: GroupTask): string {
 // own or the event's dynamic scoring. Nothing for theory, and until the event scoring is known.
 export function groupTaskPoints(task: GroupTask, scoring: ManageScoring | undefined): string {
     const kind = taskKind(task);
-    if (!scoring || kind === "theory") return "";
+    if (kind === "theory") return "";
+    if (isUnscoredKind(kind)) return t("challenges.points.none");
+    if (!scoring) return "";
     const own = !scoring.ForceEventScoring ? task.ScoringOverride : null;
     const profile = own ?? (scoring.Mode !== 0 ? scoring : null);
     if (kind === "flag" && profile && profile.Mode !== 0) return t("manage.challenges.groups.pointsDynamic", {max: task.Points, min: profile.MinPercent});

@@ -20,7 +20,6 @@ import {InfrastructureIcon} from "./InfrastructureIcon";
 import {EmptyState} from "@/components/ui/EmptyState";
 import {EventLoading} from "@/components/event/EventLoading";
 import {EventButton} from "@/components/ui/EventButton";
-import {ConfirmDialog} from "@/components/ui/ConfirmDialog";
 import {CatalogTagSelect} from "./CatalogTagSelect";
 import {EventMultiSelect} from "@/components/ui/EventMultiSelect";
 import {ResourceHeavyTag, ResourcesLine} from "./ResourceMarks";
@@ -71,7 +70,6 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
     const [levels, setLevels] = useState<CatalogDifficulty[]>([]);
     const [attached, setAttached] = useState<AttachedFilter>("all");
     const [suitability, setSuitability] = useState<SuitabilityFilter>("all");
-    const [confirming, setConfirming] = useState(false);
     const defaultInfrastructure: InfrastructureFilter = infrastructureAllowed ? "all" : "no";
     const filtered = search !== "" || tags.length > 0 || levels.length > 0 || attached !== "all" || suitability !== "all" || infrastructure !== defaultInfrastructure;
     // The last run's failures, shown in the dialog with each set's message.
@@ -147,7 +145,6 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
     function close() {
         if (busy) return;
         setDraft(emptyDraft);
-        setConfirming(false);
         clearFeedback();
         onClose();
     }
@@ -161,7 +158,6 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
         const failed: AttachFailure[] = [];
         const added = new Set<string>();
         let extension = false;
-        setConfirming(false);
         clearFeedback();
         setBusy(true);
         try {
@@ -197,7 +193,7 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
 
     return <DialogModal open={open} onClose={close} size="lg" title={t("manage.exercises.attach")} description={t("manage.exercises.attachDialog.description")}
         footer={<><button className="ib-btn" type="button" disabled={busy} onClick={close}>{t("common.cancel")}</button>
-            <EventButton className="ib-btn ib-btn--primary" type="button" disabled={busy || selection.length === 0} onClick={() => withoutFlag > 0 ? setConfirming(true) : void attach()} busy={busy} busyLabel={busyLabel}>{t("common.add")}</EventButton></>}>
+            <EventButton className="ib-btn ib-btn--primary" type="button" disabled={busy || selection.length === 0} onClick={() => void attach()} busy={busy} busyLabel={busyLabel}>{t("common.add")}</EventButton></>}>
         <div className="event-exercise-picker">
             <form className="event-exercise-editor__search" onSubmit={(submitEvent: FormEvent<HTMLFormElement>) => {submitEvent.preventDefault(); setSearch(searchInput.trim());}}>
                 <label className="event-manage-field" htmlFor="exercise-search">{t("manage.exercises.attachDialog.search")}<input id="exercise-search" className="event-manage-input" value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder={t("manage.exercises.attachDialog.searchPlaceholder")} maxLength={100} /></label>
@@ -281,8 +277,6 @@ export function AttachExerciseDialog({eventID, infrastructureAllowed, published 
                 </>}
             </div>}
         </div>
-        <ConfirmDialog open={confirming && withoutFlag > 0} onCancel={() => setConfirming(false)} title={t("manage.exercises.attachDialog.withoutFlagTitle")}
-            description={t("manage.exercises.attachDialog.withoutFlag", {count: withoutFlag})} confirmLabel={t("common.add")} busyLabel={t("common.busy.adding")}
-            onConfirm={() => void attach()} />
+        {withoutFlag > 0 && <p className="event-manage-feedback" role="status">{t("manage.exercises.attachDialog.withoutFlag", {count: withoutFlag})}</p>}
     </DialogModal>;
 }
