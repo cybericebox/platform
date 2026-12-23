@@ -59,7 +59,7 @@ export function pointsBeforeStart() {
         expect(choice).toMatchObject({Suitability: "mixed", WithoutFlag: 1});
         const attached = await challenges.attachEventExercise(E, choice.PublishedVersionID, 0, null);
         await stages.setExerciseStage(E, attached.ID, state.partTwo!);
-        await challenges.setEventExerciseVisibility(E, attached.ID, true);
+        await challenges.setModulesShowing(E, [attached.ID], {OpenMode: 0, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null});
         const [task] = await challenges.getEventBoardChallenges(E, attached.ID);
         expect(task.Snapshot.answer?.type).toBe("one");
         challengeID = task.ID;

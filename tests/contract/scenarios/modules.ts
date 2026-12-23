@@ -30,7 +30,7 @@ async function publishTask(name: string, tasks: unknown[]): Promise<string> {
     const version = data(await raw("POST", "/api/exercises/" + exercise.ID + "/publish"), "publish " + name);
     const attachment = await challenges.attachEventExercise(E, version.ID, 0, null);
     await stages.setExerciseStage(E, attachment.ID, state.partTwo!);
-    await challenges.setEventExerciseVisibility(E, attachment.ID, true);
+    await challenges.setModulesShowing(E, [attachment.ID], {OpenMode: 0, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null});
     return attachment.ID;
 }
 

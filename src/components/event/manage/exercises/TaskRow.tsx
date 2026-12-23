@@ -141,8 +141,8 @@ function TaskScoring({eventID, attachmentID, challenge, scoring, lifecycle, disa
 }
 
 // “Hints”: on/off plus the event's price per hint (the catalog sets only the level).
-function TaskHints({eventID, attachmentID, challenge, hintsDisabled, disabled, onSaved, onHintsEnabled}: {
-    eventID: string; attachmentID: string; challenge: EventBoardChallenge; hintsDisabled: boolean; disabled: boolean; onSaved: () => Promise<unknown>; onHintsEnabled: (enabled: boolean) => void;
+function TaskHints({eventID, attachmentID, challenge, disabled, onSaved, onHintsEnabled}: {
+    eventID: string; attachmentID: string; challenge: EventBoardChallenge; disabled: boolean; onSaved: () => Promise<unknown>; onHintsEnabled: (enabled: boolean) => void;
 }) {
     const [drafts, setDrafts] = useSessionDraftState<Record<string, string>>(`task-hints-${attachmentID}-${challenge.ID}`, {});
     const [saving, setSaving] = useState(false);
@@ -167,7 +167,6 @@ function TaskHints({eventID, attachmentID, challenge, hintsDisabled, disabled, o
         <h4 id={`task-hints-${challenge.ID}`}>{t("manage.exercises.hints.title")}</h4>
         {challenge.Hints.length === 0 ? <p className="event-task__note">{t("manage.challenges.task.noHints")}</p> : <>
             <EventSwitch className="event-manage-form__switch" checked={challenge.HintsEnabled} onCheckedChange={onHintsEnabled} disabled={disabled} label={t("manage.challenges.task.hintsEnabled")} />
-            {hintsDisabled && <p className="event-task__note">{t("manage.challenges.task.hintsDisabledByEvent")}</p>}
             <ol className="event-exercise-hints__list">{challenge.Hints.map((hint, index) => {
                 const value = drafts[hint.ID] ?? String(hint.Cost);
                 const text = hintPlainText(hint.Text);
@@ -215,14 +214,14 @@ export function HintMark({hints}: {hints: HintIndicator}) {
 // One task of a set: a thin row (name, first description line, badges) that
 // expands into “Scoring”, “Hints” and “Attempts”. A task has no actions of its own:
 // a set is edited, shown and removed as a whole.
-export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hintsDisabled, stand, canManage, eventAttempts, eventChoiceAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
+export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, stand, canManage, eventAttempts, eventChoiceAttempts, onSaved, onHintsEnabled, onMaxAttempts}: {
     eventID: string; attachment: EventExerciseAttachment; challenge: EventBoardChallenge; scoring: ManageScoring; lifecycle: ManageLifecycle;
-    hintsDisabled: boolean; stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; eventChoiceAttempts: number | null; onSaved: () => Promise<unknown>;
+    stand: StandReadiness | null; canManage: boolean; eventAttempts: number | null; eventChoiceAttempts: number | null; onSaved: () => Promise<unknown>;
     onHintsEnabled: (challengeID: string, enabled: boolean) => void; onMaxAttempts: (challengeID: string, limit: number | null) => void;
 }) {
     const [open, setOpen] = useSessionDraftState(`task-open-${attachment.ID}-${challenge.ID}`, false, {dirty: () => false});
     const toggle = () => setOpen(current => !current);
-    const hints = hintIndicator(challenge, hintsDisabled);
+    const hints = hintIndicator(challenge);
     const line = descriptionFirstLine(challenge.Snapshot.description, challenge.Snapshot.placeholders);
     const panelID = `task-panel-${challenge.ID}`;
     const [correcting, setCorrecting] = useState(false);
@@ -249,7 +248,7 @@ export function TaskRow({eventID, attachment, challenge, scoring, lifecycle, hin
         {correcting && <QuestionCorrectionDialog eventID={eventID} challengeID={challenge.ID} challengeName={challenge.Snapshot.name} open onClose={() => setCorrecting(false)} />}
         {practice && open && <div className="event-task__panel" id={panelID}>
             <TaskScoring eventID={eventID} attachmentID={attachment.ID} challenge={challenge} scoring={scoring} lifecycle={lifecycle} disabled={!canManage} onSaved={onSaved} />
-            <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} hintsDisabled={hintsDisabled} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />
+            <TaskHints eventID={eventID} attachmentID={attachment.ID} challenge={challenge} disabled={!canManage} onSaved={onSaved} onHintsEnabled={enabled => onHintsEnabled(challenge.ID, enabled)} />
             <TaskAttempts challenge={challenge} eventAttempts={isChoiceKind(kind) ? eventChoiceAttempts : eventAttempts} disabled={!canManage} onMaxAttempts={limit => onMaxAttempts(challenge.ID, limit)} />
         </div>}
     </li>;

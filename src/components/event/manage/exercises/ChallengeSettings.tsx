@@ -129,7 +129,7 @@ export function ChallengeSettings() {
         finally {setSaving(false);}
     }
 
-    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintsDisabled" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "MaxChoiceAttempts" | "PartialPoints" | "LabPolicy">>) {
+    function saveConfig(patch: Partial<Pick<ManageConfig, "ShowDifficulty" | "HintChargeMode" | "TaskRevealMode" | "MaxFlagAttempts" | "MaxChoiceAttempts" | "PartialPoints" | "LabPolicy">>) {
         if (!config.data || !canManage) return;
         const key = ["event-management-config", eventID];
         // Capture each complete desired config before queuing; failures cannot lose a newer choice.
@@ -232,14 +232,10 @@ export function ChallengeSettings() {
         </section>
         <section className="event-manage-section" aria-labelledby="hints-title">
             <div className="event-manage-section__head"><h2 id="hints-title">{t("manage.challenges.hints.title")}</h2><p>{t("manage.challenges.hints.subtitle")}</p></div>
-            <div className="event-challenge-settings__switch">
-                <EventSwitch className="event-manage-form__switch" checked={!config.data.HintsDisabled} disabled={!canManage} onCheckedChange={checked => void saveConfig({HintsDisabled: !checked})} label={t("manage.challenges.hints.enable")} />
-                <p>{t("manage.challenges.hints.enableNote")}</p>
-            </div>
-            {!config.data.HintsDisabled && <fieldset className="event-hint-charge" disabled={!canManage}>
+            <fieldset className="event-hint-charge" disabled={!canManage}>
                 <legend>{t("manage.board.chargeLegend")}</legend>
                 <div className="event-manage-choice-group">{chargeModes().map(mode => <label key={mode.value}><input type="radio" name="hint-charge-mode" value={mode.value} checked={config.data.HintChargeMode === mode.value} onChange={() => void saveConfig({HintChargeMode: mode.value})} /><span><strong>{mode.label}</strong><small>{mode.note}</small></span></label>)}</div>
-            </fieldset>}
+            </fieldset>
         </section>
         <section className="event-manage-section" aria-labelledby="board-title">
             <div className="event-manage-section__head"><h2 id="board-title">{t("manage.challenges.display.title")}</h2><p>{t("manage.board.subtitle")}</p></div>

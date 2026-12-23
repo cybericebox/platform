@@ -71,8 +71,9 @@ describe("pending lifecycle work across actual account-menu logout", () => {
         api.runtime.mockReturnValue(runtimeReply.promise);
         api.submit.mockReturnValue(submissionReply.promise);
         client.setQueryData(["event-challenge-lab", moderators ? "moderators" : "participant", event.EventID, question.EventChallengeID], runtimeFixture);
-        // The moderators board is the list of big tasks: open the task that holds the question first.
-        if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.GroupID ?? question.EventChallengeID)}`);
+        // The moderators board is the list of big tasks: open the task that holds the question first (a module with a
+        // stand opens on its intro, so the address names the question).
+        if (moderators) window.history.replaceState(null, "", `/challenges?task=${encodeURIComponent(question.EventExerciseID ?? question.GroupID ?? question.EventChallengeID)}&q=${question.EventChallengeID}`);
         render(<QueryClientProvider client={client}><Session /></QueryClientProvider>);
         // Participants open the tile's dialog; the moderators board opens the question in the page itself.
         if (!moderators) fireEvent.click(await screen.findByRole("button", {name: /^Pending task/}));

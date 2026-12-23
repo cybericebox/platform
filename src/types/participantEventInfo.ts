@@ -24,8 +24,6 @@ export const ParticipantEventInfoSchema = z.object({
     ShowDifficulty: z.boolean().nullish().transform(value => value ?? true),
     // How the organizer lays out the tasks: a list of big tasks (default) or the denser tiles.
     BoardView: z.enum(["list", "tiles"]).catch("list").default("list"),
-    // Hints hidden for every task (a task shows hints only when it enables them).
-    HintsDisabled: z.boolean().nullish().transform(value => value ?? false),
     HasInfrastructureChallenges: z.boolean().nullish().transform(value => value ?? false),
     // How paid hints are charged: reduce the challenge reward, or the balance at unlock.
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),

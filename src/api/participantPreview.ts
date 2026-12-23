@@ -46,6 +46,7 @@ export async function getPreviewSolves(eventID: string, task: PreviewTask) {
     // A preview run is isolated to its caller: its sole solve is the first one in that run.
     return {...page, Items: page.Items.map(row => ({...row, FirstBlood: row.Own}))};
 }
+export const previewModuleFileUrl = (eventID: string, selectionID: string, fileID: string) => `${previewBase(eventID)}${selectionPath(selectionID)}/files/${encodeURIComponent(fileID)}`;
 export const previewFileUrl = (eventID: string, task: PreviewTask, fileID: string) => `${previewBase(eventID)}${taskPath(task)}/files/${encodeURIComponent(fileID)}`;
 const runSchema = z.object({ID: z.string(), SelectionID: z.string(), Dynamic: z.boolean(), ExpiresAt: z.string().nullable()});
 // leaseMinutes is the run length of the preview's laboratory (one of the offered ones); absent: the lease in force.
