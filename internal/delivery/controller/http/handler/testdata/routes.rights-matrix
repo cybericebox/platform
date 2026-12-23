@@ -106,7 +106,7 @@ GET /events/:id/manage/analytics/tasks/:challengeID/wrong-answers | event.stats.
 GET /events/:id/manage/analytics/tasks/export.csv | event.export and event.stats.view | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
 GET /events/:id/manage/analytics/usage | event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 GET /events/:id/manage/analytics/usage/export.csv | event.export and event.stats.people | all: admin,super_admin | event: event_manager,event_moderator,event_owner | 2fa
-POST /events/:id/manage/answer-files | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
+POST /events/:id/manage/answer-files | event.participants.edit or event.teams.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 GET /events/:id/manage/answer-files/:fileID | event.forms.answers | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams
 PUT /events/:id/manage/appearance | event.settings.edit | all: admin,super_admin | event: event_content,event_manager,event_moderator,event_owner
 GET /events/:id/manage/banners | event.comms.view | all: admin,super_admin | event: event_communications,event_manager,event_moderator,event_owner
@@ -163,7 +163,7 @@ PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID | event.tas
 PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/hints | event.tasks.hints | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/exercises/:exerciseID/challenges/:challengeID/relations | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
 PUT /events/:id/manage/exercises/:exerciseID/challenges/scoring | event.tasks.scoring | all: admin,super_admin | event: event_manager,event_moderator,event_owner
-POST /events/:id/manage/exercises/:exerciseID/fork | module.copy | all: admin,catalog_manager,super_admin | event: event_manager,event_moderator,event_owner
+POST /events/:id/manage/exercises/:exerciseID/fork | event.tasks.edit and module.copy | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 POST /events/:id/manage/exercises/:exerciseID/open | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 PUT /events/:id/manage/exercises/:exerciseID/placement | event.tasks.show | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 POST /events/:id/manage/exercises/:exerciseID/replace | event.tasks.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_task_author
@@ -306,7 +306,7 @@ GET /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID
 POST /events/:id/manage/participant-preview/selections/:selectionID/tasks/:taskID/submit | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 GET /events/:id/manage/participant-preview/selections/:selectionID/vpn | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 GET /events/:id/manage/participant-preview/settings | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
-PUT /events/:id/manage/participant-preview/settings | event.preview | all: admin,super_admin | event: event_manager,event_moderator,event_owner
+PUT /events/:id/manage/participant-preview/settings | event.preview and event.settings.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner
 GET /events/:id/manage/participants | event.participants.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
 GET /events/:id/manage/participants/:userID | event.participants.view | all: admin,admin_viewer,super_admin | event: event_manager,event_moderator,event_observer,event_owner,event_teams
 POST /events/:id/manage/participants/:userID/approve | event.participants.edit | all: admin,super_admin | event: event_manager,event_moderator,event_owner,event_teams

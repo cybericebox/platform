@@ -344,8 +344,11 @@ func (u *EventUseCase) GetPreviewSettings(ctx context.Context, event, user uuid.
 	return PreviewSettings{Inherit: config.Inherit, Selections: selected, EffectiveSelections: effective, DefaultSelections: u.previewSelectionViews(ctx, event, defaults.Selections), DynamicAllocated: allocated}, nil
 }
 func (u *EventUseCase) PutPreviewSettings(ctx context.Context, event, user uuid.UUID, in PreviewSettingsInput) (PreviewSettings, error) {
-	if err := u.RequireEventRight(ctx, event, user, rights.EventPreview); err != nil {
-		return PreviewSettings{}, err
+	// The list is a setting of the event: walking through the preview does not let anybody change it.
+	for _, right := range []rights.Right{rights.EventPreview, rights.EventSettingsEdit} {
+		if err := u.RequireEventRight(ctx, event, user, right); err != nil {
+			return PreviewSettings{}, err
+		}
 	}
 	if err := u.RequireEventWritable(ctx, event); err != nil {
 		return PreviewSettings{}, err
