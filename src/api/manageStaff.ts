@@ -1,5 +1,6 @@
 import {z} from "zod";
 import {manageApiError} from "@/api/manage";
+import {confirmable} from "@/api/stepUp";
 import {requireApiOrigin} from "@/utils/origins";
 
 // The staff of an event: who holds which role, until when, personally or through a group, and the invitations that wait.
@@ -43,11 +44,11 @@ export type StaffList = z.infer<typeof staffListSchema>;
 export const staffError = {notFound: 4101, ownerProtected: 4102, ownAccess: 4103, untilUnsupported: 4104, emailInvalid: 4105, roleNotOffered: 4106, throughGroup: 4107, alreadyHead: 4112, reasonTooLong: 4114, tooMany: 4110, tooSoon: 4111, notHeld: 3907, participant: 3912, expiryInvalid: 3913} as const;
 
 async function call<T>(eventID: string, path: string, schema: z.ZodType<T>, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", payload?: unknown): Promise<T> {
-    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/staff${path}`, {
+    const response = await confirmable(() => fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/staff${path}`, {
         method, credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", ...(payload === undefined ? {} : {"Content-Type": "application/json"})},
         body: payload === undefined ? undefined : JSON.stringify(payload),
-    });
+    }));
     if (!response.ok) throw await manageApiError(response);
     return z.object({Data: schema}).parse(await response.json().catch(() => ({Data: null}))).Data;
 }
@@ -56,11 +57,11 @@ const anything = z.unknown();
 export type PassHeadInput = {Email: string};
 // Pending: the address has no account yet, an invitation waits and the current owner stays.
 export async function passHead(eventID: string, input: PassHeadInput): Promise<{Pending: boolean}> {
-    const response = await fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/head`, {
+    const response = await confirmable(() => fetch(`${requireApiOrigin()}/api/events/${encodeURIComponent(eventID)}/manage/head`, {
         method: "PUT", credentials: "include", cache: "no-store",
         headers: {Accept: "application/json", "Content-Type": "application/json"},
         body: JSON.stringify({...input, Reason: ""}),
-    });
+    }));
     if (!response.ok) throw await manageApiError(response);
     return z.object({Data: z.object({Pending: z.boolean().catch(false)})}).parse(await response.json()).Data;
 }
