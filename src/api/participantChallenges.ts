@@ -100,8 +100,6 @@ export const challengeSchema = z.object({
     // Null while unsolved. AwardedPoints is what the solve earned after the hint penalty (0 for practice), SolvedBy who sent the answer.
     AwardedPoints: z.number().nullish().transform(value => value ?? null),
     HintPenalty: z.number().nullish().transform(value => value ?? null),
-    // What the counted partial answer of a not solved choice or matching task gives.
-    PartialPoints: z.number().int().nullish(),
     // The part of AwardedPoints for being among the first three solves.
     FirstSolveBonus: z.number().int().optional(),
     SolvedBy: z.object({UserID: z.string(), Name: z.string()}).nullish().transform(value => value ?? null),
@@ -144,6 +142,8 @@ export const BIG_TASK_REASONS = ["", "time", "button", "dependency", "confirmati
 export const bigTaskSchema = z.object({
     ID: id, Name: z.string(),
     Story: z.unknown().nullish().transform(value => value ?? null),
+    // The values of the lab the story names, filled like the placeholders of a task.
+    StoryPlaceholders: z.array(placeholderSchema).nullish().transform(value => value ?? []),
     // A path of the API (/api/events/{e}/teams/exercises/{id}/cover): the address of the API goes in front. Only here, never on a question.
     CoverURL: z.string().nullish().transform(value => value ? (value.startsWith("/") ? `${requireApiOrigin()}${value}` : value) : null),
     Order: z.number().int().nullish().transform(value => value ?? 0),

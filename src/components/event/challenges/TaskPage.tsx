@@ -5,7 +5,7 @@ import {BookOpen, Check, ChevronLeft} from "lucide-react";
 import type {BoardStage, OwnChallenge} from "@/api/participantChallenges";
 import {t} from "@/i18n/t";
 import {ChallengeModal} from "./ChallengeModal";
-import {isDone, isTheory} from "./challengeBoardModel";
+import {isDone, isTheory, isUnscored} from "./challengeBoardModel";
 import {hasIntro, type BigTask} from "./bigTaskModel";
 import {ModuleIntro, type TaskModalProps} from "./ModuleIntro";
 
@@ -57,8 +57,8 @@ export function TaskPage({task, stages, modal, onBack}: {task: BigTask; stages: 
                         <span className="event-task__idx ib-num">{index + 1}</span>
                         <span className="event-task__name">{item.Snapshot.name}</span>
                         {solved ? <Check className="event-task__ok" aria-hidden="true" /> : <span aria-hidden="true" />}
-                        <span className="ib-sr">{solved ? t(theory ? "challenges.theory.done" : "challenges.modal.solved") : item.Locked ? t("challenges.big.closed") : ""}</span>
-                        {theory ? <span className="event-task__pts"><BookOpen className="event-task__book" role="img" aria-label={t("challenges.theory.label")} /></span> : <span className="event-task__pts ib-num">{item.Points}</span>}
+                        <span className="ib-sr">{solved ? t(theory ? "challenges.theory.done" : isUnscored(item) ? "challenges.modal.completed" : "challenges.modal.solved") : item.Locked ? t("challenges.big.closed") : ""}</span>
+                        {theory ? <span className="event-task__pts"><BookOpen className="event-task__book" role="img" aria-label={t("challenges.theory.label")} /></span> : isUnscored(item) ? <span className="event-task__pts">{t("challenges.points.none")}</span> : <span className="event-task__pts ib-num">{item.Points}</span>}
                     </button>
                 </li>;
             })}</ol>
