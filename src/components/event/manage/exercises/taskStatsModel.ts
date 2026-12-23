@@ -1,3 +1,4 @@
+import {SHOWING} from "./showingModel";
 import {taskKind} from "./taskRowModel";
 import type {EventBoardChallenge} from "@/api/manageChallenges";
 import {difficultyOrder} from "../analytics/tasks/tasksModel";
@@ -60,7 +61,7 @@ export function taskStats(sets: BoardSet[], {stageOrder = [], groupOrder = []}: 
             stats.tasks += 1;
             const top = taskTopPoints(challenge);
             stats.maxPoints += top;
-            if (challenge.Published) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
+            if (challenge.Published && attachment.OpenMode !== SHOWING.notChosen) {stats.published += 1; stats.publishedMaxPoints += top;} else stats.hidden += 1;
             if (attachment.Infrastructure) stats.withInfrastructure += 1;
             if (challenge.Hints.length > 0) {stats.withHints += 1; stats.hints += challenge.Hints.length;}
             // Theory has no difficulty by design; "not set" is for a practice task that lacks one.

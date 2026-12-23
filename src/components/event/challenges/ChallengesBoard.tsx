@@ -34,7 +34,7 @@ import {PartWaiting} from "./PartWaiting";
 import {TaskPage} from "./TaskPage";
 import {WaitingPage} from "./WaitingPage";
 import {BlockedPage} from "./BlockedPage";
-import {buildBigTasks} from "./bigTaskModel";
+import {buildBigTasks, hasIntro} from "./bigTaskModel";
 import {ChallengeModal, type BoardMode} from "./ChallengeModal";
 import type {HintChargeMode} from "./hintModel";
 import {t, tPlural} from "@/i18n/t";
@@ -83,6 +83,8 @@ function useOpenTask(): [string | null, (key: string | null) => void] {
         setKey(next);
         const params = new URLSearchParams(window.location.search);
         if (next) params.set("task", next); else params.delete("task");
+        // A module opened anew starts from its beginning, not from the task looked at last.
+        params.delete("q");
         const query = params.toString();
         window.history.pushState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
     }, []);
@@ -139,6 +141,9 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         : t("challenges.filter.empty");
     const [taskKey, openTask] = useOpenTask();
     const current = taskKey ? tasks.find(task => task.key === taskKey && !task.lock) ?? null : null;
+    // The tiles show single tasks: the intro of the module is one click from the open task.
+    const selectedModule = tasks.find(task => task.challenges.some(item => item.EventChallengeID === selectedID));
+    const openIntro = selectedModule && hasIntro(selectedModule) ? () => { setSelectedID(null); setPreparingID(null); openTask(selectedModule.key); } : undefined;
     const open = (challenge: OwnChallenge) => {
         // Reserve the existing tile loader in the activation render, before the
         // modal observer reports readiness. Only this selected task polls.
@@ -153,7 +158,7 @@ export function Board({eventID, mode, challenges, stages = [], nextOpensAt = nul
         onRejected: onRefresh, onHintUnlocked: onRefresh};
     return <Page banners={banners} countdown={countdown}>
         {!challenges.length && blockingOf(blocking, BLOCKS_VIEW).length ? <BlockedPage items={blockingOf(blocking, BLOCKS_VIEW)} /> : !challenges.length ? <PartWaiting startsAt={partCountdown} waiting={waiting} onZero={onClockZero} /> : current ? <TaskPage task={current} stages={stages} onBack={() => openTask(null)} modal={taskModal} /> : view === "tiles" ? <TilesBoard {...board} /> : <BigTaskList tasks={tasks} blocking={blocking} eventFinish={eventFinish} onOpen={task => openTask(task.key)} />}
-        {!current && <ChallengeModal blocking={blocking} challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
+        {!current && <ChallengeModal blocking={blocking} onIntro={openIntro} challenge={selected} stage={stages.find(item => item.ID === selected?.StageID) ?? null} eventID={eventID} mode={mode} teamMode={teamMode} finished={finished}
             showDifficulty={showDifficulty} showHints={showHints} hintChargeMode={hintChargeMode}
             onOpeningChange={openingChanged}
             onClose={() => {setSelectedID(null); setPreparingID(null);}}
@@ -176,8 +181,8 @@ function PreviewBoard({event}: {event: PublicEventInfo}) {
         ? {...task, Locked: true, LockedNote: t("challenges.preview.startingInfra"), LockedBusy: true}
         : task);
     // The separate test list of the organizers keeps the tiles: its tasks are single questions without a big task around them.
-    return <Board view="tiles" eventID={event.EventID} mode="preview" challenges={challenges} teamMode={event.Participation === 1} finished={false}
-            showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={preview.config?.HintsDisabled === false} hintChargeMode={preview.config?.HintChargeMode}
+    return <Board view="tiles" eventID={event.EventID} mode="preview" bigTasks={board.data.BigTasks} challenges={challenges} teamMode={event.Participation === 1} finished={false}
+            showDifficulty={preview.config?.ShowDifficulty ?? true} showHints hintChargeMode={preview.config?.HintChargeMode}
             banners={<EventBanner title={t("challenges.preview.note")} />} onRefresh={() => void board.refetch()}
             onSolved={(id, result) => {
                 if (!result.Correct) return;
@@ -208,7 +213,7 @@ function ModeratorsBoard({event, finished}: {event: PublicEventInfo; finished: b
             : <EventLoadError message={t("challenges.moderators.unavailableTitle")} error={board.error} onRetry={() => void board.refetch()} />}</Page>;
     }
     return <EventVpnProvider eventID={event.EventID} eventTag={event.Tag} enabled={access.data.InfrastructureAllowed && board.data.some(item => item.Infrastructure)} moderators>
-        <Board eventID={event.EventID} mode="moderators" view={config.data?.BoardView ?? "list"} challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints={!(preview.config?.HintsDisabled ?? false)} hintChargeMode={preview.config?.HintChargeMode}
+        <Board eventID={event.EventID} mode="moderators" view={config.data?.BoardView ?? "list"} challenges={board.data} teamMode={event.Participation === 1} finished={finished} showDifficulty={preview.config?.ShowDifficulty ?? true} showHints hintChargeMode={preview.config?.HintChargeMode}
             onRefresh={() => void board.refetch()} banners={banner}
             onSolved={(id, result) => applyModeratorSubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />
     </EventVpnProvider>;
@@ -303,7 +308,7 @@ export function ChallengesBoard() {
     }
 
     return <Board eventID={event.EventID} mode="participant" challenges={challenges.data.Challenges} stages={challenges.data.Stages} nextOpensAt={challenges.data.NextOpensAt} teamMode={teamMode} finished={finished}
-        showDifficulty={info?.ShowDifficulty ?? true} showHints={!(info?.HintsDisabled ?? false)} hintChargeMode={info?.HintChargeMode}
+        showDifficulty={info?.ShowDifficulty ?? true} showHints hintChargeMode={info?.HintChargeMode}
         view={info?.BoardView ?? "list"} eventFinish={event.FinishTime} bigTasks={challenges.data.BigTasks} blocking={challenges.data.Blocking} partCountdown={challenges.data.Countdown?.StartsAt ?? null} waiting={challenges.data.Waiting}
         onRefresh={() => void challenges.refetch()} onClockZero={refetchAtZero} banners={finishedBanner || ownTeam.Notice ? <>{finishedBanner}<TeamNotice notice={ownTeam.Notice} /></> : undefined} countdown={countdown}
         onSolved={(id, result) => applySubmission(queryClient, event.EventID, id, result, new Date().toISOString())} />;

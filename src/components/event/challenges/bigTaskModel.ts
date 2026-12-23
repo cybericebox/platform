@@ -1,5 +1,5 @@
 import type {BigTaskInfo, OwnChallenge} from "@/api/participantChallenges";
-import {richTextPlainText} from "@/components/event/content/richTextState";
+import {richTextHasContent, richTextPlainText} from "@/components/event/content/richTextState";
 import {t} from "@/i18n/t";
 import {formatClock, isTheory} from "./challengeBoardModel";
 
@@ -10,9 +10,11 @@ export type BigTaskLock =
     | {kind: "button" | "confirmation" | "part" | "other"};
 
 export type BigTask = {
-    key: string; title: string; story: unknown; coverURL: string | null; challenges: OwnChallenge[];
+    key: string; title: string; story: unknown; coverURL: string | null; files: BigTaskInfo["Files"]; challenges: OwnChallenge[];
     solved: number; total: number; percent: number; finished: boolean;
     closesAt: string | null; lock: BigTaskLock | null;
+    // Its time is gone: it stays on the board to be read, no answers are taken.
+    over: boolean;
 };
 
 const isSolved = (challenge: OwnChallenge) => !!challenge.SolvedAt;
@@ -43,8 +45,8 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         return bigTasks.map(info => {
             const questions = questionsOf(info.ID);
             return {
-                key: info.ID, title: info.Name, story: info.Story, coverURL: info.CoverURL, challenges: questions,
-                ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info),
+                key: info.ID, title: info.Name, story: info.Story, coverURL: info.CoverURL, files: info.Files, challenges: questions,
+                ...progress(questions, info), closesAt: info.ClosesAt, lock: lockOf(info), over: info.State === "over",
             };
         });
     }
@@ -57,8 +59,8 @@ export function buildBigTasks(challenges: OwnChallenge[], bigTasks: BigTaskInfo[
         const questions = [...list].sort((a, b) => a.Order - b.Order || a.Snapshot.name.localeCompare(b.Snapshot.name, "uk"));
         const first = questions[0];
         return {
-            key, title: first.GroupName || (questions.length === 1 ? first.Snapshot.name : t("challenges.otherGroup")), story: null, coverURL: null, challenges: questions,
-            ...progress(questions), closesAt: null, lock: null,
+            key, title: first.GroupName || (questions.length === 1 ? first.Snapshot.name : t("challenges.otherGroup")), story: null, coverURL: null, files: [], challenges: questions,
+            ...progress(questions), closesAt: null, lock: null, over: false,
         };
     }).sort((a, b) => (a.challenges[0].GroupOrder - b.challenges[0].GroupOrder) || a.title.localeCompare(b.title, "uk"));
 }
@@ -76,6 +78,12 @@ export function lockLabel(lock: BigTaskLock): string {
     if (lock.kind === "other") return "";
     return t(`challenges.big.opens.${lock.kind}`);
 }
+
+// The task of the module whose machines the intro shows: the stand belongs to the module, so any open one speaks for it.
+export const labChallenge = (task: Pick<BigTask, "challenges">) => task.challenges.find(challenge => challenge.Infrastructure && !challenge.Locked) ?? null;
+
+// The first screen of a module exists when it has something to say before the tasks: a legend, files or a stand.
+export const hasIntro = (task: Pick<BigTask, "story" | "files" | "challenges">) => richTextHasContent(task.story) || task.files.length > 0 || !!labChallenge(task);
 
 export function storyLine(task: Pick<BigTask, "story">): string {
     return task.story ? richTextPlainText(task.story) : "";

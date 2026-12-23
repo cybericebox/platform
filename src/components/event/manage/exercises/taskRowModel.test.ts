@@ -41,11 +41,9 @@ describe("task row", () => {
     });
 
     it("shows the hint count and whether participants see the hints", () => {
-        expect(hintIndicator({HintsEnabled: true, Hints: []}, false)).toBeNull();
-        expect(hintIndicator({HintsEnabled: true, Hints: [hint, hint]}, false)).toMatchObject({count: 2, shown: true});
-        expect(hintIndicator({HintsEnabled: false, Hints: [hint]}, false)).toMatchObject({count: 1, shown: false, tooltip: expect.stringContaining("у завданні вимкнено")});
-        // The event kill switch hides hints even when the task shows them.
-        expect(hintIndicator({HintsEnabled: true, Hints: [hint]}, true)).toMatchObject({shown: false, tooltip: expect.stringContaining("для всіх завдань")});
+        expect(hintIndicator({HintsEnabled: true, Hints: []})).toBeNull();
+        expect(hintIndicator({HintsEnabled: true, Hints: [hint, hint]})).toMatchObject({count: 2, shown: true});
+        expect(hintIndicator({HintsEnabled: false, Hints: [hint]})).toMatchObject({count: 1, shown: false, tooltip: expect.stringContaining("у завданні вимкнено")});
     });
 
     it("summarizes a set for its collapsed header", () => {
@@ -55,12 +53,11 @@ describe("task row", () => {
             {HintsEnabled: false, Hints: [hint, hint], ScoringOverride: own},
             {HintsEnabled: true, Hints: [], ScoringOverride: null},
         ];
-        const summary = setSummary(tasks, false, [null, "ready", "notReady"]);
+        const summary = setSummary(tasks, [null, "ready", "notReady"]);
         expect(summary).toMatchObject({hints: {count: 2, shown: true}, ownScoring: true, stand: "notReady"});
         expect(summary.hints?.tooltip).toContain("в 1");
-        expect(setSummary(tasks, true, [null, null, null])).toMatchObject({hints: {count: 2, shown: false}, stand: null});
-        expect(setSummary([tasks[1]], false, ["ready"])).toMatchObject({hints: {count: 1, shown: false}, ownScoring: true, stand: "ready"});
-        expect(setSummary([tasks[2]], false, [])).toMatchObject({hints: null, ownScoring: false});
+        expect(setSummary([tasks[1]], ["ready"])).toMatchObject({hints: {count: 1, shown: false}, ownScoring: true, stand: "ready"});
+        expect(setSummary([tasks[2]], [])).toMatchObject({hints: null, ownScoring: false});
     });
 
     it("collapses sets by default when there are more than three", () => {

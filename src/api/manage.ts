@@ -36,8 +36,6 @@ export const ManageConfigSchema = z.object({
     InfrastructureAllowed: z.boolean().nullish().transform(value => value ?? false),
     AllowPseudonyms: z.boolean().nullish().transform(value => value ?? false),
     ShowDifficulty: z.boolean().nullish().transform(value => value ?? true),
-    // Hides hints of every task; it can never force them on (each task decides).
-    HintsDisabled: z.boolean().nullish().transform(value => value ?? false),
     // reward (default): unlocked hints reduce the solve's reward; balance: charged at unlock.
     HintChargeMode: z.enum(["reward", "balance"]).catch("reward"),
     // Wrong flag submissions allowed per team and task; null = unlimited. A task can override it.
@@ -74,7 +72,7 @@ export function manageConfigInput(config: ManageConfig): ManageConfigInput {
         PreviewDescription: config.PreviewDescription, PreviewPicture: config.PreviewPicture,
         MaxTeamSize: config.MaxTeamSize, MinTeamSize: config.MinTeamSize, MaxTeams: config.MaxTeams,
         AllowPseudonyms: config.AllowPseudonyms,
-        ShowDifficulty: config.ShowDifficulty, HintsDisabled: config.HintsDisabled, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, MaxChoiceAttempts: config.MaxChoiceAttempts, TaskRevealMode: config.TaskRevealMode,
+        ShowDifficulty: config.ShowDifficulty, HintChargeMode: config.HintChargeMode, MaxFlagAttempts: config.MaxFlagAttempts, MaxChoiceAttempts: config.MaxChoiceAttempts, TaskRevealMode: config.TaskRevealMode,
         ...(config.PartialPoints === undefined ? {} : {PartialPoints: config.PartialPoints}),
     };
 }

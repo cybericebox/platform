@@ -237,11 +237,15 @@ export function HintsBlock({challenge, eventID, moderators, chargeMode, onUnlock
 }
 
 // React port of ds-v2 IB.ChallengeModal on a native <dialog>.
-export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false, blocking = []}: {
+export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode, finished, showDifficulty, showHints, hintChargeMode = "reward", onClose, onAccepted, onRejected, onHintUnlocked, onOpeningChange, inline = false, labOnly = false, onIntro, blocking = []}: {
     // Pages and forms that hold back answers (challenge.submit) or machines (lab.access): their line stands in place.
     blocking?: BoardBlocking[];
     // The task page: the question shows in the page itself (no dialog, no close button, no points or tabs of its own).
     inline?: boolean;
+    // The intro of a module (with inline): only the stand of the task, its state, controls and machines.
+    labOnly?: boolean;
+    // A way to the intro of the task's module (the dialog over the tiles).
+    onIntro?: () => void;
     challenge: OwnChallenge | null;
     // The stage of the task's set, when it has one (only opened stages are known to the board).
     stage?: BoardStage | null;
@@ -517,7 +521,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     const noPreviewRun = isPreview && !!challenge?.Infrastructure && (!previewRunStarted || runtimeEnded);
     const unavailable = contentState === "unavailable" || effectiveLifecycle?.RuntimeState === "unavailable" || runtime?.Phase.toLowerCase() === "failed" || (errorIsCurrent && !retryingRuntime && !lab.isFetching);
     const contentScope = challengeID ? `${challengeID}:${isPreview ? `${previewRunID ?? ""}:${previewRunStarted && !runtimeEnded}` : ""}` : null;
-    const opening = !challenge || review || contentScope !== null && admittedScope.current === contentScope ? "content" : noPreviewRun ? "setup"
+    const opening = labOnly ? noPreviewRun || unavailable && !review ? "setup" : "content"
+        : !challenge || review || contentScope !== null && admittedScope.current === contentScope ? "content" : noPreviewRun ? "setup"
         : contentState === "ready" && (!challenge.Infrastructure || usable) ? "content"
         : unavailable ? "setup" : "preparing";
     const showTask = !!challenge && opening === "content";
@@ -546,9 +551,10 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
     }, [dialogOpen, challengeID, inline]);
     const releaseDialogLayer = useNativeDialogLayer(ref, dialogOpen && !inline);
     useEffect(() => {
-        if (!showTask || isPreview || moderators || !challengeID || challenge?.Locked) return;
+        // The intro of a module opens no task.
+        if (labOnly || !showTask || isPreview || moderators || !challengeID || challenge?.Locked) return;
         reportTaskOpened(eventID, challengeID);
-    }, [showTask, isPreview, moderators, eventID, challengeID, challenge?.Locked]);
+    }, [labOnly, showTask, isPreview, moderators, eventID, challengeID, challenge?.Locked]);
     const retryRuntime = async () => {
         const cache = queryClient.getQueryCache();
         const scope = cache.find({queryKey: runtimeKey, exact: true});
@@ -615,24 +621,8 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
         catch (failure) {if (currentSession()) setStartError(failure);}
         finally {if (currentSession()) setStarting(false);}
     };
-    const content = <>
-        {challenge && opening !== "preparing" && <>
-            <header className="ib-cmodal__head">
-                <h2 className="ib-cmodal__title" id={`${id}-t`} tabIndex={-1} ref={titleRef}>{challenge.Snapshot.name}</h2>
-                <p className="ib-cmodal__meta">
-                    {theory && <span className="ib-tag">{t("challenges.theory.label")}</span>}
-                    {!inline && !theory && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
-                    {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
-                    {showDifficulty && !inline && !theory && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
-                    {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
-                    {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
-                    {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
-                    {mode === "participant" && !isPreview && <button type="button" className="event-cmodal__report" onClick={() => setReporting(true)}>{t("fairplay.report.problemButton")}</button>}
-                </p>
-                {reporting && <ReportDialog eventID={eventID} kind="problem" challengeID={challenge.EventChallengeID} challengeName={challenge.Snapshot.name} onClose={() => setReporting(false)} />}
-                {!inline && <button type="button" className="ib-icon-btn ib-cmodal__close" aria-label={t("common.close")} onClick={() => ref.current?.close()}>{ICON.x}</button>}
-            </header>
-            {!showTask && <div className="ib-cmodal__body">
+    // The stand of the task, in the pieces the task and the intro of its module both show.
+    const setupBlock = challenge && <div className="ib-cmodal__body">
                 {noPreviewRun && <section className="ib-cmodal__blk">
                     <h3>{t("challenges.lab.environment")}</h3>
                     {challenge.PreviewCanStart === true ? <div className="event-cmodal__start">
@@ -647,7 +637,38 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                         : !!startError && <EventLoadError error={startError} message={startError instanceof ParticipantChallengeError ? (startError.code !== undefined && PREVIEW_NO_FREE_RESOURCES.has(startError.code) ? t("lab.preview.noFreeResources") : apiErrorMessage(startError.code, t("participantPreview.lab.startFailed"))) : t("participantPreview.lab.startFailed")} onRetry={() => void start()} />}
                 </section>}
                 {!noPreviewRun && <EventLoadError compact error={runtimeFailure} message={t("challenges.lab.unavailable")} onRetry={() => void retryRuntime()} />}
-            </div>}
+            </div>;
+    const standState = challenge && <>
+                {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
+                {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}
+                {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && effectiveLifecycle && !runtimeWithdrawn && !preview.active && <LabControls key={effectiveLifecycle.ID} eventID={eventID} lab={effectiveLifecycle} onRefresh={() => void lab.refetch()} />}
+                {moderatorPresentation && <ModeratorsBlock lab={runtime} lifecycle={effectiveLifecycle ?? null} infrastructure={!!challenge.Infrastructure} />}
+    </>;
+    const machines = challenge && <>
+                {inline && challenge.Infrastructure && labBlocked.length > 0 && !moderators && <section className="event-machines"><BlockedLines items={labBlocked} /></section>}
+                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
+    </>;
+    const content = labOnly ? challenge && <>
+        {showTask ? <>{standState}{machines}</> : setupBlock}
+    </> : <>
+        {challenge && opening !== "preparing" && <>
+            <header className="ib-cmodal__head">
+                <h2 className="ib-cmodal__title" id={`${id}-t`} tabIndex={-1} ref={titleRef}>{challenge.Snapshot.name}</h2>
+                <p className="ib-cmodal__meta">
+                    {theory && <span className="ib-tag">{t("challenges.theory.label")}</span>}
+                    {!inline && !theory && <span className="ib-num">{pointsLabel(challenge.Points)}</span>}
+                    {challenge.Infrastructure && !inline && <span className="ib-tag event-cmodal__lab-tag" aria-label={t("challenges.modal.lab")} title={t("challenges.modal.lab")}><Network aria-hidden="true" /><span>{t("challenges.modal.lab")}</span></span>}
+                    {showDifficulty && !inline && !theory && <span className="ib-tag">{difficultyLabel(challenge.Snapshot.difficulty)}</span>}
+                    {solved && !inline && <span className="ib-tag ib-tag--ok">{ICON.check}{t("challenges.modal.solved")}</span>}
+                    {stageClosed && <span className="ib-tag">{t("challenges.modal.closedTag")}</span>}
+                    {moderatorPresentation && challenge.BoardPublished === false && <span className="ib-tag ib-tag--warn">{t("challenges.modal.unpublished")}</span>}
+                    {onIntro && !inline && <button type="button" className="event-cmodal__report" onClick={onIntro}>{t("challenges.intro.module")}</button>}
+                    {mode === "participant" && !isPreview && <button type="button" className="event-cmodal__report" onClick={() => setReporting(true)}>{t("fairplay.report.problemButton")}</button>}
+                </p>
+                {reporting && <ReportDialog eventID={eventID} kind="problem" challengeID={challenge.EventChallengeID} challengeName={challenge.Snapshot.name} onClose={() => setReporting(false)} />}
+                {!inline && <button type="button" className="ib-icon-btn ib-cmodal__close" aria-label={t("common.close")} onClick={() => ref.current?.close()}>{ICON.x}</button>}
+            </header>
+            {!showTask && setupBlock}
             {showTask && <>
             {!inline && <div className="ib-tabs ib-cmodal__tabs" role="tablist" aria-label={t("challenges.modal.sections")} data-pointer={pointer || undefined}
                 onPointerDown={() => setPointer(true)} onKeyDownCapture={() => setPointer(false)}>
@@ -666,10 +687,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                 </> : <div className="ib-cmodal__desc">{richTextHasContent(challenge.Snapshot.description) ? <EventRichTextView value={challenge.Snapshot.description} variables={values.variables} links={values.links} openVariables={openVariables} /> : <p>{t("challenges.modal.noDescription")}</p>}</div>}
                 {inline && solvesVisible && <TaskSolves challenge={challenge} eventID={eventID} teamMode={teamMode} moderators={moderators} isPreview={isPreview} />}
                 {!inline && challenge.Infrastructure && vpn.available && vpn.connected !== true && <div className="event-cmodal__vpn"><EventBanner tone="warning" title={t("challenges.modal.vpnFirst")} action={<EventButton className="ib-btn ib-btn--sm" onClick={vpn.openVpn}><Shield aria-hidden="true" />{t("challenges.modal.vpnOpen")}</EventButton>} /></div>}
-                {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && <ChallengeLabStatus lab={runtime} lifecycle={effectiveLifecycle} withdrawn={runtimeWithdrawn} error={runtimeFailure} onRetry={() => void lab.refetch()} />}
-                {labLink.state.status === "error" && <EventLoadError compact className="event-cmodal__lab-error" error={labLink.state.error} message={labLinkErrorMessage(labLink.state.error)} onRetry={labLink.retry} />}
-                {challenge.Infrastructure && (!isPreview || previewRunStarted) && (!moderators || isPreview) && effectiveLifecycle && !runtimeWithdrawn && !preview.active && <LabControls key={effectiveLifecycle.ID} eventID={eventID} lab={effectiveLifecycle} onRefresh={() => void lab.refetch()} />}
-                {moderatorPresentation && <ModeratorsBlock lab={runtime} lifecycle={effectiveLifecycle ?? null} infrastructure={!!challenge.Infrastructure} />}
+                {standState}
                 {files.length > 0 && <section className="ib-cmodal__blk">
                     <h3>{t("challenges.modal.files")}</h3>
                     <ul className="ib-cmodal__files">{files.map(file => <li key={file.FileID}>
@@ -714,8 +732,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
                     {waiting && <span className="ib-sr" role="status">{t("challenges.modal.rateLimited", {seconds: waitTotal})}</span>}
                     {choiceKind ? null : inline ? usedAttempts !== null && usedAttempts > 0 && <p className="ib-cmodal__hint event-task__attempts" id={`${id}-left`}>{tPlural("challenges.task.attempts", usedAttempts)}</p> : left !== null && left > 0 && <p className="ib-cmodal__hint" id={`${id}-left`}>{t("challenges.modal.attemptsLeft", {count: left})}</p>}
                 </form>}
-                {inline && challenge.Infrastructure && labBlocked.length > 0 && !moderators && <section className="event-machines"><BlockedLines items={labBlocked} /></section>}
-                {inline && challenge.Infrastructure && runtime && !runtimeWithdrawn && (moderators || labBlocked.length === 0) && <MachineList access={runtime.Access} connectVpn={vpn.available && vpn.connected !== true ? vpn.openVpn : undefined} onOpen={(device, port) => labLink.open(device, port)} />}
+                {machines}
             </div>
             {solvesVisible && !inline && <div className="ib-cmodal__body ib-cmodal__body--solves" id={`${id}-p2`} role="tabpanel" aria-labelledby={`${id}-tab2`} hidden={tab !== "solves"}>
                 {tab === "solves" && <ChallengeSolvesTab key={challenge.EventChallengeID} eventID={eventID} challengeID={challenge.EventChallengeID} moderators={moderators} previewTask={isPreview ? challenge : undefined} enabled />}
@@ -723,6 +740,7 @@ export function ChallengeModal({challenge, stage = null, eventID, mode, teamMode
             </>}
         </>}
     </>;
+    if (labOnly) return <div className="ib-cmodal event-task__pane event-intro__lab">{content}</div>;
     if (inline) return <section className="ib-cmodal event-task__pane" aria-labelledby={`${id}-t`}>{opening === "preparing" ? <EventLoading label={t("challenges.lab.starting")} /> : content}</section>;
     return <dialog key={opening === "preparing" ? "preparing" : "shown"} ref={ref} className="ib-cmodal" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}
         onClose={event => {

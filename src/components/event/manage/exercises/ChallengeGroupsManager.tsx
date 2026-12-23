@@ -1,5 +1,6 @@
 "use client";
 
+import {SHOWING} from "./showingModel";
 import {useState} from "react";
 import {FolderInput, Pencil, Plus, Trash2} from "lucide-react";
 import {toast} from "react-hot-toast";
@@ -189,7 +190,7 @@ export function ChallengeGroupsManager() {
                         itemID={task => task.challenge.ID} itemName={task => task.challenge.Snapshot.name} disabled={!canManage || busy} onReorder={ids => void reorderTasks(ids)}
                         renderItem={(task, index) => ({
                             content: <span className="event-group-order__task"><span className="event-group-order__position">{index + 1}</span><strong>{task.challenge.Snapshot.name}</strong><small>{task.attachment.ExerciseName}</small>
-                                <SetStatusIcon status={setStatus([task.challenge], !!config.data && infrastructureMismatch(task.attachment, config.data.InfrastructureAllowed))} setName={task.attachment.ExerciseName || t("manage.exercises.set")} />
+                                <SetStatusIcon status={setStatus([task.challenge], !!config.data && infrastructureMismatch(task.attachment, config.data.InfrastructureAllowed), task.attachment.OpenMode === SHOWING.notChosen)} setName={task.attachment.ExerciseName || t("manage.exercises.set")} />
                                 <GroupTaskMeta task={task.challenge} scoring={scoring.data} /></span>,
                             actions: canManage && <RowActions label={t("manage.challenges.groups.taskMenu", {name: task.challenge.Snapshot.name})} busy={busy} actions={[
                                 {key: "move", label: t("manage.challenges.groups.moveTo"), icon: FolderInput, onSelect: () => setMoving({task, target: ""})},

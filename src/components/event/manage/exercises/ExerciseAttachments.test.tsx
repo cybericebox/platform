@@ -11,7 +11,7 @@ vi.mock("@/api/manageChallenges", () => ({
 }));
 vi.mock("@/api/manage", async () => ({
     ...(await vi.importActual<typeof import("@/api/manage")>("@/api/manage")),
-    getManageConfig: async () => ({HintsDisabled: false, InfrastructureAllowed: true, MaxFlagAttempts: null}),
+    getManageConfig: async () => ({InfrastructureAllowed: true, MaxFlagAttempts: null}),
     getManageLifecycle: async () => ({Status: "not_published"}),
     getManageScoring: async () => ({ForceEventScoring: false}),
 }));
@@ -29,7 +29,7 @@ vi.mock("./useBoardSets", () => ({
         retry: vi.fn(), refreshSets: vi.fn(), refreshGroups: vi.fn(), refreshAll,
     }),
 }));
-vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({setPublished: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
+vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({saveShowing: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
 vi.mock("./ResourcePlanSummary", () => ({ResourcePlanSummary: () => null}));
 vi.mock("./TaskRow", () => ({TaskRow: () => null, HintMark: () => null}));
 

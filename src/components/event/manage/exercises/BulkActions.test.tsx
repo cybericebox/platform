@@ -4,16 +4,16 @@ import {act, cleanup, fireEvent, render, screen, waitFor, within} from "@testing
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {EventExerciseAttachment} from "@/api/manageChallenges";
 
-const api = vi.hoisted(() => ({visibility: vi.fn(), scoring: vi.fn(), detach: vi.fn(), board: vi.fn(), attachments: vi.fn()}));
+const api = vi.hoisted(() => ({showing: vi.fn(), scoring: vi.fn(), detach: vi.fn(), board: vi.fn(), attachments: vi.fn()}));
 const manager = vi.hoisted(() => ({canManage: true, status: "not_published"}));
 vi.mock("@/api/manageChallenges", () => ({
-    bulkSetEventExerciseVisibility: api.visibility, bulkSetEventExerciseScoring: api.scoring, bulkDetachEventExercises: api.detach,
+    setModulesShowing: api.showing, bulkSetEventExerciseScoring: api.scoring, bulkDetachEventExercises: api.detach,
     getEventBoardChallenges: api.board, getEventExerciseAttachments: api.attachments,
     updateEventExercise: vi.fn(), forkEventExercise: vi.fn(), revertEventExercise: vi.fn(), detachEventExercise: vi.fn(),
 }));
 vi.mock("@/api/manage", async () => ({
     ...(await vi.importActual<typeof import("@/api/manage")>("@/api/manage")),
-    getManageConfig: async () => ({HintsDisabled: false, InfrastructureAllowed: true, MaxFlagAttempts: null}),
+    getManageConfig: async () => ({InfrastructureAllowed: true, MaxFlagAttempts: null}),
     getManageLifecycle: async () => ({Status: manager.status, JoinPolicy: 0, FinishAt: null}),
     getManageScoring: async () => ({ForceEventScoring: false}),
 }));
@@ -30,7 +30,7 @@ vi.mock("./useBoardSets", () => ({
     useBoardSets: () => ({attachments: {data: sets.map(set => set.attachment)}, groups: {data: []}, sets: {data: sets}, pending: false, failed: false, error: null,
         retry: vi.fn(), refreshSets: vi.fn(), refreshGroups: vi.fn(), refreshAll: vi.fn()}),
 }));
-vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({setPublished: vi.fn(), setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
+vi.mock("./useBoardMutations", () => ({useBoardMutations: () => ({saveShowing: api.showing, setHintsEnabled: vi.fn(), setMaxFlagAttempts: vi.fn()})}));
 vi.mock("./ResourcePlanSummary", () => ({ResourcePlanSummary: () => null}));
 vi.mock("./TaskRow", async () => ({...(await vi.importActual<object>("./TaskRow")), TaskRow: () => null, HintMark: () => null}));
 
@@ -68,34 +68,15 @@ describe("bulk actions on the event's tasks", () => {
         expect(screen.queryByRole("region", {name: "Дії з вибраними модулями"})).toBeNull();
     });
 
-    it("shows and hides every selected set and reports the totals", async () => {
-        api.visibility.mockImplementation(async (_: string, ids: string[]) => ok(ids));
+    it("sets when every selected module shows, in one operation", async () => {
+        api.showing.mockResolvedValue(undefined);
         const bar = await selectAll();
-        await act(async () => {fireEvent.click(within(bar).getByRole("button", {name: /Показати учасникам/}));});
-        expect(api.visibility).toHaveBeenCalledWith("e1", [ID(1), ID(2), ID(3)], true);
-        expect(await within(bar).findByText("Змінено 3. Пропущено 0.")).toBeTruthy();
-        await act(async () => {fireEvent.click(within(bar).getByRole("button", {name: /Сховати від учасників/}));});
-        expect(api.visibility).toHaveBeenLastCalledWith("e1", [ID(1), ID(2), ID(3)], false);
-    });
-
-    it("counts the progress in the busy button", async () => {
-        let finish!: (value: unknown) => void;
-        api.visibility.mockImplementation(() => new Promise(resolve => {finish = resolve;}));
-        const bar = await selectAll();
-        const button = within(bar).getByRole("button", {name: /Показати учасникам/});
-        await act(async () => {fireEvent.click(button);});
-        expect(button.textContent).toContain("Публікуємо… 0/3");
-        await act(async () => {finish(ok([ID(1), ID(2), ID(3)]));});
-        expect(await within(bar).findByText("Змінено 3. Пропущено 0.")).toBeTruthy();
-    });
-
-    it("keeps going after a refused set and lists it with the reason", async () => {
-        api.visibility.mockResolvedValue({Changed: 2, Skipped: 1, Results: [
-            {ID: ID(1), Changed: true}, {ID: ID(2), Changed: false, Code: 99999, Message: "Частина уже відкрито"}, {ID: ID(3), Changed: true}]});
-        const bar = await selectAll();
-        await act(async () => {fireEvent.click(within(bar).getByRole("button", {name: /Показати учасникам/}));});
-        expect(await within(bar).findByText("Змінено 2. Пропущено 1.")).toBeTruthy();
-        expect(within(bar).getByText("«Set 2»: Частина уже відкрито")).toBeTruthy();
+        fireEvent.click(within(bar).getByRole("button", {name: "Показ"}));
+        const dialog = await screen.findByRole("dialog", {name: "Коли показувати?"});
+        expect(api.showing).not.toHaveBeenCalled();
+        await act(async () => {fireEvent.click(within(dialog).getByRole("button", {name: "Зберегти"}));});
+        expect(api.showing).toHaveBeenCalledTimes(1);
+        expect(api.showing).toHaveBeenCalledWith([ID(1), ID(2), ID(3)], {OpenMode: 0, OpenAt: null, OpenAfterSeconds: null, CloseAt: null, CloseAfterSeconds: null});
     });
 
     it("applies one scoring to every selected set from the scoring dialog", async () => {
