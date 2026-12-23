@@ -2,7 +2,7 @@
 
 import {BlockContent} from "./BlockContent";
 import type {BlockLayoutProps} from "./blockLayout";
-import {useEffect, useState} from "react";
+import {useContext, useEffect, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {getCurrentUser, getInvitationInfo, getJoinStatus} from "@/api/clientAuth";
 import {useStaffAccess} from "@/components/event/useStaffAccess";
@@ -10,6 +10,8 @@ import {useParticipation} from "@/components/event/participation/participationRu
 import {useParticipantPreview} from "@/components/event/ParticipantPreview";
 import {t} from "@/i18n/t";
 import {joinIntentHref} from "@/utils/joinIntent";
+import {AppRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
+import {ContentLink} from "@/components/ui/ContentLink";
 
 type Action = {label: string; kind?: "link" | "join_event"; href?: string};
 
@@ -98,6 +100,7 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
     eventID: string;
 }) {
     const participantPreview = useParticipantPreview(eventID);
+    const router = useContext(AppRouterContext);
     const hasJoin = actions.some(action => action.kind === "join_event");
     const viewer = preview ? previewViewer ?? "guest" : undefined;
     const [now, setNow] = useState(() => Date.now());
@@ -135,7 +138,7 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
         switch (state.kind) {
             case "hidden": return [];
             case "loading": return action.label ? [{label: action.label, index, status: "loading"}] : [];
-            case "join": return action.label ? [{href: state.href, label: action.label, index, intent: joinIntent}] : [];
+            case "join": return action.label ? [{href: state.href, label: action.label, index, intent: joinIntent && !!router}] : [];
             case "staffPreview": return [];
             case "invite": return [{href: "/invite", label: joinLabel("invite"), index}];
             case "approved": return [{href: "/challenges", label: joinLabel("approved"), index}];
@@ -150,11 +153,11 @@ export function ActionBlock({layoutProps, id, title, text, variant, alignment, s
                 const className = `ib-btn${position === 0 ? branded ? " ib-btn--mass" : " ib-btn--primary" : branded ? " ib-btn--mass-outline" : ""}`;
                 if (action.status === "loading") return <span key={action.index} className={`${className} ib-block-cta__reserved`} aria-hidden="true">{action.label}</span>;
                 if (action.status === "static") return <span key={action.index} className={`${className} ib-block-cta__status`} role="status">{action.label}</span>;
-                return <a key={action.index} className={className} href={action.href} onClick={action.intent ? click => {
+                return <ContentLink key={action.index} className={className} href={action.href!} onClick={action.intent ? click => {
                     if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
                     click.preventDefault();
-                    window.location.assign(joinIntentHref(eventID));
-                } : undefined}>{action.label}</a>;
+                    router!.push(joinIntentHref(eventID));
+                } : undefined}>{action.label}</ContentLink>;
             })}</div>}
         </BlockContent>
     </section>;

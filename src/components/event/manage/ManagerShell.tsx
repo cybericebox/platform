@@ -30,6 +30,7 @@ import {SkipLink} from "@/components/ui/SkipLink";
 import {ParticipantPreviewEntry} from "../ParticipantPreview";
 import {ManualDraftProvider} from "./manualDraft";
 import {ModulesBar} from "./ModulesBar";
+import {useScrollMemory} from "../useScrollMemory";
 
 
 export function useManager() {
@@ -46,6 +47,7 @@ export function ManagerShell({event, children, onSection}: {event: PublicEventIn
     const sidebarRef = useRef<HTMLElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
     const scrollRef = useRef<HTMLElement>(null);
+    useScrollMemory(scrollRef);
     const crumbsRef = useRef<HTMLOListElement>(null);
     const actionsRef = useRef<HTMLDivElement>(null);
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);

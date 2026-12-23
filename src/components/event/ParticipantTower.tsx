@@ -9,6 +9,7 @@ import type {PublicEventInfo} from "@/api/publicEventInfo";
 import {getNavigationPages} from "@/api/navigationPages";
 import {getPendingEventForms} from "@/api/participantEventForms";
 import {t} from "@/i18n/t";
+import {useScrollMemory} from "./useScrollMemory";
 import {STORAGE_TOWER_COLLAPSED} from "@/utils/storageKeys";
 import {EventBrandLogo} from "./EventBrandLogo";
 import {AccountMenu} from "./EventNavigation";
@@ -74,6 +75,7 @@ export function ParticipantFrame({event, participant, children}: {event: PublicE
     const towerRef = useRef<HTMLElement>(null);
     const menuRef = useRef<HTMLButtonElement>(null);
     const mainRef = useRef<HTMLElement>(null);
+    useScrollMemory(mainRef);
     const close = useCallback(() => setOpen(false), []);
     useDrawerContract({open, onClose: close, drawer: towerRef, opener: menuRef, behind: mainRef});
     useEffect(() => {

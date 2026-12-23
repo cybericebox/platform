@@ -49,6 +49,10 @@ const nextConfig = () => {
             minimumCacheTTL: 24 * 60 * 60,// 24 hours
         },
         env: {NEXT_PUBLIC_APP_VERSION: JSON.parse(readFileSync("package.json", "utf8")).version},
+        // A page opened a moment ago comes back at once instead of behind the loader while the server is asked again.
+        // Page segments hold no personal data (the browser reads it), and sign-out, a change of account and a revision of
+        // a page all call router.refresh(), which empties this cache.
+        experimental: {staleTimes: {dynamic: 30}},
         output: 'standalone',
         // images.unoptimized is set, so the image optimizer never loads sharp: keep its native libvips
         // (~45 MB, an optional dependency of next) out of the standalone trace.

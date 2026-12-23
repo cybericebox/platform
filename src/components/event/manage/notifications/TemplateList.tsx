@@ -1,5 +1,6 @@
 "use client";
 
+import {useRememberedState} from "@/utils/rememberedState";
 import {useState} from "react";
 import Link from "next/link";
 import {signalLabel, type ManageNotificationSubscription} from "@/api/manageNotifications";
@@ -38,7 +39,7 @@ export function TemplateList({event, state, onRetry, error, loadingLabel, errorM
     custom?: BroadcastTemplateRecord[];
 }) {
     const [search, setSearch] = useState("");
-    const [kind, setKind] = useState<TemplateKindFilter>("all");
+    const [kind, setKind] = useRememberedState<TemplateKindFilter>(`templates.kind ${window.location.pathname}`, "all");
     const withKinds = custom !== undefined;
     const needle = search.trim().toLocaleLowerCase();
     const shown = kind === "custom" ? [] : signals.filter(signal => !needle || signalLabel(signal).title.toLocaleLowerCase().includes(needle) || signal.toLowerCase().includes(needle));

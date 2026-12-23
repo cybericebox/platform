@@ -1,3 +1,4 @@
+import {ContentLink} from "@/components/ui/ContentLink";
 import {BlockContent} from "./BlockContent";
 import type {BlockLayoutProps} from "./blockLayout";
 import type {ReactNode} from "react";
@@ -34,7 +35,7 @@ export function PartnersBlock({layoutProps, id, selected, heading, text, groups}
                         ? <Image className="ib-block-partners__image" src={logo.imageURL} alt={logo.name} width={160} height={40} unoptimized />
                         : <span className="ib-block-partners__name">{logo.name}</span>;
                     const tile = href
-                        ? <a className="ib-block-partners__logo" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noopener noreferrer" : undefined}>{image}</a>
+                        ? <ContentLink className="ib-block-partners__logo" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noopener noreferrer" : undefined}>{image}</ContentLink>
                         : <span className="ib-block-partners__logo">{image}</span>;
                     // An image logo names the partner only through alt text, so the hint shows the name.
                     return <li key={logoIndex}>{logo.imageURL ? <EventTooltip content={logo.name} className="ib-block-partners__tip" silent>{() => tile}</EventTooltip> : tile}</li>;

@@ -1,5 +1,6 @@
 "use client";
 
+import {useRememberedState} from "@/utils/rememberedState";
 import {EventTooltip} from "@/components/ui/EventTooltip";
 import {useSessionDraftState} from "@/components/event/manage/manualDraft";
 
@@ -172,7 +173,7 @@ export function AnalyticsIntegrity({initialFilters = {}}: {initialFilters?: Inte
     const access = useAnalyticsAccess(eventID);
     const filter = useAnalyticsPeriod();
     const options = useJournalOptions();
-    const [filters, setFilters] = useState<IntegrityFilters>(() => ({...defaultIntegrityFilters, teamID: initialFilters.teamId ?? null, challengeID: initialFilters.challengeId ?? null}));
+    const [filters, setFilters] = useRememberedState<IntegrityFilters>(`integrity ${JSON.stringify(initialFilters)}`, () => ({...defaultIntegrityFilters, teamID: initialFilters.teamId ?? null, challengeID: initialFilters.challengeId ?? null}));
     // null: the server defaults. The page mounts in the browser only (the
     // manager shell waits for its access check), so storage is readable here.
     const [thresholds, setThresholds] = useState<IntegrityThresholds | null>(() => loadThresholds(eventID));

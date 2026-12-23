@@ -129,7 +129,7 @@ function ShellContent({children, event, privateEvent, unavailable, failure}: Pro
     }
     const authenticated = !!currentUser.data;
     if (approved && participantInfo.data?.EventID !== event.EventID) {
-        return <EventErrorScreen title={t("shell.eventFailed")} onRetry={() => window.location.reload()} page />;
+        return <EventErrorScreen title={t("shell.eventFailed")} onRetry={() => void participantInfo.refetch()} page />;
     }
     const shown = liveEvent ?? event;
     return draftFrame(<GuestShell event={shown} authenticated={authenticated} joinStatus={joinStatus.data}
