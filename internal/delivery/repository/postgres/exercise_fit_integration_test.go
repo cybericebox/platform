@@ -84,6 +84,10 @@ func TestExerciseFit(t *testing.T) {
 		t.Errorf("a module without a published version has no fit, got %q", got)
 	}
 
+	event := mustSeedEventForParticipants(t, db, "fitpicker")
+	for _, id := range ids {
+		mustShareWithEvents(t, db, id, event.ID)
+	}
 	events := eventExerciseRepo.New(db.Queries)
 	for fit, want := range map[string]int{"competition": 1, "mixed": 2, "not_for_events": 1, "": 5} {
 		page := exerciseRepo.PageParams{SortBy: "name", SortDir: "asc", Archived: "exclude", Limit: 50, Visibility: exerciseRepo.Visibility{Fit: fit}}
@@ -98,7 +102,7 @@ func TestExerciseFit(t *testing.T) {
 		if fit == "" {
 			continue // the picker lists published ones only
 		}
-		choices, err := events.Catalog(ctx, uuid.Must(uuid.NewV7()), eventExerciseRepo.CatalogFilter{Fit: fit})
+		choices, err := events.Catalog(ctx, event.ID, eventExerciseRepo.CatalogFilter{Fit: fit})
 		if err != nil {
 			t.Fatal(err)
 		}

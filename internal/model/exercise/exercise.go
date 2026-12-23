@@ -30,9 +30,9 @@ const (
 // AccessLevel limits which events may use a catalog exercise.
 type AccessLevel int16
 
+// There is no "every event" level (0): a catalog module is closed until it is shared.
 const (
-	AccessAllEvents AccessLevel = iota
-	AccessSelectedEvents
+	AccessSelectedEvents AccessLevel = iota + 1
 	AccessOriginEvent
 	// AccessNone: no event may attach, fork or see the exercise. Events that
 	// attached it before keep their pinned versions (never re-checked) but
@@ -41,7 +41,7 @@ const (
 )
 
 func (l AccessLevel) Valid() bool {
-	return l == AccessAllEvents || l == AccessSelectedEvents || l == AccessOriginEvent || l == AccessNone
+	return l == AccessSelectedEvents || l == AccessOriginEvent || l == AccessNone
 }
 
 // CatalogStatus is the single status of an exercise in catalog lists, derived
@@ -114,9 +114,10 @@ func (e Exercise) WithVersionMetadata(v ExerciseVersion) Exercise {
 // timestamps from the caller's clock).
 func NewExercise(name, description string, tags []string, createdBy uuid.UUID, now time.Time) (Exercise, error) {
 	e := Exercise{
-		ID:        uuid.Must(uuid.NewV7()),
-		CreatedAt: now,
-		CreatedBy: uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
+		ID:          uuid.Must(uuid.NewV7()),
+		AccessLevel: AccessNone,
+		CreatedAt:   now,
+		CreatedBy:   uuid.NullUUID{UUID: createdBy, Valid: createdBy != uuid.Nil},
 	}
 	if err := e.UpdateIdentity(name, description, tags, createdBy, now); err != nil {
 		return Exercise{}, err

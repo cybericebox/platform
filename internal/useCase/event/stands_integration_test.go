@@ -636,6 +636,7 @@ func (f *standFixture) attach(t *testing.T, infrastructure bool) uuid.UUID {
 	if err != nil {
 		t.Fatal(err)
 	}
+	value.AccessLevel, value.OriginEventID = exerciseModel.AccessOriginEvent, uuid.NullUUID{UUID: f.eventID, Valid: true}
 	value, err = exercises.Create(ctx, value)
 	if err != nil {
 		t.Fatal(err)

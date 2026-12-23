@@ -305,7 +305,7 @@ func fitFilter(value string) string {
 func (u *EventUseCase) ListPublishedExercisesForEvent(ctx context.Context, eventID uuid.UUID, filter EventCatalogFilter) ([]PublishedExerciseChoice, error) {
 	rows, err := u.eventExercises.Catalog(ctx, eventID, eventExerciseRepo.CatalogFilter{Search: strings.TrimSpace(filter.Search), Fit: fitFilter(filter.Fit),
 		Infrastructure: yesNoFilter(filter.Infrastructure), Tags: normalizeCatalogTags(filter.Tags),
-		Difficulties: normalizeCatalogDifficulties(filter.Difficulties), Attached: yesNoFilter(filter.Attached)})
+		Difficulties: normalizeCatalogDifficulties(filter.Difficulties), Attached: yesNoFilter(filter.Attached), ViewerID: filter.Viewer})
 	if err != nil {
 		return nil, model.ErrPlatform.WithError(err).WithMessage("Failed to list published exercises").Err()
 	}
@@ -318,7 +318,8 @@ func (u *EventUseCase) ListPublishedExercisesForEvent(ctx context.Context, event
 		items = append(items, EventCatalogItem{ID: row.ID, Name: row.Name, Description: row.Description, Tags: row.Tags, Scope: scope,
 			PublishedVersionID: row.PublishedVersionID, Infrastructure: row.Infrastructure, Attached: row.Attached, Fit: row.Fit, WithoutFlag: row.WithoutFlag,
 			AvgDifficulty: row.AvgDifficulty, TaskCount: row.TaskCount, TaskNames: row.TaskNames,
-			MatchedCount: row.MatchedCount, AvailableCount: row.AvailableCount})
+			MatchedCount: row.MatchedCount, AvailableCount: row.AvailableCount,
+			ShownCount: row.ShownCount, LastShownAt: row.LastShownAt, ShownEventNames: row.ShownEventNames})
 	}
 	if err = u.decorateCatalogResources(ctx, items); err != nil {
 		return nil, err

@@ -4382,6 +4382,8 @@ definitions:
         type: string
       Infrastructure:
         type: boolean
+      LastShownAt:
+        type: string
       MatchedCount:
         description: |-
           MatchedCount: how many exercises match the filters (the list holds at most 100); AvailableCount: how many the
@@ -4402,6 +4404,15 @@ definitions:
       Scope:
         description: 'Scope: catalog | event (the event''s own exercise).'
         type: string
+      ShownCount:
+        description: |-
+          ShownCount: the other events that already showed the module; LastShownAt: when the latest of them started
+          (null: never shown); ShownEventNames: those of them the caller is in the team of, never any other.
+        type: integer
+      ShownEventNames:
+        items:
+          type: string
+        type: array
       Suitability:
         description: 'Fit: competition | mixed | not_for_events; WithoutFlag: the
           tasks of a mixed one without a flag.'
@@ -9890,7 +9901,6 @@ definitions:
     properties:
       AccessLevel:
         enum:
-        - all
         - selected
         - own
         - none
@@ -9985,7 +9995,6 @@ definitions:
     properties:
       AccessLevel:
         enum:
-        - all
         - selected
         - own
         - none
@@ -10971,7 +10980,7 @@ definitions:
           $ref: '#/definitions/exercise.eventRefResponse'
         type: array
       AccessLevel:
-        description: all | selected | own | none; "" for event exercises
+        description: selected | own | none; "" for event exercises
         type: string
       ArchivedAt:
         type: string
@@ -11105,7 +11114,7 @@ definitions:
           $ref: '#/definitions/exercise.eventRefResponse'
         type: array
       AccessLevel:
-        description: all | selected | own | none; "" for event exercises
+        description: selected | own | none; "" for event exercises
         type: string
       ArchivedAt:
         type: string
@@ -12056,7 +12065,6 @@ definitions:
     properties:
       AccessLevel:
         enum:
-        - all
         - selected
         - own
         - none
