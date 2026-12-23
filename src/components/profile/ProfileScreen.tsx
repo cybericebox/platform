@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 
 import { Wordmark } from "@/components/brand/Wordmark"
-import { apiGet, mediaUrl } from "@/api/client"
+import { apiGet } from "@/api/client"
 import { safeReturnTo } from "@/lib/auth"
 import { backLabel } from "@/lib/backLink"
 import { useBackLink } from "@/lib/useBackLink"
@@ -22,7 +22,7 @@ import { Tooltip } from "@/components/ui/tooltip"
 import { ErrorScreen } from "@/components/ErrorPage"
 import { isBackendUnreachable, onServiceRestored, reportServiceUnavailable } from "@/lib/serviceStatus"
 import { PageLoader } from "@/components/ui/spinner"
-import { t } from "@/i18n/t"
+import { t, locale } from "@/i18n/t"
 import type { Account } from "@/components/profile/types"
 import { ProfileTab } from "@/components/profile/ProfileTab"
 import { LoginSecurityTab } from "@/components/profile/LoginSecurityTab"
@@ -30,7 +30,6 @@ import { sectionOf, type Section } from "@/components/profile/SecurityPage"
 import { PrivacyTab } from "@/components/profile/PrivacyTab"
 import { InboxButton } from "@/components/profile/InboxButton"
 import { AccountMenu } from "@/components/profile/AccountMenu"
-import { initials } from "@/lib/initials"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
 import { clearAccountDrafts } from "@/lib/drafts"
@@ -50,6 +49,16 @@ const LEGACY_TABS: Record<string, { tab: TabKey; section: Section | null }> = {
   account: { tab: "security", section: null },
   connections: { tab: "security", section: "google" },
   sessions: { tab: "security", section: "sessions" },
+}
+
+// The join date for "With us since": the day with the month, and the year apart (the message words the year itself);
+// null for a missing or invalid input.
+function memberSince(createdAt: string): { day: string; year: number } | null {
+  if (!createdAt) return null
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime())) return null
+  // A day with the month puts the month into the genitive in Ukrainian.
+  return { day: d.toLocaleDateString(locale, { day: "numeric", month: "long" }), year: d.getFullYear() }
 }
 
 const tabId = (key: TabKey) => `profile-tab-${key}`
@@ -227,31 +236,9 @@ function ProfileShell() {
     }
   }
 
-  // Who is signed in: at the top of the left column, and above the list of tabs on a phone.
-  const name = `${account.FirstName} ${account.LastName}`.trim()
-  const identity = (
-    <div data-identity className="flex min-w-0 items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-sm font-semibold text-on-brand">
-        {account.Picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={mediaUrl(account.Picture)}
-            alt=""
-            className="h-full w-full object-cover"
-            referrerPolicy="no-referrer"
-            fetchPriority="high"
-            decoding="async"
-          />
-        ) : (
-          initials(account.FirstName, account.LastName, account.Email)
-        )}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-ink" data-overflow-tip={name}>{name}</p>
-        <p className="truncate text-xs text-dim" data-overflow-tip={account.Email}>{account.Email}</p>
-      </div>
-    </div>
-  )
+  // "With us since": one quiet line under the title; no date, no line.
+  const since = memberSince(account.CreatedAt)
+  const sinceLine = since && <p data-since className="mt-1 whitespace-nowrap text-xs text-dim">{t("profile.memberSinceDate", since)}</p>
 
   // The page title with the way back to the site the person came from: in the left column on a desktop (so nothing
   // slides under it while the right column scrolls), above the content on a phone.
@@ -284,7 +271,12 @@ function ProfileShell() {
     </header>
     {/* overflow-visible: the base style makes main a scroll box, which would stop the left column from sticking */}
     <main id="main" tabIndex={-1} className="mx-auto w-full max-w-4xl overflow-visible px-4 pb-10 pt-6 outline-none sm:px-6">
-      {!isDesktop && <div className="mb-6">{heading}</div>}
+      {!isDesktop && (
+        <div className="mb-6">
+          {heading}
+          {mobileDetail === null && sinceLine}
+        </div>
+      )}
 
       {/* One render of the active section (no hidden twin): desktop is a vertical tablist beside the panel,
           mobile is master-detail (the list of sections, then one section with a back button). */}
@@ -292,8 +284,10 @@ function ProfileShell() {
         <div className="flex items-start gap-6">
           {/* stays under the bar while the right column scrolls; a very low window keeps only the bar */}
           <div data-side className="w-56 shrink-0 space-y-4 [@media(min-height:500px)]:sticky [@media(min-height:500px)]:top-[85px]">
-          {heading}
-          {identity}
+          <div>
+            {heading}
+            {sinceLine}
+          </div>
           <div role="tablist" aria-orientation="vertical" aria-label={t("profile.tabs")} className="flex flex-col gap-1">
             {TABS.map((item, index) => (
               <button
@@ -329,8 +323,6 @@ function ProfileShell() {
           </div>
         </div>
       ) : mobileDetail === null ? (
-        <div className="space-y-4">
-        {identity}
         <ul className="space-y-2">
           {TABS.map((item) => (
             <li key={item.key}>
@@ -355,7 +347,6 @@ function ProfileShell() {
             </li>
           ))}
         </ul>
-        </div>
       ) : (
         <div className="space-y-4">
           {/* a page has its own way back, one level at a time */}

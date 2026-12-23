@@ -290,4 +290,18 @@ describe("SecondFactorCard", () => {
     await submit(button("Замінити"))
     expect(body().querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain("Підтвердьте, що це ви")
   })
+
+  it("an old sign-in goes to a new one with reauth=1", async () => {
+    const here = "https://id.cybericebox.local/profile/?tab=security"
+    vi.stubGlobal("location", { ...window.location, href: here, origin: "https://id.cybericebox.local" })
+    await render(off, { ...account, HasPassword: false })
+    await click(button("Налаштувати"))
+    post.mockRejectedValueOnce(new ApiError(403, null, undefined, undefined, 60429))
+    await submit(button("Продовжити"))
+    const url = new URL(window.location.href)
+    expect(url.pathname).toBe("/sign-in/")
+    expect(url.searchParams.get("reauth")).toBe("1")
+    expect(url.searchParams.get("return_to")).toBe(here)
+    vi.unstubAllGlobals()
+  })
 })

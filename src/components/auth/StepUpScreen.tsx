@@ -11,7 +11,7 @@ import { FormError } from "@/components/ui/form-error"
 import { LoadError } from "@/components/ui/load-error"
 import { LoadingArea } from "@/components/ui/spinner"
 import { t } from "@/i18n/t"
-import { redirectToSignIn, safeReturnTo } from "@/lib/auth"
+import { redirectToSignInAgain, safeReturnTo } from "@/lib/auth"
 import { passkeysSupported } from "@/lib/passkey"
 import { confirmMethods } from "@/lib/stepUp"
 import { useUrlParams } from "@/lib/useUrlParams"
@@ -61,7 +61,7 @@ export function StepUpScreen() {
     } catch (err) {
       setBusy(false)
       if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
-        redirectToSignIn(err.signInUrl, window.location.href)
+        redirectToSignInAgain(err.signInUrl, window.location.href)
         return
       }
       const place = confirmErrorPlace(err, method)

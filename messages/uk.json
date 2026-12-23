@@ -586,5 +586,11 @@
   "totp.scanTitle": "Відскануйте QR-код",
   "totp.scanBody": "Відскануйте код застосунком-автентифікатором і введіть 6-значний код, який він покаже.",
   "totp.code": "Код із застосунку",
-  "totp.manualShort": "Або введіть ключ у застосунку:"
+  "totp.manualShort": "Або введіть ключ у застосунку:",
+  "profile.privacy.exportConfirmTitle": "Завантажити мої дані?",
+  "profile.privacy.exportConfirm": "Завантажити",
+  "profile.privacy.exportSignIn": "Увійти ще раз",
+  "profile.privacy.exportSignInBody": "Щоб отримати файл, увійдіть ще раз.",
+  "profile.privacy.exportRefused": "Підтвердження не прийнято. Увійдіть ще раз.",
+  "common.busy.redirecting": "Переходимо…"
 }

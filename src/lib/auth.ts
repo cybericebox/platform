@@ -69,6 +69,17 @@ export function redirectToSignIn(signInUrl?: string, returnTo?: string): void {
   window.location.href = url.toString()
 }
 
+/**
+ * The session is alive but too old for the action (60429): only a new sign-in helps. reauth=1 keeps the signed-in
+ * person on the sign-in form, without it the guest-only page sends them straight back and nothing changes.
+ */
+export function redirectToSignInAgain(signInUrl?: string, returnTo?: string): void {
+  if (typeof window === "undefined") return
+  const url = new URL(signInUrl || "/sign-in/", window.location.origin)
+  url.searchParams.set("reauth", "1")
+  redirectToSignIn(url.toString(), returnTo)
+}
+
 // Our sites only, as strict as backLink.classifyBack: the landing, id, admin and exercises hosts, and the event sites
 // (<tag>.<eventDomain>, exactly one label). The API host and deeper subdomains are not destinations.
 function isPlatformHost(host: string): boolean {

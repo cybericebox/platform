@@ -29,23 +29,13 @@ import { FormError, reportFormError } from "@/components/ui/form-error"
 import { apiPatch, apiUrl, mediaUrl } from "@/api/client"
 import { uploadWithProgress } from "@/api/upload"
 import { localizedError, localizedResponseError } from "@/i18n/apiError"
-import { t, locale } from "@/i18n/t"
+import { t } from "@/i18n/t"
 import { initials } from "@/lib/initials"
 import type { Account } from "./types"
 
 import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
-
-// The join date for "With us since": the day with the month, and the year apart (the message words the year itself);
-// null for a missing or invalid input.
-function memberSince(createdAt: string): { day: string; year: number } | null {
-  if (!createdAt) return null
-  const d = new Date(createdAt)
-  if (Number.isNaN(d.getTime())) return null
-  // A day with the month puts the month into the genitive in Ukrainian.
-  return { day: d.toLocaleDateString(locale, { day: "numeric", month: "long" }), year: d.getFullYear() }
-}
 
 const ProfileSchema = z.object({
   FirstName: z.string().min(1, { message: t("validation.required") }).max(255),
@@ -123,8 +113,6 @@ export function ProfileTab({
     setBaseline(next)
     form.reset(next, { keepValues })
   }, [account.FirstName, account.LastName, form])
-
-  const since = memberSince(account.CreatedAt)
 
   const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
@@ -387,7 +375,6 @@ export function ProfileTab({
             </div>
           </form>
         </Form>
-        {since && <p className="text-xs text-dim">{t("profile.memberSinceDate", since)}</p>}
       </CardContent>
     </Card>
   )
