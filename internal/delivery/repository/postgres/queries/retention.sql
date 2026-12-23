@@ -378,7 +378,12 @@ FROM users u
 WHERE u.deleted_at IS NULL
   AND u.inactivity_warned_at IS NULL
   AND u.last_seen < sqlc.arg(inactive_since)
-  AND u.role <> 'super_admin'
+  -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
+  AND NOT EXISTS (SELECT 1
+                  FROM access_holdings h
+                           LEFT JOIN events held ON held.id = h.event_id
+                  WHERE h.user_id = u.id
+                    AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
 ORDER BY u.last_seen, u.id
 LIMIT sqlc.arg(batch_size);
 
@@ -396,7 +401,12 @@ FROM users u
 WHERE u.deleted_at IS NULL
   AND u.inactivity_warned_at < sqlc.arg(warned_before)::timestamptz
   AND u.last_seen <= u.inactivity_warned_at
-  AND u.role <> 'super_admin'
+  -- Nobody who holds a role on everything, or at an event that is not archived, is removed for inactivity.
+  AND NOT EXISTS (SELECT 1
+                  FROM access_holdings h
+                           LEFT JOIN events held ON held.id = h.event_id
+                  WHERE h.user_id = u.id
+                    AND (h.event_id IS NULL OR held.archive_at IS NULL OR held.archive_at > now()))
   -- The head of an event that is not archived is kept until the role is passed on.
   AND NOT EXISTS (SELECT 1
                   FROM event_access_grants g

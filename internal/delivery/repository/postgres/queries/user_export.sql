@@ -24,11 +24,11 @@ WHERE p.user_id = $1
 ORDER BY p.created_at, e.id;
 
 -- name: ExportUserEventStaffRoles :many
-SELECT e.id AS event_id, e.name AS event_name, m.role, m.created_at
-FROM event_managers m
-         JOIN events e ON e.id = m.event_id
-WHERE m.user_id = $1
-ORDER BY m.created_at, e.id;
+SELECT e.id AS event_id, e.name AS event_name, h.role_key, h.granted_at
+FROM access_holdings h
+         JOIN events e ON e.id = h.event_id
+WHERE h.user_id = $1
+ORDER BY h.granted_at, e.id, h.role_key;
 
 -- name: ExportUserFlagAttempts :many
 SELECT a.id,

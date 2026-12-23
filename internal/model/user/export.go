@@ -92,7 +92,7 @@ type ExportParticipation struct {
 type ExportEventRole struct {
 	EventID   uuid.UUID
 	EventName string
-	Role      int16
+	Role      string
 	GrantedAt time.Time
 }
 

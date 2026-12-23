@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -32,7 +34,7 @@ func registryRouter(t *testing.T) (*inboxUseCase.RequestRouter, *postgresMocks.M
 func TestRegistryCredentialBrokenPlatformTokenGoesToEveryPlatformAdmin(t *testing.T) {
 	router, repo, notifier := registryRouter(t)
 	admin1, admin2 := tools.NewUUIDv7(), tools.NewUUIDv7()
-	repo.EXPECT().ListPlatformAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin1, admin2}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.SettingsEdit)).Return([]uuid.UUID{admin1, admin2}, nil)
 
 	require.NoError(t, router.RegistryCredentialBroken(context.Background(), inboxUseCase.RegistryCredentialAlert{
 		Key: "platform_push", Kind: "platform_push", Label: "ghcr.io/acme/platform", Reason: "unauthorized", At: registryAt,
@@ -51,7 +53,7 @@ func TestRegistryCredentialBrokenPlatformTokenGoesToEveryPlatformAdmin(t *testin
 func TestRegistryCredentialBrokenSecretGoesToTheEventsManagersOnly(t *testing.T) {
 	router, repo, notifier := registryRouter(t)
 	eventID, owner, moderator, secretID := tools.NewUUIDv7(), tools.NewUUIDv7(), tools.NewUUIDv7(), tools.NewUUIDv7()
-	repo.EXPECT().ListEventWriteManagerUserIDs(gomock.Any(), eventID).Return([]uuid.UUID{owner, moderator}, nil)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventRegistryEdit)}).Return([]uuid.UUID{owner, moderator}, nil)
 
 	require.NoError(t, router.RegistryCredentialBroken(context.Background(), inboxUseCase.RegistryCredentialAlert{
 		Key: "event_secret:" + secretID.String(), Kind: "event_secret", Label: "registry.example.org/acme",
@@ -74,7 +76,7 @@ func TestRegistryCredentialRestoredClosesTheRequestAndSendsOneNote(t *testing.T)
 	repo.EXPECT().ResolveInboxBySubjectRef(gomock.Any(), postgres.ResolveInboxBySubjectRefParams{
 		SubjectRef: inboxModel.RegistryCredentialRef("platform_pull"), Resolution: "resolved",
 	}).Return(int64(1), nil)
-	repo.EXPECT().ListPlatformAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.SettingsEdit)).Return([]uuid.UUID{admin}, nil)
 
 	require.NoError(t, router.RegistryCredentialRestored(context.Background(), inboxUseCase.RegistryCredentialAlert{
 		Key: "platform_pull", Kind: "platform_pull", Label: "ghcr.io/acme/platform", At: registryAt,

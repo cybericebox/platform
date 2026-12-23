@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/model/notification/inappdefaults"
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 )
@@ -58,8 +59,7 @@ func (r *RequestRouter) resourceChangeVars(ctx context.Context, c ResourceChange
 
 // ResourceChangeRequested asks every super admin (but the organizer) to decide the request.
 func (r *RequestRouter) ResourceChangeRequested(ctx context.Context, c ResourceChange) error {
-	// Infrastructure is decided by super admins only.
-	admins, err := r.queries.ListSuperAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.InfraOperate)
 	if err != nil {
 		return fmt.Errorf("inbox requests: list super admins: %w", err)
 	}
@@ -93,8 +93,7 @@ func (r *RequestRouter) ResourceChangeDecided(ctx context.Context, c ResourceCha
 // ResourceAlarmRaised tells every super admin that a reservation cannot be served as promised. A new stage of
 // a known alarm is sent again (the escalation at the deploy lead).
 func (r *RequestRouter) ResourceAlarmRaised(ctx context.Context, a ResourceAlarm) error {
-	// Infrastructure is decided by super admins only.
-	admins, err := r.queries.ListSuperAdminUserIDs(ctx)
+	admins, err := r.holders(ctx, rights.InfraOperate)
 	if err != nil {
 		return fmt.Errorf("inbox requests: list super admins: %w", err)
 	}

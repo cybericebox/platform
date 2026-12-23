@@ -1483,7 +1483,7 @@ type Querier interface {
 	// The event's screens in the editor order; the first one is "Screen 1" of the
 	// old single-screen routes.
 	ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) ([]EventLiveScreen, error)
-	// Every management membership of the Event (owner, moderator, viewer).
+	// Everyone with a role at this event.
 	ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error)
 	// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
@@ -1492,7 +1492,7 @@ type Querier interface {
 	// Dispatch targets of the event's notifications per type, channel and
 	// status (done: handed to the transport, error: failed) in the window.
 	ListEventNotificationDispatchStats(ctx context.Context, arg ListEventNotificationDispatchStatsParams) ([]ListEventNotificationDispatchStatsRow, error)
-	// Everyone who manages at least one event, for the organizer filter.
+	// Everyone with a role at an event, for the organizer filter.
 	ListEventOrganizers(ctx context.Context) ([]ListEventOrganizersRow, error)
 	ListEventPageGates(ctx context.Context, eventID uuid.UUID) ([]EventPageGate, error)
 	ListEventPages(ctx context.Context, eventID uuid.UUID) ([]EventPage, error)
@@ -1545,6 +1545,9 @@ type Querier interface {
 	// Per-task statistics over the competing teams, in board order.
 	ListEventReportTasks(ctx context.Context, eventID uuid.UUID) ([]ListEventReportTasksRow, error)
 	ListEventResultChangesAfter(ctx context.Context, arg ListEventResultChangesAfterParams) ([]EventResultChange, error)
+	// Those who hold the right through a role at this event. Holders on everything are not listed: the messages of one
+	// event go to its own people.
+	ListEventRightHolderUserIDs(ctx context.Context, arg ListEventRightHolderUserIDsParams) ([]uuid.UUID, error)
 	// The latest changes of the event's schedule (who, when, from what to what), newest first.
 	ListEventScheduleChanges(ctx context.Context, eventID uuid.UUID) ([]ListEventScheduleChangesRow, error)
 	// Same cutoff rules as ListEventScoreboard.
@@ -1570,8 +1573,8 @@ type Querier interface {
 	// The parts of the event the team is not in (a part with chosen teams that does not list it).
 	ListEventStagesExcludingTeam(ctx context.Context, arg ListEventStagesExcludingTeamParams) ([]uuid.UUID, error)
 	ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]ListEventStandLabsRow, error)
-	// Every event manager (read or write access) and every active platform
-	// administrator receives stand failures, once each.
+	// Who hears of a failed stand, once each: those who see the stands of this event through a role at it, and the active
+	// accounts that operate the infrastructure.
 	ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	// Resource usage per team from the lab telemetry (the minute buckets of
 	// event_lab_usage_minutes). A device is one container of one lab; its peak is
@@ -1653,9 +1656,6 @@ type Querier interface {
 	// distinct clients (participants) that connected; a session with a single
 	// handshake lasts zero seconds.
 	ListEventVPNUsage(ctx context.Context, arg ListEventVPNUsageParams) ([]ListEventVPNUsageRow, error)
-	// Owners and moderators: the memberships that may act on participants
-	// (viewers are read-only).
-	ListEventWriteManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventsCursor(ctx context.Context, arg ListEventsCursorParams) ([]Event, error)
 	// Events whose effective finish passed within the last day and was not yet
 	// announced (older finishes are never backfilled).
@@ -1864,9 +1864,9 @@ type Querier interface {
 	// not formed yet is listed only when it forms by itself at the start (formed =
 	// false): its static tasks are prepared ahead, unpublished.
 	ListMissingTeamAssignments(ctx context.Context, arg ListMissingTeamAssignmentsParams) ([]ListMissingTeamAssignmentsRow, error)
-	// The roster of the moderators team: the event managers (owner first), each
-	// with the counters of what they did as the team. Same shape as
-	// ListParticipationMembers; team_role 0 is the owner, 1 everyone else.
+	// The roster of the moderators team: everyone who may play as it through a role at the event (owner first), each with
+	// the counters of what they did as the team. Same shape as ListParticipationMembers; team_role 0 is the owner, 1
+	// everyone else.
 	ListModeratorsParticipationMembers(ctx context.Context, arg ListModeratorsParticipationMembersParams) ([]ListModeratorsParticipationMembersRow, error)
 	ListModeratorsTeamChallenges(ctx context.Context, eventID uuid.UUID) ([]ListModeratorsTeamChallengesRow, error)
 	ListNewInboxSince(ctx context.Context, arg ListNewInboxSinceParams) ([]ListNewInboxSinceRow, error)
@@ -1929,9 +1929,6 @@ type Querier interface {
 	// The platform grants of a user, their own and those of the groups they are in (an archived group grants nothing).
 	// Expired ones are included: the evaluator drops them by the clock.
 	ListPlatformAccessGrants(ctx context.Context, subjectID uuid.UUID) ([]ListPlatformAccessGrantsRow, error)
-	// Active platform administrators (super admins and admins; read-only admin
-	// viewers cannot act on requests).
-	ListPlatformAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Platform analytics "Events" (docs/EVENT-ANALYTICS.md §8). Aggregates only,
 	// across events; the moderators team and hidden teams are never counted, and the competing
 	// figures (teams, solves) count admitted teams only (see the head of event_analytics.sql). Period bounds are
@@ -2140,6 +2137,10 @@ type Querier interface {
 	// are not due yet (a later stage) are left alone. An old failure without failed_at counts from its creation.
 	ListRetryableFailedLabBindings(ctx context.Context, arg ListRetryableFailedLabBindingsParams) ([]ListRetryableFailedLabBindingsRow, error)
 	ListRevealSetLabs(ctx context.Context, arg ListRevealSetLabsParams) ([]EventTeamLab, error)
+	// The addresses of active accounts that hold the right on everything.
+	ListRightHolderEmails(ctx context.Context, rightKey string) ([]string, error)
+	// Active accounts that hold the right on everything: who is told about what that right decides.
+	ListRightHolderUserIDs(ctx context.Context, rightKey string) ([]uuid.UUID, error)
 	// The failed machines of the counted teams: one row per failed lab (the rule of the stand list: failed, or failed and
 	// being retried; a lab recreated by itself does not count yet).
 	ListRunPulseFailedStands(ctx context.Context, arg ListRunPulseFailedStandsParams) ([]ListRunPulseFailedStandsRow, error)
@@ -2182,10 +2183,6 @@ type Querier interface {
 	ListStandTeams(ctx context.Context, arg ListStandTeamsParams) ([]ListStandTeamsRow, error)
 	// The answers accepted too for one question (the corrections that stand).
 	ListStandingAnswerCorrections(ctx context.Context, eventChallengeID uuid.UUID) ([]ListStandingAnswerCorrectionsRow, error)
-	ListSuperAdminEmails(ctx context.Context) ([]string, error)
-	// Active super admins: the only role that sees and decides infrastructure (resource requests and alarms,
-	// elevations).
-	ListSuperAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// The stored expected flags of one task variant of an event exercise.
 	ListTaskVariantIssuedFlags(ctx context.Context, arg ListTaskVariantIssuedFlagsParams) ([]string, error)
 	// For every big task of the event, the big tasks it comes after, with their names and whether the team finished them.
@@ -2263,7 +2260,7 @@ type Querier interface {
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]ListUserIDsAfterRow, error)
 	// First and last name of the authors an exercise response shows (never the email).
 	ListUserNames(ctx context.Context, ids []uuid.UUID) ([]ListUserNamesRow, error)
-	// Where the person takes part (a participant, with the team and the role in it) or works (an event manager), newest
+	// Where the person takes part (a participant, with the team and the role in it) or works (a role at the event), newest
 	// event first. One query for the admin user card.
 	ListUserParticipations(ctx context.Context, userID uuid.UUID) ([]ListUserParticipationsRow, error)
 	ListUserPasskeys(ctx context.Context, userID uuid.UUID) ([]UserPasskey, error)
@@ -2285,7 +2282,7 @@ type Querier interface {
 	ListVersionVariantDevices(ctx context.Context, ids []uuid.UUID) ([]ListVersionVariantDevicesRow, error)
 	// Banners a viewer sees: active, inside the window, platform ones plus those
 	// of event_filter ('' = no Event site). user_id is NULL for an anonymous
-	// viewer; a participant is an approved participant or a manager of the Event.
+	// viewer; a participant is an approved participant or holds a role at the Event.
 	ListVisibleSiteBanners(ctx context.Context, arg ListVisibleSiteBannersParams) ([]SiteBanner, error)
 	// Selected metadata and resource totals use the same actor-visible snapshot.
 	// What the resource totals of a page of exercises need from their selected versions: per variant its id and
@@ -3176,6 +3173,8 @@ type Querier interface {
 	UseUserRecoveryCode(ctx context.Context, arg UseUserRecoveryCodeParams) (int64, error)
 	// Takes the step of an accepted code. No row when that step or a later one was already used: the code is refused.
 	UseUserTOTPStep(ctx context.Context, arg UseUserTOTPStepParams) (int64, error)
+	// Whether the person holds the right on everything.
+	UserHoldsRight(ctx context.Context, arg UserHoldsRightParams) (bool, error)
 	UserTOTPExists(ctx context.Context) (bool, error)
 	WaiveEventFormDelivery(ctx context.Context, arg WaiveEventFormDeliveryParams) (int64, error)
 	// An organiser waives the page for one person at the current version: who, when and why stay.

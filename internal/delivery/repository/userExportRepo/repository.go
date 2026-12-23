@@ -164,7 +164,7 @@ func (r *Repository) fillActivity(
 	out.EventStaffRoles = make([]userModel.ExportEventRole, 0, len(roles))
 	for _, v := range roles {
 		out.EventStaffRoles = append(out.EventStaffRoles, userModel.ExportEventRole{
-			EventID: v.EventID, EventName: v.EventName, Role: v.Role, GrantedAt: v.CreatedAt,
+			EventID: v.EventID, EventName: v.EventName, Role: v.RoleKey, GrantedAt: v.GrantedAt,
 		})
 	}
 

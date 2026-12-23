@@ -162,7 +162,12 @@ WHERE status = 'active'
   AND deleted_at IS NULL
   AND email <> ''
   AND (sqlc.arg(kind)::text = 'all'
-    OR (sqlc.arg(kind)::text = 'roles' AND role = ANY(sqlc.arg(roles)::text[]))
+    -- A role is one given on everything; "user" is an account with none.
+    OR (sqlc.arg(kind)::text = 'roles' AND (
+        EXISTS (SELECT 1 FROM access_holdings h
+                WHERE h.user_id = users.id AND h.event_id IS NULL AND h.role_key = ANY(sqlc.arg(roles)::text[]))
+        OR ('user' = ANY(sqlc.arg(roles)::text[])
+            AND NOT EXISTS (SELECT 1 FROM access_holdings h WHERE h.user_id = users.id AND h.event_id IS NULL))))
     OR (sqlc.arg(kind)::text = 'users' AND id = ANY(sqlc.arg(user_ids)::uuid[])))
 ORDER BY id;
 
@@ -176,7 +181,7 @@ WHERE u.status = 'active'
   AND u.email <> ''
   AND (
     (sqlc.arg(kind)::text = 'staff'
-        AND EXISTS (SELECT 1 FROM event_managers m WHERE m.event_id = sqlc.arg(event_id) AND m.user_id = u.id))
+        AND EXISTS (SELECT 1 FROM access_holdings h WHERE h.event_id = sqlc.arg(event_id)::uuid AND h.user_id = u.id))
     OR (sqlc.arg(kind)::text <> 'staff' AND EXISTS (
         SELECT 1 FROM event_participants p
         WHERE p.event_id = sqlc.arg(event_id)

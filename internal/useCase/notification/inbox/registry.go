@@ -7,6 +7,8 @@ import (
 
 	"github.com/gofrs/uuid"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
+
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 )
@@ -44,13 +46,13 @@ func (a RegistryCredentialAlert) vars() map[string]any {
 // of the event (owner and moderators) for its secret.
 func (r *RequestRouter) registryRecipients(ctx context.Context, a RegistryCredentialAlert) ([]uuid.UUID, inboxModel.RecipientRole, []dispatchModel.NotifyOption, error) {
 	if a.EventID == uuid.Nil {
-		admins, err := r.queries.ListPlatformAdminUserIDs(ctx)
+		admins, err := r.holders(ctx, rights.SettingsEdit)
 		if err != nil {
 			return nil, "", nil, fmt.Errorf("inbox requests: list platform admins: %w", err)
 		}
 		return admins, inboxModel.RoleAdmin, nil, nil
 	}
-	managers, err := r.queries.ListEventWriteManagerUserIDs(ctx, a.EventID)
+	managers, err := r.eventHolders(ctx, a.EventID, rights.EventRegistryEdit)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("inbox requests: list event managers: %w", err)
 	}

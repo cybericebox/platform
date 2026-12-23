@@ -14,18 +14,18 @@ import (
 )
 
 const exportUserEventStaffRoles = `-- name: ExportUserEventStaffRoles :many
-SELECT e.id AS event_id, e.name AS event_name, m.role, m.created_at
-FROM event_managers m
-         JOIN events e ON e.id = m.event_id
-WHERE m.user_id = $1
-ORDER BY m.created_at, e.id
+SELECT e.id AS event_id, e.name AS event_name, h.role_key, h.granted_at
+FROM access_holdings h
+         JOIN events e ON e.id = h.event_id
+WHERE h.user_id = $1
+ORDER BY h.granted_at, e.id, h.role_key
 `
 
 type ExportUserEventStaffRolesRow struct {
 	EventID   uuid.UUID `json:"event_id"`
 	EventName string    `json:"event_name"`
-	Role      int16     `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
+	RoleKey   string    `json:"role_key"`
+	GrantedAt time.Time `json:"granted_at"`
 }
 
 func (q *Queries) ExportUserEventStaffRoles(ctx context.Context, userID uuid.UUID) ([]ExportUserEventStaffRolesRow, error) {
@@ -40,8 +40,8 @@ func (q *Queries) ExportUserEventStaffRoles(ctx context.Context, userID uuid.UUI
 		if err := rows.Scan(
 			&i.EventID,
 			&i.EventName,
-			&i.Role,
-			&i.CreatedAt,
+			&i.RoleKey,
+			&i.GrantedAt,
 		); err != nil {
 			return nil, err
 		}

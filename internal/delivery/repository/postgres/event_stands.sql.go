@@ -258,23 +258,17 @@ func (q *Queries) ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]
 }
 
 const listEventStandRecipients = `-- name: ListEventStandRecipients :many
-SELECT DISTINCT recipient.user_id::uuid AS user_id
-FROM (
-    SELECT m.user_id
-    FROM event_managers m
-    WHERE m.event_id = $1
-    UNION
-    SELECT u.id
-    FROM users u
-    WHERE u.role IN ('super_admin', 'admin')
-      AND u.status = 'active'
-      AND u.deleted_at IS NULL
-) recipient
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+         LEFT JOIN users u ON u.id = h.user_id
+WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, 'event.labs.view'))
+   OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate')
+       AND u.status = 'active' AND u.deleted_at IS NULL)
 ORDER BY 1
 `
 
-// Every event manager (read or write access) and every active platform
-// administrator receives stand failures, once each.
+// Who hears of a failed stand, once each: those who see the stands of this event through a role at it, and the active
+// accounts that operate the infrastructure.
 func (q *Queries) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listEventStandRecipients, eventID)
 	if err != nil {

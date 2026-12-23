@@ -42,25 +42,31 @@ func (q *Queries) GetParticipationTeamTotals(ctx context.Context, arg GetPartici
 }
 
 const listModeratorsParticipationMembers = `-- name: ListModeratorsParticipationMembers :many
+WITH manager AS (SELECT h.user_id,
+                        (CASE WHEN bool_or(h.role_key = 'event_owner') THEN 0 ELSE 1 END)::smallint AS team_role,
+                        min(h.granted_at)::timestamptz                                             AS joined_at
+                 FROM access_holdings h
+                 WHERE h.event_id = $1::uuid
+                   AND access_role_has(h.role_key, 'event.labs.modteam')
+                 GROUP BY h.user_id)
 SELECT manager.user_id,
-       (CASE WHEN manager.role = 0 THEN 0 ELSE 1 END)::smallint AS team_role,
+       manager.team_role,
        COALESCE(NULLIF(btrim(concat_ws(' ', person.first_name, person.last_name)), ''), person.email)::text AS display_name,
-       manager.created_at::timestamptz AS joined_at,
+       manager.joined_at,
        (SELECT count(*) FROM effective_challenge_attempts a
-         WHERE a.event_id = manager.event_id AND a.event_team_id = $1::uuid AND a.user_id = manager.user_id)::bigint AS attempts,
+         WHERE a.event_id = $1::uuid AND a.event_team_id = $2::uuid AND a.user_id = manager.user_id)::bigint AS attempts,
        (SELECT count(*) FROM effective_challenge_attempts a
-         WHERE a.event_id = manager.event_id AND a.event_team_id = $1::uuid AND a.user_id = manager.user_id AND a.effective_correct)::bigint AS correct_attempts,
+         WHERE a.event_id = $1::uuid AND a.event_team_id = $2::uuid AND a.user_id = manager.user_id AND a.effective_correct)::bigint AS correct_attempts,
        (SELECT count(*) FROM team_challenge_hint_unlocks unlock
-         WHERE unlock.event_team_id = $1::uuid AND unlock.unlocked_by = manager.user_id)::bigint AS hints
-FROM event_managers manager
+         WHERE unlock.event_team_id = $2::uuid AND unlock.unlocked_by = manager.user_id)::bigint AS hints
+FROM manager
 JOIN users person ON person.id = manager.user_id
-WHERE manager.event_id = $2
-ORDER BY team_role ASC, display_name ASC, manager.user_id ASC
+ORDER BY manager.team_role ASC, display_name ASC, manager.user_id ASC
 `
 
 type ListModeratorsParticipationMembersParams struct {
-	EventTeamID uuid.UUID `json:"event_team_id"`
 	EventID     uuid.UUID `json:"event_id"`
+	EventTeamID uuid.UUID `json:"event_team_id"`
 }
 
 type ListModeratorsParticipationMembersRow struct {
@@ -73,11 +79,11 @@ type ListModeratorsParticipationMembersRow struct {
 	Hints           int64     `json:"hints"`
 }
 
-// The roster of the moderators team: the event managers (owner first), each
-// with the counters of what they did as the team. Same shape as
-// ListParticipationMembers; team_role 0 is the owner, 1 everyone else.
+// The roster of the moderators team: everyone who may play as it through a role at the event (owner first), each with
+// the counters of what they did as the team. Same shape as ListParticipationMembers; team_role 0 is the owner, 1
+// everyone else.
 func (q *Queries) ListModeratorsParticipationMembers(ctx context.Context, arg ListModeratorsParticipationMembersParams) ([]ListModeratorsParticipationMembersRow, error) {
-	rows, err := q.db.Query(ctx, listModeratorsParticipationMembers, arg.EventTeamID, arg.EventID)
+	rows, err := q.db.Query(ctx, listModeratorsParticipationMembers, arg.EventID, arg.EventTeamID)
 	if err != nil {
 		return nil, err
 	}

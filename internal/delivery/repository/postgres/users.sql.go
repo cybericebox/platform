@@ -416,11 +416,14 @@ LEFT JOIN event_teams t ON t.id = p.team_id
 WHERE p.user_id = $1
 UNION ALL
 SELECT e.id, e.name, e.tag, NULL::uuid, ''::text,
-       CASE m.role WHEN 0 THEN 'owner' WHEN 1 THEN 'manager' ELSE 'viewer' END::text,
+       CASE WHEN bool_or(h.role_key = 'event_owner') THEN 'owner'
+            WHEN bool_or(h.role_key <> 'event_observer') THEN 'manager'
+            ELSE 'viewer' END::text,
        2::smallint, e.start_at
-FROM event_managers m
-JOIN events e ON e.id = m.event_id
-WHERE m.user_id = $1
+FROM access_holdings h
+JOIN events e ON e.id = h.event_id
+WHERE h.user_id = $1
+GROUP BY e.id
 ORDER BY start_at DESC, event_id
 LIMIT 500
 `
@@ -436,7 +439,7 @@ type ListUserParticipationsRow struct {
 	StartAt   time.Time     `json:"start_at"`
 }
 
-// Where the person takes part (a participant, with the team and the role in it) or works (an event manager), newest
+// Where the person takes part (a participant, with the team and the role in it) or works (a role at the event), newest
 // event first. One query for the admin user card.
 func (q *Queries) ListUserParticipations(ctx context.Context, userID uuid.UUID) ([]ListUserParticipationsRow, error) {
 	rows, err := q.db.Query(ctx, listUserParticipations, userID)

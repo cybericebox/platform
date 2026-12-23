@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/gofrs/uuid"
+
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -29,8 +31,8 @@ func TestEndingNotifiesRecipients(t *testing.T) {
 	repo.EXPECT().GetUserByID(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, id uuid.UUID) (postgres.User, error) {
 		return postgres.User{ID: id, Email: "x@example.org"}, nil
 	}).AnyTimes()
-	repo.EXPECT().ListSuperAdminUserIDs(gomock.Any()).Return([]uuid.UUID{admin, both}, nil).Times(2)
-	repo.EXPECT().ListEventWriteManagerUserIDs(gomock.Any(), event).Return([]uuid.UUID{organizer, both}, nil)
+	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.InfraOperate)).Return([]uuid.UUID{admin, both}, nil).Times(2)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: event, RightKey: string(rights.EventLabsOperate)}).Return([]uuid.UUID{organizer, both}, nil)
 
 	n := inboxUseCase.ReservationNotice{EventID: event, EventName: "CTF", EndsAt: time.Date(2026, 10, 19, 15, 5, 0, 0, time.UTC)}
 	require.NoError(t, router.ReservationEnding(context.Background(), n))

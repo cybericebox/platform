@@ -59892,8 +59892,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "role": {
-                    "type": "integer",
-                    "format": "int32"
+                    "type": "string"
                 }
             }
         },

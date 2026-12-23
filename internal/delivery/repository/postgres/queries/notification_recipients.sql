@@ -1,35 +1,24 @@
--- name: ListEventWriteManagerUserIDs :many
--- Owners and moderators: the memberships that may act on participants
--- (viewers are read-only).
-SELECT user_id
-FROM event_managers
-WHERE event_id = sqlc.arg(event_id)
-  AND role IN (0, 1)
-ORDER BY user_id;
+-- name: ListRightHolderUserIDs :many
+-- Active accounts that hold the right on everything: who is told about what that right decides.
+SELECT DISTINCT u.id
+FROM access_holdings h
+         JOIN users u ON u.id = h.user_id AND u.status = 'active' AND u.deleted_at IS NULL
+WHERE h.event_id IS NULL
+  AND access_role_has(h.role_key, sqlc.arg(right_key))
+ORDER BY u.id;
+
+-- name: ListEventRightHolderUserIDs :many
+-- Those who hold the right through a role at this event. Holders on everything are not listed: the messages of one
+-- event go to its own people.
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE h.event_id = sqlc.arg(event_id)::uuid
+  AND access_role_has(h.role_key, sqlc.arg(right_key))
+ORDER BY 1;
 
 -- name: ListEventManagerUserIDs :many
--- Every management membership of the Event (owner, moderator, viewer).
-SELECT user_id
-FROM event_managers
-WHERE event_id = sqlc.arg(event_id)
-ORDER BY user_id;
-
--- name: ListSuperAdminUserIDs :many
--- Active super admins: the only role that sees and decides infrastructure (resource requests and alarms,
--- elevations).
-SELECT id
-FROM users
-WHERE role = 'super_admin'
-  AND status = 'active'
-  AND deleted_at IS NULL
-ORDER BY id;
-
--- name: ListPlatformAdminUserIDs :many
--- Active platform administrators (super admins and admins; read-only admin
--- viewers cannot act on requests).
-SELECT id
-FROM users
-WHERE role IN ('super_admin', 'admin')
-  AND status = 'active'
-  AND deleted_at IS NULL
-ORDER BY id;
+-- Everyone with a role at this event.
+SELECT DISTINCT h.user_id::uuid AS user_id
+FROM access_holdings h
+WHERE h.event_id = sqlc.arg(event_id)::uuid
+ORDER BY 1;
