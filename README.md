@@ -32,7 +32,7 @@ password and manage their profile here. The other platform sites send visitors h
 Sign-up and sign-in forms are protected by a captcha (reCAPTCHA v3 or Cloudflare Turnstile, chosen in the config).
 Text is Ukrainian by default, with English available. The language is fixed at build time: the export holds the Ukrainian
 pages at the root and the English ones under `/en`. A visitor switches in the page footer or the account menu; the choice
-is kept in the `cib_lang` cookie of the site's own host, and the browser language is not guessed.
+is kept in the `cib_lang` cookie of the base domain, shared with the other sites, and the browser language is not guessed.
 
 ## Run it locally
 
