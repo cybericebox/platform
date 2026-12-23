@@ -289,7 +289,9 @@ export function EventNavbar({event, authenticated, approved = false, pending = f
             // Focus goes back to the menu button without scrolling: the sticky button's own place is the page top, and
             // the default focus() scrolled a page read halfway down back to the top when the menu closed.
             onCloseAutoFocus={event => {event.preventDefault(); toggleRef.current?.focus({preventScroll: true});}}
-            onClickCapture={event => {if (event.target instanceof Element && event.target.closest("a")) setOpen(false);}}>
+            // After the link's own handler, never in the capture phase: closing there removes the link before it can
+            // open its page in place, and the browser then loads the whole document.
+            onClick={event => {if (event.target instanceof Element && event.target.closest("a")) setOpen(false);}}>
         <nav className="event-mobile-menu__links" aria-label={t("nav.mobile")}>
             {links.map(link => <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>)}
             {showParticipation && <>
