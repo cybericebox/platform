@@ -84,6 +84,7 @@ func (u *AuthUseCase) trackSignIn(method string, meta authModel.SessionMetadata)
 			outcome = attemptLocked
 		case errors.Is(err, authModel.ErrAuthInvalidUserCredentials.Err()),
 			errors.Is(err, secondFactorModel.ErrRecoverySignInFailed.Err()),
+			errors.Is(err, secondFactorModel.ErrStepUpFailed.Err()),
 			errors.Is(err, authModel.ErrAuthEntryCodeInvalid.Err()):
 			outcome = attemptInvalid
 		default:

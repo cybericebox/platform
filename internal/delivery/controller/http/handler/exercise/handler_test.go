@@ -1951,7 +1951,9 @@ func (f *fakeUC) AuthorizeImport(_ context.Context, actor exerciseUseCase.Actor,
 	}
 	return exerciseModel.ErrExerciseForbidden.Err()
 }
-func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, []uuid.UUID) error { return nil }
+func (f *fakeUC) AuthorizeExportSecrets(context.Context, exerciseUseCase.Actor, []uuid.UUID) error {
+	return nil
+}
 
 func (f *fakeUC) AuthorizeExport(_ context.Context, actor exerciseUseCase.Actor, ids []uuid.UUID) error {
 	if actor.Role.HasPermission(rbac.PermExercisesExport) {

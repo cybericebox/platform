@@ -137,7 +137,7 @@ func TestResetPassword_Success(t *testing.T) {
 	// been lost together with a stolen cookie).
 	// One link, one reset: the other reset codes of the account go with it.
 	// M6: a pending email change dies with the old password.
-	for _, codeType := range []int32{temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType} {
+	for _, codeType := range []int32{temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType} {
 		repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), postgres.DeleteTemporalCodesForUserParams{Type: codeType, UserID: uid.String()}).Return(int64(1), nil)
 	}
 	repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(2), nil)
@@ -228,7 +228,7 @@ func TestSetAccountPassword_RevokesPendingCodes(t *testing.T) {
 	repo.EXPECT().RevokeUserSessions(gomock.Any(), gomock.Any()).Return(revokedRows(0), nil)
 	repo.EXPECT().ClearUserStepUps(gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	repo.EXPECT().DeleteAllUserDraftKeys(gomock.Any(), uid).Return(int64(0), nil)
-	for _, codeType := range []int32{temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType} {
+	for _, codeType := range []int32{temporalCodeModel.PasswordResettingCodeType, temporalCodeModel.EmailChangeCodeType, temporalCodeModel.SignInSecondStepCodeType} {
 		repo.EXPECT().DeleteTemporalCodesForUser(gomock.Any(), postgres.DeleteTemporalCodesForUserParams{Type: codeType, UserID: uid.String()}).Return(int64(1), nil)
 	}
 	if err := uc.SetAccountPassword(context.Background(), uid, "Correct!1", "New!1pass"); err != nil {

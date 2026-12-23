@@ -12,6 +12,30 @@ import (
 	"github.com/gofrs/uuid"
 )
 
+const countTemporalCodeAttempt = `-- name: CountTemporalCodeAttempt :execrows
+UPDATE temporal_codes
+SET data = jsonb_set(data, '{Attempts}', to_jsonb(COALESCE((data ->> 'Attempts')::int, 0) + 1))
+WHERE id = $1
+  AND type = $2
+  AND COALESCE((data ->> 'Attempts')::int, 0) < $3::int
+`
+
+type CountTemporalCodeAttemptParams struct {
+	ID          uuid.UUID `json:"id"`
+	Type        int32     `json:"type"`
+	MaxAttempts int32     `json:"max_attempts"`
+}
+
+// Takes one of the answers a code allows before the answer is checked, so parallel guesses can not pass the limit.
+// No row: the code is gone or its answers are spent.
+func (q *Queries) CountTemporalCodeAttempt(ctx context.Context, arg CountTemporalCodeAttemptParams) (int64, error) {
+	result, err := q.db.Exec(ctx, countTemporalCodeAttempt, arg.ID, arg.Type, arg.MaxAttempts)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createTemporalCode = `-- name: CreateTemporalCode :one
 INSERT INTO temporal_codes (id, code, type, data, expires_at)
 VALUES ($1, $2, $3, $4, $5) RETURNING id, code, type, data, expires_at, created_at
