@@ -104,7 +104,7 @@ func (r *RequestRouter) Handle(ctx context.Context, signal signalModel.Signal) e
 }
 
 func (r *RequestRouter) applicationSubmitted(ctx context.Context, p signalModel.ParticipantPayload, ref string, raisedAt time.Time) error {
-	managers, err := r.eventHolders(ctx, p.ScopeEventID, rights.EventParticipantsEdit)
+	managers, err := r.eventHolders(ctx, p.ScopeEventID, inboxModel.EventStaffRight(inboxModel.TypeApplicationSubmitted))
 	if err != nil {
 		return fmt.Errorf("inbox requests: list event managers: %w", err)
 	}

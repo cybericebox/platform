@@ -29,7 +29,7 @@ func TestRevealTimedOutGoesToTheEventOrganizersOnce(t *testing.T) {
 	}
 	ref := inboxModel.LabRevealTimeoutRef(setID, 3)
 	repo.EXPECT().InboxSubjectExists(gomock.Any(), ref).Return(false, nil)
-	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventLabsOperate)}).Return([]uuid.UUID{organizer}, nil)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: eventID, RightKey: string(rights.EventLabsView)}).Return([]uuid.UUID{organizer}, nil)
 
 	require.NoError(t, router.RevealTimedOut(context.Background(), alarm))
 	require.Len(t, notifier.sent, 1)

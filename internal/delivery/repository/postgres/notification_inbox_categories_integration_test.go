@@ -193,7 +193,7 @@ func TestInbox_RecipientsAreHoldersOfTheRight(t *testing.T) {
 
 	for right, want := range map[rights.Right][]uuid.UUID{
 		rights.ModuleProposalsDecide: {admin, super},
-		rights.ModuleElevationDecide: {admin, super, operator},
+		rights.ModuleElevationDecide: {super, operator},
 		rights.InfraOperate:          {super, operator},
 		rights.UsersView:             {admin, super, viewer},
 	} {
@@ -210,7 +210,7 @@ func TestInbox_RecipientsAreHoldersOfTheRight(t *testing.T) {
 			}
 		}
 	}
-	recipients, err := q.ListEventStandRecipients(context.Background(), uuid.Must(uuid.NewV7()))
+	recipients, err := q.ListEventStandRecipients(context.Background(), standRecipients(uuid.Must(uuid.NewV7())))
 	if err != nil {
 		t.Fatalf("ListEventStandRecipients: %v", err)
 	}
@@ -325,13 +325,17 @@ func TestInbox_ApplicationRecipientsAreWriteManagers(t *testing.T) {
 	if len(write) != 2 || !containsID(write, owner) || !containsID(write, moderator) {
 		t.Fatalf("application recipients = %v, want owner and moderator", write)
 	}
-	stand, err := q.ListEventStandRecipients(ctx, eventID)
+	stand, err := q.ListEventStandRecipients(ctx, standRecipients(eventID))
 	if err != nil {
 		t.Fatalf("ListEventStandRecipients: %v", err)
 	}
 	if len(stand) != 3 || !containsID(stand, viewer) {
 		t.Fatalf("lab failure recipients = %v, want every manager incl. the viewer", stand)
 	}
+}
+
+func standRecipients(eventID uuid.UUID) postgres.ListEventStandRecipientsParams {
+	return postgres.ListEventStandRecipientsParams{EventID: eventID, EventRight: string(rights.EventLabsView)}
 }
 
 func containsID(ids []uuid.UUID, id uuid.UUID) bool {

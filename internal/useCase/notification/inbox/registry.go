@@ -52,7 +52,7 @@ func (r *RequestRouter) registryRecipients(ctx context.Context, a RegistryCreden
 		}
 		return admins, inboxModel.RoleAdmin, nil, nil
 	}
-	managers, err := r.eventHolders(ctx, a.EventID, rights.EventRegistryEdit)
+	managers, err := r.eventHolders(ctx, a.EventID, inboxModel.EventStaffRight(inboxModel.TypeRegistrySecretBroken))
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("inbox requests: list event managers: %w", err)
 	}

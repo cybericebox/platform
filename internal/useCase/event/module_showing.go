@@ -8,13 +8,13 @@ import (
 	"github.com/gofrs/uuid"
 
 	"github.com/cybericebox/backend/internal/delivery/repository/eventChallengeRepo"
-	"github.com/cybericebox/backend/internal/delivery/repository/eventManagerRepo"
+	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	repositoryTools "github.com/cybericebox/backend/internal/delivery/repository/tools"
 	"github.com/cybericebox/backend/internal/model"
 	eventModel "github.com/cybericebox/backend/internal/model/event"
 	eventExerciseModel "github.com/cybericebox/backend/internal/model/eventExercise"
 	eventJournalModel "github.com/cybericebox/backend/internal/model/eventJournal"
-	eventManagerModel "github.com/cybericebox/backend/internal/model/eventManager"
+	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 	signalModel "github.com/cybericebox/backend/internal/model/signal"
 )
 
@@ -244,16 +244,15 @@ func (u *EventUseCase) noticeModules(ctx context.Context, eventID uuid.UUID, now
 	if !claimed {
 		return nil
 	}
-	managers, err := eventManagerRepo.New(txRepo).List(txCtx, eventID)
+	organisers, err := txRepo.ListEventRightHolderUserIDs(txCtx, postgres.ListEventRightHolderUserIDsParams{
+		EventID: eventID, RightKey: string(inboxModel.EventStaffRight(string(signalType))),
+	})
 	if err != nil {
 		return model.ErrPlatform.WithError(err).WithMessage("Failed to list the organisers").Err()
 	}
 	publisher := u.signalPublishers(txRepo)
-	for _, manager := range managers {
-		if manager.Role != eventManagerModel.RoleOwner && manager.Role != eventManagerModel.RoleManager {
-			continue
-		}
-		if err = publisher.Publish(txCtx, signalType, payload(manager.UserID)); err != nil {
+	for _, organiser := range organisers {
+		if err = publisher.Publish(txCtx, signalType, payload(organiser)); err != nil {
 			return model.ErrPlatform.WithError(err).WithMessage("Failed to publish the modules notice").Err()
 		}
 	}

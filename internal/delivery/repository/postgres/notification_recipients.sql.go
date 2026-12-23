@@ -11,34 +11,6 @@ import (
 	"github.com/gofrs/uuid"
 )
 
-const listEventManagerUserIDs = `-- name: ListEventManagerUserIDs :many
-SELECT DISTINCT h.user_id::uuid AS user_id
-FROM access_holdings h
-WHERE h.event_id = $1::uuid
-ORDER BY 1
-`
-
-// Everyone with a role at this event.
-func (q *Queries) ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventManagerUserIDs, eventID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var user_id uuid.UUID
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEventRightHolderUserIDs = `-- name: ListEventRightHolderUserIDs :many
 SELECT DISTINCT h.user_id::uuid AS user_id
 FROM access_holdings h

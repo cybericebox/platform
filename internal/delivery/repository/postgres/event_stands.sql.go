@@ -261,16 +261,21 @@ const listEventStandRecipients = `-- name: ListEventStandRecipients :many
 SELECT DISTINCT h.user_id::uuid AS user_id
 FROM access_holdings h
          LEFT JOIN users u ON u.id = h.user_id
-WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, 'event.labs.view'))
+WHERE (h.event_id = $1::uuid AND access_role_has(h.role_key, $2))
    OR (h.event_id IS NULL AND access_role_has(h.role_key, 'infra.operate')
        AND u.status = 'active' AND u.deleted_at IS NULL)
 ORDER BY 1
 `
 
-// Who hears of a failed stand, once each: those who see the stands of this event through a role at it, and the active
+type ListEventStandRecipientsParams struct {
+	EventID    uuid.UUID `json:"event_id"`
+	EventRight string    `json:"event_right"`
+}
+
+// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and the active
 // accounts that operate the infrastructure.
-func (q *Queries) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listEventStandRecipients, eventID)
+func (q *Queries) ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEventStandRecipients, arg.EventID, arg.EventRight)
 	if err != nil {
 		return nil, err
 	}

@@ -41,3 +41,9 @@ SELECT EXISTS (SELECT 1
                                            WHERE rr.role_key = r.key
                                              AND rr.right_key = p_right)))
 $$;
+
+-- Deciding on requests for more resources spends the capacity of the cluster: it is no part of the administrator role.
+DELETE
+FROM access_role_rights
+WHERE role_key = 'admin'
+  AND right_key = 'module.elevation.decide';

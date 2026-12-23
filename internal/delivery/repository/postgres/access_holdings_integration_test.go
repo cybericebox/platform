@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cybericebox/backend/internal/authz/rights"
 	"github.com/cybericebox/backend/internal/delivery/repository/postgres"
 	"github.com/cybericebox/backend/internal/testhelpers"
 )
@@ -26,7 +27,7 @@ func TestAccessHoldings_ListsAndRetention(t *testing.T) {
 
 	staff := func() []any {
 		t.Helper()
-		ids, err := db.Queries.ListEventManagerUserIDs(ctx, event)
+		ids, err := db.Queries.ListEventRightHolderUserIDs(ctx, postgres.ListEventRightHolderUserIDsParams{EventID: event, RightKey: string(rights.EventOpen)})
 		if err != nil {
 			t.Fatal(err)
 		}

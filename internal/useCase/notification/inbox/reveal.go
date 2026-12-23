@@ -10,8 +10,6 @@ import (
 
 	"github.com/gofrs/uuid"
 
-	"github.com/cybericebox/backend/internal/authz/rights"
-
 	dispatchModel "github.com/cybericebox/backend/internal/model/notification/dispatch"
 	inboxModel "github.com/cybericebox/backend/internal/model/notification/inbox"
 )
@@ -43,7 +41,7 @@ func (r *RequestRouter) RevealTimedOut(ctx context.Context, a RevealTimeout) err
 	if sent {
 		return nil
 	}
-	managers, err := r.eventHolders(ctx, a.EventID, rights.EventLabsOperate)
+	managers, err := r.eventHolders(ctx, a.EventID, inboxModel.EventStaffRight(inboxModel.TypeLabRevealTimedOut))
 	if err != nil {
 		return fmt.Errorf("inbox requests: list event managers: %w", err)
 	}

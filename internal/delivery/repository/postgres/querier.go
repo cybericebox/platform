@@ -1483,8 +1483,6 @@ type Querier interface {
 	// The event's screens in the editor order; the first one is "Screen 1" of the
 	// old single-screen routes.
 	ListEventLiveScreens(ctx context.Context, eventID uuid.UUID) ([]EventLiveScreen, error)
-	// Everyone with a role at this event.
-	ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]EventManager, error)
 	// Every active module of the event with what says whether participants see it: the setting, the moment it shows (NULL:
 	// not known yet) and how many of its tasks are not hidden one by one.
@@ -1573,9 +1571,9 @@ type Querier interface {
 	// The parts of the event the team is not in (a part with chosen teams that does not list it).
 	ListEventStagesExcludingTeam(ctx context.Context, arg ListEventStagesExcludingTeamParams) ([]uuid.UUID, error)
 	ListEventStandLabs(ctx context.Context, eventID uuid.UUID) ([]ListEventStandLabsRow, error)
-	// Who hears of a failed stand, once each: those who see the stands of this event through a role at it, and the active
+	// Who hears of a failed stand, once each: those who hold the right of that notice through a role at this event, and the active
 	// accounts that operate the infrastructure.
-	ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
+	ListEventStandRecipients(ctx context.Context, arg ListEventStandRecipientsParams) ([]uuid.UUID, error)
 	// Resource usage per team from the lab telemetry (the minute buckets of
 	// event_lab_usage_minutes). A device is one container of one lab; its peak is
 	// over the buckets in the period, and a team's figure is the sum of its

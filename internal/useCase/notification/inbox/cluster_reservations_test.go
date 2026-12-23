@@ -32,7 +32,7 @@ func TestEndingNotifiesRecipients(t *testing.T) {
 		return postgres.User{ID: id, Email: "x@example.org"}, nil
 	}).AnyTimes()
 	repo.EXPECT().ListRightHolderUserIDs(gomock.Any(), string(rights.InfraOperate)).Return([]uuid.UUID{admin, both}, nil).Times(2)
-	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: event, RightKey: string(rights.EventLabsOperate)}).Return([]uuid.UUID{organizer, both}, nil)
+	repo.EXPECT().ListEventRightHolderUserIDs(gomock.Any(), postgres.ListEventRightHolderUserIDsParams{EventID: event, RightKey: string(rights.EventLabsView)}).Return([]uuid.UUID{organizer, both}, nil)
 
 	n := inboxUseCase.ReservationNotice{EventID: event, EventName: "CTF", EndsAt: time.Date(2026, 10, 19, 15, 5, 0, 0, time.UTC)}
 	require.NoError(t, router.ReservationEnding(context.Background(), n))

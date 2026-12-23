@@ -24,7 +24,7 @@ type plannerQueries struct {
 	managers   []uuid.UUID
 }
 
-func (q plannerQueries) ListEventManagerUserIDs(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+func (q plannerQueries) ListEventRightHolderUserIDs(_ context.Context, _ postgres.ListEventRightHolderUserIDsParams) ([]uuid.UUID, error) {
 	return q.managers, nil
 }
 

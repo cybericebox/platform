@@ -105,7 +105,7 @@ func TestTheOwnerHandsOutEveryEventRole(t *testing.T) {
 
 func TestAdministrator(t *testing.T) {
 	admin := NewSet(role(t, RoleAdministrator).Rights...)
-	for _, r := range []Right{RolesManage, AuditAddresses, SettingsView, SettingsEdit, InfraView, ErrorsView, MailView, TemplatesEdit, ModuleExportSecrets} {
+	for _, r := range []Right{RolesManage, AuditAddresses, SettingsView, SettingsEdit, InfraView, ErrorsView, MailView, TemplatesEdit, ModuleExportSecrets, ModuleElevationDecide} {
 		if admin.Has(r) {
 			t.Errorf("the administrator holds %s", r)
 		}

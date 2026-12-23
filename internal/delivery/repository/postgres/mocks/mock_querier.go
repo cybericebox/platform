@@ -11458,21 +11458,6 @@ func (mr *MockQuerierMockRecorder) ListEventLiveScreens(ctx, eventID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventLiveScreens", reflect.TypeOf((*MockQuerier)(nil).ListEventLiveScreens), ctx, eventID)
 }
 
-// ListEventManagerUserIDs mocks base method.
-func (m *MockQuerier) ListEventManagerUserIDs(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventManagerUserIDs", ctx, eventID)
-	ret0, _ := ret[0].([]uuid.UUID)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListEventManagerUserIDs indicates an expected call of ListEventManagerUserIDs.
-func (mr *MockQuerierMockRecorder) ListEventManagerUserIDs(ctx, eventID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventManagerUserIDs", reflect.TypeOf((*MockQuerier)(nil).ListEventManagerUserIDs), ctx, eventID)
-}
-
 // ListEventManagers mocks base method.
 func (m *MockQuerier) ListEventManagers(ctx context.Context, eventID uuid.UUID) ([]postgres.EventManager, error) {
 	m.ctrl.T.Helper()
@@ -11999,18 +11984,18 @@ func (mr *MockQuerierMockRecorder) ListEventStandLabs(ctx, eventID any) *gomock.
 }
 
 // ListEventStandRecipients mocks base method.
-func (m *MockQuerier) ListEventStandRecipients(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error) {
+func (m *MockQuerier) ListEventStandRecipients(ctx context.Context, arg postgres.ListEventStandRecipientsParams) ([]uuid.UUID, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListEventStandRecipients", ctx, eventID)
+	ret := m.ctrl.Call(m, "ListEventStandRecipients", ctx, arg)
 	ret0, _ := ret[0].([]uuid.UUID)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListEventStandRecipients indicates an expected call of ListEventStandRecipients.
-func (mr *MockQuerierMockRecorder) ListEventStandRecipients(ctx, eventID any) *gomock.Call {
+func (mr *MockQuerierMockRecorder) ListEventStandRecipients(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventStandRecipients", reflect.TypeOf((*MockQuerier)(nil).ListEventStandRecipients), ctx, eventID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventStandRecipients", reflect.TypeOf((*MockQuerier)(nil).ListEventStandRecipients), ctx, arg)
 }
 
 // ListEventStandResources mocks base method.

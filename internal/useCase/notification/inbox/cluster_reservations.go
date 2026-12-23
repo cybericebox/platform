@@ -46,7 +46,7 @@ func (r *RequestRouter) ReservationEnding(ctx context.Context, n ReservationNoti
 	if err != nil {
 		return fmt.Errorf("inbox: list infrastructure operators: %w", err)
 	}
-	organizers, err := r.eventHolders(ctx, n.EventID, rights.EventLabsOperate)
+	organizers, err := r.eventHolders(ctx, n.EventID, inboxModel.EventStaffRight(inboxModel.TypeReservationEnding))
 	if err != nil {
 		return fmt.Errorf("inbox: list event organizers: %w", err)
 	}

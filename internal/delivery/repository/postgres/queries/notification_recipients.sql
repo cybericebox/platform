@@ -15,10 +15,3 @@ FROM access_holdings h
 WHERE h.event_id = sqlc.arg(event_id)::uuid
   AND access_role_has(h.role_key, sqlc.arg(right_key))
 ORDER BY 1;
-
--- name: ListEventManagerUserIDs :many
--- Everyone with a role at this event.
-SELECT DISTINCT h.user_id::uuid AS user_id
-FROM access_holdings h
-WHERE h.event_id = sqlc.arg(event_id)::uuid
-ORDER BY 1;
