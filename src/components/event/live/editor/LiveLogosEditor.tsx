@@ -32,9 +32,9 @@ function LogoRow({item, index, disabled, busy, onDark, onClearDark, onRemove, er
         <span className="event-live-logo-row__preview is-dark">{(dark ?? src) && <img src={dark ?? src!} alt="" />}</span>
         <span className="event-live-logo-row__name">{name}{item.dark && <small>{t("manage.live.logos.hasDark")}</small>}</span>
         {item.dark
-            ? <EventTooltip content={t("manage.live.logos.clearDark")} silent>{() => <button type="button" aria-label={t("manage.live.logos.clearDarkNamed", {name})} disabled={disabled || busy} onClick={onClearDark}><Moon size={14} /><X size={10} /></button>}</EventTooltip>
+            ? <EventTooltip content={t("manage.live.logos.clearDark")} silent>{() => <button className="event-danger-icon" type="button" aria-label={t("manage.live.logos.clearDarkNamed", {name})} disabled={disabled || busy} onClick={onClearDark}><Moon size={14} /><X size={10} /></button>}</EventTooltip>
             : <EventTooltip content={t("manage.live.logos.addDark")} silent>{() => <button type="button" aria-label={t("manage.live.logos.addDarkNamed", {name})} disabled={disabled || busy} onClick={onDark}><Moon size={14} /></button>}</EventTooltip>}
-        <EventTooltip content={t("manage.live.logos.remove")} silent>{() => <button type="button" aria-label={t("manage.live.logos.removeNamed", {name})} disabled={disabled} onClick={onRemove}><X size={14} /></button>}</EventTooltip>
+        <EventTooltip content={t("manage.live.logos.remove")} silent>{() => <button className="event-danger-icon" type="button" aria-label={t("manage.live.logos.removeNamed", {name})} disabled={disabled} onClick={onRemove}><X size={14} /></button>}</EventTooltip>
         {error && <p id={errorID} className="event-manage-validation" role="alert">{error}</p>}
     </li>;
 }
