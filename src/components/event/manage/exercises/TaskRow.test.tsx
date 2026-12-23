@@ -29,7 +29,7 @@ const lifecycle = {JoinPolicy: 0, FinishAt: null} as unknown as ManageLifecycle;
 
 function renderRow(patch: Partial<ManageScoring> = {}, extra: {eventAttempts?: number | null; onMaxAttempts?: (challengeID: string, limit: number | null) => void; maxFlagAttempts?: number | null} = {}) {
     render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, MaxFlagAttempts: extra.maxFlagAttempts ?? null}} scoring={{...scoring, ...patch}} lifecycle={lifecycle} stand="notReady"
-        canManage eventAttempts={extra.eventAttempts ?? null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={extra.onMaxAttempts ?? vi.fn()} /></ul>);
+        canManage eventAttempts={extra.eventAttempts ?? null} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={extra.onMaxAttempts ?? vi.fn()} /></ul>);
 }
 
 describe("TaskRow", () => {
@@ -59,7 +59,7 @@ describe("TaskRow", () => {
 
     it("marks points set by hand and gives the task back to the table", async () => {
         render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, PointsManual: true}} scoring={scoring} lifecycle={lifecycle} stand={null}
-            canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+            canManage eventAttempts={null} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
         expect(screen.getByText("Бали вручну")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", {expanded: false}));
         fireEvent.click(screen.getByRole("button", {name: "Взяти з таблиці"}));
@@ -134,26 +134,28 @@ describe("TaskRow", () => {
 });
 
 it("does not offer scoring Save when static points have the same numeric value", () => {
-    render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} stand="notReady" canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+    render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} stand="notReady" canManage eventAttempts={null} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     fireEvent.click(screen.getByRole("button", {expanded: false}));
     fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за завдання/}), {target: {value: "150.0"}});
     expect(screen.getByRole("button", {name: "Зберегти"})).toHaveProperty("disabled", true);
 });
 
-it("opens nothing on a theory task and takes the choice limit for a choice one", () => {
+it("opens nothing on a theory task, and a task without a flag has no value or limit of attempts", () => {
     const row = (snapshot: object) => render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, Snapshot: {...challenge.Snapshot, ...snapshot}}} scoring={scoring} lifecycle={lifecycle} stand={null}
-        canManage eventAttempts={7} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+        canManage eventAttempts={7} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     const theory = row({kind: "theory"});
     expect(screen.queryAllByRole("button")).toEqual([]);
     theory.unmount();
     row({answer: {type: "one"}});
     fireEvent.click(screen.getByRole("button", {expanded: false}));
-    expect(screen.getByRole("spinbutton", {name: /для цього завдання/}).getAttribute("placeholder")).toBe("Як у заході: 1");
+    expect(screen.queryByRole("spinbutton", {name: /для цього завдання/})).toBeNull();
+    expect(screen.queryByRole("spinbutton", {name: /Бали за завдання/})).toBeNull();
+    expect(screen.getByText("без балів")).toBeTruthy();
 });
 
 it("asks before changing the points of a started event, by hand and from the table", async () => {
     render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, PointsManual: true}} scoring={scoring} lifecycle={{...lifecycle, Status: "started"}} stand={null}
-        canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+        canManage eventAttempts={null} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     api.update.mockClear();
     fireEvent.click(screen.getByRole("button", {expanded: false}));
     fireEvent.change(screen.getByRole("spinbutton", {name: /Бали за завдання/}), {target: {value: "175"}});
@@ -169,7 +171,7 @@ it("asks before changing the points of a started event, by hand and from the tab
 });
 
 it("keeps legacy task points visible and blocks values over 999 with a field error", () => {
-    render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, Points: 1200, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} stand="notReady" canManage eventAttempts={null} eventChoiceAttempts={1} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
+    render(<ul><TaskRow eventID="e" attachment={attachment} challenge={{...challenge, Points: 1200, ScoringOverride: {Mode: 0, MinPercent: 20, FloorAtPercent: 0}}} scoring={scoring} lifecycle={lifecycle} stand="notReady" canManage eventAttempts={null} onSaved={vi.fn(async () => undefined)} onHintsEnabled={vi.fn()} onMaxAttempts={vi.fn()} /></ul>);
     fireEvent.click(screen.getByRole("button", {expanded: false}));
     const field = screen.getByRole("spinbutton", {name: /Бали за завдання/}) as HTMLInputElement;
     expect(field.value).toBe("1200"); expect(field.max).toBe("999");

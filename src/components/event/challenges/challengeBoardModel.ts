@@ -99,6 +99,11 @@ export function awardedPoints(challenge: Pick<OwnChallenge, "Points" | "AwardedP
     return challenge.AwardedPoints ?? challenge.Points;
 }
 
+// Only a task answered by a flag earns points; the others are done (and may open the next one) without them.
+export function isUnscored(challenge: Pick<OwnChallenge, "Snapshot">): boolean {
+    return !isTheory(challenge) && challenge.Snapshot.answer.type !== "flag";
+}
+
 export function solvedCount(challenges: OwnChallenge[]): string {
     const practice = challenges.filter(item => !isTheory(item));
     return `${practice.filter(item => item.SolvedAt).length} / ${practice.length}`;

@@ -114,6 +114,11 @@ const catalogChoiceSchema = z.object({
     // The same on every row: how many exercises match the filters (the list stops at 100) and how many the event may attach at all.
     MatchedCount: z.number().int().nullish().transform(value => value ?? null),
     AvailableCount: z.number().int().nullish().transform(value => value ?? null),
+    // Where the module was already shown: how many other events, when the latest of them started, and the names of
+    // those the caller is in the team of (the server names no other).
+    ShownCount: z.number().int().nullish().transform(value => value ?? 0),
+    LastShownAt: z.string().nullish().transform(value => value ?? null),
+    ShownEventNames: z.array(z.string()).nullish().transform(value => value ?? []),
 });
 const catalogTagSchema = z.object({Tag: z.string(), ExerciseCount: z.number().int()});
 const catalogPreviewSchema = z.object({

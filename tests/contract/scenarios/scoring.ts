@@ -81,41 +81,22 @@ export function scoringAndChoices() {
             return {status: response.status, code: json.Status?.Code as number | undefined, correct: json.Data?.Correct as boolean | undefined};
         };
 
-        it("one attempt by default, and a second one when the organizer allows two", async () => {
-            as("org");
-            expect((await manage.getManageConfig(E)).MaxChoiceAttempts).toBe(1);
+        it("takes any number of answers: a task without a flag has no limit of attempts", async () => {
             as("p1");
             expect(await pick(wrong)).toMatchObject({status: 200, correct: false});
-            expect((await pick(right)).status).toBe(409);
-            as("org");
-            const config = await manage.getManageConfig(E);
-            expect((await manage.putManageConfig(E, manage.manageConfigInput({...config, MaxChoiceAttempts: 2}))).MaxChoiceAttempts).toBe(2);
-            as("p1");
+            expect(await pick(wrong)).toMatchObject({status: 200, correct: false});
             expect(await pick(right)).toMatchObject({status: 200, correct: true});
         });
     });
     describe("recomputed after the start", () => {
-        it("a new table moves the points of the tasks and of the results", async () => {
+        it("a task without a flag has no value and is not in the results, whatever the table says", async () => {
             as("org");
             const table = (await manage.getManageScoring(E)).PointsByDifficulty;
             const [attachment] = (await challenges.getEventExerciseAttachments(E)).filter(item => item.ExerciseName === "Contract choice");
-            const task = async () => (await challenges.getEventBoardChallenges(E, attachment.ID))[0];
-            const points = async () => (await results.getModeratorResults(E)).Teams.flatMap(team => team.Solves).find(solve => solve.ChallengeID === challengeID)!.Points;
-            const level = (await task()).Snapshot.difficulty as keyof Table;
             await putTable(raised(table, 5));
-            expect((await task()).Points).toBe(table[level] + 5);
-            expect(await points()).toBe(table[level] + 5);
+            expect((await challenges.getEventBoardChallenges(E, attachment.ID))[0].Points).toBe(0);
+            expect((await results.getModeratorResults(E)).Teams.flatMap(team => team.Solves).filter(solve => solve.ChallengeID === challengeID)).toEqual([]);
             await putTable(table);
-            expect(await points()).toBe(table[level]);
-        });
-
-        it("partial points are turned on and off", async () => {
-            as("org");
-            const config = await manage.getManageConfig(E);
-            expect(config.PartialPoints).toBe(false);
-            const on = await manage.putManageConfig(E, manage.manageConfigInput({...config, PartialPoints: true}));
-            expect(on.PartialPoints).toBe(true);
-            expect((await manage.putManageConfig(E, manage.manageConfigInput({...on, PartialPoints: false}))).PartialPoints).toBe(false);
         });
 
         it("the analytics of a choice task counts the teams of each option", async () => {
