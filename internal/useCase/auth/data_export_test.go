@@ -19,6 +19,7 @@ import (
 	postgresMocks "github.com/cybericebox/backend/internal/delivery/repository/postgres/mocks"
 	authModel "github.com/cybericebox/backend/internal/model/auth"
 	"github.com/cybericebox/backend/internal/model/rbac"
+	secondFactorModel "github.com/cybericebox/backend/internal/model/secondFactor"
 	"github.com/cybericebox/backend/internal/useCase/auth"
 	"github.com/cybericebox/backend/pkg/err"
 	"github.com/cybericebox/backend/pkg/password"
@@ -199,13 +200,73 @@ func TestExportMyData_OwnDataOnlyAndNoSecrets(t *testing.T) {
 	}
 }
 
-func TestExportMyData_NeedsAFreshSignIn(t *testing.T) {
-	uc, _ := newExportUC(t) // no repository call is expected
+// stepUpRow is the confirmation stored on a session, made `ago` before now.
+func stepUpRow(method string, ago time.Duration) postgres.GetSessionStepUpRow {
+	return postgres.GetSessionStepUpRow{
+		StepUpAt:     pgtype.Timestamptz{Time: time.Now().Add(-ago), Valid: true},
+		StepUpMethod: pgtype.Text{String: method, Valid: true},
+	}
+}
+
+func sessionOf(t *testing.T, ctx context.Context) uuid.UUID {
+	t.Helper()
+	claims, ok := rbac.CurrentUserSessionFromContext(ctx)
+	if !ok {
+		t.Fatal("no session in the context")
+	}
+	return claims.SessionID
+}
+
+func TestExportMyData_NeedsAFreshSignInOrConfirmation(t *testing.T) {
 	uid := uuid.Must(uuid.NewV7())
-	_, e := uc.ExportMyData(freshCtx(uid, time.Hour), uid)
-	wantErr(t, e, authModel.ErrAuthReauthRequired)
-	_, e = uc.ExportMyData(context.Background(), uid)
-	wantErr(t, e, authModel.ErrAuthReauthRequired)
+
+	t.Run("an old sign-in without a confirmation", func(t *testing.T) {
+		uc, repo := newExportUC(t)
+		ctx := freshCtx(uid, time.Hour)
+		repo.EXPECT().GetSessionStepUp(gomock.Any(), sessionOf(t, ctx)).Return(postgres.GetSessionStepUpRow{}, nil)
+		_, e := uc.ExportMyData(ctx, uid)
+		wantErr(t, e, authModel.ErrAuthReauthRequired)
+	})
+
+	t.Run("an old sign-in with a fresh confirmation gets the file", func(t *testing.T) {
+		uc, repo := newExportUC(t)
+		ctx := freshCtx(uid, time.Hour)
+		repo.EXPECT().GetSessionStepUp(gomock.Any(), sessionOf(t, ctx)).Return(stepUpRow("password", time.Minute), nil)
+		expectOwnRows(repo, uid)
+		if data, e := uc.ExportMyData(ctx, uid); e != nil || data.Profile.ID != uid {
+			t.Fatalf("ExportMyData: %v", e)
+		}
+	})
+
+	t.Run("an expired confirmation", func(t *testing.T) {
+		uc, repo := newExportUC(t)
+		ctx := freshCtx(uid, time.Hour)
+		repo.EXPECT().GetSessionStepUp(gomock.Any(), sessionOf(t, ctx)).
+			Return(stepUpRow("totp", secondFactorModel.StepUpWindow+time.Second), nil)
+		_, e := uc.ExportMyData(ctx, uid)
+		wantErr(t, e, authModel.ErrAuthReauthRequired)
+	})
+
+	t.Run("the confirmation of another session does not count", func(t *testing.T) {
+		uc, repo := newExportUC(t)
+		confirmed := sessionOf(t, freshCtx(uid, time.Hour))
+		ctx := freshCtx(uid, time.Hour)
+		repo.EXPECT().GetSessionStepUp(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, id uuid.UUID) (postgres.GetSessionStepUpRow, error) {
+				if id == confirmed {
+					return stepUpRow("password", time.Minute), nil
+				}
+				return postgres.GetSessionStepUpRow{}, nil
+			})
+		_, e := uc.ExportMyData(ctx, uid)
+		wantErr(t, e, authModel.ErrAuthReauthRequired)
+	})
+
+	t.Run("no session", func(t *testing.T) {
+		uc, _ := newExportUC(t) // no repository call is expected
+		_, e := uc.ExportMyData(context.Background(), uid)
+		wantErr(t, e, authModel.ErrAuthReauthRequired)
+	})
 }
 
 func TestExportMyData_OncePerTenMinutes(t *testing.T) {
