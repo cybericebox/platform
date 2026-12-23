@@ -10,7 +10,9 @@
 .subtasks-btn[aria-current=page] .subtasks-num { background:var(--ib-action); color:var(--ib-on-action); }
 .subtasks-btn[aria-current=page] .subtasks-meta { color:var(--ib-body); }
 .subtasks-item>span.subtasks-remove:last-child { position:absolute; right:0; }
-.rail-add { display:flex; width:100%; align-items:center; gap:6px; min-height:var(--ctl); margin-top:4px; padding:0 8px; border-top:1px solid var(--ib-line); border-radius:0 0 6px 6px; font-size:13.5px; color:var(--ib-dim); }
+.rail-add-group { display:flex; flex-direction:column; gap:4px; margin-top:4px; padding-top:8px; border-top:1px solid var(--ib-line); }
+.rail-add-title { padding:0 8px; font-size:12.5px; font-weight:500; color:var(--ib-dim); }
+.rail-add { display:flex; width:100%; align-items:center; gap:8px; min-height:var(--ctl); padding:4px 8px; border:1px solid var(--ib-line); border-radius:6px; text-align:left; font-size:13.5px; color:var(--ib-dim); }
 .rail-add:hover { color:var(--ib-ink); background:var(--ib-paper); }
 .rail-add:focus-visible { outline:2px solid var(--ib-action); outline-offset:-2px; }
 /* The form scrolls on its own beside the rail on wide screens. */

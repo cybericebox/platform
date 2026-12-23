@@ -13,8 +13,7 @@ import { TasksView } from "."
 import { flagTask, renderInEditor } from "./harness"
 
 const addTheory = () => {
-  fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.rail.add" }), { button: 0, ctrlKey: false })
-  fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.kind.theory" }))
+  fireEvent.click(screen.getAllByRole("button", { name: "ed.b.rail.addKind" })[1])
 }
 
 describe("a theory task", () => {

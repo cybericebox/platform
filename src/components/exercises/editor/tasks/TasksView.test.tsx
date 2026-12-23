@@ -45,8 +45,7 @@ describe("TasksView: the rail", () => {
 
   it("adds a task to every variant with the same generated key and opens it", () => {
     const { values } = renderInEditor(<TasksView />, { variants: [{ tasks: [flagTask("task_1", "First")] }, { tasks: [flagTask("task_1", "First")] }] })
-    fireEvent.pointerDown(screen.getByRole("button", { name: "ed.b.rail.add" }), { button: 0, ctrlKey: false })
-    fireEvent.click(screen.getByRole("menuitem", { name: "ed.b.kind.practice" }))
+    fireEvent.click(screen.getAllByRole("button", { name: "ed.b.rail.addKind" })[0])
     expect(values().Variants.map((variant) => variant.Tasks.map((item) => item.Key))).toEqual([["task_1", "task_2"], ["task_1", "task_2"]])
     expect(within(rail()).getAllByRole("listitem")).toHaveLength(2)
     expect(screen.getByLabelText("admin.exTask.name")).toHaveValue("")
@@ -104,7 +103,7 @@ describe("TasksView: the rail", () => {
 describe("TasksView: read-only and linked variants", () => {
   it("is read-only: no add, no actions, fields disabled", () => {
     renderInEditor(<TasksView />, { disabled: true, variants: [{ tasks: [flagTask("task_1", "First")] }] })
-    expect(screen.queryByRole("button", { name: "ed.b.rail.add" })).toBeNull()
+    expect(screen.queryByRole("group", { name: "ed.b.rail.add" })).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.b.rail.actions" })).toBeNull()
     expect(screen.getByLabelText("admin.exTask.name")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.description")).toBeDisabled()
@@ -115,7 +114,7 @@ describe("TasksView: read-only and linked variants", () => {
       variantIndex: 1,
       variants: [{ tasks: [flagTask("task_1", "First", ["ICE{base}"])] }, { linkedTo: "v1", tasks: [flagTask("task_1", "First", [])] }],
     })
-    expect(screen.queryByRole("button", { name: "ed.b.rail.add" })).toBeNull()
+    expect(screen.queryByRole("group", { name: "ed.b.rail.add" })).toBeNull()
     expect(screen.queryByRole("button", { name: "ed.b.rail.actions" })).toBeNull()
     expect(screen.getByLabelText("admin.exTask.name")).toBeDisabled()
     expect(screen.getByLabelText("admin.exTask.difficulty")).toBeDisabled()

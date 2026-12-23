@@ -19,7 +19,7 @@
   "ed.shell.linked.done": "Варіант {n} тепер окремий",
   "ed.shell.linked.note": "Перегляд: варіант {n} повʼязаний з {base}, своїми можуть бути лише відповіді, файли й образи.",
   "ed.shell.linked.title": "Відʼєднати варіант від основного?",
-  "ed.shell.menu.document": "Документ (YAML поточного стану)",
+  "ed.shell.menu.document": "Файл модуля (YAML)",
   "ed.shell.menu.documentTitle": "Документ",
   "ed.shell.tab.general": "Загальне",
   "ed.shell.tab.infrastructure": "Інфраструктура",

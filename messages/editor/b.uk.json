@@ -458,6 +458,8 @@
   "ed.b.kind.theory": "Теорія",
   "ed.b.kind.practice": "Практика",
   "ed.b.kind.stateNote": "Не для заходів",
+  "ed.b.rail.addHint.practice": "З перевіркою відповіді",
+  "ed.b.rail.addHint.theory": "Лише читати",
   "ed.b.rail.addKind": "Додати: {kind}",
   "ed.b.check.choiceHint": "учасник обирає з готових варіантів",
   "ed.b.check.matchHint": "учасник поєднує пари",

@@ -1,9 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Plus } from "lucide-react"
 import { t } from "@/i18n/t"
-import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { useMediaQuery } from "@/components/shell/useMediaQuery"
@@ -11,7 +9,7 @@ import "@/styles/editor-tasks.css"
 import { useEditorPosition } from "../../EditorPosition"
 import { useEditor } from "../context"
 import { TaskFormView } from "./TaskFormView"
-import { AddMenu, TaskRail } from "./TaskRail"
+import { AddButtons, TaskRail } from "./TaskRail"
 import { useTaskList } from "./taskList"
 import { useFormContext } from "react-hook-form"
 import type { DraftFormValues } from "@/lib/exerciseSchemas"
@@ -38,7 +36,7 @@ export function TasksView() {
   if (fields.length === 0) {
     return <div className="flex flex-1 flex-col items-center justify-center gap-2">
       <EmptyState message={t("ed.b.rail.empty")} />
-      {editable && <AddMenu onAdd={(kind) => setSelected(add(kind))}><Button type="button" variant="outline" size="sm"><Plus aria-hidden="true" className="mr-1 h-4 w-4" />{t("ed.b.rail.add")}</Button></AddMenu>}
+      {editable && <AddButtons onAdd={(kind) => setSelected(add(kind))} />}
     </div>
   }
   const removingTask = removing === null ? null : rows[removing]
