@@ -41,10 +41,10 @@ import { ConsolePanel } from "./ConsolePanel"
 import { type DeviceActions, ResetDeviceDialog } from "./DeviceList"
 import { LabDock, type DockTab } from "./LabDock"
 import { LabHeader } from "./LabHeader"
-import { ModuleIntro } from "./ModuleIntro"
+import { hasIntro, ModuleIntro } from "./ModuleIntro"
 import { ParticipantTask, taskKindKey } from "./ParticipantTask"
 import { SchemaFull } from "./SchemaView"
-import { TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
+import { INTRO, TaskRail, TaskSwitcher, type RailTask } from "./TaskRail"
 import { CONSOLE_PORT, participantValues, PENDING_STATUS, STATIC_STATUS } from "./taskValues"
 import { functionalAllowed } from "@/lib/consent"
 import { STORAGE_LAB_DOCK_SHOWN } from "@/lib/storageKeys"
@@ -158,7 +158,8 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         // A linked variant shows what the participant gets: the answer lists it takes from its base too.
         const stored = version.Variants[index]
         const variant = withInheritedLists(stored, stored.LinkedTo ? version.Variants.find((candidate) => candidate.ID === stored.LinkedTo) : undefined)
-        setSelected(variant.Tasks[0]?.ID ?? null)
+        // As on the event site: a module with an intro opens on it.
+        setSelected(hasIntro(version.Narrative) ? INTRO : variant.Tasks[0]?.ID ?? null)
         setItem(running)
         setLoad({ state: "ready", meta: { exercise, variant, variantNumber: index + 1, versionId, resources: version.Resources, narrative: version.Narrative } })
         if (running) attach(running.DeployID, running.Tasks, running.Kind ?? "lab")
@@ -190,7 +191,9 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const meta = load.state === "ready" ? load.meta : null
   const tasks = useMemo(() => meta?.variant.Tasks ?? [], [meta])
   const devices = meta?.variant.Topology.Devices
-  const task = tasks.find((candidate) => candidate.ID === selected) ?? tasks[0] ?? null
+  const withIntro = meta ? hasIntro(meta.narrative) : false
+  const intro = withIntro && selected === INTRO
+  const task = intro ? null : tasks.find((candidate) => candidate.ID === selected) ?? tasks[0] ?? null
 
   // Solved: what the server remembers (answer tasks and state tasks) plus what was just checked, so the tick shows before the next poll.
   const solvedIds = useMemo(() => new Set([...Object.keys(solvedAtById), ...(status?.SolvedTaskIDs ?? [])]), [solvedAtById, status?.SolvedTaskIDs])
@@ -298,7 +301,10 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
   const answerable = tasks.filter((entry) => entry.Kind !== "theory")
   const railTasks: RailTask[] = tasks.map((entry) => ({ id: entry.ID, name: entry.Name, kind: taskKindKey(entry), solved: solvedIds.has(entry.ID), waitsFor: unsolvedRequires(entry).map((required) => tasks.indexOf(required) + 1) }))
   const index = task ? tasks.indexOf(task) : -1
-  const step = (at: number, direction: "prev" | "next") => tasks[at] ? { label: t(direction === "prev" ? "ed.d.task.prev" : "ed.d.task.next"), select: () => setSelected(tasks[at].ID) } : undefined
+  const step = (at: number, direction: "prev" | "next") => {
+    const id = at < 0 && withIntro ? INTRO : tasks[at]?.ID
+    return id ? { label: t(direction === "prev" ? "ed.d.task.prev" : "ed.d.task.next"), select: () => setSelected(id) } : undefined
+  }
   const labReadyForCheck = ready && !expired
   const resolveStatus = isStatic ? STATIC_STATUS : status ?? PENDING_STATUS
   const values = task ? participantValues(task, resolveStatus, labReadyForCheck && !isStatic) : null
@@ -369,14 +375,15 @@ function TestLab({ exerciseId, initial: opened }: { exerciseId: string; initial:
         <EmptyState className="min-h-0 flex-1" message={t("ed.d.noTasks")} />
       ) : (
         <div className="flex min-h-0 flex-1">
-          <TaskRail tasks={railTasks} selectedId={task?.ID ?? null} onSelect={setSelected} />
+          <TaskRail tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <TaskSwitcher tasks={railTasks} selectedId={task?.ID ?? null} onSelect={setSelected} />
+            <TaskSwitcher tasks={railTasks} intro={withIntro} selectedId={intro ? INTRO : task?.ID ?? null} onSelect={setSelected} />
             <section id="lab-task" aria-label={t("ed.d.task.region")} tabIndex={-1} className="@container min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
               <div className={cn("flex flex-col gap-6", consoleDevice && "@[980px]:flex-row @[980px]:items-start")}>
                 <div className="min-w-0 flex-1 space-y-6">
-                  {/* The module's cover and story open it: they stand over its first task. */}
-                  {index === 0 && meta?.narrative && <ModuleIntro narrative={meta.narrative} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
+                  {/* The module's intro is its own first screen, as on the event site: cover, legend, files. */}
+                  {intro && meta && <ModuleIntro narrative={meta.narrative} name={meta.exercise.Name} status={resolveStatus} labReady={labReadyForCheck && !isStatic} openingKey={openingKey}
+                    onStart={tasks[0] ? () => setSelected(tasks[0].ID) : undefined}
                     onOpenExternal={(target, destination) => (target.port === CONSOLE_PORT ? openConsole(target.device) : deploy.openLink(target.device, target.port, destination))} />}
                   {task && values && <ParticipantTask key={task.ID} task={task} number={index + 1} values={values} deployId={deploy.deployId} runAnswer={deploy.tasks.find((entry) => entry.TaskID === task.ID)?.Answer} labReady={labReadyForCheck}
                     waitingForLab={!isStatic && !ready} locked={unsolvedRequires(task).map((entry) => ({ key: entry.Key, name: entry.Name }))}
