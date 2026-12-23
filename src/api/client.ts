@@ -88,7 +88,8 @@ function writeReturnToCookie(): void {
 // a back-button re-triggering the 401 redirect loop.
 function redirectToSignInPage(signInUrl: string | null): void {
   if (typeof window === "undefined") return
-  window.location.replace(signInUrl || portless(window.location.origin) + appPath("/sign-in/"))
+  // resolved, not glued: the portless origin ends with a slash, and a doubled one is another address (404 on a static host)
+  window.location.replace(signInUrl || new URL(appPath("/sign-in/"), portless(window.location.origin)).toString())
 }
 
 // redirectToEnrolment sends the browser to the forced second-factor screen, which returns to the current page. Inlined

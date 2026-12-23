@@ -24,6 +24,14 @@ describe("api client session check", () => {
     expect(settled).not.toHaveBeenCalled()
   })
 
+  it("without the advertised address, goes to this site's sign-in page: one slash, no port", async () => {
+    vi.stubGlobal("location", { ...window.location, replace, origin: "http://localhost:3001", href: "http://localhost:3001/profile/" })
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })))
+    void apiGet("/api/auth/account")
+    await new Promise((r) => setTimeout(r, 20))
+    expect(replace).toHaveBeenCalledWith("https://localhost/sign-in/")
+  })
+
   it("a 401 asking for a step-up is no dead session: it rejects with the code, nothing redirects", async () => {
     const body = JSON.stringify({ Status: { Code: 53801, Message: "Confirm it is you to continue" } })
     vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 401, headers: { "content-type": "application/json" } })))
