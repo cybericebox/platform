@@ -53,6 +53,18 @@ describe("ProfileScreen on a phone", () => {
     expect(identity()).toBeNull()
   })
 
+  it("shows the photo, name and address, and no role for anybody", async () => {
+    get.mockImplementation(async (path: string) => (path === "/api/auth/account" ? { ...account, Role: "super_admin" } : []))
+    await render()
+    expect(identity()!.textContent).toBe("OKOlena Kovalolena@example.test")
+  })
+
+  it("words the join date with the year spelled out", async () => {
+    nav.params = new URLSearchParams("tab=profile")
+    await render()
+    expect(host.textContent).toContain("З нами з 27 червня 2026 року")
+  })
+
   it("goes back in the history when the section was opened from the list", async () => {
     await render()
     await act(async () => { button("Дані та приватність")!.click() })

@@ -37,18 +37,14 @@ import { AvatarCropDialog } from "./AvatarCropDialog"
 import { profileNameDraftKey } from "@/lib/storageKeys"
 import { fitImage, fitImageMaxSide } from "@/lib/fitImage"
 
-// Format the join date for "Member since"; returns "" for missing/invalid input.
-function memberSince(createdAt: string): string {
-  if (!createdAt) return ""
+// The join date for "With us since": the day with the month, and the year apart (the message words the year itself);
+// null for a missing or invalid input.
+function memberSince(createdAt: string): { day: string; year: number } | null {
+  if (!createdAt) return null
   const d = new Date(createdAt)
-  if (Number.isNaN(d.getTime())) return ""
-  // Include the day so locales with grammatical cases (e.g. Ukrainian) render the
-  // month in the genitive (a day number, the month name and the year) rather than nominative (the bare month name).
-  return d.toLocaleDateString(locale, {
-    day: "numeric",
-    year: "numeric",
-    month: "long",
-  })
+  if (Number.isNaN(d.getTime())) return null
+  // A day with the month puts the month into the genitive in Ukrainian.
+  return { day: d.toLocaleDateString(locale, { day: "numeric", month: "long" }), year: d.getFullYear() }
 }
 
 const ProfileSchema = z.object({
@@ -127,6 +123,8 @@ export function ProfileTab({
     setBaseline(next)
     form.reset(next, { keepValues })
   }, [account.FirstName, account.LastName, form])
+
+  const since = memberSince(account.CreatedAt)
 
   const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
@@ -389,9 +387,7 @@ export function ProfileTab({
             </div>
           </form>
         </Form>
-        {memberSince(account.CreatedAt) && (
-          <p className="text-xs text-dim">{t("profile.memberSinceDate", { date: memberSince(account.CreatedAt) })}</p>
-        )}
+        {since && <p className="text-xs text-dim">{t("profile.memberSinceDate", since)}</p>}
       </CardContent>
     </Card>
   )

@@ -31,7 +31,6 @@ import { PrivacyTab } from "@/components/profile/PrivacyTab"
 import { InboxButton } from "@/components/profile/InboxButton"
 import { AccountMenu } from "@/components/profile/AccountMenu"
 import { initials } from "@/lib/initials"
-import { roleLabel } from "@/lib/roles"
 import { useMediaQuery } from "@/lib/useMediaQuery"
 import { focusTab, nextTabIndex } from "@/lib/tablist"
 import { clearAccountDrafts } from "@/lib/drafts"
@@ -239,7 +238,6 @@ function ProfileShell() {
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-ink" title={name}>{name}</p>
         <p className="truncate text-xs text-dim" title={account.Email}>{account.Email}</p>
-        {account.Role && <p className="text-xs text-dim">{roleLabel(account.Role)}</p>}
       </div>
     </div>
   )
