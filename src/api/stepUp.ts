@@ -35,9 +35,13 @@ export function confirmMethods(status: StepUpStatus): ConfirmMethod[] {
     return out;
 }
 
-/** The session was confirmed (here or in another tab) and the confirmation still counts. */
+/**
+ * The session was confirmed (here or in another tab) and the confirmation still counts. An account with a second factor
+ * counts only a factor: after a recovery code or a password the server would refuse the request again.
+ */
 export function stepUpFresh(status: StepUpStatus, now = Date.now()): boolean {
-    return Boolean(status.StepUpMethod && status.StepUpExpiresAt && Date.parse(status.StepUpExpiresAt) > now);
+    if (!status.StepUpMethod || !status.StepUpExpiresAt || !(Date.parse(status.StepUpExpiresAt) > now)) return false;
+    return !status.HasSecondFactor || status.StepUpMethod === "totp" || status.StepUpMethod === "passkey";
 }
 
 // The backend takes a passkey confirmation from the sign-in site only, so it happens on its page in another tab.
