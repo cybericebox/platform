@@ -17,10 +17,11 @@ import {VpnHeaderButton} from "./vpn/EventVpn";
 import {ManagerEntry} from "./manage/ManagerEntry";
 import {clearManualDrafts, useDraftNavigation} from "./manage/manualDraft";
 import {useStaffAccess} from "./useStaffAccess";
-import {InboxButton} from "@/components/header/InboxButton";
-import {AccountMenu as HeaderAccountMenu} from "@/components/header/AccountMenu";
-import {accountLinks} from "@/components/header/accountLinks";
-import "@/components/header/header.css";
+import {useAccountKey} from "./useAccountKey";
+import {InboxButton} from "@/components/user-menus/InboxButton";
+import {AccountMenu as HeaderAccountMenu} from "@/components/user-menus/AccountMenu";
+import {accountLinks} from "@/components/user-menus/accountLinks";
+import "@/components/user-menus/user-menus.css";
 import {navigationRight} from "./navigationRight";
 import {FeedbackLink} from "@/components/FeedbackLink";
 import {beforeChallenges, comparePageOrder} from "./content/pageNavigationOrder";
@@ -53,7 +54,7 @@ function identityHref(path: string, event: PublicEventInfo) {
     return `${idOrigin}${path}?return_to=${encodeURIComponent(`${back}/`)}`;
 }
 
-// The shared account menu (components/header): what this site shows in it. The event's own item follows the platform links.
+// The shared account menu (components/user-menus): what this site shows in it. The event's own item follows the platform links.
 
 // tower: the trigger of the participant sidebar (avatar, name and the team name under it) and the menu opens upward.
 export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pick<Props, "event" | "approved">> & {pinned: boolean; theme: boolean; tower?: {team: string | null}}) {
@@ -73,17 +74,16 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
     const preview = useParticipantPreview(event.EventID);
     const catalog = useQuery({
         queryKey: ["event-catalog-access"], queryFn: getCatalogAccess,
-        enabled: !!profile.data && !adminTier && !eventOnly,
+        enabled: !!profile.data && !eventOnly,
         retry: false, refetchOnWindowFocus: false,
     });
     const all = eventOnly ? [] : accountLinks("event", {
-        adminTier, catalog: adminTier || catalog.data === true,
+        adminTier, catalog: catalog.data === true,
         returnTo: typeof window !== "undefined" ? window.location.href : `${eventOrigin(event.Tag)}/`,
     }, {id: idOrigin, admin: adminOrigin, exercises: exercisesOrigin});
-    // The platform panel and the catalog show to organizers in /manage only; the admin link carries the page and the
-    // event name, so admin can offer the way back.
+    // In /manage the admin link carries the page and the event name, so admin can offer the way back.
     const inManage = /^\/manage(\/|$)/.test(usePathname() ?? "");
-    const links = all.filter(link => inManage || link.key === "profile").map(link => inManage && link.key === "admin" && typeof window !== "undefined"
+    const links = all.map(link => inManage && link.key === "admin" && typeof window !== "undefined"
         ? {...link, href: withManageOrigin(link.href, window.location.href, event.Name)} : link);
     const fullName = profile.data ? `${profile.data.FirstName} ${profile.data.LastName}`.trim() || profile.data.Email : "";
     const picture = profilePictureUrl(profile.data?.Picture ?? "");
@@ -110,7 +110,7 @@ export function AccountMenu({event, approved, pinned, theme, tower}: Required<Pi
         links={links}
         extra={[participation]}
         theme={theme}
-        feedback={inManage || tower ? <FeedbackLink app={t("feedback.appEvent", {name: event.Name})} /> : undefined}
+        feedback={<FeedbackLink app={t("feedback.appEvent", {name: event.Name})} />}
         cookiesHref={COOKIE_POLICY_HREF}
         onCookies={openConsentSettings}
         onSignOut={() => navigate(() => void performLeave())}
@@ -138,13 +138,15 @@ function PinnedLink({href, label}: {href: string; label: string}) {
 export function EventHeaderActions({onSignIn, event, authenticated, approved = false, pinned = false, theme = true, inbox = true}: Pick<Props, "event" | "authenticated" | "approved"> & {pinned?: boolean; theme?: boolean; inbox?: boolean; onSignIn?: (event: MouseEvent<HTMLAnchorElement>) => void}) {
     const preview = useParticipantPreview(event.EventID);
     const eventOnly = useEventOnly();
+    // another account starts its bell from nothing
+    const account = useAccountKey();
     const items = navigationRight({authenticated, approved: approved || preview.active && !!preview.state?.tasks, pinned});
     return <>
         {authenticated && <>
             {items.map(item => {
                 if (item === "vpn") return <VpnHeaderButton key={item} />;
                 if (item === "participation") return <PinnedLink key={item} href="/participation" label={t("nav.participation")} />;
-                if (item === "inbox") return inbox ? <InboxButton key={item} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} /> : null;
+                if (item === "inbox") return inbox ? <InboxButton key={`${item}:${account}`} event={{id: event.EventID, otherEventsHref: `${process.env.NEXT_PUBLIC_MAIN_SITE_URL}/?inbox`, thisSiteOnly: eventOnly}} /> : null;
                 return <AccountMenu key={item} event={event} approved={approved} pinned={pinned} theme={theme} />;
             })}
         </>}

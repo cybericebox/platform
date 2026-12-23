@@ -1,6 +1,5 @@
-/* Part of the shared header core: the same bytes in every frontend (core.sha256.json). The bell, its window, the
+/* Part of the shared user menus: the same bytes in every frontend (core.sha256.json). The bell, its window, the
    pop-ins and the account menu. Own class names and only --ib-* tokens, so no site's CSS changes their look. */
-.ib-head-tools{display:flex;align-items:center;gap:12px}
 .ib-head,.ib-head *,.ib-head *::before,.ib-head *::after{box-sizing:border-box}
 .ib-head{font-family:var(--ib-font);letter-spacing:normal;text-transform:none;text-align:left;-webkit-font-smoothing:antialiased}
 .ib-head :is(h2,p,ul,li){margin:0;padding:0;list-style:none}

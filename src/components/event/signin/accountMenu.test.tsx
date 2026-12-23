@@ -25,3 +25,15 @@ it("leads nowhere outside the event for a sign-in with a code, and says the prof
     expect(screen.queryAllByRole("link").map(link => link.getAttribute("href")).filter(href => href?.includes("id.") || href?.includes("exercises.") || href?.includes("admin."))).toEqual([]);
     expect(api.catalog).not.toHaveBeenCalled();
 });
+
+it("lists the platform links the person may open and the feedback link as menu items, on the participant pages too", async () => {
+    api.user.mockResolvedValue({ID: "u1", FirstName: "Оля", LastName: "Бондар", Email: "o@example.test", Picture: "", Role: "admin"});
+    api.catalog.mockResolvedValue(true);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
+        <AccountMenu event={{EventID: "e1", Tag: "cup", Name: "Cup"} as never} approved pinned theme={false} />
+    </QueryClientProvider>);
+    await screen.findByText("ОБ");
+    fireEvent.keyDown(screen.getByRole("button", {name: "Меню облікового запису"}), {key: "ArrowDown"});
+    await screen.findByRole("menuitem", {name: "Каталог модулів"});
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Профіль", "Панель платформи", "Каталог модулів", "Надіслати відгук", "Файли cookie", "Вийти"]);
+});
