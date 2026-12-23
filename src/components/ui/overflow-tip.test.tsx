@@ -33,12 +33,14 @@ describe("OverflowTipLayer", () => {
         <p id="fits" data-overflow-tip="short">short</p>
         <a id="link" href="#x"><span id="inner" data-overflow-tip={EMAIL}>{EMAIL}</span></a>
         <p id="other">other</p>
+        <div id="menu" tabIndex={-1}><span id="label" data-overflow-tip={EMAIL}>{EMAIL}</span></div>
         <OverflowTipLayer />
       </>)
     })
     sized(byId("cut"), 300, 100)
     sized(byId("fits"), 40, 100)
     sized(byId("inner"), 300, 100)
+    sized(byId("label"), 300, 100)
   })
   afterEach(() => {
     act(() => root.unmount())
@@ -73,6 +75,14 @@ describe("OverflowTipLayer", () => {
     expect(bubble()).not.toBeNull()
     pointer(byId("other"))
     await wait(100)
+    expect(bubble()).toBeNull()
+  })
+
+  it("stays quiet when a focused container only holds a cut text", async () => {
+    const menu = byId("menu")
+    const matches = menu.matches.bind(menu)
+    menu.matches = ((selector: string) => selector === ":focus-visible" || matches(selector)) as typeof menu.matches
+    await act(async () => { menu.focus() })
     expect(bubble()).toBeNull()
   })
 
