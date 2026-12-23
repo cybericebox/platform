@@ -60,7 +60,7 @@ export function TimelineTab({ canWrite, onEdit, onReplan, onCancel, version }: T
   const [start, setStart] = useState(startOfToday)
   const [days, setDays] = useState(7)
   const range = useMemo(() => rangeFrom(start, days), [start, days])
-  const { data, error, updatedAt, refreshing, refresh } = useCalendarResource(() => getTimeline(range.from, range.to), true, `${range.from}|${range.to}|${version}`)
+  const { data, error, updatedAt, refreshing, refresh } = useCalendarResource("timeline", () => getTimeline(range.from, range.to), true, `${range.from}|${range.to}|${version}`)
 
   const cpu = useMemo(() => (data ? buildTimelineModel(data, "cpu") : null), [data])
   const memory = useMemo(() => (data ? buildTimelineModel(data, "memory") : null), [data])

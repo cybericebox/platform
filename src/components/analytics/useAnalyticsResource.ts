@@ -1,5 +1,6 @@
 "use client"
 
+import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
 import { getAnalytics, unwrapCompared, type AnalyticsParams } from "@/api/platformAnalytics"
@@ -34,7 +35,12 @@ export function useAnalyticsResource<T>(section: string, params: AnalyticsParams
   const ctx = useContext(SectionContext)
   const withPeriod = options.period !== false && ctx !== null
   const key = `${section}|${JSON.stringify(params)}|${withPeriod ? ctx?.period.key : "-"}`
-  const [state, setState] = useState<{ key: string; data?: T; previous?: T | null; error?: unknown; done: boolean; at: number | null }>({ key, done: false, at: null })
+  // A report opened before shows its last answer at once while the same read runs quietly behind.
+  const [born] = useState(cacheGeneration)
+  const [state, setState] = useState<{ key: string; data?: T; previous?: T | null; error?: unknown; done: boolean; at: number | null }>(() => {
+    const kept = recall<{ data: T; previous: T | null; at: number }>(`analytics:${key}`)
+    return kept ? { key, ...kept, done: true } : { key, done: false, at: null }
+  })
   const latest = useRef({ section, params, withPeriod, ctx, key, defaults: options.defaults })
   const controller = useRef<AbortController | null>(null)
   const started = useRef<string | null>(null)
@@ -61,6 +67,7 @@ export function useAnalyticsResource<T>(section: string, params: AnalyticsParams
       if (ctl.signal.aborted) return
       const at = Date.now()
       hasData.current = true
+      remember(`analytics:${cur.key}`, { data, previous, at }, born)
       setState({ key: cur.key, data, previous, done: true, at })
       cur.ctx?.reportUpdated(at)
       cur.ctx?.reportForbidden(false)
@@ -72,7 +79,7 @@ export function useAnalyticsResource<T>(section: string, params: AnalyticsParams
     } finally {
       cur.ctx?.reportBusy(-1)
     }
-  }, [])
+  }, [born])
 
   const polling = ctx?.autoRefresh ?? false
   const { refresh } = usePolling(useCallback(async () => { await run(hasData.current) }, [run]), polling)

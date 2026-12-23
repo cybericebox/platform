@@ -22,6 +22,8 @@ import { columnWidth } from "@/components/table/columns"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "@/components/table/filters"
 import { useTableView } from "@/components/table/view"
 import { useUrlState } from "@/lib/useUrlState"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useRole } from "@/lib/useRole"
@@ -103,9 +105,10 @@ function UsersList() {
   const bag = bagFromUrl(query, defs)
 
   const [search, setSearch] = useState(query.q)
-  const [users, setUsers] = useState<UserRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  // The same request opened again shows its rows at once and refreshes them quietly.
+  const cacheKey = `users:${JSON.stringify({ search: query.q, bag, page, pageSize, sortBy, sortDir })}`
+  const [{ users, total }, setList] = useCachedState<{ users: UserRow[]; total: number }>(cacheKey, { users: [], total: 0 }, true)
+  const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
 
   const { can, me, role: callerRole } = useRole()
@@ -146,13 +149,15 @@ function UsersList() {
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(`users:${requestKey}`)); setError(null) } })
     listUsers(JSON.parse(requestKey) as UserQuery)
-      .then((d) => { if (active) { setUsers(d.Items ?? []); setTotal(d.Total ?? 0) } })
+      .then((d) => { if (active) setList({ users: d.Items ?? [], total: d.Total ?? 0 }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [requestKey, reloadKey])
+  }, [requestKey, reloadKey, setList])
+
+  useEffect(() => onServiceRestored(() => setReloadKey((key) => key + 1)), [])
 
   function goToPage(next: number) {
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0

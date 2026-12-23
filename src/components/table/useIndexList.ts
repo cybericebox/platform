@@ -2,6 +2,8 @@
 // The state of an index page (docs/specs/UI-TABLES.md): search, filters (the address, f.<key>), sort, page and size
 // (the address, saved with the view), the saved view (columns, widths), the rows of the current request and the selection.
 import { useEffect, useMemo, useRef, useState } from "react"
+import { hasCached, useCachedState } from "@/lib/pageCache"
+import { onServiceRestored } from "@/lib/serviceStatus"
 import { useUrlState } from "@/lib/useUrlState"
 import { columnWidth } from "./columns"
 import { activeCount, bagFromUrl, serializeCond, urlKey, type FilterBag, type FilterDef } from "./filters"
@@ -57,9 +59,13 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   const debounced = query.q
   const [search, setSearch] = useState(query.q)
 
-  const [rows, setRows] = useState<Row[]>([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const request: ListQuery = { search: debounced, bag, page, pageSize, sortBy, sortDir }
+  const requestKey = JSON.stringify(request)
+  // The same request opened again shows its rows at once and refreshes them quietly. A request not read before
+  // keeps the previous rows under the loading state, as a change of filters always did.
+  const cacheKey = `table:${table}:${requestKey}`
+  const [{ rows, total }, setKept] = useCachedState<{ rows: Row[]; total: number }>(cacheKey, { rows: [], total: 0 }, true)
+  const [loading, setLoading] = useState(() => !hasCached(cacheKey))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -69,18 +75,18 @@ export function useIndexList<Row>({ table, columns, identity, defs, defaultSort,
   const fetchRef = useRef(fetch)
   useEffect(() => { fetchRef.current = fetch })
 
-  const request: ListQuery = { search: debounced, bag, page, pageSize, sortBy, sortDir }
-  const requestKey = JSON.stringify(request)
-
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(cacheKey)); setError(null) } })
     fetchRef.current(JSON.parse(requestKey) as ListQuery)
-      .then((d) => { if (active) { setRows(d.Items ?? []); setTotal(d.Total ?? 0) } })
+      .then((d) => { if (active) setKept({ rows: d.Items ?? [], total: d.Total ?? 0 }) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [requestKey, reloadKey])
+  }, [requestKey, reloadKey, cacheKey, setKept])
+
+  // After an outage the rows are read again; the page itself stays.
+  useEffect(() => onServiceRestored(() => setReloadKey((k) => k + 1)), [])
 
   // Debounce the search box into the address; an unchanged query must not reset the page the person moved to.
   useEffect(() => {

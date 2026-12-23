@@ -1,5 +1,6 @@
 "use client"
 
+import { cacheGeneration, recall, remember } from "@/lib/pageCache"
 import { useEffect, useState } from "react"
 import { decideElevation, ELEVATION_WRITE_PERM, getElevation, getResourcePresets, listAuthorElevations, type ElevationRequest, type ResourcePreset } from "@/api/elevations"
 import Link from "next/link"
@@ -101,6 +102,7 @@ export function ElevationDetail({ id }: { id: string }) {
   const canReview = can(ELEVATION_WRITE_PERM)
   const [state, setState] = useState<{ id: string; item: ElevationRequest | null; error: unknown }>({ id: "", item: null, error: null })
   const [attempt, setAttempt] = useState(0)
+  const [born] = useState(cacheGeneration)
   const [decision, setDecision] = useState<Decision | null>(null)
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
@@ -112,10 +114,10 @@ export function ElevationDetail({ id }: { id: string }) {
     if (!id) return
     let cancelled = false
     getElevation(id)
-      .then((item) => { if (!cancelled) setState({ id, item, error: null }) })
+      .then((item) => { if (!cancelled) { remember(`elevation:${id}`, item, born); setState({ id, item, error: null }) } })
       .catch((cause) => { if (!cancelled) setState({ id, item: null, error: cause }) })
     return () => { cancelled = true }
-  }, [id, attempt])
+  }, [id, attempt, born])
 
   useEffect(() => {
     if (!canReview) return
@@ -124,8 +126,10 @@ export function ElevationDetail({ id }: { id: string }) {
     return () => { cancelled = true }
   }, [canReview])
 
-  const settled = state.id === id
-  const item = settled ? state.item : null
+  // A request opened before shows at once while the same read runs quietly behind.
+  const kept = state.id === id ? undefined : recall<ElevationRequest>(`elevation:${id}`)
+  const settled = state.id === id || !!kept
+  const item = state.id === id ? state.item : kept ?? null
   const retry = () => { setState({ id: "", item: null, error: null }); setAttempt((value) => value + 1) }
 
   if (!id || (settled && state.error instanceof ApiError && state.error.status === 404)) return <NotFoundBlock title={t("admin.elevations.notFound")} />
@@ -152,6 +156,7 @@ export function ElevationDetail({ id }: { id: string }) {
         // Blocks go out only when something was lowered; otherwise the request is approved as it is.
         ...(decision === "approve" && reduced ? { Devices: item.Requested.map((device) => ({ DeviceID: device.DeviceID, Blocks: approvedBlocks(device) })) } : {}),
       })
+      remember(`elevation:${id}`, saved, born)
       setState({ id, item: saved, error: null })
       setDecision(null)
       toast.success(t(`admin.elevations.${decision}.done`))

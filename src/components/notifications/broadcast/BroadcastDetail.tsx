@@ -1,4 +1,5 @@
 "use client"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Download } from "lucide-react"
@@ -33,21 +34,21 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
   const [pageSize, setPageSize] = useState(50)
   const [status, setStatus] = useState<DeliveryStatus | "">("")
   // The rows stay on screen while another page or filter loads (no blink); only the first load shows the loader.
-  const [data, setData] = useState<DeliveriesPage | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useCachedState<DeliveriesPage | null>(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`, null, true)
+  const [loading, setLoading] = useState(() => !hasCached(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
   const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     let active = true
-    queueMicrotask(() => { if (active) { setLoading(true); setError(null) } })
+    queueMicrotask(() => { if (active) { setLoading(!hasCached(`broadcast:${id}:deliveries:${page}:${pageSize}:${status}`)); setError(null) } })
     listBroadcastDeliveries(id, { page, pageSize, status })
       .then((next) => { if (active) setData(next) })
       .catch((cause) => { if (active) setError({ cause }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [id, page, pageSize, status, reload])
+  }, [id, page, pageSize, status, reload, setData])
 
   // While the broadcast is still sending, the list refreshes together with its counters.
   useEffect(() => {
@@ -127,7 +128,7 @@ function Deliveries({ id, sending }: { id: string; sending: boolean }) {
 }
 
 export function BroadcastDetail({ id }: { id: string }) {
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null)
+  const [broadcast, setBroadcast] = useCachedState<Broadcast | null>(`broadcast:${id}`, null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [reload, setReload] = useState(0)
   const sending = broadcast?.Status === "sending"
@@ -154,7 +155,7 @@ export function BroadcastDetail({ id }: { id: string }) {
       .then((row) => { if (!cancelled) { setBroadcast(row); setError(null) } })
       .catch((cause) => { if (!cancelled) setError({ cause }) })
     return () => { cancelled = true }
-  }, [id, reload])
+  }, [id, reload, setBroadcast])
 
   useEffect(() => {
     if (!sending) return

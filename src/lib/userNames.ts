@@ -18,11 +18,8 @@ export type UserName = {
 // settled) Promise so concurrent callers share the same request.
 const cache = new Map<string, Promise<UserName>>()
 
-/**
- * Clear the module-level cache. Exported for test isolation only.
- * Do NOT call in production code.
- */
-export function __clearUserNameCache(): void {
+/** Forgets the looked-up names: for another account (or other rights) they are read again, and for test isolation. */
+export function clearUserNameCache(): void {
   cache.clear()
 }
 

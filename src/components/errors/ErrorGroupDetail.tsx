@@ -1,4 +1,6 @@
 "use client"
+import Link from "next/link"
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { getErrorGroup, setErrorGroupStatus, type ErrorGroupDetail, type ErrorSample } from "@/api/errorJournal"
 import { ErrorDeliveries } from "./ErrorDeliveries"
@@ -46,11 +48,11 @@ function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userNa
         {sample.Method && <Field label={t("admin.errors.sample.method")}>{sample.Method}</Field>}
         {sample.Route && <Field label={t("admin.errors.sample.route")}><span className="font-mono">{sample.Route}</span></Field>}
         {sample.HTTPStatus != null && <Field label={t("admin.errors.sample.status")}>{sample.HTTPStatus}</Field>}
-        {sample.UserID && <Field label={t("admin.errors.sample.user")}><a href={`/users/detail/?id=${encodeURIComponent(sample.UserID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{userName?.name ?? sample.UserID.slice(0, 8)}</a></Field>}
+        {sample.UserID && <Field label={t("admin.errors.sample.user")}><Link href={`/users/detail/?id=${encodeURIComponent(sample.UserID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{userName?.name ?? sample.UserID.slice(0, 8)}</Link></Field>}
         {sample.Role && <Field label={t("admin.errors.sample.role")}>{roleLabel(sample.Role)}</Field>}
         {sample.Permission && <Field label={t("admin.errors.sample.permission")}><span className="font-mono">{sample.Permission}</span></Field>}
         {sample.Limiter && <Field label={t("admin.errors.sample.limiter")}><span className="font-mono">{sample.Limiter}</span></Field>}
-        {sample.DispatchID && <Field label={t("admin.errors.sample.dispatch")}><a href={`/notifications/logs/?dispatch=${encodeURIComponent(sample.DispatchID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{t("admin.errors.sample.dispatchOpen")}</a></Field>}
+        {sample.DispatchID && <Field label={t("admin.errors.sample.dispatch")}><Link href={`/notifications/logs/?dispatch=${encodeURIComponent(sample.DispatchID)}`} className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{t("admin.errors.sample.dispatchOpen")}</Link></Field>}
         {details.map(([name, value]) => <Field key={name} label={name}>{value}</Field>)}
       </dl>
       {sample.Stack && (
@@ -66,7 +68,7 @@ function SampleCard({ sample, userName, matched }: { sample: ErrorSample; userNa
 export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
   const { can } = useRole()
   const canWrite = can("platform.errors.write")
-  const [detail, setDetail] = useState<ErrorGroupDetail | null>(null)
+  const [detail, setDetail] = useCachedState<ErrorGroupDetail | null>(`errors:group:${groupID}`, null)
   const [failure, setFailure] = useState<unknown>(null)
   const [reload, setReload] = useState(0)
   // ?ref= from the list search: the sample with that request id is highlighted and scrolled into view.
@@ -79,11 +81,11 @@ export function ErrorGroupDetailPage({ groupID }: { groupID: string }) {
       .then((value) => { if (active) { setDetail(value); setFailure(null) } })
       .catch((cause) => { if (active) setFailure(cause ?? new Error("failed")) })
     return () => { active = false }
-  }, [groupID, reload])
+  }, [groupID, reload, setDetail])
 
   const onNotified = useCallback((time: string | null) => {
     setDetail((current) => current ? { ...current, Group: { ...current.Group, LastNotifiedAt: time } } : current)
-  }, [])
+  }, [setDetail])
 
   const resync = useCallback(() => setReload((value) => value + 1), [])
   useErrorStream({

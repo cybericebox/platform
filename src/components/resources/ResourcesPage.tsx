@@ -35,9 +35,9 @@ export function ResourcesPage() {
   const setTab = (value: string) => setUrl({ tab: value })
   // Bumped after any change, so every open tab reloads.
   const [version, setVersion] = useState(0)
-  const stats = useCalendarResource(getStats, true, String(version))
+  const stats = useCalendarResource("stats", getStats, true, String(version))
   // The server lists the events that need a reservation (no cap of 200 events); the badge counts them all.
-  const allEvents = useCalendarResource(() => listEventsIndex({ search: "", bag: {}, page: 1, pageSize: 100, sortBy: "start", sortDir: "asc", needsReservation: true }), true, String(version))
+  const allEvents = useCalendarResource("events", () => listEventsIndex({ search: "", bag: {}, page: 1, pageSize: 100, sortBy: "start", sortDir: "asc", needsReservation: true }), true, String(version))
   const needing = allEvents.data?.Items ?? null
   const needingTotal = allEvents.data?.Total ?? 0
   const [editing, setEditing] = useState<Target | null>(null)

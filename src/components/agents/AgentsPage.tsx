@@ -1,5 +1,6 @@
 "use client"
 
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { MoreHorizontal, Plus, RefreshCw } from "lucide-react"
 import {
@@ -51,7 +52,7 @@ export function AgentsPage() {
   const allowed = can("infrastructure.read")
   const canWrite = can("infrastructure.write")
 
-  const [items, setItems] = useState<Agent[] | null>(null)
+  const [items, setItems] = useCachedState<Agent[] | null>("agents", null)
   const [archived, setArchived] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState<Record<string, Action | undefined>>({})
@@ -79,7 +80,7 @@ export function AgentsPage() {
     } catch (err) {
       setError(err)
     }
-  }, [])
+  }, [setItems])
   const { updatedAt, refreshing, refresh } = usePolling(load, allowed)
 
   const first = useRef(true)

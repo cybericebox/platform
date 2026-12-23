@@ -1,4 +1,5 @@
 "use client"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { TriangleAlert } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { ApiError } from "@/api/client"
@@ -95,13 +96,13 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
 }) {
   const canWrite = useRole().can("platform.settings.write")
   const idPrefix = useId()
-  const [settings, setSettings] = useState<LimitSettings | null>(null)
+  const [settings, setSettings] = useCachedState<LimitSettings | null>(`limits:${card}`, null)
   const [loadError, setLoadError] = useState<{ cause: unknown } | null>(null)
   // The Privacy Policy's periods (retention card only): they cap the values and fill the note under the fields.
   // A failed load only costs the note and the check, never the saving. "off": the installation has no retention file (NEXT_PUBLIC_RETENTION_URL empty),
   // so nothing is fetched, compared or shown for it.
   const [policy, setPolicy] = useState<{ status: "loading" } | { status: "off" } | { status: "error"; cause: unknown } | { status: "ready"; periods: PolicyRetention }>({ status: "loading" })
-  const [draft, setDraft] = useState<Draft>({})
+  const [draft, setDraft] = useState<Draft>(() => (settings ? draftOf(settings, units) : {}))
   const [checked, setChecked] = useState(false)
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
   const [saveBusy, setSaveBusy] = useState(false)
@@ -118,15 +119,16 @@ export function LimitSettingsCard({ card, title, description, groups, units, lab
 
   const load = useCallback(async () => {
     setLoadError(null)
-    setSettings(null)
+    if (!hasCached(`limits:${card}`)) setSettings(null)
     try {
       const next = await getLimitSettings(card)
       setSettings(next)
-      setDraft(draftOf(next, fixedUnits))
+      // The kept values may already be in the form: a quiet refresh never overwrites what was typed since.
+      if (edits.current === 0) setDraft(draftOf(next, fixedUnits))
     } catch (cause) {
       setLoadError({ cause })
     }
-  }, [card, fixedUnits])
+  }, [card, fixedUnits, setSettings])
 
   useEffect(() => { queueMicrotask(() => void load()) }, [load])
 

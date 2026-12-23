@@ -102,7 +102,7 @@ describe("aggregate resource observations", () => {
     let fail!: (error: Error) => void
     const load = vi.fn<() => Promise<Stats>>().mockResolvedValueOnce({ ...stats, Observation: { ...observation, Complete: true, PhysicalStorageBytesAvailable: true, PhysicalStorageBytes: "1048576" } }).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
     function PollingStats() {
-      const resource = useCalendarResource(load, true)
+      const resource = useCalendarResource("test", load, true)
       return <><button onClick={() => void resource.refresh(true)}>Refresh fixture</button><StatsTab stats={resource.data} error={resource.error} onRetry={() => void resource.refresh(true)} /></>
     }
     render(<PollingStats />)

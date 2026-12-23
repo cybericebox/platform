@@ -1,4 +1,5 @@
 "use client"
+import Link from "next/link"
 import { ApiError } from "@/api/client"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
@@ -371,9 +372,9 @@ function ProviderRow({ provider, position, first, last, canWrite, testing, resul
       {failedLastAttempt && provider.LastErrorAt && (
         <p className="break-words text-xs text-destructive" data-testid="mail-provider-error">{t("admin.mail.providers.lastAttemptFailed", { date: dateText(provider.LastErrorAt), error: provider.LastError })}</p>
       )}
-      <a href={`/errors/?kind=mail&status=all&q=${encodeURIComponent(`smtp-provider:${provider.ID}`)}`} className="inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+      <Link href={`/errors/?kind=mail&status=all&q=${encodeURIComponent(`smtp-provider:${provider.ID}`)}`} className="inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
         {t("admin.mail.providers.errorHistory")}
-      </a>
+      </Link>
       {result && <Alert variant={result.Sent ? "success" : "destructive"}>{testText(result)}</Alert>}
     </li>
   )

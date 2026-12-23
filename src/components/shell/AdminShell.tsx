@@ -15,9 +15,11 @@ import { PageTitleContext, type PageMeta } from "./PageTitle"
 import type { Crumb } from "@/components/ui/breadcrumbs"
 import { routeTitleKey } from "./routeTitles"
 import { useMediaQuery } from "./useMediaQuery"
+import { useScrollMemory } from "./useScrollMemory"
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { role, isLoading, error, retry } = useRole()
+  const { role, identity, isLoading, error, retry } = useRole()
+  useScrollMemory()
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
   // The phone menu opens under the header: its top is the bottom edge of the top bar (banners included), read when it
@@ -79,7 +81,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {!desktop && <MobileDrawer open={menuOpen} onOpenChange={setMenuOpen} top={menuTop} />}
           <div className="flex min-w-0 flex-1 flex-col bg-[var(--ib-surface)]">
             <TopBar ref={topBarRef} crumbs={crumbs} menuOpen={menuOpen} onMenuClick={() => { measureMenuTop(); setMenuOpen((open) => !open) }} />
-            <main id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{children}</main>
+            <main key={identity} id="main" tabIndex={-1} data-admin-scroll-root className="min-h-0 flex-1 overflow-auto bg-background p-4 md:p-6">{children}</main>
           </div>
         </div>
       </div>

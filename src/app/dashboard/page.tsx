@@ -1,5 +1,6 @@
 "use client"
 
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useState } from "react"
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
@@ -34,7 +35,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export default function Page() {
   const { can } = useRole()
-  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [summary, setSummary] = useCachedState<DashboardSummary | null>("dashboard", null)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   // A refresh runs in the background: the page keeps what it shows, only the first load shows the loader.
   const load = useCallback(async () => {
@@ -44,7 +45,7 @@ export default function Page() {
     } catch (cause) {
       setError({ cause })
     }
-  }, [])
+  }, [setSummary])
   const { updatedAt, refreshing, refresh } = usePolling(load, true)
 
   const attention = summary?.Attention ?? []

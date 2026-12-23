@@ -97,9 +97,8 @@ export function ServiceStatusGate() {
 
   const onCheck = useCallback(async () => {
     if (!await probeService(apiOrigin)) return
+    // Whoever listens (the session check, lists, polled blocks, failed blocks) reads again; the page and what was typed stay.
     reportServiceAvailable()
-    // Revalidate /me and refetch the page data that failed on the current URL.
-    window.location.reload()
   }, [])
 
   if (status !== "down") return null

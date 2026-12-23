@@ -1,4 +1,5 @@
 "use client"
+import { useCachedState } from "@/lib/pageCache"
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { auditExportPath, listAuditLog, type AuditFilters, type AuditRecord } from "@/api/auditLog"
@@ -109,7 +110,7 @@ export function AuditLogPage() {
   const sortDir = url.dir === "asc" ? "asc" : "desc"
   const [reload, setReload] = useState(0)
   // The shown rows stay on screen while a changed filter loads, so the table never flashes empty.
-  const [data, setData] = useState<Shown | null>(null)
+  const [data, setData] = useCachedState<Shown | null>("audit", null)
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
   const [more, setMore] = useState<{ key: string; loading: boolean; error: unknown } | null>(null)
   // Answers of anything but the latest request are dropped.
@@ -129,7 +130,7 @@ export function AuditLogPage() {
     listAuditLog(query)
       .then((page) => { if (request === latest.current) { setData({ key, rows: page.Items, next: page.NextCursor, total: page.Total }); setFailure(null) } })
       .catch((cause) => { if (request === latest.current) setFailure({ key, cause }) })
-  }, [key, badRange, actorID, permission, route, method, status, from, to, targetKind, targetID])
+  }, [key, badRange, actorID, permission, route, method, status, from, to, targetKind, targetID, setData])
 
   const loadMore = () => {
     if (!data?.next || data.key !== key) return

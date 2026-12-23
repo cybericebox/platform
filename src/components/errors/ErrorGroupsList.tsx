@@ -1,4 +1,6 @@
 "use client"
+import Link from "next/link"
+import { useCachedState } from "@/lib/pageCache"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { bulkErrorGroups, listErrorGroups, parseReference, setErrorGroupStatus, type BulkErrorAction, ERROR_KINDS, ERROR_STATUSES, type ErrorFilters, type ErrorKind, type ErrorStatus } from "@/api/errorJournal"
 import { Input } from "@/components/ui/input"
@@ -58,7 +60,7 @@ export function ErrorGroupsList() {
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState<string | null>(null)
   // The last answer stays on screen while the next loads (and while live events change it).
-  const [data, setData] = useState<{ key: string; filterKey: string; page: GroupPage } | null>(null)
+  const [data, setData] = useCachedState<{ key: string; filterKey: string; page: GroupPage } | null>("errors:groups", null)
   const [failure, setFailure] = useState<{ key: string; cause: unknown } | null>(null)
 
   const kindsKey = kinds.join(",")
@@ -79,7 +81,7 @@ export function ErrorGroupsList() {
       .then((list) => { setData({ key, filterKey, page: { items: list.Items, total: list.Total } }); setFailure(null) })
       .catch((cause) => { if (!controller.signal.aborted) setFailure({ key, cause }) })
     return () => controller.abort()
-  }, [key, filterKey, currentFilters, pageSize, offset])
+  }, [key, filterKey, currentFilters, pageSize, offset, setData])
 
   // Live: update the page in place. A (re)connect or a break refetches once, quietly.
   const resync = useCallback(() => setReload((value) => value + 1), [])
@@ -206,7 +208,7 @@ export function ErrorGroupsList() {
                   {canWrite && <td><Checkbox aria-label={t("admin.table.selectRow", { name: group.Title })} checked={selected.has(group.ID)} onChange={() => toggleOne(group.ID)} /></td>}
                   <td><KindBadge kind={group.Kind} /></td>
                   <td className="max-w-xl !whitespace-normal py-1">
-                    <a href={errorGroupHref(group.ID, request)} className="break-words font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</a>
+                    <Link href={errorGroupHref(group.ID, request)} className="break-words font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-primary">{group.Title}</Link>
                     {group.Source && <div className="break-all font-mono text-xs text-muted-foreground">{group.Source}</div>}
                   </td>
                   <td>

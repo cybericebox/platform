@@ -1,5 +1,6 @@
 "use client"
 
+import { useCachedState } from "@/lib/pageCache"
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { RequirePermission } from "@/components/rbac/RequirePermission"
@@ -67,10 +68,10 @@ function LabsPage() {
   // The dashboard links here with ?status=failed.
   const [initialStatus] = useState(() => typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("status") ?? undefined)
 
-  const [status, setStatus] = useState<InfrastructureStatus | null>(null)
-  const [summary, setSummary] = useState<InfrastructureSummary | null>(null)
-  const [current, setCurrent] = useState<CurrentLab[]>([])
-  const [capacity, setCapacity] = useState<CapacityObservation[]>([])
+  const [status, setStatus] = useCachedState<InfrastructureStatus | null>("labs:status", null)
+  const [summary, setSummary] = useCachedState<InfrastructureSummary | null>("labs:summary", null)
+  const [current, setCurrent] = useCachedState<CurrentLab[]>("labs:current", [])
+  const [capacity, setCapacity] = useCachedState<CapacityObservation[]>("labs:capacity", [])
   const [includeRecent, setIncludeRecent] = useState(false)
   const [error, setError] = useState("")
   const [labsError, setLabsError] = useState("")
@@ -87,7 +88,7 @@ function LabsPage() {
     if (nextCapacity.status === "fulfilled") { setCapacity(nextCapacity.value ?? []); setCapacityError("") } else setCapacityError(t("admin.labs.error.capacity"))
     const reason = (result: PromiseSettledResult<unknown>) => result.status === "rejected" ? result.reason : undefined
     setCauses({ status: reason(nextStatus), labs: reason(nextLabs), capacity: reason(nextCapacity) })
-  }, [])
+  }, [setStatus, setSummary, setCurrent, setCapacity])
   const { updatedAt, refreshing, refresh } = usePolling(load, allowed)
   const first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } void refresh(true) }, [includeRecent, refresh])

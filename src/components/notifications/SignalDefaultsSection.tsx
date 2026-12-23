@@ -10,6 +10,7 @@
  * Rendered inside GlobalSettingsTab, below the global settings table.
  */
 
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { useEffect, useRef, useState } from "react"
 import { t } from "@/i18n/t"
 import { overloadOr } from "@/i18n/apiError"
@@ -51,13 +52,13 @@ const rowKey = (d: SignalDefault) => `${d.SignalType}::${d.Channel}`
 
 export function SignalDefaultsSection() {
   const canWrite = useRole().can("notifications.settings.write")
-  const [items, setItems] = useState<SignalDefault[]>([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useCachedState<SignalDefault[]>("notifications:signals", [])
+  const [loading, setLoading] = useState(() => !hasCached("notifications:signals"))
   const [error, setError] = useState<{ cause: unknown } | null>(null)
   const [attempt, setAttempt] = useState(0)
   // Saves run one after another; the switches react at once and are never disabled by a pending save.
   // latest is set together with items, so a click right after the load never sees an empty list.
-  const latest = useRef<SignalDefault[]>([])
+  const latest = useRef<SignalDefault[]>(items)
   const queue = useRef<Promise<void>>(Promise.resolve())
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export function SignalDefaultsSection() {
       .catch((cause) => { if (!cancelled) setError({ cause }) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [attempt])
+  }, [attempt, setItems])
 
   function setEnabled(key: string, enabled: boolean) {
     const next = latest.current.map((i) => (rowKey(i) === key ? { ...i, Enabled: enabled } : i))

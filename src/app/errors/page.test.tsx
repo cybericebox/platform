@@ -48,7 +48,7 @@ describe("errors page", () => {
   it("lists groups linking to the detail path and sends the filters", async () => {
     render(<Page />)
     const link = await screen.findByRole("link", { name: "database is down" })
-    expect(link).toHaveAttribute("href", "/errors/?group=g1")
+    expect(link).toHaveAttribute("href", "/errors?group=g1")
     fireEvent.keyDown(screen.getByRole("button", { name: "admin.errors.filter.status" }), { key: "ArrowDown" })
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "admin.errors.status.resolved" }))
     await waitFor(() => expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining("status=resolved"), expect.anything()))
@@ -74,7 +74,7 @@ describe("errors page", () => {
 
   it("returns from a query-linked group to the list on Next query navigation", async () => {
     const id = "11111111-1111-4111-8111-111111111111"
-    window.history.pushState({}, "", `/errors/?group=${id}`)
+    window.history.pushState({}, "", `/errors?group=${id}`)
     mocks.get.mockImplementation((path: string) => Promise.resolve(path === `/api/admin/errors/${id}`
       ? { Group: group({ ID: id }), Samples: [] }
       : list([group()])))
@@ -126,7 +126,7 @@ describe("errors page", () => {
     expect(screen.queryByRole("radio")).not.toBeInTheDocument()
   })
 
-  it.each(["/errors/ID", "/errors/?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {
+  it.each(["/errors/ID", "/errors?group=ID"])("renders the group at %s, its stack as text and the user as a link", async (address) => {
     const id = "11111111-1111-4111-8111-111111111111"
     const user = "22222222-2222-4222-8222-222222222222"
     window.history.pushState({}, "", address.replace("ID", id))
@@ -139,7 +139,7 @@ describe("errors page", () => {
     expect(container.querySelector("img")).toBeNull()
     expect(container.querySelector("pre b")).toBeNull()
     expect(screen.getByText(/<b>frame<\/b>/)).toBeInTheDocument()
-    expect(await screen.findByRole("link", { name: "Олена Коваль" })).toHaveAttribute("href", `/users/detail/?id=${user}`)
+    expect(await screen.findByRole("link", { name: "Олена Коваль" })).toHaveAttribute("href", `/users/detail?id=${user}`)
     expect(screen.getByText("req-1", { exact: false })).toBeInTheDocument()
   })
 })

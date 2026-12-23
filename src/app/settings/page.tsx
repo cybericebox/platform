@@ -1,4 +1,5 @@
 "use client"
+import { hasCached, useCachedState } from "@/lib/pageCache"
 import { FieldValidation } from "@/components/ui/field-validation"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { apiGet, apiPut } from "@/api/client"
@@ -61,9 +62,9 @@ function parsedValue(kind: Kind, draft: string): { valid: boolean; value: unknow
 export default function Page() {
   const allowed = useRole().can("platform.settings.read")
   const canWrite = useRole().can("platform.settings.write")
-  const [items, setItems] = useState<Setting[]>([])
+  const [items, setItems] = useCachedState<Setting[]>("settings", [])
   const [search, setSearch] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !hasCached("settings"))
   const [fieldError, setFieldError] = useState("")
   const [error, setError] = useState("")
   const [loadFailed, setLoadFailed] = useState<{ cause: unknown } | null>(null)
@@ -87,7 +88,7 @@ export default function Page() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setItems])
 
   useEffect(() => { if (allowed) queueMicrotask(() => void load()) }, [allowed, load])
 
