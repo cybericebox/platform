@@ -96,6 +96,7 @@ func TestEventsAdminList_CountersFiltersAndSorting(t *testing.T) {
 		t,
 		db.Pool.QueryRow(ctx, `SELECT created_by FROM events WHERE id = $1`, small.ID).Scan(&owner),
 	)
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, owner)
 	rtExec(
 		t,
 		db,
@@ -215,6 +216,7 @@ func TestEventsFacetsAndOrganizers(t *testing.T) {
 		t,
 		db.Pool.QueryRow(ctx, `SELECT created_by FROM events WHERE id = $1`, small.ID).Scan(&owner),
 	)
+	rtExec(t, db, `UPDATE users SET status = 'active' WHERE id = $1`, owner)
 	rtExec(
 		t,
 		db,
