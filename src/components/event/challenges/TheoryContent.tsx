@@ -44,6 +44,7 @@ export function TheoryContent({blocks, mediaUrl, fileUrl, onSeen}: {
         {block.type === "video" && !broken.has(index) && <video className="event-theory__video" controls preload="metadata" src={mediaUrl(block.file_id)} aria-label={block.title || t("challenges.theory.video")}
             onTimeUpdate={event => {if (playedShare(event.currentTarget.played, event.currentTarget.duration) >= VIDEO_SEEN_SHARE) see(index);}}
             onError={() => setBroken(current => new Set(current).add(index))} />}
+        {block.type === "video" && !broken.has(index) && block.title && <p className="event-theory__title">{block.title}</p>}
         {block.type === "embed" && <Embed block={block} onOpen={() => see(index)} />}
         {block.type === "file" && <ul className="ib-cmodal__files"><li><AttachmentDownload url={fileUrl(block.file_id)} name={block.name || t("challenges.theory.file")} /></li></ul>}
         {ready && byScroll(block, index) && <SeenMark onSeen={() => see(index)} />}
@@ -76,8 +77,12 @@ function Embed({block, onOpen}: {block: Extract<ContentBlock, {type: "embed"}>; 
     // Read in the browser: a task opens in a dialog that exists only there (no value: no link).
     const policy = cfg("privacy-url");
     if (!src) return <p className="ib-cmodal__hint">{t("challenges.theory.videoUnavailable")}</p>;
-    if (loaded) return <iframe className="event-theory__frame" src={src} title={title} allow="fullscreen; picture-in-picture" allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin" />;
+    // The popups are the player's «watch at the provider» link; a sandboxed tab would be refused there, so it leaves the sandbox.
+    if (loaded) return <>
+        <iframe className="event-theory__frame" src={src} title={title} allow="fullscreen; picture-in-picture" allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" referrerPolicy="strict-origin-when-cross-origin" />
+        {block.title && <p className="event-theory__title">{block.title}</p>}
+    </>;
     return <div className="event-theory__facade">
         <button type="button" className="ib-btn ib-btn--primary" onClick={() => {setLoaded(true); onOpen();}}><Play aria-hidden="true" />{t("challenges.theory.play")}</button>
         <strong>{title}</strong>

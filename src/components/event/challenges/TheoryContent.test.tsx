@@ -21,6 +21,18 @@ describe("an external video of a theory task", () => {
         expect(container.querySelector("iframe")).toBeTruthy();
     });
 
+    it("keeps the title in sight once the player is open, and lets it open the video at the provider", () => {
+        const {container} = mount();
+        fireEvent.click(screen.getByRole("button", {name: "Показати відео"}));
+        expect(screen.getByText("Вступ")).toBeTruthy();
+        expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox");
+    });
+
+    it("writes the title of an uploaded film under it", () => {
+        render(<TheoryContent blocks={[{type: "video", file_id: "f1", title: "Розбір"}]} mediaUrl={id => id} fileUrl={id => id} />);
+        expect(screen.getByText("Розбір")).toBeTruthy();
+    });
+
     it("has no link while the installation gives no address", () => {
         document.documentElement.setAttribute("data-cfg-privacy-url", "");
         mount();

@@ -135,7 +135,7 @@ describe("theory", () => {
         expect(document.querySelector("iframe")).toBeNull();
         expect(screen.queryByRole("button", {name: "Надіслати"})).toBeNull();
         fireEvent.click(screen.getByRole("button", {name: "Показати відео"}));
-        expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-presentation");
+        expect(document.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox");
     });
 
     const see = () => act(async () => {watched.forEach(seen => seen());});
