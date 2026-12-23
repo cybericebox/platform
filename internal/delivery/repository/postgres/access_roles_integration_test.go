@@ -137,3 +137,41 @@ func TestAccessRoles_CheckerReadsTheGrants(t *testing.T) {
 		t.Fatal("the role of a deleted event stays")
 	}
 }
+
+// One statement that changes many rights of a role moves access_version of each holder once, a person who holds the
+// role both directly and through a group included.
+func TestAccessRoles_OneStatementMovesTheVersionOnce(t *testing.T) {
+	db := testhelpers.SetupTestDB(t)
+	event := mustSeedEventForParticipants(t, db, "access-roles-once").ID
+	direct := mustSeedUser(t, db, "access-roles-once@test.test")
+	member := mustSeedUser(t, db, "access-roles-once-member@test.test")
+	bystander := mustSeedUser(t, db, "access-roles-once-bystander@test.test")
+	agExec(t, db, `INSERT INTO access_roles (key, name, kind) VALUES ('custom_many', 'Many', 'platform')`)
+	agExec(t, db, `INSERT INTO access_groups (id, name) VALUES ('00000000-0000-7000-8000-00000000f002', 'Many')`)
+	agExec(t, db, `INSERT INTO access_group_members (group_id, user_id) VALUES ('00000000-0000-7000-8000-00000000f002', $1), ('00000000-0000-7000-8000-00000000f002', $2)`, direct, member)
+	agExec(t, db, `INSERT INTO access_grants (subject_id, role_key) VALUES ($1, 'custom_many')`, direct)
+	agExec(t, db, `INSERT INTO event_access_grants (event_id, subject_type, subject_id, role_key) VALUES ($1, 'group', '00000000-0000-7000-8000-00000000f002', 'custom_many')`, event)
+
+	versions := func() [3]int64 {
+		var out [3]int64
+		for i, id := range []any{direct, member, bystander} {
+			out[i] = agScalar(t, db, `SELECT access_version FROM users WHERE id = $1`, id)
+		}
+		return out
+	}
+	for name, sql := range map[string]string{
+		"added":   `INSERT INTO access_role_rights (role_key, right_key) SELECT 'custom_many', 'right.' || n FROM generate_series(1, 60) n`,
+		"changed": `UPDATE access_role_rights SET right_key = right_key || '.x' WHERE role_key = 'custom_many'`,
+		"removed": `DELETE FROM access_role_rights WHERE role_key = 'custom_many'`,
+	} {
+		if name != "added" {
+			agExec(t, db, `INSERT INTO access_role_rights (role_key, right_key) VALUES ('custom_many', 'seed.' || $1) ON CONFLICT DO NOTHING`, name)
+		}
+		before := versions()
+		agExec(t, db, sql)
+		want := [3]int64{before[0] + 1, before[1] + 1, before[2]}
+		if got := versions(); got != want {
+			t.Errorf("%s: access_version = %v, want %v", name, got, want)
+		}
+	}
+}

@@ -211,33 +211,61 @@ CREATE TRIGGER event_access_grants_role_scope
     FOR EACH ROW
 EXECUTE FUNCTION access_grant_role_scope();
 
--- A change of the rights of a role changes what every holder holds: their access_version moves with it.
-CREATE FUNCTION access_role_rights_bump() RETURNS trigger
+-- A change of the rights of a role changes what every holder holds: their access_version moves with it, once for a
+-- statement however many rights it changes.
+CREATE FUNCTION access_bump_role_holders(p_roles text[]) RETURNS void
     LANGUAGE plpgsql AS
 $$
-DECLARE
-    changed text := CASE WHEN TG_OP = 'DELETE' THEN OLD.role_key ELSE NEW.role_key END;
 BEGIN
     UPDATE users
     SET access_version = access_version + 1
-    WHERE id IN (SELECT g.subject_id
-                 FROM (SELECT subject_type, subject_id FROM access_grants WHERE role_key = changed
-                       UNION ALL
-                       SELECT subject_type, subject_id FROM event_access_grants WHERE role_key = changed) g
-                 WHERE g.subject_type = 'user'
+    WHERE id IN (WITH held AS (SELECT subject_type, subject_id FROM access_grants WHERE role_key = ANY (p_roles)
+                               UNION ALL
+                               SELECT subject_type, subject_id FROM event_access_grants WHERE role_key = ANY (p_roles))
+                 SELECT subject_id FROM held WHERE subject_type = 'user'
                  UNION
                  SELECT m.user_id
-                 FROM access_group_members m
-                          JOIN (SELECT subject_type, subject_id FROM access_grants WHERE role_key = changed
-                                UNION ALL
-                                SELECT subject_type, subject_id FROM event_access_grants WHERE role_key = changed) g
-                               ON g.subject_type = 'group' AND g.subject_id = m.group_id);
+                 FROM held
+                          JOIN access_group_members m ON m.group_id = held.subject_id
+                 WHERE held.subject_type = 'group');
+END
+$$;
+
+CREATE FUNCTION access_role_rights_added_or_removed() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    PERFORM access_bump_role_holders(ARRAY(SELECT DISTINCT role_key FROM changed));
     RETURN NULL;
 END
 $$;
 
-CREATE TRIGGER access_role_rights_bump
-    AFTER INSERT OR UPDATE OR DELETE
+CREATE FUNCTION access_role_rights_updated() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    PERFORM access_bump_role_holders(ARRAY(SELECT role_key FROM previous UNION SELECT role_key FROM changed));
+    RETURN NULL;
+END
+$$;
+
+CREATE TRIGGER access_role_rights_added
+    AFTER INSERT
     ON access_role_rights
-    FOR EACH ROW
-EXECUTE FUNCTION access_role_rights_bump();
+    REFERENCING NEW TABLE AS changed
+    FOR EACH STATEMENT
+EXECUTE FUNCTION access_role_rights_added_or_removed();
+
+CREATE TRIGGER access_role_rights_removed
+    AFTER DELETE
+    ON access_role_rights
+    REFERENCING OLD TABLE AS changed
+    FOR EACH STATEMENT
+EXECUTE FUNCTION access_role_rights_added_or_removed();
+
+CREATE TRIGGER access_role_rights_changed
+    AFTER UPDATE
+    ON access_role_rights
+    REFERENCING OLD TABLE AS previous NEW TABLE AS changed
+    FOR EACH STATEMENT
+EXECUTE FUNCTION access_role_rights_updated();
